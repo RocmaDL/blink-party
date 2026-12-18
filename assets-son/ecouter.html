@@ -1,0 +1,72 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blink Party : écouter les sons</title>
+<style>
+:root{color-scheme:dark}
+body{margin:0;background:#0b1233;color:#eef1ff;font:16px/1.5 system-ui,sans-serif;padding:24px;max-width:980px;margin-inline:auto}
+h1{font-size:28px;margin:0 0 4px}h2{margin:36px 0 8px;font-size:20px;color:#ffd166}
+p.note{color:#b9c2f0;margin:0 0 12px}
+.son{display:grid;grid-template-columns:230px 1fr;gap:6px 16px;padding:12px 0;border-top:1px solid #26306b}
+.son code{font-size:15px;color:#9be7ff}.son small{color:#9aa6dd}
+audio{width:100%;max-width:420px}img{max-width:100%;border-radius:6px;margin-top:6px}
+button{background:#ffd166;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
+.sticky{position:sticky;top:0;background:#0b1233;padding:10px 0;z-index:2}
+</style></head><body>
+<div class="sticky"><h1>Blink Party : écouter les sons</h1>
+<p class="note">Tous les sons sont synthétisés par programme (aucun échantillon tiers). Le volume conseillé en jeu est indiqué pour chacun.</p>
+<button onclick="document.querySelectorAll('audio').forEach(a=>a.pause())">Tout arrêter</button></div>
+<h2>Sons d’interface et de déplacement</h2>
+<div class="son"><div><code>clic</code><br><small>0.20 s · volume 1.0</small></div><div>Appui sur un bouton ou une carte (téléphone et télé).<br><audio controls preload="none" src="clic.ogg"></audio><img src="spectrogrammes/clic.png" alt="Spectrogramme de clic"></div></div>
+<div class="son"><div><code>clic_retour</code><br><small>0.20 s · volume 0.9</small></div><div>Retour, annulation, fermeture d’un panneau.<br><audio controls preload="none" src="clic_retour.ogg"></audio></div></div>
+<div class="son"><div><code>rejoindre</code><br><small>0.70 s · volume 1.0</small></div><div>Un joueur entre dans le lobby (son générique).<br><audio controls preload="none" src="rejoindre.ogg"></audio></div></div>
+<div class="son"><div><code>rejoindre_1</code><br><small>0.55 s · volume 1.0</small></div><div>Embarquement de l’astre n° 1 : une note de la gamme, de do à mi aigu.<br><audio controls preload="none" src="rejoindre_1.ogg"></audio></div></div>
+<div class="son"><div><code>rejoindre_2</code><br><small>0.55 s · volume 1.0</small></div><div>Embarquement de l’astre n° 2 : une note de la gamme, de do à mi aigu.<br><audio controls preload="none" src="rejoindre_2.ogg"></audio></div></div>
+<div class="son"><div><code>rejoindre_3</code><br><small>0.55 s · volume 1.0</small></div><div>Embarquement de l’astre n° 3 : une note de la gamme, de do à mi aigu.<br><audio controls preload="none" src="rejoindre_3.ogg"></audio></div></div>
+<div class="son"><div><code>rejoindre_4</code><br><small>0.55 s · volume 1.0</small></div><div>Embarquement de l’astre n° 4 : une note de la gamme, de do à mi aigu.<br><audio controls preload="none" src="rejoindre_4.ogg"></audio></div></div>
+<div class="son"><div><code>rejoindre_5</code><br><small>0.55 s · volume 1.0</small></div><div>Embarquement de l’astre n° 5 : une note de la gamme, de do à mi aigu.<br><audio controls preload="none" src="rejoindre_5.ogg"></audio></div></div>
+<div class="son"><div><code>rejoindre_6</code><br><small>0.55 s · volume 1.0</small></div><div>Embarquement de l’astre n° 6 : une note de la gamme, de do à mi aigu.<br><audio controls preload="none" src="rejoindre_6.ogg"></audio></div></div>
+<div class="son"><div><code>rejoindre_7</code><br><small>0.55 s · volume 1.0</small></div><div>Embarquement de l’astre n° 7 : une note de la gamme, de do à mi aigu.<br><audio controls preload="none" src="rejoindre_7.ogg"></audio></div></div>
+<div class="son"><div><code>rejoindre_8</code><br><small>0.55 s · volume 1.0</small></div><div>Embarquement de l’astre n° 8 : une note de la gamme, de do à mi aigu.<br><audio controls preload="none" src="rejoindre_8.ogg"></audio></div></div>
+<div class="son"><div><code>pret</code><br><small>1.00 s · volume 1.0</small></div><div>Un joueur se déclare prêt : petit arpège montant.<br><audio controls preload="none" src="pret.ogg"></audio><img src="spectrogrammes/pret.png" alt="Spectrogramme de pret"></div></div>
+<div class="son"><div><code>de_stop</code><br><small>0.50 s · volume 1.0</small></div><div>Le dé s’immobilise : « toc » de bois et petite cloche.<br><audio controls preload="none" src="de_stop.ogg"></audio></div></div>
+<div class="son"><div><code>saut_case</code><br><small>0.40 s · volume 1.0</small></div><div>Un saut de case (0,40 s, tient dans les 0,45 s du rythme). Utiliser de préférence saut_case_1 à saut_case_4 selon le numéro du pas.<br><audio controls preload="none" src="saut_case.ogg"></audio></div></div>
+<div class="son"><div><code>saut_case_1</code><br><small>0.40 s · volume 1.0</small></div><div>Saut de case, variante 1/4 : hauteur montante (do, ré, mi, sol).<br><audio controls preload="none" src="saut_case_1.ogg"></audio><img src="spectrogrammes/saut_case_1.png" alt="Spectrogramme de saut_case_1"></div></div>
+<div class="son"><div><code>saut_case_2</code><br><small>0.40 s · volume 1.0</small></div><div>Saut de case, variante 2/4 : hauteur montante (do, ré, mi, sol).<br><audio controls preload="none" src="saut_case_2.ogg"></audio></div></div>
+<div class="son"><div><code>saut_case_3</code><br><small>0.40 s · volume 1.0</small></div><div>Saut de case, variante 3/4 : hauteur montante (do, ré, mi, sol).<br><audio controls preload="none" src="saut_case_3.ogg"></audio></div></div>
+<div class="son"><div><code>saut_case_4</code><br><small>0.40 s · volume 1.0</small></div><div>Saut de case, variante 4/4 : hauteur montante (do, ré, mi, sol).<br><audio controls preload="none" src="saut_case_4.ogg"></audio></div></div>
+<div class="son"><div><code>compteur_tic</code><br><small>0.12 s · volume 1.0</small></div><div>Tic de bois léger pendant qu’un compteur de pièces ou d’étoiles défile.<br><audio controls preload="none" src="compteur_tic.ogg"></audio></div></div>
+<div class="son"><div><code>compteur_tic_1</code><br><small>0.12 s · volume 1.0</small></div><div>Tic de compteur, variante 1/3 (hauteur légèrement différente).<br><audio controls preload="none" src="compteur_tic_1.ogg"></audio></div></div>
+<div class="son"><div><code>compteur_tic_2</code><br><small>0.12 s · volume 1.0</small></div><div>Tic de compteur, variante 2/3 (hauteur légèrement différente).<br><audio controls preload="none" src="compteur_tic_2.ogg"></audio></div></div>
+<div class="son"><div><code>compteur_tic_3</code><br><small>0.12 s · volume 1.0</small></div><div>Tic de compteur, variante 3/3 (hauteur légèrement différente).<br><audio controls preload="none" src="compteur_tic_3.ogg"></audio></div></div>
+<div class="son"><div><code>tour_joueur</code><br><small>0.70 s · volume 0.6</small></div><div>Début de tour d’un joueur (discret) : deux notes douces.<br><audio controls preload="none" src="tour_joueur.ogg"></audio></div></div>
+<div class="son"><div><code>a_toi</code><br><small>1.10 s · volume 1.0</small></div><div>C’est ton tour (téléphone du joueur actif, aussi sur la télé) : signature sol – do – mi à l’octave, reconnaissable tout de suite.<br><audio controls preload="none" src="a_toi.ogg"></audio><img src="spectrogrammes/a_toi.png" alt="Spectrogramme de a_toi"></div></div>
+<div class="son"><div><code>erreur_douce</code><br><small>0.50 s · volume 0.9</small></div><div>Action refusée : deux notes voilées qui descendent.<br><audio controls preload="none" src="erreur_douce.ogg"></audio></div></div>
+<div class="son"><div><code>notification</code><br><small>0.70 s · volume 1.0</small></div><div>Notification (message de Mira, événement) : deux cloches.<br><audio controls preload="none" src="notification.ogg"></audio></div></div>
+<h2>Effets de jeu</h2>
+<div class="son"><div><code>de_roule</code><br><small>1.15 s · volume 1.0</small></div><div>Le dé roule (cliquetis de bois qui ralentit), 1,1 s, dans la fenêtre du dé.<br><audio controls preload="none" src="de_roule.ogg"></audio></div></div>
+<div class="son"><div><code>case_bleue</code><br><small>0.90 s · volume 1.0</small></div><div>Case bleue, gain : deux notes montantes et un tintement de pièces.<br><audio controls preload="none" src="case_bleue.ogg"></audio><img src="spectrogrammes/case_bleue.png" alt="Spectrogramme de case_bleue"></div></div>
+<div class="son"><div><code>case_rouge</code><br><small>0.90 s · volume 1.0</small></div><div>Case rouge, perte : deux notes descendantes et un « bloup ».<br><audio controls preload="none" src="case_rouge.ogg"></audio></div></div>
+<div class="son"><div><code>case_chaos</code><br><small>1.80 s · volume 1.0</small></div><div>Case Chaos : roulement de petits tambours qui accélère, puis ressort.<br><audio controls preload="none" src="case_chaos.ogg"></audio></div></div>
+<div class="son"><div><code>case_cadeau</code><br><small>1.50 s · volume 1.0</small></div><div>Case cadeau : cascade de cloches scintillantes.<br><audio controls preload="none" src="case_cadeau.ogg"></audio></div></div>
+<div class="son"><div><code>blink_apparait</code><br><small>0.70 s · volume 1.0</small></div><div>Le Blink apparaît : « tink » cristallin puis « pop » sourd.<br><audio controls preload="none" src="blink_apparait.ogg"></audio><img src="spectrogrammes/blink_apparait.png" alt="Spectrogramme de blink_apparait"></div></div>
+<div class="son"><div><code>blink_achat</code><br><small>1.80 s · volume 1.0</small></div><div>Achat d’un Blink : arpège de cloches, « tink » et « pop ».<br><audio controls preload="none" src="blink_achat.ogg"></audio></div></div>
+<div class="son"><div><code>blink_vol</code><br><small>3.00 s · volume 1.0</small></div><div>Vol de pièces : sifflet à coulisse puis pièces qui tombent une à une.<br><audio controls preload="none" src="blink_vol.ogg"></audio></div></div>
+<div class="son"><div><code>blink_filant</code><br><small>1.60 s · volume 1.0</small></div><div>Blink filant : traînée scintillante qui descend et « pop ».<br><audio controls preload="none" src="blink_filant.ogg"></audio></div></div>
+<div class="son"><div><code>station_ouvre</code><br><small>1.80 s · volume 1.0</small></div><div>La Station s’ouvre : souffle de sas et accord de cloches.<br><audio controls preload="none" src="station_ouvre.ogg"></audio></div></div>
+<div class="son"><div><code>achat_objet</code><br><small>1.00 s · volume 1.0</small></div><div>Achat d’un objet à la Station : deux notes de marimba et pièces.<br><audio controls preload="none" src="achat_objet.ogg"></audio></div></div>
+<div class="son"><div><code>objet_utilise</code><br><small>0.90 s · volume 1.0</small></div><div>Utilisation d’un objet : balayage magique et étincelles.<br><audio controls preload="none" src="objet_utilise.ogg"></audio></div></div>
+<div class="son"><div><code>piege</code><br><small>1.10 s · volume 1.0</small></div><div>Piège déclenché : notes de travers et « bwomp » grave.<br><audio controls preload="none" src="piege.ogg"></audio></div></div>
+<div class="son"><div><code>annonce_tour</code><br><small>2.00 s · volume 1.0</small></div><div>Annonce du tour sur la télé : souffle et accord qui s’ouvre.<br><audio controls preload="none" src="annonce_tour.ogg"></audio></div></div>
+<div class="son"><div><code>transition</code><br><small>0.90 s · volume 1.0</small></div><div>Transition paupières : souffle qui se ferme, clic doux dans le noir.<br><audio controls preload="none" src="transition.ogg"></audio></div></div>
+<div class="son"><div><code>mini_jeu_intro</code><br><small>2.30 s · volume 1.0</small></div><div>Entrée en mini-jeu : montée de marimba et accord sec.<br><audio controls preload="none" src="mini_jeu_intro.ogg"></audio></div></div>
+<div class="son"><div><code>mini_jeu_fin</code><br><small>2.00 s · volume 1.0</small></div><div>Fin d’un mini-jeu : trois notes qui retombent sur un accord de résolution.<br><audio controls preload="none" src="mini_jeu_fin.ogg"></audio></div></div>
+<div class="son"><div><code>victoire_manche</code><br><small>3.00 s · volume 1.0</small></div><div>Résultat d’une manche : arpège de marimba et accord chaleureux.<br><audio controls preload="none" src="victoire_manche.ogg"></audio></div></div>
+<div class="son"><div><code>podium_fanfare</code><br><small>5.00 s · volume 0.9</small></div><div>Étoile de la soirée : fanfare douce, sans trompettes.<br><audio controls preload="none" src="podium_fanfare.ogg"></audio><img src="spectrogrammes/podium_fanfare.png" alt="Spectrogramme de podium_fanfare"></div></div>
+<div class="son"><div><code>minuteur_fin</code><br><small>3.20 s · volume 1.0</small></div><div>Trois dernières secondes d’un minuteur : tic-tac qui accélère puis « pop ».<br><audio controls preload="none" src="minuteur_fin.ogg"></audio></div></div>
+<h2>Musiques</h2>
+<div class="son"><div><code>musique_lobby</code><br><small>35.56 s · boucle · volume 0.5</small></div><div>Musique du lobby : marimba enjoué, 108 bpm (boucle).<br><audio controls preload="none" loop src="musique_lobby.ogg"></audio><img src="spectrogrammes/musique_lobby.png" alt="Spectrogramme de musique_lobby"></div></div>
+<div class="son"><div><code>musique_plateau</code><br><small>41.74 s · boucle · volume 0.4</small></div><div>Musique du plateau : piano électrique et cloches, 92 bpm, discrète (boucle). Jouer à 40 % des effets.<br><audio controls preload="none" loop src="musique_plateau.ogg"></audio><img src="spectrogrammes/musique_plateau.png" alt="Spectrogramme de musique_plateau"></div></div>
+<div class="son"><div><code>musique_podium</code><br><small>21.70 s · volume 0.7</small></div><div>Musique de l’écran de fin (une seule lecture, finit sur un accord tenu).<br><audio controls preload="none" src="musique_podium.ogg"></audio><img src="spectrogrammes/musique_podium.png" alt="Spectrogramme de musique_podium"></div></div>
+<h2>Ambiance</h2>
+<div class="son"><div><code>ambiance_plateau</code><br><small>32.00 s · boucle · volume 0.3</small></div><div>Nappe de nuit d’été sous le plateau (boucle de 32 s).<br><audio controls preload="none" loop src="ambiance_plateau.ogg"></audio><img src="spectrogrammes/ambiance_plateau.png" alt="Spectrogramme de ambiance_plateau"></div></div>
+</body></html>
