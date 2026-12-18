@@ -16,40 +16,40 @@ Blink Party est un jeu de soirée web qui fusionne Jackbox et Mario Party, jouab
 
 ## Déroulé d’une partie
 
-Une partie dure environ 1 heure par défaut, soit une douzaine de tours d’environ 5 minutes. Le chef de partie choisit une durée en minutes (30, 60 ou 90) ; le jeu en déduit le nombre de tours selon le nombre de joueurs et affiche l’heure de fin estimée dans le lobby. Le jeu se joue en individuel, sans équipes.
+Une partie dure environ 1 heure par défaut. Le Capitaine choisit une durée de 30, 60 ou 90 minutes ; le jeu calcule le nombre de manches selon le nombre de joueurs et affiche l’heure de fin estimée dans le lobby. Le jeu se joue en individuel, sans équipes.
 
-*Diagram: Chaque tour enchaîne plateau et mini-jeu, tout le monde joue en même temps (déroulé d'une partie · un tour en 4 étapes, en boucle)*
+Au début de la partie, chaque joueur frappe un dé sur son téléphone pour déterminer l’ordre de passage. En cas d’égalité, les joueurs concernés relancent. Cet ordre reste fixe. À chaque manche, les joueurs jouent leur tour l’un après l’autre, puis participent au même mini-jeu. Une manche dure environ `8 + N × 25 + 200` secondes, où `N` est le nombre de joueurs : environ 5 min 08 à 4 joueurs et 6 min 48 à 8 joueurs. Pour une partie de 60 minutes, cela représente environ 10 manches à 4 joueurs et 8 à 8 joueurs.
 
-Tous les joueurs lancent leur dé en même temps depuis leur téléphone, puis les pions bougent ensemble : aucun temps mort. Au récap express, les petits effets (par exemple +3 pièces) s’affichent tous ensemble au-dessus des pions ; seuls les gros événements, comme un vol de pièces, ont droit à leur propre scène, de 15 secondes au plus.
+Pendant son tour, le joueur utilise éventuellement des objets, lance son dé et avance seul sur le plateau ; la caméra le suit. Les autres joueurs regardent et suivent les événements depuis leur téléphone. Les étapes sont séquencées et les animations de plateau sont acquittées par la télé pour ne pas être interrompues.
 
 ## Plateau, cases et économie
 
-Le joueur qui a le plus de Blinks à la fin de la partie gagne. Les pièces servent à acheter des Blinks et des objets.
+Le plateau du 31 est le Potager de Saturne : 64 cases réparties dans quatre quartiers — Potager, Observatoire, Port spatial et Verger d’astéroïdes — reliés par une boucle, des embranchements et trois navettes. Une seule navette est ouverte par manche. Le tracé, les cases et leurs liens sont décrits dans `packages/shared/src/plateaux/potager-saturne.json`. Le joueur qui a le plus de Blinks à la fin de la partie gagne. Les pièces servent à acheter des Blinks et des objets.
 
 - **Pièces** : gagnées ou perdues sur les cases et dans les mini-jeux.
-- **Blinks** : la monnaie de victoire, des petits yeux qui font un clin d’œil. Ils remplacent les étoiles de Mario Party et s’achètent sur la case Blink.
+- **Blinks** : la monnaie de victoire, des petits yeux qui font un clin d’œil ; ils s’achètent sur la case Blink.
 
-| Case | Effet |
-| --- | --- |
-| Bleue | Le joueur gagne des pièces |
-| Rouge | Le joueur perd des pièces |
-| Blink | Le joueur peut acheter un Blink |
-| Boutique | Le joueur peut acheter un objet |
-| Chaos | Effet aléatoire, par exemple une roulette russe |
+| Case | Nombre | Effet |
+| --- | ---: | --- |
+| Bleue | 28 | Le joueur gagne 4 pièces |
+| Rouge | 11 | Le joueur perd 2 pièces |
+| Boutique / Station | 13 | Le joueur peut acheter des objets s’il s’arrête sur la case |
+| Chaos | 8 | Effet aléatoire |
+| Cadeau | 2 | Objet ou pièces selon la règle en vigueur |
+| Vol de Blink | 2 | Peut faire voler un Blink, selon les règles de la case |
 
 **Règles de la case Blink.**
 
-- Un Blink coûte 20 pièces (valeur de départ, à régler en test).
-- On l’achète en **passant** sur la case, pas seulement en s’y arrêtant : la course reste vivante.
-- Le Blink change de place à la **fin du tour** où il a été acheté. Tous les joueurs qui l’atteignent pendant ce tour peuvent en acheter un, ce qui règle les arrivées simultanées.
+- Un Blink coûte 20 pièces ; chaque joueur commence avec 25 pièces.
+- On peut l’acheter en **passant** sur sa case. L’achat est proposé une seule fois par tour et le Blink est déplacé immédiatement après l’achat.
+- Le silence vaut refus : un joueur qui ne répond pas à temps ne dépense pas ses pièces. Un joueur absent est joué automatiquement par le serveur.
+- Les cases bleues donnent 4 pièces et les rouges en font perdre 2. Au mini-jeu, à 4 joueurs, les récompenses sont de 15, 11, 8 et 4 pièces selon le rang.
 
 **Rattrapage.** Le dernier du classement doit garder un espoir jusqu’au bout. Chaque mécanisme est plafonné et annoncé à l’écran, jamais caché :
 
 - objets moins chers à la boutique pour le dernier ;
 - cases Chaos légèrement plus favorables au dernier ;
 - récompenses de mini-jeu par rang, pas seulement pour le gagnant (voir « Mini-jeux »).
-
-Piste à creuser : une case rare qui vole un Blink à un autre joueur.
 
 Chaque type de case est un module indépendant (nom, couleur, effet). Ajouter une case = créer un fichier et le déclarer, sans toucher au moteur.
 
@@ -59,7 +59,7 @@ Les objets donnent un avantage ou permettent de gêner un adversaire. L’invent
 
 - **Obtention** : achat avec des pièces à la boutique du plateau, ou un objet gratuit pour le gagnant d’un mini-jeu.
 - **Inventaire** : 3 objets au maximum ; on peut jeter un objet à la Station, ou quand l’objet gratuit arrive avec un inventaire plein (ou le refuser contre 3 pièces).
-- **Utilisation** : pendant la phase de dé, dans une fenêtre de 10 secondes où tous les joueurs choisissent en même temps.
+- **Utilisation** : au début de son propre tour, avant de lancer le dé ; deux objets au plus par tour.
 - **Dilemme voulu** : garder ses pièces pour un Blink, ou les dépenser en objets pour pourrir quelqu’un.
 - **Exemples** : un dé double, un objet qui vole des pièces.
 - **Extensibilité** : chaque objet est un module (nom, prix, effet), comme les cases.
@@ -72,10 +72,10 @@ La télé est la scène commune ; le téléphone est l’écran perso de chaque
 
 | Écran | Rôle | Affiche |
 | --- | --- | --- |
-| Télé (navigateur web) | Host de la partie | QR code et code court, plateau et pions, récap des événements, scènes des mini-jeux, classement |
+| Télé (navigateur web) | Host de la partie | QR code et code court ; plateau Godot dans une iframe ; écrans Next.js pour le lobby, les mini-jeux, les récompenses, les Blinks filants et le podium |
 | Téléphone, un par joueur | Manette et support de jeu | Bouton de lancer de dé, pièces, Blinks, classement, inventaire d’objets, interface de chaque mini-jeu |
 
-Personne ne contrôle la télé directement : tout passe par les téléphones. Avec 8 joueurs, les pions restent lisibles : couleurs bien distinctes doublées d’un avatar (pour les joueurs daltoniens), pseudo au-dessus de chaque pion, et un léger décalage quand plusieurs pions occupent la même case.
+Personne ne contrôle la télé directement : tout passe par les téléphones. Pendant le plateau, Godot occupe l’écran télé, avec les cartes des joueurs en bas, l’indication du tour en haut et des messages brefs près de l’action. L’iframe est chargée une fois au lobby et reste montée ; elle est masquée pendant les écrans Next.js. Avec 8 joueurs, les pions restent lisibles : couleurs bien distinctes doublées d’un avatar (pour les joueurs daltoniens), pseudo au-dessus de chaque pion, et un léger décalage quand plusieurs pions occupent la même case.
 
 ## Lobby, chef de partie et reconnexion
 
@@ -93,7 +93,7 @@ Parades aux incidents de téléphone, relevés chez Everybody 1-2-Switch :
 - garder l’écran allumé pendant la partie (API Screen Wake Lock) ;
 - repérer une ouverture dans le navigateur intégré d’une autre app (lecteur de QR code, messagerie) et proposer d’ouvrir la page dans le vrai navigateur, où le profil est conservé.
 
-**Joueur déconnecté.** La partie ne se met jamais en pause. Son dé se lance tout seul après 15 secondes ; dans un mini-jeu, il est classé dernier. S’il revient, il reprend la main au moment où il se reconnecte.
+**Joueur déconnecté.** La partie ne se met jamais en pause. Son tour est joué automatiquement avec le dé et les choix par défaut ; le serveur n’attend pas son retour. Dans un mini-jeu, il est classé dernier. S’il revient, il retrouve sa place ; après un redémarrage du serveur, la reprise recommence au début du tour du joueur actif.
 
 **Chef de partie qui s’en va.** Le rôle passe automatiquement au joueur connecté depuis le plus longtemps, et reste à ce joueur si l’ancien chef revient.
 
@@ -112,13 +112,13 @@ Contrat commun, livré comme un modèle à copier :
 - ce qui s’affiche sur la télé ;
 - ce qui s’affiche sur chaque téléphone ;
 - les règles, la durée et le nombre minimum de joueurs ;
-- le résultat : un classement complet **sans ex æquo** (chaque mini-jeu écrit sa règle de départage) et des récompenses par rang (pièces pour tous selon le rang, objet gratuit pour le gagnant).
+- le résultat : un classement complet **sans ex æquo** (chaque mini-jeu écrit sa règle de départage) et des récompenses par rang. À 4 joueurs, les gains de départ sont de 15, 11, 8 et 4 pièces ; le contrat conserve l’objet gratuit du gagnant.
 
 Un développeur crée un mini-jeu en copiant le modèle, sans toucher au plateau ni aux autres mini-jeux.
 
 **Sélection.** Le jeu écarte un mini-jeu si le nombre de joueurs présents est sous son minimum, et ne tire jamais le même mini-jeu deux tours de suite.
 
-**Objectif pour le 31** : 4 à 6 mini-jeux, dont au moins 2 qui se renouvellent par leur contenu (blind test, Undercover, quiz). Avec 12 tours, moins de mini-jeux ferait revenir chacun trop souvent.
+**Objectif pour le 31** : 4 à 6 mini-jeux, dont au moins 2 qui se renouvellent par leur contenu (blind test, Undercover, quiz). Le nombre de manches étant calculé selon la durée et le nombre de joueurs, le catalogue doit limiter les répétitions.
 
 Pistes notées : un blind test (la musique sort de la télé, chacun répond sur son téléphone ; source des extraits à valider, par exemple l’API Deezer), Undercover, des jeux façon Jackbox. La roulette russe pourrait devenir une case Chaos plutôt qu’un mini-jeu.
 
@@ -153,35 +153,36 @@ Exigences :
 | --- | --- | --- |
 | Conteneurs | Docker Compose : PostgreSQL, serveur de jeu, site | Retenu, en place |
 | Site (télé et téléphones) | Next.js 16 | Retenu, en place |
-| Plateau sur la télé | Three.js via React Three Fiber (choix de Rocma pour un plateau plus beau), style « Ciel de poche » de la DA | Retenu, en place |
+| Plateau sur la télé | Godot 4.8 (`apps/plateau-godot`), intégré dans une iframe Next.js | Retenu pour la refonte |
 | Serveur temps réel | Colyseus 0.18, état tenu par le serveur | Retenu, en place |
 | Base de données | PostgreSQL avec Prisma 7 : appareils, parties, participations, instantanés, journal | Retenu, en place |
 | Réseau | Réseau local : le QR code porte l’IP du PC, détectée au démarrage | En place |
+| Export du plateau | Godot 4.8, export web sans threads (« nothreads »), rendu Compatibility (WebGL 2) | À intégrer au build de production |
 | Soirée du 31 | Mode production (site compilé), lancé par `npm run soiree` | En cours |
 
 ## Ordre de construction
 
-Tout le périmètre vise le 31 décembre 2026, construit dans un ordre qui laisse une version jouable dès l’étape 3. Rocma code le socle ; les autres développeurs ajoutent ensuite les mini-jeux et corrigent bugs et détails.
+Tout le périmètre vise le 31 décembre 2026. La maquette et le moteur tour par tour avancent en parallèle, afin de valider tôt le rythme sans retarder le travail serveur.
 
-1. Connexion des téléphones par QR code et code court, lobby, Capitaine et reconnexion, avec les parades aux incidents de téléphone. **Fait.**
-2. Plateau, lancer de dés simultané, cases de base, pièces et Blinks. **Fait.**
-3. Contrat de mini-jeu et un premier mini-jeu (« Compte juste », démonstration) : une partie complète est jouable. **Fait.**
-4. La Station et les 9 objets. **Fait.**
-5. Blinks filants et écran de fin. **Fait**, à vérifier en partie réelle jusqu’au podium.
-6. Mini-jeux du 31, en parallèle par les autres développeurs : sélection dans `catalogue-mini-jeux/04-selection-31-decembre.md`, contenu prêt dans `contenu/`. **À faire.**
-
-Premier test technique : le rendu du plateau dans le navigateur de la télé (fait sur le navigateur du PC, à refaire sur la télé du 31).
-
-**Version minimale garantie pour le 31** : étapes 1 à 3, 3 mini-jeux (Quiz éclair, Pont secret, Faux fait), et la Station avec 3 objets (Dé double, Main baladeuse, Bouclier).
+1. Valider une maquette Godot jouable sur la télé : caméra qui suit, déplacement case par case, rythme et lisibilité.
+2. Construire en parallèle le moteur serveur tour par tour, son protocole et ses tests.
+3. Créer le plateau de 64 cases et son pont avec Next.js : état et événements envoyés à l’iframe par `postMessage`, acquittements `tele:fini` relayés au serveur.
+4. Adapter la page télé et les téléphones au tour par tour ; garder dans Next.js le lobby, les mini-jeux, les récompenses, les Blinks filants et le podium.
+5. Intégrer la Station, les objets, les mini-jeux et l’écran de fin, puis valider une partie complète jusqu’au podium.
+6. Préparer l’export Godot web en production et vérifier le rendu, le chargement et les performances sur l’appareil prévu.
 
 **Partie de test complète le 27 ou le 28 décembre** : déroulé dans `mvp/03-plan-de-test.md`.
 
 ## Risques et questions ouvertes
 
-Le risque principal est le délai : les mini-jeux restent à coder en 13 jours, à plusieurs développeurs.
+Le risque principal est le délai de la refonte avant le 31 décembre. Une partie de test est prévue le 27 ou le 28.
 
-- **Délai** : le socle est prêt ; la version minimale garantit une soirée jouable même si des mini-jeux glissent.
-- **Navigateur de la télé** : à tester sur la télé du 31 ; repli 2D prévu si WebGL manque, et réglage de qualité basse du plateau.
+- **Maquette et chemin critique** : valider tôt le rythme et la lisibilité de Godot. Le moteur serveur tour par tour avance en parallèle ; il ne dépend pas de l’acceptation de la maquette.
+- **Poids et chargement Godot** : le moteur web pèse environ 40 Mo. L’export sans threads et le rendu Compatibility sont nécessaires sur le réseau local en HTTP ; les ressources sont mises en cache. Cible de chargement : moins de 15 secondes.
+- **Navigateur et performances** : viser un PC relié à la télé en HDMI ; un réglage basse qualité doit être prêt pour les appareils moins puissants. WebGL 2 et les performances sont à vérifier sur l’appareil de test.
+- **Pont et reprise** : Next conserve la connexion Colyseus et relaie les messages vers Godot. Le contrat versionné et les acquittements avec délai de secours évitent qu’une animation ou une télé absente bloque la partie.
+- **Décor** : aucun modèle CC0 ne doit bloquer la maquette ; des formes simples servent de remplacement. Les packs retenus sont limités à 300 Mo chacun.
+- **Coupes si nécessaire** : scènes spéciales et gros plans, puis décor secondaire, puis animations de réaction. La caméra qui suit, le rythme, la lisibilité et les cartes joueurs ne sont pas coupés.
 - **Téléphones** : mise en veille et navigateur intégré, parades en place, à tester sur de vrais téléphones (iPhone compris).
 - **Musiques du blind test** : utiliser une source d’extraits autorisée et vérifier ses conditions d’utilisation (blind test hors sélection pour l’instant).
 - **Noms de jeux connus** : sans problème pour une soirée privée ; à remplacer si le jeu devient public.
@@ -189,11 +190,11 @@ Le risque principal est le délai : les mini-jeux restent à coder en 13 jours,
 
 Questions ouvertes :
 
-- [x] Technologie du plateau : Three.js (React Three Fiber).
+- [x] Technologie du plateau : Godot 4.8 exporté en web sans threads, rendu Compatibility.
 - [x] Serveur temps réel : Colyseus.
 - [x] Nombre minimum de joueurs : 3, chaque mini-jeu déclarant son propre minimum.
-- [x] Valeurs : celles de `game-design/simulation/reglages.json` (Blink à 20 pièces pour 12 tours, prix variable selon le nombre de tours ; gains de mini-jeu de 8 à 2 pièces selon le rang), à régler pendant la partie de test.
+- [x] Valeurs : `game-design/simulation/reglages.json` (25 pièces au départ, Blink à 20, case bleue +4, rouge −2 ; à 4 joueurs, gains de mini-jeu de 15, 11, 8 et 4), à valider en partie de test.
 - [x] Règle en cas d’égalité au classement final : Blinks, puis pièces, puis tirage animé.
 - [ ] Liste des mini-jeux du 31 : proposition dans `catalogue-mini-jeux/04-selection-31-decembre.md`, à comparer avec le tri de Rocma (`outils/tri-mini-jeux/`).
-- [x] Joueur déconnecté et départ du Capitaine : dé automatique après 15 secondes, dernier du mini-jeu, rôle de Capitaine transmis au joueur connecté depuis le plus longtemps.
+- [x] Joueur déconnecté et départ du Capitaine : tour joué automatiquement avec dé et choix par défaut ; dernier au mini-jeu ; rôle de Capitaine transmis au joueur connecté depuis le plus longtemps.
 
