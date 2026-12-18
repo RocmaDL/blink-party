@@ -30,7 +30,7 @@
 | Temps réel | Colyseus, serveur faisant autorité sur l’état |
 | Base de données | PostgreSQL, accès par Prisma |
 | Réseau | Pour l’instant en local : la télé et les téléphones passent par l’adresse IP du PC sur le réseau local |
-| Délégation | Copilot CLI pour l’infrastructure Docker. Agy n’est plus installé (rangé le 17/12 dans `~/.claude/backups/`) : pas utilisé tant que Rocma ne le réinstalle pas |
+| Délégation | Copilot CLI et agy (réinstallé le 18/12 à la demande de Rocma) reçoivent en boucle les tâches bien délimitées ; sous-agents Claude en Sonnet pour le code et l’analyse |
 
 ## 18 décembre, refonte
 
