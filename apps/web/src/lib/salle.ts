@@ -34,7 +34,7 @@ export interface Salle {
   prive: EtatPrive | null;
   vueMiniJeu: VueMiniJeu | null;
   erreur: ErreurServeur | null;
-  /** Événements reçus et pas encore joués par le plateau 3D. */
+  /** Événements reçus et pas encore joués par le plateau Godot. */
   evenements: Evenement[];
   marquerJoues: (ids: string[]) => void;
   /** Télé : le plateau a fini de jouer ces événements. Les retire de la file et prévient le serveur (`tele:fini`). */

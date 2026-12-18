@@ -8,13 +8,6 @@
 .tele-ecran--releve { background: var(--c-releve); }
 .tele-ciel { position: absolute; inset: 0; z-index: 0; }
 .tele-ciel i { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: var(--c-lampe); opacity: .7; }
-@keyframes blink-plateau-pieces-monte {
-  0% { opacity: 0; transform: translate(-50%, 6px) scale(.85); }
-  18% { opacity: 1; transform: translate(-50%, -6px) scale(1); }
-  75% { opacity: 1; transform: translate(-50%, -26px) scale(1); }
-  100% { opacity: 0; transform: translate(-50%, -38px) scale(.95); }
-}
-
 .t-titre { font: 800 80px/1.08 var(--police-titre); letter-spacing: -0.02em; text-wrap: balance; margin: 0; }
 .t-consigne { font: 400 44px/1.25 var(--police-texte); margin: 0; }
 .t-doux { color: var(--c-brume); }
