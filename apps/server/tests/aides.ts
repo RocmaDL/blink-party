@@ -1,6 +1,7 @@
 // Aides de test : parties pilotées par une horloge simulée, sans réseau ni base de données.
-import type { Evenement, EtatPublic, EtatPrive, IdJoueur } from "@blink/shared";
+import { PLATEAU_ANNEAU_NAVETTES, type Evenement, type EtatPublic, type EtatPrive, type IdJoueur } from "@blink/shared";
 import { HorlogeSimulee, type Horloge, type Minuteur } from "../src/moteur/horloge.js";
+import { GraphePlateau } from "../src/moteur/plateau.js";
 import { Partie, type EcouteurPartie, type OptionsPartie } from "../src/moteur/partie.js";
 
 export interface Enregistrement {
@@ -39,7 +40,14 @@ export interface Banc {
 export function creerBanc(options: { humains?: number; bots?: number; graine?: number; partie?: Partial<OptionsPartie> } = {}): Banc {
   const horloge = new HorlogeSimulee();
   const { ecouteur, rec } = enregistreur();
-  const partie = new Partie({ code: "ABCD", horloge, graine: options.graine ?? 12345, ecouteur, ...options.partie });
+  const partie = new Partie({
+    code: "ABCD",
+    horloge,
+    graine: options.graine ?? 12345,
+    ecouteur,
+    plateau: new GraphePlateau(PLATEAU_ANNEAU_NAVETTES),
+    ...options.partie,
+  });
   let capitaine = "";
   const humains = options.humains ?? 0;
   for (let i = 0; i < humains; i++) {

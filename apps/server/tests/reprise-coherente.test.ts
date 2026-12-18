@@ -2,6 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { HorlogeSimulee } from "../src/moteur/horloge.js";
 import { Partie } from "../src/moteur/partie.js";
+import { GraphePlateau } from "../src/moteur/plateau.js";
+import { PLATEAU_POTAGER_SATURNE } from "@blink/shared";
 import type { EtatMoteur } from "../src/moteur/types.js";
 import { avancerJusquaEtape, avancerJusquaPhase, avancerJusquaTour, banc3, installer, lancerDeImpose, type Banc } from "./aides.js";
 
@@ -32,6 +34,25 @@ function jouerJusquaStation(banc: Banc): void {
 }
 
 describe("points de reprise cohérents", () => {
+  it("conserve le plateau Anneau de l’instantané, même si les options demandent Potager", () => {
+    const banc = banc3();
+    const etat = banc.partie.instantaneArret();
+    expect(etat.plateauId).toBe("anneau-navettes");
+    const h = new HorlogeSimulee();
+    const p = Partie.restaurer(
+      { code: "ABCD", horloge: h, plateau: new GraphePlateau(PLATEAU_POTAGER_SATURNE) },
+      JSON.parse(JSON.stringify(etat)) as EtatMoteur,
+    );
+    expect(p.graphe.plateau.id).toBe("anneau-navettes");
+  });
+
+  it("refuse un instantané historique sans identifiant de plateau", () => {
+    const banc = banc3();
+    const etat = banc.partie.instantaneArret();
+    delete etat.plateauId;
+    expect(() => restaurer(etat)).toThrow(/Plateau absent ou inconnu/);
+  });
+
   it("reprise_pendant_station : le joueur reprend son tour depuis la case et les pièces d’avant, sans racheter le Blink", () => {
     const banc = jusquaTourDeJ2();
     jouerJusquaStation(banc);

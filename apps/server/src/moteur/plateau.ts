@@ -1,5 +1,12 @@
 // Graphe du plateau : routes possibles, distances, navettes. S’appuie sur le plateau de @blink/shared.
-import { PLATEAU_ANNEAU_NAVETTES, navetteOuverteAuTour, type IdCase, type Plateau, type TypeCase } from "@blink/shared";
+import {
+  PLATEAU_ANNEAU_NAVETTES,
+  PLATEAU_POTAGER_SATURNE,
+  navetteOuverteAuTour,
+  type IdCase,
+  type Plateau,
+  type TypeCase,
+} from "@blink/shared";
 
 export type Sens = "avant" | "arriere";
 
@@ -121,5 +128,17 @@ export class GraphePlateau {
 
 export { navetteOuverteAuTour };
 
-/** Instance partagée (le plateau est le même pour toutes les parties du socle). */
-export const GRAPHE = new GraphePlateau();
+/** Renvoie le graphe d’un plateau sérialisé, ou null si son identifiant est inconnu. */
+export function graphePourPlateauId(id: string | undefined): GraphePlateau | null {
+  switch (id) {
+    case PLATEAU_POTAGER_SATURNE.id:
+      return new GraphePlateau(PLATEAU_POTAGER_SATURNE);
+    case PLATEAU_ANNEAU_NAVETTES.id:
+      return new GraphePlateau(PLATEAU_ANNEAU_NAVETTES);
+    default:
+      return null;
+  }
+}
+
+/** Instance par défaut du plateau du jeu. */
+export const GRAPHE = new GraphePlateau(PLATEAU_POTAGER_SATURNE);

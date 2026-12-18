@@ -160,6 +160,8 @@ export interface RecompensesEtat {
 export interface EtatMoteur {
   code: string;
   partieId: string;
+  /** Identifiant du plateau nécessaire pour restaurer le graphe associé. */
+  plateauId?: string;
   graine: number;
   rngEtat: number;
   version: number;

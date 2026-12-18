@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { navetteOuverteAuTour } from "@blink/shared";
+import { PLATEAU_ANNEAU_NAVETTES, navetteOuverteAuTour } from "@blink/shared";
 import { Alea } from "../src/moteur/alea.js";
 import { HorlogeSimulee } from "../src/moteur/horloge.js";
-import { GRAPHE } from "../src/moteur/plateau.js";
+import { GraphePlateau } from "../src/moteur/plateau.js";
 import { dureeTourSecondes, plafonnerTours, prixBlinkPour, toursPour } from "../src/moteur/reglages.js";
 
 describe("nombre de tours et prix du Blink (tour par tour : 8 s + N × 25 s + mini-jeu de 200 s)", () => {
@@ -78,26 +78,28 @@ describe("horloge simulée", () => {
 });
 
 describe("plateau Anneau et navettes", () => {
+  const graphe = new GraphePlateau(PLATEAU_ANNEAU_NAVETTES);
+
   it("compte 30 cases et la navette ouverte tourne 1, 2, 3, 1…", () => {
-    expect(GRAPHE.ids).toHaveLength(30);
+    expect(graphe.ids).toHaveLength(30);
     expect([1, 2, 3, 4, 5, 6, 7].map(navetteOuverteAuTour)).toEqual([1, 2, 3, 1, 2, 3, 1]);
   });
 
   it("offre deux routes à la fourche seulement si la navette est ouverte", () => {
-    const ouverte = GRAPHE.routes("A2", 3, "avant", new Set([1]));
+    const ouverte = graphe.routes("A2", 3, "avant", new Set([1]));
     expect(ouverte.map((r) => r.join(">")).sort()).toEqual(["A3>A4>A5", "A3>N1a>N1b"]);
-    const fermee = GRAPHE.routes("A2", 3, "avant", new Set([2]));
+    const fermee = graphe.routes("A2", 3, "avant", new Set([2]));
     expect(fermee.map((r) => r.join(">"))).toEqual(["A3>A4>A5"]);
   });
 
   it("à reculons, la navette ne s’emprunte qu’à la sortie et si elle est ouverte", () => {
-    expect(GRAPHE.routes("A14", 2, "arriere", new Set([1])).map((r) => r.join(">")).sort()).toEqual(["A13>A12", "N1b>N1a"]);
-    expect(GRAPHE.routes("A14", 2, "arriere", new Set([2])).map((r) => r.join(">"))).toEqual(["A13>A12"]);
+    expect(graphe.routes("A14", 2, "arriere", new Set([1])).map((r) => r.join(">")).sort()).toEqual(["A13>A12", "N1b>N1a"]);
+    expect(graphe.routes("A14", 2, "arriere", new Set([2])).map((r) => r.join(">"))).toEqual(["A13>A12"]);
   });
 
   it("la distance à travers les navettes est de 3 cases de A3 à A14", () => {
-    expect(GRAPHE.distance("A3", "A14")).toBe(3);
-    expect(GRAPHE.reculerSurAnneau("A5", 3)).toBe("A2");
-    expect(GRAPHE.reculerSurAnneau("A14", 1)).toBe("A13");
+    expect(graphe.distance("A3", "A14")).toBe(3);
+    expect(graphe.reculerSurAnneau("A5", 3)).toBe("A2");
+    expect(graphe.reculerSurAnneau("A14", 1)).toBe("A13");
   });
 });

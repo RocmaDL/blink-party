@@ -29,7 +29,7 @@ import { ErreurJeu } from "./erreurs.js";
 import { executerAction } from "./actions.js";
 import type { Horloge, Minuteur } from "./horloge.js";
 import { entrerPhase, reevaluerFermetures } from "./phases.js";
-import { GRAPHE, type GraphePlateau } from "./plateau.js";
+import { GRAPHE, graphePourPlateauId, type GraphePlateau } from "./plateau.js";
 import { DUREES, REGLAGES, plafonnerTours, prixBlinkPour, toursPour, type Durees, type Reglages } from "./reglages.js";
 import { recevoirFiniTele, replanifierAttenteTele, type AttenteTele } from "./synchro-tele.js";
 import type { EtatMoteur, JoueurEtat, StatsJoueur, TourJoueur } from "./types.js";
@@ -155,7 +155,11 @@ export class Partie {
 
   constructor(options: OptionsPartie, etatRestaure?: EtatMoteur) {
     this.horloge = options.horloge;
-    this.graphe = options.plateau ?? GRAPHE;
+    const grapheInstantane = etatRestaure ? graphePourPlateauId(etatRestaure.plateauId) : null;
+    if (etatRestaure && !grapheInstantane) {
+      throw new Error(`Plateau absent ou inconnu dans l’instantané : ${etatRestaure.plateauId ?? "non renseigné"}`);
+    }
+    this.graphe = grapheInstantane ?? options.plateau ?? GRAPHE;
     this.reglages = options.reglages ?? REGLAGES;
     this.durees = { ...DUREES, ...options.durees };
     this.ecouteur = options.ecouteur ?? {};
@@ -168,6 +172,7 @@ export class Partie {
       this.s = {
         code: options.code,
         partieId: options.partieId ?? randomUUID(),
+        plateauId: this.graphe.plateau.id,
         graine,
         rngEtat: graine,
         version: 0,
