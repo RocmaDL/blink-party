@@ -9,6 +9,7 @@ import { ErreurJeu } from "./erreurs.js";
 import type { Partie } from "./partie.js";
 import { nouveauTourJoueur } from "./partie.js";
 import { calculerChoixRoute, choisirRoute, navettesOuvertes, routeParDefaut, sensDe } from "./route-moteur.js";
+import { BLINK_ACHAT_SANS_REPONSE } from "./reglages.js";
 import { resoudreCaseJoueur } from "./resolution-moteur.js";
 import { fermerStationJoueur, ouvrirFenetreStation } from "./station-moteur.js";
 import { attendreTele } from "./synchro-tele.js";
@@ -132,7 +133,7 @@ export function jouerAuto(p: Partie): void {
       choisirRoute(p, j, routeParDefaut(p, j));
       break;
     case "blink":
-      repondreBlink(p, j, true); // sans réponse, l’achat se fait
+      repondreBlink(p, j, BLINK_ACHAT_SANS_REPONSE === "acheter"); // réglage : voir `reglages.ts`
       break;
     case "station":
       fermerStationJoueur(p, j);
@@ -149,6 +150,8 @@ export function reevaluerTourJoueur(p: Partie): void {
   const j = actif(p);
   p.annulerMinuteurs();
   attendreJoueur(p, j, delaiEtape(s.etape));
+  // La fenêtre de la Station suit le nouveau minuteur.
+  if (s.etape === "station" && s.station?.ouverte) s.station.fenetreFinA = s.phaseFinA;
   p.bots.planifierEtape();
 }
 

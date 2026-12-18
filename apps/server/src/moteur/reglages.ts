@@ -59,6 +59,12 @@ export interface Reglages {
 export const REGLAGES: Reglages = reglagesJson as unknown as Reglages;
 
 /**
+ * Que fait le moteur quand le joueur actif ne répond pas à la proposition du Blink (8 s écoulées, ou joueur absent
+ * qui joue automatiquement) ? Les bots décident eux-mêmes. Décision de Rocma, 18/12 : « refuser ».
+ */
+export const BLINK_ACHAT_SANS_REPONSE: "acheter" | "refuser" = "refuser";
+
+/**
  * Durées des phases hors tour d’un joueur, en millisecondes. Les durées du tour d’un joueur (annonce, dé, saut de
  * case, effet de case, délais de choix…) viennent de la table de rythme partagée (`RYTHME`, @blink/shared).
  * Surchargeables pour les tests.

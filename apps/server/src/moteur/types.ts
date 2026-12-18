@@ -185,6 +185,8 @@ export interface EtatMoteur {
   ordre: IdJoueur[];
   /** Position dans `ordre` du joueur dont c’est le tour (−1 avant le premier du tour). */
   indexJoueurActif: number;
+  /** Vrai quand l’annonce de la manche a déjà compté la manche (`tour += 1`) : une reprise ne la recompte pas. */
+  annonceFaite: boolean;
   joueurActifId: IdJoueur | null;
   etape: EtapeTourJoueur | null;
   pasRestants: number | null;

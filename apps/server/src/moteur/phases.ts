@@ -60,7 +60,11 @@ export function reevaluerFermetures(p: Partie, joueurId?: string): void {
 function entrerAnnonceTour(p: Partie): void {
   const s = p.s;
   const avant = s.compteurEvenements;
-  s.tour += 1;
+  // Idempotent : une reprise sur un instantané déjà passé par ici ne compte pas la manche deux fois.
+  if (!s.annonceFaite) {
+    s.tour += 1;
+    s.annonceFaite = true;
+  }
   s.scenesCeTour = 0;
   s.blinkAchete = false;
   s.blinkEnvole = false;

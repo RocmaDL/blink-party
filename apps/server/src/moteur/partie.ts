@@ -190,6 +190,7 @@ export class Partie {
         station: null,
         ordre: [],
         indexJoueurActif: -1,
+        annonceFaite: false,
         joueurActifId: null,
         etape: null,
         pasRestants: null,
@@ -236,6 +237,8 @@ export class Partie {
       }
     }
     const partie = new Partie(options, copie);
+    // La reprise recommence à ce point : un second arrêt pendant la reprise enregistre le même point.
+    partie.pointReprise = JSON.stringify(copie);
     partie.transaction(() => {
       partie.verifierCapitaine();
       if (copie.phase !== "lobby") entrerPhase(partie);
@@ -342,6 +345,7 @@ export class Partie {
     this.s.phase = phase;
     this.s.sousPhase = null;
     this.s.phaseFinA = null;
+    this.s.annonceFaite = false;
     if (phase !== "tour_joueur") {
       this.s.etape = null;
       this.s.pasRestants = null;
@@ -361,7 +365,29 @@ export class Partie {
   snapshot(): void {
     this.s.rngEtat = this.rng.lireEtat();
     this.s.maintenantServeur = this.horloge.maintenant();
+    this.pointReprise = JSON.stringify(this.s);
     this.ecouteur.instantane?.(this.s);
+  }
+
+  /** Dernier point de reprise cohérent (début de phase, début du tour d’un joueur), sérialisé. */
+  private pointReprise: string | null = null;
+
+  /**
+   * État à enregistrer à l’arrêt du serveur : le dernier point de reprise (jamais l’état au milieu d’un tour, dont
+   * le rejeu serait incohérent). Au lobby et au podium, l’état courant fait foi.
+   */
+  instantaneArret(): EtatMoteur {
+    if (this.pointReprise === null || this.s.phase === "lobby" || this.s.phase === "podium") {
+      this.s.rngEtat = this.rng.lireEtat();
+      this.s.maintenantServeur = this.horloge.maintenant();
+      return JSON.parse(JSON.stringify(this.s)) as EtatMoteur;
+    }
+    return JSON.parse(this.pointReprise) as EtatMoteur;
+  }
+
+  /** Enregistre le point de reprise à l’arrêt du serveur. */
+  snapshotArret(): void {
+    this.ecouteur.instantane?.(this.instantaneArret());
   }
 
   /** Ajoute un événement à diffuser ; renvoie son identifiant (la télé le renvoie dans `tele:fini`). */
@@ -390,6 +416,8 @@ export class Partie {
   /** Une télé se connecte. */
   teleArrivee(): void {
     this.nbTeles += 1; // aucun changement d’état public : pas de diffusion
+    // L’attente en cours passe en mode « attendre la télé » (durée prévue + délai de secours).
+    replanifierAttenteTele(this);
   }
 
   /** Une télé se déconnecte : sans télé, l’attente en cours se contente de la durée prévue. */
@@ -889,6 +917,7 @@ function migrerEtatSimultane(e: EtatMoteur): void {
   const ancien = new Set(["annonce", "objets_de", "revelation", "route", "deplacement", "blink", "resolution", "station"]);
   e.ordre ??= [];
   e.indexJoueurActif ??= -1;
+  e.annonceFaite ??= false;
   e.joueurActifId ??= null;
   e.etape ??= null;
   e.pasRestants ??= null;

@@ -182,7 +182,7 @@ describe("tour d’un joueur", () => {
     expect(pas.map((e) => e.de)).toEqual(["A2", "A3", "A4", "A5", "A6", "A7"]);
   });
 
-  it("sans réponse, la route par défaut est prise à 8 s ; le Blink s’achète à 8 s", () => {
+  it("sans réponse, la route par défaut est prise à 8 s ; le Blink est refusé à 8 s", () => {
     const banc = banc3();
     const p = banc.partie;
     p.s.caseBlink = "A5";
@@ -198,7 +198,7 @@ describe("tour d’un joueur", () => {
     avancerJusquaEtape(banc, "blink", "j1");
     expect(p.joueur("j1").position).toBe("A5");
     banc.horloge.avancer(8100);
-    expect(p.joueur("j1").blinks).toBe(1);
+    expect(p.joueur("j1").blinks).toBe(0);
   });
 
   it("le Blink n’est pas proposé sans assez de pièces ; l’arrêt sur la case ne rapporte rien", () => {

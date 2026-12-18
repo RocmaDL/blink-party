@@ -256,7 +256,7 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
     onBeforeShutdown(): void {
       // Arrêt du serveur : les parties restent « en cours » en base pour être reprises au redémarrage.
       this.enArret = true;
-      this.partie.transaction(() => this.partie.snapshot());
+      this.partie.transaction(() => this.partie.snapshotArret());
       super.onBeforeShutdown();
     }
 

@@ -37,7 +37,7 @@ describe("achat du Blink en passant (tour par tour)", () => {
     expect(evenementsDe(banc, "blink_achete")).toHaveLength(1);
   });
 
-  it("refuser garde les pièces et le Blink ; sans réponse, l’achat se fait à 8 s", () => {
+  it("refuser garde les pièces et le Blink ; sans réponse, il est refusé à 8 s (décision client)", () => {
     const banc = banc3();
     const p = banc.partie;
     p.s.caseBlink = "A5";
@@ -54,8 +54,8 @@ describe("achat du Blink en passant (tour par tour)", () => {
     banc.horloge.avancer(7900);
     expect(p.joueur("j2").blinks).toBe(0);
     banc.horloge.avancer(200);
-    expect(p.joueur("j2").blinks).toBe(1);
-    expect(p.joueur("j2").pieces).toBe(10);
+    expect(p.joueur("j2").blinks).toBe(0);
+    expect(p.joueur("j2").pieces).toBe(30);
   });
 
   it("un pion qui démarre son tour sur le Blink avec assez de pièces peut l’acheter avant de bouger", () => {
