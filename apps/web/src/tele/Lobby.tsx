@@ -40,6 +40,7 @@ export function Lobby({ etat, urlPublique }: { etat: EtatPublic; urlPublique: st
   const places = Array.from({ length: JOUEURS_MAX }, (_, i) => etat.joueurs[i] ?? null);
   const libres = JOUEURS_MAX - nb;
   const { dureeMinutes, toursTotal } = etat.reglages;
+  const competition = etat.reglages.preset === "competition";
 
   return (
     <div className="tele-ecran lobby">
@@ -95,6 +96,9 @@ export function Lobby({ etat, urlPublique }: { etat: EtatPublic; urlPublique: st
           <span className="t-pastille">
             {dureeMinutes}{" "}min · {toursTotal}{" "}tours
             {etat.heureFinEstimee ? ` · fin vers ${formaterHeure(etat.heureFinEstimee)}` : ""}
+          </span>
+          <span className="t-pastille" data-preset={competition ? "competition" : "fete"}>
+            {competition ? "Compétition, sans rattrapage" : "Fête, avec rattrapage"}
           </span>
           <span className="t-consigne t-doux">
             {nb < JOUEURS_MIN

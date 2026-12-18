@@ -59,9 +59,9 @@ export function etatBase(phase: Phase, surcharge: Partial<EtatPublic> = {}): Eta
   };
 }
 
-export function etatLobby(): EtatPublic {
+export function etatLobby(surcharge: Partial<EtatPublic> = {}): EtatPublic {
   const js = joueurs(4).map((j) => ({ ...j, position: null, pieces: 0, blinks: 0, connecte: true, aAgi: false }));
-  return etatBase("lobby", { joueurs: js, classement: [], tour: 0, phaseFinA: null });
+  return etatBase("lobby", { joueurs: js, classement: [], tour: 0, phaseFinA: null, ...surcharge });
 }
 
 const MINI_JEU = { id: "compte-juste", nom: "Compte juste", regle: "Devine le nombre de pièces dans le pot : le plus proche gagne.", numero: 2 };

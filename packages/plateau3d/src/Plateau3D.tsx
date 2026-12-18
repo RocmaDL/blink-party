@@ -37,7 +37,7 @@ function CameraFixe() {
     camera.lookAt(CAMERA_CIBLE[0], CAMERA_CIBLE[1], CAMERA_CIBLE[2]);
 
     const ratio = size.height > 0 ? size.width / size.height : 16 / 9;
-    camera.zoom = ratio < 1.15 ? Math.max(0.65, ratio / 1.15) : 1;
+    camera.zoom = ratio < 1.15 ? Math.max(0.65, ratio / 1.15) : 1.12;
     camera.updateProjectionMatrix();
   }, [camera, size.height, size.width]);
 

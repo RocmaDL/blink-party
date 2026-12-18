@@ -46,15 +46,50 @@ export interface Salle {
 }
 
 // Salle créée par la page d’accueil : la page /tele/<CODE> la reprend au lieu de se reconnecter.
-const sallesCreees = new Map<string, Room>();
+// Le serveur envoie l’état dès l’entrée, pendant la redirection : on le garde en tampon
+// jusqu’à ce que useSalle branche ses propres écouteurs, sinon il serait perdu.
+interface TamponSalle {
+  etat: EtatPublic | null;
+  prive: EtatPrive | null;
+  vue: VueMiniJeu | null;
+  evenements: Evenement[];
+  detacher: () => void;
+}
+const sallesCreees = new Map<string, { room: Room; tampon: TamponSalle }>();
 
-export async function creerPartieTele(): Promise<string> {
-  const config = await chargerConfig();
-  const client = new Client(urlServeur(config.portServeur));
-  const options: OptionsEntree = { role: "tele" };
-  const room = await client.create(NOM_SALLE, options);
-  sallesCreees.set(room.roomId, room);
-  return room.roomId;
+/** Branche des écouteurs provisoires qui gardent les derniers messages reçus. */
+function mettreEnTampon(room: Room): TamponSalle {
+  const tampon: TamponSalle = { etat: null, prive: null, vue: null, evenements: [], detacher: () => {} };
+  const desabonnements = [
+    room.onMessage("etat", (e: EtatPublic) => { tampon.etat = e; }),
+    room.onMessage("prive", (p: EtatPrive) => { tampon.prive = p; }),
+    room.onMessage("miniJeu:vue", (v: VueMiniJeu) => { tampon.vue = v; }),
+    room.onMessage("evenements", (lot: Evenement[]) => { tampon.evenements.push(...lot); }),
+  ];
+  tampon.detacher = () => desabonnements.forEach((d) => { if (typeof d === "function") d(); });
+  return tampon;
+}
+
+// Une seule création à la fois : en développement, React exécute deux fois l’effet de la
+// page d’accueil, ce qui créait deux parties dont une restait orpheline.
+let creationEnCours: Promise<string> | null = null;
+
+export function creerPartieTele(): Promise<string> {
+  if (creationEnCours) return creationEnCours;
+  creationEnCours = (async () => {
+    const config = await chargerConfig();
+    const client = new Client(urlServeur(config.portServeur));
+    const options: OptionsEntree = { role: "tele" };
+    const room = await client.create(NOM_SALLE, options);
+    sallesCreees.set(room.roomId, { room, tampon: mettreEnTampon(room) });
+    return room.roomId;
+  })();
+  // Après la création (réussie ou non), une nouvelle demande refera une partie neuve.
+  creationEnCours.then(
+    () => { creationEnCours = null; },
+    () => { creationEnCours = null; },
+  );
+  return creationEnCours;
 }
 
 const ATTENTES_MS = [800, 1500, 2500, 4000, 6000];
@@ -135,7 +170,7 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
         const deja = role === "tele" ? sallesCreees.get(code) : undefined;
         let room: Room;
         if (deja) {
-          room = deja;
+          room = deja.room;
         } else {
           room = await client.joinById(code, entree);
         }
@@ -145,6 +180,21 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
         }
         sallesCreees.delete(code);
         lier(room);
+        if (deja) {
+          // Rejoue ce qui est arrivé pendant la redirection, puis retire les écouteurs provisoires.
+          const { tampon } = deja;
+          tampon.detacher();
+          if (tampon.etat) {
+            decalageRef.current = tampon.etat.maintenantServeur - Date.now();
+            setEtat(tampon.etat);
+          }
+          if (tampon.prive) setPrive(tampon.prive);
+          if (tampon.vue) setVueMiniJeu(tampon.vue);
+          if (tampon.evenements.length) {
+            tampon.evenements.forEach((e) => vusRef.current.add(e.id));
+            setEvenements(tampon.evenements.slice(-MAX_EVENEMENTS));
+          }
+        }
       } catch (e) {
         if (!actif) return;
         if (estSalleIntrouvable(e)) {

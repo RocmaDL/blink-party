@@ -30,6 +30,7 @@ export function RangFinal({ etat, moi, capitaine, envoyer }: { etat: EtatPublic;
       {capitaine && (
         <div className="tel__bas">
           <button type="button" className="bp-bouton bp-bouton--large" onClick={() => envoyer("rejouer")}>Rejouer</button>
+          <button type="button" className="bp-bouton bp-bouton--large bp-bouton--ghost" onClick={() => envoyer("retour_lobby")}>Changer les réglages</button>
           <p className="doux" style={{ textAlign: "center" }}>{pluriel(etat.joueurs.length, "joueur reste", "joueurs restent")} à bord</p>
         </div>
       )}

@@ -56,8 +56,8 @@ export const TAILLE_PLATEAU = 18;
 export const RAYON_CASE = 0.9;
 export const RAYON_CASE_BLINK = 1.12;
 
-/** Échelle monde des pions et du Blink pour respecter le ratio 88/96 px de la DA. */
-export const ECHELLE_PION_BASE = 1.9;
+/** Échelle monde des pions, assez grande pour les détacher nettement des cases à l’écran. */
+export const ECHELLE_PION_BASE = 3;
 export const ECHELLE_BLINK_BASE = 1.32;
 
 /** Hauteur des cases, des pions et du Blink au-dessus du plan du plateau. */
@@ -96,7 +96,7 @@ export function ecrireDecalageRosace(cible: DecalageRosace, index: number, total
   }
   if (total === 2) {
     const signe = index === 0 ? -1 : 1;
-    cible.dx = signe * 0.52;
+    cible.dx = signe * 1.35;
     cible.dz = -0.12;
     cible.echelle = 0.92;
     return cible;
@@ -104,21 +104,21 @@ export function ecrireDecalageRosace(cible: DecalageRosace, index: number, total
   if (total === 3) {
     // En arc : (-46, -16), (0, -50), (46, -16) dans 05-joueurs.md
     if (index === 0) {
-      cible.dx = -0.62;
-      cible.dz = -0.05;
+      cible.dx = -1.65;
+      cible.dz = -0.55;
     } else if (index === 1) {
       cible.dx = 0;
-      cible.dz = -0.5;
+      cible.dz = -1.85;
     } else {
-      cible.dx = 0.62;
-      cible.dz = -0.05;
+      cible.dx = 1.65;
+      cible.dz = -0.55;
     }
     cible.echelle = 0.85;
     return cible;
   }
   // 4 à 8 pions : couronne à 70 % de taille comme dans 05-joueurs.md
   const angle = -Math.PI / 2 + (index * Math.PI * 2) / total;
-  const rayon = 0.84;
+  const rayon = 1.45;
   cible.dx = Math.cos(angle) * rayon;
   cible.dz = Math.sin(angle) * rayon - 0.1;
   cible.echelle = 0.7;

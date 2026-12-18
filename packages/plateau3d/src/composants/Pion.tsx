@@ -48,6 +48,7 @@ interface MateriauxPion {
 
 const cacheMateriauxPion = new Map<string, MateriauxPion>();
 const cacheGeosAstreFusionnees = new Map<Astre, GeometriesFusionneesAstre>();
+const HAUTEUR_ANCRE_ETIQUETTE = 3;
 
 enregistrerNettoyageCache(() => {
   for (const mats of cacheMateriauxPion.values()) {
@@ -277,8 +278,14 @@ export function Pion({
     [indexSurCase, totalSurCase]
   );
 
-  // 05-joueurs.md : 58 px d’étagement vertical pour 2 ou 3 occupants ; panneau groupé dès 4
-  const decalageVerticalEtiquette = totalSurCase === 2 || totalSurCase === 3 ? indexSurCase * 58 : 0;
+  const echelleGroupe = rosaceRepos.echelle * ECHELLE_PION_BASE;
+  const etiquettesEmpilees = totalSurCase === 2 || totalSurCase === 3;
+  const decalageVerticalEtiquette = etiquettesEmpilees ? indexSurCase * 64 : 0;
+  const decalageVerticalMaxEtiquette = etiquettesEmpilees ? (totalSurCase - 1) * 64 : 0;
+  // L’ancre est enfant du groupe mis à l’échelle : compenser son échelle pour viser le centre de la case.
+  const correctionXEtiquette = etiquettesEmpilees ? (1.5 - rosaceRepos.dx) / echelleGroupe : 0;
+  const correctionZEtiquette = etiquettesEmpilees ? -rosaceRepos.dz / echelleGroupe : 0;
+  const positionYEtiquette = (HAUTEUR_ANCRE_ETIQUETTE - HAUTEUR_PION_BASE) / echelleGroupe;
   const masquerPseudo = totalSurCase >= 4;
 
   useFrame(({ clock }, delta) => {
@@ -436,6 +443,10 @@ export function Pion({
         joueur={joueur}
         estCapitaine={estCapitaine}
         decalageVerticalPx={decalageVerticalEtiquette}
+        decalageVerticalMaxPx={decalageVerticalMaxEtiquette}
+        decalageX={correctionXEtiquette}
+        decalageY={positionYEtiquette}
+        decalageZ={correctionZEtiquette}
         masquerPseudo={masquerPseudo}
         popupPieces={popupPieces}
         reducedMotion={reducedMotion}

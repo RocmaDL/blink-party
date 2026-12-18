@@ -41,7 +41,7 @@ function Pot({ pieces }: { pieces: number }) {
             <Piece taille={40} />
           </span>
         ))}
-        {pieces <= 0 && <span className="cj-pot__point">?</span>}
+        {pieces <= 0 && <div className="cj-pot__point">Le nombre est caché</div>}
       </div>
     </div>
   );
@@ -178,7 +178,7 @@ function Saisie({ v, maintenant, envoyer, joueur }: { v: Extract<VueTelephoneCom
     <div className="tel__corps">
       <div className="mj-gabarit">
         <div className="mj-gabarit__haut">
-          <p><b>Combien de pièces dans le pot{"\u00A0"}?</b> Le plus proche gagne.</p>
+          <p><b>Combien de pièces dans le pot{"\u00A0"}?</b> Le nombre est caché, le plus proche gagne.</p>
           <div className={`bp-chrono chrono ${fraction * duree <= 3000 ? "chrono--urgent" : ""}`} role="progressbar" aria-label="Temps restant" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(fraction * 100)}>
             <i style={{ transform: `scaleX(${fraction})` }} />
           </div>

@@ -176,7 +176,7 @@
 .cj-pot { display: grid; place-items: center; }
 .cj-pot__bocal { position: relative; width: 320px; height: 300px; border: 6px solid var(--c-lampe); border-top-width: 14px; border-radius: 36px 36px 80px 80px; background: var(--c-nuit); overflow: hidden; }
 .cj-pot__bocal > span { position: absolute; display: block; line-height: 0; }
-.cj-pot__point { position: absolute; inset: 0; display: grid !important; place-items: center; font: 800 136px/1 var(--police-titre); color: var(--c-brume); }
+.cj-pot__point { position: absolute; inset: 0; display: grid !important; place-items: center; padding: 0 32px; text-align: center; font: 800 52px/1.15 var(--police-titre); color: var(--c-brume); }
 .cj-tele-intro { display: grid; place-items: center; width: 100%; }
 .cj-tele { display: grid; grid-template-columns: 1fr 760px; column-gap: 64px; height: 100%; align-items: center; }
 .cj-tele--resultats { grid-template-columns: 480px 1fr; column-gap: 48px; }

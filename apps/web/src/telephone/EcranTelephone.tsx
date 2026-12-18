@@ -123,7 +123,7 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
   } else if (etat.phase === "podium") {
     corps = <RangFinal etat={etat} moi={moi} capitaine={capitaine} envoyer={envoyer} />;
   } else if (action?.type === "objet_gratuit") {
-    corps = <ObjetGratuit action={action} envoyer={envoyer} />;
+    corps = <ObjetGratuit action={action} prive={prive} envoyer={envoyer} />;
   } else if (action?.type === "cible") {
     corps = <Cible action={action} etat={etat} envoyer={envoyer} />;
   } else if (action?.type === "objets_de") {
@@ -133,7 +133,7 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
   } else if (action?.type === "blink") {
     corps = <AchatBlink action={action} moi={moi} etat={etat} envoyer={envoyer} maintenant={maintenant} />;
   } else if (action?.type === "station") {
-    corps = <Station action={action} moi={moi} envoyer={envoyer} />;
+    corps = <Station action={action} moi={moi} prive={prive} envoyer={envoyer} />;
   } else if (action?.type === "mini_jeu" && etat.miniJeu) {
     const mod = trouverMiniJeu(etat.miniJeu.id);
     corps = mod ? (

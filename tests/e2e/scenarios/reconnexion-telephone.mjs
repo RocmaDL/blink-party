@@ -1,0 +1,32 @@
+import { BASE, attendreTour, jouerAvecSession, ouvrirTele, ouvrirTelephone } from "../outils.mjs";
+
+export async function executer(browser) {
+  await jouerAvecSession("reconnexion-telephone", browser, async (s) => {
+    const { page: tele, code } = await ouvrirTele(s);
+    const tel = await ouvrirTelephone(s, code, "RetourJoueur");
+    const autre = await ouvrirTelephone(s, code, "AutreJoueur");
+    // Il faut 3 participants pour lancer : le Capitaine ajoute un bot.
+    await tel.page.getByRole("button", { name: "Ajouter un bot" }).click();
+    await tel.page.getByRole("button", { name: "Lancer la partie" }).click();
+    await attendreTour(tele, 1);
+    await tel.page.getByRole("button", { name: "Lancer le dé" }).click({ timeout: 5000 }).catch(() => {});
+    await tel.page.getByRole("tab", { name: "Mes objets" }).click();
+    const inventaireAvant = (await tel.page.locator(".tel__corps").innerText()).replace(/\s+/g, " ");
+    await s.capture(tel.page, "avant-fermeture");
+    const avant = (await tel.page.locator(".tel__compteurs").innerText().catch(() => "")).replace(/\s+/g, " ");
+    await tel.page.close();
+    const retour = s.suivre(await tel.ctx.newPage(), "RetourJoueur reconnecté");
+    await retour.goto(`${BASE}/j/${code}`, { waitUntil: "domcontentloaded" });
+    await retour.getByText("RetourJoueur", { exact: true }).waitFor({ timeout: 30_000 });
+    await retour.locator(".tel__compteurs").waitFor({ timeout: 30_000 });
+    await s.capture(retour, "apres-reconnexion");
+    const apres = (await retour.locator(".tel__compteurs").innerText()).replace(/\s+/g, " ");
+    if (avant && avant !== apres) throw new Error(`Compteurs modifiés après reconnexion (${avant} → ${apres}).`);
+    if ((await tele.locator(".lobby__liste").count()) > 0) throw new Error("La partie semble être revenue au lobby après reconnexion.");
+    await retour.getByRole("tab", { name: "Mes objets" }).click();
+    const inventaireApres = (await retour.locator(".tel__corps").innerText()).replace(/\s+/g, " ");
+    if (inventaireAvant !== inventaireApres) throw new Error(`Inventaire modifié après reconnexion (${inventaireAvant} → ${inventaireApres}).`);
+    await s.capture(retour, "inventaire-retrouve");
+    return `pseudo, compteurs (${apres}) et inventaire conservés après fermeture/réouverture.`;
+  });
+}

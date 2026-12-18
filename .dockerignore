@@ -1,0 +1,27 @@
+**/node_modules
+**/.next
+**/dist
+**/coverage
+.git
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+postgres-data/
+test-results/
+playwright-report/
+graphify-out/
+apps/web/cache
+apps/web/tsconfig.tsbuildinfo
+apps/server/src/generated
+# Documentation et conception : inutiles pour construire les images.
+analyses/
+catalogue-mini-jeux/
+contenu/
+direction-artistique/
+game-design/
+mvp/
+outils/
+tests/
+*.md

@@ -9,15 +9,19 @@ import { useAutoDispose } from "../utils/ressources.js";
 interface PropsEtiquette {
   joueur: JoueurPublic;
   estCapitaine: boolean;
-  /** Décalage vertical (en px) pour éviter tout chevauchement à 2–3 pions (58 px par niveau). */
+  /** Décalage vertical (en px) dans la pile des pseudos de cases partagées. */
   decalageVerticalPx: number;
+  decalageVerticalMaxPx?: number;
+  decalageX?: number;
+  decalageY: number;
+  decalageZ?: number;
   /** Masque la pastille individuelle lorsque la case accueille 4 à 8 pions (panneau groupé). */
   masquerPseudo?: boolean;
   popupPieces?: PopupPiecesPion;
   reducedMotion: boolean;
 }
 
-function useOverlayElement(zIndex: number, active = true) {
+function useOverlayElement(zIndex: number, active = true, decalageVerticalMaxPx = 0) {
   const { camera, gl, size } = useThree();
   const ancreRef = useRef<THREE.Group>(null);
   const elementRef = useRef<HTMLDivElement>(null);
@@ -63,9 +67,10 @@ function useOverlayElement(zIndex: number, active = true) {
         element.offsetWidth / 2 + 8,
         size.width - element.offsetWidth / 2 - 8
       );
-      const enHaut = yProjete < element.offsetHeight + 8;
-      const y = enHaut ? 8 : Math.min(yProjete, size.height - 8);
-      element.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,${enHaut ? "0" : "-100%"})`;
+      const yMin = element.offsetHeight + 8;
+      const yMax = size.height - decalageVerticalMaxPx - 8;
+      const y = THREE.MathUtils.clamp(yProjete, yMin, yMax);
+      element.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-100%)`;
     }
   });
 
@@ -152,11 +157,15 @@ export function Etiquette({
   joueur,
   estCapitaine,
   decalageVerticalPx,
+  decalageVerticalMaxPx = 0,
+  decalageX = 0,
+  decalageY,
+  decalageZ = 0,
   masquerPseudo = false,
   popupPieces,
   reducedMotion,
 }: PropsEtiquette) {
-  const { ancreRef, elementRef } = useOverlayElement(20, !masquerPseudo || !!popupPieces);
+  const { ancreRef, elementRef } = useOverlayElement(20, !masquerPseudo || !!popupPieces, decalageVerticalMaxPx);
 
   const estGain = popupPieces ? popupPieces.delta >= 0 : true;
   const texteDelta = popupPieces
@@ -176,7 +185,7 @@ export function Etiquette({
 
     const contenu = document.createElement("div");
     contenu.style.cssText =
-      `position:relative;display:flex;flex-direction:column;align-items:center;transform:translateY(${-decalageVerticalPx}px);font-family:'Atkinson Hyperlegible Next',system-ui,sans-serif;`;
+      `position:relative;display:flex;flex-direction:column;align-items:center;transform:translateY(${decalageVerticalPx}px);font-family:'Atkinson Hyperlegible Next',system-ui,sans-serif;`;
 
     if (popupPieces) {
       const popup = document.createElement("div");
@@ -195,6 +204,7 @@ export function Etiquette({
     element.appendChild(contenu);
   }, [
     decalageVerticalPx,
+    decalageVerticalMaxPx,
     elementRef,
     estCapitaine,
     estGain,
@@ -210,7 +220,7 @@ export function Etiquette({
   }
 
   return (
-    <group ref={ancreRef} position={[0, 0.96, 0]} />
+    <group ref={ancreRef} position={[decalageX, decalageY, decalageZ]} />
   );
 }
 

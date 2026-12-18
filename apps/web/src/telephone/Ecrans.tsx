@@ -63,6 +63,17 @@ export function Attente({ etat, moi, capitaine, envoyer, surProfil }: { etat: Et
                 {etat.heureFinEstimee ? `, fin vers ${formaterHeure(etat.heureFinEstimee)}` : ""}
               </p>
             </div>
+            <div className="champ">
+              <span className="etiquette" id="l-preset">Esprit de la partie</span>
+              <div className="rangee" role="group" aria-labelledby="l-preset">
+                {([["fete", "Fête"], ["competition", "Compétition"]] as const).map(([id, nom]) => (
+                  <button key={id} type="button" className="segment" aria-pressed={(etat.reglages.preset ?? "fete") === id} onClick={() => envoyer("reglages", { preset: id })}>{nom}</button>
+                ))}
+              </div>
+              <p className="doux" role="status">
+                {etat.reglages.preset === "competition" ? "Sans rattrapage : l’ordre de passage est tiré au sort." : "Avec rattrapage : les derniers sont aidés."}
+              </p>
+            </div>
             <div className="rangee">
               <button type="button" className="bp-bouton bp-bouton--ghost bp-bouton--moyen" disabled={nb >= 8} onClick={() => envoyer("bot:ajouter")}>Ajouter un bot</button>
               <button type="button" className="bp-bouton bp-bouton--ghost bp-bouton--moyen" disabled={bots === 0} onClick={() => envoyer("bot:retirer")}>Retirer un bot</button>
@@ -277,9 +288,39 @@ export function AchatBlink({ action, moi, envoyer, etat, maintenant }: { action:
   );
 }
 
+// ---------- Jeter un objet (confirmation légère en deux temps) ----------
+
+function Jeter({ inventaire, envoyer }: { inventaire: IdObjet[]; envoyer: Envoyer }) {
+  const [ouvert, setOuvert] = useState(false);
+  const [aJeter, setAJeter] = useState<IdObjet | null>(null);
+  if (inventaire.length === 0) return null;
+  if (!ouvert) return <button type="button" className="bp-bouton bp-bouton--moyen bp-bouton--ghost" onClick={() => setOuvert(true)}>Jeter un objet</button>;
+  const confirmer = () => {
+    if (!aJeter) return;
+    envoyer("action", { type: "jeter_objet", objet: aJeter });
+    setAJeter(null);
+    setOuvert(false);
+  };
+  return (
+    <div className="champ" role="group" aria-label="Jeter un objet">
+      <span className="etiquette">Quel objet jeter{" "}?</span>
+      <div className="objets-liste">
+        {inventaire.map((id, i) => (
+          <CarteObjet key={`${id}-${i}`} id={id} selectionne={aJeter === id} onClick={() => setAJeter(aJeter === id ? null : id)} />
+        ))}
+      </div>
+      {aJeter && <p className="doux" role="status">{OBJET[aJeter].nom} sera jeté pour de bon.</p>}
+      <div className="rangee">
+        <button type="button" className="bp-bouton bp-bouton--moyen bp-bouton--ghost" onClick={() => { setOuvert(false); setAJeter(null); }}>Annuler</button>
+        <button type="button" className="bp-bouton bp-bouton--moyen" disabled={!aJeter} onClick={confirmer}>Jeter</button>
+      </div>
+    </div>
+  );
+}
+
 // ---------- La Station ----------
 
-export function Station({ action, moi, envoyer }: { action: Extract<ActionAttendue, { type: "station" }>; moi: JoueurPublic; envoyer: Envoyer }) {
+export function Station({ action, moi, prive, envoyer }: { action: Extract<ActionAttendue, { type: "station" }>; moi: JoueurPublic; prive: EtatPrive; envoyer: Envoyer }) {
   const remise = action.offres.some((o) => o.prixInitial !== undefined && o.prixInitial > o.prix);
   return (
     <div className="tel__corps">
@@ -307,6 +348,7 @@ export function Station({ action, moi, envoyer }: { action: Extract<ActionAttend
         ))}
       </div>
       <div className="tel__bas">
+        <Jeter inventaire={prive.inventaire} envoyer={envoyer} />
         <button type="button" className="bp-bouton bp-bouton--large bp-bouton--ghost" onClick={() => envoyer("action", { type: "station_fermer" })}>Rien pour moi</button>
       </div>
     </div>
@@ -315,15 +357,32 @@ export function Station({ action, moi, envoyer }: { action: Extract<ActionAttend
 
 // ---------- Objet gratuit du gagnant du mini-jeu ----------
 
-export function ObjetGratuit({ action, envoyer }: { action: Extract<ActionAttendue, { type: "objet_gratuit" }>; envoyer: Envoyer }) {
+export function ObjetGratuit({ action, prive, envoyer }: { action: Extract<ActionAttendue, { type: "objet_gratuit" }>; prive: EtatPrive; envoyer: Envoyer }) {
   const [choisi, setChoisi] = useState<IdObjet | null>(null);
+  const [aJeter, setAJeter] = useState<IdObjet | null>(null);
+  const plein = !!action.inventairePlein;
+  const prendre = (o: IdObjet) => {
+    setChoisi(o);
+    envoyer("action", { type: "choisir_objet_gratuit", objet: o, ...(plein && aJeter ? { jeter: aJeter } : {}) });
+  };
   return (
     <div className="tel__corps">
       <div className="tel__haut">
         <h1>Tu as gagné un objet</h1>
-        <p className="doux">Choisis celui que tu gardes.</p>
+        <p className="doux">{plein ? "Ton inventaire est plein. Choisis l’objet à jeter, puis celui que tu prends." : "Choisis celui que tu gardes."}</p>
       </div>
       <div className="tel__bas">
+        {plein && (
+          <div className="champ" role="group" aria-label="Objet à jeter">
+            <span className="etiquette">Objet à jeter</span>
+            <div className="objets-liste">
+              {prive.inventaire.map((id, i) => (
+                <CarteObjet key={`${id}-${i}`} id={id} selectionne={aJeter === id} onClick={() => setAJeter(aJeter === id ? null : id)} />
+              ))}
+            </div>
+            {aJeter && <p className="doux" role="status">{OBJET[aJeter].nom} sera jeté pour de bon.</p>}
+          </div>
+        )}
         <div className="offres">
           {action.propositions.map((o) => (
             <button
@@ -332,7 +391,8 @@ export function ObjetGratuit({ action, envoyer }: { action: Extract<ActionAttend
               className="offre"
               style={{ textAlign: "left", cursor: "pointer", color: "inherit", font: "inherit" }}
               aria-busy={choisi === o}
-              onClick={() => { setChoisi(o); envoyer("action", { type: "choisir_objet_gratuit", objet: o }); }}
+              disabled={plein && !aJeter}
+              onClick={() => prendre(o)}
             >
               <IconeObjet id={o} taille={52} />
               <div className="offre__texte"><b>{OBJET[o].nom}</b><small>{OBJET[o].effet}</small></div>
@@ -340,6 +400,11 @@ export function ObjetGratuit({ action, envoyer }: { action: Extract<ActionAttend
             </button>
           ))}
         </div>
+        {plein && (
+          <button type="button" className="bp-bouton bp-bouton--large bp-bouton--ghost" onClick={() => envoyer("action", { type: "refuser_objet_gratuit" })}>
+            Garder mes objets, prendre 3{" "}pièces
+          </button>
+        )}
       </div>
     </div>
   );

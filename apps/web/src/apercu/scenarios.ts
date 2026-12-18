@@ -27,7 +27,7 @@ const SCENE_ACHAT: Evenement[] = [{ id: "s2", tour: 4, type: "blink_achete", jou
 const SCENE_CHAOS: Evenement[] = [{ id: "s3", tour: 4, type: "chaos", joueurId: "j5", evenementChaos: "tourbillon", libelle: "Tourbillon", description: "Tout le monde change de place avec son voisin de droite." }];
 
 export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
-  "tele-lobby": { type: "tele", titre: "Télé : lobby", etat: etatLobby },
+  "tele-lobby": { type: "tele", titre: "Télé : lobby", etat: () => etatLobby() },
   "tele-annonce": { type: "tele", titre: "Télé : annonce du tour", etat: () => etatBase("annonce") },
   "tele-objets-de": { type: "tele", titre: "Télé : objets et dé", etat: () => etatBase("objets_de") },
   "tele-revelation": { type: "tele", titre: "Télé : révélation", etat: () => etatBase("revelation", { phaseFinA: null }), evenements: evenementsExemple },
@@ -53,10 +53,10 @@ export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
   "tele-filants": { type: "tele", titre: "Télé : Blinks filants", etat: () => etatFin("bonus_fin") },
   "tele-podium": { type: "tele", titre: "Télé : podium", etat: () => etatFin("podium") },
 
-  "tel-profil": { type: "tel", titre: "Téléphone : profil", etat: etatLobby, prive: () => privePour({ actionAttendue: { type: "profil" }, estCapitaine: false, joueurId: "j9" }) },
-  "tel-profil-navigateur": { type: "tel", titre: "Téléphone : profil, navigateur intégré", etat: etatLobby, prive: () => privePour({ actionAttendue: { type: "profil" }, estCapitaine: false, joueurId: "j9" }), bandeau: true },
-  "tel-attente-capitaine": { type: "tel", titre: "Téléphone : à bord (Capitaine)", etat: etatLobby, prive: () => privePour() },
-  "tel-attente": { type: "tel", titre: "Téléphone : à bord", etat: etatLobby, prive: () => privePour({ estCapitaine: false, joueurId: "j2" }) },
+  "tel-profil": { type: "tel", titre: "Téléphone : profil", etat: () => etatLobby(), prive: () => privePour({ actionAttendue: { type: "profil" }, estCapitaine: false, joueurId: "j9" }) },
+  "tel-profil-navigateur": { type: "tel", titre: "Téléphone : profil, navigateur intégré", etat: () => etatLobby(), prive: () => privePour({ actionAttendue: { type: "profil" }, estCapitaine: false, joueurId: "j9" }), bandeau: true },
+  "tel-attente-capitaine": { type: "tel", titre: "Téléphone : à bord (Capitaine)", etat: () => etatLobby(), prive: () => privePour() },
+  "tel-attente": { type: "tel", titre: "Téléphone : à bord", etat: () => etatLobby(), prive: () => privePour({ estCapitaine: false, joueurId: "j2" }) },
   "tel-objets-de": { type: "tel", titre: "Téléphone : objets et dé", etat: () => etatBase("objets_de"), prive: act({ type: "objets_de", objetsUtilisables: ["de_double", "bouclier"], deJaLance: false }) },
   "tel-de-lance": { type: "tel", titre: "Téléphone : dé lancé", etat: () => etatBase("objets_de"), prive: () => privePour({ deTire: 5, actionAttendue: { type: "objets_de", objetsUtilisables: ["de_double", "bouclier"], deJaLance: true } }) },
   "tel-cible": { type: "tel", titre: "Téléphone : choisir une cible", etat: () => etatBase("objets_de"), prive: act({ type: "cible", objet: "main_baladeuse", ciblesPossibles: ["j2", "j3", "j4", "j5"] }) },
@@ -74,6 +74,10 @@ export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
     ] } }),
   },
   "tel-objet-gratuit": { type: "tel", titre: "Téléphone : objet gratuit", etat: () => etatBase("recompenses"), prive: act({ type: "objet_gratuit", propositions: ["ancre", "demi_tour", "peau_de_banane"] }) },
+  "tel-objet-gratuit-plein": { type: "tel", titre: "Téléphone : objet gratuit, inventaire plein", etat: () => etatBase("recompenses"), prive: () => privePour({ inventaire: ["de_double", "bouclier", "echangeur"], actionAttendue: { type: "objet_gratuit", propositions: ["ancre", "demi_tour", "peau_de_banane"], inventairePlein: true } }) },
+  "tel-station-pleine": { type: "tel", titre: "Téléphone : Station, inventaire plein", etat: () => etatBase("station"), prive: () => privePour({ joueurId: "j5", estCapitaine: false, inventaire: ["de_double", "bouclier", "echangeur"], actionAttendue: { type: "station", achatsRestants: 1, offres: [{ objet: "ancre", prix: 6, achetable: true }, { objet: "demi_tour", prix: 4, achetable: true }] } }) },
+  "tel-attente-competition": { type: "tel", titre: "Téléphone : à bord, Compétition", etat: () => etatLobby({ reglages: { dureeMinutes: 60, toursTotal: 12, modeTest: false, preset: "competition" } }), prive: () => privePour() },
+  "tele-lobby-competition": { type: "tele", titre: "Télé : lobby, Compétition", etat: () => etatLobby({ reglages: { dureeMinutes: 60, toursTotal: 12, modeTest: false, preset: "competition" } }) },
   "tel-mj-saisie": { type: "tel", titre: "Téléphone : mini-jeu, saisie", etat: () => etatMiniJeu("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesCompteJuste().telephone.saisie },
   "tel-mj-envoye": { type: "tel", titre: "Téléphone : mini-jeu, envoyé", etat: () => etatMiniJeu("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesCompteJuste().telephone.envoye },
   "tel-mj-resultats": { type: "tel", titre: "Téléphone : mini-jeu, résultats", etat: () => etatMiniJeu("resultats"), prive: act({ type: "mini_jeu" }), vue: () => vuesCompteJuste().telephone.resultats },
@@ -81,6 +85,6 @@ export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
   "tel-fin": { type: "tel", titre: "Téléphone : fin de partie", etat: () => etatFin("podium"), prive: () => privePour() },
   "tel-fin-joueur": { type: "tel", titre: "Téléphone : fin, joueur", etat: () => etatFin("podium"), prive: () => privePour({ joueurId: "j2", estCapitaine: false }) },
   "tel-reconnexion": { type: "tel", titre: "Téléphone : reconnexion", etat: () => etatBase("route"), prive: act({ type: "attente" }), statut: "reconnexion" },
-  "tel-introuvable": { type: "tel", titre: "Téléphone : partie introuvable", etat: etatLobby, prive: () => privePour(), statut: "introuvable" },
+  "tel-introuvable": { type: "tel", titre: "Téléphone : partie introuvable", etat: () => etatLobby(), prive: () => privePour(), statut: "introuvable" },
 };
 
