@@ -1,4 +1,4 @@
-import { attendreTour, jouerAvecSession, ouvrirTele, ouvrirTelephone, piloterTour } from "../outils.mjs";
+import { jouerAvecSession, ouvrirTele, ouvrirTelephone, piloterTour } from "../outils.mjs";
 
 export async function executer(browser) {
   await jouerAvecSession("arrivee-en-retard", browser, async (s) => {
@@ -6,18 +6,15 @@ export async function executer(browser) {
     const telephones = [];
     for (const nom of ["Premier", "Deuxieme", "Troisieme"]) telephones.push(await ouvrirTelephone(s, code, nom));
     await telephones[0].page.getByRole("button", { name: "Lancer la partie" }).click();
-    await attendreTour(tele, 1);
-    const total = Number(((await tele.locator(".jeu__tour").textContent()) ?? "").match(/\/\s*(\d+)/)?.[1] ?? 0);
-    if (total < 2) throw new Error(`Le scénario exige au moins 2 tours (configuré : ${total}).`);
-    await piloterTour(s, tele, telephones, async (_texte, p) => {
-      const n = Number(((await p.locator(".jeu__tour").textContent().catch(() => "")) ?? "").match(/Tour\s+(\d+)/)?.[1] ?? 0);
-      return n >= 2;
-    }, { delai: 4 * 60 * 1000 });
-    await attendreTour(tele, 2);
+    await telephones[0].page.getByRole("heading", { name: "Dé d’ordre" }).waitFor({ timeout: 30_000 });
+    const total = Number(process.env.E2E_TOURS ?? 2);
+    // Fin du premier tour de déplacements : le mini-jeu commence (« Ton estimation »).
+    await piloterTour(s, tele, telephones, async () =>
+      (await telephones[0].page.getByLabel("Ton estimation").count()) > 0,
+    { delai: 6 * 60 * 1000 });
     const pseudoTardif = "ArriveeTard";
     const tardif = await ouvrirTelephone(s, code, pseudoTardif);
     await tele.getByText(pseudoTardif, { exact: true }).first().waitFor({ timeout: 20_000 });
-    await tardif.page.getByText("Tour 2").waitFor({ timeout: 20_000 }).catch(() => {});
     await s.capture(tele, "tour-2-arrivee");
     await s.capture(tardif.page, "telephone-arrive-tard");
     const ecran = await tardif.page.locator("body").textContent();

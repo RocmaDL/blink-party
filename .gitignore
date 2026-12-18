@@ -8,3 +8,6 @@ coverage/
 postgres-data/
 test-results/
 playwright-report/
+
+apps/web/public/plateau/
+apps/plateau-godot/.godot/

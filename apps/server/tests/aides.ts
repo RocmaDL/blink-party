@@ -1,6 +1,7 @@
 // Aides de test : parties pilotées par une horloge simulée, sans réseau ni base de données.
-import type { Evenement, EtatPublic, EtatPrive, IdJoueur } from "@blink/shared";
-import { HorlogeSimulee } from "../src/moteur/horloge.js";
+import { PLATEAU_ANNEAU_NAVETTES, type Evenement, type EtatPublic, type EtatPrive, type IdJoueur } from "@blink/shared";
+import { HorlogeSimulee, type Horloge, type Minuteur } from "../src/moteur/horloge.js";
+import { GraphePlateau } from "../src/moteur/plateau.js";
 import { Partie, type EcouteurPartie, type OptionsPartie } from "../src/moteur/partie.js";
 
 export interface Enregistrement {
@@ -39,7 +40,14 @@ export interface Banc {
 export function creerBanc(options: { humains?: number; bots?: number; graine?: number; partie?: Partial<OptionsPartie> } = {}): Banc {
   const horloge = new HorlogeSimulee();
   const { ecouteur, rec } = enregistreur();
-  const partie = new Partie({ code: "ABCD", horloge, graine: options.graine ?? 12345, ecouteur, ...options.partie });
+  const partie = new Partie({
+    code: "ABCD",
+    horloge,
+    graine: options.graine ?? 12345,
+    ecouteur,
+    plateau: new GraphePlateau(PLATEAU_ANNEAU_NAVETTES),
+    ...options.partie,
+  });
   let capitaine = "";
   const humains = options.humains ?? 0;
   for (let i = 0; i < humains; i++) {
@@ -74,23 +82,53 @@ export function avancerJusquaPhase(banc: Banc, phase: string, maxMs?: number): v
   avancerJusqua(banc, () => banc.partie.s.phase === phase, maxMs);
 }
 
-/** Partie lancée à `humains` joueurs (sans bots actifs), arrêtée au début de la phase objets et dé du tour 1. */
+/** Tous les joueurs attendus lancent leur dé d’ordre, jusqu’à ce que l’ordre soit fixé (égalités relancées). */
+export function jouerOrdrePassage(banc: Banc): void {
+  let garde = 0;
+  while (banc.partie.s.phase === "ordre_passage") {
+    if (garde++ > 200) throw new Error("L’ordre de passage ne se fixe pas.");
+    for (const id of [...banc.partie.s.ordreAttendus]) banc.partie.agir(id, { type: "lancer_de" });
+    banc.horloge.avancer(4000);
+  }
+}
+
+/** Avance jusqu’à l’étape donnée (du joueur donné, sinon de n’importe quel joueur actif). */
+export function avancerJusquaEtape(banc: Banc, etape: string, joueurId?: string, maxMs?: number): void {
+  avancerJusqua(
+    banc,
+    () => banc.partie.s.phase === "tour_joueur" && banc.partie.s.etape === etape && (joueurId === undefined || banc.partie.s.joueurActifId === joueurId),
+    maxMs,
+    50,
+  );
+}
+
+/** Avance jusqu’au choix (objets et dé) du joueur donné. */
+export function avancerJusquaTour(banc: Banc, joueurId: string): void {
+  avancerJusquaEtape(banc, "choix", joueurId);
+}
+
+/** Le joueur actif lance son dé avec un total imposé (Dé choisi simulé : on pose la valeur sans consommer d’objet). */
+export function lancerDeImpose(banc: Banc, valeur: number): void {
+  const id = banc.partie.s.joueurActifId as string;
+  banc.partie.joueur(id).tour.modif.deChoisi = valeur;
+  banc.partie.agir(id, { type: "lancer_de" });
+}
+
+/**
+ * Partie lancée à `humains` joueurs (sans bots actifs). L’ordre de passage est tiré puis fixé à j1, j2, j3… ;
+ * on s’arrête au début de l’étape « choix » du premier joueur au tour 1.
+ */
 export function banc3(options: { humains?: number; graine?: number; partie?: Partial<OptionsPartie> } = {}): Banc {
   const banc = creerBanc({ humains: options.humains ?? 3, graine: options.graine ?? 99, partie: { botsActifs: false, ...options.partie } });
   banc.partie.lancer(banc.capitaine);
-  avancerJusquaPhase(banc, "objets_de");
+  jouerOrdrePassage(banc);
+  banc.partie.s.ordre = banc.partie.s.joueurs.map((j) => j.id);
+  avancerJusquaTour(banc, "j1");
   return banc;
 }
 
 export function joueurs(banc: Banc) {
   return banc.partie.s.joueurs;
-}
-
-/** Tous les joueurs lancent leur dé avec la valeur imposée (le dé tiré est remplacé pour le test). */
-export function imposerDes(banc: Banc, valeurs: number | Record<string, number>): void {
-  for (const j of banc.partie.s.joueurs) {
-    j.tour.de = typeof valeurs === "number" ? valeurs : (valeurs[j.id] ?? 1);
-  }
 }
 
 /** Place les joueurs : positions, pièces, Blinks, inventaires. */
@@ -110,4 +148,20 @@ export function installer(
 /** Événements d’un type donné reçus par l’écouteur. */
 export function evenementsDe<T extends Evenement["type"]>(banc: Banc, type: T): Extract<Evenement, { type: T }>[] {
   return banc.rec.evenements.filter((e): e is Extract<Evenement, { type: T }> => e.type === type);
+}
+
+/** Horloge réelle accélérée (tests d’intégration Colyseus) : `facteur` fois plus vite que le temps réel. */
+export class HorlogeAcceleree implements Horloge {
+  private readonly depart = Date.now();
+
+  constructor(private readonly facteur: number) {}
+
+  maintenant(): number {
+    return this.depart + (Date.now() - this.depart) * this.facteur;
+  }
+
+  apres(ms: number, rappel: () => void): Minuteur {
+    const id = setTimeout(rappel, Math.max(0, ms) / this.facteur);
+    return { annuler: () => clearTimeout(id) };
+  }
 }

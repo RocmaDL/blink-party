@@ -13,11 +13,11 @@ import {
   type JoueurPublic,
   type MessagesClient,
 } from "@blink/shared";
-import { Blink, De, IconeObjet, Piece, Pion } from "../da";
+import { Blink, IconeObjet, Piece, Pion } from "../da";
 import { useFractionRestante } from "../lib/horloge";
 import { formaterHeure, pluriel } from "../lib/format";
 import { OBJET } from "../lib/libelles";
-import { Compteurs } from "./commun";
+import { actionChoisirRoute, choixDeRoute } from "./tour";
 
 type Envoyer = <K extends keyof MessagesClient>(type: K, message?: MessagesClient[K]) => void;
 
@@ -90,9 +90,9 @@ export function Attente({ etat, moi, capitaine, envoyer, surProfil }: { etat: Et
   );
 }
 
-// ---------- Fenêtre objets et dé ----------
+// ---------- Barre de temps et inventaire (utilisés par l’écran « À toi de jouer ») ----------
 
-function Barre({ finA, dureeMs, maintenant }: { finA: number | null; dureeMs: number; maintenant: () => number }) {
+export function Barre({ finA, dureeMs, maintenant }: { finA: number | null; dureeMs: number; maintenant: () => number }) {
   const f = useFractionRestante(finA, dureeMs, maintenant);
   const urgent = finA !== null && f * dureeMs <= 3000;
   if (finA === null) return null;
@@ -167,98 +167,39 @@ export function Inventaire({ prive, utilisables, envoyer, titre = "Mes objets", 
   );
 }
 
-export function ObjetsEtDe({
-  etat,
-  prive,
-  moi,
-  action,
-  envoyer,
-  maintenant,
-  dureeFenetreMs = 15000,
-}: {
-  etat: EtatPublic;
-  prive: EtatPrive;
-  moi: JoueurPublic;
-  action: Extract<ActionAttendue, { type: "objets_de" }>;
-  envoyer: Envoyer;
-  maintenant: () => number;
-  dureeFenetreMs?: number;
-}) {
-  const [secoue, setSecoue] = useState(false);
-  const [pret, setPret] = useState(false);
-  const lance = action.deJaLance;
-  const lancer = () => {
-    if (lance) return;
-    setSecoue(true);
-    try {
-      navigator.vibrate?.(30);
-    } catch {
-      /* pas de vibration */
-    }
-    envoyer("action", { type: "lancer_de" });
-    setTimeout(() => setSecoue(false), 900);
-  };
-  const act = (a: ActionJoueur) => envoyer("action", a);
-
-  return (
-    <div className="tel__corps">
-      <div className="tel__haut">
-        <Barre finA={etat.phaseFinA} dureeMs={dureeFenetreMs} maintenant={maintenant} />
-        <p className="doux" style={{ textAlign: "center" }}>Tout le monde lance en même temps</p>
-      </div>
-      <div className="tel__centre" style={{ flex: 1, justifyContent: "center", minHeight: 96 }}>
-        {lance && prive.deTire ? (
-          <>
-            <span className="tel__geant de-resultat" aria-live="polite">{prive.deTire}</span>
-            <p>Regarde la télé</p>
-          </>
-        ) : lance ? (
-          <p>Envoyé. Regarde la télé</p>
-        ) : null}
-      </div>
-      <div className="tel__bas">
-        <Inventaire prive={prive} utilisables={action.objetsUtilisables} envoyer={act} dans />
-        <button type="button" className={`bp-bouton-de ${secoue ? "secoue" : ""}`} disabled={lance} onClick={lancer} aria-label={lance ? "Dé lancé" : "Lancer le dé"}>
-          <De valeur={prive.deTire ?? 6} taille={72} />
-          <span>{lance ? "Lancé" : "Lancer"}</span>
-        </button>
-        {lance && (
-          <button type="button" className="bp-bouton bp-bouton--large bp-bouton--ghost bp-bouton--moyen" disabled={pret} onClick={() => { setPret(true); envoyer("action", { type: "pret" }); }}>
-            {pret ? "Prêt, en attente des autres" : "Je suis prêt"}
-          </button>
-        )}
-      </div>
-      <span hidden>{moi.pseudo}</span>
-    </div>
-  );
-}
-
 // ---------- Route ----------
 
 export function Route({ action, etat, envoyer, maintenant }: { action: Extract<ActionAttendue, { type: "route" }>; etat: EtatPublic; envoyer: Envoyer; maintenant: () => number }) {
   const [envoye, setEnvoye] = useState<string | null>(null);
+  const choix = choixDeRoute(action);
   return (
     <div className="tel__corps">
       <div className="tel__haut">
-        <Barre finA={etat.phaseFinA} dureeMs={6000} maintenant={maintenant} />
-        <h1>Choisis ta route</h1>
+        <Barre finA={etat.phaseFinA} dureeMs={8000} maintenant={maintenant} />
+        <h1>Quelle route{" "}?</h1>
         <p className="doux">Sans choix, tu prends la route marquée.</p>
       </div>
       <div className="tel__bas">
-        {action.choix.map((c) => (
+        {choix.map((c) => (
           <button
-            key={c.direction}
+            key={c.prochaineCase}
             type="button"
-            className={`bp-bouton bp-bouton--large ${c.direction === action.parDefaut ? "" : "bp-bouton--ghost"}`}
-            aria-busy={envoye === c.direction}
+            className={`bp-bouton bp-bouton--large bp-route ${c.parDefaut ? "" : "bp-bouton--ghost"}`}
+            aria-busy={envoye === c.prochaineCase}
+            disabled={envoye !== null && envoye !== c.prochaineCase}
             onClick={() => {
-              setEnvoye(c.direction);
-              envoyer("action", { type: "choisir_route", direction: c.direction });
+              setEnvoye(c.prochaineCase);
+              envoyer("action", actionChoisirRoute(c));
             }}
           >
-            <span style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
-              {envoye === c.direction ? "Envoyé" : c.libelle}
-              {c.direction === action.parDefaut && envoye !== c.direction && <span className="pardefaut">route par défaut</span>}
+            <span className="bp-route__texte">
+              {envoye === c.prochaineCase ? "Envoyé" : c.libelle}
+              <span className="bp-route__chemin" aria-label={`Prochaine case, puis ${c.etapes - 1} de plus`}>
+                {Array.from({ length: Math.min(c.etapes, 7) }, (_, i) => (
+                  <i key={i} className={i === 0 ? "prochaine" : undefined} />
+                ))}
+              </span>
+              {c.parDefaut && envoye !== c.prochaineCase && <span className="pardefaut">route par défaut</span>}
             </span>
           </button>
         ))}
@@ -273,11 +214,12 @@ export function AchatBlink({ action, moi, envoyer, etat, maintenant }: { action:
   const manque = Math.max(0, action.prix - moi.pieces);
   return (
     <div className="tel__corps">
-      <Barre finA={etat.phaseFinA} dureeMs={4000} maintenant={maintenant} />
+      <Barre finA={etat.phaseFinA} dureeMs={8000} maintenant={maintenant} />
       <div className="tel__centre" style={{ flex: 1, justifyContent: "center" }}>
         <Blink largeur={200} demo />
         <h1>Le Blink est là.<br />{action.prix}{" "}pièces{" "}?</h1>
         <p className="doux" style={{ display: "flex", alignItems: "center", gap: 8 }}>Tu as <Piece taille={24} /> {moi.pieces}</p>
+        <p className="doux">Sans réponse, tu gardes tes pièces.</p>
       </div>
       <div className="tel__bas">
         {!action.peutPayer && <p role="status" style={{ textAlign: "center", font: "700 17px var(--police-texte)" }}>Il te manque {pluriel(manque, "pièce", "pièces")}</p>}
@@ -320,11 +262,12 @@ function Jeter({ inventaire, envoyer }: { inventaire: IdObjet[]; envoyer: Envoye
 
 // ---------- La Station ----------
 
-export function Station({ action, moi, prive, envoyer }: { action: Extract<ActionAttendue, { type: "station" }>; moi: JoueurPublic; prive: EtatPrive; envoyer: Envoyer }) {
+export function Station({ action, moi, prive, envoyer, etat, maintenant }: { action: Extract<ActionAttendue, { type: "station" }>; moi: JoueurPublic; prive: EtatPrive; envoyer: Envoyer; etat: EtatPublic; maintenant: () => number }) {
   const remise = action.offres.some((o) => o.prixInitial !== undefined && o.prixInitial > o.prix);
   return (
     <div className="tel__corps">
       <div className="tel__haut">
+        <Barre finA={etat.phaseFinA} dureeMs={8000} maintenant={maintenant} />
         <h1>La Station</h1>
         <p className="doux" style={{ display: "flex", alignItems: "center", gap: 8 }}>Tes pièces <Piece taille={24} /> <b style={{ color: "var(--c-lampe)" }}>{moi.pieces}</b> · {pluriel(action.achatsRestants, "achat possible", "achats possibles")}</p>
         {remise && <p className="coup-de-pouce">Coup de pouce{" "}: les objets sont moins chers pour toi.</p>}
@@ -440,4 +383,3 @@ export function Cible({ action, etat, envoyer }: { action: Extract<ActionAttendu
   );
 }
 
-export { Compteurs };

@@ -8,11 +8,11 @@
     "build": "next build --webpack",
     "start": "next start -H 0.0.0.0 -p 3000",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --test src/lib/*.test.ts src/telephone/*.test.ts"
   },
   "dependencies": {
     "@blink/shared": "*",
-    "@blink/plateau3d": "*",
     "@colyseus/sdk": "^0.18.10",
     "next": "^16.5.3",
     "react": "^19.3.1",

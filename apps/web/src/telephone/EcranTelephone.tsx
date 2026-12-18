@@ -7,7 +7,10 @@ import { Pion } from "../da";
 import { trouverMiniJeu } from "../mini-jeux";
 import type { StatutSalle, VueMiniJeu, ErreurServeur } from "../lib/salle";
 import { Entete, Compteurs, MessageErreur, styleJoueur } from "./commun";
-import { AchatBlink, Attente, Cible, Inventaire, ObjetGratuit, ObjetsEtDe, Route, Station } from "./Ecrans";
+import { AchatBlink, Attente, Cible, Inventaire, ObjetGratuit, Route, Station } from "./Ecrans";
+import { AttenteTour } from "./AttenteTour";
+import { DeOrdre, MonTour } from "./MonTour";
+import { actionAffichable, creerVibreur, estMonTour, type Vibreur } from "./tour";
 import { RangFinal } from "./Fin";
 import { Profil } from "./Profil";
 
@@ -24,17 +27,12 @@ export interface PropsEcranTelephone {
 }
 
 const TEXTE_ATTENTE: Record<string, string> = {
-  annonce: "Un nouveau tour commence",
-  revelation: "Les dés sont révélés sur la télé",
-  deplacement: "Les pions avancent",
-  resolution: "Les cases s’activent",
+  ordre_passage: "Les dés d’ordre roulent sur la télé",
+  annonce_tour: "Un nouveau tour commence",
+  tour_joueur: "Ça joue sur la télé",
   transition_mini_jeu: "Un clin d’œil arrive",
   recompenses: "Les gains se distribuent",
   bonus_fin: "Les Blinks filants tombent",
-  route: "Les autres choisissent leur route",
-  blink: "Le Blink change peut-être de mains",
-  station: "Quelqu’un fait le plein à la Station",
-  objets_de: "Les dés sont lancés",
   mini_jeu: "Le mini-jeu est en cours",
 };
 
@@ -66,6 +64,20 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
     }
   }, [statut]);
 
+  // Vibration de 200 ms quand mon tour arrive (si l’appareil sait vibrer).
+  const monTour = !!etat && !!prive && estMonTour(etat, prive);
+  const vibreur = useRef<Vibreur | null>(null);
+  useEffect(() => {
+    vibreur.current ??= creerVibreur((ms) => {
+      try {
+        navigator.vibrate?.(ms);
+      } catch {
+        /* pas de vibration */
+      }
+    }, 200);
+    vibreur.current.maj(monTour);
+  }, [monTour]);
+
   if (statut === "introuvable") {
     return (
       <main className="tel bp-tel">
@@ -93,7 +105,7 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
   }
 
   const moi = etat.joueurs.find((j) => j.id === prive.joueurId) ?? null;
-  const action = prive.actionAttendue;
+  const action = actionAffichable(etat, prive);
   const capitaine = prive.estCapitaine;
   const enJeu = etat.phase !== "lobby";
 
@@ -126,14 +138,16 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
     corps = <ObjetGratuit action={action} prive={prive} envoyer={envoyer} />;
   } else if (action?.type === "cible") {
     corps = <Cible action={action} etat={etat} envoyer={envoyer} />;
-  } else if (action?.type === "objets_de") {
-    corps = <ObjetsEtDe etat={etat} prive={prive} moi={moi} action={action} envoyer={envoyer} maintenant={maintenant} />;
+  } else if (action?.type === "de_ordre") {
+    corps = <DeOrdre envoyer={envoyer} />;
+  } else if (action?.type === "mon_tour") {
+    corps = <MonTour etat={etat} prive={prive} action={action} envoyer={envoyer} maintenant={maintenant} />;
   } else if (action?.type === "route") {
-    corps = <Route key={`${etat.tour}-${action.parDefaut}`} action={action} etat={etat} envoyer={envoyer} maintenant={maintenant} />;
+    corps = <Route key={`${etat.tour}-${etat.joueurActifId}-${action.parDefaut}`} action={action} etat={etat} envoyer={envoyer} maintenant={maintenant} />;
   } else if (action?.type === "blink") {
     corps = <AchatBlink action={action} moi={moi} etat={etat} envoyer={envoyer} maintenant={maintenant} />;
   } else if (action?.type === "station") {
-    corps = <Station action={action} moi={moi} prive={prive} envoyer={envoyer} />;
+    corps = <Station action={action} moi={moi} prive={prive} envoyer={envoyer} etat={etat} maintenant={maintenant} />;
   } else if (action?.type === "mini_jeu" && etat.miniJeu) {
     const mod = trouverMiniJeu(etat.miniJeu.id);
     corps = mod ? (
@@ -143,6 +157,8 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
     );
   } else if (!enJeu) {
     corps = <Attente etat={etat} moi={moi} capitaine={capitaine} envoyer={envoyer} surProfil={() => setEdition(true)} />;
+  } else if (etat.phase === "tour_joueur" || etat.phase === "ordre_passage" || etat.phase === "annonce_tour") {
+    corps = <AttenteTour etat={etat} prive={prive} moi={moi} />;
   } else {
     corps = (
       <div className="tel__corps">

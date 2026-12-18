@@ -16,19 +16,19 @@ describe("cases du plateau", () => {
     expect([...REGISTRE_CASES.keys()].sort()).toEqual(["bleue", "blink", "boutique", "cadeau", "chaos", "rouge", "vol_blink"]);
   });
 
-  it("bleue : +3 pièces", () => {
+  it("bleue : +4 pièces", () => {
     const banc = banc3();
     installer(banc, { j1: { pieces: 8 } });
     resoudre(banc, "bleue", "j1");
-    expect(banc.partie.joueur("j1").pieces).toBe(11);
+    expect(banc.partie.joueur("j1").pieces).toBe(12);
   });
 
-  it("rouge : −3 pièces, jamais sous 0", () => {
+  it("rouge : −2 pièces, jamais sous 0", () => {
     const banc = banc3();
     installer(banc, { j1: { pieces: 8 }, j2: { pieces: 2 } });
     resoudre(banc, "rouge", "j1");
     resoudre(banc, "rouge", "j2");
-    expect(banc.partie.joueur("j1").pieces).toBe(5);
+    expect(banc.partie.joueur("j1").pieces).toBe(6);
     expect(banc.partie.joueur("j2").pieces).toBe(0);
     expect(banc.partie.joueur("j1").stats.casesRouges).toBe(1);
   });
@@ -41,12 +41,12 @@ describe("cases du plateau", () => {
     expect(evenementsDe(banc, "message").some((e) => e.texte.includes("pas assez de pièces"))).toBe(true);
   });
 
-  it("Station : l’arrêt rend le joueur présent et ouvre l’offre commune de 4 objets, 2 exemplaires chacun", () => {
+  it("Station : l’arrêt rend le joueur présent et ouvre l’offre commune de 9 objets, 2 exemplaires chacun", () => {
     const banc = banc3();
     resoudre(banc, "boutique", "j1");
     const station = banc.partie.s.station;
     expect(station?.presents).toEqual(["j1"]);
-    expect(station?.offres).toHaveLength(4);
+    expect(station?.offres).toHaveLength(9);
     expect(station?.offres.every((o) => o.stock === 2)).toBe(true);
   });
 

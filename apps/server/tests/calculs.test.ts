@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { navetteOuverteAuTour } from "@blink/shared";
+import { PLATEAU_ANNEAU_NAVETTES, navetteOuverteAuTour } from "@blink/shared";
 import { Alea } from "../src/moteur/alea.js";
 import { HorlogeSimulee } from "../src/moteur/horloge.js";
-import { GRAPHE } from "../src/moteur/plateau.js";
+import { GraphePlateau } from "../src/moteur/plateau.js";
 import { dureeTourSecondes, plafonnerTours, prixBlinkPour, toursPour } from "../src/moteur/reglages.js";
 
-describe("nombre de tours et prix du Blink (game-design/07 et 02)", () => {
-  // Tableau de 07-regles-generales.md
+describe("nombre de tours et prix du Blink (tour par tour : 8 s + N × 25 s + mini-jeu de 200 s)", () => {
+  // Spec de la refonte, section 7 : environ 8 tours en 60 minutes à 8 joueurs, 10 à 4. Le tableau de
+  // 07-regles-generales.md (ancien rythme simultané) est remplacé ; reglages.json n’est pas touché ici.
   const attendu: Record<number, number[]> = {
-    30: [5, 5, 5, 5, 5, 5],
-    60: [12, 12, 11, 11, 11, 10],
-    90: [19, 18, 18, 17, 17, 16],
+    30: [5, 4, 4, 4, 4, 4],
+    60: [11, 10, 10, 9, 8, 8],
+    90: [18, 16, 15, 14, 13, 12],
   };
   for (const [duree, tours] of Object.entries(attendu)) {
     it(`${duree} minutes, de 3 à 8 joueurs`, () => {
@@ -18,15 +19,16 @@ describe("nombre de tours et prix du Blink (game-design/07 et 02)", () => {
     });
   }
 
-  it("durée d’un tour : 268, 276, 284, 291, 298 et 306 s (arrondies)", () => {
-    expect([3, 4, 5, 6, 7, 8].map((n) => Math.round(dureeTourSecondes(n)))).toEqual([269, 276, 284, 291, 299, 306]);
+  it("durée d’une manche : 8 s + 25 s par joueur + 200 s de mini-jeu", () => {
+    expect([3, 4, 5, 6, 7, 8].map((n) => dureeTourSecondes(n))).toEqual([283, 308, 333, 358, 383, 408]);
+    expect(dureeTourSecondes(4)).toBe(5 * 60 + 8); // « ≈ 5 min 20 à 4 joueurs »
+    expect(dureeTourSecondes(8)).toBe(6 * 60 + 48); // « 7 min à 8 joueurs »
   });
 
-  it("le prix du Blink suit le nombre de tours", () => {
+  it("le prix du Blink reste fixe à 20 pièces quel que soit le nombre de tours", () => {
     const prix = [4, 6, 7, 10, 11, 13, 14, 16, 17, 19].map((t) => prixBlinkPour(t));
-    expect(prix).toEqual([10, 10, 15, 15, 20, 20, 25, 25, 30, 30]);
-    // 60 min à 3 ou 4 joueurs : 12 tours, 20 pièces comme dans le PRD.
-    expect(prixBlinkPour(toursPour(60, 4))).toBe(20);
+    expect(prix).toEqual(Array(10).fill(20));
+    expect(prixBlinkPour(toursPour(90, 8))).toBe(20);
   });
 
   it("applique uniquement un plafond entier positif valide", () => {
@@ -76,26 +78,28 @@ describe("horloge simulée", () => {
 });
 
 describe("plateau Anneau et navettes", () => {
+  const graphe = new GraphePlateau(PLATEAU_ANNEAU_NAVETTES);
+
   it("compte 30 cases et la navette ouverte tourne 1, 2, 3, 1…", () => {
-    expect(GRAPHE.ids).toHaveLength(30);
+    expect(graphe.ids).toHaveLength(30);
     expect([1, 2, 3, 4, 5, 6, 7].map(navetteOuverteAuTour)).toEqual([1, 2, 3, 1, 2, 3, 1]);
   });
 
   it("offre deux routes à la fourche seulement si la navette est ouverte", () => {
-    const ouverte = GRAPHE.routes("A2", 3, "avant", new Set([1]));
+    const ouverte = graphe.routes("A2", 3, "avant", new Set([1]));
     expect(ouverte.map((r) => r.join(">")).sort()).toEqual(["A3>A4>A5", "A3>N1a>N1b"]);
-    const fermee = GRAPHE.routes("A2", 3, "avant", new Set([2]));
+    const fermee = graphe.routes("A2", 3, "avant", new Set([2]));
     expect(fermee.map((r) => r.join(">"))).toEqual(["A3>A4>A5"]);
   });
 
   it("à reculons, la navette ne s’emprunte qu’à la sortie et si elle est ouverte", () => {
-    expect(GRAPHE.routes("A14", 2, "arriere", new Set([1])).map((r) => r.join(">")).sort()).toEqual(["A13>A12", "N1b>N1a"]);
-    expect(GRAPHE.routes("A14", 2, "arriere", new Set([2])).map((r) => r.join(">"))).toEqual(["A13>A12"]);
+    expect(graphe.routes("A14", 2, "arriere", new Set([1])).map((r) => r.join(">")).sort()).toEqual(["A13>A12", "N1b>N1a"]);
+    expect(graphe.routes("A14", 2, "arriere", new Set([2])).map((r) => r.join(">"))).toEqual(["A13>A12"]);
   });
 
   it("la distance à travers les navettes est de 3 cases de A3 à A14", () => {
-    expect(GRAPHE.distance("A3", "A14")).toBe(3);
-    expect(GRAPHE.reculerSurAnneau("A5", 3)).toBe("A2");
-    expect(GRAPHE.reculerSurAnneau("A14", 1)).toBe("A13");
+    expect(graphe.distance("A3", "A14")).toBe(3);
+    expect(graphe.reculerSurAnneau("A5", 3)).toBe("A2");
+    expect(graphe.reculerSurAnneau("A14", 1)).toBe("A13");
   });
 });

@@ -5,13 +5,13 @@ import QRCode from "qrcode";
 import { JOUEURS_MAX, JOUEURS_MIN, type EtatPublic } from "@blink/shared";
 import { Casquette, Logo, Pion } from "../da";
 import { formaterHeure } from "../lib/format";
-import { jouer } from "../lib/son";
+import { jouerSon } from "../lib/sons";
 
 function useQr(texte: string): string {
   const [url, setUrl] = useState("");
   useEffect(() => {
     let ok = true;
-    QRCode.toDataURL(texte, { margin: 4, width: 420, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#FFFFFF" } })
+    QRCode.toDataURL(texte, { margin: 4, width: 360, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#FFFFFF" } })
       .then((u) => ok && setUrl(u))
       .catch(() => ok && setUrl(""));
     return () => {
@@ -34,11 +34,10 @@ export function Lobby({ etat, urlPublique }: { etat: EtatPublic; urlPublique: st
     if (neufs.length === 0) return;
     neufs.forEach((id) => connus.current.add(id));
     setArrivees((s) => new Set([...s, ...neufs]));
-    jouer("arrivee");
+    jouerSon("rejoindre");
   }, [etat.joueurs, nb]);
 
   const places = Array.from({ length: JOUEURS_MAX }, (_, i) => etat.joueurs[i] ?? null);
-  const libres = JOUEURS_MAX - nb;
   const { dureeMinutes, toursTotal } = etat.reglages;
   const competition = etat.reglages.preset === "competition";
 
@@ -53,9 +52,9 @@ export function Lobby({ etat, urlPublique }: { etat: EtatPublic; urlPublique: st
           <div className="lobby__qr">
             {qr ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={qr} alt={`QR code pour rejoindre la partie ${etat.code}`} width={420} height={420} />
+              <img src={qr} alt={`QR code pour rejoindre la partie ${etat.code}`} width={360} height={360} />
             ) : (
-              <div style={{ width: 420, height: 420 }} />
+              <div style={{ width: 360, height: 360 }} />
             )}
           </div>
           <div className="lobby__code">
@@ -100,13 +99,7 @@ export function Lobby({ etat, urlPublique }: { etat: EtatPublic; urlPublique: st
           <span className="t-pastille" data-preset={competition ? "competition" : "fete"}>
             {competition ? "Compétition, sans rattrapage" : "Fête, avec rattrapage"}
           </span>
-          <span className="t-consigne t-doux">
-            {nb < JOUEURS_MIN
-              ? `Il faut ${JOUEURS_MIN} participants au moins`
-              : libres > 0
-                ? `${libres} ${libres > 1 ? "places libres" : "place libre"}`
-                : "Tout le monde est là"}
-          </span>
+          {nb < JOUEURS_MIN && <span className="t-consigne t-doux">{`Il faut ${JOUEURS_MIN} participants au moins`}</span>}
         </div>
         {etat.categoriesBlinksFilants.length > 0 && (
           <div className="lobby__filants">

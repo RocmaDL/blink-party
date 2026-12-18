@@ -1,0 +1,14 @@
+{
+  "annonce_joueur": 1.5,
+  "de": 1.5,
+  "saut_case": 0.45,
+  "effet_case": 1.5,
+  "scene_max": 8,
+  "fin_joueur": 0.5,
+  "debut_tour": 8,
+  "choix_max": 20,
+  "route_max": 8,
+  "achat_max": 8,
+  "secours_marge": 3,
+  "auto_absent": 1.5
+}

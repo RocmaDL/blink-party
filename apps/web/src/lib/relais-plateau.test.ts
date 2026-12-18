@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import type { EtatPublic, Evenement } from "@blink/shared";
+import type { PontPlateau } from "./pont-plateau.ts";
+
+const { creerRelaisPlateau } = (await import(new URL("./relais-plateau.ts", import.meta.url).href)) as typeof import("./relais-plateau");
+
+function faussePont() {
+  const appels: { type: string; donnees: unknown }[] = [];
+  let auFini: ((ids: string[]) => void) | null = null;
+  const pont: PontPlateau = {
+    envoyerConfig: (c) => void appels.push({ type: "config", donnees: c }),
+    envoyerEtat: (e) => void appels.push({ type: "etat", donnees: e }),
+    envoyerEvenements: (l) => void appels.push({ type: "evenements", donnees: l }),
+    surFini: (cb) => {
+      auFini = cb;
+      return () => {
+        auFini = null;
+      };
+    },
+    surPret: () => () => undefined,
+    surErreur: () => () => undefined,
+    estPret: () => true,
+    detruire: () => undefined,
+  };
+  return { pont, appels, fini: (ids: string[]) => auFini?.(ids), ecoute: () => auFini !== null };
+}
+
+const etat = (tour: number) => ({ phase: "tour_joueur", tour }) as unknown as EtatPublic;
+const evt = (id: string): Evenement => ({ id, tour: 1, type: "message", texte: id }) as Evenement;
+
+describe("relais du plateau", () => {
+  it("masquee_puis_visible_sans_recharger : un seul pont, l’état courant est renvoyé au retour", () => {
+    const m = faussePont();
+    const r = creerRelaisPlateau({ pont: m.pont, config: { qualite: "haute" }, confirmer: () => undefined });
+    r.majVisible(true);
+    r.majEtat(etat(1));
+    r.majVisible(false);
+    r.majEtat(etat(2)); // pendant le mini-jeu, l’état continue d’arriver
+    m.appels.length = 0;
+    r.majVisible(true);
+    assert.deepEqual(m.appels.map((a) => a.type), ["etat"]);
+    assert.equal((m.appels[0]!.donnees as { tour: number }).tour, 2);
+    // Rester visible ne renvoie rien de plus.
+    r.majVisible(true);
+    assert.equal(m.appels.length, 1);
+  });
+
+  it("evenements_toujours_transmis_meme_masque : Godot acquitte aussi hors écran", () => {
+    const m = faussePont();
+    const r = creerRelaisPlateau({ pont: m.pont, config: { qualite: "haute" }, confirmer: () => undefined });
+    r.majVisible(false);
+    r.recevoir([evt("e1")]);
+    assert.equal(m.appels.filter((a) => a.type === "evenements").length, 1);
+  });
+
+  it("fini_relaye_au_serveur : les ids arrivent à confirmer, une seule fois chacun", () => {
+    const m = faussePont();
+    const envoyes: string[][] = [];
+    creerRelaisPlateau({ pont: m.pont, config: { qualite: "haute" }, confirmer: (ids) => envoyes.push(ids) });
+    m.fini(["e1", "e2"]);
+    m.fini(["e2", "e3"]);
+    m.fini(["e1"]);
+    assert.deepEqual(envoyes, [["e1", "e2"], ["e3"]]);
+  });
+
+  it("lots_relayes_dans_l_ordre : sans doublon, sans lot vide", () => {
+    const m = faussePont();
+    const r = creerRelaisPlateau({ pont: m.pont, config: { qualite: "haute" }, confirmer: () => undefined });
+    r.recevoir([evt("e1"), evt("e2")]);
+    r.recevoir([evt("e3")]);
+    r.recevoir([evt("e2"), evt("e3")]);
+    r.recevoir([]);
+    const lots = m.appels.filter((a) => a.type === "evenements").map((a) => (a.donnees as Evenement[]).map((e) => e.id));
+    assert.deepEqual(lots, [["e1", "e2"], ["e3"]]);
+  });
+
+  it("detruire_arrete_d_ecouter", () => {
+    const m = faussePont();
+    const r = creerRelaisPlateau({ pont: m.pont, config: { qualite: "haute" }, confirmer: () => undefined });
+    assert.ok(m.ecoute());
+    r.detruire();
+    assert.equal(m.ecoute(), false);
+  });
+});

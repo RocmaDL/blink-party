@@ -1,12 +1,17 @@
 "use client";
 
+import { useEffect } from "react";
 import type { EtatPublic } from "@blink/shared";
 import { Mira, Pion } from "../da";
+import { jouerSon } from "../lib/sons";
 import { trouverMiniJeu } from "../mini-jeux";
 
 /** Transition « Clin d’œil n° X » : le nom du mini-jeu, avant l’intro. */
 export function TransitionClin({ etat }: { etat: EtatPublic }) {
   const mj = etat.miniJeu;
+  useEffect(() => {
+    jouerSon("mini_jeu_intro");
+  }, []);
   return (
     <div className="tele-ecran tele-ecran--releve">
       <div className="clin">

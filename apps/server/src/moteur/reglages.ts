@@ -58,17 +58,18 @@ export interface Reglages {
 
 export const REGLAGES: Reglages = reglagesJson as unknown as Reglages;
 
-/** Durées des phases, en millisecondes (game-design/01-boucle-de-tour.md). Surchargeables pour les tests. */
+/**
+ * Que fait le moteur quand le joueur actif ne répond pas à la proposition du Blink (8 s écoulées, ou joueur absent
+ * qui joue automatiquement) ? Les bots décident eux-mêmes. Décision de Rocma, 18/12 : « refuser ».
+ */
+export const BLINK_ACHAT_SANS_REPONSE: "acheter" | "refuser" = "refuser";
+
+/**
+ * Durées des phases hors tour d’un joueur, en millisecondes. Les durées du tour d’un joueur (annonce, dé, saut de
+ * case, effet de case, délais de choix…) viennent de la table de rythme partagée (`RYTHME`, @blink/shared).
+ * Surchargeables pour les tests.
+ */
 export interface Durees {
-  annonceMs: (nbJoueurs: number) => number;
-  fenetreObjetsDeMs: number;
-  fenetreObjetsSeulsMs: number;
-  revelationMs: (nbJoueurs: number) => number;
-  routeMs: number;
-  deplacementMs: (nbJoueurs: number, plusLongChemin: number) => number;
-  blinkMs: number;
-  recapMs: (nbJoueurs: number, nbScenes: number) => number;
-  stationMs: number;
   transitionMiniJeuMs: number;
   introMiniJeuMs: number;
   resultatsMiniJeuMs: number;
@@ -83,15 +84,6 @@ export interface Durees {
 }
 
 export const DUREES: Durees = {
-  annonceMs: (n) => (n <= 5 ? 6000 : 8000),
-  fenetreObjetsDeMs: 15_000,
-  fenetreObjetsSeulsMs: 10_000,
-  revelationMs: (n) => (n <= 4 ? 4000 : 8000),
-  routeMs: 6000,
-  deplacementMs: (n, plusLong) => Math.max(n <= 4 ? 8000 : 10_000, 500 * plusLong + 2000),
-  blinkMs: 4000,
-  recapMs: (n, scenes) => 8000 + 1000 * n + 4000 * Math.min(3, scenes),
-  stationMs: 15_000,
   transitionMiniJeuMs: 5000,
   introMiniJeuMs: 15_000,
   resultatsMiniJeuMs: 15_000,
@@ -104,9 +96,12 @@ export const DUREES: Durees = {
   botDelaiMaxMs: 3500,
 };
 
-/** Durée nominale d’un tour en secondes, pour N joueurs (07-regles-generales.md). */
-export function dureeTourSecondes(nbJoueurs: number, r: Reglages = REGLAGES): number {
-  return r.duree.plateau_base_s + r.duree.plateau_par_joueur_s * nbJoueurs + r.duree.mini_jeu_nominal_s;
+/**
+ * Durée nominale d’une manche en secondes, pour N joueurs (spec de la refonte, section 7) :
+ * début de tour 8 s + 25 s par joueur + mini-jeu (200 s environ).
+ */
+export function dureeTourSecondes(nbJoueurs: number, _r: Reglages = REGLAGES): number {
+  return 8 + nbJoueurs * 25 + 200;
 }
 
 /** Nombre de tours pour une durée en minutes (minimum 4). */

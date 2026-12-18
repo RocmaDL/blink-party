@@ -1,6 +1,6 @@
 // États d’exemple pour /apercu : aucun serveur n’est nécessaire.
 
-import type { EtatPrive, EtatPublic, Evenement, JoueurPublic, Phase } from "@blink/shared";
+import type { EtapeTourJoueur, EtatPrive, EtatPublic, Evenement, JoueurPublic, Phase } from "@blink/shared";
 
 const NOMS: Pick<JoueurPublic, "pseudo" | "astre" | "couleur" | "estBot">[] = [
   { pseudo: "Inès", astre: "comete", couleur: "pomme", estBot: false },
@@ -10,7 +10,7 @@ const NOMS: Pick<JoueurPublic, "pseudo" | "astre" | "couleur" | "estBot">[] = [
   { pseudo: "Nina", astre: "croissant", couleur: "ciel", estBot: false },
   { pseudo: "Bot Lune", astre: "fusee", couleur: "lune", estBot: true },
 ];
-const POSITIONS = ["A1", "A5", "A9", "A12", "A15", "A20"];
+const POSITIONS = ["P1", "P5", "P9", "P12", "P14", "P2"];
 const BLINKS = [3, 2, 2, 1, 1, 0];
 const PIECES = [24, 31, 12, 18, 7, 9];
 
@@ -46,7 +46,11 @@ export function etatBase(phase: Phase, surcharge: Partial<EtatPublic> = {}): Eta
     capitaineId: "j1",
     joueurs: js,
     classement: js.map((j) => j.id),
-    plateau: { id: "anneau-navettes", navetteOuverte: 2, caseBlink: "A9", prixBlink: 20 },
+    ordre: [],
+    joueurActifId: null,
+    etape: null,
+    pasRestants: null,
+    plateau: { id: "anneau-navettes", navetteOuverte: 2, caseBlink: "P9", prixBlink: 20 },
     categoriesBlinksFilants: [
       { id: "objets", libelle: "Le plus d’objets utilisés" },
       { id: "pieces", libelle: "Le plus de pièces gagnées" },
@@ -57,6 +61,18 @@ export function etatBase(phase: Phase, surcharge: Partial<EtatPublic> = {}): Eta
     fin: null,
     ...surcharge,
   };
+}
+
+/** Un tour de joueur à une étape donnée (ordre de passage fixé, `joueurActifId` en cours). */
+export function etatTour(etape: EtapeTourJoueur, joueurActifId: string, surcharge: Partial<EtatPublic> = {}): EtatPublic {
+  return etatBase("tour_joueur", {
+    ordre: ["j2", "j1", "j3", "j5", "j4", "j6"],
+    joueurActifId,
+    etape,
+    pasRestants: etape === "deplacement" ? 3 : null,
+    phaseFinA: etape === "choix" ? Date.now() + 14000 : etape === "route" || etape === "blink" || etape === "station" ? Date.now() + 6000 : null,
+    ...surcharge,
+  });
 }
 
 export function etatLobby(surcharge: Partial<EtatPublic> = {}): EtatPublic {
@@ -86,18 +102,6 @@ export function etatFin(phase: "bonus_fin" | "podium"): EtatPublic {
       tirage: false,
     },
   };
-}
-
-export function evenementsExemple(): Evenement[] {
-  return [
-    { id: "e1", tour: 4, type: "de", joueurId: "j1", valeurs: [4], total: 4 },
-    { id: "e2", tour: 4, type: "de", joueurId: "j2", valeurs: [3, 5], total: 8 },
-    { id: "e3", tour: 4, type: "de", joueurId: "j3", valeurs: [6], total: 6 },
-    { id: "e4", tour: 4, type: "objet_utilise", joueurId: "j2", objet: "de_double", effet: "Deux dés" },
-    { id: "e5", tour: 4, type: "pieces", joueurId: "j1", delta: 3, raison: "case bleue" },
-    { id: "e6", tour: 4, type: "pieces", joueurId: "j3", delta: -3, raison: "case rouge" },
-    { id: "e7", tour: 4, type: "rattrapage", joueurId: "j5", description: "objets 20 % moins chers pour Nina" },
-  ];
 }
 
 export function evenementsRecompenses(): Evenement[] {

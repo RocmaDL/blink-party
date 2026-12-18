@@ -48,7 +48,8 @@ export function abonnerSon(cb: () => void): () => void {
   };
 }
 
-function contexte(): AudioContext | null {
+/** Contexte audio partagé par `son.ts` et `sons.ts` (un seul déblocage pour tout). */
+export function contexteAudio(): AudioContext | null {
   if (typeof window === "undefined") return null;
   if (!ctx) {
     const Classe = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -60,7 +61,7 @@ function contexte(): AudioContext | null {
 
 /** À appeler au premier geste : les navigateurs interdisent le son avant. */
 export function debloquerSon(): boolean {
-  const c = contexte();
+  const c = contexteAudio();
   if (!c) return false;
   if (c.state === "suspended") void c.resume();
   return c.state === "running";
@@ -86,7 +87,7 @@ function note(c: AudioContext, freq: number, debut: number, duree: number, type:
 
 export function jouer(effet: Effet): void {
   if (coupe) return;
-  const c = contexte();
+  const c = contexteAudio();
   if (!c || c.state !== "running") return;
   const t = c.currentTime;
   switch (effet) {

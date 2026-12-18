@@ -1,43 +1,36 @@
-// Résolution des cases et récap express (étape 7) : pièges, effets de case dans l’ordre de priorité,
-// ouverture de la Station, déplacements forcés, réapparition du Blink.
+// Résolution de la case d’arrivée du joueur actif (étape « case ») : piège posé, effet de case, déplacements forcés
+// demandés par l’effet, réapparition du Blink s’il s’est envolé.
 import { REGISTRE_CASES } from "../cases/index.js";
 import { replacerBlink } from "./blink-moteur.js";
 import type { Partie } from "./partie.js";
-import { ouvrirFenetreStation } from "./station-moteur.js";
+import type { JoueurEtat } from "./types.js";
 
-export function resoudreCases(p: Partie): void {
+export function resoudreCaseJoueur(p: Partie, j: JoueurEtat): void {
   const s = p.s;
   p.deplacementsForces = [];
   p.echangesDifferes = [];
 
-  // 1. Pièges posés qui touchent un pion arrêté dessus (le poseur excepté).
-  for (const j of p.joueursEnPriorite()) {
-    if (!j.position || !j.tour.adeplace) continue;
+  if (j.position && j.tour.adeplace) {
+    // 1. Piège posé qui touche un pion arrêté dessus (le poseur excepté).
     const i = s.pieges.findIndex((t) => t.caseId === j.position && t.poseurId !== j.id);
-    if (i < 0) continue;
-    s.pieges.splice(i, 1);
-    const perte = p.reglages.objets["peau_de_banane"]?.perte ?? 5;
-    p.api.perdrePieces(j.id, perte, "peau de banane");
-    p.api.message(`${j.pseudo} glisse sur une peau de banane.`);
+    if (i >= 0) {
+      s.pieges.splice(i, 1);
+      const perte = p.reglages.objets["peau_de_banane"]?.perte ?? 5;
+      p.api.perdrePieces(j.id, perte, "peau de banane");
+      p.api.message(`${j.pseudo} glisse sur une peau de banane.`);
+    }
+
+    // 2. Effet de case. L’effet bleu est suspendu sur la case du Blink ; la Station a déjà été jouée à son étape.
+    const type = j.tour.arriveSurBlink ? "blink" : p.graphe.type(j.position);
+    if (type !== "boutique") REGISTRE_CASES.get(type)?.resoudre({ api: p.api, joueur: j, caseId: j.position });
   }
 
-  // 2. Effets de case, joueur par joueur dans l’ordre de priorité. L’effet bleu est suspendu sur la case du Blink.
-  for (const j of p.joueursEnPriorite()) {
-    if (!j.position || !j.tour.adeplace) continue;
-    const type = j.position === s.caseBlink ? "blink" : p.graphe.type(j.position);
-    const module = REGISTRE_CASES.get(type);
-    module?.resoudre({ api: p.api, joueur: j, caseId: j.position });
-  }
-
-  // 3. Fenêtre de la Station pour les pions arrêtés sur une case Boutique.
-  if (s.station && s.station.presents.length > 0) ouvrirFenetreStation(p);
-
-  // 4. Déplacements forcés : ils n’activent pas la case d’arrivée.
+  // 3. Déplacements forcés : ils n’activent pas la case d’arrivée.
   for (const f of p.deplacementsForces) {
-    const j = p.joueur(f.id);
-    if (!j.position) continue;
-    p.evenement({ type: "deplacement", joueurId: j.id, chemin: [j.position, f.vers] });
-    j.position = f.vers;
+    const x = p.joueur(f.id);
+    if (!x.position) continue;
+    p.evenement({ type: "deplacement", joueurId: x.id, chemin: [x.position, f.vers] });
+    x.position = f.vers;
   }
   for (const e of p.echangesDifferes) {
     const a = p.joueur(e.a);
@@ -50,6 +43,6 @@ export function resoudreCases(p: Partie): void {
   p.deplacementsForces = [];
   p.echangesDifferes = [];
 
-  // 5. Réapparition du Blink si au moins un joueur l’a acheté ou si un Chaos l’a envolé.
-  replacerBlink(p);
+  // 4. Réapparition du Blink si un Chaos l’a envolé (l’achat, lui, le déplace tout de suite).
+  if (s.blinkEnvole) replacerBlink(p);
 }

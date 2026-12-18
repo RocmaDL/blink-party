@@ -30,7 +30,7 @@ function ApercuTele({ s }: { s: ScenarioTele }) {
       <EcranTele
         etat={etat}
         evenements={lot.filter((e) => !jouesIds.includes(e.id))}
-        marquerJoues={(ids) => setJoues((j) => [...j, ...ids])}
+        confirmerJoues={(ids) => setJoues((j) => [...j, ...ids])}
         abonnerEvenements={abonner}
         maintenant={maintenant}
         urlPublique="http://192.168.1.20:3000"

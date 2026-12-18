@@ -5,6 +5,7 @@ import { createServer } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PersistanceMemoire } from "../src/persistance/memoire.js";
 import { demarrerServeur, type ServeurJeu } from "../src/serveur.js";
+import { HorlogeAcceleree } from "./aides.js";
 
 function portLibre(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -25,20 +26,47 @@ interface Suivi {
   versions: number[];
   erreurs: { code: string; message: string }[];
   vues: { miniJeuId: string; vue: unknown }[];
+  /** Identifiants des événements reçus (la télé en rend compte avec `tele:fini`). */
+  evenements: string[];
+  /** Joueurs actifs et étapes vus dans les états reçus (tous, pas seulement le dernier). */
+  actifs: Set<string>;
+  etapes: Set<string>;
 }
 
-function suivre(room: Room): Suivi {
-  const suivi: Suivi = { room, etat: null, prive: null, nbEtats: 0, versions: [], erreurs: [], vues: [] };
+/**
+ * `fini` : la télé répond `tele:fini` pour chaque lot d’événements (sinon elle reste muette).
+ * `joue` : le joueur joue son tour tout seul (dé, route par défaut, Blink, Station) à chaque état privé reçu.
+ */
+function suivre(room: Room, options: { fini?: boolean; joue?: boolean } = {}): Suivi {
+  const suivi: Suivi = { room, etat: null, prive: null, nbEtats: 0, versions: [], erreurs: [], vues: [], evenements: [], actifs: new Set(), etapes: new Set() };
   room.onMessage("etat", (e: EtatPublic) => {
     suivi.etat = e;
+    if (e.joueurActifId) suivi.actifs.add(e.joueurActifId);
+    if (e.etape) suivi.etapes.add(e.etape);
     suivi.nbEtats += 1;
     suivi.versions.push(e.version);
   });
-  room.onMessage("prive", (p: EtatPrive) => (suivi.prive = p));
+  room.onMessage("prive", (p: EtatPrive) => {
+    suivi.prive = p;
+    if (options.joue) repondre(room, p);
+  });
   room.onMessage("erreur", (e: { code: string; message: string }) => suivi.erreurs.push(e));
   room.onMessage("miniJeu:vue", (v: { miniJeuId: string; vue: unknown }) => suivi.vues.push(v));
-  room.onMessage("evenements", () => undefined);
+  room.onMessage("evenements", (evts: { id: string }[]) => {
+    suivi.evenements.push(...evts.map((e) => e.id));
+    if (options.fini) room.send("tele:fini", { ids: evts.map((e) => e.id) });
+  });
   return suivi;
+}
+
+/** Ce que ferait un joueur qui joue vite : dé d’ordre, dé du tour, route par défaut, Blink, fermer la Station. */
+function repondre(room: Room, prive: EtatPrive): void {
+  const a = prive.actionAttendue;
+  if (!a) return;
+  if (a.type === "de_ordre" || (a.type === "mon_tour" && !a.deJaLance)) room.send("action", { type: "lancer_de" });
+  else if (a.type === "route") room.send("action", { type: "choisir_route", direction: a.parDefaut });
+  else if (a.type === "blink") room.send("action", { type: "acheter_blink", accepte: true });
+  else if (a.type === "station") room.send("action", { type: "station_fermer" });
 }
 
 async function attendre(condition: () => boolean, message: string, maxMs = 8000): Promise<void> {
@@ -62,24 +90,9 @@ describe("serveur Colyseus : une Télé et trois joueurs", () => {
       hote: "127.0.0.1",
       persistance,
       arretPropre: false,
-      optionsPartie: {
-        botsActifs: false,
-        durees: {
-          annonceMs: () => 60,
-          fenetreObjetsDeMs: 1500,
-          fenetreObjetsSeulsMs: 1000,
-          revelationMs: () => 60,
-          routeMs: 300,
-          deplacementMs: () => 60,
-          blinkMs: 200,
-          recapMs: () => 80,
-          stationMs: 200,
-          transitionMiniJeuMs: 60,
-          introMiniJeuMs: 80,
-          resultatsMiniJeuMs: 80,
-          recompensesMs: 200,
-        },
-      },
+      // Horloge 25 fois plus rapide : la table de rythme (8 s de début de tour, 3 s de secours…) reste celle du jeu.
+      horloge: new HorlogeAcceleree(25),
+      optionsPartie: { botsActifs: false },
     });
     client = new Client(`ws://127.0.0.1:${port}`);
   });
@@ -98,7 +111,7 @@ describe("serveur Colyseus : une Télé et trois joueurs", () => {
   it("joue un tour, puis coupe et reconnecte un joueur", async () => {
     // --- Télé : crée la partie, le code de la salle est le code de partie à 4 caractères.
     const roomTele = await client.create("partie", { role: "tele" });
-    const tele = suivre(roomTele);
+    const tele = suivre(roomTele, { fini: true });
     const code = roomTele.roomId;
     expect(code).toHaveLength(4);
     expect([...code].every((c) => ALPHABET_CODE.includes(c))).toBe(true);
@@ -110,7 +123,7 @@ describe("serveur Colyseus : une Télé et trois joueurs", () => {
     const joueurs: Suivi[] = [];
     for (let i = 1; i <= 3; i++) {
       const room = await client.joinById(code, { role: "joueur", appareilId: `appareil-test-${i}` });
-      const s = suivre(room);
+      const s = suivre(room, { joue: true });
       joueurs.push(s);
       await attendre(() => s.prive !== null, `état privé du joueur ${i}`);
       expect(s.prive?.actionAttendue?.type).toBe("profil");
@@ -134,24 +147,23 @@ describe("serveur Colyseus : une Télé et trois joueurs", () => {
     await attendre(() => j2.erreurs.length > 1, "erreur pour l’action invalide");
     expect(j2.erreurs[1]?.code).toBe("message_invalide");
 
-    // --- Le Capitaine lance : annonce, puis phase objets et dé.
+    // --- Le Capitaine lance : dé d’ordre de passage (chaque téléphone reçoit « de_ordre »), puis les tours un par un.
     j1.room.send("lancer", {});
-    await attendre(() => tele.etat?.phase === "objets_de", "phase objets et dé");
-    expect(tele.etat?.tour).toBe(1);
+    await attendre(() => tele.etat?.phase !== "lobby", "la partie démarre");
     const versionDebut = tele.etat?.version ?? 0;
+    // La télé ne reçoit un « fini » valable que d’elle-même : un joueur qui en envoie un est refusé.
+    j2.room.send("tele:fini", { ids: ["e1"] });
+    await attendre(() => j2.erreurs.some((e) => e.code === "pas_tele"), "tele:fini refusé à un joueur");
+    j2.erreurs.length = 0;
+    await attendre(() => (tele.etat?.ordre.length ?? 0) === 3, "ordre de passage fixé");
+    expect(new Set(tele.etat?.ordre).size).toBe(3);
 
-    // --- Chaque joueur lance son dé : il reçoit sa valeur en privé, pas les autres.
-    for (const s of joueurs) {
-      s.room.send("action", { type: "lancer_de" });
-    }
-    await attendre(() => joueurs.every((s) => s.prive?.deTire != null), "dés tirés");
-    for (const s of joueurs) expect(s.prive?.deTire).toBeGreaterThanOrEqual(1);
-    for (const s of joueurs) s.room.send("action", { type: "pret" });
-
-    // --- Le tour avance seul (dé automatique, routes par défaut, Blink, Station) jusqu’au mini-jeu.
-    await attendre(() => tele.etat?.phase === "mini_jeu" && tele.etat.sousPhase === "jeu", "mini-jeu en phase de jeu", 15000).catch((e: Error) => {
-      throw new Error(`${e.message} (phase ${tele.etat?.phase}, tour ${tele.etat?.tour}, erreurs ${JSON.stringify(joueurs.map((s) => s.erreurs))}, actions ${JSON.stringify(joueurs.map((s) => s.prive?.actionAttendue))})`);
+    // --- Un joueur à la fois : la télé voit le joueur actif et l’étape.
+    await attendre(() => tele.etat?.phase === "mini_jeu" && tele.etat.sousPhase === "jeu", "mini-jeu en phase de jeu", 20000).catch((e: Error) => {
+      throw new Error(`${e.message} (phase ${tele.etat?.phase}, étape ${tele.etat?.etape}, tour ${tele.etat?.tour}, erreurs ${JSON.stringify(joueurs.map((s) => s.erreurs))}, actions ${JSON.stringify(joueurs.map((s) => s.prive?.actionAttendue))})`);
     });
+    expect(tele.actifs.size).toBe(3); // les trois joueurs ont eu leur tour
+    for (const etape of ["annonce", "choix", "de", "deplacement", "fin"]) expect(tele.etapes.has(etape)).toBe(true);
     expect(tele.etat?.version ?? 0).toBeGreaterThan(versionDebut);
     expect(tele.etat?.miniJeu?.id).toBe("compte-juste");
     // Les versions de l’état sont croissantes.
@@ -190,6 +202,28 @@ describe("serveur Colyseus : une Télé et trois joueurs", () => {
     expect(persistance.nbInstantanes).toBeGreaterThan(5);
     await roomTele.leave();
     for (const s of [j1, j2, retour]) await s.room.leave();
+  });
+
+  it("télé muette : aucune réponse `tele:fini`, la partie avance au délai de secours (durée prévue + 3 s)", async () => {
+    const roomTele = await client.create("partie", { role: "tele" });
+    const tele = suivre(roomTele); // muette
+    const code = roomTele.roomId;
+    const joueurs: Suivi[] = [];
+    for (let i = 1; i <= 3; i++) {
+      const room = await client.joinById(code, { role: "joueur", appareilId: `appareil-muette-${i}` });
+      const s = suivre(room, { joue: true });
+      joueurs.push(s);
+      await attendre(() => s.prive !== null, `état privé du joueur ${i}`);
+      room.send("profil", { pseudo: `Muet ${i}`, astre: s.prive?.profilPropose?.astre, couleur: s.prive?.profilPropose?.couleur });
+      await attendre(() => s.prive?.actionAttendue?.type === "attente", `profil validé du joueur ${i}`);
+    }
+    const [cap] = joueurs as [Suivi, Suivi, Suivi];
+    cap.room.send("lancer", {});
+    await attendre(() => tele.etat?.phase === "mini_jeu", "mini-jeu atteint sans aucun fini de la télé", 40000);
+    expect(tele.evenements.length).toBeGreaterThan(10); // la télé a bien reçu les événements, sans y répondre
+    expect(new Set(tele.etat?.ordre).size).toBe(3);
+    await roomTele.leave();
+    for (const s of joueurs) await s.room.leave();
   });
 
   it("réglages : préréglage Compétition via le réseau, jeter_objet et retour_lobby refusés hors contexte", async () => {

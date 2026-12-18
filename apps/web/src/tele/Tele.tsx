@@ -5,7 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import type { Evenement, EtatPublic } from "@blink/shared";
 import { chargerConfig } from "../lib/config";
 import { useCompteARebours } from "../lib/horloge";
-import { abonnerSon, debloquerSon, jouer, lireSonCoupe, reglerSonCoupe, sonDebloque } from "../lib/son";
+import { abonnerSon, debloquerSon, lireSonCoupe, reglerSonCoupe, sonDebloque } from "../lib/son";
+import { arreterBoucle, demarrerBoucle, jouerSon } from "../lib/sons";
 import { useSalle, type VueMiniJeu, type StatutSalle } from "../lib/salle";
 import { Ciel } from "./Ciel";
 import { Echelle } from "./Echelle";
@@ -13,8 +14,8 @@ import { EcranJeu } from "./EcranJeu";
 import { BlinksFilants, Podium, Recompenses } from "./Fin";
 import { Lobby } from "./Lobby";
 import { HoteMiniJeu, TransitionClin } from "./MiniJeuTele";
-import { useMiseEnScene } from "./mise-en-scene";
-import { SceneTele } from "./Scenes";
+import { useJournal } from "./mise-en-scene";
+import { PlateauGodot } from "./PlateauGodot";
 
 type Groupe = "lobby" | "jeu" | "clin" | "mini_jeu" | "recompenses" | "filants" | "podium";
 
@@ -37,28 +38,39 @@ export function groupeDe(etat: EtatPublic): Groupe {
   }
 }
 
-function BoutonSon() {
+function BoutonSon({ groupe, surDeblocage }: { groupe: Groupe; surDeblocage: () => void }) {
   const coupe = useSyncExternalStore(abonnerSon, lireSonCoupe, () => false);
   const [actif, setActif] = useState(false);
   useEffect(() => {
-    const debloquer = () => setActif(debloquerSon() || sonDebloque());
+    const debloquer = () => {
+      const ok = debloquerSon() || sonDebloque();
+      setActif(ok);
+      if (ok) surDeblocage();
+    };
     window.addEventListener("pointerdown", debloquer);
     window.addEventListener("keydown", debloquer);
     return () => {
       window.removeEventListener("pointerdown", debloquer);
       window.removeEventListener("keydown", debloquer);
     };
-  }, []);
+  }, [surDeblocage]);
+  // Sur le plateau, le bouton ne reste que tant que le son n’est pas débloqué (Godot occupe l’écran).
+  if (groupe === "jeu" && actif && !coupe) return null;
   return (
     <button
       type="button"
-      className="btn-son"
+      className={`btn-son ${actif && !coupe ? "btn-son--actif" : ""} ${groupe === "lobby" ? "btn-son--lobby" : ""}`}
       aria-pressed={coupe}
       onClick={() => {
         debloquerSon();
         setActif(true);
         reglerSonCoupe(!coupe);
-        if (coupe) jouer("clin");
+        if (coupe) {
+          jouerSon("pret");
+          surDeblocage();
+        } else {
+          arreterBoucle("musique_lobby");
+        }
       }}
     >
       {coupe ? "Son coupé" : actif ? "Son actif" : "Activer le son"}
@@ -79,7 +91,7 @@ function usePaupieres(groupe: Groupe) {
     if (groupe === affiche) return;
     const t0 = setTimeout(() => {
       setRideau("fermees");
-      jouer("paupieres");
+      jouerSon("transition");
     }, 0);
     const t1 = setTimeout(() => {
       setAffiche(groupe);
@@ -98,7 +110,8 @@ function usePaupieres(groupe: Groupe) {
 export interface PropsEcranTele {
   etat: EtatPublic;
   evenements: Evenement[];
-  marquerJoues: (ids: string[]) => void;
+  /** Godot a fini de jouer ces événements : retirés de la file, `tele:fini` envoyé au serveur. */
+  confirmerJoues: (ids: string[]) => void;
   abonnerEvenements: (cb: (lot: Evenement[]) => void) => () => void;
   maintenant: () => number;
   urlPublique: string;
@@ -106,53 +119,41 @@ export interface PropsEcranTele {
   statut?: StatutSalle;
 }
 
-export function EcranTele({ etat, evenements, marquerJoues, abonnerEvenements, maintenant, urlPublique, vueMiniJeu, statut = "connecte" }: PropsEcranTele) {
-  const nomDe = useCallback((id: string) => etat.joueurs.find((j) => j.id === id)?.pseudo ?? "Quelqu’un", [etat.joueurs]);
-  const { pastilles, bandeau, scene, journal } = useMiseEnScene(abonnerEvenements, nomDe, etat.tour);
+export function EcranTele({ etat, evenements, confirmerJoues, abonnerEvenements, maintenant, urlPublique, vueMiniJeu, statut = "connecte" }: PropsEcranTele) {
+  const journal = useJournal(abonnerEvenements, etat.tour);
   const secondes = useCompteARebours(etat.phaseFinA, maintenant);
   const groupe = groupeDe(etat);
   const { affiche, rideau } = usePaupieres(groupe);
 
-  // Mira : 2 s au plus, quand un Coup de pouce est annoncé.
-  const [miraVisible, setMiraVisible] = useState(false);
+  // Musique du lobby (si le manifeste la fournit) : démarre une fois le son débloqué, s’arrête au départ.
+  const surDeblocage = useCallback(() => {
+    if (affiche === "lobby") setTimeout(() => demarrerBoucle("musique_lobby"), 150);
+  }, [affiche]);
   useEffect(() => {
-    if (!bandeau?.coupDePouce) return;
-    const debut = setTimeout(() => setMiraVisible(true), 0);
-    const id = setTimeout(() => setMiraVisible(false), 2000);
-    return () => {
-      clearTimeout(debut);
-      clearTimeout(id);
-    };
-  }, [bandeau?.id, bandeau?.coupDePouce]);
+    if (affiche !== "lobby") arreterBoucle("musique_lobby");
+  }, [affiche]);
+
+  // Dernières secondes d’un mini-jeu : un tic par seconde.
+  useEffect(() => {
+    if (affiche === "mini_jeu" && secondes !== null && secondes > 0 && secondes <= 3) jouerSon("compteur_tic");
+  }, [affiche, secondes]);
 
   const vue = vueMiniJeu && etat.miniJeu && vueMiniJeu.miniJeuId === etat.miniJeu.id ? vueMiniJeu.vue : (vueMiniJeu?.vue ?? null);
 
   return (
     <>
       <Ciel />
+      <PlateauGodot etat={etat} evenementsEnAttente={evenements} abonnerEvenements={abonnerEvenements} confirmerJoues={confirmerJoues} visible={affiche === "jeu"} />
       {affiche === "lobby" && <Lobby etat={etat} urlPublique={urlPublique} />}
-      {etat.phase !== "lobby" && (
-        <EcranJeu
-          etat={etat}
-          evenements={evenements}
-          onEvenementsJoues={marquerJoues}
-          pastilles={pastilles}
-          bandeau={bandeau}
-          journal={journal}
-          secondes={secondes}
-          miraVisible={miraVisible}
-          masquee={affiche !== "jeu"}
-        />
-      )}
+      {affiche === "jeu" && <EcranJeu etat={etat} secondes={secondes} />}
       {affiche === "clin" && <TransitionClin etat={etat} />}
       {affiche === "mini_jeu" && <HoteMiniJeu etat={etat} vue={vue} maintenant={maintenant} secondes={secondes} />}
       {affiche === "recompenses" && <Recompenses etat={etat} journal={journal} />}
       {affiche === "filants" && <BlinksFilants etat={etat} />}
       {affiche === "podium" && <Podium etat={etat} />}
-      {scene && affiche === "jeu" && <SceneTele key={scene.cle} etat={etat} scene={scene} />}
       <div className={`paupieres ${rideau}`} aria-hidden="true" />
       {statut !== "connecte" && <div className="reconnexion" role="status">Reconnexion…</div>}
-      <BoutonSon />
+      <BoutonSon groupe={affiche} surDeblocage={surDeblocage} />
     </>
   );
 }
@@ -196,7 +197,7 @@ export function Tele({ code }: { code: string }) {
       <EcranTele
         etat={etat}
         evenements={salle.evenements}
-        marquerJoues={salle.marquerJoues}
+        confirmerJoues={salle.confirmerJoues}
         abonnerEvenements={salle.abonnerEvenements}
         maintenant={salle.maintenant}
         urlPublique={urlPublique || (typeof window !== "undefined" ? window.location.origin : "")}
@@ -204,7 +205,7 @@ export function Tele({ code }: { code: string }) {
         statut={statut}
       />
     );
-  }, [etat, statut, code, salle.evenements, salle.marquerJoues, salle.abonnerEvenements, salle.maintenant, urlPublique, salle.vueMiniJeu]);
+  }, [etat, statut, code, salle.evenements, salle.confirmerJoues, salle.abonnerEvenements, salle.maintenant, urlPublique, salle.vueMiniJeu]);
 
   return (
     <Echelle>

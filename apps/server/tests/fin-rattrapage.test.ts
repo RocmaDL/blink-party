@@ -94,32 +94,32 @@ describe("Blinks filants", () => {
 
 describe("rattrapage", () => {
   it("affiche la remise de 30 % à la Station et prélève le prix remisé", () => {
-    const banc = creerBanc({ humains: 3, partie: { botsActifs: false } });
-    const j = banc.partie.joueur("j3");
-    banc.partie.s.phase = "station";
+    const banc = banc3(); // c’est le tour de j1 : il est arrêté à la Station
+    const j = banc.partie.joueur("j1");
+    banc.partie.s.etape = "station";
     banc.partie.s.rattrapageActif = true;
     banc.partie.s.enRattrapage = [j.id];
     j.pieces = 20;
     j.tour.presentStation = true;
     banc.partie.s.station = {
-      offres: [{ objet: "de_choisi", stock: 2, prixBase: 11 }],
+      offres: [{ objet: "de_choisi", stock: 2, prixBase: 20 }],
       presents: [j.id],
       fenetreFinA: 15_000,
       ouverte: true,
     };
 
     const offre = offresPourJoueur(banc.partie, j).find((o) => o.objet === "de_choisi");
-    expect(offre).toMatchObject({ prix: 8, prixInitial: 11, achetable: true });
+    expect(offre).toMatchObject({ prix: 14, prixInitial: 20, achetable: true });
 
     banc.partie.transaction(() => {
       acheterStation(banc.partie, j, "de_choisi");
       fermerStation(banc.partie);
     });
 
-    expect(j.pieces).toBe(12);
+    expect(j.pieces).toBe(6);
     expect(j.inventaire).toContain("de_choisi");
-    expect(j.stats.piecesDepensees).toBe(8);
-    expect(j.tour.valeurRattrapage).toBe(3);
+    expect(j.stats.piecesDepensees).toBe(14);
+    expect(j.tour.valeurRattrapage).toBe(6);
   });
 
   it("ajoute la prime de +2 au mini-jeu et plafonne la valeur cumulée à 6 pièces par tour", () => {
@@ -144,7 +144,7 @@ describe("rattrapage", () => {
     };
 
     banc.partie.transaction(() => entrerRecompenses(banc.partie));
-    expect(dernier.pieces).toBe(4);
+    expect(dernier.pieces).toBe(6);
     expect(dernier.tour.valeurRattrapage).toBe(2);
 
     const plafond = creerBanc({ humains: 3, partie: { botsActifs: false } });
@@ -168,7 +168,7 @@ describe("rattrapage", () => {
     };
 
     plafond.partie.transaction(() => entrerRecompenses(plafond.partie));
-    expect(joueurPlafonne.pieces).toBe(3);
+    expect(joueurPlafonne.pieces).toBe(5);
     expect(joueurPlafonne.tour.valeurRattrapage).toBe(6);
   });
 
@@ -176,7 +176,7 @@ describe("rattrapage", () => {
     const banc = banc3({ partie: { rattrapage: false } });
     installer(banc, { j1: { blinks: 2 }, j2: { blinks: 1 }, j3: { blinks: 0 } });
 
-    avancerJusqua(banc, () => banc.partie.s.tour === 2 && banc.partie.s.phase === "annonce");
+    avancerJusqua(banc, () => banc.partie.s.tour === 2 && banc.partie.s.phase === "annonce_tour");
 
     expect(banc.partie.s.rattrapageActif).toBe(false);
     expect(banc.partie.s.enRattrapage).toEqual([]);

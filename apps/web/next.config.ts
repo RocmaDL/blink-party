@@ -4,14 +4,14 @@ import type { NextConfig } from "next";
 const ipLocale = process.env.HOST_LAN_IP;
 
 const config: NextConfig = {
-  transpilePackages: ["@blink/shared", "@blink/plateau3d"],
+  transpilePackages: ["@blink/shared"],
   allowedDevOrigins: ipLocale ? [ipLocale] : [],
   reactStrictMode: true,
   poweredByHeader: false,
   // Pas de fichiers AGENTS.md générés dans le dépôt.
   agentRules: false,
   experimental: { agentUpgrade: false },
-  // @blink/shared et @blink/plateau3d s’écrivent à la manière ESM de TypeScript (`import "./x.js"` pour x.ts).
+  // @blink/shared s’écrit à la manière ESM de TypeScript (`import "./x.js"` pour x.ts).
   // Turbopack ne fait pas cette correspondance : on utilise webpack (scripts dev et build) avec extensionAlias.
   webpack: (conf) => {
     conf.resolve = conf.resolve ?? {};

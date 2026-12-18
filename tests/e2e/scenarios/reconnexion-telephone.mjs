@@ -1,4 +1,4 @@
-import { BASE, attendreTour, jouerAvecSession, ouvrirTele, ouvrirTelephone } from "../outils.mjs";
+import { BASE, jouerAvecSession, ouvrirTele, ouvrirTelephone } from "../outils.mjs";
 
 export async function executer(browser) {
   await jouerAvecSession("reconnexion-telephone", browser, async (s) => {
@@ -8,8 +8,8 @@ export async function executer(browser) {
     // Il faut 3 participants pour lancer : le Capitaine ajoute un bot.
     await tel.page.getByRole("button", { name: "Ajouter un bot" }).click();
     await tel.page.getByRole("button", { name: "Lancer la partie" }).click();
-    await attendreTour(tele, 1);
-    await tel.page.getByRole("button", { name: "Lancer le dé" }).click({ timeout: 5000 }).catch(() => {});
+    await tel.page.getByRole("heading", { name: "Dé d’ordre" }).waitFor({ timeout: 30_000 });
+    await tel.page.getByRole("button", { name: "Lancer", exact: true }).click({ timeout: 5000 }).catch(() => {});
     await tel.page.getByRole("tab", { name: "Mes objets" }).click();
     const inventaireAvant = (await tel.page.locator(".tel__corps").innerText()).replace(/\s+/g, " ");
     await s.capture(tel.page, "avant-fermeture");

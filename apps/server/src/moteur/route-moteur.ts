@@ -1,9 +1,20 @@
-// Choix de la route (étape 4), déplacement simultané (étape 5).
+// Embranchements (étape « route ») : le pion s’arrête au carrefour et le joueur choisit la prochaine case.
 import type { IdCase } from "@blink/shared";
 import { navetteOuverteAuTour } from "@blink/shared";
 import { ErreurJeu } from "./erreurs.js";
 import type { Partie } from "./partie.js";
+import type { Sens } from "./plateau.js";
+import { continuerDeplacement } from "./tour-joueur.js";
 import type { JoueurEtat, RouteCandidate } from "./types.js";
+
+/** Navettes ouvertes pour ce joueur : celle du tour, ou les trois avec la Clé de navette. */
+export function navettesOuvertes(p: Partie, j: JoueurEtat): Set<number> {
+  return j.tour.modif.cleNavette ? new Set([1, 2, 3]) : new Set([navetteOuverteAuTour(p.s.tour)]);
+}
+
+export function sensDe(j: JoueurEtat): Sens {
+  return j.tour.modif.demiTour ? "arriere" : "avant";
+}
 
 function libelleRoute(p: Partie, chemin: IdCase[]): string {
   const arrivee = chemin[chemin.length - 1] ?? "?";
@@ -12,99 +23,59 @@ function libelleRoute(p: Partie, chemin: IdCase[]): string {
   return chemin.includes(p.s.caseBlink) ? `${base} (passe par le Blink)` : base;
 }
 
-/** Routes possibles de chaque joueur selon sa valeur de dé finale (navettes fermées exclues). */
-export function calculerRoutes(p: Partie): void {
-  const ouverte = navetteOuverteAuTour(p.s.tour);
-  for (const j of p.actifs()) {
-    j.tour.routes = [];
-    j.tour.routeChoisie = null;
-    if (!j.position || j.tour.deFinal === null) continue;
-    const m = j.tour.modif;
-    const ouvertes = m.cleNavette ? new Set([1, 2, 3]) : new Set([ouverte]);
-    const brutes = p.graphe.routes(j.position, j.tour.deFinal, m.demiTour ? "arriere" : "avant", ouvertes);
-    const vues = new Set<IdCase>();
-    const routes: RouteCandidate[] = [];
-    for (const chemin of brutes) {
-      const arrivee = chemin[chemin.length - 1];
-      if (!arrivee || vues.has(arrivee)) continue; // une route est identifiée par sa case d’arrivée
-      vues.add(arrivee);
-      routes.push({ arrivee, chemin, libelle: libelleRoute(p, chemin) });
-    }
-    j.tour.routes = routes;
-    if (routes.length === 1) j.tour.routeChoisie = (routes[0] as RouteCandidate).arrivee;
-  }
+/**
+ * Clé de classement d’une suite de cases (plus petit = meilleur) : celle qui passe par le Blink si le joueur peut
+ * l’acheter, sinon celle qui finit au plus près du Blink, sinon la plus courte en cases de navette.
+ */
+function cleChemin(p: Partie, j: JoueurEtat, chemin: IdCase[]): number[] {
+  const blink = p.s.caseBlink;
+  const achetable = j.pieces >= p.s.prixBlink && j.tour.reponseBlink === null;
+  const casesNavette = chemin.filter((c) => p.graphe.navetteDeCase(c) !== null).length;
+  return [achetable && chemin.includes(blink) ? 0 : 1, p.graphe.distance(chemin[chemin.length - 1] ?? "", blink), casesNavette];
 }
 
-export function aUnChoixDeRoute(j: JoueurEtat): boolean {
-  return j.tour.routes.length > 1;
+function comparerCles(a: number[], b: number[]): number {
+  for (let i = 0; i < a.length; i++) {
+    const d = (a[i] as number) - (b[i] as number);
+    if (d !== 0) return d;
+  }
+  return 0;
 }
 
 /**
- * Route par défaut : celle qui passe par le Blink si le joueur peut l’acheter, sinon celle qui finit au plus près
- * du Blink, sinon la plus courte en cases de navette.
+ * Choix possibles à l’embranchement où se trouve le joueur : une entrée par prochaine case, avec la meilleure suite
+ * de cases (sur les `pasRestants` à parcourir) qui part de ce choix.
  */
+export function calculerChoixRoute(p: Partie, j: JoueurEtat): RouteCandidate[] {
+  if (!j.position) return [];
+  const restants = p.s.pasRestants ?? 0;
+  const sens = sensDe(j);
+  const ouvertes = navettesOuvertes(p, j);
+  const options = p.graphe.suivantsOuverts(j.position, sens, ouvertes);
+  const brutes = p.graphe.routes(j.position, restants, sens, ouvertes);
+  const choix: RouteCandidate[] = [];
+  for (const suivante of options) {
+    const meilleur = brutes.filter((c) => c[0] === suivante).sort((a, b) => comparerCles(cleChemin(p, j, a), cleChemin(p, j, b)))[0];
+    if (meilleur) choix.push({ suivante, chemin: meilleur, libelle: libelleRoute(p, meilleur) });
+  }
+  return choix;
+}
+
+/** Prochaine case par défaut parmi les choix en cours (voir `cleChemin`). */
 export function routeParDefaut(p: Partie, j: JoueurEtat): IdCase {
   const routes = j.tour.routes;
   const premiere = routes[0];
   if (!premiere) return j.position ?? "";
-  const blink = p.s.caseBlink;
-  const casesNavette = (r: RouteCandidate): number => r.chemin.filter((c) => p.graphe.navetteDeCase(c) !== null).length;
-  if (j.pieces >= p.s.prixBlink) {
-    const via = routes.find((r) => r.chemin.includes(blink));
-    if (via) return via.arrivee;
-  }
-  const classees = [...routes].sort(
-    (a, b) => p.graphe.distance(a.arrivee, blink) - p.graphe.distance(b.arrivee, blink) || casesNavette(a) - casesNavette(b),
-  );
-  return (classees[0] ?? premiere).arrivee;
+  const classees = [...routes].sort((a, b) => comparerCles(cleChemin(p, j, a.chemin), cleChemin(p, j, b.chemin)));
+  return (classees[0] ?? premiere).suivante;
 }
 
 export function choisirRoute(p: Partie, j: JoueurEtat, direction: IdCase): void {
-  if (p.s.phase !== "route") throw new ErreurJeu("hors_phase", "Ce n’est pas le moment de choisir ta route.");
-  if (!aUnChoixDeRoute(j)) throw new ErreurJeu("pas_de_choix", "Tu n’as pas de route à choisir ce tour-ci.");
-  if (!j.tour.routes.some((r) => r.arrivee === direction)) throw new ErreurJeu("route_invalide", "Cette route n’existe pas.");
+  if (p.s.phase !== "tour_joueur" || p.s.joueurActifId !== j.id) throw new ErreurJeu("pas_ton_tour", "Ce n’est pas ton tour.");
+  if (p.s.etape !== "route") throw new ErreurJeu("hors_phase", "Ce n’est pas le moment de choisir ta route.");
+  if (!j.tour.routes.some((r) => r.suivante === direction)) throw new ErreurJeu("route_invalide", "Cette route n’existe pas.");
   j.tour.routeChoisie = direction;
+  j.tour.routes = [];
   p.signaler();
-  verifierFermetureRoute(p);
-}
-
-export function verifierFermetureRoute(p: Partie): void {
-  if (p.s.phase !== "route") return;
-  const concernes = p.actifs().filter((j) => aUnChoixDeRoute(j) && (j.connecte || j.estBot));
-  if (concernes.every((j) => j.tour.routeChoisie !== null)) {
-    p.annulerMinuteurs();
-    finRoute(p);
-  }
-}
-
-export function finRoute(p: Partie): void {
-  for (const j of p.actifs()) {
-    if (aUnChoixDeRoute(j) && j.tour.routeChoisie === null) j.tour.routeChoisie = routeParDefaut(p, j);
-  }
-  p.aller("deplacement");
-}
-
-/** Tous les pions bougent en même temps. L’état reflète tout de suite l’arrivée ; les événements racontent le trajet. */
-export function deplacerPions(p: Partie): number {
-  let plusLong = 0;
-  for (const j of p.actifs()) {
-    const depart = j.position;
-    if (!depart) continue;
-    const route = j.tour.routes.find((r) => r.arrivee === j.tour.routeChoisie);
-    const chemin = route?.chemin ?? [];
-    plusLong = Math.max(plusLong, chemin.length);
-    const passeParLeBlink = depart === p.s.caseBlink || chemin.includes(p.s.caseBlink);
-    // Seules les pièces possédées au début du déplacement comptent.
-    j.tour.acheteurBlink = passeParLeBlink && j.pieces >= p.s.prixBlink;
-    // Une entrée sur une navette = une navette empruntée.
-    let precedente: IdCase = depart;
-    for (const c of chemin) {
-      if (p.graphe.navetteDeCase(c) !== null && p.graphe.navetteDeCase(precedente) === null) j.stats.navettes += 1;
-      precedente = c;
-    }
-    j.position = chemin[chemin.length - 1] ?? depart;
-    j.tour.adeplace = true;
-    p.evenement({ type: "deplacement", joueurId: j.id, chemin: [depart, ...chemin] });
-  }
-  return plusLong;
+  continuerDeplacement(p);
 }

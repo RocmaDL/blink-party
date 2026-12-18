@@ -16,7 +16,7 @@ export function Entete({ joueur, etat, capitaine }: { joueur: JoueurPublic; etat
         {joueur.pseudo}
         {capitaine && <Casquette taille={30} />}
       </span>
-      {etat.phase !== "lobby" && <span className="bp-entete__tour">Tour {etat.tour}{" / "}{etat.reglages.toursTotal}</span>}
+      {etat.phase !== "lobby" && etat.phase !== "ordre_passage" && etat.tour > 0 && <span className="bp-entete__tour">Tour {etat.tour}{" / "}{etat.reglages.toursTotal}</span>}
     </header>
   );
 }

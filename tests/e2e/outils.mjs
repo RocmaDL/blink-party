@@ -148,6 +148,7 @@ export async function jouerAction(page, index = 0) {
 
   for (const nom of [
     "Lancer le dé",
+    "Lancer",
     "Je suis prêt",
     "Garder mes pièces",
     "Rien pour moi",
@@ -157,16 +158,14 @@ export async function jouerAction(page, index = 0) {
     if (await cliquerDisponible(page, nom)) return true;
   }
 
-  const route = page.getByRole("heading", { name: "Choisis ta route" });
-  if (await route.count()) {
-    const bouton = page.locator(".tel__bas button").first();
-    if (await bouton.count() && await bouton.isEnabled().catch(() => false)) {
-      try {
-        await bouton.click({ timeout: 1000 });
-        return true;
-      } catch {
-        return false;
-      }
+  // Choix de route (« Quelle route ? ») : le bouton marqué par défaut, sinon le premier.
+  const routes = page.locator("button.bp-route:not([disabled])");
+  if (await routes.count()) {
+    try {
+      await routes.first().click({ timeout: 1000 });
+      return true;
+    } catch {
+      return false;
     }
   }
 

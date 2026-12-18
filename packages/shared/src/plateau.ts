@@ -7,6 +7,8 @@ export interface CasePlateau {
   x: number;
   y: number;
   emplacementBlink: boolean;
+  z?: number;
+  quartier?: "potager" | "observatoire" | "port" | "verger";
 }
 
 /**

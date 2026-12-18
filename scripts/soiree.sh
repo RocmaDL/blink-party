@@ -71,6 +71,22 @@ if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet firewalld
   printf 'Attention : firewalld est actif. Si nécessaire : sudo firewall-cmd --add-port=3000/tcp --add-port=2567/tcp --permanent && sudo firewall-cmd --reload\n'
 fi
 
+# Le plateau de la Télé est un export web Godot, ignoré par git : il faut le produire avant de construire l’image web.
+godot="${GODOT:-$HOME/.local/bin/godot}"
+if [[ ! -x "$godot" ]] && ! command -v godot >/dev/null 2>&1; then
+  printf 'Godot est introuvable (%s). Installez Godot 4.8 avec ses modèles d’export web, ou indiquez son chemin : GODOT=/chemin/vers/godot npm run soiree\n' "$godot" >&2
+  exit 1
+fi
+printf 'Export du plateau Godot…\n'
+if ! npm run plateau:exporter; then
+  printf 'L’export du plateau Godot a échoué : la soirée n’est pas lancée.\n' >&2
+  exit 1
+fi
+if [[ ! -f apps/web/public/plateau/index.html || ! -f apps/web/public/plateau/index.wasm ]]; then
+  printf 'Export Godot incomplet : apps/web/public/plateau/index.html ou index.wasm manque.\n' >&2
+  exit 1
+fi
+
 printf 'Construction des images (quelques minutes la première fois)…\n'
 # --wait : rend la main quand le serveur répond sur /sante et que la base est prête.
 docker compose -f "$fichier_compose" up -d --build --wait --wait-timeout 180

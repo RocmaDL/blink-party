@@ -29,8 +29,9 @@ import { ErreurJeu } from "./erreurs.js";
 import { executerAction } from "./actions.js";
 import type { Horloge, Minuteur } from "./horloge.js";
 import { entrerPhase, reevaluerFermetures } from "./phases.js";
-import { GRAPHE, type GraphePlateau } from "./plateau.js";
+import { GRAPHE, graphePourPlateauId, type GraphePlateau } from "./plateau.js";
 import { DUREES, REGLAGES, plafonnerTours, prixBlinkPour, toursPour, type Durees, type Reglages } from "./reglages.js";
+import { recevoirFiniTele, replanifierAttenteTele, type AttenteTele } from "./synchro-tele.js";
 import type { EtatMoteur, JoueurEtat, StatsJoueur, TourJoueur } from "./types.js";
 import { construireEtatPrive, construireEtatPublic } from "./vues.js";
 import { messageMiniJeu } from "./mini-jeu-moteur.js";
@@ -97,7 +98,6 @@ export function nouveauxStats(): StatsJoueur {
 export function nouveauTourJoueur(): TourJoueur {
   return {
     de: null,
-    pret: false,
     utilisations: [],
     ciblePendante: null,
     modif: { deDouble: false, deChoisi: null, ancre: false, demiTour: false, cleNavette: false, bouclier: false },
@@ -106,6 +106,9 @@ export function nouveauTourJoueur(): TourJoueur {
     routes: [],
     routeChoisie: null,
     acheteurBlink: false,
+    arriveSurBlink: false,
+    pause: null,
+    evenementsChoix: [],
     reponseBlink: null,
     presentStation: false,
     stationDemandes: [],
@@ -131,6 +134,10 @@ export class Partie {
   private readonly rattrapageOption: boolean;
   ecouteur: EcouteurPartie;
 
+  /** Télés connectées (rôle `tele`) : sans télé, le serveur n’attend pas de « fini » (synchro-tele.ts). */
+  nbTeles = 0;
+  /** Attente du « fini » de la télé en cours (hors état sérialisé). */
+  attenteTele: AttenteTele | null = null;
   /** Minuteurs de la phase en cours, annulés à chaque changement de phase. */
   minuteurs: Minuteur[] = [];
   minuteursBots: Minuteur[] = [];
@@ -148,7 +155,11 @@ export class Partie {
 
   constructor(options: OptionsPartie, etatRestaure?: EtatMoteur) {
     this.horloge = options.horloge;
-    this.graphe = options.plateau ?? GRAPHE;
+    const grapheInstantane = etatRestaure ? graphePourPlateauId(etatRestaure.plateauId) : null;
+    if (etatRestaure && !grapheInstantane) {
+      throw new Error(`Plateau absent ou inconnu dans l’instantané : ${etatRestaure.plateauId ?? "non renseigné"}`);
+    }
+    this.graphe = grapheInstantane ?? options.plateau ?? GRAPHE;
     this.reglages = options.reglages ?? REGLAGES;
     this.durees = { ...DUREES, ...options.durees };
     this.ecouteur = options.ecouteur ?? {};
@@ -161,6 +172,7 @@ export class Partie {
       this.s = {
         code: options.code,
         partieId: options.partieId ?? randomUUID(),
+        plateauId: this.graphe.plateau.id,
         graine,
         rngEtat: graine,
         version: 0,
@@ -181,6 +193,14 @@ export class Partie {
         blinkEnvole: false,
         pieges: [],
         station: null,
+        ordre: [],
+        indexJoueurActif: -1,
+        annonceFaite: false,
+        joueurActifId: null,
+        etape: null,
+        pasRestants: null,
+        ordreJets: {},
+        ordreAttendus: [],
         ordrePriorite: [],
         enRattrapage: [],
         offreTour: [],
@@ -197,7 +217,6 @@ export class Partie {
         debutPartieA: null,
         fin: null,
         termineLe: null,
-        fenetreObjetsFinA: null,
       };
     }
     this.rng = new Alea(this.s.rngEtat);
@@ -215,6 +234,7 @@ export class Partie {
   static restaurer(options: OptionsPartie, etat: EtatMoteur): Partie {
     const copie = JSON.parse(JSON.stringify(etat)) as EtatMoteur;
     copie.preset ??= "fete";
+    migrerEtatSimultane(copie);
     for (const j of copie.joueurs) {
       if (!j.estBot) {
         j.connecte = false;
@@ -222,6 +242,8 @@ export class Partie {
       }
     }
     const partie = new Partie(options, copie);
+    // La reprise recommence à ce point : un second arrêt pendant la reprise enregistre le même point.
+    partie.pointReprise = JSON.stringify(copie);
     partie.transaction(() => {
       partie.verifierCapitaine();
       if (copie.phase !== "lobby") entrerPhase(partie);
@@ -319,6 +341,7 @@ export class Partie {
     for (const m of this.minuteursBots) m.annuler();
     this.minuteurs = [];
     this.minuteursBots = [];
+    this.attenteTele = null;
   }
 
   /** Passe à la phase donnée : sauvegarde l’état d’avant l’entrée, puis exécute l’entrée. */
@@ -327,6 +350,12 @@ export class Partie {
     this.s.phase = phase;
     this.s.sousPhase = null;
     this.s.phaseFinA = null;
+    this.s.annonceFaite = false;
+    if (phase !== "tour_joueur") {
+      this.s.etape = null;
+      this.s.pasRestants = null;
+      this.s.joueurActifId = null;
+    }
     this.snapshot();
     entrerPhase(this);
     this.signaler();
@@ -341,14 +370,70 @@ export class Partie {
   snapshot(): void {
     this.s.rngEtat = this.rng.lireEtat();
     this.s.maintenantServeur = this.horloge.maintenant();
+    this.pointReprise = JSON.stringify(this.s);
     this.ecouteur.instantane?.(this.s);
   }
 
-  evenement(e: EvenementSansId): void {
+  /** Dernier point de reprise cohérent (début de phase, début du tour d’un joueur), sérialisé. */
+  private pointReprise: string | null = null;
+
+  /**
+   * État à enregistrer à l’arrêt du serveur : le dernier point de reprise (jamais l’état au milieu d’un tour, dont
+   * le rejeu serait incohérent). Au lobby et au podium, l’état courant fait foi.
+   */
+  instantaneArret(): EtatMoteur {
+    if (this.pointReprise === null || this.s.phase === "lobby" || this.s.phase === "podium") {
+      this.s.rngEtat = this.rng.lireEtat();
+      this.s.maintenantServeur = this.horloge.maintenant();
+      return JSON.parse(JSON.stringify(this.s)) as EtatMoteur;
+    }
+    return JSON.parse(this.pointReprise) as EtatMoteur;
+  }
+
+  /** Enregistre le point de reprise à l’arrêt du serveur. */
+  snapshotArret(): void {
+    this.ecouteur.instantane?.(this.instantaneArret());
+  }
+
+  /** Ajoute un événement à diffuser ; renvoie son identifiant (la télé le renvoie dans `tele:fini`). */
+  evenement(e: EvenementSansId): string {
     this.s.compteurEvenements += 1;
     const complet = { ...e, id: `e${this.s.compteurEvenements}`, tour: this.s.tour } as Evenement;
     this.fileEvenements.push(complet);
     this.signaler();
+    return complet.id;
+  }
+
+  /** Événements créés depuis que le compteur valait `compteur` (encore dans la file : dans la même transaction). */
+  evenementsDepuis(compteur: number): Evenement[] {
+    return this.fileEvenements.filter((e) => Number(e.id.slice(1)) > compteur);
+  }
+
+  /** Identifiants des événements créés depuis que le compteur valait `compteur`. */
+  idsDepuis(compteur: number): string[] {
+    const ids: string[] = [];
+    for (let n = compteur + 1; n <= this.s.compteurEvenements; n++) ids.push(`e${n}`);
+    return ids;
+  }
+
+  // ---------- Télé ----------
+
+  /** Une télé se connecte. */
+  teleArrivee(): void {
+    this.nbTeles += 1; // aucun changement d’état public : pas de diffusion
+    // L’attente en cours passe en mode « attendre la télé » (durée prévue + délai de secours).
+    replanifierAttenteTele(this);
+  }
+
+  /** Une télé se déconnecte : sans télé, l’attente en cours se contente de la durée prévue. */
+  teleDepart(): void {
+    this.nbTeles = Math.max(0, this.nbTeles - 1);
+    if (this.nbTeles === 0) replanifierAttenteTele(this);
+  }
+
+  /** La télé a fini de jouer ces événements (message `tele:fini`). */
+  teleFini(ids: string[]): void {
+    this.transaction(() => recevoirFiniTele(this, ids));
   }
 
   // ---------- Accès aux joueurs ----------
@@ -366,7 +451,7 @@ export class Partie {
   /** Un joueur qui participe au tour courant (ni retiré, ni en attente d’entrer en jeu). */
   estActif(j: JoueurEtat): boolean {
     if (j.retire) return false;
-    if (this.s.phase === "lobby") return true;
+    if (this.s.phase === "lobby" || this.s.phase === "ordre_passage") return true;
     return j.premierTourJeu <= this.s.tour;
   }
 
@@ -493,6 +578,7 @@ export class Partie {
         this.verifierCapitaine();
         this.notifierMiniJeuRetour(existant.id);
         this.lobbyModifie = true;
+        reevaluerFermetures(this, existant.id);
         return { joueurId: existant.id, spectateur: existant.retire, nouveau: false };
       }
       const enLobby = this.s.phase === "lobby";
@@ -508,6 +594,11 @@ export class Partie {
       j.profilPropose = profilConnu ? { pseudo: profilConnu.pseudo, astre: j.astre, couleur: j.couleur } : { pseudo: "", astre: j.astre, couleur: j.couleur };
       if (!enLobby) this.preparerArriveeEnRetard(j);
       this.s.joueurs.push(j);
+      if (this.s.phase === "ordre_passage") {
+        // Arrivée pendant le dé d’ordre : il lance avec les autres.
+        this.s.ordreJets[j.id] = [];
+        this.s.ordreAttendus.push(j.id);
+      }
       this.verifierCapitaine();
       this.lobbyModifie = true;
       this.signaler();
@@ -544,7 +635,7 @@ export class Partie {
       this.lobbyModifie = true;
       this.signaler();
       // Un absent ne doit jamais retenir la phase : on réévalue les fermetures anticipées.
-      reevaluerFermetures(this);
+      reevaluerFermetures(this, joueurId);
     });
   }
 
@@ -740,7 +831,8 @@ export class Partie {
       this.s.debutPartieA = this.horloge.maintenant();
       this.s.categoriesBlinksFilants = this.categoriesApplicables();
       this.s.joueurs.forEach((j, i) => (j.arriveeSeq = i + 1));
-      this.aller("annonce");
+      this.s.ordre = [];
+      this.aller("ordre_passage");
     });
   }
 
@@ -778,6 +870,13 @@ export class Partie {
       this.s.recompenses = null;
       this.s.pieges = [];
       this.s.termineLe = null;
+      this.s.ordre = [];
+      this.s.indexJoueurActif = -1;
+      this.s.joueurActifId = null;
+      this.s.etape = null;
+      this.s.pasRestants = null;
+      this.s.ordreJets = {};
+      this.s.ordreAttendus = [];
       this.derniersPrives.clear();
       this.recalculerReglagesLobby();
       this.lobbyModifie = true;
@@ -812,5 +911,31 @@ export class Partie {
       /* ignoré */
     }
     this.miniJeuEnCours = null;
+  }
+}
+
+/**
+ * Un instantané de l’ancien moteur simultané n’a ni ordre de passage ni étape : la partie reprend au début du tour
+ * qui était en cours, avec un ordre de passage par ordre d’arrivée (documenté dans DECISIONS.md).
+ */
+function migrerEtatSimultane(e: EtatMoteur): void {
+  const ancien = new Set(["annonce", "objets_de", "revelation", "route", "deplacement", "blink", "resolution", "station"]);
+  e.ordre ??= [];
+  e.indexJoueurActif ??= -1;
+  e.annonceFaite ??= false;
+  e.joueurActifId ??= null;
+  e.etape ??= null;
+  e.pasRestants ??= null;
+  e.ordreJets ??= {};
+  e.ordreAttendus ??= [];
+  for (const j of e.joueurs) {
+    j.tour.pause ??= null;
+    j.tour.evenementsChoix ??= [];
+    j.tour.arriveSurBlink ??= false;
+  }
+  if (ancien.has(e.phase as string)) {
+    if (e.ordre.length === 0) e.ordre = e.joueurs.filter((j) => !j.retire).sort((a, b) => a.arriveeSeq - b.arriveeSeq).map((j) => j.id);
+    e.tour = Math.max(0, e.tour - 1);
+    e.phase = "annonce_tour";
   }
 }

@@ -3,6 +3,7 @@
 import { NOM_SALLE } from "@blink/shared";
 import { Server, WebSocketTransport, matchMaker } from "colyseus";
 import { HorlogeReelle, type Horloge } from "./moteur/horloge.js";
+import { graphePourPlateauId } from "./moteur/plateau.js";
 import type { OptionsPartie } from "./moteur/partie.js";
 import type { Persistance } from "./persistance/interface.js";
 import { creerClasseSalle } from "./salle/PartieRoom.js";
@@ -73,6 +74,10 @@ export async function demarrerServeur(options: OptionsServeur): Promise<ServeurJ
   let reprises = 0;
   try {
     for (const etat of await options.persistance.chargerPartiesEnCours()) {
+      if (!graphePourPlateauId(etat.plateauId)) {
+        console.error(`[reprise] partie ${etat.code} ignorée : plateau absent ou inconnu (${etat.plateauId ?? "non renseigné"})`);
+        continue;
+      }
       try {
         await matchMaker.createRoom(NOM_SALLE, { restaurer: etat });
         reprises += 1;

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Evenement, EtatPublic, JoueurPublic } from "@blink/shared";
 import { Blink, Mira, Piece, Pion } from "../da";
 import { signe } from "../lib/format";
-import { jouer } from "../lib/son";
+import { jouerSon } from "../lib/sons";
 
 // ---------- Récompenses du mini-jeu ----------
 
@@ -68,7 +68,7 @@ function SceneFilants({ etat }: { etat: EtatPublic }) {
     return () => clearInterval(id);
   }, [liste.length]);
   useEffect(() => {
-    jouer("clin");
+    jouerSon("mini_jeu_fin");
   }, [i]);
 
   const courante = liste[i];
@@ -107,7 +107,7 @@ function SceneFilants({ etat }: { etat: EtatPublic }) {
 export function Podium({ etat }: { etat: EtatPublic }) {
   const fin = etat.fin;
   useEffect(() => {
-    jouer("fanfare");
+    jouerSon("podium_fanfare");
   }, []);
   const classement = fin?.classement ?? etat.classement.map((id, k) => {
     const j = etat.joueurs.find((x) => x.id === id);

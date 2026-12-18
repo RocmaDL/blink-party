@@ -34,9 +34,11 @@ export interface Salle {
   prive: EtatPrive | null;
   vueMiniJeu: VueMiniJeu | null;
   erreur: ErreurServeur | null;
-  /** Événements reçus et pas encore joués par le plateau 3D. */
+  /** Événements reçus et pas encore joués par le plateau Godot. */
   evenements: Evenement[];
   marquerJoues: (ids: string[]) => void;
+  /** Télé : le plateau a fini de jouer ces événements. Les retire de la file et prévient le serveur (`tele:fini`). */
+  confirmerJoues: (ids: string[]) => void;
   /** Horloge du serveur estimée à partir du dernier état. */
   maintenant: () => number;
   /** Pour les mises en scène de l’interface : appelé à chaque lot d’événements reçu. */
@@ -246,6 +248,15 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
     setEvenements((prec) => prec.filter((e) => !set.has(e.id)));
   }, []);
 
+  const confirmerJoues = useCallback(
+    (ids: string[]) => {
+      if (ids.length === 0) return;
+      if (role === "tele") roomRef.current?.send("tele:fini", { ids });
+      marquerJoues(ids);
+    },
+    [role, marquerJoues],
+  );
+
   const maintenant = useCallback(() => Date.now() + decalageRef.current, []);
 
   const abonnerEvenements = useCallback((cb: (lot: Evenement[]) => void) => {
@@ -261,5 +272,5 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
     if (room) void room.leave();
   }, []);
 
-  return { statut, etat, prive, vueMiniJeu, erreur, evenements, marquerJoues, maintenant, abonnerEvenements, envoyer, quitter };
+  return { statut, etat, prive, vueMiniJeu, erreur, evenements, marquerJoues, confirmerJoues, maintenant, abonnerEvenements, envoyer, quitter };
 }

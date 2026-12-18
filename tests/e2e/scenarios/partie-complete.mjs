@@ -1,4 +1,4 @@
-import { attendreTour, jouerAvecSession, ouvrirTele, ouvrirTelephone, piloterTour } from "../outils.mjs";
+import { jouerAvecSession, ouvrirTele, ouvrirTelephone, piloterTour } from "../outils.mjs";
 
 export async function executer(browser) {
   await jouerAvecSession("partie-complete", browser, async (s) => {
@@ -9,10 +9,9 @@ export async function executer(browser) {
     }
     await s.capture(tele, "lobby-trois-joueurs");
     await telephones[0].page.getByRole("button", { name: "Lancer la partie" }).click();
-    await attendreTour(tele, 1);
-    const total = Number(((await tele.locator(".jeu__tour").textContent()) ?? "").match(/\/\s*(\d+)/)?.[1] ?? 0);
-    if (total > 2) console.warn(`  AVERTISSEMENT partie-complete : ${total} tours configurés ; pour une validation rapide, lancer le serveur avec BLINK_TOURS_MAX=2.`);
-    if (total < 1) throw new Error("Nombre de tours introuvable sur l’écran Télé.");
+    // Tour par tour : la Télé n’affiche plus « Tour n / N » ; le serveur est lancé avec BLINK_TOURS_MAX=2.
+    const total = Number(process.env.E2E_TOURS ?? 2);
+    await telephones[0].page.getByRole("heading", { name: "Dé d’ordre" }).waitFor({ timeout: 30_000 });
 
     const categoriesFilantes = new Set();
     const fin = await piloterTour(s, tele, telephones, async (texte) => {
