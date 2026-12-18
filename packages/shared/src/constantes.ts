@@ -11,7 +11,7 @@ export const LONGUEUR_CODE = 4;
 
 export const JOUEURS_MIN = 3;
 export const JOUEURS_MAX = 8;
-export const PSEUDO_MAX = 14;
+export const PSEUDO_MAX = 12;
 
 export const DUREES_MINUTES = [30, 60, 90] as const;
 export type DureeMinutes = (typeof DUREES_MINUTES)[number];

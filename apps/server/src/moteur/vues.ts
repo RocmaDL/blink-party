@@ -94,7 +94,7 @@ export function construireEtatPublic(p: Partie): EtatPublic {
     sousPhase: s.sousPhase,
     maintenantServeur: p.horloge.maintenant(),
     phaseFinA: s.phaseFinA,
-    reglages: { dureeMinutes: s.dureeMinutes, toursTotal: s.toursTotal, modeTest: s.joueurs.some((j) => j.estBot) },
+    reglages: { dureeMinutes: s.dureeMinutes, toursTotal: s.toursTotal, modeTest: s.joueurs.some((j) => j.estBot), preset: s.preset },
     heureFinEstimee,
     tour: s.tour,
     capitaineId: s.capitaineId,
@@ -165,7 +165,7 @@ function actionAttendue(p: Partie, j: JoueurEtat): ActionAttendue | null {
     case "recompenses": {
       const r = s.recompenses;
       if (r && r.gagnant === j.id && !r.choixFait && r.propositions.length > 0) {
-        return { type: "objet_gratuit", propositions: r.propositions };
+        return { type: "objet_gratuit", propositions: r.propositions, ...(r.inventairePlein ? { inventairePlein: true } : {}) };
       }
       return attente;
     }

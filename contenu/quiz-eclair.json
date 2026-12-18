@@ -41,7 +41,7 @@
         "Jules Verne",
         "Gustave Eiffel"
       ],
-      "bonneReponse": 1,
+      "bonneReponse": 3,
       "source": "https://fr.wikipedia.org/wiki/Tour_Eiffel",
       "difficulte": 1,
       "verifie": true
@@ -64,15 +64,15 @@
     {
       "id": "qe-149",
       "theme": "france",
-      "question": "Quel est le principal ingrédient du pain avant même la cuisson ?",
+      "question": "Quel condiment français doit son nom à la ville de Dijon ?",
       "choix": [
-        "Le chocolat",
-        "La farine",
-        "La pomme de terre",
-        "Le riz"
+        "Le ketchup",
+        "La moutarde",
+        "La mayonnaise",
+        "La sauce barbecue"
       ],
       "bonneReponse": 1,
-      "source": "https://fr.wikipedia.org/wiki/Baguette_de_pain",
+      "source": "https://fr.wikipedia.org/wiki/Moutarde_de_Dijon",
       "difficulte": 1,
       "verifie": true
     },
@@ -709,7 +709,7 @@
     {
       "id": "qe-193",
       "theme": "sport",
-      "question": "Combien de points vaut un panier classique au basket ?",
+      "question": "Au basket, combien de points vaut un tir réussi à l’intérieur de l’arc ?",
       "choix": [
         "Cinq",
         "Un",
@@ -964,7 +964,7 @@
     {
       "id": "qe-210",
       "theme": "jeux",
-      "question": "Quel jeu de cartes demande souvent de crier « Uno » avant de gagner ?",
+      "question": "Quel jeu de cartes demande de crier « Uno » avant de poser sa dernière carte ?",
       "choix": [
         "Sept familles de dragons",
         "Poker",
@@ -1204,7 +1204,7 @@
     {
       "id": "qe-225",
       "theme": "cuisine-du-monde",
-      "question": "Dans quel pays le couscous est-il un plat traditionnel partagé ?",
+      "question": "Dans quelle région le couscous est-il un plat traditionnel partagé ?",
       "choix": [
         "Au Japon",
         "Au Maghreb",
@@ -1297,7 +1297,7 @@
       "question": "Pourquoi un glaçon flotte-t-il dans un verre d’eau ?",
       "choix": [
         "Il est rempli d’air chaud",
-        "Moins dense que l’eau",
+        "La glace est moins dense",
         "L’eau le pousse par politesse",
         "Il porte des brassards"
       ],
@@ -1431,7 +1431,7 @@
       "theme": "sciences-quotidien",
       "question": "Quel phénomène fait éclater les grains de maïs en pop-corn ?",
       "choix": [
-        "La vapeur d’eau chauffe",
+        "La vapeur sous pression",
         "Le grain se gonfle de sucre",
         "Le maïs éternue",
         "La coque fond au soleil"
@@ -1789,12 +1789,12 @@
     {
       "id": "qe-264",
       "theme": "records-amusants",
-      "question": "Quelle race détient le record du chien le plus grand ?",
+      "question": "Quelle hauteur mesurait le chien le plus grand ?",
       "choix": [
-        "Un dogue allemand",
-        "Un chihuahua",
-        "Un teckel",
-        "Un caniche nain"
+        "1,118 m",
+        "0,118 m",
+        "3,118 m",
+        "11,18 m"
       ],
       "bonneReponse": 0,
       "source": "https://www.guinnessworldrecords.com/world-records/tallest-dog-ever",

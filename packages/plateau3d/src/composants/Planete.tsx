@@ -318,7 +318,7 @@ export function Planete({ qualite = "haute", reducedMotion }: PropsPlanete) {
   });
 
   return (
-    <group name="planete-potager-saturne" position={[0, -0.95, 0]}>
+    <group name="planete-potager-saturne" position={[0, -0.95, 0]} scale={1.18}>
       {/* Sphère principale en terre labourée */}
       <mesh geometry={geometries.sphereContour} material={materiaux.nuitContour} />
       <mesh geometry={geometries.sphereCorps} material={materiaux.ambre} />

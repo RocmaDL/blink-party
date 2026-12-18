@@ -3,6 +3,7 @@ import type { IdJoueur, IdObjet } from "@blink/shared";
 import { REGISTRE_OBJETS } from "../objets/index.js";
 import { ErreurJeu } from "./erreurs.js";
 import type { Partie } from "./partie.js";
+import { fenetreStationOuverte } from "./station-moteur.js";
 import type { JoueurEtat } from "./types.js";
 
 /** Gains de la ligne du tableau correspondant au nombre de joueurs (3 à 8). */
@@ -49,12 +50,14 @@ export function entrerRecompenses(p: Partie): void {
   p.s.recompenses = { gagnant: null, propositions: [], choixFait: false };
   if (gagnant && p.reglages.mini_jeu.objet_gratuit_gagnant && mj && !mj.annule) {
     const j = p.joueur(gagnant);
-    if (j.inventaire.length >= p.reglages.inventaire_max) {
+    const plein = j.inventaire.length >= p.reglages.inventaire_max;
+    if (plein && (j.estBot || !j.connecte)) {
+      // Un bot ou un absent ne peut pas choisir quoi jeter : consolation en pièces.
       p.api.gagnerPieces(gagnant, p.reglages.cases.cadeau_pieces_si_plein, "objet gratuit (inventaire plein)");
     } else {
       const possibles = p.reglages.objets_gratuits.filter((o) => p.reglages.objets[o]?.actif && REGISTRE_OBJETS.has(o as IdObjet)) as IdObjet[];
       const propositions = p.rng.melanger(possibles).slice(0, 3);
-      p.s.recompenses = { gagnant, propositions, choixFait: false };
+      p.s.recompenses = { gagnant, propositions, choixFait: false, ...(plein ? { inventairePlein: true } : {}) };
       // Un bot ou un absent prend la première proposition.
       if (j.estBot || !j.connecte) recevoirObjetGratuit(p, j, propositions[0] as IdObjet);
     }
@@ -70,13 +73,55 @@ function recevoirObjetGratuit(p: Partie, j: JoueurEtat, objet: IdObjet): void {
   p.evenement({ type: "objet_gagne", joueurId: j.id, source: "mini_jeu" });
 }
 
-export function choisirObjetGratuit(p: Partie, j: JoueurEtat, objet: IdObjet): void {
+/** Retire un exemplaire de l’objet de l’inventaire ; lève ErreurJeu s’il n’y est pas. */
+function retirerDeLInventaire(j: JoueurEtat, objet: IdObjet): void {
+  const i = j.inventaire.indexOf(objet);
+  if (i < 0) throw new ErreurJeu("objet_absent", "Tu n’as pas cet objet.");
+  j.inventaire.splice(i, 1);
+}
+
+/** Jeter un objet : seulement quand cela ne peut pas servir à esquiver un effet (Station ouverte pour soi, objet gratuit en attente). */
+export function jeterObjet(p: Partie, j: JoueurEtat, objet: IdObjet): void {
+  const r = p.s.recompenses;
+  const gratuitEnAttente = p.s.phase === "recompenses" && !!r && r.gagnant === j.id && !r.choixFait && r.propositions.length > 0;
+  if (!gratuitEnAttente && !fenetreStationOuverte(p, j)) {
+    throw new ErreurJeu("hors_phase", "Tu ne peux jeter un objet qu’à la Station ou en recevant un objet gratuit.");
+  }
+  retirerDeLInventaire(j, objet);
+  p.evenement({ type: "message", texte: `${j.pseudo} jette un objet.` });
+  p.signaler();
+}
+
+export function refuserObjetGratuit(p: Partie, j: JoueurEtat): void {
+  const r = p.s.recompenses;
+  if (p.s.phase !== "recompenses" || !r || r.gagnant !== j.id || r.propositions.length === 0) {
+    throw new ErreurJeu("hors_phase", "Tu n’as pas d’objet gratuit à refuser.");
+  }
+  if (r.choixFait) throw new ErreurJeu("deja_choisi", "Tu as déjà choisi ton objet.");
+  consolation(p, j);
+  p.annulerMinuteurs();
+  p.minuterPhase(2500, () => finRecompenses(p));
+}
+
+function consolation(p: Partie, j: JoueurEtat): void {
+  const r = p.s.recompenses;
+  if (!r) return;
+  r.choixFait = true;
+  p.api.gagnerPieces(j.id, p.reglages.cases.cadeau_pieces_si_plein, "objet gratuit refusé");
+}
+
+export function choisirObjetGratuit(p: Partie, j: JoueurEtat, objet: IdObjet, jeter?: IdObjet): void {
   const r = p.s.recompenses;
   if (p.s.phase !== "recompenses" || !r || r.gagnant !== j.id || r.propositions.length === 0) {
     throw new ErreurJeu("hors_phase", "Tu n’as pas d’objet gratuit à choisir.");
   }
   if (r.choixFait) throw new ErreurJeu("deja_choisi", "Tu as déjà choisi ton objet.");
   if (!r.propositions.includes(objet)) throw new ErreurJeu("objet_invalide", "Cet objet ne fait pas partie des propositions.");
+  if (jeter !== undefined) retirerDeLInventaire(j, jeter);
+  if (j.inventaire.length >= p.reglages.inventaire_max) {
+    if (jeter !== undefined) j.inventaire.push(jeter); // rien n’a changé : on rend l’objet
+    throw new ErreurJeu("inventaire_plein", "Ton inventaire est plein : jette un objet ou refuse.");
+  }
   recevoirObjetGratuit(p, j, objet);
   // Choix fait : inutile d’attendre la fin des 8 s, on laisse seulement le temps de voir la récompense.
   p.annulerMinuteurs();
@@ -89,6 +134,7 @@ export function finRecompenses(p: Partie): void {
   if (r?.gagnant && !r.choixFait && r.propositions[0]) {
     const j = p.joueur(r.gagnant);
     if (j.inventaire.length < p.reglages.inventaire_max) recevoirObjetGratuit(p, j, r.propositions[0]);
+    else consolation(p, j); // inventaire resté plein : pas de réponse = consolation en pièces
   }
   finDeTour(p);
   if (p.s.tour >= p.s.toursTotal) p.aller("bonus_fin");

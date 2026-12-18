@@ -8,6 +8,7 @@ import type {
   IdJoueur,
   IdObjet,
   Phase,
+  PresetPartie,
   ResultatFinal,
   SousPhaseMiniJeu,
 } from "@blink/shared";
@@ -142,6 +143,8 @@ export interface RecompensesEtat {
   gagnant: IdJoueur | null;
   propositions: IdObjet[];
   choixFait: boolean;
+  /** Inventaire plein à l’ouverture : le gagnant doit jeter un objet ou refuser. */
+  inventairePlein?: boolean;
 }
 
 export interface EtatMoteur {
@@ -158,6 +161,8 @@ export interface EtatMoteur {
   modeTest: boolean;
   prixBlink: number;
   rattrapageActif: boolean;
+  /** Préréglage de la partie (absent d’un ancien instantané = « fete »). */
+  preset: PresetPartie;
   capitaineId: IdJoueur | null;
   joueurs: JoueurEtat[];
   compteurJoueurs: number;

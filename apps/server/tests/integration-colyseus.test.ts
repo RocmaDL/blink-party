@@ -192,6 +192,43 @@ describe("serveur Colyseus : une Télé et trois joueurs", () => {
     for (const s of [j1, j2, retour]) await s.room.leave();
   });
 
+  it("réglages : préréglage Compétition via le réseau, jeter_objet et retour_lobby refusés hors contexte", async () => {
+    const roomTele = await client.create("partie", { role: "tele" });
+    const tele = suivre(roomTele);
+    const code = roomTele.roomId;
+    const joueurs: Suivi[] = [];
+    for (let i = 1; i <= 2; i++) {
+      const room = await client.joinById(code, { role: "joueur", appareilId: `appareil-reglages-${i}` });
+      const s = suivre(room);
+      joueurs.push(s);
+      await attendre(() => s.prive !== null, `état privé du joueur ${i}`);
+    }
+    const [cap, autre] = joueurs as [Suivi, Suivi];
+    await attendre(() => tele.etat?.reglages.preset === "fete", "préréglage Fête par défaut");
+
+    autre.room.send("reglages", { preset: "competition" });
+    await attendre(() => autre.erreurs.length > 0, "refus pour le non-Capitaine");
+    expect(autre.erreurs[0]?.code).toBe("pas_capitaine");
+
+    cap.room.send("reglages", { preset: "competition" });
+    await attendre(() => tele.etat?.reglages.preset === "competition", "préréglage Compétition diffusé");
+    cap.room.send("reglages", { dureeMinutes: 30, preset: "fete" });
+    await attendre(() => tele.etat?.reglages.dureeMinutes === 30 && tele.etat.reglages.preset === "fete", "durée et préréglage");
+
+    cap.room.send("reglages", { preset: "tournoi" });
+    await attendre(() => cap.erreurs.some((e) => e.code === "preset_invalide"), "préréglage invalide");
+    cap.room.send("reglages", {});
+    await attendre(() => cap.erreurs.some((e) => e.code === "message_invalide"), "réglages vides");
+
+    cap.room.send("retour_lobby", {});
+    await attendre(() => cap.erreurs.some((e) => e.code === "hors_phase"), "retour_lobby refusé hors podium");
+    cap.room.send("action", { type: "jeter_objet", objet: "bouclier" });
+    await attendre(() => cap.erreurs.filter((e) => e.code === "hors_phase").length >= 2, "jeter_objet refusé au lobby");
+
+    await roomTele.leave();
+    for (const s of joueurs) await s.room.leave();
+  });
+
   it("refuse un identifiant d’appareil invalide et un rôle inconnu", async () => {
     const roomTele = await client.create("partie", { role: "tele" });
     await expect(client.joinById(roomTele.roomId, { role: "joueur", appareilId: "x" })).rejects.toThrow();

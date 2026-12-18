@@ -4,7 +4,7 @@ import { repondreBlink } from "./blink-moteur.js";
 import { ErreurJeu } from "./erreurs.js";
 import { lancerDe, marquerPret, utiliserObjet } from "./objets-moteur.js";
 import type { Partie } from "./partie.js";
-import { choisirObjetGratuit } from "./recompenses.js";
+import { choisirObjetGratuit, jeterObjet, refuserObjetGratuit } from "./recompenses.js";
 import { choisirRoute } from "./route-moteur.js";
 import { acheterStation, fermerStationJoueur } from "./station-moteur.js";
 import type { JoueurEtat } from "./types.js";
@@ -43,10 +43,17 @@ export function parserAction(brut: unknown): ActionJoueur {
     case "acheter_blink":
       if (typeof a["accepte"] !== "boolean") throw new ErreurJeu("message_invalide", INVALIDE);
       return { type: "acheter_blink", accepte: a["accepte"] };
+    case "refuser_objet_gratuit":
+      return { type: "refuser_objet_gratuit" };
     case "station_acheter":
-    case "choisir_objet_gratuit": {
+    case "jeter_objet": {
       if (!estObjet(a["objet"])) throw new ErreurJeu("message_invalide", "Cet objet n’existe pas.");
       return { type: a["type"], objet: a["objet"] };
+    }
+    case "choisir_objet_gratuit": {
+      if (!estObjet(a["objet"])) throw new ErreurJeu("message_invalide", "Cet objet n’existe pas.");
+      if (a["jeter"] !== undefined && !estObjet(a["jeter"])) throw new ErreurJeu("message_invalide", "Cet objet n’existe pas.");
+      return { type: "choisir_objet_gratuit", objet: a["objet"], ...(a["jeter"] !== undefined ? { jeter: a["jeter"] } : {}) };
     }
     default:
       throw new ErreurJeu("message_invalide", INVALIDE);
@@ -74,6 +81,10 @@ export function executerAction(p: Partie, j: JoueurEtat, action: ActionJoueur): 
     case "station_fermer":
       return fermerStationJoueur(p, j);
     case "choisir_objet_gratuit":
-      return choisirObjetGratuit(p, j, action.objet);
+      return choisirObjetGratuit(p, j, action.objet, action.jeter);
+    case "jeter_objet":
+      return jeterObjet(p, j, action.objet);
+    case "refuser_objet_gratuit":
+      return refuserObjetGratuit(p, j);
   }
 }

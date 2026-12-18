@@ -131,7 +131,7 @@ export function EcranTele({ etat, evenements, marquerJoues, abonnerEvenements, m
     <>
       <Ciel />
       {affiche === "lobby" && <Lobby etat={etat} urlPublique={urlPublique} />}
-      {affiche === "jeu" && (
+      {etat.phase !== "lobby" && (
         <EcranJeu
           etat={etat}
           evenements={evenements}
@@ -141,6 +141,7 @@ export function EcranTele({ etat, evenements, marquerJoues, abonnerEvenements, m
           journal={journal}
           secondes={secondes}
           miraVisible={miraVisible}
+          masquee={affiche !== "jeu"}
         />
       )}
       {affiche === "clin" && <TransitionClin etat={etat} />}

@@ -41,6 +41,7 @@ export function EcranJeu({
   journal,
   secondes,
   miraVisible,
+  masquee = false,
 }: {
   etat: EtatPublic;
   evenements: Evenement[];
@@ -50,13 +51,18 @@ export function EcranJeu({
   journal: Evenement[];
   secondes: number | null;
   miraVisible: boolean;
+  masquee?: boolean;
 }) {
   const parId = new Map(etat.joueurs.map((j) => [j.id, j]));
   const montrerPret = etat.phase === "objets_de" || etat.phase === "route" || etat.phase === "blink";
   const phrase = consigne(etat);
 
   return (
-    <div className="tele-ecran" style={{ padding: 0 }}>
+    <div
+      className="tele-ecran"
+      aria-hidden={masquee}
+      style={{ padding: 0, visibility: masquee ? "hidden" : "visible", pointerEvents: masquee ? "none" : undefined }}
+    >
       <div className="jeu__entete">
         <Logo variante="petit" largeur={240} />
         <span className="jeu__tour">Tour {etat.tour}{" / "}{etat.reglages.toursTotal}</span>

@@ -3,7 +3,7 @@ import { navetteOuverteAuTour } from "@blink/shared";
 import { Alea } from "../src/moteur/alea.js";
 import { HorlogeSimulee } from "../src/moteur/horloge.js";
 import { GRAPHE } from "../src/moteur/plateau.js";
-import { dureeTourSecondes, prixBlinkPour, toursPour } from "../src/moteur/reglages.js";
+import { dureeTourSecondes, plafonnerTours, prixBlinkPour, toursPour } from "../src/moteur/reglages.js";
 
 describe("nombre de tours et prix du Blink (game-design/07 et 02)", () => {
   // Tableau de 07-regles-generales.md
@@ -27,6 +27,14 @@ describe("nombre de tours et prix du Blink (game-design/07 et 02)", () => {
     expect(prix).toEqual([10, 10, 15, 15, 20, 20, 25, 25, 30, 30]);
     // 60 min à 3 ou 4 joueurs : 12 tours, 20 pièces comme dans le PRD.
     expect(prixBlinkPour(toursPour(60, 4))).toBe(20);
+  });
+
+  it("applique uniquement un plafond entier positif valide", () => {
+    expect(plafonnerTours(12, "5")).toBe(5);
+    expect(plafonnerTours(4, "8")).toBe(4);
+    for (const valeur of ["", " ", "5.5", "-1", "0", "abc", "1e2", "9007199254740992"]) {
+      expect(plafonnerTours(12, valeur)).toBe(12);
+    }
   });
 });
 

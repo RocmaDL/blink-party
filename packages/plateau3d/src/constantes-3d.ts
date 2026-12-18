@@ -52,12 +52,12 @@ export const DUREES_MS = {
 /** Taille du plateau normalisé [0..1] dans l’espace monde 3D. */
 export const TAILLE_PLATEAU = 18;
 
-/** Rayon standard d’une case et d’une case Blink active (calibrés pour ~85–96 px / ~120 px en 1080p). */
-export const RAYON_CASE = 0.64;
-export const RAYON_CASE_BLINK = 0.85;
+/** Rayon standard d’une case et d’une case Blink active (calibrés pour la lisibilité à 3 m). */
+export const RAYON_CASE = 0.9;
+export const RAYON_CASE_BLINK = 1.12;
 
 /** Échelle monde des pions et du Blink pour respecter le ratio 88/96 px de la DA. */
-export const ECHELLE_PION_BASE = 1.2;
+export const ECHELLE_PION_BASE = 1.9;
 export const ECHELLE_BLINK_BASE = 1.32;
 
 /** Hauteur des cases, des pions et du Blink au-dessus du plan du plateau. */
@@ -65,8 +65,8 @@ export const HAUTEUR_CASE = 0.14;
 export const HAUTEUR_PION_BASE = 0.68;
 export const HAUTEUR_BLINK_REPOS = 1.65;
 
-/** Position et champ de vision de la caméra fixe légèrement inclinée (cadrage plein plateau 1920×1080). */
-export const CAMERA_POSITION: readonly [number, number, number] = [0, 21.8, 12.6];
+/** Position et champ de vision recalibrés pour garder le plateau et les étiquettes dans la zone sûre. */
+export const CAMERA_POSITION: readonly [number, number, number] = [0, 23.4, 13.5];
 export const CAMERA_CIBLE: readonly [number, number, number] = [0, 0.2, 0.5];
 export const CAMERA_FOV = 41;
 

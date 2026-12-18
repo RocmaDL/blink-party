@@ -65,13 +65,15 @@ export class PersistancePrisma implements Persistance {
       };
       await this.prisma.$transaction(async (tx) => {
         await tx.partie.upsert({ where: { id: etat.partieId }, create: { id: etat.partieId, ...donnees }, update: donnees });
-        const humains = etat.joueurs.filter((j) => j.appareilId);
-        for (const j of humains) {
-          await tx.appareil.upsert({ where: { id: j.appareilId as string }, create: { id: j.appareilId as string }, update: {} });
+        const appareils = new Set(
+          etat.joueurs.flatMap((j) => (!j.estBot && j.appareilId ? [j.appareilId] : [])),
+        );
+        for (const appareilId of appareils) {
+          await tx.appareil.upsert({ where: { id: appareilId }, create: { id: appareilId }, update: {} });
         }
         for (const j of etat.joueurs) {
           const valeurs = {
-            appareilId: j.appareilId,
+            appareilId: !j.estBot && j.appareilId ? j.appareilId : null,
             pseudo: j.pseudo,
             astre: j.astre,
             couleur: j.couleur,

@@ -16,6 +16,10 @@ Si le pare-feu bloque la connexion, autorisez les ports TCP 3000 et 2567 sur le 
 
 Arrêtez les services avec `bash scripts/arreter.sh`. Pour supprimer aussi la base et les données de partie, utilisez `bash scripts/arreter.sh --tout-effacer`, puis confirmez.
 
+## Tester une partie courte
+
+Définissez `BLINK_TOURS_MAX=4` dans `.env` pour plafonner une partie à quatre tours et atteindre le podium en quelques minutes. Le serveur ignore cette variable si elle est vide ou ne contient pas un entier positif.
+
 ## Structure et dépannage
 
 La structure du dépôt est décrite dans [`mvp/02-architecture.md`](mvp/02-architecture.md).

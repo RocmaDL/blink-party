@@ -6,6 +6,9 @@ import type { Astre, Couleur, DureeMinutes, IdObjet } from "./constantes.js";
 export type IdJoueur = string;
 export type IdCase = string;
 
+/** Ajout : préréglage de partie choisi par le Capitaine. « fete » (défaut) : rattrapage actif, ordre de priorité du dernier au premier. « competition » : rattrapage coupé, ordre de priorité tiré au sort. */
+export type PresetPartie = "fete" | "competition";
+
 // ---------- Entrée dans la salle ----------
 
 export type OptionsEntree =
@@ -90,6 +93,8 @@ export interface EtatPublic {
     dureeMinutes: DureeMinutes;
     toursTotal: number;
     modeTest: boolean;
+    /** Ajout : préréglage en vigueur (absent = « fete » pour un serveur plus ancien). */
+    preset?: PresetPartie;
   };
   /** Heure de fin estimée (ms), affichée dans le lobby et pendant la partie. */
   heureFinEstimee: number | null;
@@ -148,7 +153,12 @@ export type ActionAttendue =
   | { type: "station"; offres: OffreStation[]; achatsRestants: number }
   | { type: "cible"; objet: IdObjet; ciblesPossibles: IdJoueur[] }
   /** Ajout : le gagnant du mini-jeu choisit un objet gratuit parmi les propositions (8 s). */
-  | { type: "objet_gratuit"; propositions: IdObjet[] }
+  | {
+      type: "objet_gratuit";
+      propositions: IdObjet[];
+      /** Ajout : vrai si l’inventaire est plein. Il faut alors jeter un objet (`jeter` dans `choisir_objet_gratuit`, ou `jeter_objet` avant) ou refuser. */
+      inventairePlein?: boolean;
+    }
   | { type: "mini_jeu" };
 
 export interface OffreStation {
@@ -186,7 +196,11 @@ export type ActionJoueur =
   /** Ajout : « Prêt » dans la phase objets et dé (ferme la phase plus tôt si tous sont prêts). */
   | { type: "pret" }
   /** Ajout : choix de l’objet gratuit du gagnant d’un mini-jeu. */
-  | { type: "choisir_objet_gratuit"; objet: IdObjet };
+  | { type: "choisir_objet_gratuit"; objet: IdObjet; /** Ajout : objet de l’inventaire à jeter pour faire de la place (inventaire plein). */ jeter?: IdObjet }
+  /** Ajout : jeter un objet de son inventaire (Station ouverte pour le joueur, ou objet gratuit en attente). */
+  | { type: "jeter_objet"; objet: IdObjet }
+  /** Ajout : refuser l’objet gratuit (inventaire plein) et recevoir la consolation en pièces. */
+  | { type: "refuser_objet_gratuit" };
 
 // ---------- Événements à animer sur la Télé (message « evenements ») ----------
 
@@ -223,11 +237,14 @@ export interface MessagesServeur {
 /** Messages envoyés par les clients. */
 export interface MessagesClient {
   profil: { pseudo: string; astre: Astre; couleur: Couleur };
-  reglages: { dureeMinutes: DureeMinutes };
+  /** `dureeMinutes` devient facultatif, `preset` est ajouté (facultatif) : au moins un des deux. Capitaine, lobby seulement. */
+  reglages: { dureeMinutes?: DureeMinutes; preset?: PresetPartie };
   "bot:ajouter": Record<string, never>;
   "bot:retirer": Record<string, never>;
   lancer: Record<string, never>;
   rejouer: Record<string, never>;
+  /** Ajout : le Capitaine revient au lobby depuis le podium (mêmes joueurs et bots, réglages conservés). */
+  retour_lobby: Record<string, never>;
   action: ActionJoueur;
   miniJeu: { message: unknown };
 }

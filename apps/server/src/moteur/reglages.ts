@@ -115,6 +115,14 @@ export function toursPour(dureeMinutes: number, nbJoueurs: number, r: Reglages =
   return Math.max(4, Math.floor(brut + 0.5));
 }
 
+/** Applique BLINK_TOURS_MAX s’il contient un entier positif valide. */
+export function plafonnerTours(tours: number, valeur?: string): number {
+  const texte = valeur?.trim();
+  if (!texte || !/^\d+$/.test(texte)) return tours;
+  const plafond = Number(texte);
+  return Number.isSafeInteger(plafond) && plafond > 0 ? Math.min(tours, plafond) : tours;
+}
+
 /** Prix du Blink selon le nombre de tours (02-economie.md). */
 export function prixBlinkPour(tours: number, r: Reglages = REGLAGES): number {
   const ligne = r.prix_blink_par_tours.find((l) => tours <= l.tours_max);

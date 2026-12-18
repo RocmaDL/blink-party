@@ -44,6 +44,24 @@ function CameraFixe() {
   return null;
 }
 
+function plateauPourAffichage(plateau: Plateau): Plateau {
+  const casesNavettes = new Set<string>();
+  for (const lien of plateau.liens) {
+    if (lien.navette !== undefined) casesNavettes.add(lien.vers);
+    if (lien.navetteRetour !== undefined) casesNavettes.add(lien.de);
+  }
+  if (casesNavettes.size === 0) return plateau;
+
+  return {
+    ...plateau,
+    cases: plateau.cases.map((c) =>
+      casesNavettes.has(c.id)
+        ? { ...c, x: 0.5 + (c.x - 0.5) * 1.52, y: 0.5 + (c.y - 0.5) * 1.52 }
+        : c
+    ),
+  };
+}
+
 interface PropsScenePlateau {
   etat: EtatPublic;
   plateau: Plateau;
@@ -74,9 +92,10 @@ function ScenePlateau({
     avancerAnimations(delta);
   });
 
+  const plateauAffichage = useMemo(() => plateauPourAffichage(plateau), [plateau]);
   const casesParId = useMemo(
-    () => new Map<string, CasePlateau>(plateau.cases.map((c) => [c.id, c])),
-    [plateau.cases]
+    () => new Map<string, CasePlateau>(plateauAffichage.cases.map((c) => [c.id, c])),
+    [plateauAffichage.cases]
   );
 
   // Regroupe les joueurs partageant une même case selon leurs positions effectives
@@ -115,10 +134,10 @@ function ScenePlateau({
       <CameraFixe />
       <Ciel qualite={qualite} reducedMotion={reducedMotion} />
       <Planete qualite={qualite} reducedMotion={reducedMotion} />
-      <Liens plateau={plateau} />
-      <Navettes plateau={plateau} navetteOuverte={etat.plateau.navetteOuverte} qualite={qualite} />
+      <Liens plateau={plateauAffichage} />
+      <Navettes plateau={plateauAffichage} navetteOuverte={etat.plateau.navetteOuverte} qualite={qualite} />
       <Cases
-        plateau={plateau}
+        plateau={plateauAffichage}
         caseBlink={caseBlinkCourante}
         etatAnimRef={etatAnimRef}
         qualite={qualite}
@@ -126,7 +145,7 @@ function ScenePlateau({
       />
       <Blink
         etat={etat}
-        plateau={plateau}
+        plateau={plateauAffichage}
         etatAnimRef={etatAnimRef}
         blinksVolesActifs={blinksVolesActifs}
         qualite={qualite}

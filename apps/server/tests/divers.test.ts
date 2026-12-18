@@ -22,6 +22,18 @@ describe("bots", () => {
   });
 });
 
+describe("profil joueur", () => {
+  it("refuse un pseudo de plus de 12 caractères", () => {
+    const banc = creerBanc({ humains: 1 });
+    const joueur = banc.partie.joueur(banc.capitaine);
+    expect(() => banc.partie.definirProfil(joueur.id, {
+      pseudo: "ABCDEFGHIJKLM",
+      astre: joueur.astre,
+      couleur: joueur.couleur,
+    })).toThrow(/12 caractères au plus/);
+  });
+});
+
 describe("Compte juste", () => {
   it("classe le plus proche en premier, départage par la rapidité, absents derniers", () => {
     const vues: unknown[] = [];

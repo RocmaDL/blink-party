@@ -14,7 +14,6 @@ interface PropsNavettes {
 interface DonneesNavette {
   numero: number;
   geometrieArc: THREE.TubeGeometry;
-  geometrieContour: THREE.TubeGeometry;
   pointsLuminaires: THREE.Vector3[];
 }
 
@@ -66,14 +65,20 @@ export function Navettes({ plateau, navetteOuverte, qualite = "haute" }: PropsNa
       const p2 = versPositionMonde(cMilieu.x, cMilieu.y, -0.02);
       const p3 = versPositionMonde(cSortie.x, cSortie.y, -0.04);
 
-      // Point haut intermédiaire formant un pont en arc au-dessus du Potager de Saturne
+      // Le pont s’évase aussi dans le plan horizontal pour laisser la planète lisible.
       const pSommet = p1.clone().lerp(p2, 0.5);
-      pSommet.y = 1.05;
+      const directionX = p3.x - p0.x;
+      const directionZ = p3.z - p0.z;
+      const longueurDirection = Math.hypot(directionX, directionZ) || 1;
+      const cote = numero === 2 ? -1 : 1;
+      const decalageArc = 2.8 + (numero - 1) * 0.35;
+      pSommet.x += (-directionZ / longueurDirection) * decalageArc * cote;
+      pSommet.z += (directionX / longueurDirection) * decalageArc * cote;
+      pSommet.y = 1.8;
 
       const courbe = new THREE.CatmullRomCurve3([p0, p1, pSommet, p2, p3], false, "catmullrom", 0.35);
-      const geometrieArc = new THREE.TubeGeometry(courbe, segmentsArc, 0.135, segmentsTube, false);
-      const geometrieContour = new THREE.TubeGeometry(courbe, segmentsArc, 0.18, segmentsTube, false);
-      ressources.push(geometrieArc, geometrieContour);
+      const geometrieArc = new THREE.TubeGeometry(courbe, segmentsArc, 0.085, segmentsTube, false);
+      ressources.push(geometrieArc);
 
       const pointsLuminaires: THREE.Vector3[] = [];
       const nbBalises = 9;
@@ -86,18 +91,16 @@ export function Navettes({ plateau, navetteOuverte, qualite = "haute" }: PropsNa
       liste.push({
         numero,
         geometrieArc,
-        geometrieContour,
         pointsLuminaires,
       });
     }
 
     const geomB = new THREE.SphereGeometry(0.075, 8, 8);
-    const matContour = new THREE.MeshBasicMaterial({ color: COULEURS_DA.nuit });
     const matActive = new THREE.MeshBasicMaterial({ color: COULEURS_DA.navetteActive });
     const matEteinte = new THREE.MeshBasicMaterial({
-      color: COULEURS_DA.releve,
+      color: COULEURS_DA.trait,
       transparent: true,
-      opacity: 0.48,
+      opacity: 0.3,
     });
     const matBaliseActive = new THREE.MeshBasicMaterial({ color: COULEURS_DA.lampe });
     const matBaliseEteinte = new THREE.MeshBasicMaterial({
@@ -106,12 +109,12 @@ export function Navettes({ plateau, navetteOuverte, qualite = "haute" }: PropsNa
       opacity: 0.25,
     });
 
-    ressources.push(geomB, matContour, matActive, matEteinte, matBaliseActive, matBaliseEteinte);
+    ressources.push(geomB, matActive, matEteinte, matBaliseActive, matBaliseEteinte);
 
     return {
       navettes: liste,
       geomBalise: geomB,
-      materiaux: { matContour, matActive, matEteinte, matBaliseActive, matBaliseEteinte },
+      materiaux: { matActive, matEteinte, matBaliseActive, matBaliseEteinte },
       jetables: ressources,
     };
   }, [plateau, segmentsArc, segmentsTube]);
@@ -157,7 +160,6 @@ export function Navettes({ plateau, navetteOuverte, qualite = "haute" }: PropsNa
         const estOuverte = nav.numero === navetteOuverte;
         return (
           <group key={nav.numero} name={`navette-${nav.numero}`}>
-            <mesh geometry={nav.geometrieContour} material={materiaux.matContour} />
             <mesh
               geometry={nav.geometrieArc}
               material={estOuverte ? materiaux.matActive : materiaux.matEteinte}

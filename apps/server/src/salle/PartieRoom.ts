@@ -56,7 +56,7 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
     private fileEvenementsDb = Promise.resolve();
 
     async onCreate(options: { restaurer?: EtatMoteur }): Promise<void> {
-      const ecouteur = this.creerEcouteur();
+      const ecouteur = this.creerEcouteur(options?.restaurer?.partieId);
       if (options?.restaurer) {
         this.roomId = options.restaurer.code;
         this.partie = Partie.restaurer({ code: options.restaurer.code, horloge: deps.horloge, ecouteur, ...deps.optionsPartie }, options.restaurer);
@@ -73,13 +73,14 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
 
     // ---------- Sorties du moteur vers le réseau ----------
 
-    private creerEcouteur(): EcouteurPartie {
+    private creerEcouteur(partieIdAvantInitialisation?: string): EcouteurPartie {
       return {
         etat: (e) => this.broadcast("etat", e),
         prive: (id, e) => this.clientsParJoueur.get(id)?.send("prive", e),
         evenements: (evts) => {
           this.broadcast("evenements", evts);
-          const partieId = this.partie.s.partieId;
+          const partieId = this.partie?.s.partieId ?? partieIdAvantInitialisation;
+          if (!partieId) throw new Error("Événement émis avant l’initialisation de la partie.");
           this.fileEvenementsDb = this.fileEvenementsDb
             .then(() => deps.persistance.enregistrerEvenements(partieId, evts))
             .catch((e) => console.error("[persistance] événements :", e));
@@ -120,19 +121,22 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
       });
       quand("reglages", (_c, id, m) => {
         if (!estObjet(m)) throw new ErreurJeu("message_invalide", "Message de réglages invalide.");
-        this.partie.definirDuree(id, m["dureeMinutes"]);
+        if (m["dureeMinutes"] === undefined && m["preset"] === undefined) throw new ErreurJeu("message_invalide", "Message de réglages invalide.");
+        if (m["dureeMinutes"] !== undefined) this.partie.definirDuree(id, m["dureeMinutes"]);
+        if (m["preset"] !== undefined) this.partie.definirPreset(id, m["preset"]);
       });
       quand("bot:ajouter", (_c, id) => this.partie.ajouterBot(id));
       quand("bot:retirer", (_c, id) => this.partie.retirerBot(id));
       quand("lancer", (_c, id) => this.partie.lancer(id));
       quand("rejouer", (_c, id) => this.partie.rejouer(id));
+      quand("retour_lobby", (_c, id) => this.partie.retourLobby(id));
       quand("action", (_c, id, m) => this.partie.agir(id, parserAction(m)));
       quand("miniJeu", (_c, id, m) => {
         if (!estObjet(m) || !("message" in m)) throw new ErreurJeu("message_invalide", "Message de mini-jeu invalide.");
         this.partie.envoyerMiniJeu(id, m["message"]);
       });
       this.onMessage("*", (client, type) => {
-        const connus = ["profil", "reglages", "bot:ajouter", "bot:retirer", "lancer", "rejouer", "action", "miniJeu"];
+        const connus = ["profil", "reglages", "bot:ajouter", "bot:retirer", "lancer", "rejouer", "retour_lobby", "action", "miniJeu"];
         if (!connus.includes(String(type))) this.erreur(client, new ErreurJeu("message_inconnu", "Message non reconnu."));
       });
     }

@@ -30,7 +30,7 @@ import { executerAction } from "./actions.js";
 import type { Horloge, Minuteur } from "./horloge.js";
 import { entrerPhase, reevaluerFermetures } from "./phases.js";
 import { GRAPHE, type GraphePlateau } from "./plateau.js";
-import { DUREES, REGLAGES, prixBlinkPour, toursPour, type Durees, type Reglages } from "./reglages.js";
+import { DUREES, REGLAGES, plafonnerTours, prixBlinkPour, toursPour, type Durees, type Reglages } from "./reglages.js";
 import type { EtatMoteur, JoueurEtat, StatsJoueur, TourJoueur } from "./types.js";
 import { construireEtatPrive, construireEtatPublic } from "./vues.js";
 import { messageMiniJeu } from "./mini-jeu-moteur.js";
@@ -128,7 +128,7 @@ export class Partie {
   readonly api: ApiObjets;
   readonly bots: GestionnaireBots;
   readonly botsActifs: boolean;
-  readonly rattrapagePermis: boolean;
+  private readonly rattrapageOption: boolean;
   ecouteur: EcouteurPartie;
 
   /** Minuteurs de la phase en cours, annulés à chaque changement de phase. */
@@ -153,7 +153,7 @@ export class Partie {
     this.durees = { ...DUREES, ...options.durees };
     this.ecouteur = options.ecouteur ?? {};
     this.botsActifs = options.botsActifs ?? true;
-    this.rattrapagePermis = options.rattrapage ?? true;
+    this.rattrapageOption = options.rattrapage ?? true;
     if (etatRestaure) {
       this.s = etatRestaure;
     } else {
@@ -172,6 +172,7 @@ export class Partie {
         modeTest: false,
         prixBlink: this.reglages.prix_blink,
         rattrapageActif: false,
+        preset: "fete",
         capitaineId: null,
         joueurs: [],
         compteurJoueurs: 0,
@@ -213,6 +214,7 @@ export class Partie {
    */
   static restaurer(options: OptionsPartie, etat: EtatMoteur): Partie {
     const copie = JSON.parse(JSON.stringify(etat)) as EtatMoteur;
+    copie.preset ??= "fete";
     for (const j of copie.joueurs) {
       if (!j.estBot) {
         j.connecte = false;
@@ -397,11 +399,18 @@ export class Partie {
   }
 
   /** Ordre de priorité : du dernier du classement au premier (game-design/01-boucle-de-tour.md). */
+  /** Rattrapage autorisé : option du serveur et préréglage « Fête ». */
+  get rattrapagePermis(): boolean {
+    return this.rattrapageOption && this.s.preset !== "competition";
+  }
+
+  /** « Fête » : du dernier au premier du classement. « Compétition » : ordre tiré au sort (tirage unique du tour). */
   calculerOrdrePriorite(): IdJoueur[] {
-    return this.classement()
+    const ids = this.classement()
       .filter((j) => this.estActif(j))
-      .map((j) => j.id)
-      .reverse();
+      .map((j) => j.id);
+    if (this.s.preset === "competition") return ids.sort((a, b) => (this.s.tirage[a] ?? 0) - (this.s.tirage[b] ?? 0) || (a < b ? -1 : 1));
+    return ids.reverse();
   }
 
   joueursEnPriorite(): JoueurEtat[] {
@@ -606,7 +615,7 @@ export class Partie {
   recalculerReglagesLobby(): void {
     if (this.s.phase !== "lobby") return;
     const n = Math.max(JOUEURS_MIN, this.participantsPrevus().length);
-    this.s.toursTotal = toursPour(this.s.dureeMinutes, n, this.reglages);
+    this.s.toursTotal = plafonnerTours(toursPour(this.s.dureeMinutes, n, this.reglages), process.env["BLINK_TOURS_MAX"]);
     this.s.prixBlink = prixBlinkPour(this.s.toursTotal, this.reglages);
   }
 
@@ -644,6 +653,19 @@ export class Partie {
       }
       this.s.dureeMinutes = dureeMinutes as DureeMinutes;
       this.recalculerReglagesLobby();
+      this.lobbyModifie = true;
+      this.signaler();
+    });
+  }
+
+  definirPreset(joueurId: IdJoueur, preset: unknown): void {
+    this.transaction(() => {
+      this.exigerCapitaine(joueurId);
+      this.exigerLobby();
+      if (preset !== "fete" && preset !== "competition") {
+        throw new ErreurJeu("preset_invalide", "Choisis « Fête » ou « Compétition ».");
+      }
+      this.s.preset = preset;
       this.lobbyModifie = true;
       this.signaler();
     });
@@ -707,7 +729,7 @@ export class Partie {
         j.tour = nouveauTourJoueur();
       }
       this.s.modeTest = this.s.joueurs.some((j) => j.estBot);
-      this.s.toursTotal = toursPour(this.s.dureeMinutes, this.s.joueurs.length, this.reglages);
+      this.s.toursTotal = plafonnerTours(toursPour(this.s.dureeMinutes, this.s.joueurs.length, this.reglages), process.env["BLINK_TOURS_MAX"]);
       this.s.prixBlink = prixBlinkPour(this.s.toursTotal, this.reglages);
       this.s.tour = 0;
       this.s.caseBlink = this.rng.choisir(this.graphe.emplacementsBlink);
@@ -723,6 +745,11 @@ export class Partie {
   }
 
   rejouer(joueurId: IdJoueur): void {
+    this.retourLobby(joueurId);
+  }
+
+  /** Retour au lobby depuis le podium : mêmes joueurs et bots, réglages (durée, préréglage) conservés, nouvel identifiant de partie. */
+  retourLobby(joueurId: IdJoueur): void {
     this.transaction(() => {
       this.exigerCapitaine(joueurId);
       if (this.s.phase !== "podium") throw new ErreurJeu("hors_phase", "La partie n’est pas terminée.");
