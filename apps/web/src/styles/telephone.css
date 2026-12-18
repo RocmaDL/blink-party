@@ -1,0 +1,102 @@
+/* Téléphone : portrait, une main, cibles de 48 px au moins, action dans la moitié basse (DESIGN.md §4). */
+.tel { min-height: 100dvh; display: flex; flex-direction: column; background: var(--c-nuit); color: var(--c-lampe); }
+.tel__corps { flex: 1; display: flex; flex-direction: column; gap: var(--e-4); padding: var(--e-5) var(--tel-marge) var(--e-5); min-height: 0; }
+.tel__haut { display: flex; flex-direction: column; gap: var(--e-3); }
+.tel__bas { margin-top: auto; display: flex; flex-direction: column; gap: var(--e-3); }
+.tel h1, .tel h2 { margin: 0; font-family: var(--police-titre); font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; text-wrap: balance; }
+.tel h1 { font-size: var(--tel-titre); }
+.tel h2 { font-size: 22px; }
+.tel p { margin: 0; }
+.tel .doux { color: var(--c-brume); }
+.tel__geant { font: 800 var(--tel-geant)/1 var(--police-titre); font-variant-numeric: tabular-nums; }
+.tel__centre { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--e-3); }
+
+.bp-entete__pseudo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tel__compteurs { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--e-3); padding: var(--e-3) var(--tel-marge); background: var(--c-rue); }
+.tel__compteurs .bp-compteur { flex-direction: column; align-items: flex-start; gap: 2px; }
+.tel__compteurs .bp-compteur__valeur { display: inline-flex; align-items: center; gap: 8px; }
+
+.bp-bouton { border-radius: var(--r-bouton); }
+.bp-bouton--ghost { background: transparent; color: var(--c-lampe); border: 3px solid var(--c-trait); box-shadow: none; }
+.bp-bouton--moyen { min-height: 52px; font-size: 17px; padding: 0 var(--e-4); }
+.bp-bouton[aria-busy="true"] { background: var(--c-releve); color: var(--c-brume); box-shadow: none; }
+.bp-bouton-de { margin: 0 auto; border: 4px solid var(--c-nuit); cursor: pointer; }
+.bp-bouton-de[disabled] { background: var(--c-releve); color: var(--c-brume); box-shadow: none; transform: translateY(8px); }
+.bp-bouton-de.secoue { animation: secoue 900ms var(--courbe-sortie); }
+@keyframes secoue { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(-8deg); } 30% { transform: rotate(8deg); } 45% { transform: rotate(-6deg); } 60% { transform: rotate(6deg); } 80% { transform: rotate(-2deg); } }
+.de-resultat { animation: arrivee-t 400ms var(--courbe-rebond) both; }
+@keyframes arrivee-t { from { transform: scale(.5); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.champ { display: flex; flex-direction: column; gap: var(--e-2); }
+.champ label, .etiquette { font: 700 var(--tel-label)/1.2 var(--police-texte); color: var(--c-brume); }
+.champ input { width: 100%; min-width: 0; height: 56px; padding: 0 var(--e-4); border-radius: var(--r-champ); border: 3px solid var(--c-trait); background: var(--c-rue); color: var(--c-lampe); font: 700 22px/1 var(--police-texte); }
+.champ input:focus-visible { border-color: var(--joueur); outline: none; }
+
+.astres { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--e-2); }
+.astre { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 92px; padding: 6px 2px; border-radius: var(--r-carte); border: 3px solid var(--c-trait); background: var(--c-releve); cursor: pointer; }
+.astre[aria-pressed="true"] { border-color: var(--c-lampe); background: var(--c-nuit); box-shadow: inset 0 0 0 3px var(--c-lampe); }
+.astre small { font: 700 15px/1 var(--police-texte); color: var(--c-brume); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.astre[disabled], .pastille-c[disabled] { cursor: not-allowed; }
+.astre[disabled] { opacity: .45; }
+.astre[disabled]::after, .pastille-c[disabled]::after { content: ""; position: absolute; left: 10%; right: 10%; top: 50%; height: 4px; background: var(--c-lampe); transform: rotate(-24deg); border-radius: 2px; }
+.couleurs { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--e-2); justify-items: center; }
+.pastille-c { position: relative; width: 56px; height: 56px; border-radius: 50%; border: 4px solid var(--c-nuit); background: var(--teinte); cursor: pointer; box-shadow: 0 0 0 3px var(--c-trait); }
+.pastille-c[aria-pressed="true"] { box-shadow: 0 0 0 4px var(--c-lampe); }
+.pastille-c[aria-pressed="true"]::before { content: ""; position: absolute; left: 50%; top: 50%; width: 16px; height: 9px; border-left: 4px solid var(--c-nuit); border-bottom: 4px solid var(--c-nuit); transform: translate(-50%, -65%) rotate(-45deg); }
+.pastille-c[disabled] { opacity: .35; }
+.apercu-pion { display: flex; align-items: center; gap: var(--e-4); }
+.apercu-pion .champ { min-width: 0; }
+.pardefaut { display: block; font: 700 15px/1 var(--police-texte); margin-top: 4px; }
+
+.liste-bord { display: flex; flex-wrap: wrap; gap: var(--e-2); }
+.puce { display: inline-flex; align-items: center; gap: 6px; height: 48px; padding: 0 var(--e-3) 0 var(--e-2); border-radius: var(--r-pastille); background: var(--c-releve); font: 700 17px/1 var(--police-texte); }
+.segments { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--e-2); }
+.segment { min-height: 56px; border-radius: var(--r-bouton); border: 3px solid var(--c-trait); background: transparent; font: 800 18px/1 var(--police-titre); cursor: pointer; }
+.segment[aria-pressed="true"] { background: var(--joueur); color: var(--c-nuit); border-color: var(--c-nuit); }
+.rangee { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e-2); }
+
+.chrono { margin: 0; }
+.chrono--urgent > i { background: var(--c-store); }
+.chrono > i { animation: none; transition: transform 100ms linear; }
+
+.objets-liste { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--e-2); }
+.bp-objet { cursor: pointer; background: var(--c-releve); }
+.bp-objet[disabled] { opacity: .5; cursor: not-allowed; }
+.bp-objet small { font: 400 15px/1.2 var(--police-texte); color: var(--c-brume); }
+.fiche-objet { display: flex; gap: var(--e-3); align-items: center; padding: var(--e-3); border-radius: var(--r-carte); background: var(--c-releve); border: 3px solid var(--c-trait); }
+.fiche-objet > div { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.fiche-objet b { font: 800 18px/1.1 var(--police-titre); }
+.valeurs { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--e-2); }
+.valeurs button { min-height: 56px; border-radius: var(--r-champ); border: 3px solid var(--c-trait); background: var(--c-releve); font: 800 22px/1 var(--police-titre); cursor: pointer; }
+.valeurs button[aria-pressed="true"] { background: var(--joueur); color: var(--c-nuit); }
+.cibles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e-2); }
+.cible { display: flex; align-items: center; gap: var(--e-2); min-height: 64px; padding: 0 var(--e-3) 0 var(--e-2); border-radius: var(--r-bouton); border: 3px solid var(--c-trait); background: var(--c-releve); font: 700 17px/1.1 var(--police-texte); cursor: pointer; text-align: left; }
+.cible span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.offres { display: flex; flex-direction: column; gap: var(--e-3); }
+.offre { display: grid; grid-template-columns: 56px 1fr auto; gap: var(--e-3); align-items: center; padding: var(--e-3); border-radius: var(--r-carte); background: var(--c-releve); border: 3px solid var(--c-trait); }
+.offre__texte { display: flex; flex-direction: column; gap: 2px; }
+.offre__texte b { font: 800 17px/1.1 var(--police-titre); }
+.offre__texte small { font: 400 15px/1.25 var(--police-texte); color: var(--c-brume); }
+.prix { display: inline-flex; align-items: center; gap: 6px; font: 800 20px/1 var(--police-titre); font-variant-numeric: tabular-nums; }
+.prix s { font: 400 15px/1 var(--police-texte); color: var(--c-brume); margin-right: 4px; }
+.coup-de-pouce { padding: var(--e-3) var(--e-4); border-radius: var(--r-carte); background: var(--c-lampe); color: var(--c-nuit); font: 700 17px/1.3 var(--police-texte); }
+.erreur-tel { display: flex; gap: var(--e-2); align-items: center; padding: var(--e-3); border-radius: var(--r-champ); background: var(--c-rue); border: 3px solid var(--c-store); font: 700 17px/1.3 var(--police-texte); }
+.erreur-tel svg { flex: none; color: var(--c-store); }
+.onglets { display: grid; grid-template-columns: 1fr 1fr; background: var(--c-rue); border-top: 3px solid var(--c-trait); }
+.onglets button { min-height: 56px; border: 0; background: transparent; color: var(--c-brume); font: 700 17px/1 var(--police-texte); cursor: pointer; }
+.onglets button[aria-selected="true"] { color: var(--c-lampe); box-shadow: inset 0 -5px 0 var(--joueur); }
+.bandeau-nav { display: flex; flex-direction: column; gap: var(--e-3); padding: var(--e-4) var(--tel-marge); background: var(--c-lampe); color: var(--c-nuit); font: 700 17px/1.35 var(--police-texte); }
+.bandeau-nav .bp-bouton { background: var(--c-nuit); color: var(--c-lampe); border-color: var(--c-nuit); box-shadow: 0 6px 0 var(--c-trait); min-height: 52px; }
+.reco-tel { position: fixed; left: 50%; bottom: 76px; transform: translateX(-50%); z-index: 50; padding: 8px 18px; border-radius: 999px; background: var(--c-lampe); color: var(--c-nuit); font: 700 15px/1.2 var(--police-texte); }
+.code-cases { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--e-3); }
+.code-cases input { width: 100%; height: 76px; text-align: center; border-radius: var(--r-champ); border: 3px solid var(--c-trait); background: var(--c-rue); color: var(--c-lampe); font: 700 28px/1 var(--police-code); text-transform: uppercase; padding: 0; }
+.code-cases input:focus-visible { border-color: var(--c-lampe); outline: none; }
+.revoila { animation: arrivee-t 500ms var(--courbe-sortie) both; }
+.pion-centre { display: grid; place-items: center; }
+.rang-final { display: flex; align-items: baseline; gap: var(--e-3); }
+.badge-filant { display: inline-flex; align-items: center; gap: var(--e-2); padding: var(--e-2) var(--e-4); border-radius: var(--r-pastille); border: 3px solid var(--c-trait); font: 700 17px/1.2 var(--police-texte); }
+.mj-gabarit { display: grid; grid-template-rows: 15% 1fr 30%; gap: var(--e-3); flex: 1; min-height: 0; }
+.mj-gabarit__haut { display: flex; flex-direction: column; gap: var(--e-2); }
+.mj-gabarit__milieu { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-3); text-align: center; }
+.mj-gabarit__bas { display: flex; flex-direction: column; gap: var(--e-3); justify-content: flex-end; }

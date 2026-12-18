@@ -1,0 +1,437 @@
+{
+  "version": "1.0.0",
+  "elements": [
+    {
+      "id": "ff-049",
+      "theme": "france",
+      "question": "La tour Eiffel est construite en fer et mesure environ ___ mètres.",
+      "reponse": "330",
+      "source": "https://fr.wikipedia.org/wiki/Tour_Eiffel",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-050",
+      "theme": "france",
+      "question": "La baguette traditionnelle française contient quatre ingrédients : farine, eau, sel et ___.",
+      "reponse": "levure",
+      "source": "https://fr.wikipedia.org/wiki/Baguette_de_pain",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-051",
+      "theme": "france",
+      "question": "La Joconde est exposée au musée du ___.",
+      "reponse": "Louvre",
+      "source": "https://fr.wikipedia.org/wiki/Louvre",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-052",
+      "theme": "france",
+      "question": "Le Mont-Saint-Michel se trouve en ___, en France.",
+      "reponse": "Normandie",
+      "source": "https://fr.wikipedia.org/wiki/Mont-Saint-Michel",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-053",
+      "theme": "france",
+      "question": "Le fleuve qui traverse Orléans et Nantes est la ___.",
+      "reponse": "Loire",
+      "source": "https://fr.wikipedia.org/wiki/Loire",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-054",
+      "theme": "cinema-series",
+      "question": "Dans Harry Potter, l’école de sorcellerie s’appelle ___.",
+      "reponse": "Poudlard",
+      "source": "https://fr.wikipedia.org/wiki/Harry_Potter_%C3%A0_l'%C3%A9cole_des_sorciers_(film)",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-055",
+      "theme": "cinema-series",
+      "question": "Le jouet astronaute de Toy Story s’appelle Buzz l’___.",
+      "reponse": "Éclair",
+      "source": "https://fr.wikipedia.org/wiki/Toy_Story",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-056",
+      "theme": "cinema-series",
+      "question": "Dans Le Roi lion, le héros lionceau s’appelle ___.",
+      "reponse": "Simba",
+      "source": "https://fr.wikipedia.org/wiki/Le_Roi_lion",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-057",
+      "theme": "cinema-series",
+      "question": "Le rat cuisinier du film Ratatouille s’appelle ___.",
+      "reponse": "Rémy",
+      "source": "https://fr.wikipedia.org/wiki/Ratatouille_(film)",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-058",
+      "theme": "cinema-series",
+      "question": "Dans Star Wars, le père de Luke est Dark ___.",
+      "reponse": "Vador",
+      "source": "https://fr.wikipedia.org/wiki/Star_Wars",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-059",
+      "theme": "musique",
+      "question": "Les Beatles viennent de la ville anglaise de ___.",
+      "reponse": "Liverpool",
+      "source": "https://fr.wikipedia.org/wiki/The_Beatles",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-060",
+      "theme": "musique",
+      "question": "Le chanteur de Queen se prénommait Freddie ___.",
+      "reponse": "Mercury",
+      "source": "https://fr.wikipedia.org/wiki/Freddie_Mercury",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-061",
+      "theme": "musique",
+      "question": "Le duo français Daft Punk portait des casques de ___.",
+      "reponse": "robot",
+      "source": "https://fr.wikipedia.org/wiki/Daft_Punk",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-062",
+      "theme": "musique",
+      "question": "Édith Piaf chantait « La Vie en ___ ».",
+      "reponse": "rose",
+      "source": "https://fr.wikipedia.org/wiki/%C3%89dith_Piaf",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-063",
+      "theme": "musique",
+      "question": "Le groupe suédois qui chantait « Dancing Queen » s’appelle ___.",
+      "reponse": "ABBA",
+      "source": "https://fr.wikipedia.org/wiki/ABBA",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-064",
+      "theme": "sport",
+      "question": "Une équipe de football aligne ___ joueurs sur le terrain.",
+      "reponse": "onze",
+      "source": "https://fr.wikipedia.org/wiki/Football",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-065",
+      "theme": "sport",
+      "question": "Le maillot jaune distingue le leader du Tour de ___.",
+      "reponse": "France",
+      "source": "https://fr.wikipedia.org/wiki/Tour_de_France",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-066",
+      "theme": "sport",
+      "question": "Le ballon de rugby a une forme ___.",
+      "reponse": "ovale",
+      "source": "https://fr.wikipedia.org/wiki/Ballon_de_rugby",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-067",
+      "theme": "sport",
+      "question": "Au tennis, un score nul se dit parfois « ___ ».",
+      "reponse": "love",
+      "source": "https://fr.wikipedia.org/wiki/Tennis",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-068",
+      "theme": "sport",
+      "question": "Un marathon officiel mesure 42,___ kilomètres.",
+      "reponse": "195",
+      "source": "https://fr.wikipedia.org/wiki/Marathon_(sport)",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-069",
+      "theme": "jeux",
+      "question": "Dans Monopoly, on peut finir en ___.",
+      "reponse": "prison",
+      "source": "https://fr.wikipedia.org/wiki/Monopoly",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-070",
+      "theme": "jeux",
+      "question": "Au Scrabble, les joueurs posent des lettres pour former des ___.",
+      "reponse": "mots",
+      "source": "https://fr.wikipedia.org/wiki/Scrabble",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-071",
+      "theme": "jeux",
+      "question": "Aux échecs, la pièce en forme de L est le ___.",
+      "reponse": "cavalier",
+      "source": "https://fr.wikipedia.org/wiki/Cavalier_(%C3%A9checs)",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-072",
+      "theme": "jeux",
+      "question": "Dans Tetris, compléter une ligne la fait ___.",
+      "reponse": "disparaître",
+      "source": "https://fr.wikipedia.org/wiki/Tetris",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-073",
+      "theme": "jeux",
+      "question": "Le jeu de cartes où l’on crie « Uno » s’appelle ___.",
+      "reponse": "Uno",
+      "source": "https://fr.wikipedia.org/wiki/Uno_(jeu)",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-074",
+      "theme": "cuisine-du-monde",
+      "question": "La base du guacamole est l’___.",
+      "reponse": "avocat",
+      "source": "https://fr.wikipedia.org/wiki/Guacamole",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-075",
+      "theme": "cuisine-du-monde",
+      "question": "Le sushi est généralement préparé avec du ___.",
+      "reponse": "riz",
+      "source": "https://fr.wikipedia.org/wiki/Sushi",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-076",
+      "theme": "cuisine-du-monde",
+      "question": "Le kimchi coréen est préparé par ___.",
+      "reponse": "fermentation",
+      "source": "https://fr.wikipedia.org/wiki/Kimchi",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-077",
+      "theme": "cuisine-du-monde",
+      "question": "La paella est un plat traditionnel d’___.",
+      "reponse": "Espagne",
+      "source": "https://fr.wikipedia.org/wiki/Paella",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-078",
+      "theme": "cuisine-du-monde",
+      "question": "Le houmous est préparé avec des pois ___.",
+      "reponse": "chiches",
+      "source": "https://fr.wikipedia.org/wiki/Houmous",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-079",
+      "theme": "sciences-quotidien",
+      "question": "Une pieuvre possède ___ cœurs.",
+      "reponse": "trois",
+      "source": "https://fr.wikipedia.org/wiki/Pieuvre",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-080",
+      "theme": "sciences-quotidien",
+      "question": "La glace flotte car elle est moins ___ que l’eau liquide.",
+      "reponse": "dense",
+      "source": "https://fr.wikipedia.org/wiki/Glace",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-081",
+      "theme": "sciences-quotidien",
+      "question": "Le cœur pompe le ___ dans le corps.",
+      "reponse": "sang",
+      "source": "https://fr.wikipedia.org/wiki/C%C5%93ur",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-082",
+      "theme": "sciences-quotidien",
+      "question": "Un crayon à papier contient du ____, pas du plomb.",
+      "reponse": "graphite",
+      "source": "https://fr.wikipedia.org/wiki/Mine_de_crayon",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-083",
+      "theme": "sciences-quotidien",
+      "question": "Les grains de maïs éclatent en pop-corn sous l’effet de la ___ d’eau.",
+      "reponse": "vapeur",
+      "source": "https://fr.wikipedia.org/wiki/Pop-corn",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-084",
+      "theme": "art",
+      "question": "Vincent van Gogh a peint La Nuit ___.",
+      "reponse": "étoilée",
+      "source": "https://fr.wikipedia.org/wiki/La_Nuit_%C3%A9toil%C3%A9e",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-085",
+      "theme": "art",
+      "question": "Pablo Picasso a peint le tableau anti-guerre intitulé ___.",
+      "reponse": "Guernica",
+      "source": "https://fr.wikipedia.org/wiki/Guernica_(Picasso)",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-086",
+      "theme": "art",
+      "question": "Le sculpteur Auguste Rodin a créé Le ___.",
+      "reponse": "Penseur",
+      "source": "https://fr.wikipedia.org/wiki/Le_Penseur",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-087",
+      "theme": "art",
+      "question": "Le David de Michel-Ange est exposé à ___.",
+      "reponse": "Florence",
+      "source": "https://fr.wikipedia.org/wiki/David_(Michel-Ange)",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-088",
+      "theme": "records-amusants",
+      "question": "La pizza géante record était couverte de plus de ___ tranches de pepperoni.",
+      "reponse": "630 000",
+      "source": "https://www.guinnessworldrecords.com/world-records/largest-pizza",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-089",
+      "theme": "records-amusants",
+      "question": "Le tiramisu record contenait ___ litres de café.",
+      "reponse": "750",
+      "source": "https://www.guinnessworldrecords.com/world-records/largest-tiramisu",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-090",
+      "theme": "records-amusants",
+      "question": "Le château de sable record a nécessité plus de ___ tonnes de sable.",
+      "reponse": "6 400",
+      "source": "https://www.guinnessworldrecords.com/world-records/tallest-sandcastle",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-091",
+      "theme": "records-amusants",
+      "question": "La plus grande tablette de chocolat pesait environ ___ kilogrammes.",
+      "reponse": "5 792,5",
+      "source": "https://www.guinnessworldrecords.com/world-records/largest-chocolate-bar",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-092",
+      "theme": "records-amusants",
+      "question": "Le plus grand puzzle assemblé comptait ___ pièces.",
+      "reponse": "12 320",
+      "source": "https://www.guinnessworldrecords.com/world-records/largest-jigsaw-puzzle",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-093",
+      "theme": "expressions-francaises",
+      "question": "Quand on donne sa langue au chat, on abandonne une ___.",
+      "reponse": "devinette",
+      "source": "https://fr.wiktionary.org/wiki/donner_sa_langue_au_chat",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-094",
+      "theme": "expressions-francaises",
+      "question": "« Poser un lapin » signifie ne pas venir à un ___.",
+      "reponse": "rendez-vous",
+      "source": "https://fr.wiktionary.org/wiki/poser_un_lapin",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-095",
+      "theme": "expressions-francaises",
+      "question": "« Tomber dans les pommes » signifie s’___.",
+      "reponse": "évanouir",
+      "source": "https://fr.wiktionary.org/wiki/tomber_dans_les_pommes",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "ff-096",
+      "theme": "expressions-francaises",
+      "question": "« Raconter des salades », c’est raconter des ___.",
+      "reponse": "mensonges",
+      "source": "https://fr.wiktionary.org/wiki/raconter_des_salades",
+      "difficulte": 1,
+      "verifie": true
+    }
+  ]
+}

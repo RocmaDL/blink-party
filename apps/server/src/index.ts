@@ -1,0 +1,22 @@
+// Point d’entrée du serveur de jeu. Variables d’environnement : PORT (2567), HOST_LAN_IP (affichage),
+// DATABASE_URL (PostgreSQL ; sans elle, persistance en mémoire).
+import { PORT_SERVEUR } from "@blink/shared";
+import { creerPersistance } from "./persistance/index.js";
+import { demarrerServeur } from "./serveur.js";
+
+const port = Number(process.env["PORT"] ?? PORT_SERVEUR);
+const ipLocale = process.env["HOST_LAN_IP"];
+const urlBase = process.env["DATABASE_URL"];
+
+const persistance = await creerPersistance(urlBase);
+const jeu = await demarrerServeur({ port, persistance });
+
+const adresse = ipLocale ?? "localhost";
+console.log(`[serveur] Blink Party écoute sur le port ${jeu.port} (ws://${adresse}:${jeu.port}, santé : http://${adresse}:${jeu.port}/sante)`);
+console.log(`[serveur] Base : ${urlBase ? "PostgreSQL" : "mémoire (DATABASE_URL absente)"}, parties reprises : ${jeu.reprises}`);
+
+async function arret(): Promise<void> {
+  await persistance.fermer().catch(() => undefined);
+}
+process.once("SIGTERM", () => void arret());
+process.once("SIGINT", () => void arret());

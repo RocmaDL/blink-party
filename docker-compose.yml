@@ -1,0 +1,72 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-blink}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-blink}
+      POSTGRES_DB: ${POSTGRES_DB:-blink}
+    volumes:
+      - blink-db:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5442:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  deps:
+    image: node:22-bookworm-slim
+    working_dir: /repo
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    environment:
+      HOME: /tmp
+    volumes:
+      - .:/repo
+    command: npm install --no-audit --no-fund
+
+  server:
+    image: node:22-bookworm-slim
+    working_dir: /repo
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    environment:
+      HOME: /tmp
+      DATABASE_URL: postgresql://blink:blink@db:5432/blink
+      PORT: "2567"
+      HOST_LAN_IP: ${HOST_LAN_IP:-127.0.0.1}
+      NODE_ENV: development
+    volumes:
+      - .:/repo
+    depends_on:
+      db:
+        condition: service_healthy
+      deps:
+        condition: service_completed_successfully
+    ports:
+      - "0.0.0.0:2567:2567"
+    command: npm run dev -w @blink/server
+    restart: unless-stopped
+
+  web:
+    image: node:22-bookworm-slim
+    working_dir: /repo
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    environment:
+      HOME: /tmp
+      HOST_LAN_IP: ${HOST_LAN_IP:-127.0.0.1}
+      NEXT_TELEMETRY_DISABLED: "1"
+      PORT_SERVEUR: "2567"
+    volumes:
+      - .:/repo
+    depends_on:
+      deps:
+        condition: service_completed_successfully
+    ports:
+      - "0.0.0.0:3000:3000"
+    command: npm run dev -w @blink/web
+    restart: unless-stopped
+
+volumes:
+  blink-db:
+    name: blink-db

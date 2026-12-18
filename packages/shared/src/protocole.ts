@@ -66,7 +66,13 @@ export interface MiniJeuPublic {
 
 export interface ResultatFinal {
   classement: { joueurId: IdJoueur; rang: number; blinks: number; pieces: number }[];
-  blinksFilants: { categorie: string; libelle: string; gagnants: IdJoueur[] }[];
+  blinksFilants: {
+    categorie: string;
+    libelle: string;
+    gagnants: IdJoueur[];
+    /** Ajout : les 3 premiers de la statistique, pour la révélation. */
+    top?: { joueurId: IdJoueur; valeur: number }[];
+  }[];
   /** Vrai si un tirage a départagé une égalité au sommet. */
   tirage: boolean;
 }
@@ -102,6 +108,25 @@ export interface EtatPublic {
   categoriesBlinksFilants: { id: string; libelle: string }[];
   miniJeu: MiniJeuPublic | null;
   fin: ResultatFinal | null;
+  /** Ajout : pièges posés sur le plateau (Peau de banane), visibles de tous. */
+  pieges?: PiegePublic[];
+  /** Ajout : offre commune de la Station pendant le tour (null hors du tour de la Station). */
+  station?: StationPublic | null;
+}
+
+export interface PiegePublic {
+  caseId: IdCase;
+  poseurId: IdJoueur;
+  /** Dernier tour pendant lequel le piège est actif. */
+  jusquAuTour: number;
+}
+
+export interface StationPublic {
+  offres: { objet: IdObjet; prix: number; stock: number }[];
+  /** Joueurs arrêtés à la Station ce tour-ci. */
+  presents: IdJoueur[];
+  /** Fin de la fenêtre d’achat (ms serveur), ou null si fermée. */
+  fenetreFinA: number | null;
 }
 
 // ---------- État privé (message « prive », envoyé au seul joueur concerné) ----------
@@ -110,10 +135,20 @@ export type ActionAttendue =
   | { type: "profil" }
   | { type: "attente" }
   | { type: "objets_de"; objetsUtilisables: IdObjet[]; deJaLance: boolean }
-  | { type: "route"; choix: { direction: IdCase; libelle: string }[]; parDefaut: IdCase }
+  | {
+      type: "route";
+      /**
+       * `direction` identifie la route par sa case d’arrivée (une route = une suite de cases de la longueur du dé).
+       * `chemin` (ajout) donne les cases parcourues, pour la mini-carte.
+       */
+      choix: { direction: IdCase; libelle: string; chemin?: IdCase[] }[];
+      parDefaut: IdCase;
+    }
   | { type: "blink"; prix: number; peutPayer: boolean }
   | { type: "station"; offres: OffreStation[]; achatsRestants: number }
   | { type: "cible"; objet: IdObjet; ciblesPossibles: IdJoueur[] }
+  /** Ajout : le gagnant du mini-jeu choisit un objet gratuit parmi les propositions (8 s). */
+  | { type: "objet_gratuit"; propositions: IdObjet[] }
   | { type: "mini_jeu" };
 
 export interface OffreStation {
@@ -147,7 +182,11 @@ export type ActionJoueur =
   | { type: "choisir_route"; direction: IdCase }
   | { type: "acheter_blink"; accepte: boolean }
   | { type: "station_acheter"; objet: IdObjet }
-  | { type: "station_fermer" };
+  | { type: "station_fermer" }
+  /** Ajout : « Prêt » dans la phase objets et dé (ferme la phase plus tôt si tous sont prêts). */
+  | { type: "pret" }
+  /** Ajout : choix de l’objet gratuit du gagnant d’un mini-jeu. */
+  | { type: "choisir_objet_gratuit"; objet: IdObjet };
 
 // ---------- Événements à animer sur la Télé (message « evenements ») ----------
 

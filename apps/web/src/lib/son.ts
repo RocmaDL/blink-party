@@ -1,0 +1,133 @@
+"use client";
+
+// Effets sonores de la Télé, générés en Web Audio (aucun fichier). Désactivables ; mémorisé dans localStorage.
+// Intentions de direction-artistique/09-son.md : sons courts, ronds, sans agressivité.
+
+export type Effet =
+  | "clin"
+  | "pas"
+  | "piece_gain"
+  | "piece_perte"
+  | "de"
+  | "blink_achete"
+  | "paupieres"
+  | "tic"
+  | "fanfare"
+  | "arrivee"
+  | "chaos";
+
+const CLE = "blink:sonCoupe";
+let ctx: AudioContext | null = null;
+let coupe = false;
+const ecouteurs = new Set<() => void>();
+
+export function lireSonCoupe(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    coupe = window.localStorage.getItem(CLE) === "1";
+  } catch {
+    /* ignore */
+  }
+  return coupe;
+}
+
+export function reglerSonCoupe(valeur: boolean): void {
+  coupe = valeur;
+  try {
+    window.localStorage.setItem(CLE, valeur ? "1" : "0");
+  } catch {
+    /* ignore */
+  }
+  ecouteurs.forEach((cb) => cb());
+}
+
+export function abonnerSon(cb: () => void): () => void {
+  ecouteurs.add(cb);
+  return () => {
+    ecouteurs.delete(cb);
+  };
+}
+
+function contexte(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  if (!ctx) {
+    const Classe = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Classe) return null;
+    ctx = new Classe();
+  }
+  return ctx;
+}
+
+/** À appeler au premier geste : les navigateurs interdisent le son avant. */
+export function debloquerSon(): boolean {
+  const c = contexte();
+  if (!c) return false;
+  if (c.state === "suspended") void c.resume();
+  return c.state === "running";
+}
+
+export function sonDebloque(): boolean {
+  return ctx?.state === "running";
+}
+
+function note(c: AudioContext, freq: number, debut: number, duree: number, type: OscillatorType = "triangle", volume = 0.18, glisse?: number) {
+  const o = c.createOscillator();
+  const g = c.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, debut);
+  if (glisse) o.frequency.exponentialRampToValueAtTime(glisse, debut + duree);
+  g.gain.setValueAtTime(0.0001, debut);
+  g.gain.exponentialRampToValueAtTime(volume, debut + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, debut + duree);
+  o.connect(g).connect(c.destination);
+  o.start(debut);
+  o.stop(debut + duree + 0.05);
+}
+
+export function jouer(effet: Effet): void {
+  if (coupe) return;
+  const c = contexte();
+  if (!c || c.state !== "running") return;
+  const t = c.currentTime;
+  switch (effet) {
+    case "clin":
+      note(c, 880, t, 0.09, "sine", 0.14, 1320);
+      note(c, 1320, t + 0.13, 0.16, "sine", 0.12);
+      break;
+    case "pas":
+      note(c, 300, t, 0.08, "triangle", 0.12, 420);
+      break;
+    case "piece_gain":
+      note(c, 988, t, 0.1, "triangle", 0.14);
+      note(c, 1319, t + 0.09, 0.22, "triangle", 0.14);
+      break;
+    case "piece_perte":
+      note(c, 392, t, 0.12, "triangle", 0.14);
+      note(c, 262, t + 0.1, 0.26, "triangle", 0.14);
+      break;
+    case "de":
+      for (let i = 0; i < 5; i++) note(c, 220 + ((i * 97) % 160), t + i * 0.07, 0.05, "square", 0.05);
+      note(c, 660, t + 0.4, 0.2, "triangle", 0.14);
+      break;
+    case "blink_achete":
+      [523, 659, 784, 1047].forEach((f, i) => note(c, f, t + i * 0.11, 0.3, "triangle", 0.15));
+      break;
+    case "paupieres":
+      note(c, 520, t, 0.22, "sine", 0.12, 180);
+      note(c, 180, t + 0.32, 0.28, "sine", 0.12, 520);
+      break;
+    case "tic":
+      note(c, 1000, t, 0.04, "square", 0.05);
+      break;
+    case "arrivee":
+      note(c, 523, t, 0.12, "triangle", 0.15);
+      note(c, 784, t + 0.1, 0.2, "triangle", 0.15);
+      break;
+    case "chaos":
+      note(c, 200, t, 0.9, "sawtooth", 0.06, 800);
+      break;
+    case "fanfare":
+      [392, 523, 659, 784, 1047].forEach((f, i) => note(c, f, t + i * 0.14, i === 4 ? 0.7 : 0.22, "triangle", 0.16));
+      break;
+  }
+}

@@ -1,0 +1,201 @@
+// Intégration : vrai serveur Colyseus sur un port libre, une Télé et trois joueurs connectés avec @colyseus/sdk.
+import { ALPHABET_CODE, type EtatPrive, type EtatPublic, type IdJoueur } from "@blink/shared";
+import { Client, type Room } from "@colyseus/sdk";
+import { createServer } from "node:net";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { PersistanceMemoire } from "../src/persistance/memoire.js";
+import { demarrerServeur, type ServeurJeu } from "../src/serveur.js";
+
+function portLibre(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const s = createServer();
+    s.listen(0, "127.0.0.1", () => {
+      const port = (s.address() as { port: number }).port;
+      s.close(() => resolve(port));
+    });
+    s.on("error", reject);
+  });
+}
+
+interface Suivi {
+  room: Room;
+  etat: EtatPublic | null;
+  prive: EtatPrive | null;
+  nbEtats: number;
+  versions: number[];
+  erreurs: { code: string; message: string }[];
+  vues: { miniJeuId: string; vue: unknown }[];
+}
+
+function suivre(room: Room): Suivi {
+  const suivi: Suivi = { room, etat: null, prive: null, nbEtats: 0, versions: [], erreurs: [], vues: [] };
+  room.onMessage("etat", (e: EtatPublic) => {
+    suivi.etat = e;
+    suivi.nbEtats += 1;
+    suivi.versions.push(e.version);
+  });
+  room.onMessage("prive", (p: EtatPrive) => (suivi.prive = p));
+  room.onMessage("erreur", (e: { code: string; message: string }) => suivi.erreurs.push(e));
+  room.onMessage("miniJeu:vue", (v: { miniJeuId: string; vue: unknown }) => suivi.vues.push(v));
+  room.onMessage("evenements", () => undefined);
+  return suivi;
+}
+
+async function attendre(condition: () => boolean, message: string, maxMs = 8000): Promise<void> {
+  const debut = Date.now();
+  while (!condition()) {
+    if (Date.now() - debut > maxMs) throw new Error(`Délai dépassé : ${message}`);
+    await new Promise((r) => setTimeout(r, 20));
+  }
+}
+
+describe("serveur Colyseus : une Télé et trois joueurs", () => {
+  let jeu: ServeurJeu;
+  let port: number;
+  let client: Client;
+  const persistance = new PersistanceMemoire();
+
+  beforeAll(async () => {
+    port = await portLibre();
+    jeu = await demarrerServeur({
+      port,
+      hote: "127.0.0.1",
+      persistance,
+      arretPropre: false,
+      optionsPartie: {
+        botsActifs: false,
+        durees: {
+          annonceMs: () => 60,
+          fenetreObjetsDeMs: 1500,
+          fenetreObjetsSeulsMs: 1000,
+          revelationMs: () => 60,
+          routeMs: 300,
+          deplacementMs: () => 60,
+          blinkMs: 200,
+          recapMs: () => 80,
+          stationMs: 200,
+          transitionMiniJeuMs: 60,
+          introMiniJeuMs: 80,
+          resultatsMiniJeuMs: 80,
+          recompensesMs: 200,
+        },
+      },
+    });
+    client = new Client(`ws://127.0.0.1:${port}`);
+  });
+
+  afterAll(async () => {
+    await jeu.arreter();
+  });
+
+  it("répond sur /sante", async () => {
+    const rep = await fetch(`http://127.0.0.1:${port}/sante`);
+    expect(rep.status).toBe(200);
+    expect(rep.headers.get("access-control-allow-origin")).toBe("*");
+    expect((await rep.json()).statut).toBe("ok");
+  });
+
+  it("joue un tour, puis coupe et reconnecte un joueur", async () => {
+    // --- Télé : crée la partie, le code de la salle est le code de partie à 4 caractères.
+    const roomTele = await client.create("partie", { role: "tele" });
+    const tele = suivre(roomTele);
+    const code = roomTele.roomId;
+    expect(code).toHaveLength(4);
+    expect([...code].every((c) => ALPHABET_CODE.includes(c))).toBe(true);
+    await attendre(() => tele.etat !== null, "premier état de la Télé");
+    expect(tele.etat?.phase).toBe("lobby");
+    expect(tele.etat?.code).toBe(code);
+
+    // --- Trois joueurs rejoignent avec leur appareilId.
+    const joueurs: Suivi[] = [];
+    for (let i = 1; i <= 3; i++) {
+      const room = await client.joinById(code, { role: "joueur", appareilId: `appareil-test-${i}` });
+      const s = suivre(room);
+      joueurs.push(s);
+      await attendre(() => s.prive !== null, `état privé du joueur ${i}`);
+      expect(s.prive?.actionAttendue?.type).toBe("profil");
+      room.send("profil", { pseudo: `Joueur ${i}`, astre: s.prive?.profilPropose?.astre, couleur: s.prive?.profilPropose?.couleur });
+      await attendre(() => s.prive?.actionAttendue?.type === "attente", `profil validé du joueur ${i}`);
+    }
+    const [j1, j2, j3] = joueurs as [Suivi, Suivi, Suivi];
+    await attendre(() => tele.etat?.joueurs.length === 3 && tele.etat.joueurs.every((j) => j.pseudo !== ""), "trois joueurs visibles sur la Télé");
+    expect(j1.prive?.estCapitaine).toBe(true);
+    expect(j2.prive?.estCapitaine).toBe(false);
+    expect(tele.etat?.capitaineId).toBe(j1.prive?.joueurId);
+
+    // --- Un non-Capitaine ne peut pas lancer : message d’erreur en français.
+    j2.room.send("lancer", {});
+    await attendre(() => j2.erreurs.length > 0, "erreur pour le non-Capitaine");
+    expect(j2.erreurs[0]?.code).toBe("pas_capitaine");
+    expect(j2.erreurs[0]?.message).toContain("Capitaine");
+
+    // --- Un message invalide est refusé avec une erreur.
+    j2.room.send("action", { type: "n_importe_quoi" });
+    await attendre(() => j2.erreurs.length > 1, "erreur pour l’action invalide");
+    expect(j2.erreurs[1]?.code).toBe("message_invalide");
+
+    // --- Le Capitaine lance : annonce, puis phase objets et dé.
+    j1.room.send("lancer", {});
+    await attendre(() => tele.etat?.phase === "objets_de", "phase objets et dé");
+    expect(tele.etat?.tour).toBe(1);
+    const versionDebut = tele.etat?.version ?? 0;
+
+    // --- Chaque joueur lance son dé : il reçoit sa valeur en privé, pas les autres.
+    for (const s of joueurs) {
+      s.room.send("action", { type: "lancer_de" });
+    }
+    await attendre(() => joueurs.every((s) => s.prive?.deTire != null), "dés tirés");
+    for (const s of joueurs) expect(s.prive?.deTire).toBeGreaterThanOrEqual(1);
+    for (const s of joueurs) s.room.send("action", { type: "pret" });
+
+    // --- Le tour avance seul (dé automatique, routes par défaut, Blink, Station) jusqu’au mini-jeu.
+    await attendre(() => tele.etat?.phase === "mini_jeu" && tele.etat.sousPhase === "jeu", "mini-jeu en phase de jeu", 15000).catch((e: Error) => {
+      throw new Error(`${e.message} (phase ${tele.etat?.phase}, tour ${tele.etat?.tour}, erreurs ${JSON.stringify(joueurs.map((s) => s.erreurs))}, actions ${JSON.stringify(joueurs.map((s) => s.prive?.actionAttendue))})`);
+    });
+    expect(tele.etat?.version ?? 0).toBeGreaterThan(versionDebut);
+    expect(tele.etat?.miniJeu?.id).toBe("compte-juste");
+    // Les versions de l’état sont croissantes.
+    for (let i = 1; i < tele.versions.length; i++) expect(tele.versions[i] as number).toBeGreaterThan(tele.versions[i - 1] as number);
+
+    // --- Mini-jeu : la Télé et les téléphones ont reçu leurs vues.
+    await attendre(() => j1.vues.length > 0 && tele.vues.length > 0, "vues du mini-jeu");
+    expect((tele.vues.at(-1)?.vue as { etape: string }).etape).toBe("jeu");
+
+    // --- Coupure d’un joueur (sans quitter volontairement), puis retour avec le même appareilId.
+    const avant = j3.prive as EtatPrive;
+    const idJ3: IdJoueur = avant.joueurId;
+    await j3.room.leave(false);
+    await attendre(() => tele.etat?.joueurs.find((j) => j.id === idJ3)?.connecte === false, "joueur 3 déconnecté sur la Télé");
+
+    const retour = suivre(await client.joinById(code, { role: "joueur", appareilId: "appareil-test-3" }));
+    await attendre(() => retour.prive !== null && retour.etat !== null, "état à la reconnexion");
+    expect(retour.prive?.joueurId).toBe(idJ3);
+    expect(retour.prive?.actionAttendue?.type).toBe("mini_jeu");
+    await attendre(() => tele.etat?.joueurs.find((j) => j.id === idJ3)?.connecte === true, "joueur 3 reconnecté sur la Télé");
+    // Il retrouve la vue du mini-jeu et ses données.
+    await attendre(() => retour.vues.length > 0, "vue du mini-jeu à la reconnexion");
+    expect(retour.etat?.joueurs.find((j) => j.id === idJ3)?.pieces).toBe(tele.etat?.joueurs.find((j) => j.id === idJ3)?.pieces);
+
+    // --- Tout le monde répond : le mini-jeu se termine, puis le tour 2 commence.
+    j1.room.send("miniJeu", { message: { valeur: 100 } });
+    j2.room.send("miniJeu", { message: { valeur: 120 } });
+    retour.room.send("miniJeu", { message: { valeur: 90 } });
+    await attendre(() => tele.etat?.phase === "recompenses", "récompenses", 8000);
+    await attendre(() => tele.etat?.tour === 2 && tele.etat.phase !== "recompenses", "tour 2", 8000);
+    const total = tele.etat?.joueurs.reduce((s, j) => s + j.pieces, 0) ?? 0;
+    expect(total).toBeGreaterThan(24);
+
+    // --- La partie a été enregistrée.
+    expect(persistance.parties.size).toBe(1);
+    expect(persistance.nbInstantanes).toBeGreaterThan(5);
+    await roomTele.leave();
+    for (const s of [j1, j2, retour]) await s.room.leave();
+  });
+
+  it("refuse un identifiant d’appareil invalide et un rôle inconnu", async () => {
+    const roomTele = await client.create("partie", { role: "tele" });
+    await expect(client.joinById(roomTele.roomId, { role: "joueur", appareilId: "x" })).rejects.toThrow();
+    await expect(client.joinById(roomTele.roomId, { role: "pirate" })).rejects.toThrow();
+    await roomTele.leave();
+  });
+});

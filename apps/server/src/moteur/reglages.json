@@ -1,0 +1,260 @@
+{
+  "_commentaire": "Valeurs de départ, à valider à la partie de test. Toutes les valeurs d’économie vivent ici.",
+  "tours_par_defaut": 12,
+  "pieces_depart": 8,
+  "prix_blink": 20,
+  "des": {
+    "faces": 6
+  },
+  "inventaire_max": 3,
+  "cases": {
+    "bleue": 3,
+    "rouge": 3,
+    "cadeau_pieces_si_plein": 3,
+    "vol_blink": {
+      "actif": true,
+      "immunite_tours": 2
+    },
+    "boutique_achats_max": 2
+  },
+  "mini_jeu": {
+    "gain_rang_1": 8,
+    "gain_dernier_rang": 2,
+    "objet_gratuit_gagnant": true,
+    "ecart_competence": 0.5
+  },
+  "rattrapage": {
+    "actif": true,
+    "joueurs_concernes": "ceil(N/4) derniers du classement (Blinks puis pièces)",
+    "condition_ecart_blinks": 1,
+    "remise_boutique": 0.3,
+    "prime_mini_jeu": 2,
+    "chaos_bon_x": 1.4,
+    "chaos_mauvais_x": 0.6,
+    "plafond_pieces_par_tour": 6
+  },
+  "boutique": {
+    "objets_proposes": 4
+  },
+  "bonus_fin": {
+    "blinks_par_categorie": 1,
+    "categories_tirees": 2
+  },
+  "objets": {
+    "de_double": {
+      "prix": 6,
+      "actif": true
+    },
+    "de_choisi": {
+      "prix": 11,
+      "actif": true
+    },
+    "main_baladeuse": {
+      "prix": 7,
+      "actif": true,
+      "vol": 6
+    },
+    "bouclier": {
+      "prix": 6,
+      "actif": true
+    },
+    "ancre": {
+      "prix": 7,
+      "actif": true
+    },
+    "demi_tour": {
+      "prix": 7,
+      "actif": true
+    },
+    "cle_navette": {
+      "prix": 6,
+      "actif": true
+    },
+    "peau_de_banane": {
+      "prix": 6,
+      "actif": true,
+      "perte": 5,
+      "duree_tours": 3
+    },
+    "echangeur": {
+      "prix": 12,
+      "actif": true
+    }
+  },
+  "objets_gratuits": [
+    "de_double",
+    "main_baladeuse",
+    "bouclier",
+    "ancre",
+    "demi_tour",
+    "cle_navette",
+    "peau_de_banane"
+  ],
+  "chaos": [
+    {
+      "id": "pluie",
+      "poids": 12,
+      "bon": true,
+      "pieces": 5
+    },
+    {
+      "id": "facture",
+      "poids": 8,
+      "bon": false,
+      "pieces": -5
+    },
+    {
+      "id": "tarte",
+      "poids": 10,
+      "bon": true,
+      "gain": 4,
+      "perte": 6,
+      "tartes": 6
+    },
+    {
+      "id": "echange_pieces",
+      "poids": 6,
+      "bon": false,
+      "plafond": 8
+    },
+    {
+      "id": "tournee",
+      "poids": 6,
+      "bon": false,
+      "par_joueur": 1,
+      "max": 4
+    },
+    {
+      "id": "teleport",
+      "poids": 8,
+      "bon": true
+    },
+    {
+      "id": "recul",
+      "poids": 8,
+      "bon": false,
+      "cases": 3
+    },
+    {
+      "id": "pot_commun",
+      "poids": 8,
+      "bon": true,
+      "mise": 1
+    },
+    {
+      "id": "cadeau_mystere",
+      "poids": 7,
+      "bon": true
+    },
+    {
+      "id": "taxe_premier",
+      "poids": 7,
+      "bon": true,
+      "montant": 4
+    },
+    {
+      "id": "aubaine_dernier",
+      "poids": 6,
+      "bon": true,
+      "dernier": 8,
+      "autre": 2
+    },
+    {
+      "id": "blink_senvole",
+      "poids": 4,
+      "bon": false
+    },
+    {
+      "id": "echange_places",
+      "poids": 6,
+      "bon": false
+    },
+    {
+      "id": "dette_effacee",
+      "poids": 4,
+      "bon": true,
+      "pieces": 3
+    }
+  ],
+  "blink": {
+    "reapparition": "proche_des_non_acheteurs",
+    "parmi": 1,
+    "bruit": 0
+  },
+  "duree": {
+    "plateau_base_s": 58,
+    "plateau_par_joueur_s": 7.5,
+    "mini_jeu_nominal_s": 188,
+    "ouverture_et_fin_s": 420,
+    "mini_jeu_plafond_s": 240
+  },
+  "prix_blink_par_tours": [
+    {
+      "tours_max": 6,
+      "prix": 10
+    },
+    {
+      "tours_max": 10,
+      "prix": 15
+    },
+    {
+      "tours_max": 13,
+      "prix": 20
+    },
+    {
+      "tours_max": 16,
+      "prix": 25
+    },
+    {
+      "tours_max": 99,
+      "prix": 30
+    }
+  ],
+  "gains_mini_jeu_par_rang": {
+    "3": [
+      8,
+      5,
+      2
+    ],
+    "4": [
+      8,
+      6,
+      4,
+      2
+    ],
+    "5": [
+      8,
+      6,
+      5,
+      4,
+      2
+    ],
+    "6": [
+      8,
+      7,
+      6,
+      4,
+      3,
+      2
+    ],
+    "7": [
+      8,
+      7,
+      6,
+      5,
+      4,
+      3,
+      2
+    ],
+    "8": [
+      8,
+      7,
+      6,
+      5,
+      5,
+      4,
+      3,
+      2
+    ]
+  }
+}

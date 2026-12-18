@@ -1,0 +1,92 @@
+// Schéma de la base de Blink Party (mvp/02-architecture.md).
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum StatutPartie {
+  lobby
+  en_cours
+  terminee
+  abandonnee
+}
+
+/// Un téléphone (identifiant généré côté navigateur) et son profil préféré.
+model Appareil {
+  id             String          @id
+  pseudo         String?
+  astre          String?
+  couleur        String?
+  creeLe         DateTime        @default(now())
+  vuLe           DateTime        @default(now())
+  participations Participation[]
+}
+
+model Partie {
+  id             String          @id @default(uuid())
+  code           String
+  statut         StatutPartie    @default(lobby)
+  reglages       Json
+  toursTotal     Int             @default(0)
+  tourActuel     Int             @default(0)
+  creeLe         DateTime        @default(now())
+  demarreLe      DateTime?
+  termineLe      DateTime?
+  participations Participation[]
+  instantanes    Instantane[]
+  evenements     Evenement[]
+
+  @@index([code])
+  @@index([statut])
+}
+
+model Participation {
+  id         Int       @id @default(autoincrement())
+  partieId   String
+  partie     Partie    @relation(fields: [partieId], references: [id], onDelete: Cascade)
+  /// Identifiant du joueur dans la partie (stable pendant la partie).
+  joueurId   String
+  /// Null pour un bot.
+  appareilId String?
+  appareil   Appareil? @relation(fields: [appareilId], references: [id])
+  pseudo     String
+  astre      String
+  couleur    String
+  estBot     Boolean   @default(false)
+  rangFinal  Int?
+  blinks     Int       @default(0)
+  pieces     Int       @default(0)
+  stats      Json?
+
+  @@unique([partieId, joueurId])
+  @@index([appareilId])
+}
+
+model Instantane {
+  id       Int      @id @default(autoincrement())
+  partieId String
+  partie   Partie   @relation(fields: [partieId], references: [id], onDelete: Cascade)
+  version  Int
+  phase    String
+  tour     Int
+  etat     Json
+  creeLe   DateTime @default(now())
+
+  @@index([partieId, id])
+}
+
+model Evenement {
+  id       BigInt   @id @default(autoincrement())
+  partieId String
+  partie   Partie   @relation(fields: [partieId], references: [id], onDelete: Cascade)
+  tour     Int
+  type     String
+  contenu  Json
+  creeLe   DateTime @default(now())
+
+  @@index([partieId, tour])
+}

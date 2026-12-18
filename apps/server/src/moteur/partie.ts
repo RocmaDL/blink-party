@@ -1,0 +1,789 @@
+// Moteur d’une partie : machine à états des phases, règles, minuteurs. TypeScript pur, sans Colyseus ni réseau :
+// toute sortie passe par l’écouteur, toute entrée par les méthodes publiques, tout temps par l’horloge injectée.
+import {
+  ASTRES,
+  COULEURS,
+  COULEUR_PAR_DEFAUT,
+  DUREES_MINUTES,
+  JOUEURS_MAX,
+  JOUEURS_MIN,
+  PSEUDO_MAX,
+  type ActionJoueur,
+  type Astre,
+  type Couleur,
+  type DureeMinutes,
+  type EtatPrive,
+  type EtatPublic,
+  type Evenement,
+  type IdJoueur,
+  type Phase,
+} from "@blink/shared";
+import { randomUUID } from "node:crypto";
+import { REGISTRE_BONUS } from "../bonus/index.js";
+import { GestionnaireBots } from "../bots/bots.js";
+import type { InstanceMiniJeu, ModuleMiniJeu } from "../mini-jeux/contrat.js";
+import { Alea, deriverGraine, graineAleatoire } from "./alea.js";
+import type { ApiObjets, EvenementSansId } from "./api.js";
+import { creerApi } from "./api-moteur.js";
+import { ErreurJeu } from "./erreurs.js";
+import { executerAction } from "./actions.js";
+import type { Horloge, Minuteur } from "./horloge.js";
+import { entrerPhase, reevaluerFermetures } from "./phases.js";
+import { GRAPHE, type GraphePlateau } from "./plateau.js";
+import { DUREES, REGLAGES, prixBlinkPour, toursPour, type Durees, type Reglages } from "./reglages.js";
+import type { EtatMoteur, JoueurEtat, StatsJoueur, TourJoueur } from "./types.js";
+import { construireEtatPrive, construireEtatPublic } from "./vues.js";
+import { messageMiniJeu } from "./mini-jeu-moteur.js";
+
+export interface EcouteurPartie {
+  etat?(etat: EtatPublic): void;
+  prive?(joueurId: IdJoueur, etat: EtatPrive): void;
+  evenements?(evenements: Evenement[]): void;
+  vueMiniJeu?(cible: { tele: true } | { joueurId: IdJoueur }, miniJeuId: string, vue: unknown): void;
+  erreur?(joueurId: IdJoueur, erreur: { code: string; message: string }): void;
+  /** Appelé au début de chaque phase (état avant l’entrée dans la phase) et à chaque changement du lobby. */
+  instantane?(etat: EtatMoteur): void;
+  /** Un joueur a validé son profil : à retenir pour son appareil. */
+  profil?(appareilId: string, profil: { pseudo: string; astre: Astre; couleur: Couleur }): void;
+}
+
+export interface OptionsPartie {
+  code: string;
+  horloge: Horloge;
+  graine?: number;
+  partieId?: string;
+  reglages?: Reglages;
+  durees?: Partial<Durees>;
+  plateau?: GraphePlateau;
+  ecouteur?: EcouteurPartie;
+  /** Faux pour désactiver les bots (tests de règles précis). Vrai par défaut. */
+  botsActifs?: boolean;
+  /** Faux pour désactiver le rattrapage (préréglage « Compétition »). */
+  rattrapage?: boolean;
+}
+
+export interface ResultatEntree {
+  joueurId: IdJoueur | null;
+  /** Vrai si le client n’a pas de place : il regarde sans jouer. */
+  spectateur: boolean;
+  nouveau: boolean;
+}
+
+/** Instance de mini-jeu en cours, hors de l’état sérialisé. */
+export interface MiniJeuEnCours {
+  module: ModuleMiniJeu;
+  instance: InstanceMiniJeu;
+  derniereVueTele: unknown;
+  dernieresVues: Map<IdJoueur, unknown>;
+}
+
+export function nouveauxStats(): StatsJoueur {
+  return {
+    victoiresMiniJeu: 0,
+    rangsMiniJeu: [],
+    piecesDepensees: 0,
+    objetsUtilises: 0,
+    objetsContreAutre: 0,
+    objetsAchetes: 0,
+    navettes: 0,
+    chaosVisites: 0,
+    piecesPrises: 0,
+    blinksAchetes: 0,
+    casesRouges: 0,
+    toursJoues: 0,
+  };
+}
+
+export function nouveauTourJoueur(): TourJoueur {
+  return {
+    de: null,
+    pret: false,
+    utilisations: [],
+    ciblePendante: null,
+    modif: { deDouble: false, deChoisi: null, ancre: false, demiTour: false, cleNavette: false, bouclier: false },
+    deFinal: null,
+    valeursDe: [],
+    routes: [],
+    routeChoisie: null,
+    acheteurBlink: false,
+    reponseBlink: null,
+    presentStation: false,
+    stationDemandes: [],
+    stationFerme: false,
+    valeurRattrapage: 0,
+    adeplace: false,
+  };
+}
+
+const PSEUDOS_BOTS = ["Orion", "Vega", "Nova", "Lyra", "Sirius", "Atlas", "Pixel", "Cosmo"];
+
+export class Partie {
+  readonly s: EtatMoteur;
+  readonly rng: Alea;
+  readonly botRng: Alea;
+  readonly horloge: Horloge;
+  readonly graphe: GraphePlateau;
+  readonly reglages: Reglages;
+  readonly durees: Durees;
+  readonly api: ApiObjets;
+  readonly bots: GestionnaireBots;
+  readonly botsActifs: boolean;
+  readonly rattrapagePermis: boolean;
+  ecouteur: EcouteurPartie;
+
+  /** Minuteurs de la phase en cours, annulés à chaque changement de phase. */
+  minuteurs: Minuteur[] = [];
+  minuteursBots: Minuteur[] = [];
+  /** Événements à diffuser au prochain envoi. */
+  fileEvenements: Evenement[] = [];
+  /** Effets de case différés (déplacements forcés, échanges), appliqués après les effets de case. */
+  deplacementsForces: { id: IdJoueur; vers: string }[] = [];
+  echangesDifferes: { a: IdJoueur; b: IdJoueur }[] = [];
+  miniJeuEnCours: MiniJeuEnCours | null = null;
+
+  private profondeur = 0;
+  private sale = false;
+  private dernierPublic = "";
+  private derniersPrives = new Map<IdJoueur, string>();
+
+  constructor(options: OptionsPartie, etatRestaure?: EtatMoteur) {
+    this.horloge = options.horloge;
+    this.graphe = options.plateau ?? GRAPHE;
+    this.reglages = options.reglages ?? REGLAGES;
+    this.durees = { ...DUREES, ...options.durees };
+    this.ecouteur = options.ecouteur ?? {};
+    this.botsActifs = options.botsActifs ?? true;
+    this.rattrapagePermis = options.rattrapage ?? true;
+    if (etatRestaure) {
+      this.s = etatRestaure;
+    } else {
+      const graine = options.graine ?? graineAleatoire();
+      this.s = {
+        code: options.code,
+        partieId: options.partieId ?? randomUUID(),
+        graine,
+        rngEtat: graine,
+        version: 0,
+        phase: "lobby",
+        sousPhase: null,
+        tour: 0,
+        toursTotal: 0,
+        dureeMinutes: 60,
+        modeTest: false,
+        prixBlink: this.reglages.prix_blink,
+        rattrapageActif: false,
+        capitaineId: null,
+        joueurs: [],
+        compteurJoueurs: 0,
+        caseBlink: this.graphe.emplacementsBlink[0] ?? "A1",
+        blinkAchete: false,
+        blinkEnvole: false,
+        pieges: [],
+        station: null,
+        ordrePriorite: [],
+        enRattrapage: [],
+        offreTour: [],
+        categoriesBlinksFilants: [],
+        compteurEvenements: 0,
+        compteurUtilisations: 0,
+        tirage: {},
+        scenesCeTour: 0,
+        miniJeu: null,
+        historiqueMiniJeux: [],
+        recompenses: null,
+        maintenantServeur: this.horloge.maintenant(),
+        phaseFinA: null,
+        debutPartieA: null,
+        fin: null,
+        termineLe: null,
+        fenetreObjetsFinA: null,
+      };
+    }
+    this.rng = new Alea(this.s.rngEtat);
+    this.botRng = new Alea(deriverGraine(this.s.graine, 777));
+    this.api = creerApi(this);
+    this.bots = new GestionnaireBots(this);
+    this.s.categoriesBlinksFilants = this.categoriesApplicables();
+    if (!etatRestaure) this.recalculerReglagesLobby();
+  }
+
+  /**
+   * Reprend une partie sauvegardée : tous les humains sont déconnectés jusqu’à leur retour, et la phase en cours
+   * recommence à son début (US-41).
+   */
+  static restaurer(options: OptionsPartie, etat: EtatMoteur): Partie {
+    const copie = JSON.parse(JSON.stringify(etat)) as EtatMoteur;
+    for (const j of copie.joueurs) {
+      if (!j.estBot) {
+        j.connecte = false;
+        j.connecteDepuis = null;
+      }
+    }
+    const partie = new Partie(options, copie);
+    partie.transaction(() => {
+      partie.verifierCapitaine();
+      if (copie.phase !== "lobby") entrerPhase(partie);
+    });
+    return partie;
+  }
+
+  // ---------- Transactions et envoi ----------
+
+  /** Regroupe les modifications : l’état n’est diffusé qu’à la fin de la transaction la plus externe. */
+  transaction<T>(fn: () => T): T {
+    this.profondeur++;
+    try {
+      return fn();
+    } finally {
+      this.profondeur--;
+      if (this.profondeur === 0) this.flush();
+    }
+  }
+
+  signaler(): void {
+    this.sale = true;
+  }
+
+  private flush(): void {
+    // On compare toujours à ce qui a été envoyé : seuls les vrais changements partent sur le réseau.
+    this.diffuserEtatSiChange();
+    if (this.fileEvenements.length > 0) {
+      const evts = this.fileEvenements;
+      this.fileEvenements = [];
+      this.ecouteur.evenements?.(evts);
+    }
+    this.sale = false;
+    if (this.s.phase === "lobby" && this.lobbyModifie) {
+      this.lobbyModifie = false;
+      this.snapshot();
+    }
+  }
+
+  private lobbyModifie = false;
+
+  private diffuserEtatSiChange(): void {
+    const pub = construireEtatPublic(this);
+    const { version: _v, maintenantServeur: _m, ...comparable } = pub;
+    const cle = JSON.stringify(comparable);
+    if (cle !== this.dernierPublic) {
+      this.dernierPublic = cle;
+      this.s.version += 1;
+      pub.version = this.s.version;
+      this.ecouteur.etat?.(pub);
+    }
+    for (const j of this.s.joueurs) {
+      if (j.estBot) continue;
+      const prive = construireEtatPrive(this, j);
+      const k = JSON.stringify(prive);
+      if (this.derniersPrives.get(j.id) !== k) {
+        this.derniersPrives.set(j.id, k);
+        if (j.connecte) this.ecouteur.prive?.(j.id, prive);
+      }
+    }
+  }
+
+  /** État public courant (pour un client qui arrive ou revient). */
+  etatPublic(): EtatPublic {
+    return construireEtatPublic(this);
+  }
+
+  /** État privé courant d’un joueur (pour sa reconnexion), ou null si le joueur n’existe pas. */
+  etatPrive(joueurId: IdJoueur): EtatPrive | null {
+    const j = this.trouver(joueurId);
+    return j ? construireEtatPrive(this, j) : null;
+  }
+
+  /** Force le renvoi de l’état privé à la prochaine diffusion (reconnexion). */
+  oublierPrive(joueurId: IdJoueur): void {
+    this.derniersPrives.delete(joueurId);
+  }
+
+  // ---------- Minuteurs et phases ----------
+
+  planifier(ms: number, fn: () => void): Minuteur {
+    const m = this.horloge.apres(ms, () => this.transaction(fn));
+    this.minuteurs.push(m);
+    return m;
+  }
+
+  planifierBot(ms: number, fn: () => void): Minuteur {
+    const m = this.horloge.apres(ms, () => this.transaction(fn));
+    this.minuteursBots.push(m);
+    return m;
+  }
+
+  annulerMinuteurs(): void {
+    for (const m of this.minuteurs) m.annuler();
+    for (const m of this.minuteursBots) m.annuler();
+    this.minuteurs = [];
+    this.minuteursBots = [];
+  }
+
+  /** Passe à la phase donnée : sauvegarde l’état d’avant l’entrée, puis exécute l’entrée. */
+  aller(phase: Phase): void {
+    this.annulerMinuteurs();
+    this.s.phase = phase;
+    this.s.sousPhase = null;
+    this.s.phaseFinA = null;
+    this.snapshot();
+    entrerPhase(this);
+    this.signaler();
+  }
+
+  /** Fin de la phase minutée : repère pour le web (`phaseFinA`) et minuteur de sortie. */
+  minuterPhase(ms: number, fn: () => void): void {
+    this.s.phaseFinA = this.horloge.maintenant() + ms;
+    this.planifier(ms, fn);
+  }
+
+  snapshot(): void {
+    this.s.rngEtat = this.rng.lireEtat();
+    this.s.maintenantServeur = this.horloge.maintenant();
+    this.ecouteur.instantane?.(this.s);
+  }
+
+  evenement(e: EvenementSansId): void {
+    this.s.compteurEvenements += 1;
+    const complet = { ...e, id: `e${this.s.compteurEvenements}`, tour: this.s.tour } as Evenement;
+    this.fileEvenements.push(complet);
+    this.signaler();
+  }
+
+  // ---------- Accès aux joueurs ----------
+
+  trouver(id: IdJoueur): JoueurEtat | undefined {
+    return this.s.joueurs.find((j) => j.id === id);
+  }
+
+  joueur(id: IdJoueur): JoueurEtat {
+    const j = this.trouver(id);
+    if (!j) throw new ErreurJeu("joueur_inconnu", "Joueur inconnu.");
+    return j;
+  }
+
+  /** Un joueur qui participe au tour courant (ni retiré, ni en attente d’entrer en jeu). */
+  estActif(j: JoueurEtat): boolean {
+    if (j.retire) return false;
+    if (this.s.phase === "lobby") return true;
+    return j.premierTourJeu <= this.s.tour;
+  }
+
+  actifs(): JoueurEtat[] {
+    return this.s.joueurs.filter((j) => this.estActif(j));
+  }
+
+  estVeille(j: JoueurEtat): boolean {
+    return !j.estBot && !j.connecte && j.toursAbsence >= 2;
+  }
+
+  /** Classement général : Blinks, puis pièces, puis tirage du tour. Les joueurs hors jeu suivent. */
+  classement(): JoueurEtat[] {
+    const cle = (j: JoueurEtat): number[] => [
+      j.retire ? 2 : this.estActif(j) ? 0 : 1,
+      -j.blinks,
+      -j.pieces,
+      this.s.tirage[j.id] ?? 0,
+      j.arriveeSeq,
+    ];
+    return [...this.s.joueurs].sort((a, b) => {
+      const ka = cle(a);
+      const kb = cle(b);
+      for (let i = 0; i < ka.length; i++) {
+        const d = (ka[i] as number) - (kb[i] as number);
+        if (d !== 0) return d;
+      }
+      return 0;
+    });
+  }
+
+  /** Ordre de priorité : du dernier du classement au premier (game-design/01-boucle-de-tour.md). */
+  calculerOrdrePriorite(): IdJoueur[] {
+    return this.classement()
+      .filter((j) => this.estActif(j))
+      .map((j) => j.id)
+      .reverse();
+  }
+
+  joueursEnPriorite(): JoueurEtat[] {
+    const ordre = new Map(this.s.ordrePriorite.map((id, i) => [id, i]));
+    return this.actifs().sort((a, b) => (ordre.get(a.id) ?? 99) - (ordre.get(b.id) ?? 99));
+  }
+
+  categoriesApplicables(): string[] {
+    return [...REGISTRE_BONUS.values()].filter((m) => !m.applicable || m.applicable(this.graphe)).map((m) => m.id);
+  }
+
+  // ---------- Entrée, sortie, Capitaine ----------
+
+  private astresPris(sauf?: IdJoueur): Set<Astre> {
+    return new Set(this.s.joueurs.filter((j) => j.id !== sauf).map((j) => j.astre));
+  }
+
+  private couleursPrises(sauf?: IdJoueur): Set<Couleur> {
+    return new Set(this.s.joueurs.filter((j) => j.id !== sauf).map((j) => j.couleur));
+  }
+
+  /** Un astre et une couleur libres, en préférant le couple par défaut de la planche de la DA. */
+  private profilLibre(preference?: { astre?: Astre; couleur?: Couleur }): { astre: Astre; couleur: Couleur } {
+    const astresPris = this.astresPris();
+    const couleursPrises = this.couleursPrises();
+    const astre =
+      preference?.astre && !astresPris.has(preference.astre)
+        ? preference.astre
+        : (ASTRES.find((a) => !astresPris.has(a)) ?? ASTRES[0]);
+    let couleur: Couleur | undefined;
+    if (preference?.couleur && !couleursPrises.has(preference.couleur)) couleur = preference.couleur;
+    else if (!couleursPrises.has(COULEUR_PAR_DEFAUT[astre])) couleur = COULEUR_PAR_DEFAUT[astre];
+    else couleur = (Object.keys(COULEURS) as Couleur[]).find((c) => !couleursPrises.has(c));
+    return { astre, couleur: couleur ?? COULEUR_PAR_DEFAUT[astre] };
+  }
+
+  private nouveauJoueur(appareilId: string | null, estBot: boolean, preference?: { astre?: Astre; couleur?: Couleur }): JoueurEtat {
+    const { astre, couleur } = this.profilLibre(preference);
+    this.s.compteurJoueurs += 1;
+    const n = this.s.compteurJoueurs;
+    return {
+      id: `j${n}`,
+      appareilId,
+      pseudo: "",
+      astre,
+      couleur,
+      estBot,
+      profilValide: false,
+      connecte: true,
+      connecteDepuis: estBot ? null : this.horloge.maintenant(),
+      arriveeSeq: n,
+      position: null,
+      pieces: this.reglages.pieces_depart,
+      blinks: 0,
+      inventaire: [],
+      tourArrivee: 0,
+      premierTourJeu: 1,
+      toursAbsence: 0,
+      retire: false,
+      ordreRetrait: null,
+      immuniteVol: 0,
+      profilPropose: null,
+      stats: nouveauxStats(),
+      tour: nouveauTourJoueur(),
+    };
+  }
+
+  /**
+   * Un téléphone entre dans la salle (ou y revient). Si l’appareil a déjà une place, elle lui est rendue.
+   * `profilConnu` vient de la base (profil préféré de l’appareil).
+   */
+  rejoindre(appareilId: string, profilConnu?: { pseudo: string; astre: Astre; couleur: Couleur } | null): ResultatEntree {
+    return this.transaction(() => {
+      const existant = this.s.joueurs.find((j) => j.appareilId === appareilId);
+      if (existant) {
+        existant.connecte = true;
+        existant.connecteDepuis = this.horloge.maintenant();
+        existant.toursAbsence = 0;
+        this.oublierPrive(existant.id);
+        this.verifierCapitaine();
+        this.notifierMiniJeuRetour(existant.id);
+        this.lobbyModifie = true;
+        return { joueurId: existant.id, spectateur: existant.retire, nouveau: false };
+      }
+      const enLobby = this.s.phase === "lobby";
+      const enJeu = this.s.phase !== "lobby" && this.s.phase !== "podium" && this.s.phase !== "bonus_fin";
+      if (!enLobby && !(enJeu && this.s.tour <= 3)) {
+        return { joueurId: null, spectateur: true, nouveau: false };
+      }
+      if (this.s.joueurs.length >= JOUEURS_MAX) {
+        if (enLobby) throw new ErreurJeu("partie_pleine", "La partie est complète (8 joueurs).");
+        return { joueurId: null, spectateur: true, nouveau: false };
+      }
+      const j = this.nouveauJoueur(appareilId, false, profilConnu ?? undefined);
+      j.profilPropose = profilConnu ? { pseudo: profilConnu.pseudo, astre: j.astre, couleur: j.couleur } : { pseudo: "", astre: j.astre, couleur: j.couleur };
+      if (!enLobby) this.preparerArriveeEnRetard(j);
+      this.s.joueurs.push(j);
+      this.verifierCapitaine();
+      this.lobbyModifie = true;
+      this.signaler();
+      return { joueurId: j.id, spectateur: false, nouveau: true };
+    });
+  }
+
+  /** Arrivée en cours de partie : médiane des pièces, minimum de Blinks, aucun objet, entrée au tour suivant. */
+  private preparerArriveeEnRetard(j: JoueurEtat): void {
+    const actifs = this.actifs();
+    const pieces = actifs.map((a) => a.pieces).sort((a, b) => a - b);
+    const milieu = Math.floor(pieces.length / 2);
+    j.pieces = pieces.length === 0 ? this.reglages.pieces_depart : pieces.length % 2 === 1 ? (pieces[milieu] as number) : Math.floor(((pieces[milieu - 1] as number) + (pieces[milieu] as number)) / 2);
+    j.blinks = actifs.length === 0 ? 0 : Math.min(...actifs.map((a) => a.blinks));
+    j.inventaire = [];
+    j.tourArrivee = this.s.tour;
+    j.premierTourJeu = this.s.tour + 1;
+    j.position = this.graphe.ids[0] ?? null;
+  }
+
+  deconnecter(joueurId: IdJoueur, volontaire = false): void {
+    this.transaction(() => {
+      const j = this.trouver(joueurId);
+      if (!j || j.estBot) return;
+      if (this.s.phase === "lobby" && volontaire) {
+        this.s.joueurs = this.s.joueurs.filter((x) => x.id !== joueurId);
+        this.derniersPrives.delete(joueurId);
+      } else {
+        j.connecte = false;
+        j.connecteDepuis = null;
+        this.notifierMiniJeuDepart(joueurId);
+      }
+      this.verifierCapitaine();
+      this.lobbyModifie = true;
+      this.signaler();
+      // Un absent ne doit jamais retenir la phase : on réévalue les fermetures anticipées.
+      reevaluerFermetures(this);
+    });
+  }
+
+  private notifierMiniJeuDepart(joueurId: IdJoueur): void {
+    const mj = this.s.miniJeu;
+    if (!mj || !this.miniJeuEnCours || !mj.participants.includes(joueurId)) return;
+    if (!mj.departs.includes(joueurId)) mj.departs.push(joueurId);
+    try {
+      this.miniJeuEnCours.instance.joueurDeconnecte(joueurId);
+    } catch {
+      /* une erreur du mini-jeu ne doit pas arrêter la partie */
+    }
+  }
+
+  private notifierMiniJeuRetour(joueurId: IdJoueur): void {
+    const mj = this.s.miniJeu;
+    const en = this.miniJeuEnCours;
+    if (!mj || !en || !mj.participants.includes(joueurId)) return;
+    if (en.module.declaration.retourAutorise && mj.sousPhase === "jeu") {
+      mj.departs = mj.departs.filter((id) => id !== joueurId);
+      try {
+        en.instance.joueurReconnecte(joueurId);
+      } catch {
+        /* idem */
+      }
+    }
+    // Il retrouve la dernière vue de son téléphone.
+    const vue = en.dernieresVues.get(joueurId);
+    if (vue !== undefined) this.ecouteur.vueMiniJeu?.({ joueurId }, mj.id, vue);
+  }
+
+  /** Capitaine : le premier arrivé ; s’il part, le rôle passe au joueur connecté depuis le plus longtemps, et lui reste. */
+  verifierCapitaine(): void {
+    const actuel = this.s.capitaineId ? this.trouver(this.s.capitaineId) : undefined;
+    if (actuel && actuel.connecte && !actuel.estBot && !actuel.retire) return;
+    const candidats = this.s.joueurs
+      .filter((j) => !j.estBot && j.connecte && !j.retire)
+      .sort((a, b) => (a.connecteDepuis ?? 0) - (b.connecteDepuis ?? 0) || a.arriveeSeq - b.arriveeSeq);
+    const nouveau = candidats[0];
+    if (nouveau) {
+      if (nouveau.id !== this.s.capitaineId && this.s.capitaineId !== null) {
+        this.evenement({ type: "message", texte: `${nouveau.pseudo || "Un joueur"} devient Capitaine.` });
+      }
+      this.s.capitaineId = nouveau.id;
+    } else if (actuel && !actuel.connecte) {
+      // Personne de connecté : la partie continue en automatique ; le rôle sera réattribué au premier retour.
+      this.s.capitaineId = null;
+    }
+  }
+
+  // ---------- Lobby ----------
+
+  private exigerCapitaine(joueurId: IdJoueur): JoueurEtat {
+    const j = this.joueur(joueurId);
+    if (this.s.capitaineId !== joueurId) throw new ErreurJeu("pas_capitaine", "Seul le Capitaine peut faire ça.");
+    return j;
+  }
+
+  private exigerLobby(): void {
+    if (this.s.phase !== "lobby") throw new ErreurJeu("hors_phase", "La partie a déjà commencé.");
+  }
+
+  /** Nombre de participants qui joueraient si la partie démarrait maintenant. */
+  participantsPrevus(): JoueurEtat[] {
+    return this.s.joueurs.filter((j) => j.estBot || j.connecte);
+  }
+
+  recalculerReglagesLobby(): void {
+    if (this.s.phase !== "lobby") return;
+    const n = Math.max(JOUEURS_MIN, this.participantsPrevus().length);
+    this.s.toursTotal = toursPour(this.s.dureeMinutes, n, this.reglages);
+    this.s.prixBlink = prixBlinkPour(this.s.toursTotal, this.reglages);
+  }
+
+  definirProfil(joueurId: IdJoueur, profil: { pseudo: unknown; astre: unknown; couleur: unknown }): void {
+    this.transaction(() => {
+      const j = this.joueur(joueurId);
+      if (this.s.phase !== "lobby" && j.profilValide) throw new ErreurJeu("hors_phase", "Le profil ne peut plus changer en cours de partie.");
+      if (j.retire) throw new ErreurJeu("spectateur", "Tu regardes la partie : tu ne peux plus jouer.");
+      const pseudo = typeof profil.pseudo === "string" ? profil.pseudo.replace(/\s+/g, " ").trim() : "";
+      if (pseudo.length === 0) throw new ErreurJeu("profil_invalide", "Choisis un pseudo.");
+      if ([...pseudo].length > PSEUDO_MAX) throw new ErreurJeu("profil_invalide", `Ton pseudo doit faire ${PSEUDO_MAX} caractères au plus.`);
+      if (typeof profil.astre !== "string" || !(ASTRES as readonly string[]).includes(profil.astre)) throw new ErreurJeu("profil_invalide", "Cet astre n’existe pas.");
+      if (typeof profil.couleur !== "string" || !(profil.couleur in COULEURS)) throw new ErreurJeu("profil_invalide", "Cette couleur n’existe pas.");
+      const astre = profil.astre as Astre;
+      const couleur = profil.couleur as Couleur;
+      if (this.astresPris(j.id).has(astre)) throw new ErreurJeu("astre_pris", "Cet astre est déjà pris.");
+      if (this.couleursPrises(j.id).has(couleur)) throw new ErreurJeu("couleur_prise", "Cette couleur est déjà prise.");
+      j.pseudo = pseudo;
+      j.astre = astre;
+      j.couleur = couleur;
+      j.profilValide = true;
+      j.profilPropose = null;
+      if (j.appareilId) this.ecouteur.profil?.(j.appareilId, { pseudo, astre, couleur });
+      this.lobbyModifie = true;
+      this.signaler();
+    });
+  }
+
+  definirDuree(joueurId: IdJoueur, dureeMinutes: unknown): void {
+    this.transaction(() => {
+      this.exigerCapitaine(joueurId);
+      this.exigerLobby();
+      if (typeof dureeMinutes !== "number" || !(DUREES_MINUTES as readonly number[]).includes(dureeMinutes)) {
+        throw new ErreurJeu("duree_invalide", "Choisis 30, 60 ou 90 minutes.");
+      }
+      this.s.dureeMinutes = dureeMinutes as DureeMinutes;
+      this.recalculerReglagesLobby();
+      this.lobbyModifie = true;
+      this.signaler();
+    });
+  }
+
+  ajouterBot(joueurId: IdJoueur): void {
+    this.transaction(() => {
+      this.exigerCapitaine(joueurId);
+      this.exigerLobby();
+      if (this.s.joueurs.length >= JOUEURS_MAX) throw new ErreurJeu("partie_pleine", "La partie est complète (8 joueurs).");
+      const bot = this.nouveauJoueur(null, true);
+      const pris = new Set(this.s.joueurs.map((j) => j.pseudo));
+      const nom = PSEUDOS_BOTS.find((n) => !pris.has(`Bot ${n}`)) ?? `Bot ${bot.arriveeSeq}`;
+      bot.pseudo = `Bot ${nom}`;
+      bot.profilValide = true;
+      this.s.joueurs.push(bot);
+      this.recalculerReglagesLobby();
+      this.lobbyModifie = true;
+      this.signaler();
+    });
+  }
+
+  retirerBot(joueurId: IdJoueur): void {
+    this.transaction(() => {
+      this.exigerCapitaine(joueurId);
+      this.exigerLobby();
+      const derniers = this.s.joueurs.filter((j) => j.estBot);
+      const dernier = derniers[derniers.length - 1];
+      if (!dernier) throw new ErreurJeu("aucun_bot", "Il n’y a aucun bot à retirer.");
+      this.s.joueurs = this.s.joueurs.filter((j) => j.id !== dernier.id);
+      this.recalculerReglagesLobby();
+      this.lobbyModifie = true;
+      this.signaler();
+    });
+  }
+
+  lancer(joueurId: IdJoueur): void {
+    this.transaction(() => {
+      this.exigerCapitaine(joueurId);
+      this.exigerLobby();
+      // Les absents du lobby sont écartés : ils pourront revenir comme arrivants en retard (jusqu’au tour 3).
+      const presents = this.s.joueurs.filter((j) => j.estBot || j.connecte);
+      if (presents.some((j) => !j.profilValide)) {
+        throw new ErreurJeu("profil_manquant", "Certains joueurs n’ont pas encore choisi leur profil.");
+      }
+      if (presents.length < JOUEURS_MIN) {
+        throw new ErreurJeu("pas_assez_de_joueurs", `Il faut au moins ${JOUEURS_MIN} joueurs (bots compris) pour lancer la partie.`);
+      }
+      this.s.joueurs = presents;
+      const depart = this.graphe.ids[0] ?? "A0";
+      for (const j of this.s.joueurs) {
+        j.position = depart;
+        j.pieces = this.reglages.pieces_depart;
+        j.blinks = 0;
+        j.inventaire = [];
+        j.stats = nouveauxStats();
+        j.tourArrivee = 0;
+        j.premierTourJeu = 1;
+        j.toursAbsence = 0;
+        j.immuniteVol = 0;
+        j.tour = nouveauTourJoueur();
+      }
+      this.s.modeTest = this.s.joueurs.some((j) => j.estBot);
+      this.s.toursTotal = toursPour(this.s.dureeMinutes, this.s.joueurs.length, this.reglages);
+      this.s.prixBlink = prixBlinkPour(this.s.toursTotal, this.reglages);
+      this.s.tour = 0;
+      this.s.caseBlink = this.rng.choisir(this.graphe.emplacementsBlink);
+      this.s.pieges = [];
+      this.s.fin = null;
+      this.s.miniJeu = null;
+      this.s.historiqueMiniJeux = [];
+      this.s.debutPartieA = this.horloge.maintenant();
+      this.s.categoriesBlinksFilants = this.categoriesApplicables();
+      this.s.joueurs.forEach((j, i) => (j.arriveeSeq = i + 1));
+      this.aller("annonce");
+    });
+  }
+
+  rejouer(joueurId: IdJoueur): void {
+    this.transaction(() => {
+      this.exigerCapitaine(joueurId);
+      if (this.s.phase !== "podium") throw new ErreurJeu("hors_phase", "La partie n’est pas terminée.");
+      this.annulerMinuteurs();
+      this.s.partieId = randomUUID();
+      this.s.joueurs = this.s.joueurs.filter((j) => !j.retire);
+      for (const j of this.s.joueurs) {
+        j.position = null;
+        j.pieces = this.reglages.pieces_depart;
+        j.blinks = 0;
+        j.inventaire = [];
+        j.stats = nouveauxStats();
+        j.tour = nouveauTourJoueur();
+        j.toursAbsence = 0;
+        j.immuniteVol = 0;
+        j.tourArrivee = 0;
+        j.premierTourJeu = 1;
+      }
+      this.s.phase = "lobby";
+      this.s.sousPhase = null;
+      this.s.phaseFinA = null;
+      this.s.tour = 0;
+      this.s.fin = null;
+      this.s.miniJeu = null;
+      this.s.station = null;
+      this.s.recompenses = null;
+      this.s.pieges = [];
+      this.s.termineLe = null;
+      this.derniersPrives.clear();
+      this.recalculerReglagesLobby();
+      this.lobbyModifie = true;
+      this.snapshot();
+      this.signaler();
+    });
+  }
+
+  // ---------- Actions de jeu ----------
+
+  /** Action d’un joueur (dé, objet, route, Blink, Station…). Lève ErreurJeu si elle est refusée. */
+  agir(joueurId: IdJoueur, action: ActionJoueur): void {
+    this.transaction(() => executerAction(this, this.joueur(joueurId), action));
+  }
+
+  /** Message d’un téléphone destiné au mini-jeu en cours. */
+  envoyerMiniJeu(joueurId: IdJoueur, message: unknown): void {
+    this.transaction(() => messageMiniJeu(this, this.joueur(joueurId), message));
+  }
+
+  /** Remonte une erreur vers l’écouteur (utilisé par les bots et la salle). */
+  signalerErreur(joueurId: IdJoueur, e: ErreurJeu): void {
+    this.ecouteur.erreur?.(joueurId, { code: e.code, message: e.message });
+  }
+
+  /** Arrête minuteurs et mini-jeu (fermeture de la salle). */
+  arreter(): void {
+    this.annulerMinuteurs();
+    try {
+      this.miniJeuEnCours?.instance.detruire();
+    } catch {
+      /* ignoré */
+    }
+    this.miniJeuEnCours = null;
+  }
+}

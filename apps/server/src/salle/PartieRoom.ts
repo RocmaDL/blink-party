@@ -1,0 +1,251 @@
+// Salle Colyseus « partie » : adaptateur mince entre le réseau et le moteur (src/moteur). Aucune règle de jeu ici :
+// la salle reçoit des messages, les valide en surface, les confie au moteur et diffuse ce que le moteur émet.
+import { ALPHABET_CODE, LONGUEUR_CODE, type MessagesClient, type MessagesServeur } from "@blink/shared";
+import { Room, ServerError, matchMaker, type Client } from "colyseus";
+import type { Horloge } from "../moteur/horloge.js";
+import { ErreurJeu } from "../moteur/erreurs.js";
+import { parserAction } from "../moteur/actions.js";
+import { vueMiniJeuCourante } from "../moteur/mini-jeu-moteur.js";
+import { Partie, type EcouteurPartie, type OptionsPartie } from "../moteur/partie.js";
+import type { EtatMoteur } from "../moteur/types.js";
+import type { Persistance } from "../persistance/interface.js";
+
+export interface DependancesSalle {
+  persistance: Persistance;
+  horloge: Horloge;
+  /** Options du moteur (réglages, durées…) : surtout utile aux tests. */
+  optionsPartie?: Partial<OptionsPartie>;
+}
+
+interface DonneesClient {
+  role: "tele" | "joueur" | "spectateur";
+  joueurId?: string;
+}
+
+const INACTIVITE_LOBBY_MS = 60 * 60 * 1000;
+const INACTIVITE_PARTIE_MS = 6 * 60 * 60 * 1000;
+
+function genererCode(): string {
+  let code = "";
+  for (let i = 0; i < LONGUEUR_CODE; i++) code += ALPHABET_CODE[Math.floor(Math.random() * ALPHABET_CODE.length)];
+  return code;
+}
+
+async function codeLibre(): Promise<string> {
+  for (let essai = 0; essai < 200; essai++) {
+    const code = genererCode();
+    if (!(await matchMaker.getRoomById(code))) return code;
+  }
+  throw new ServerError(503, "Impossible de trouver un code de partie libre.");
+}
+
+function estObjet(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+/** Fabrique la classe de salle liée à ses dépendances (persistance, horloge). */
+export function creerClasseSalle(deps: DependancesSalle): new () => Room {
+  class SallePartie extends Room {
+    maxClients = 40; // 8 joueurs, plusieurs Télés et des spectateurs
+    autoDispose = false; // la partie vit même si tout le monde est déconnecté
+    partie!: Partie;
+    private clientsParJoueur = new Map<string, Client>();
+    private enArret = false;
+    private derniereActivite = Date.now();
+    private veille?: ReturnType<typeof setInterval>;
+    private fileEvenementsDb = Promise.resolve();
+
+    async onCreate(options: { restaurer?: EtatMoteur }): Promise<void> {
+      const ecouteur = this.creerEcouteur();
+      if (options?.restaurer) {
+        this.roomId = options.restaurer.code;
+        this.partie = Partie.restaurer({ code: options.restaurer.code, horloge: deps.horloge, ecouteur, ...deps.optionsPartie }, options.restaurer);
+      } else {
+        const code = await codeLibre();
+        this.roomId = code;
+        this.partie = new Partie({ code, horloge: deps.horloge, ecouteur, ...deps.optionsPartie });
+        this.partie.transaction(() => this.partie.snapshot());
+      }
+      this.brancherMessages();
+      this.veille = setInterval(() => this.surveillerInactivite(), 60_000);
+      this.veille.unref?.();
+    }
+
+    // ---------- Sorties du moteur vers le réseau ----------
+
+    private creerEcouteur(): EcouteurPartie {
+      return {
+        etat: (e) => this.broadcast("etat", e),
+        prive: (id, e) => this.clientsParJoueur.get(id)?.send("prive", e),
+        evenements: (evts) => {
+          this.broadcast("evenements", evts);
+          const partieId = this.partie.s.partieId;
+          this.fileEvenementsDb = this.fileEvenementsDb
+            .then(() => deps.persistance.enregistrerEvenements(partieId, evts))
+            .catch((e) => console.error("[persistance] événements :", e));
+        },
+        vueMiniJeu: (cible, miniJeuId, vue) => {
+          const message = { miniJeuId, vue };
+          if ("tele" in cible) {
+            for (const c of this.clients) if ((c.userData as DonneesClient | undefined)?.role === "tele") c.send("miniJeu:vue", message);
+          } else {
+            this.clientsParJoueur.get(cible.joueurId)?.send("miniJeu:vue", message);
+          }
+        },
+        erreur: (id, e) => this.clientsParJoueur.get(id)?.send("erreur", e),
+        instantane: (etat) => {
+          deps.persistance.enregistrerInstantane(etat).catch((e) => console.error("[persistance] instantané :", e));
+        },
+        profil: (appareilId, profil) => {
+          deps.persistance.enregistrerProfil(appareilId, profil).catch((e) => console.error("[persistance] profil :", e));
+        },
+      };
+    }
+
+    // ---------- Entrées du réseau vers le moteur ----------
+
+    private brancherMessages(): void {
+      const quand = <K extends keyof MessagesClient>(type: K, traiter: (client: Client, joueurId: string, message: unknown) => void): void => {
+        this.onMessage(type, (client: Client, message: unknown) => this.securise(client, () => {
+          const donnees = client.userData as DonneesClient | undefined;
+          if (donnees?.role !== "joueur" || !donnees.joueurId) {
+            throw new ErreurJeu("pas_joueur", donnees?.role === "spectateur" ? "Tu regardes la partie : tu ne peux pas jouer." : "Seul un joueur peut faire ça.");
+          }
+          traiter(client, donnees.joueurId, message);
+        }));
+      };
+      quand("profil", (_c, id, m) => {
+        if (!estObjet(m)) throw new ErreurJeu("message_invalide", "Message de profil invalide.");
+        this.partie.definirProfil(id, m as { pseudo: unknown; astre: unknown; couleur: unknown });
+      });
+      quand("reglages", (_c, id, m) => {
+        if (!estObjet(m)) throw new ErreurJeu("message_invalide", "Message de réglages invalide.");
+        this.partie.definirDuree(id, m["dureeMinutes"]);
+      });
+      quand("bot:ajouter", (_c, id) => this.partie.ajouterBot(id));
+      quand("bot:retirer", (_c, id) => this.partie.retirerBot(id));
+      quand("lancer", (_c, id) => this.partie.lancer(id));
+      quand("rejouer", (_c, id) => this.partie.rejouer(id));
+      quand("action", (_c, id, m) => this.partie.agir(id, parserAction(m)));
+      quand("miniJeu", (_c, id, m) => {
+        if (!estObjet(m) || !("message" in m)) throw new ErreurJeu("message_invalide", "Message de mini-jeu invalide.");
+        this.partie.envoyerMiniJeu(id, m["message"]);
+      });
+      this.onMessage("*", (client, type) => {
+        const connus = ["profil", "reglages", "bot:ajouter", "bot:retirer", "lancer", "rejouer", "action", "miniJeu"];
+        if (!connus.includes(String(type))) this.erreur(client, new ErreurJeu("message_inconnu", "Message non reconnu."));
+      });
+    }
+
+    /** Exécute un traitement ; toute erreur de jeu devient un message `erreur` en français pour ce client. */
+    private securise(client: Client, fn: () => void): void {
+      this.derniereActivite = Date.now();
+      try {
+        fn();
+      } catch (e) {
+        if (e instanceof ErreurJeu) this.erreur(client, e);
+        else {
+          console.error("[salle] erreur inattendue :", e);
+          this.erreur(client, new ErreurJeu("erreur_interne", "Une erreur est survenue, réessaie."));
+        }
+      }
+    }
+
+    private erreur(client: Client, e: ErreurJeu): void {
+      client.send("erreur", { code: e.code, message: e.message } satisfies MessagesServeur["erreur"]);
+    }
+
+    // ---------- Arrivées et départs ----------
+
+    onAuth(_client: Client, options: unknown): boolean {
+      const o = estObjet(options) ? options : {};
+      if (o["role"] === "tele") return true;
+      if (o["role"] === "joueur") {
+        const id = o["appareilId"];
+        if (typeof id !== "string" || id.length < 4 || id.length > 100) {
+          throw new ServerError(400, "Identifiant d’appareil invalide.");
+        }
+        return true;
+      }
+      throw new ServerError(400, "Rôle inconnu : choisis « tele » ou « joueur ».");
+    }
+
+    async onJoin(client: Client, options: { role: "tele" | "joueur"; appareilId?: string }): Promise<void> {
+      this.derniereActivite = Date.now();
+      if (options.role === "tele") {
+        client.userData = { role: "tele" } satisfies DonneesClient;
+        client.send("etat", this.partie.etatPublic());
+        const vue = vueMiniJeuCourante(this.partie, { tele: true });
+        if (vue) client.send("miniJeu:vue", vue);
+        return;
+      }
+      const appareilId = options.appareilId as string;
+      let profil = null;
+      try {
+        profil = await deps.persistance.profilAppareil(appareilId);
+      } catch (e) {
+        console.error("[persistance] profil de l’appareil :", e);
+      }
+      let entree;
+      try {
+        entree = this.partie.rejoindre(appareilId, profil);
+      } catch (e) {
+        if (e instanceof ErreurJeu) throw new ServerError(409, e.message);
+        throw e;
+      }
+      if (entree.joueurId === null || entree.spectateur) {
+        client.userData = { role: "spectateur" } satisfies DonneesClient;
+        client.send("etat", this.partie.etatPublic());
+        client.send("erreur", { code: "spectateur", message: "La partie est déjà bien avancée : tu la regardes, sans jouer." });
+        return;
+      }
+      const id = entree.joueurId;
+      // L’appareil reprend sa place : l’ancienne connexion, si elle existe encore, est fermée.
+      const ancien = this.clientsParJoueur.get(id);
+      this.clientsParJoueur.set(id, client);
+      client.userData = { role: "joueur", joueurId: id } satisfies DonneesClient;
+      if (ancien && ancien !== client) ancien.leave(4001, "Reconnecté depuis un autre onglet.");
+      client.send("etat", this.partie.etatPublic());
+      const prive = this.partie.etatPrive(id);
+      if (prive) client.send("prive", prive);
+      const vue = vueMiniJeuCourante(this.partie, { joueurId: id });
+      if (vue) client.send("miniJeu:vue", vue);
+    }
+
+    onLeave(client: Client, code?: number): void {
+      this.derniereActivite = Date.now();
+      const donnees = client.userData as DonneesClient | undefined;
+      if (donnees?.role !== "joueur" || !donnees.joueurId) return;
+      // Si l’appareil est déjà revenu sur une autre connexion, il n’y a rien à faire.
+      if (this.clientsParJoueur.get(donnees.joueurId) !== client) return;
+      this.clientsParJoueur.delete(donnees.joueurId);
+      const volontaire = code === 4000; // CloseCode.CONSENTED
+      this.partie.deconnecter(donnees.joueurId, volontaire);
+    }
+
+    private surveillerInactivite(): void {
+      const vide = this.clients.length === 0;
+      const inactif = Date.now() - this.derniereActivite;
+      const phase = this.partie.s.phase;
+      const limite = phase === "lobby" ? INACTIVITE_LOBBY_MS : INACTIVITE_PARTIE_MS;
+      if (vide && inactif > limite) void this.disconnect();
+    }
+
+    onBeforeShutdown(): void {
+      // Arrêt du serveur : les parties restent « en cours » en base pour être reprises au redémarrage.
+      this.enArret = true;
+      this.partie.transaction(() => this.partie.snapshot());
+      super.onBeforeShutdown();
+    }
+
+    async onDispose(): Promise<void> {
+      if (this.veille) clearInterval(this.veille);
+      this.partie.arreter();
+      if (!this.enArret && this.partie.s.phase !== "podium") {
+        await deps.persistance.marquerAbandonnee(this.partie.s.partieId).catch((e) => console.error("[persistance] abandon :", e));
+      }
+      await this.fileEvenementsDb;
+    }
+  }
+  return SallePartie;
+}

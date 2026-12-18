@@ -1,0 +1,167 @@
+// Persistance PostgreSQL via Prisma 7 (adaptateur de pilote `pg`).
+import { PrismaPg } from "@prisma/adapter-pg";
+import type { Evenement } from "@blink/shared";
+import { ASTRES, COULEURS, type Astre, type Couleur } from "@blink/shared";
+import type { EtatMoteur } from "../moteur/types.js";
+import { PrismaClient, type Prisma } from "../generated/prisma/client.js";
+import { rangFinal, statutDepuisPhase, type Persistance, type ProfilAppareil, type ResumePartie } from "./interface.js";
+
+const INSTANTANES_GARDES = 30;
+/** Une partie sans activité depuis plus longtemps est considérée comme abandonnée au démarrage. */
+const AGE_MAX_REPRISE_MS = 24 * 3600 * 1000;
+
+function json(valeur: unknown): Prisma.InputJsonValue {
+  return JSON.parse(JSON.stringify(valeur)) as Prisma.InputJsonValue;
+}
+
+export class PersistancePrisma implements Persistance {
+  private readonly prisma: PrismaClient;
+  /** Écritures d’une même partie : l’une après l’autre, pour garder l’ordre des instantanés. */
+  private readonly files = new Map<string, Promise<void>>();
+
+  constructor(urlBase: string) {
+    this.prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: urlBase }) });
+  }
+
+  private enFile(cle: string, tache: () => Promise<void>): Promise<void> {
+    const precedente = this.files.get(cle) ?? Promise.resolve();
+    const suite = precedente.then(tache, tache);
+    this.files.set(
+      cle,
+      suite.catch(() => undefined),
+    );
+    return suite;
+  }
+
+  async profilAppareil(appareilId: string): Promise<ProfilAppareil | null> {
+    const a = await this.prisma.appareil.findUnique({ where: { id: appareilId } });
+    if (!a || !a.pseudo || !a.astre || !a.couleur) return null;
+    if (!(ASTRES as readonly string[]).includes(a.astre) || !(a.couleur in COULEURS)) return null;
+    return { pseudo: a.pseudo, astre: a.astre as Astre, couleur: a.couleur as Couleur };
+  }
+
+  async enregistrerProfil(appareilId: string, profil: ProfilAppareil): Promise<void> {
+    await this.prisma.appareil.upsert({
+      where: { id: appareilId },
+      create: { id: appareilId, ...profil },
+      update: { ...profil, vuLe: new Date() },
+    });
+  }
+
+  enregistrerInstantane(etat: EtatMoteur): Promise<void> {
+    const copie = json(etat);
+    return this.enFile(etat.partieId, async () => {
+      const statut = statutDepuisPhase(etat.phase);
+      const existante = await this.prisma.partie.findUnique({ where: { id: etat.partieId }, select: { statut: true } });
+      if (existante?.statut === "abandonnee") return;
+      const donnees = {
+        code: etat.code,
+        statut,
+        reglages: json({ dureeMinutes: etat.dureeMinutes, toursTotal: etat.toursTotal, prixBlink: etat.prixBlink, modeTest: etat.modeTest }),
+        toursTotal: etat.toursTotal,
+        tourActuel: etat.tour,
+        demarreLe: etat.debutPartieA ? new Date(etat.debutPartieA) : null,
+        termineLe: statut === "terminee" ? new Date() : null,
+      };
+      await this.prisma.$transaction(async (tx) => {
+        await tx.partie.upsert({ where: { id: etat.partieId }, create: { id: etat.partieId, ...donnees }, update: donnees });
+        const humains = etat.joueurs.filter((j) => j.appareilId);
+        for (const j of humains) {
+          await tx.appareil.upsert({ where: { id: j.appareilId as string }, create: { id: j.appareilId as string }, update: {} });
+        }
+        for (const j of etat.joueurs) {
+          const valeurs = {
+            appareilId: j.appareilId,
+            pseudo: j.pseudo,
+            astre: j.astre,
+            couleur: j.couleur,
+            estBot: j.estBot,
+            rangFinal: rangFinal(etat, j.id),
+            blinks: j.blinks,
+            pieces: j.pieces,
+            stats: json(j.stats),
+          };
+          await tx.participation.upsert({
+            where: { partieId_joueurId: { partieId: etat.partieId, joueurId: j.id } },
+            create: { partieId: etat.partieId, joueurId: j.id, ...valeurs },
+            update: valeurs,
+          });
+        }
+        await tx.participation.deleteMany({ where: { partieId: etat.partieId, joueurId: { notIn: etat.joueurs.map((j) => j.id) } } });
+        const cree = await tx.instantane.create({
+          data: { partieId: etat.partieId, version: etat.version, phase: etat.phase, tour: etat.tour, etat: copie },
+          select: { id: true },
+        });
+        const garder = statut === "terminee" ? 1 : INSTANTANES_GARDES;
+        const anciens = await tx.instantane.findMany({
+          where: { partieId: etat.partieId },
+          orderBy: { id: "desc" },
+          skip: garder,
+          select: { id: true },
+        });
+        if (anciens.length > 0) await tx.instantane.deleteMany({ where: { id: { in: anciens.map((a) => a.id) }, NOT: { id: cree.id } } });
+      });
+    });
+  }
+
+  enregistrerEvenements(partieId: string, evenements: Evenement[]): Promise<void> {
+    if (evenements.length === 0) return Promise.resolve();
+    return this.enFile(partieId, async () => {
+      await this.prisma.evenement.createMany({
+        data: evenements.map((e) => ({ partieId, tour: e.tour, type: e.type, contenu: json(e) })),
+      });
+    }).catch(() => undefined);
+  }
+
+  async chargerPartiesEnCours(): Promise<EtatMoteur[]> {
+    const limite = new Date(Date.now() - AGE_MAX_REPRISE_MS);
+    await this.prisma.partie.updateMany({
+      where: { statut: { in: ["lobby", "en_cours"] }, instantanes: { none: {} } },
+      data: { statut: "abandonnee" },
+    });
+    const parties = await this.prisma.partie.findMany({
+      where: { statut: { in: ["lobby", "en_cours"] } },
+      include: { instantanes: { orderBy: { id: "desc" }, take: 1 } },
+    });
+    const reprises: EtatMoteur[] = [];
+    for (const p of parties) {
+      const dernier = p.instantanes[0];
+      if (!dernier || dernier.creeLe < limite) {
+        await this.prisma.partie.update({ where: { id: p.id }, data: { statut: "abandonnee" } });
+        continue;
+      }
+      reprises.push(dernier.etat as unknown as EtatMoteur);
+    }
+    return reprises;
+  }
+
+  async marquerAbandonnee(partieId: string): Promise<void> {
+    await this.enFile(partieId, async () => {
+      await this.prisma.partie.updateMany({ where: { id: partieId, statut: { in: ["lobby", "en_cours"] } }, data: { statut: "abandonnee" } });
+    });
+  }
+
+  async historique(limite = 20): Promise<ResumePartie[]> {
+    const parties = await this.prisma.partie.findMany({
+      where: { statut: "terminee" },
+      orderBy: { termineLe: "desc" },
+      take: limite,
+      include: { participations: { orderBy: { rangFinal: "asc" } } },
+    });
+    return parties.map((p) => ({
+      id: p.id,
+      code: p.code,
+      statut: p.statut,
+      toursTotal: p.toursTotal,
+      tourActuel: p.tourActuel,
+      creeLe: p.creeLe,
+      termineLe: p.termineLe,
+      classement: p.participations.map((x) => ({ pseudo: x.pseudo, rang: x.rangFinal, blinks: x.blinks, pieces: x.pieces, estBot: x.estBot })),
+    }));
+  }
+
+  async fermer(): Promise<void> {
+    await Promise.allSettled([...this.files.values()]);
+    await this.prisma.$disconnect();
+  }
+}

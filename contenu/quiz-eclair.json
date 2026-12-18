@@ -1,0 +1,2165 @@
+{
+  "version": "1.0.0",
+  "elements": [
+    {
+      "id": "qe-145",
+      "theme": "france",
+      "question": "Dans quelle ville peut-on faire coucou depuis la tour Eiffel ?",
+      "choix": [
+        "Lyon",
+        "Paris",
+        "Marseille",
+        "Bordeaux"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/Tour_Eiffel",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-146",
+      "theme": "france",
+      "question": "Pour quelle grande fête la tour Eiffel a-t-elle été construite ?",
+      "choix": [
+        "L’Exposition universelle",
+        "La Coupe du monde",
+        "Le mariage d’un roi",
+        "Un concours de châteaux de sable"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Tour_Eiffel",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-147",
+      "theme": "france",
+      "question": "La tour Eiffel porte le nom de quel ingénieur ?",
+      "choix": [
+        "Auguste Lumière",
+        "Louis Pasteur",
+        "Jules Verne",
+        "Gustave Eiffel"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/Tour_Eiffel",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-148",
+      "theme": "france",
+      "question": "Quel ingrédient de base compose la baguette française ?",
+      "choix": [
+        "La farine",
+        "Le chocolat",
+        "La pomme de terre",
+        "Le riz"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Baguette_de_pain",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-149",
+      "theme": "france",
+      "question": "Quel est le principal ingrédient du pain avant même la cuisson ?",
+      "choix": [
+        "Le chocolat",
+        "La farine",
+        "La pomme de terre",
+        "Le riz"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/Baguette_de_pain",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-150",
+      "theme": "france",
+      "question": "Dans quel musée parisien la Joconde attire-t-elle les foules ?",
+      "choix": [
+        "Le musée du Louvre",
+        "Le musée d’Orsay",
+        "Le Centre Pompidou",
+        "Le musée de la Poupée"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Louvre",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-151",
+      "theme": "france",
+      "question": "Qui a peint la Joconde, célèbre pour son sourire énigmatique ?",
+      "choix": [
+        "Vincent van Gogh",
+        "Claude Monet",
+        "Pablo Picasso",
+        "Léonard de Vinci"
+      ],
+      "bonneReponse": 3,
+      "source": "https://fr.wikipedia.org/wiki/Mona_Lisa",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-152",
+      "theme": "france",
+      "question": "Dans quelle ville se trouve la cathédrale Notre-Dame la plus célèbre de France ?",
+      "choix": [
+        "Lille",
+        "Nice",
+        "Paris",
+        "Toulouse"
+      ],
+      "bonneReponse": 2,
+      "source": "https://fr.wikipedia.org/wiki/Notre-Dame_de_Paris",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-153",
+      "theme": "france",
+      "question": "Sur quel type d’îlot se dresse le Mont-Saint-Michel ?",
+      "choix": [
+        "Un îlot rocheux",
+        "Une île tropicale",
+        "Une île au milieu d’un lac",
+        "Une île artificielle"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Mont-Saint-Michel",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-154",
+      "theme": "france",
+      "question": "Quel fleuve traverse Orléans et Nantes ?",
+      "choix": [
+        "La Loire",
+        "Le Rhône",
+        "La Garonne",
+        "Le Rhin"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Loire",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-155",
+      "theme": "france",
+      "question": "Quelle île française est surnommée « l’île de Beauté » ?",
+      "choix": [
+        "L’île de Ré",
+        "La Réunion",
+        "Belle-Île",
+        "La Corse"
+      ],
+      "bonneReponse": 3,
+      "source": "https://fr.wikipedia.org/wiki/Corse",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-156",
+      "theme": "france",
+      "question": "Quelle mer borde la Côte d’Azur ?",
+      "choix": [
+        "La mer Baltique",
+        "La mer du Nord",
+        "La Méditerranée",
+        "La mer des Caraïbes"
+      ],
+      "bonneReponse": 2,
+      "source": "https://fr.wikipedia.org/wiki/C%C3%B4te_d'Azur",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-157",
+      "theme": "france",
+      "question": "Dans quelle ville peut-on visiter le Vieux-Port et manger une bouillabaisse ?",
+      "choix": [
+        "Dijon",
+        "Marseille",
+        "Strasbourg",
+        "Limoges"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/Marseille",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-158",
+      "theme": "france",
+      "question": "Quel fleuve parisien passe sous le Pont Neuf ?",
+      "choix": [
+        "La Seine",
+        "La Loire",
+        "Le Rhône",
+        "Le fleuve du Monopoly"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Pont_Neuf",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-159",
+      "theme": "france",
+      "question": "À quel pays appartient la ville de Paris ?",
+      "choix": [
+        "À l’Italie",
+        "À la Belgique",
+        "À la Suisse",
+        "À la France"
+      ],
+      "bonneReponse": 3,
+      "source": "https://fr.wikipedia.org/wiki/France",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-160",
+      "theme": "cinema-series",
+      "question": "Qui a réalisé le film Titanic avec Leonardo DiCaprio et Kate Winslet ?",
+      "choix": [
+        "Steven Spielberg",
+        "James Cameron",
+        "George Lucas",
+        "Un iceberg"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/Titanic_(film%2C_1997)",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-161",
+      "theme": "cinema-series",
+      "question": "Dans Titanic, qu’est-ce qui fait sombrer le paquebot ?",
+      "choix": [
+        "Un iceberg",
+        "Un kraken",
+        "Une baleine",
+        "Un piano trop lourd"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Titanic_(film%2C_1997)",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-162",
+      "theme": "cinema-series",
+      "question": "Quel personnage Leonardo DiCaprio incarne-t-il dans Titanic ?",
+      "choix": [
+        "Jack Dawson",
+        "Cal Hockley",
+        "Le capitaine Smith",
+        "Un iceberg avec un chapeau"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Titanic_(film%2C_1997)",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-163",
+      "theme": "cinema-series",
+      "question": "Dans Harry Potter, comment s’appelle l’école de sorcellerie ?",
+      "choix": [
+        "L’école des héros",
+        "Beauxbâtons",
+        "Poudlard",
+        "Le collège des hiboux"
+      ],
+      "bonneReponse": 2,
+      "source": "https://fr.wikipedia.org/wiki/Harry_Potter_%C3%A0_l'%C3%A9cole_des_sorciers_(film)",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-164",
+      "theme": "cinema-series",
+      "question": "Quel animal apporte souvent le courrier à Harry Potter ?",
+      "choix": [
+        "Un pigeon voyageur",
+        "Une chouette",
+        "Un perroquet",
+        "Un facteur à vélo"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/Harry_Potter_%C3%A0_l'%C3%A9cole_des_sorciers_(film)",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-165",
+      "theme": "cinema-series",
+      "question": "Comment s’appelle le meilleur ami roux de Harry Potter ?",
+      "choix": [
+        "Drago Malefoy",
+        "Neville Londubat",
+        "Ron Weasley",
+        "Un roux nommé Éclair"
+      ],
+      "bonneReponse": 2,
+      "source": "https://fr.wikipedia.org/wiki/Harry_Potter_%C3%A0_l'%C3%A9cole_des_sorciers_(film)",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-166",
+      "theme": "cinema-series",
+      "question": "Dans Toy Story, quel jouet de l’espace rivalise avec Woody ?",
+      "choix": [
+        "Un grille-pain parlant",
+        "Un aspirateur",
+        "Barbie",
+        "Buzz l’Éclair"
+      ],
+      "bonneReponse": 3,
+      "source": "https://fr.wikipedia.org/wiki/Toy_Story",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-167",
+      "theme": "cinema-series",
+      "question": "Dans Le Roi lion, comment s’appelle le lionceau héros ?",
+      "choix": [
+        "Dumbo",
+        "Bambi",
+        "Simba",
+        "Mufasa junior"
+      ],
+      "bonneReponse": 2,
+      "source": "https://fr.wikipedia.org/wiki/Le_Roi_lion",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-168",
+      "theme": "cinema-series",
+      "question": "Quel est le métier du rat Rémy dans le film Ratatouille ?",
+      "choix": [
+        "Pilote de course",
+        "Cuisinier",
+        "Détective",
+        "Critique de rats"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/Ratatouille_(film)",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-169",
+      "theme": "cinema-series",
+      "question": "Dans Jurassic Park, quels animaux sont ramenés à la vie ?",
+      "choix": [
+        "Des dinosaures",
+        "Des dragons",
+        "Des mammouths",
+        "Des poules géantes"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Jurassic_Park_(film)",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-170",
+      "theme": "cinema-series",
+      "question": "Dans Star Wars, qui dit à Luke qu’il est son père ?",
+      "choix": [
+        "Le robot aspirateur",
+        "Yoda",
+        "Chewbacca",
+        "Dark Vador"
+      ],
+      "bonneReponse": 3,
+      "source": "https://fr.wikipedia.org/wiki/Star_Wars",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-172",
+      "theme": "cinema-series",
+      "question": "Quel type de créature est Shrek ?",
+      "choix": [
+        "Un troll des neiges",
+        "Un dragon",
+        "Un ogre",
+        "Un brocoli géant"
+      ],
+      "bonneReponse": 2,
+      "source": "https://fr.wikipedia.org/wiki/Shrek_(film)",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-173",
+      "theme": "cinema-series",
+      "question": "Dans le film Là-haut, qu’est-ce qui emporte la maison de Carl ?",
+      "choix": [
+        "Des fusées",
+        "Des ballons",
+        "Un troupeau d’oies",
+        "Un tapis volant"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/L%C3%A0-haut_(film%2C_2009)",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-174",
+      "theme": "cinema-series",
+      "question": "Dans Le Monde de Nemo, quel poisson cherche son fils ?",
+      "choix": [
+        "Un poisson-clown",
+        "Un requin blanc",
+        "Un poisson rouge",
+        "Un saumon détective"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Le_Monde_de_Nemo",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-175",
+      "theme": "cinema-series",
+      "question": "Comment s’appelle la sœur d’Elsa dans La Reine des neiges ?",
+      "choix": [
+        "Anna",
+        "Ariel",
+        "Belle",
+        "Une princesse appelée Neige"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/La_Reine_des_neiges_(film%2C_2013)",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-176",
+      "theme": "musique",
+      "question": "De quelle ville viennent les Beatles ?",
+      "choix": [
+        "Londres",
+        "Liverpool",
+        "Dublin",
+        "Saint-Étienne"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/The_Beatles",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-177",
+      "theme": "musique",
+      "question": "Quel membre des Beatles est connu comme le batteur du groupe ?",
+      "choix": [
+        "Ringo Starr",
+        "Paul McCartney",
+        "George Harrison",
+        "John Lennon"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/The_Beatles",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-178",
+      "theme": "musique",
+      "question": "Quel sous-marin jaune chante-t-on avec les Beatles ?",
+      "choix": [
+        "La Baignoire jaune",
+        "Yellow Taxi",
+        "Le Sous-marin bleu",
+        "Yellow Submarine"
+      ],
+      "bonneReponse": 3,
+      "source": "https://fr.wikipedia.org/wiki/Yellow_Submarine",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-179",
+      "theme": "musique",
+      "question": "Quel groupe chantait « We Will Rock You » ?",
+      "choix": [
+        "The Beatles",
+        "ABBA",
+        "Queen",
+        "Les Chaises musicales"
+      ],
+      "bonneReponse": 2,
+      "source": "https://fr.wikipedia.org/wiki/Queen_(groupe)",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-180",
+      "theme": "musique",
+      "question": "Qui était le chanteur de Queen ?",
+      "choix": [
+        "Elton John",
+        "Freddie Mercury",
+        "David Bowie",
+        "Le batteur"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/Freddie_Mercury",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-181",
+      "theme": "musique",
+      "question": "Quel groupe suédois chantait « Dancing Queen » ?",
+      "choix": [
+        "ABBA",
+        "Queen",
+        "A-ha",
+        "Les Rois du disco"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/ABBA",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-182",
+      "theme": "musique",
+      "question": "Quel duo français est célèbre pour ses casques de robot ?",
+      "choix": [
+        "Les Motocyclettes",
+        "Air",
+        "Justice",
+        "Daft Punk"
+      ],
+      "bonneReponse": 3,
+      "source": "https://fr.wikipedia.org/wiki/Daft_Punk",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-183",
+      "theme": "musique",
+      "question": "Qui chantait « La Vie en rose » ?",
+      "choix": [
+        "Dalida",
+        "Barbara",
+        "Édith Piaf",
+        "La Panthère rose"
+      ],
+      "bonneReponse": 2,
+      "source": "https://fr.wikipedia.org/wiki/%C3%89dith_Piaf",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-184",
+      "theme": "musique",
+      "question": "Quel artiste est associé au moonwalk et à « Thriller » ?",
+      "choix": [
+        "James Brown",
+        "Michael Jackson",
+        "Prince",
+        "Mickey Mouse"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/Michael_Jackson",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-185",
+      "theme": "musique",
+      "question": "Quel instrument a des touches noires et blanches et des pédales ?",
+      "choix": [
+        "Le piano",
+        "La batterie",
+        "La flûte",
+        "Le xylophone à roulettes"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Piano",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-186",
+      "theme": "musique",
+      "question": "Combien de cordes possède généralement une guitare classique ?",
+      "choix": [
+        "Douze mille",
+        "Quatre",
+        "Huit",
+        "Six"
+      ],
+      "bonneReponse": 3,
+      "source": "https://fr.wikipedia.org/wiki/Guitare",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-187",
+      "theme": "musique",
+      "question": "Quel groupe britannique chantait « Bohemian Rhapsody » ?",
+      "choix": [
+        "Oasis",
+        "ABBA",
+        "Queen",
+        "The Beatles"
+      ],
+      "bonneReponse": 2,
+      "source": "https://fr.wikipedia.org/wiki/Bohemian_Rhapsody",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-188",
+      "theme": "musique",
+      "question": "Qui chantait « Hey Jude » avec les Beatles ?",
+      "choix": [
+        "Ringo Starr",
+        "Paul McCartney",
+        "John Lennon",
+        "George Harrison"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/Hey_Jude",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-189",
+      "theme": "musique",
+      "question": "Quel instrument accompagne souvent les fanfares avec ses grosses caisses ?",
+      "choix": [
+        "La batterie",
+        "La harpe",
+        "Le hautbois",
+        "Le kazoo silencieux"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Batterie_(musique)",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-190",
+      "theme": "sport",
+      "question": "Combien de joueurs une équipe de football aligne-t-elle sur le terrain ?",
+      "choix": [
+        "Cinq",
+        "Onze",
+        "Sept",
+        "Cent, si le bus est en retard"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/Football",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-191",
+      "theme": "sport",
+      "question": "Au football, qui peut toucher le ballon avec les mains dans sa surface ?",
+      "choix": [
+        "Le gardien",
+        "L’arbitre de touche",
+        "Le capitaine seulement",
+        "La mascotte"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Gardien_de_but_(football)",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-192",
+      "theme": "sport",
+      "question": "Au tennis, quel mot anglais remplace le zéro au score ?",
+      "choix": [
+        "Pomme",
+        "Love",
+        "Rien du tout",
+        "Zéro"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/Tennis",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-193",
+      "theme": "sport",
+      "question": "Combien de points vaut un panier classique au basket ?",
+      "choix": [
+        "Cinq",
+        "Un",
+        "Deux",
+        "Un panier de pique-nique"
+      ],
+      "bonneReponse": 2,
+      "source": "https://fr.wikipedia.org/wiki/Basket-ball",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-194",
+      "theme": "sport",
+      "question": "Quel sport se joue avec un ballon ovale ?",
+      "choix": [
+        "Le tennis",
+        "Le rugby",
+        "Le volley-ball",
+        "Le curling"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/Ballon_de_rugby",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-195",
+      "theme": "sport",
+      "question": "Combien d’anneaux voit-on sur le drapeau olympique ?",
+      "choix": [
+        "Cinq",
+        "Trois",
+        "Quatre",
+        "Un par sport, donc 400"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Jeux_olympiques",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-196",
+      "theme": "sport",
+      "question": "Dans quelle course cycliste le maillot jaune fait-il rêver ?",
+      "choix": [
+        "Le Tour du canapé",
+        "Le Giro d’Italie",
+        "Paris-Roubaix",
+        "Le Tour de France"
+      ],
+      "bonneReponse": 3,
+      "source": "https://fr.wikipedia.org/wiki/Tour_de_France",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-197",
+      "theme": "sport",
+      "question": "Quel tournoi de tennis célèbre se joue à Londres ?",
+      "choix": [
+        "Roland-Garros",
+        "L’Open d’Australie",
+        "Wimbledon",
+        "Le tournoi du dimanche"
+      ],
+      "bonneReponse": 2,
+      "source": "https://fr.wikipedia.org/wiki/Wimbledon",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-198",
+      "theme": "sport",
+      "question": "Au volley-ball, combien de joueurs d’une équipe sont sur le terrain ?",
+      "choix": [
+        "Deux",
+        "Six",
+        "Onze",
+        "Douze remplaçants"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/Volley-ball",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-199",
+      "theme": "sport",
+      "question": "Quelle distance officielle fait un marathon ?",
+      "choix": [
+        "42,195 km",
+        "10 km",
+        "21 km",
+        "42 m et un peu"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Marathon_(sport)",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-200",
+      "theme": "sport",
+      "question": "Quel coup de pied est accordé après certaines fautes dans la surface ?",
+      "choix": [
+        "Un penalty",
+        "Un corner",
+        "Un coup d’envoi",
+        "Un dégagement du gardien"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Penalty_(football)",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-201",
+      "theme": "sport",
+      "question": "Dans quel sport cherche-t-on à faire tomber dix quilles ?",
+      "choix": [
+        "Le billard",
+        "Le golf",
+        "Le bowling",
+        "Le ping-pong"
+      ],
+      "bonneReponse": 2,
+      "source": "https://fr.wikipedia.org/wiki/Bowling",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-202",
+      "theme": "sport",
+      "question": "Quel sport se joue avec une raquette et un volant ?",
+      "choix": [
+        "Le squash",
+        "Le badminton",
+        "Le tennis de table",
+        "Le frisbee"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/Badminton",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-203",
+      "theme": "sport",
+      "question": "Quel sport associe un club, une petite balle et des trous ?",
+      "choix": [
+        "Le golf",
+        "Le hockey",
+        "Le baseball",
+        "Le mini-golf de bureau"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Golf",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-204",
+      "theme": "jeux",
+      "question": "Dans Monopoly, où va-t-on après avoir tiré la mauvaise carte ?",
+      "choix": [
+        "Au supermarché",
+        "En prison",
+        "À la case départ",
+        "Dans un hôtel à huit étoiles"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/Monopoly",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-205",
+      "theme": "jeux",
+      "question": "Quel jeu de lettres fait compter les points des mots posés sur un plateau ?",
+      "choix": [
+        "Scrabble",
+        "Monopoly",
+        "Cluedo",
+        "La dictée de minuit"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Scrabble",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-206",
+      "theme": "jeux",
+      "question": "Quelle pièce d’échecs faut-il protéger à tout prix ?",
+      "choix": [
+        "Le cheval de bois",
+        "Le pion",
+        "La tour",
+        "Le roi"
+      ],
+      "bonneReponse": 3,
+      "source": "https://fr.wikipedia.org/wiki/%C3%89checs",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-207",
+      "theme": "jeux",
+      "question": "Que faut-il remplir avec les blocs dans Tetris ?",
+      "choix": [
+        "Les manger",
+        "Les empiler en pyramide",
+        "Des lignes",
+        "Leur tricoter un pull"
+      ],
+      "bonneReponse": 2,
+      "source": "https://fr.wikipedia.org/wiki/Tetris",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-208",
+      "theme": "jeux",
+      "question": "Quel jeu vidéo met en scène un plombier moustachu nommé Mario ?",
+      "choix": [
+        "Sonic",
+        "Super Mario",
+        "Minecraft",
+        "La plomberie pour débutants"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/Super_Mario",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-209",
+      "theme": "jeux",
+      "question": "Dans Cluedo, qui cherche-t-on à identifier ?",
+      "choix": [
+        "Le meurtrier",
+        "Une recette de soupe",
+        "Un embouteillage",
+        "Qui a mangé le dernier biscuit"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Cluedo",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-210",
+      "theme": "jeux",
+      "question": "Quel jeu de cartes demande souvent de crier « Uno » avant de gagner ?",
+      "choix": [
+        "Sept familles de dragons",
+        "Poker",
+        "Belote",
+        "Uno"
+      ],
+      "bonneReponse": 3,
+      "source": "https://fr.wikipedia.org/wiki/Uno_(jeu)",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-211",
+      "theme": "jeux",
+      "question": "Quel jeu consiste à retirer des blocs d’une tour sans la faire tomber ?",
+      "choix": [
+        "Dames",
+        "Dominos",
+        "Jenga",
+        "La tour de vaisselle"
+      ],
+      "bonneReponse": 2,
+      "source": "https://fr.wikipedia.org/wiki/Jenga",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-212",
+      "theme": "jeux",
+      "question": "Au jeu de dames, comment se déplace une pièce ordinaire ?",
+      "choix": [
+        "En ligne droite seulement",
+        "En diagonale",
+        "En sautant partout",
+        "En roulant"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/Jeu_de_dames",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-213",
+      "theme": "jeux",
+      "question": "Quel jeu vidéo célèbre consiste à manger des points dans un labyrinthe ?",
+      "choix": [
+        "Pac-Man",
+        "Tetris",
+        "Pong",
+        "Cache-cache avec une pizza"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Pac-Man",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-214",
+      "theme": "jeux",
+      "question": "Dans quel jeu de société des chevaux avancent-ils autour d’un parcours ?",
+      "choix": [
+        "Les petits chevaux",
+        "Le jeu des dames",
+        "Le Monopoly",
+        "Le tiercé du salon"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Petits_chevaux",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-215",
+      "theme": "jeux",
+      "question": "Quel jeu de plateau fait acheter des rues et construire des hôtels ?",
+      "choix": [
+        "Les échecs",
+        "Scrabble",
+        "Monopoly",
+        "Le déménagement"
+      ],
+      "bonneReponse": 2,
+      "source": "https://fr.wikipedia.org/wiki/Monopoly",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-216",
+      "theme": "jeux",
+      "question": "Dans les échecs, quelle pièce se déplace en forme de L ?",
+      "choix": [
+        "Le fou",
+        "Le cavalier",
+        "La tour",
+        "Le roi en patins"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/Cavalier_(%C3%A9checs)",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-289",
+      "theme": "jeux",
+      "question": "Quel jeu de cartes français se joue souvent à quatre avec des atouts ?",
+      "choix": [
+        "La belote",
+        "Uno",
+        "Le tarot japonais",
+        "La bataille navale"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Belote",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-217",
+      "theme": "cuisine-du-monde",
+      "question": "Quel ingrédient est indispensable au sushi ?",
+      "choix": [
+        "Le couscous",
+        "Le riz",
+        "La polenta",
+        "Le pop-corn"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/Sushi",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-218",
+      "theme": "cuisine-du-monde",
+      "question": "Quel fruit écrasé forme la base du guacamole ?",
+      "choix": [
+        "L’avocat",
+        "La banane",
+        "La poire",
+        "Le citron entier"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Guacamole",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-219",
+      "theme": "cuisine-du-monde",
+      "question": "Quel plat italien rond se partage souvent en parts triangulaires ?",
+      "choix": [
+        "La crêpe carrée",
+        "La paella",
+        "Le couscous",
+        "La pizza"
+      ],
+      "bonneReponse": 3,
+      "source": "https://fr.wikipedia.org/wiki/Pizza",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-220",
+      "theme": "cuisine-du-monde",
+      "question": "Dans quel pays la paella est-elle née ?",
+      "choix": [
+        "Au Japon",
+        "En Italie",
+        "En Espagne",
+        "Au pays des casseroles"
+      ],
+      "bonneReponse": 2,
+      "source": "https://fr.wikipedia.org/wiki/Paella",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-221",
+      "theme": "cuisine-du-monde",
+      "question": "Quel ingrédient donne son nom au houmous ?",
+      "choix": [
+        "La lentille",
+        "Le pois chiche",
+        "Le petit pois",
+        "Le pois sauteur"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/Houmous",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-222",
+      "theme": "cuisine-du-monde",
+      "question": "Quel plat coréen est fait de légumes fermentés et assaisonnés ?",
+      "choix": [
+        "Le kimchi",
+        "Le taboulé",
+        "Le tzatziki",
+        "La salade de bonbons"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Kimchi",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-223",
+      "theme": "cuisine-du-monde",
+      "question": "Quelle pâte japonaise accompagne souvent les sushis et pique le nez ?",
+      "choix": [
+        "La crème anglaise",
+        "La moutarde douce",
+        "Le ketchup",
+        "Le wasabi"
+      ],
+      "bonneReponse": 3,
+      "source": "https://fr.wikipedia.org/wiki/Wasabi",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-224",
+      "theme": "cuisine-du-monde",
+      "question": "Quel dessert italien alterne café, mascarpone et biscuits ?",
+      "choix": [
+        "Le baklava",
+        "La panna cotta",
+        "Le tiramisu",
+        "Le millefeuille de nouilles"
+      ],
+      "bonneReponse": 2,
+      "source": "https://fr.wikipedia.org/wiki/Tiramisu",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-225",
+      "theme": "cuisine-du-monde",
+      "question": "Dans quel pays le couscous est-il un plat traditionnel partagé ?",
+      "choix": [
+        "Au Japon",
+        "Au Maghreb",
+        "Au Mexique",
+        "En Islande"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/Couscous",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-226",
+      "theme": "cuisine-du-monde",
+      "question": "Dans un taco mexicain, que sert de support à la garniture ?",
+      "choix": [
+        "Une tortilla",
+        "Une feuille de brick",
+        "Une crêpe sucrée",
+        "Un gant de cuisine"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Taco",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-227",
+      "theme": "cuisine-du-monde",
+      "question": "Quel fromage italien s’étire souvent sur une pizza ?",
+      "choix": [
+        "Le fromage à raclette glacé",
+        "Le roquefort",
+        "Le cheddar orange",
+        "La mozzarella"
+      ],
+      "bonneReponse": 3,
+      "source": "https://fr.wikipedia.org/wiki/Mozzarella",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-228",
+      "theme": "cuisine-du-monde",
+      "question": "Quel plat japonais est une soupe de nouilles servie dans un bouillon ?",
+      "choix": [
+        "La fondue",
+        "Le risotto",
+        "Le ramen",
+        "Le smoothie"
+      ],
+      "bonneReponse": 2,
+      "source": "https://fr.wikipedia.org/wiki/Ramen",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-229",
+      "theme": "cuisine-du-monde",
+      "question": "Quelle épice donne souvent sa couleur jaune à la paella ?",
+      "choix": [
+        "Le paprika",
+        "Safran",
+        "La cannelle",
+        "La vanille"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/Paella",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-231",
+      "theme": "cuisine-du-monde",
+      "question": "Quel plat espagnol associe souvent riz, safran et fruits de mer ?",
+      "choix": [
+        "La paella",
+        "Le sushi",
+        "Le goulasch",
+        "La soupe de céréales"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Paella",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-232",
+      "theme": "sciences-quotidien",
+      "question": "Pourquoi un glaçon flotte-t-il dans un verre d’eau ?",
+      "choix": [
+        "Il est rempli d’air chaud",
+        "Moins dense que l’eau",
+        "L’eau le pousse par politesse",
+        "Il porte des brassards"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/Glace",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-233",
+      "theme": "sciences-quotidien",
+      "question": "Quel appareil réchauffe les restes grâce aux micro-ondes ?",
+      "choix": [
+        "Le four à micro-ondes",
+        "Le grille-pain",
+        "Le sèche-cheveux",
+        "Le radiateur de poche"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Four_%C3%A0_micro-ondes",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-234",
+      "theme": "sciences-quotidien",
+      "question": "Quel gaz les plantes absorbent-elles pour fabriquer leur nourriture ?",
+      "choix": [
+        "La vapeur de soupe",
+        "L’hélium",
+        "L’oxygène seulement",
+        "Le dioxyde de carbone"
+      ],
+      "bonneReponse": 3,
+      "source": "https://fr.wikipedia.org/wiki/Photosynth%C3%A8se",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-235",
+      "theme": "sciences-quotidien",
+      "question": "Combien de cœurs possède une pieuvre ?",
+      "choix": [
+        "Deux",
+        "Un",
+        "Trois",
+        "Huit, un par tentacule"
+      ],
+      "bonneReponse": 2,
+      "source": "https://fr.wikipedia.org/wiki/Pieuvre",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-236",
+      "theme": "sciences-quotidien",
+      "question": "Quel légume fait souvent pleurer les cuisiniers ?",
+      "choix": [
+        "Des éclats de rire",
+        "L’oignon",
+        "Le poireau",
+        "Un tas d’oignons qui proteste"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/Oignon",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-237",
+      "theme": "sciences-quotidien",
+      "question": "Quel phénomène colore le ciel en arc après la pluie ?",
+      "choix": [
+        "La lumière se décompose",
+        "Des bulles de savon géantes",
+        "Des confettis",
+        "Un pont peint par des lutins"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Arc-en-ciel",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-238",
+      "theme": "sciences-quotidien",
+      "question": "De quoi est principalement fait le cœur d’un crayon à papier ?",
+      "choix": [
+        "De chocolat noir",
+        "De plomb",
+        "De charbon de barbecue",
+        "De graphite"
+      ],
+      "bonneReponse": 3,
+      "source": "https://fr.wikipedia.org/wiki/Mine_de_crayon",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-239",
+      "theme": "sciences-quotidien",
+      "question": "Quel animal fabrique le miel ?",
+      "choix": [
+        "Le papillon",
+        "La guêpe",
+        "L’abeille",
+        "Le moustique pâtissier"
+      ],
+      "bonneReponse": 2,
+      "source": "https://fr.wikipedia.org/wiki/Abeille",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-240",
+      "theme": "sciences-quotidien",
+      "question": "Quel fruit est connu pour sa forte teneur en potassium ?",
+      "choix": [
+        "La fraise",
+        "La banane",
+        "La pastèque",
+        "Le citron"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/Banane",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-241",
+      "theme": "sciences-quotidien",
+      "question": "Quel phénomène fait éclater les grains de maïs en pop-corn ?",
+      "choix": [
+        "La vapeur d’eau chauffe",
+        "Le grain se gonfle de sucre",
+        "Le maïs éternue",
+        "La coque fond au soleil"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Pop-corn",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-242",
+      "theme": "sciences-quotidien",
+      "question": "Pourquoi voit-on l’éclair avant d’entendre le tonnerre ?",
+      "choix": [
+        "L’éclair est silencieux par contrat",
+        "Le tonnerre part après l’éclair",
+        "Les nuages font la sourde oreille",
+        "La lumière va plus vite que le son"
+      ],
+      "bonneReponse": 3,
+      "source": "https://fr.wikipedia.org/wiki/Foudre",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-243",
+      "theme": "sciences-quotidien",
+      "question": "Quel organe pompe le sang dans le corps ?",
+      "choix": [
+        "L’estomac",
+        "Le foie",
+        "Le cœur",
+        "Le genou"
+      ],
+      "bonneReponse": 2,
+      "source": "https://fr.wikipedia.org/wiki/C%C5%93ur",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-244",
+      "theme": "sciences-quotidien",
+      "question": "Quel astre éclaire la Terre le jour ?",
+      "choix": [
+        "La Lune",
+        "Le Soleil",
+        "Vénus",
+        "Une ampoule céleste"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/Soleil",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-245",
+      "theme": "sciences-quotidien",
+      "question": "Que devient l’eau quand elle bout suffisamment ?",
+      "choix": [
+        "De la vapeur",
+        "Du sable",
+        "Du sel",
+        "Du brouillard solide"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/%C3%89bullition",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-246",
+      "theme": "art",
+      "question": "Qui a peint La Nuit étoilée ?",
+      "choix": [
+        "Claude Monet",
+        "Vincent van Gogh",
+        "Léonard de Vinci",
+        "Un astronome en vacances"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/La_Nuit_%C3%A9toil%C3%A9e",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-247",
+      "theme": "art",
+      "question": "Qui a peint Guernica, immense tableau contre la guerre ?",
+      "choix": [
+        "Pablo Picasso",
+        "Salvador Dalí",
+        "Auguste Renoir",
+        "Un peintre en bâtiment"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Guernica_(Picasso)",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-248",
+      "theme": "art",
+      "question": "Qui a sculpté Le Penseur ?",
+      "choix": [
+        "Un philosophe en bronze",
+        "Michel-Ange",
+        "Pablo Picasso",
+        "Auguste Rodin"
+      ],
+      "bonneReponse": 3,
+      "source": "https://fr.wikipedia.org/wiki/Le_Penseur",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-249",
+      "theme": "art",
+      "question": "Quel peintre a créé le tableau La Persistance de la mémoire, avec ses montres molles ?",
+      "choix": [
+        "Paul Cézanne",
+        "Claude Monet",
+        "Salvador Dalí",
+        "Un horloger rêveur"
+      ],
+      "bonneReponse": 2,
+      "source": "https://fr.wikipedia.org/wiki/La_Persistance_de_la_m%C3%A9moire",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-250",
+      "theme": "art",
+      "question": "Qui a peint Le Cri, célèbre visage aux mains sur les joues ?",
+      "choix": [
+        "Pablo Picasso",
+        "Edvard Munch",
+        "Vincent van Gogh",
+        "Un chanteur d’opéra"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/Le_Cri_(Munch)",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-251",
+      "theme": "art",
+      "question": "Dans quelle ville peut-on admirer le David de Michel-Ange ?",
+      "choix": [
+        "Florence",
+        "Rome",
+        "Venise",
+        "Dans un atelier de menuiserie"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/David_(Michel-Ange)",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-252",
+      "theme": "art",
+      "question": "Qui a sculpté le David exposé à Florence ?",
+      "choix": [
+        "David lui-même",
+        "Auguste Rodin",
+        "Donatello",
+        "Michel-Ange"
+      ],
+      "bonneReponse": 3,
+      "source": "https://fr.wikipedia.org/wiki/David_(Michel-Ange)",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-253",
+      "theme": "art",
+      "question": "Qui est représenté dans la sculpture La Petite Danseuse de quatorze ans ?",
+      "choix": [
+        "Un chat",
+        "Un cheval",
+        "Une jeune danseuse",
+        "Un tutu sans propriétaire"
+      ],
+      "bonneReponse": 2,
+      "source": "https://fr.wikipedia.org/wiki/La_Petite_Danseuse_de_quatorze_ans",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-254",
+      "theme": "art",
+      "question": "Quelle artiste mexicaine est célèbre pour ses autoportraits ?",
+      "choix": [
+        "Georgia O’Keeffe",
+        "Frida Kahlo",
+        "Niki de Saint Phalle",
+        "La Joconde"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/Frida_Kahlo",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-255",
+      "theme": "art",
+      "question": "Dans quel musée parisien peut-on voir des Nymphéas de Monet ?",
+      "choix": [
+        "L’Orangerie",
+        "Le musée de l’Air",
+        "Le Louvre uniquement",
+        "Le musée du Fromage"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/Mus%C3%A9e_de_l'Orangerie",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-256",
+      "theme": "art",
+      "question": "Quel peintre est associé aux Nymphéas et aux jardins de Giverny ?",
+      "choix": [
+        "Un jardinier anonyme",
+        "Henri Matisse",
+        "Salvador Dalí",
+        "Claude Monet"
+      ],
+      "bonneReponse": 3,
+      "source": "https://fr.wikipedia.org/wiki/Claude_Monet",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-257",
+      "theme": "art",
+      "question": "Quelle statue tient une torche dans le port de New York ?",
+      "choix": [
+        "Vénus de Milo",
+        "La Petite Sirène",
+        "La Statue de la Liberté",
+        "Une lampe de bureau géante"
+      ],
+      "bonneReponse": 2,
+      "source": "https://fr.wikipedia.org/wiki/Statue_de_la_Libert%C3%A9",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-258",
+      "theme": "art",
+      "question": "Quel peintre a créé La Jeune Fille à la perle ?",
+      "choix": [
+        "Rembrandt",
+        "Johannes Vermeer",
+        "Édouard Manet",
+        "Un bijoutier"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wikipedia.org/wiki/La_Jeune_Fille_%C3%A0_la_perle",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-290",
+      "theme": "art",
+      "question": "Quelle sculpture antique célèbre a perdu ses deux bras ?",
+      "choix": [
+        "La Vénus de Milo",
+        "Le Penseur",
+        "Le David",
+        "La statue du Manneken-Pis"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wikipedia.org/wiki/V%C3%A9nus_de_Milo",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-259",
+      "theme": "records-amusants",
+      "question": "La pizza géante record était couverte de plus de 600 000 tranches de quelle garniture ?",
+      "choix": [
+        "Pepperoni",
+        "Ananas",
+        "Champignons",
+        "Petits cornichons"
+      ],
+      "bonneReponse": 0,
+      "source": "https://www.guinnessworldrecords.com/world-records/largest-pizza",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-260",
+      "theme": "records-amusants",
+      "question": "La pizza géante record couvrait une surface d’environ…",
+      "choix": [
+        "13 m²",
+        "130 m²",
+        "1 297 m²",
+        "12 970 m²"
+      ],
+      "bonneReponse": 2,
+      "source": "https://www.guinnessworldrecords.com/world-records/largest-pizza",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-261",
+      "theme": "records-amusants",
+      "question": "Quel ingrédient pesait plus de six tonnes sur la pizza record ?",
+      "choix": [
+        "La pâte",
+        "Le fromage",
+        "La sauce",
+        "Les olives"
+      ],
+      "bonneReponse": 0,
+      "source": "https://www.guinnessworldrecords.com/world-records/largest-pizza",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-262",
+      "theme": "records-amusants",
+      "question": "Le plus grand tiramisu pesait environ…",
+      "choix": [
+        "30 kg",
+        "300 kg",
+        "3 tonnes",
+        "30 tonnes"
+      ],
+      "bonneReponse": 2,
+      "source": "https://www.guinnessworldrecords.com/world-records/largest-tiramisu",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-263",
+      "theme": "records-amusants",
+      "question": "Quel ingrédient du tiramisu record a nécessité 750 litres ?",
+      "choix": [
+        "Le café",
+        "Le lait",
+        "Le jus d’orange",
+        "La soupe à la tomate"
+      ],
+      "bonneReponse": 0,
+      "source": "https://www.guinnessworldrecords.com/world-records/largest-tiramisu",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-264",
+      "theme": "records-amusants",
+      "question": "Quelle race détient le record du chien le plus grand ?",
+      "choix": [
+        "Un dogue allemand",
+        "Un chihuahua",
+        "Un teckel",
+        "Un caniche nain"
+      ],
+      "bonneReponse": 0,
+      "source": "https://www.guinnessworldrecords.com/world-records/tallest-dog-ever",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-265",
+      "theme": "records-amusants",
+      "question": "Le château de sable le plus haut mesurait environ…",
+      "choix": [
+        "2 mètres",
+        "21 mètres",
+        "210 mètres",
+        "Un étage de château"
+      ],
+      "bonneReponse": 1,
+      "source": "https://www.guinnessworldrecords.com/world-records/tallest-sandcastle",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-266",
+      "theme": "records-amusants",
+      "question": "Combien de tonnes de sable ont servi au château record ?",
+      "choix": [
+        "Environ 64",
+        "Environ 640",
+        "Plus de 6 400",
+        "Plus de 64 000"
+      ],
+      "bonneReponse": 2,
+      "source": "https://www.guinnessworldrecords.com/world-records/tallest-sandcastle",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-267",
+      "theme": "records-amusants",
+      "question": "Dans quel pays a été construit le château de sable record ?",
+      "choix": [
+        "Au Danemark",
+        "Au Japon",
+        "Au Brésil",
+        "Dans un bac à sable"
+      ],
+      "bonneReponse": 0,
+      "source": "https://www.guinnessworldrecords.com/world-records/tallest-sandcastle",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-268",
+      "theme": "records-amusants",
+      "question": "Le record de poids du chocolat dépassait les…",
+      "choix": [
+        "500 kg",
+        "5 000 kg",
+        "50 000 kg",
+        "500 000 kg"
+      ],
+      "bonneReponse": 1,
+      "source": "https://www.guinnessworldrecords.com/world-records/largest-chocolate-bar",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-269",
+      "theme": "records-amusants",
+      "question": "Quelle race de chien détenait le record de taille ?",
+      "choix": [
+        "Le dogue allemand",
+        "Le chihuahua",
+        "Le teckel",
+        "Le caniche nain"
+      ],
+      "bonneReponse": 0,
+      "source": "https://www.guinnessworldrecords.com/world-records/tallest-dog-ever",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-270",
+      "theme": "records-amusants",
+      "question": "Quel légume a dépassé 1 400 kg dans un record de poids en 2026 ?",
+      "choix": [
+        "Une citrouille",
+        "Un chou",
+        "Un navet",
+        "Un concombre géant"
+      ],
+      "bonneReponse": 0,
+      "source": "https://www.guinnessworldrecords.com/world-records/heaviest-pumpkin",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-271",
+      "theme": "records-amusants",
+      "question": "Le plus grand puzzle du monde comptait environ combien de pièces ?",
+      "choix": [
+        "1 232",
+        "12 320",
+        "123 200",
+        "Un million"
+      ],
+      "bonneReponse": 1,
+      "source": "https://www.guinnessworldrecords.com/world-records/largest-jigsaw-puzzle",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-273",
+      "theme": "records-amusants",
+      "question": "La plus grande tablette de chocolat mesurait environ…",
+      "choix": [
+        "4 m sur 4 m",
+        "40 cm sur 40 cm",
+        "4 cm sur 4 cm",
+        "4 m sur 40 m"
+      ],
+      "bonneReponse": 0,
+      "source": "https://www.guinnessworldrecords.com/world-records/largest-chocolate-bar",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-274",
+      "theme": "records-amusants",
+      "question": "Quelle sauce recouvrait la pizza géante record ?",
+      "choix": [
+        "Une marinara douce",
+        "Une sauce au chocolat",
+        "Une béarnaise",
+        "De la confiture de fraises"
+      ],
+      "bonneReponse": 0,
+      "source": "https://www.guinnessworldrecords.com/world-records/largest-pizza",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-275",
+      "theme": "expressions-francaises",
+      "question": "Complète l’expression : donner sa langue au…",
+      "choix": [
+        "chien",
+        "chat",
+        "poisson",
+        "professeur de grammaire"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wiktionary.org/wiki/donner_sa_langue_au_chat",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-276",
+      "theme": "expressions-francaises",
+      "question": "Quand on a un chat dans la gorge, qu’est-ce qui gêne la voix ?",
+      "choix": [
+        "Un enrouement",
+        "Un vrai chat",
+        "Un poil de chien",
+        "Une boule de fromage"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wiktionary.org/wiki/avoir_un_chat_dans_la_gorge",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-277",
+      "theme": "expressions-francaises",
+      "question": "Que fait-on quand on « pose un lapin » à quelqu’un ?",
+      "choix": [
+        "On lui pose une devinette",
+        "On lui offre un animal",
+        "On lui sert un ragoût",
+        "On ne vient pas au rendez-vous"
+      ],
+      "bonneReponse": 3,
+      "source": "https://fr.wiktionary.org/wiki/poser_un_lapin",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-278",
+      "theme": "expressions-francaises",
+      "question": "Dans « raconter des salades », que raconte-t-on ?",
+      "choix": [
+        "Des nouvelles météo",
+        "Une recette exacte",
+        "Des mensonges",
+        "Le menu du lapin"
+      ],
+      "bonneReponse": 2,
+      "source": "https://fr.wiktionary.org/wiki/raconter_des_salades",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-279",
+      "theme": "expressions-francaises",
+      "question": "Que signifie « tomber dans les pommes » ?",
+      "choix": [
+        "Faire les courses",
+        "S’évanouir",
+        "Devenir maraîcher",
+        "S’asseoir sur une chaise"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wiktionary.org/wiki/tomber_dans_les_pommes",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-280",
+      "theme": "expressions-francaises",
+      "question": "Si l’on « coupe la poire en deux », que fait-on ?",
+      "choix": [
+        "On trouve un compromis",
+        "On prépare une tarte",
+        "On partage un fruit en huit",
+        "On appelle le jardinier"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wiktionary.org/wiki/couper_la_poire_en_deux",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-281",
+      "theme": "expressions-francaises",
+      "question": "Que veut dire « jeter l’éponge » ?",
+      "choix": [
+        "Lancer une serviette au linge",
+        "Nettoyer la salle de bains",
+        "Commencer la boxe",
+        "Abandonner"
+      ],
+      "bonneReponse": 3,
+      "source": "https://fr.wiktionary.org/wiki/jeter_l'%C3%A9ponge",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-282",
+      "theme": "expressions-francaises",
+      "question": "Quand on « a la tête dans les nuages », on est…",
+      "choix": [
+        "En avion de chasse",
+        "Coiffeur",
+        "Distrait ou rêveur",
+        "Météorologue diplômé"
+      ],
+      "bonneReponse": 2,
+      "source": "https://fr.wiktionary.org/wiki/avoir_la_t%C3%AAte_dans_les_nuages",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-283",
+      "theme": "expressions-francaises",
+      "question": "Que signifie « coûter les yeux de la tête » ?",
+      "choix": [
+        "Être gratuit",
+        "Coûter très cher",
+        "Être vendu par un opticien",
+        "Avoir deux prix différents"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wiktionary.org/wiki/co%C3%BBter_les_yeux_de_la_t%C3%AAte",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-284",
+      "theme": "expressions-francaises",
+      "question": "Quand on « fait chou blanc », quel est le résultat ?",
+      "choix": [
+        "Un échec",
+        "Une soupe réussie",
+        "Un jardin fleuri",
+        "Un panier de légumes"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wiktionary.org/wiki/faire_chou_blanc",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-285",
+      "theme": "expressions-francaises",
+      "question": "Que fait-on en « prenant ses jambes à son cou » ?",
+      "choix": [
+        "On appelle un kiné",
+        "On fait un nœud",
+        "On s’assoit",
+        "On s’enfuit très vite"
+      ],
+      "bonneReponse": 3,
+      "source": "https://fr.wiktionary.org/wiki/prendre_ses_jambes_%C3%A0_son_cou",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-286",
+      "theme": "expressions-francaises",
+      "question": "Quand on « appelle un chat un chat », on parle…",
+      "choix": [
+        "En langage secret",
+        "En miaulant",
+        "Franchement",
+        "Avec un téléphone pour animaux"
+      ],
+      "bonneReponse": 2,
+      "source": "https://fr.wiktionary.org/wiki/appeler_un_chat_un_chat",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-287",
+      "theme": "expressions-francaises",
+      "question": "Que fait-on en « revenant à nos moutons » ?",
+      "choix": [
+        "On part à la ferme",
+        "On reprend le sujet",
+        "On tricote un pull",
+        "On compte les brebis"
+      ],
+      "bonneReponse": 1,
+      "source": "https://fr.wiktionary.org/wiki/revenir_%C3%A0_ses_moutons",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-288",
+      "theme": "expressions-francaises",
+      "question": "Être « dans de beaux draps », c’est être…",
+      "choix": [
+        "Dans une situation embarrassante",
+        "Au lit très tôt",
+        "Dans un magasin de linge",
+        "En vacances à la plage"
+      ],
+      "bonneReponse": 0,
+      "source": "https://fr.wiktionary.org/wiki/%C3%AAtre_dans_de_beaux_draps",
+      "difficulte": 1,
+      "verifie": true
+    },
+    {
+      "id": "qe-291",
+      "theme": "expressions-francaises",
+      "question": "Que signifie « avoir un poil dans la main » ?",
+      "choix": [
+        "Jouer du violon",
+        "Être très poilu",
+        "Avoir froid",
+        "Être paresseux"
+      ],
+      "bonneReponse": 3,
+      "source": "https://fr.wiktionary.org/wiki/avoir_un_poil_dans_la_main",
+      "difficulte": 1,
+      "verifie": true
+    }
+  ]
+}

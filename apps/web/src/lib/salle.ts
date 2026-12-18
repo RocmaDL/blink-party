@@ -1,0 +1,215 @@
+"use client";
+
+// Connexion temps réel au serveur de jeu (Colyseus) : une Télé ou un joueur, avec reconnexion automatique.
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Client, type Room } from "@colyseus/sdk";
+import {
+  NOM_SALLE,
+  type Evenement,
+  type EtatPrive,
+  type EtatPublic,
+  type MessagesClient,
+  type OptionsEntree,
+} from "@blink/shared";
+import { chargerConfig, urlServeur } from "./config";
+
+export type StatutSalle = "connexion" | "connecte" | "reconnexion" | "introuvable";
+
+export interface VueMiniJeu {
+  miniJeuId: string;
+  vue: unknown;
+}
+
+export interface ErreurServeur {
+  code: string;
+  message: string;
+  /** Identifiant pour distinguer deux erreurs identiques de suite. */
+  n: number;
+}
+
+export interface Salle {
+  statut: StatutSalle;
+  etat: EtatPublic | null;
+  prive: EtatPrive | null;
+  vueMiniJeu: VueMiniJeu | null;
+  erreur: ErreurServeur | null;
+  /** Événements reçus et pas encore joués par le plateau 3D. */
+  evenements: Evenement[];
+  marquerJoues: (ids: string[]) => void;
+  /** Horloge du serveur estimée à partir du dernier état. */
+  maintenant: () => number;
+  /** Pour les mises en scène de l’interface : appelé à chaque lot d’événements reçu. */
+  abonnerEvenements: (cb: (lot: Evenement[]) => void) => () => void;
+  envoyer: <K extends keyof MessagesClient>(type: K, message?: MessagesClient[K]) => void;
+  quitter: () => void;
+}
+
+// Salle créée par la page d’accueil : la page /tele/<CODE> la reprend au lieu de se reconnecter.
+const sallesCreees = new Map<string, Room>();
+
+export async function creerPartieTele(): Promise<string> {
+  const config = await chargerConfig();
+  const client = new Client(urlServeur(config.portServeur));
+  const options: OptionsEntree = { role: "tele" };
+  const room = await client.create(NOM_SALLE, options);
+  sallesCreees.set(room.roomId, room);
+  return room.roomId;
+}
+
+const ATTENTES_MS = [800, 1500, 2500, 4000, 6000];
+const MAX_EVENEMENTS = 300;
+
+function estSalleIntrouvable(e: unknown): boolean {
+  const code = (e as { code?: number })?.code;
+  const texte = String((e as { message?: string })?.message ?? e);
+  return code === 4212 || /not found|n’existe pas|introuvable|invalid room|no room/i.test(texte);
+}
+
+export function useSalle(options: OptionsEntree & { code: string }): Salle {
+  const { code } = options;
+  const role = options.role;
+  const appareilId = options.role === "joueur" ? options.appareilId : "";
+
+  const [statut, setStatut] = useState<StatutSalle>("connexion");
+  const [etat, setEtat] = useState<EtatPublic | null>(null);
+  const [prive, setPrive] = useState<EtatPrive | null>(null);
+  const [vueMiniJeu, setVueMiniJeu] = useState<VueMiniJeu | null>(null);
+  const [erreur, setErreur] = useState<ErreurServeur | null>(null);
+  const [evenements, setEvenements] = useState<Evenement[]>([]);
+
+  const roomRef = useRef<Room | null>(null);
+  const decalageRef = useRef(0);
+  const abonnes = useRef(new Set<(lot: Evenement[]) => void>());
+  const vusRef = useRef(new Set<string>());
+  const compteurErreur = useRef(0);
+
+  useEffect(() => {
+    let actif = true;
+    let tentative = 0;
+    let minuteur: ReturnType<typeof setTimeout> | undefined;
+    let client: Client | null = null;
+
+    const lier = (room: Room) => {
+      roomRef.current = room;
+      tentative = 0;
+      setStatut("connecte");
+      room.onMessage("etat", (e: EtatPublic) => {
+        decalageRef.current = e.maintenantServeur - Date.now();
+        setEtat(e);
+      });
+      room.onMessage("prive", (p: EtatPrive) => setPrive(p));
+      room.onMessage("miniJeu:vue", (v: VueMiniJeu) => setVueMiniJeu(v));
+      room.onMessage("evenements", (lot: Evenement[]) => {
+        const neufs = lot.filter((e) => !vusRef.current.has(e.id));
+        if (neufs.length === 0) return;
+        neufs.forEach((e) => vusRef.current.add(e.id));
+        setEvenements((prec) => [...prec, ...neufs].slice(-MAX_EVENEMENTS));
+        abonnes.current.forEach((cb) => cb(neufs));
+      });
+      room.onMessage("erreur", (e: { code: string; message: string }) => {
+        compteurErreur.current += 1;
+        setErreur({ ...e, n: compteurErreur.current });
+      });
+      room.onLeave(() => {
+        if (!actif || roomRef.current !== room) return;
+        roomRef.current = null;
+        setStatut("reconnexion");
+        planifier();
+      });
+      room.onError((_c: number, message?: string) => {
+        console.warn("[salle] erreur", message);
+      });
+    };
+
+    const joindre = async () => {
+      minuteur = undefined;
+      if (!actif) return;
+      try {
+        if (!client) {
+          const config = await chargerConfig();
+          client = new Client(urlServeur(config.portServeur));
+        }
+        if (!actif) return;
+        const entree: OptionsEntree = role === "tele" ? { role: "tele" } : { role: "joueur", appareilId };
+        const deja = role === "tele" ? sallesCreees.get(code) : undefined;
+        let room: Room;
+        if (deja) {
+          room = deja;
+        } else {
+          room = await client.joinById(code, entree);
+        }
+        if (!actif) {
+          if (!deja) void room.leave();
+          return;
+        }
+        sallesCreees.delete(code);
+        lier(room);
+      } catch (e) {
+        if (!actif) return;
+        if (estSalleIntrouvable(e)) {
+          setStatut("introuvable");
+          return;
+        }
+        setStatut((s) => (s === "connecte" ? "reconnexion" : s === "connexion" ? "connexion" : "reconnexion"));
+        planifier();
+      }
+    };
+
+    const planifier = () => {
+      if (!actif || minuteur) return;
+      const attente = ATTENTES_MS[Math.min(tentative, ATTENTES_MS.length - 1)] ?? 6000;
+      tentative += 1;
+      minuteur = setTimeout(joindre, attente);
+    };
+
+    void joindre();
+
+    // Un téléphone qui sort de veille retente tout de suite.
+    const auRetour = () => {
+      if (document.visibilityState === "visible" && actif && !roomRef.current && !minuteur) {
+        tentative = 0;
+        void joindre();
+      }
+    };
+    document.addEventListener("visibilitychange", auRetour);
+    window.addEventListener("online", auRetour);
+
+    return () => {
+      actif = false;
+      if (minuteur) clearTimeout(minuteur);
+      document.removeEventListener("visibilitychange", auRetour);
+      window.removeEventListener("online", auRetour);
+      const room = roomRef.current;
+      roomRef.current = null;
+      if (room) void room.leave();
+    };
+  }, [code, role, appareilId]);
+
+  const envoyer = useCallback(<K extends keyof MessagesClient>(type: K, message?: MessagesClient[K]) => {
+    roomRef.current?.send(type, message ?? {});
+  }, []);
+
+  const marquerJoues = useCallback((ids: string[]) => {
+    if (ids.length === 0) return;
+    const set = new Set(ids);
+    setEvenements((prec) => prec.filter((e) => !set.has(e.id)));
+  }, []);
+
+  const maintenant = useCallback(() => Date.now() + decalageRef.current, []);
+
+  const abonnerEvenements = useCallback((cb: (lot: Evenement[]) => void) => {
+    abonnes.current.add(cb);
+    return () => {
+      abonnes.current.delete(cb);
+    };
+  }, []);
+
+  const quitter = useCallback(() => {
+    const room = roomRef.current;
+    roomRef.current = null;
+    if (room) void room.leave();
+  }, []);
+
+  return { statut, etat, prive, vueMiniJeu, erreur, evenements, marquerJoues, maintenant, abonnerEvenements, envoyer, quitter };
+}

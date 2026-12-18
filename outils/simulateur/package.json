@@ -1,0 +1,12 @@
+{
+  "name": "@blink/simulateur",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@blink/shared": "*",
+    "@colyseus/sdk": "^0.18.0"
+  }
+}

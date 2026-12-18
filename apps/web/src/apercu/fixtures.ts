@@ -1,0 +1,155 @@
+// États d’exemple pour /apercu : aucun serveur n’est nécessaire.
+
+import type { EtatPrive, EtatPublic, Evenement, JoueurPublic, Phase } from "@blink/shared";
+
+const NOMS: Pick<JoueurPublic, "pseudo" | "astre" | "couleur" | "estBot">[] = [
+  { pseudo: "Inès", astre: "comete", couleur: "pomme", estBot: false },
+  { pseudo: "Tom", astre: "anneau", couleur: "tomate", estBot: false },
+  { pseudo: "Léa", astre: "soleil", couleur: "mandarine", estBot: false },
+  { pseudo: "Samir", astre: "nuage", couleur: "lagon", estBot: false },
+  { pseudo: "Nina", astre: "croissant", couleur: "ciel", estBot: false },
+  { pseudo: "Bot Lune", astre: "fusee", couleur: "lune", estBot: true },
+];
+const POSITIONS = ["A1", "A5", "A9", "A12", "A15", "A20"];
+const BLINKS = [3, 2, 2, 1, 1, 0];
+const PIECES = [24, 31, 12, 18, 7, 9];
+
+export function joueurs(n = 6): JoueurPublic[] {
+  return NOMS.slice(0, n).map((x, i) => ({
+    id: `j${i + 1}`,
+    ...x,
+    connecte: i !== 3,
+    position: POSITIONS[i] ?? null,
+    pieces: PIECES[i] ?? 0,
+    blinks: BLINKS[i] ?? 0,
+    nbObjets: i % 3,
+    rang: i + 1,
+    effets: [],
+    aAgi: i % 2 === 0,
+    tourArrivee: 1,
+  }));
+}
+
+export function etatBase(phase: Phase, surcharge: Partial<EtatPublic> = {}): EtatPublic {
+  const maintenant = Date.now();
+  const js = joueurs();
+  return {
+    version: 1,
+    code: "K7PX",
+    phase,
+    sousPhase: null,
+    maintenantServeur: maintenant,
+    phaseFinA: maintenant + 11000,
+    reglages: { dureeMinutes: 60, toursTotal: 12, modeTest: false },
+    heureFinEstimee: maintenant + 60 * 60000,
+    tour: 4,
+    capitaineId: "j1",
+    joueurs: js,
+    classement: js.map((j) => j.id),
+    plateau: { id: "anneau-navettes", navetteOuverte: 2, caseBlink: "A9", prixBlink: 20 },
+    categoriesBlinksFilants: [
+      { id: "objets", libelle: "Le plus d’objets utilisés" },
+      { id: "pieces", libelle: "Le plus de pièces gagnées" },
+      { id: "station", libelle: "Le plus d’achats à la Station" },
+      { id: "chaos", libelle: "Le plus de cases Chaos" },
+    ],
+    miniJeu: null,
+    fin: null,
+    ...surcharge,
+  };
+}
+
+export function etatLobby(): EtatPublic {
+  const js = joueurs(4).map((j) => ({ ...j, position: null, pieces: 0, blinks: 0, connecte: true, aAgi: false }));
+  return etatBase("lobby", { joueurs: js, classement: [], tour: 0, phaseFinA: null });
+}
+
+const MINI_JEU = { id: "compte-juste", nom: "Compte juste", regle: "Devine le nombre de pièces dans le pot : le plus proche gagne.", numero: 2 };
+
+export function etatMiniJeu(sous: "intro" | "jeu" | "resultats"): EtatPublic {
+  return etatBase("mini_jeu", { sousPhase: sous, miniJeu: { ...MINI_JEU, sousPhase: sous }, phaseFinA: Date.now() + 38000 });
+}
+
+export function etatFin(phase: "bonus_fin" | "podium"): EtatPublic {
+  const base = etatBase(phase);
+  const ordre = [...base.joueurs].sort((a, b) => b.blinks - a.blinks || b.pieces - a.pieces);
+  return {
+    ...base,
+    tour: 12,
+    classement: ordre.map((j) => j.id),
+    fin: {
+      classement: ordre.map((j, i) => ({ joueurId: j.id, rang: i + 1, blinks: j.blinks + (i === 1 ? 1 : 0), pieces: j.pieces })),
+      blinksFilants: [
+        { categorie: "objets", libelle: "Le plus d’objets utilisés", gagnants: ["j2"] },
+        { categorie: "pieces", libelle: "Le plus de pièces gagnées", gagnants: ["j1"] },
+      ],
+      tirage: false,
+    },
+  };
+}
+
+export function evenementsExemple(): Evenement[] {
+  return [
+    { id: "e1", tour: 4, type: "de", joueurId: "j1", valeurs: [4], total: 4 },
+    { id: "e2", tour: 4, type: "de", joueurId: "j2", valeurs: [3, 5], total: 8 },
+    { id: "e3", tour: 4, type: "de", joueurId: "j3", valeurs: [6], total: 6 },
+    { id: "e4", tour: 4, type: "objet_utilise", joueurId: "j2", objet: "de_double", effet: "Deux dés" },
+    { id: "e5", tour: 4, type: "pieces", joueurId: "j1", delta: 3, raison: "case bleue" },
+    { id: "e6", tour: 4, type: "pieces", joueurId: "j3", delta: -3, raison: "case rouge" },
+    { id: "e7", tour: 4, type: "rattrapage", joueurId: "j5", description: "objets 20 % moins chers pour Nina" },
+  ];
+}
+
+export function evenementsRecompenses(): Evenement[] {
+  return [
+    { id: "r1", tour: 4, type: "pieces", joueurId: "j3", delta: 8, raison: "clin d’œil, rang 1" },
+    { id: "r2", tour: 4, type: "pieces", joueurId: "j1", delta: 6, raison: "clin d’œil, rang 2" },
+    { id: "r3", tour: 4, type: "pieces", joueurId: "j5", delta: 5, raison: "clin d’œil, rang 3" },
+    { id: "r4", tour: 4, type: "pieces", joueurId: "j2", delta: 4, raison: "clin d’œil, rang 4" },
+    { id: "r5", tour: 4, type: "pieces", joueurId: "j6", delta: 3, raison: "clin d’œil, rang 5" },
+    { id: "r6", tour: 4, type: "pieces", joueurId: "j4", delta: 2, raison: "clin d’œil, rang 6" },
+    { id: "r7", tour: 4, type: "objet_gagne", joueurId: "j3", source: "mini_jeu" },
+  ];
+}
+
+export function privePour(surcharge: Partial<EtatPrive> = {}): EtatPrive {
+  return {
+    joueurId: "j1",
+    estCapitaine: true,
+    inventaire: ["de_double", "bouclier"],
+    deTire: null,
+    actionAttendue: { type: "attente" },
+    profilPropose: { pseudo: "Inès", astre: "comete", couleur: "pomme" },
+    astresPris: ["anneau", "soleil"],
+    couleursPrises: ["tomate", "mandarine"],
+    ...surcharge,
+  };
+}
+
+export function vuesCompteJuste() {
+  return {
+  tele: {
+    intro: { etape: "intro", regle: MINI_JEU.regle, rappel: false },
+    jeu: { etape: "jeu", finA: Date.now() + 38000, repondus: ["j1", "j3", "j5"], attendus: ["j2", "j4", "j6"] },
+    resultats: {
+      etape: "resultats",
+      bonNombre: 87,
+      classement: [
+        { joueurId: "j3", valeur: 85, ecart: 2 },
+        { joueurId: "j1", valeur: 92, ecart: 5 },
+        { joueurId: "j5", valeur: 70, ecart: 17 },
+        { joueurId: "j2", valeur: 120, ecart: 33 },
+        { joueurId: "j6", valeur: 40, ecart: 47 },
+        { joueurId: "j4", valeur: null, ecart: null },
+      ],
+      faitsMarquants: ["Léa n’était qu’à 2 pièces du bon nombre."],
+    },
+  },
+  telephone: {
+    intro: { etape: "intro", regle: MINI_JEU.regle },
+    saisie: { etape: "saisie", finA: Date.now() + 38000, min: 0, max: 999, valeurEnvoyee: null },
+    envoye: { etape: "saisie", finA: Date.now() + 30000, min: 0, max: 999, valeurEnvoyee: 90 },
+    resultats: { etape: "resultats", rang: 2, bonNombre: 87, maReponse: 92, ecart: 5 },
+  },
+  };
+}

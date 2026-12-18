@@ -1,0 +1,150 @@
+// La Station (boutique) : offre commune, stock, remise de rattrapage, achats réglés à la fermeture
+// dans l’ordre de priorité (game-design/04-objets-et-boutique.md).
+import type { IdObjet, OffreStation } from "@blink/shared";
+import { REGISTRE_OBJETS } from "../objets/index.js";
+import { ErreurJeu } from "./erreurs.js";
+import type { Partie } from "./partie.js";
+import type { JoueurEtat } from "./types.js";
+
+/** Tire l’offre du tour : 4 objets actifs, 2 exemplaires chacun. */
+export function tirerOffre(p: Partie): { objet: IdObjet; stock: number; prixBase: number }[] {
+  const actifs = [...REGISTRE_OBJETS.keys()].filter((o) => p.reglages.objets[o]?.actif !== false);
+  return p.rng
+    .melanger(actifs)
+    .slice(0, p.reglages.boutique.objets_proposes)
+    .map((objet) => ({ objet, stock: 2, prixBase: p.reglages.objets[objet]?.prix ?? 0 }));
+}
+
+function enRattrapage(p: Partie, j: JoueurEtat): boolean {
+  return p.s.rattrapageActif && p.s.enRattrapage.includes(j.id);
+}
+
+/** Prix payé par ce joueur, compte tenu de la remise de rattrapage et du plafond de valeur par tour. */
+function prixPourJoueur(p: Partie, j: JoueurEtat, prixBase: number, valeurDejaUtilisee: number): { prix: number; remise: number } {
+  if (!enRattrapage(p, j)) return { prix: prixBase, remise: 0 };
+  const r = p.reglages.rattrapage;
+  const remisee = Math.max(1, Math.ceil(prixBase * (1 - r.remise_boutique)));
+  const permis = Math.max(0, r.plafond_pieces_par_tour - valeurDejaUtilisee);
+  const remise = Math.min(prixBase - remisee, permis);
+  return { prix: prixBase - remise, remise };
+}
+
+/** Prix successifs des demandes déjà enregistrées (la remise consomme le plafond au fur et à mesure). */
+function simulerDemandes(p: Partie, j: JoueurEtat): { total: number; valeur: number } {
+  let valeur = j.tour.valeurRattrapage;
+  let total = 0;
+  for (const objet of j.tour.stationDemandes) {
+    const base = p.s.station?.offres.find((o) => o.objet === objet)?.prixBase ?? 0;
+    const { prix, remise } = prixPourJoueur(p, j, base, valeur);
+    valeur += remise;
+    total += prix;
+  }
+  return { total, valeur };
+}
+
+export function achatsRestants(p: Partie, j: JoueurEtat): number {
+  const parPassage = p.reglages.cases.boutique_achats_max - j.tour.stationDemandes.length;
+  const place = p.reglages.inventaire_max - j.inventaire.length - j.tour.stationDemandes.length;
+  return Math.max(0, Math.min(parPassage, place));
+}
+
+export function fenetreStationOuverte(p: Partie, j: JoueurEtat): boolean {
+  return !!p.s.station?.ouverte && j.tour.presentStation && !j.tour.stationFerme && (p.s.phase === "resolution" || p.s.phase === "station");
+}
+
+/** Offres affichées sur le téléphone d’un joueur présent, avec prix remisé et raison d’un éventuel refus. */
+export function offresPourJoueur(p: Partie, j: JoueurEtat): OffreStation[] {
+  const station = p.s.station;
+  if (!station) return [];
+  const { total, valeur } = simulerDemandes(p, j);
+  const disponible = j.pieces - total;
+  const restants = achatsRestants(p, j);
+  return station.offres.map((o) => {
+    const { prix, remise } = prixPourJoueur(p, j, o.prixBase, valeur);
+    let raison: string | undefined;
+    if (o.stock <= 0) raison = "Épuisé";
+    else if (j.inventaire.length + j.tour.stationDemandes.length >= p.reglages.inventaire_max) raison = "Inventaire plein";
+    else if (j.tour.stationDemandes.length >= p.reglages.cases.boutique_achats_max) raison = "2 achats au plus par passage";
+    else if (disponible < prix) raison = "Pas assez de pièces";
+    return {
+      objet: o.objet,
+      prix,
+      ...(remise > 0 ? { prixInitial: o.prixBase } : {}),
+      achetable: raison === undefined && restants > 0,
+      ...(raison ? { raison } : {}),
+    };
+  });
+}
+
+export function ouvrirFenetreStation(p: Partie): void {
+  const station = p.s.station;
+  if (!station) return;
+  station.ouverte = true;
+  station.fenetreFinA = p.horloge.maintenant() + p.durees.stationMs;
+  // Les absents n’achètent rien : ils ne retiennent pas la fenêtre.
+  for (const id of station.presents) {
+    const j = p.joueur(id);
+    if (!j.estBot && !j.connecte) j.tour.stationFerme = true;
+  }
+  p.planifier(p.durees.stationMs, () => fermerStation(p));
+}
+
+export function acheterStation(p: Partie, j: JoueurEtat, objet: IdObjet): void {
+  if (!fenetreStationOuverte(p, j)) throw new ErreurJeu("hors_phase", "La Station n’est pas ouverte pour toi.");
+  const offre = offresPourJoueur(p, j).find((o) => o.objet === objet);
+  if (!offre) throw new ErreurJeu("objet_inconnu", "Cet objet n’est pas proposé.");
+  if (!offre.achetable) throw new ErreurJeu("achat_refuse", `${offre.raison ?? "Achat impossible"}.`);
+  j.tour.stationDemandes.push(objet);
+  if (achatsRestants(p, j) === 0) j.tour.stationFerme = true;
+  p.signaler();
+  verifierFermetureStation(p);
+}
+
+export function fermerStationJoueur(p: Partie, j: JoueurEtat): void {
+  if (!fenetreStationOuverte(p, j)) throw new ErreurJeu("hors_phase", "La Station n’est pas ouverte pour toi.");
+  j.tour.stationFerme = true;
+  p.signaler();
+  verifierFermetureStation(p);
+}
+
+/** Ferme la Station dès que tous les présents ont terminé. */
+export function verifierFermetureStation(p: Partie): void {
+  const station = p.s.station;
+  if (!station?.ouverte) return;
+  if (station.presents.every((id) => p.joueur(id).tour.stationFerme)) fermerStation(p);
+}
+
+/** Règle les demandes dans l’ordre de priorité (le dernier du classement d’abord) ; un refus ne coûte rien. */
+export function fermerStation(p: Partie): void {
+  const station = p.s.station;
+  if (!station?.ouverte) return;
+  station.ouverte = false;
+  station.fenetreFinA = null;
+  const ordre = new Map(p.s.ordrePriorite.map((id, i) => [id, i]));
+  const presents = station.presents.map((id) => p.joueur(id)).sort((a, b) => (ordre.get(a.id) ?? 99) - (ordre.get(b.id) ?? 99));
+  for (const j of presents) {
+    for (const objet of j.tour.stationDemandes) {
+      const offre = station.offres.find((o) => o.objet === objet);
+      if (!offre || offre.stock <= 0 || j.inventaire.length >= p.reglages.inventaire_max) continue;
+      const { prix, remise } = prixPourJoueur(p, j, offre.prixBase, j.tour.valeurRattrapage);
+      if (j.pieces < prix) continue;
+      j.pieces -= prix;
+      offre.stock -= 1;
+      j.inventaire.push(objet);
+      j.stats.piecesDepensees += prix;
+      j.stats.objetsAchetes += 1;
+      j.tour.valeurRattrapage += remise;
+      p.evenement({ type: "pieces", joueurId: j.id, delta: -prix, raison: "Station" });
+      p.evenement({ type: "objet_gagne", joueurId: j.id, source: "station" });
+      if (remise > 0) p.evenement({ type: "rattrapage", joueurId: j.id, description: `Remise de rattrapage : ${remise} pièce${remise > 1 ? "s" : ""} de moins à la Station.` });
+    }
+    j.tour.stationDemandes = [];
+    j.tour.stationFerme = true;
+  }
+  p.signaler();
+  // Si la phase « station » attendait cette fermeture, la suite est déclenchée par son minuteur ; on avance tout de suite.
+  if (p.s.phase === "station") {
+    p.annulerMinuteurs();
+    p.minuterPhase(1000, () => p.aller("transition_mini_jeu"));
+  }
+}
