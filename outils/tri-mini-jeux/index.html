@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tri des mini-jeux · Blink Party</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="page">
+    <aside class="panneau" aria-label="Progression">
+      <p class="marque">Blink Party</p>
+      <h1>Tri des mini‑jeux</h1>
+
+      <div class="progression">
+        <p class="progression-chiffre"><span id="nb-faits">0</span><span class="progression-total"> / <span id="nb-total">0</span></span></p>
+        <div class="barre" role="progressbar" aria-labelledby="nb-faits" aria-valuemin="0" id="barre"><div class="barre-remplie" id="barre-remplie"></div></div>
+      </div>
+
+      <dl class="compteurs">
+        <div class="compteur compteur-garder"><dt>Garder</dt><dd id="nb-garder">0</dd></div>
+        <div class="compteur compteur-modifier"><dt>À modifier</dt><dd id="nb-modifier">0</dd></div>
+        <div class="compteur compteur-supprimer"><dt>Supprimer</dt><dd id="nb-supprimer">0</dd></div>
+      </dl>
+
+      <label class="champ">
+        <span>Jeu à trier</span>
+        <select id="filtre-jeu"></select>
+      </label>
+
+      <label class="case">
+        <input type="checkbox" id="voir-claude">
+        <span>Montrer l’avis de Claude</span>
+      </label>
+
+      <div class="actions-panneau">
+        <button type="button" class="bouton" id="btn-annuler">Annuler le dernier choix <kbd>Z</kbd></button>
+        <button type="button" class="bouton bouton-plein" id="btn-resultats">Voir les résultats</button>
+      </div>
+
+      <div class="legende">
+        <p><kbd>←</kbd> supprimer</p>
+        <p><kbd>↑</kbd> à modifier</p>
+        <p><kbd>→</kbd> garder</p>
+        <p><kbd>N</kbd> écrire une note, <kbd>Échap</kbd> pour en sortir</p>
+        <p><kbd>V</kbd> vidéo, <kbd>I</kbd> images</p>
+      </div>
+    </aside>
+
+    <main class="scene" id="scene">
+      <section class="pile" id="vue-tri" aria-live="polite">
+        <div class="pile-cartes" id="pile"></div>
+        <div class="decisions" role="group" aria-label="Décision">
+          <button type="button" class="decision decision-supprimer" data-choix="supprimer"><span class="fleche" aria-hidden="true">←</span> Supprimer</button>
+          <button type="button" class="decision decision-modifier" data-choix="modifier"><span class="fleche" aria-hidden="true">↑</span> À modifier</button>
+          <button type="button" class="decision decision-garder" data-choix="garder"><span class="fleche" aria-hidden="true">→</span> Garder</button>
+        </div>
+      </section>
+
+      <section class="resultats" id="vue-resultats" hidden></section>
+    </main>
+  </div>
+
+  <template id="modele-carte">
+    <article class="carte" tabindex="-1">
+      <div class="tampon" aria-hidden="true"></div>
+      <div class="visuel">
+        <img alt="" referrerpolicy="no-referrer" loading="eager" decoding="async">
+        <div class="visuel-vide">
+          <p class="visuel-vide-nom"></p>
+          <p class="visuel-vide-info">Pas de visuel trouvé</p>
+        </div>
+      </div>
+      <div class="corps">
+        <p class="etiquettes">
+          <span class="etiquette etiquette-jeu"></span>
+          <span class="etiquette etiquette-type"></span>
+          <span class="etiquette etiquette-joueurs"></span>
+        </p>
+        <h2 class="titre"></h2>
+        <p class="resume"></p>
+        <dl class="details">
+          <div><dt>Contrôles</dt><dd class="detail-controles"></dd></div>
+          <div><dt>Durée</dt><dd class="detail-duree"></dd></div>
+        </dl>
+        <p class="avis-claude"></p>
+        <p class="liens">
+          <a class="lien-video" target="_blank" rel="noopener noreferrer">Voir en vidéo ↗</a>
+          <a class="lien-images" target="_blank" rel="noopener noreferrer">Voir des images ↗</a>
+          <a class="lien-source" target="_blank" rel="noopener noreferrer">Source du visuel ↗</a>
+        </p>
+        <label class="note">
+          <span>Note</span>
+          <input type="text" class="note-champ" placeholder="Ce qu’il faudrait changer, une idée…" maxlength="300">
+        </label>
+      </div>
+    </article>
+  </template>
+
+  <script src="donnees.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+/*
+  Blink Party — animations de référence (CSS)
+  Mêmes durées et courbes que tokens.css et 08-motion-et-feedback.md.
+  Règles : on n’anime que transform et opacity ; aucun filtre ni flou ;
+  délais irréguliers réglés à la main ; tout s’arrête sous
+  prefers-reduced-motion (l’état final s’affiche directement).
+  Côté PixiJS, reproduire les mêmes courbes sur scale, alpha et position.
+  Repris d’Aperçu (assets/motion.css) : le scintillement des étoiles (.sc)
+  et la courbe « entrée-sortie ».
+*/
+
+/* ---------- Le clin d’œil du Blink ----------
+   .bk contient .bk-ouvert et .bk-ferme (voir assets/blink-*.svg).
+   Ajouter .bk--clin pour un clin d’œil unique (470 ms). */
+.bk-ferme { opacity: 0; }
+.bk-ouvert { transform-box: view-box; transform-origin: 60px 44px; }
+.bk--clin .bk-ouvert { animation: bk-ouvert var(--d-clin) var(--courbe-paupiere) 1; }
+.bk--clin .bk-ferme { animation: bk-ferme var(--d-clin) linear 1; }
+@keyframes bk-ouvert {
+  0% { transform: scaleY(1); opacity: 1; }
+  19% { transform: scaleY(0.12); opacity: 1; }   /* 90 ms : fermeture */
+  20%, 44% { opacity: 0; }                       /* 120 ms : tenue, paupière fermée */
+  45% { transform: scaleY(0.3); opacity: 1; }
+  100% { transform: scaleY(1); opacity: 1; }     /* 260 ms : ouverture */
+}
+@keyframes bk-ferme {
+  0%, 19% { opacity: 0; }
+  20%, 44% { opacity: 1; }
+  45%, 100% { opacity: 0; }
+}
+
+/* Démo en boucle (planche seulement : en jeu, le Blink ne cligne que sur un événement) */
+.bk--demo .bk-ouvert { animation: bk-ouvert-demo 3.2s var(--courbe-paupiere) infinite; }
+.bk--demo .bk-ferme { animation: bk-ferme-demo 3.2s linear infinite; }
+@keyframes bk-ouvert-demo {
+  0%, 80% { transform: scaleY(1); opacity: 1; }
+  83% { transform: scaleY(0.12); opacity: 1; }
+  84%, 88% { opacity: 0; }
+  88.5% { transform: scaleY(0.3); opacity: 1; }
+  96%, 100% { transform: scaleY(1); opacity: 1; }
+}
+@keyframes bk-ferme-demo { 0%, 83.9% { opacity: 0; } 84%, 88% { opacity: 1; } 88.1%, 100% { opacity: 0; } }
+
+/* ---------- Pions : clignement des deux yeux au repos ----------
+   Toutes les 4 à 9 s, délai propre à chaque pion (--d). */
+.pion .paupiere { transform-box: fill-box; transform-origin: center top; transform: scaleY(0); }
+.pions-vivants .pion .paupiere { animation: pion-cligne var(--du, 6.3s) var(--d, 0s) infinite; }
+@keyframes pion-cligne {
+  0%, 94% { transform: scaleY(0); }
+  96% { transform: scaleY(1); }
+  98%, 100% { transform: scaleY(0); }
+}
+
+/* ---------- Ciel : scintillement (Aperçu), 40 étoiles animées au plus à l’écran ---------- */
+.sc { animation: sc var(--du, 5s) var(--d, 0s) infinite cubic-bezier(.45, 0, .55, 1); transform-box: fill-box; transform-origin: center; }
+@keyframes sc { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+
+/* ---------- Transition « paupières » entre deux scènes ----------
+   Deux rideaux rue se ferment comme une paupière, la scène change dans le noir. */
+.paupieres { position: absolute; inset: 0; pointer-events: none; z-index: var(--z-paupieres); overflow: hidden; }
+.paupieres::before, .paupieres::after {
+  content: ""; position: absolute; left: -10%; width: 120%; height: 56%;
+  background: var(--c-rue);
+  transition-property: transform; transition-duration: 220ms; transition-timing-function: var(--courbe-paupiere);
+}
+.paupieres::before { top: 0; border-radius: 0 0 50% 50% / 0 0 34% 34%; transform: translateY(-101%); }
+.paupieres::after { bottom: 0; border-radius: 50% 50% 0 0 / 34% 34% 0 0; transform: translateY(101%); }
+.paupieres.fermees::before, .paupieres.fermees::after { transform: translateY(0); }
+.paupieres.ouvertes::before, .paupieres.ouvertes::after { transition-duration: 280ms; }
+
+/* ---------- Gain et perte de pièces (récap express) ---------- */
+.gain { animation: gain var(--d-gain) var(--courbe-sortie) both; }
+.perte { animation: perte var(--d-gain) var(--courbe-sortie) both; }
+@keyframes gain { 0% { opacity: 0; transform: translateY(16px) scale(.8); } 25% { opacity: 1; transform: translateY(0) scale(1.08); } 80% { opacity: 1; transform: translateY(-26px) scale(1); } 100% { opacity: 0; transform: translateY(-40px); } }
+@keyframes perte { 0% { opacity: 0; transform: translateY(-10px); } 25% { opacity: 1; transform: translateY(0); } 40% { transform: translateX(-6px); } 50% { transform: translateX(6px); } 80% { opacity: 1; transform: translateY(24px); } 100% { opacity: 0; transform: translateY(36px); } }
+
+/* ---------- Pion qui encaisse une perte : petit écrasement ---------- */
+.pion-aie { animation: pion-aie 420ms var(--courbe-rebond); transform-box: fill-box; transform-origin: center bottom; }
+@keyframes pion-aie { 0% { transform: scale(1, 1); } 30% { transform: scale(1.15, .8); } 100% { transform: scale(1, 1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .bk--demo *, .bk--clin *, .pions-vivants .paupiere, .sc, .gain, .perte, .pion-aie { animation: none !important; }
+  .gain, .perte { opacity: 1; }
+  .paupieres::before, .paupieres::after { transition-duration: 1ms; }
+}

@@ -1,0 +1,1340 @@
+{
+ "contrastes": {
+  "lampe/outremer": 13.03,
+  "lampe/nuit": 15.17,
+  "lampe/rue": 16.87,
+  "lampe/releve": 11.04,
+  "brume/outremer": 8.24,
+  "brume/nuit": 9.59,
+  "brume/rue": 10.66,
+  "brume/releve": 6.98,
+  "tomate/fonds": {
+   "outremer": 4.08,
+   "nuit": 4.75,
+   "rue": 5.28,
+   "releve": 3.45
+  },
+  "nuit/tomate": 4.75,
+  "ciel/fonds": {
+   "outremer": 6.71,
+   "nuit": 7.81,
+   "rue": 8.68,
+   "releve": 5.68
+  },
+  "nuit/ciel": 7.81,
+  "pomme/fonds": {
+   "outremer": 11.33,
+   "nuit": 13.19,
+   "rue": 14.67,
+   "releve": 9.6
+  },
+  "nuit/pomme": 13.19,
+  "lilas/fonds": {
+   "outremer": 4.15,
+   "nuit": 4.83,
+   "rue": 5.37,
+   "releve": 3.51
+  },
+  "nuit/lilas": 4.83,
+  "mandarine/fonds": {
+   "outremer": 7.09,
+   "nuit": 8.25,
+   "rue": 9.18,
+   "releve": 6.01
+  },
+  "nuit/mandarine": 8.25,
+  "lagon/fonds": {
+   "outremer": 9.36,
+   "nuit": 10.89,
+   "rue": 12.11,
+   "releve": 7.93
+  },
+  "nuit/lagon": 10.89,
+  "rose/fonds": {
+   "outremer": 5.12,
+   "nuit": 5.96,
+   "rue": 6.62,
+   "releve": 4.33
+  },
+  "nuit/rose": 5.96,
+  "lune/fonds": {
+   "outremer": 12.69,
+   "nuit": 14.78,
+   "rue": 16.43,
+   "releve": 10.75
+  },
+  "nuit/lune": 14.78,
+  "case-bleue/fonds": {
+   "outremer": 4.15,
+   "nuit": 4.83,
+   "rue": 5.37,
+   "releve": 3.52
+  },
+  "nuit/case-bleue": 4.83,
+  "case-rouge/fonds": {
+   "outremer": 5.1,
+   "nuit": 5.94,
+   "rue": 6.6,
+   "releve": 4.32
+  },
+  "nuit/case-rouge": 5.94,
+  "blink/fonds": {
+   "outremer": 9.95,
+   "nuit": 11.59,
+   "rue": 12.88,
+   "releve": 8.43
+  },
+  "nuit/blink": 11.59,
+  "boutique/fonds": {
+   "outremer": 7.7,
+   "nuit": 8.97,
+   "rue": 9.97,
+   "releve": 6.53
+  },
+  "nuit/boutique": 8.97,
+  "chaos/fonds": {
+   "outremer": 5.83,
+   "nuit": 6.79,
+   "rue": 7.54,
+   "releve": 4.94
+  },
+  "nuit/chaos": 6.79,
+  "generique/fonds": {
+   "outremer": 8.24,
+   "nuit": 9.59,
+   "rue": 10.66,
+   "releve": 6.98
+  },
+  "nuit/generique": 9.59,
+  "argent/fonds": {
+   "outremer": 11.27,
+   "nuit": 13.12,
+   "rue": 14.59,
+   "releve": 9.55
+  },
+  "nuit/argent": 13.12,
+  "store/fonds": {
+   "outremer": 5.1,
+   "nuit": 5.94,
+   "rue": 6.6,
+   "releve": 4.32
+  },
+  "nuit/store": 5.94,
+  "trait/fonds": {
+   "outremer": 3.54,
+   "nuit": 4.12,
+   "rue": 4.58,
+   "releve": 3.0
+  },
+  "nuit/trait": 4.12
+ },
+ "joueurs": {
+  "normale": {
+   "simulees": {
+    "tomate": "#FF3D2E",
+    "ciel": "#7AB4FF",
+    "pomme": "#C8F290",
+    "lilas": "#9670FF",
+    "mandarine": "#FFA114",
+    "lagon": "#3FE6E6",
+    "rose": "#F7699F",
+    "lune": "#F4F1E4"
+   },
+   "paires": [
+    [
+     20.8,
+     "pomme",
+     "lune"
+    ],
+    [
+     23.0,
+     "ciel",
+     "lilas"
+    ],
+    [
+     24.5,
+     "tomate",
+     "rose"
+    ],
+    [
+     26.0,
+     "lagon",
+     "lune"
+    ],
+    [
+     27.3,
+     "lilas",
+     "rose"
+    ],
+    [
+     27.4,
+     "ciel",
+     "lagon"
+    ],
+    [
+     29.7,
+     "mandarine",
+     "lune"
+    ],
+    [
+     29.8,
+     "pomme",
+     "lagon"
+    ],
+    [
+     30.7,
+     "tomate",
+     "mandarine"
+    ],
+    [
+     34.0,
+     "ciel",
+     "lune"
+    ],
+    [
+     37.0,
+     "pomme",
+     "mandarine"
+    ],
+    [
+     38.8,
+     "rose",
+     "lune"
+    ],
+    [
+     42.1,
+     "tomate",
+     "lune"
+    ],
+    [
+     42.1,
+     "ciel",
+     "rose"
+    ],
+    [
+     43.3,
+     "tomate",
+     "lilas"
+    ],
+    [
+     44.5,
+     "lilas",
+     "lagon"
+    ],
+    [
+     46.5,
+     "mandarine",
+     "rose"
+    ],
+    [
+     46.7,
+     "lilas",
+     "lune"
+    ],
+    [
+     48.4,
+     "mandarine",
+     "lagon"
+    ],
+    [
+     49.7,
+     "tomate",
+     "ciel"
+    ],
+    [
+     50.8,
+     "ciel",
+     "mandarine"
+    ],
+    [
+     54.4,
+     "ciel",
+     "pomme"
+    ],
+    [
+     60.8,
+     "lilas",
+     "mandarine"
+    ],
+    [
+     64.0,
+     "tomate",
+     "pomme"
+    ],
+    [
+     64.7,
+     "tomate",
+     "lagon"
+    ],
+    [
+     68.5,
+     "pomme",
+     "rose"
+    ],
+    [
+     68.8,
+     "lagon",
+     "rose"
+    ],
+    [
+     78.5,
+     "pomme",
+     "lilas"
+    ]
+   ]
+  },
+  "protanopie": {
+   "simulees": {
+    "tomate": "#7A6D29",
+    "ciel": "#96B8FF",
+    "pomme": "#FBE689",
+    "lilas": "#1D8CFF",
+    "mandarine": "#C0A900",
+    "lagon": "#D7DBE6",
+    "rose": "#8189A1",
+    "lune": "#F4F0E3"
+   },
+   "paires": [
+    [
+     12.6,
+     "lagon",
+     "lune"
+    ],
+    [
+     15.1,
+     "ciel",
+     "lilas"
+    ],
+    [
+     16.6,
+     "pomme",
+     "mandarine"
+    ],
+    [
+     18.4,
+     "lilas",
+     "rose"
+    ],
+    [
+     18.4,
+     "ciel",
+     "lagon"
+    ],
+    [
+     18.5,
+     "ciel",
+     "rose"
+    ],
+    [
+     18.6,
+     "pomme",
+     "lune"
+    ],
+    [
+     23.2,
+     "tomate",
+     "mandarine"
+    ],
+    [
+     23.4,
+     "lagon",
+     "rose"
+    ],
+    [
+     29.2,
+     "mandarine",
+     "lune"
+    ],
+    [
+     29.7,
+     "pomme",
+     "lagon"
+    ],
+    [
+     31.1,
+     "lilas",
+     "lagon"
+    ],
+    [
+     31.3,
+     "ciel",
+     "lune"
+    ],
+    [
+     32.3,
+     "rose",
+     "lune"
+    ],
+    [
+     35.6,
+     "tomate",
+     "rose"
+    ],
+    [
+     35.7,
+     "tomate",
+     "pomme"
+    ],
+    [
+     36.3,
+     "mandarine",
+     "lagon"
+    ],
+    [
+     40.8,
+     "tomate",
+     "lune"
+    ],
+    [
+     42.1,
+     "mandarine",
+     "rose"
+    ],
+    [
+     43.1,
+     "tomate",
+     "lagon"
+    ],
+    [
+     43.2,
+     "lilas",
+     "lune"
+    ],
+    [
+     44.2,
+     "pomme",
+     "rose"
+    ],
+    [
+     50.1,
+     "ciel",
+     "pomme"
+    ],
+    [
+     52.4,
+     "tomate",
+     "ciel"
+    ],
+    [
+     54.0,
+     "ciel",
+     "mandarine"
+    ],
+    [
+     54.6,
+     "tomate",
+     "lilas"
+    ],
+    [
+     61.4,
+     "pomme",
+     "lilas"
+    ],
+    [
+     62.6,
+     "lilas",
+     "mandarine"
+    ]
+   ]
+  },
+  "deuteranopie": {
+   "simulees": {
+    "tomate": "#AA9823",
+    "ciel": "#85ABFD",
+    "pomme": "#F5E495",
+    "lilas": "#2A87FC",
+    "mandarine": "#D6BF1A",
+    "lagon": "#BFC9E7",
+    "rose": "#A7A49C",
+    "lune": "#F5F1E4"
+   },
+   "paires": [
+    [
+     11.9,
+     "tomate",
+     "mandarine"
+    ],
+    [
+     12.3,
+     "ciel",
+     "lilas"
+    ],
+    [
+     13.0,
+     "pomme",
+     "mandarine"
+    ],
+    [
+     14.2,
+     "ciel",
+     "lagon"
+    ],
+    [
+     16.7,
+     "pomme",
+     "lune"
+    ],
+    [
+     19.0,
+     "rose",
+     "lune"
+    ],
+    [
+     19.6,
+     "lagon",
+     "rose"
+    ],
+    [
+     20.7,
+     "tomate",
+     "pomme"
+    ],
+    [
+     20.9,
+     "lagon",
+     "lune"
+    ],
+    [
+     22.8,
+     "tomate",
+     "rose"
+    ],
+    [
+     24.2,
+     "pomme",
+     "rose"
+    ],
+    [
+     25.1,
+     "lilas",
+     "lagon"
+    ],
+    [
+     26.3,
+     "mandarine",
+     "rose"
+    ],
+    [
+     26.8,
+     "mandarine",
+     "lune"
+    ],
+    [
+     27.9,
+     "ciel",
+     "rose"
+    ],
+    [
+     31.0,
+     "tomate",
+     "lune"
+    ],
+    [
+     33.4,
+     "lilas",
+     "rose"
+    ],
+    [
+     34.5,
+     "ciel",
+     "lune"
+    ],
+    [
+     36.6,
+     "pomme",
+     "lagon"
+    ],
+    [
+     42.7,
+     "tomate",
+     "lagon"
+    ],
+    [
+     43.1,
+     "mandarine",
+     "lagon"
+    ],
+    [
+     44.3,
+     "lilas",
+     "lune"
+    ],
+    [
+     51.2,
+     "ciel",
+     "pomme"
+    ],
+    [
+     54.5,
+     "tomate",
+     "ciel"
+    ],
+    [
+     57.4,
+     "ciel",
+     "mandarine"
+    ],
+    [
+     60.4,
+     "pomme",
+     "lilas"
+    ],
+    [
+     60.4,
+     "tomate",
+     "lilas"
+    ],
+    [
+     65.6,
+     "lilas",
+     "mandarine"
+    ]
+   ]
+  },
+  "tritanopie": {
+   "simulees": {
+    "tomate": "#FF003C",
+    "ciel": "#31C5CE",
+    "pomme": "#CDEADA",
+    "lilas": "#798FAD",
+    "mandarine": "#FF8A8A",
+    "lagon": "#00EDE6",
+    "rose": "#FF5D7E",
+    "lune": "#F7EFED"
+   },
+   "paires": [
+    [
+     10.0,
+     "mandarine",
+     "rose"
+    ],
+    [
+     10.9,
+     "ciel",
+     "lagon"
+    ],
+    [
+     13.3,
+     "tomate",
+     "rose"
+    ],
+    [
+     17.9,
+     "tomate",
+     "mandarine"
+    ],
+    [
+     17.9,
+     "pomme",
+     "lune"
+    ],
+    [
+     18.0,
+     "pomme",
+     "lagon"
+    ],
+    [
+     20.5,
+     "ciel",
+     "pomme"
+    ],
+    [
+     23.3,
+     "ciel",
+     "lilas"
+    ],
+    [
+     27.7,
+     "mandarine",
+     "lune"
+    ],
+    [
+     29.6,
+     "lagon",
+     "lune"
+    ],
+    [
+     30.3,
+     "lilas",
+     "lune"
+    ],
+    [
+     31.0,
+     "pomme",
+     "lilas"
+    ],
+    [
+     31.1,
+     "ciel",
+     "lune"
+    ],
+    [
+     31.7,
+     "lilas",
+     "lagon"
+    ],
+    [
+     34.2,
+     "rose",
+     "lune"
+    ],
+    [
+     35.5,
+     "lilas",
+     "mandarine"
+    ],
+    [
+     37.0,
+     "lilas",
+     "rose"
+    ],
+    [
+     41.3,
+     "tomate",
+     "lilas"
+    ],
+    [
+     41.7,
+     "tomate",
+     "lune"
+    ],
+    [
+     42.9,
+     "pomme",
+     "mandarine"
+    ],
+    [
+     50.4,
+     "pomme",
+     "rose"
+    ],
+    [
+     52.7,
+     "ciel",
+     "mandarine"
+    ],
+    [
+     55.7,
+     "tomate",
+     "pomme"
+    ],
+    [
+     60.5,
+     "mandarine",
+     "lagon"
+    ],
+    [
+     63.0,
+     "tomate",
+     "ciel"
+    ],
+    [
+     70.6,
+     "lagon",
+     "rose"
+    ],
+    [
+     72.0,
+     "ciel",
+     "rose"
+    ],
+    [
+     73.4,
+     "tomate",
+     "lagon"
+    ]
+   ]
+  },
+  "achromatopsie": {
+   "simulees": {
+    "tomate": "#888888",
+    "ciel": "#B1B1B1",
+    "pomme": "#E4E4E4",
+    "lilas": "#8A8A8A",
+    "mandarine": "#B6B6B6",
+    "lagon": "#D0D0D0",
+    "rose": "#9A9A9A",
+    "lune": "#F1F1F1"
+   },
+   "paires": [
+    [
+     0.7,
+     "tomate",
+     "lilas"
+    ],
+    [
+     1.4,
+     "ciel",
+     "mandarine"
+    ],
+    [
+     2.8,
+     "pomme",
+     "lune"
+    ],
+    [
+     4.6,
+     "pomme",
+     "lagon"
+    ],
+    [
+     5.3,
+     "lilas",
+     "rose"
+    ],
+    [
+     6.1,
+     "tomate",
+     "rose"
+    ],
+    [
+     6.6,
+     "mandarine",
+     "lagon"
+    ],
+    [
+     6.8,
+     "ciel",
+     "rose"
+    ],
+    [
+     7.4,
+     "lagon",
+     "lune"
+    ],
+    [
+     8.0,
+     "ciel",
+     "lagon"
+    ],
+    [
+     8.2,
+     "mandarine",
+     "rose"
+    ],
+    [
+     11.2,
+     "pomme",
+     "mandarine"
+    ],
+    [
+     12.1,
+     "ciel",
+     "lilas"
+    ],
+    [
+     12.5,
+     "ciel",
+     "pomme"
+    ],
+    [
+     12.8,
+     "tomate",
+     "ciel"
+    ],
+    [
+     13.5,
+     "lilas",
+     "mandarine"
+    ],
+    [
+     13.9,
+     "mandarine",
+     "lune"
+    ],
+    [
+     14.2,
+     "tomate",
+     "mandarine"
+    ],
+    [
+     14.8,
+     "lagon",
+     "rose"
+    ],
+    [
+     15.3,
+     "ciel",
+     "lune"
+    ],
+    [
+     19.3,
+     "pomme",
+     "rose"
+    ],
+    [
+     20.0,
+     "lilas",
+     "lagon"
+    ],
+    [
+     20.7,
+     "tomate",
+     "lagon"
+    ],
+    [
+     22.0,
+     "rose",
+     "lune"
+    ],
+    [
+     24.4,
+     "pomme",
+     "lilas"
+    ],
+    [
+     25.1,
+     "tomate",
+     "pomme"
+    ],
+    [
+     27.1,
+     "lilas",
+     "lune"
+    ],
+    [
+     27.8,
+     "tomate",
+     "lune"
+    ]
+   ]
+  }
+ },
+ "cases": {
+  "normale": {
+   "simulees": {
+    "case-bleue": "#3F86FF",
+    "case-rouge": "#FF6B4A",
+    "blink": "#FFD23F",
+    "boutique": "#33D69F",
+    "chaos": "#FF6FD8",
+    "generique": "#B9C2F0"
+   },
+   "paires": [
+    [
+     22.3,
+     "case-bleue",
+     "generique"
+    ],
+    [
+     28.0,
+     "chaos",
+     "generique"
+    ],
+    [
+     33.5,
+     "case-rouge",
+     "chaos"
+    ],
+    [
+     35.5,
+     "case-bleue",
+     "chaos"
+    ],
+    [
+     36.1,
+     "boutique",
+     "generique"
+    ],
+    [
+     36.9,
+     "blink",
+     "boutique"
+    ],
+    [
+     39.4,
+     "case-rouge",
+     "blink"
+    ],
+    [
+     39.6,
+     "case-rouge",
+     "generique"
+    ],
+    [
+     47.3,
+     "case-bleue",
+     "case-rouge"
+    ],
+    [
+     47.6,
+     "blink",
+     "generique"
+    ],
+    [
+     47.9,
+     "case-bleue",
+     "boutique"
+    ],
+    [
+     54.2,
+     "boutique",
+     "chaos"
+    ],
+    [
+     65.6,
+     "case-bleue",
+     "blink"
+    ],
+    [
+     65.8,
+     "case-rouge",
+     "boutique"
+    ],
+    [
+     66.4,
+     "blink",
+     "chaos"
+    ]
+   ]
+  },
+  "protanopie": {
+   "simulees": {
+    "case-bleue": "#4193FF",
+    "case-rouge": "#938646",
+    "blink": "#EACF24",
+    "boutique": "#D2C69C",
+    "chaos": "#7597DB",
+    "generique": "#B5C6F2"
+   },
+   "paires": [
+    [
+     6.7,
+     "case-bleue",
+     "chaos"
+    ],
+    [
+     14.6,
+     "chaos",
+     "generique"
+    ],
+    [
+     17.2,
+     "blink",
+     "boutique"
+    ],
+    [
+     19.1,
+     "case-bleue",
+     "generique"
+    ],
+    [
+     20.0,
+     "case-rouge",
+     "boutique"
+    ],
+    [
+     24.4,
+     "case-rouge",
+     "blink"
+    ],
+    [
+     33.2,
+     "boutique",
+     "generique"
+    ],
+    [
+     41.3,
+     "boutique",
+     "chaos"
+    ],
+    [
+     43.3,
+     "case-rouge",
+     "generique"
+    ],
+    [
+     45.5,
+     "case-rouge",
+     "chaos"
+    ],
+    [
+     47.3,
+     "case-bleue",
+     "boutique"
+    ],
+    [
+     48.0,
+     "blink",
+     "generique"
+    ],
+    [
+     51.6,
+     "case-bleue",
+     "case-rouge"
+    ],
+    [
+     57.0,
+     "blink",
+     "chaos"
+    ],
+    [
+     64.2,
+     "case-bleue",
+     "blink"
+    ]
+   ]
+  },
+  "deuteranopie": {
+   "simulees": {
+    "case-bleue": "#0082FD",
+    "case-rouge": "#B8A646",
+    "blink": "#F5DC48",
+    "boutique": "#BDB8A3",
+    "chaos": "#9FADD4",
+    "generique": "#B2C2EF"
+   },
+   "paires": [
+    [
+     5.8,
+     "chaos",
+     "generique"
+    ],
+    [
+     15.0,
+     "case-rouge",
+     "blink"
+    ],
+    [
+     17.3,
+     "case-rouge",
+     "boutique"
+    ],
+    [
+     19.6,
+     "case-bleue",
+     "chaos"
+    ],
+    [
+     22.9,
+     "blink",
+     "boutique"
+    ],
+    [
+     23.1,
+     "case-bleue",
+     "generique"
+    ],
+    [
+     25.9,
+     "boutique",
+     "chaos"
+    ],
+    [
+     27.3,
+     "boutique",
+     "generique"
+    ],
+    [
+     42.0,
+     "case-rouge",
+     "chaos"
+    ],
+    [
+     42.9,
+     "case-bleue",
+     "boutique"
+    ],
+    [
+     44.2,
+     "case-rouge",
+     "generique"
+    ],
+    [
+     47.5,
+     "blink",
+     "chaos"
+    ],
+    [
+     48.0,
+     "blink",
+     "generique"
+    ],
+    [
+     59.9,
+     "case-bleue",
+     "case-rouge"
+    ],
+    [
+     68.6,
+     "case-bleue",
+     "blink"
+    ]
+   ]
+  },
+  "tritanopie": {
+   "simulees": {
+    "case-bleue": "#00A3B6",
+    "case-rouge": "#FF4A64",
+    "blink": "#FFC0B6",
+    "boutique": "#00D6C7",
+    "chaos": "#FF739A",
+    "generique": "#ACCAD1"
+   },
+   "paires": [
+    [
+     11.3,
+     "case-rouge",
+     "chaos"
+    ],
+    [
+     18.1,
+     "case-bleue",
+     "boutique"
+    ],
+    [
+     18.4,
+     "boutique",
+     "generique"
+    ],
+    [
+     18.8,
+     "case-bleue",
+     "generique"
+    ],
+    [
+     20.1,
+     "blink",
+     "chaos"
+    ],
+    [
+     24.4,
+     "case-rouge",
+     "blink"
+    ],
+    [
+     35.0,
+     "blink",
+     "generique"
+    ],
+    [
+     35.0,
+     "chaos",
+     "generique"
+    ],
+    [
+     43.9,
+     "case-rouge",
+     "generique"
+    ],
+    [
+     46.8,
+     "blink",
+     "boutique"
+    ],
+    [
+     53.7,
+     "case-bleue",
+     "blink"
+    ],
+    [
+     64.5,
+     "case-bleue",
+     "chaos"
+    ],
+    [
+     70.1,
+     "boutique",
+     "chaos"
+    ],
+    [
+     70.5,
+     "case-rouge",
+     "boutique"
+    ],
+    [
+     70.6,
+     "case-bleue",
+     "case-rouge"
+    ]
+   ]
+  },
+  "achromatopsie": {
+   "simulees": {
+    "case-bleue": "#8A8A8A",
+    "case-rouge": "#9A9A9A",
+    "blink": "#D7D7D7",
+    "boutique": "#BEBEBE",
+    "chaos": "#A5A5A5",
+    "generique": "#C4C4C4"
+   },
+   "paires": [
+    [
+     1.5,
+     "boutique",
+     "generique"
+    ],
+    [
+     3.4,
+     "case-rouge",
+     "chaos"
+    ],
+    [
+     4.6,
+     "blink",
+     "generique"
+    ],
+    [
+     5.3,
+     "case-bleue",
+     "case-rouge"
+    ],
+    [
+     6.1,
+     "blink",
+     "boutique"
+    ],
+    [
+     6.9,
+     "boutique",
+     "chaos"
+    ],
+    [
+     8.5,
+     "chaos",
+     "generique"
+    ],
+    [
+     8.7,
+     "case-bleue",
+     "chaos"
+    ],
+    [
+     10.3,
+     "case-rouge",
+     "boutique"
+    ],
+    [
+     11.8,
+     "case-rouge",
+     "generique"
+    ],
+    [
+     13.1,
+     "blink",
+     "chaos"
+    ],
+    [
+     15.6,
+     "case-bleue",
+     "boutique"
+    ],
+    [
+     16.4,
+     "case-rouge",
+     "blink"
+    ],
+    [
+     17.1,
+     "case-bleue",
+     "generique"
+    ],
+    [
+     21.6,
+     "case-bleue",
+     "blink"
+    ]
+   ]
+  }
+ }
+}

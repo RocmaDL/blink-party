@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blink Party — maquettes des écrans clés</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@500;700&family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,700;0,800;1,400&family=Unbounded:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+{{CSS_SYSTEME}}
+* { box-sizing: border-box; }
+html { background: var(--c-nuit); }
+body { margin: 0; font-family: var(--police-texte); font-size: 17px; line-height: 1.55; color: var(--c-lampe); }
+.page { max-width: 1440px; margin: 0 auto; padding: 56px 48px 96px; }
+h1, h2 { font-family: var(--police-titre); font-weight: 800; letter-spacing: -0.02em; line-height: 1.08; margin: 0; }
+h1 { font-size: 48px; margin-bottom: 10px; }
+h2 { font-size: 30px; margin: 72px 0 20px; }
+.intro { color: var(--c-brume); max-width: 70ch; margin: 0; }
+.rang-tele { display: grid; grid-template-columns: 960px minmax(0, 1fr); gap: 32px; align-items: start; margin-bottom: 36px; }
+.note { font-size: 16px; color: var(--c-brume); display: grid; gap: 10px; }
+.note b { color: var(--c-lampe); font-family: var(--police-titre); font-size: 19px; display: block; }
+.tele { width: 960px; height: 540px; position: relative; overflow: hidden; border-radius: 14px; outline: 8px solid var(--c-rue); }
+.c1080 { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform: scale(.5); transform-origin: 0 0; background: var(--c-outremer); }
+.c1080 > svg.ciel { position: absolute; inset: 0; width: 100%; height: 100%; }
+.abs { position: absolute; }
+.t-min { font: 700 36px/1.2 var(--police-texte); }
+.t-txt { font: 400 44px/1.25 var(--police-texte); }
+.t-titre { font: 800 80px/1.05 var(--police-titre); letter-spacing: -0.02em; }
+.t-affiche { font: 800 136px/1 var(--police-titre); letter-spacing: -0.02em; }
+.brume { color: var(--c-brume); }
+/* Lobby */
+.qr-carte { background: #fff; border-radius: 28px; padding: 20px; width: 460px; height: 460px; border: 6px solid var(--c-nuit); }
+.qr-carte svg { width: 420px; height: 420px; display: block; }
+.liste-bord { width: 560px; padding: 28px 24px; }
+.liste-bord .ligne { display: grid; grid-template-columns: 76px 1fr auto; align-items: center; gap: 18px; height: 88px; }
+.place-libre { width: 64px; height: 64px; border-radius: 50%; border: 4px dashed var(--c-trait); display: grid; place-items: center; font: 800 36px/1 var(--police-titre); color: var(--c-trait); margin-left: 6px; }
+.pastille { display: inline-flex; align-items: center; gap: 14px; padding: 14px 28px; border-radius: 999px; background: var(--c-nuit); border: 3px solid var(--c-trait); }
+/* Résultats */
+.res-ligne { display: grid; grid-template-columns: 90px 96px 1fr 260px; align-items: center; gap: 20px; height: 92px; padding: 0 28px; border-radius: 22px; background: var(--c-nuit); }
+.res-ligne.gagnant { height: 130px; background: var(--c-releve); border: 4px solid var(--c-lampe); }
+.res-ligne .val { display: inline-flex; gap: 12px; align-items: center; justify-content: flex-end; font: 800 56px/1 var(--police-titre); font-variant-numeric: tabular-nums; }
+/* Podium */
+.marche { position: absolute; bottom: 230px; width: 300px; background: var(--c-releve); border: 5px solid var(--c-nuit); border-bottom: 0; border-radius: 28px 28px 0 0; display: grid; justify-items: center; align-content: start; padding-top: 22px; }
+.marche .num { font: 800 120px/1 var(--police-titre); color: var(--c-brume); }
+.sur-marche { position: absolute; display: grid; justify-items: center; gap: 8px; }
+.score-final { display: inline-flex; align-items: center; gap: 10px; font: 800 48px/1 var(--police-titre); }
+.autres { position: absolute; left: 96px; right: 96px; bottom: 54px; display: flex; justify-content: center; gap: 26px; }
+.autres > div { display: flex; align-items: center; gap: 12px; padding: 10px 24px 10px 12px; border-radius: 999px; background: var(--c-nuit); }
+/* Téléphones */
+.rang-tel { display: grid; grid-template-columns: repeat(4, 312px); gap: 32px; }
+.tel-etiquette { font: 700 15px/1.3 var(--police-texte); color: var(--c-brume); margin: 12px 0 0; }
+.tel { width: 312px; height: 675px; position: relative; overflow: hidden; border-radius: 38px; outline: 8px solid var(--c-rue); }
+.c390 { position: absolute; left: 0; top: 0; width: 390px; height: 844px; transform: scale(.8); transform-origin: 0 0; display: flex; flex-direction: column; }
+.statut { height: 34px; background: var(--joueur); flex: none; }
+.corps { flex: 1; display: flex; flex-direction: column; gap: 18px; padding: 22px 20px 24px; }
+.bas { margin-top: auto; display: grid; gap: 12px; }
+.titre-tel { font: 800 28px/1.1 var(--police-titre); }
+.bandeau-app { background: var(--c-lampe); color: var(--c-nuit); padding: 14px 16px; font-size: 15px; font-weight: 700; display: grid; gap: 10px; }
+.bandeau-app button { justify-self: start; min-height: 48px; padding: 0 16px; border-radius: 12px; border: 3px solid var(--c-nuit); background: transparent; font: 800 15px/1 var(--police-titre); color: var(--c-nuit); }
+.code-cases { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.code-cases span { height: 72px; border-radius: 14px; border: 3px solid var(--c-trait); background: var(--c-releve); display: grid; place-items: center; font: 700 36px/1 var(--police-code); }
+.champ { height: 56px; border-radius: var(--r-champ); border: 3px solid var(--c-trait); background: var(--c-releve); display: flex; align-items: center; padding: 0 16px; font-size: 19px; font-weight: 700; }
+.label { font-weight: 700; font-size: 15px; margin-bottom: -10px; }
+.grille-astres { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.grille-astres > div { border-radius: 16px; background: var(--c-releve); display: grid; place-items: center; height: 76px; position: relative; border: 3px solid transparent; }
+.grille-astres > div.choisi { border-color: var(--joueur); }
+.grille-astres > div.pris, .couleurs span.pris { opacity: .35; }
+.grille-astres > div.pris::after, .couleurs span.pris::after { content: ""; position: absolute; left: 10%; right: 10%; top: 50%; height: 4px; background: var(--c-lampe); transform: rotate(-30deg); border-radius: 2px; }
+.couleurs { display: grid; grid-template-columns: repeat(4, 52px); gap: 12px 22px; }
+.couleurs span { height: 52px; border-radius: 50%; border: 3px solid var(--c-nuit); position: relative; }
+.couleurs span.choisi { outline: 4px solid var(--c-lampe); outline-offset: 2px; }
+.segments { display: grid; grid-template-columns: repeat(3, 1fr); border: 3px solid var(--c-trait); border-radius: 16px; overflow: hidden; }
+.segments span { height: 52px; display: grid; place-items: center; font: 800 18px/1 var(--police-titre); }
+.segments span.choisi { background: var(--joueur); color: var(--c-nuit); }
+.citation { background: var(--c-lampe); color: var(--c-nuit); border-radius: 22px; padding: 18px; font-size: 20px; font-weight: 700; line-height: 1.3; }
+.choix { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.choix button { min-height: 64px; border-radius: 16px; border: 3px solid var(--c-trait); background: var(--c-releve); color: var(--c-lampe); font: 700 18px/1.1 var(--police-texte); display: flex; align-items: center; gap: 8px; padding: 0 10px; }
+.choix button.choisi { border-color: var(--joueur); box-shadow: inset 0 0 0 3px var(--joueur); }
+.minuteur { height: 12px; border-radius: 999px; background: var(--c-releve); overflow: hidden; }
+.minuteur i { display: block; height: 100%; width: 62%; background: var(--joueur); }
+</style>
+</head>
+<body>
+<main class="page">
+<h1>Écrans clés</h1>
+<p class="intro">Complément de la planche (plateau, lancer de dé, Station). Écrans télé en 1920 × 1080 affichés à 50 %, téléphones en 390 × 844 affichés à 80 %. Pseudos, mini-jeu et objets sont des exemples.</p>
+
+<h2>Télé</h2>
+<div class="rang-tele">
+  <div class="tele" role="img" aria-label="Lobby télé : QR code, code court et joueurs à bord">
+    <div class="c1080 bp-tele">
+      <svg class="ciel" viewBox="0 0 1920 1080" aria-hidden="true">{{CIEL}}</svg>
+      <div class="abs" style="left:96px;top:54px;width:520px">{{LOGO_EMPILE}}</div>
+      <div class="abs t-titre" style="left:96px;top:400px;font-size:76px;white-space:nowrap">Scanne pour embarquer</div>
+      <div class="abs qr-carte" style="left:96px;top:520px">{{QR}}</div>
+      <div class="abs" style="left:610px;top:520px">
+        <div class="t-txt brume">ou tape ce code</div>
+        <div class="bp-code" style="margin-top:14px">K7PX</div>
+      </div>
+      <div class="abs bp-panneau liste-bord" style="right:96px;top:54px">
+        <div class="t-min" style="display:flex;justify-content:space-between;margin-bottom:12px"><span style="font:800 40px/1 var(--police-titre)">À bord</span><span class="brume">5 / 8</span></div>
+        <div class="ligne">{{P0_72}}<span class="t-min">Léa</span><span class="t-min brume">Capitaine</span></div>
+        <div class="ligne">{{P1_72}}<span class="t-min">Samir</span><span></span></div>
+        <div class="ligne">{{P2_72}}<span class="t-min">Jo</span><span></span></div>
+        <div class="ligne">{{P3_72}}<span class="t-min">Nadia</span><span></span></div>
+        <div class="ligne">{{P5_72}}<span class="t-min">Inès</span><span class="t-min brume">arrive…</span></div>
+        <div class="ligne"><span class="place-libre">6</span><span class="t-min brume">place libre</span><span></span></div>
+        <div class="ligne"><span class="place-libre">7</span><span class="t-min brume">place libre</span><span></span></div>
+        <div class="ligne"><span class="place-libre">8</span><span class="t-min brume">place libre</span><span></span></div>
+      </div>
+      <div class="abs" style="left:610px;top:790px;right:700px;display:grid;gap:16px">
+        <span class="pastille t-min" style="justify-self:start">60 min · fin vers 23 h 40</span>
+        <span class="t-min brume">Blinks filants possibles : mini-jeux gagnés, objets utilisés, pièces dépensées</span>
+      </div>
+    </div>
+  </div>
+  <div class="note"><div><b>Lobby</b>QR code de 420 px noir sur blanc, jamais coloré. Code en Atkinson Mono 150 px, sans caractère ambigu. Les places libres sont numérotées : on voit combien on peut encore être.</div><div><b>Arrivée</b>Le pion tombe dans sa ligne avec un rebond (360 ms) et cligne. Le premier arrivé est Capitaine.</div></div>
+</div>
+
+<div class="rang-tele">
+  <div class="tele" role="img" aria-label="Intro de mini-jeu">
+    <div class="c1080 bp-tele" style="background:var(--c-releve)">
+      <div class="abs t-txt brume" style="left:96px;top:96px">Clin d’œil n° 3</div>
+      <div class="abs t-affiche" style="left:96px;top:160px;width:900px">Qui l’a dit ?</div>
+      <div class="abs t-txt" style="left:96px;top:470px;width:820px">Une phrase s’affiche. Trouve qui, parmi vous, l’a écrite.</div>
+      <div class="abs" style="left:96px;top:660px;display:flex;gap:18px;align-items:center"><span class="pastille t-min">Sur ton téléphone : choisis un pseudo</span></div>
+      <div class="abs" style="left:1000px;top:120px;width:824px;height:464px;border-radius:28px;background:var(--c-outremer);border:5px solid var(--c-nuit);display:grid;place-items:center"><span class="t-min brume">Démo de 15 s au plus</span></div>
+      <div class="abs" style="left:96px;bottom:54px">{{MIRA}}</div>
+      <div class="abs" style="left:1000px;top:640px;width:824px"><div class="t-min" style="margin-bottom:14px">Ça commence dans 5</div><div class="minuteur" style="height:18px;background:var(--c-nuit)"><i style="background:var(--c-lampe);width:70%"></i></div></div>
+    </div>
+  </div>
+  <div class="note"><div><b>Intro de mini-jeu</b>Arrive par la transition « paupières ». Nom en 136 px, règle en une phrase, démonstration de 15 s au plus. Mini-jeu déjà joué : nom et rappel seulement, 4 s.</div><div><b>Mira</b>En coin, clin d’œil à l’entrée, jamais au centre plus de 2 s.</div></div>
+</div>
+
+<div class="rang-tele">
+  <div class="tele" role="img" aria-label="Résultats de mini-jeu">
+    <div class="c1080 bp-tele">
+      <svg class="ciel" viewBox="0 0 1920 1080" aria-hidden="true">{{CIEL}}</svg>
+      <div class="abs" style="left:96px;top:54px;display:flex;align-items:baseline;gap:28px"><span class="t-titre">Résultats</span><span class="t-txt brume">Qui l’a dit ?</span></div>
+      <div class="abs" style="left:96px;right:96px;top:180px;display:grid;gap:10px">
+        <div class="res-ligne gagnant"><span class="t-titre">1</span>{{P5_96}}<span class="t-txt" style="font-weight:700">Inès <span class="t-min brume">· gagne un Dé double</span></span><span class="val">{{PIECE_44}}+10</span></div>
+        <div class="res-ligne"><span class="t-titre" style="font-size:64px">2</span>{{P1_80}}<span class="t-txt">Samir</span><span class="val">{{PIECE_44}}+7</span></div>
+        <div class="res-ligne"><span class="t-titre" style="font-size:64px">3</span>{{P0_80}}<span class="t-txt">Léa</span><span class="val">{{PIECE_44}}+5</span></div>
+        <div class="res-ligne"><span class="t-titre" style="font-size:64px">4</span>{{P7_80}}<span class="t-txt">Zoé</span><span class="val">{{PIECE_44}}+4</span></div>
+        <div class="res-ligne"><span class="t-titre" style="font-size:64px">5</span>{{P3_80}}<span class="t-txt">Nadia</span><span class="val">{{PIECE_44}}+3</span></div>
+        <div class="res-ligne"><span class="t-titre" style="font-size:64px">6</span>{{P4_80}}<span class="t-txt">Tom</span><span class="val">{{PIECE_44}}+2</span></div>
+        <div class="res-ligne"><span class="t-titre" style="font-size:64px">7</span>{{P2_80}}<span class="t-txt">Jo</span><span class="val">{{PIECE_44}}+1</span></div>
+        <div class="res-ligne"><span class="t-titre" style="font-size:64px">8</span>{{P6_80}}<span class="t-txt">Maxime <span class="t-min brume">· en orbite</span></span><span class="val">{{PIECE_44}}+1</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="note"><div><b>Résultats</b>Classement complet sans ex æquo, gains pour tous selon le rang, objet gratuit pour le gagnant (PRD). Les lignes arrivent de la dernière à la première, le gagnant en dernier. 15 s au plus.</div><div><b>Gains d’exemple</b>Les valeurs sont celles du game design, à fixer.</div></div>
+</div>
+
+<div class="rang-tele">
+  <div class="tele" role="img" aria-label="Classement final et podium">
+    <div class="c1080 bp-tele">
+      <svg class="ciel" viewBox="0 0 1920 1080" aria-hidden="true">{{CIEL}}</svg>
+      <div class="abs t-titre" style="left:0;right:0;top:54px;text-align:center">L’Étoile de la soirée, c’est Inès</div>
+      <div class="marche" style="left:510px;height:250px"><span class="num">2</span></div>
+      <div class="marche" style="left:810px;height:360px"><span class="num" style="color:var(--c-lampe)">1</span></div>
+      <div class="marche" style="left:1110px;height:190px"><span class="num">3</span></div>
+      <div class="sur-marche" style="left:510px;width:300px;bottom:490px">{{P0_160}}<span class="t-min">Léa</span><span class="score-final">{{BLINK_56}}5</span></div>
+      <div class="sur-marche" style="left:810px;width:300px;bottom:600px">{{P5_220}}<span class="t-txt" style="font-weight:800">Inès</span><span class="score-final">{{BLINK_56}}6</span></div>
+      <div class="sur-marche" style="left:1110px;width:300px;bottom:430px">{{P1_160}}<span class="t-min">Samir</span><span class="score-final">{{BLINK_56}}4</span></div>
+      <div class="autres">
+        <div>{{P7_60}}<span class="t-min">4 · Zoé</span></div><div>{{P3_60}}<span class="t-min">5 · Nadia</span></div><div>{{P2_60}}<span class="t-min">6 · Jo</span></div><div>{{P4_60}}<span class="t-min">7 · Tom</span></div><div>{{P6_60}}<span class="t-min">8 · Maxime</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="note"><div><b>Classement final</b>Après les Blinks filants. Podium à trois marches, les cinq autres visibles dessous : personne n’est caché. Le gagnant cligne des yeux.</div><div><b>Égalité</b>Blinks, puis pièces, puis tirage animé (6 s) : les pions tournent l’un autour de l’autre et un Blink tombe sur le gagnant.</div></div>
+</div>
+
+<h2>Téléphone</h2>
+<div class="rang-tel">
+  <figure style="margin:0">
+    <div class="tel bp-tel" style="--joueur:var(--c-lampe)" role="img" aria-label="Rejoindre la partie"><div class="c390">
+      <div class="statut" style="background:var(--c-nuit)"></div>
+      <div class="bandeau-app">Ouvre Blink Party dans ton navigateur pour ne pas perdre ta place.<button type="button">Ouvrir dans le navigateur</button></div>
+      <div class="corps">
+        <div style="width:220px">{{LOGO_PETIT}}</div>
+        <div class="titre-tel">Embarquer</div>
+        <div class="label">Code de la partie</div>
+        <div class="code-cases"><span>K</span><span>7</span><span>P</span><span>X</span></div>
+        <p class="brume" style="margin:0;font-size:15px">Si ton téléphone s’éteint, rouvre la page : tu retrouves ta place.</p>
+        <div class="bas"><button class="bp-bouton bp-bouton--large" type="button">Embarquer</button></div>
+      </div>
+    </div></div>
+    <figcaption class="tel-etiquette">Rejoindre, ouvert depuis une messagerie (bandeau du navigateur intégré)</figcaption>
+  </figure>
+  <figure style="margin:0">
+    <div class="tel bp-tel" style="--joueur:var(--j-lagon)" role="img" aria-label="Profil : pseudo, astre et couleur"><div class="c390">
+      <div class="statut"></div>
+      <div class="corps">
+        <div class="titre-tel">Ton profil</div>
+        <div class="label">Ton pseudo</div>
+        <div class="champ">Inès</div>
+        <div class="label">Choisis ton astre</div>
+        <div class="grille-astres"><div class="pris">{{P0_56g}}</div><div class="pris">{{P1_56g}}</div><div class="pris">{{P2_56g}}</div><div class="pris">{{P3_56g}}</div><div>{{P4_56g}}</div><div class="choisi">{{P5_56}}</div><div>{{P6_56g}}</div><div>{{P7_56g}}</div></div>
+        <div class="label">Choisis ta couleur</div>
+        <div class="couleurs"><span class="pris" style="background:var(--j-tomate)"></span><span class="pris" style="background:var(--j-ciel)"></span><span class="pris" style="background:var(--j-pomme)"></span><span class="pris" style="background:var(--j-lilas)"></span><span style="background:var(--j-mandarine)"></span><span class="choisi" style="background:var(--j-lagon)"></span><span style="background:var(--j-rose)"></span><span style="background:var(--j-lune)"></span></div>
+        <div class="bas"><button class="bp-bouton bp-bouton--large" type="button">C’est moi</button></div>
+      </div>
+    </div></div>
+    <figcaption class="tel-etiquette">Profil : ce qui est pris est grisé et barré</figcaption>
+  </figure>
+  <figure style="margin:0">
+    <div class="tel bp-tel" style="--joueur:var(--j-tomate)" role="img" aria-label="Attente, réglages du Capitaine"><div class="c390">
+      <div class="statut"></div>
+      <div class="bp-entete">{{P0_56}}<span class="bp-entete__pseudo">Léa</span><span class="bp-entete__tour">Capitaine</span></div>
+      <div class="corps">
+        <div style="display:grid;justify-items:center;gap:6px">{{P0_140}}<div class="titre-tel">Tu es à bord</div><p class="brume" style="margin:0;font-size:15px">5 joueurs embarqués</p></div>
+        <div class="label">Durée de la partie</div>
+        <div class="segments"><span>30 min</span><span class="choisi">60 min</span><span>90 min</span></div>
+        <p class="brume" style="margin:0;font-size:15px">12 tours, fin vers 23 h 40</p>
+        <div class="bas"><button class="bp-bouton bp-bouton--large" type="button">Lancer la partie</button></div>
+      </div>
+    </div></div>
+    <figcaption class="tel-etiquette">Attente : réglages et lancement par le Capitaine</figcaption>
+  </figure>
+  <figure style="margin:0">
+    <div class="tel bp-tel" style="--joueur:var(--j-ciel)" role="img" aria-label="Interface type de mini-jeu"><div class="c390">
+      <div class="statut"></div>
+      <div class="bp-entete">{{P1_56}}<span class="bp-entete__pseudo">Samir</span><span class="bp-entete__tour">Clin d’œil n° 3</span></div>
+      <div class="corps">
+        <div><div style="font-weight:700">Qui l’a dit ?</div><div class="minuteur" style="margin-top:10px"><i></i></div></div>
+        <div class="citation">« J’ai déjà mangé une pizza entière au petit-déjeuner. »</div>
+        <div class="bas">
+          <div class="choix"><button type="button">{{P0_32}}Léa</button><button type="button" class="choisi">{{P3_32}}Nadia</button><button type="button">{{P2_32}}Jo</button><button type="button">{{P5_32}}Inès</button></div>
+          <button class="bp-bouton bp-bouton--large" type="button">Valider</button>
+        </div>
+      </div>
+    </div></div>
+    <figcaption class="tel-etiquette">Mini-jeu : règle et minuteur en haut, zone de jeu au milieu, action en bas</figcaption>
+  </figure>
+</div>
+</main>
+</body>
+</html>

@@ -1,0 +1,121 @@
+/*
+  Blink Party — composants de base (télé et téléphone)
+  Dépend de tokens.css. Préfixe bp- pour ne pas heurter les styles de Next.js.
+  Structure reprise d’Aperçu (design/system/composants.css) : un composant =
+  un bloc commenté, des variables de rôle, des états :hover/:active/:focus-visible.
+*/
+
+/* ---------- Base ---------- */
+.bp-tele, .bp-tel {
+  font-family: var(--police-texte);
+  color: var(--texte);
+  -webkit-font-smoothing: antialiased;
+  font-synthesis: none;
+}
+.bp-tele { background: var(--fond); font-size: var(--tv-texte); line-height: 1.25; }
+.bp-tel { background: var(--fond-profond); font-size: var(--tel-texte); line-height: var(--interligne-texte); }
+.bp-titre { font-family: var(--police-titre); font-weight: 800; line-height: var(--interligne-titre); letter-spacing: var(--approche-titre); text-wrap: balance; }
+.bp-chiffre { font-family: var(--police-titre); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.bp-tel :focus-visible, .bp-tele :focus-visible { outline: 4px solid var(--focus); outline-offset: 3px; }
+
+/* ---------- Bouton principal (téléphone) ----------
+   Couleur du joueur, texte nuit (≥ 4,75:1 pour les 8 couleurs), relief plein. */
+.bp-bouton {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--e-3);
+  min-height: var(--tel-bouton-h); min-width: var(--tel-cible-min);
+  padding: 0 var(--e-6);
+  border: 3px solid var(--c-nuit); border-radius: var(--r-bouton);
+  background: var(--joueur); color: var(--joueur-texte);
+  font: 800 var(--tel-bouton)/1 var(--police-titre);
+  box-shadow: var(--ombre-relief);
+  transition-property: transform, box-shadow; transition-duration: var(--d-instant);
+  cursor: pointer; touch-action: manipulation;
+}
+.bp-bouton:active { transform: translateY(4px); box-shadow: var(--ombre-relief-presse); }
+.bp-bouton[disabled] { background: var(--surface); color: var(--texte-doux); box-shadow: none; cursor: not-allowed; }
+.bp-bouton--large { width: 100%; }
+.bp-bouton--secondaire { background: transparent; color: var(--texte); border-color: var(--c-trait); box-shadow: none; }
+.bp-bouton--blink { background: var(--c-blink); color: var(--c-nuit); } /* seulement pour acheter un Blink */
+
+/* Bouton du dé : un disque géant dans la zone du pouce */
+.bp-bouton-de {
+  width: var(--tel-bouton-de); height: var(--tel-bouton-de);
+  border-radius: 50%; border: 4px solid var(--c-nuit);
+  background: var(--joueur); color: var(--joueur-texte);
+  box-shadow: 0 10px 0 var(--c-rue);
+  display: grid; place-items: center; gap: var(--e-2);
+  font: 800 24px/1 var(--police-titre);
+  transition-property: transform, box-shadow; transition-duration: var(--d-instant);
+}
+.bp-bouton-de:active { transform: translateY(8px); box-shadow: 0 2px 0 var(--c-rue); }
+
+/* ---------- En-tête du joueur (téléphone) ----------
+   Le téléphone prend la couleur du joueur : on sait à qui il est d’un coup d’œil. */
+.bp-entete {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--e-3);
+  padding: var(--e-3) var(--tel-marge);
+  background: var(--joueur); color: var(--joueur-texte);
+  border-bottom: 3px solid var(--c-nuit);
+}
+.bp-entete__pseudo { font: 800 20px/1.1 var(--police-titre); }
+.bp-entete__tour { font: 700 var(--tel-label)/1 var(--police-texte); }
+
+/* ---------- Compteurs (pièces, Blinks) ---------- */
+.bp-compteur { display: inline-flex; align-items: center; gap: var(--e-2); }
+.bp-compteur svg { width: 1.5em; height: auto; flex: none; }
+.bp-compteur__valeur { font: 800 var(--tel-chiffre)/1 var(--police-titre); font-variant-numeric: tabular-nums; }
+.bp-compteur__nom { font-size: var(--tel-label); color: var(--texte-doux); }
+
+/* ---------- Objet d’inventaire (3 cases au plus) ---------- */
+.bp-objets { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--e-3); }
+.bp-objet {
+  min-height: 104px; padding: var(--e-3) var(--e-2);
+  border: 3px solid var(--c-trait); border-radius: var(--r-carte);
+  background: var(--surface);
+  display: grid; justify-items: center; align-content: center; gap: var(--e-2);
+  font: 700 var(--tel-label)/1.15 var(--police-texte); text-align: center; color: var(--texte);
+}
+.bp-objet[aria-pressed="true"] { border-color: var(--joueur); box-shadow: inset 0 0 0 3px var(--joueur); }
+.bp-objet--vide { border-style: dashed; background: transparent; color: var(--texte-doux); }
+
+/* ---------- Fenêtre de 10 s (choix d’objet) ---------- */
+.bp-chrono { height: 12px; border-radius: var(--r-pastille); background: var(--surface); overflow: hidden; }
+.bp-chrono > i { display: block; height: 100%; background: var(--joueur); transform-origin: left; animation: bp-chrono 10s linear forwards; }
+@keyframes bp-chrono { to { transform: scaleX(0); } }
+
+/* ---------- Panneau télé ---------- */
+.bp-panneau { background: var(--surface); border: var(--trait-panneau); border-radius: var(--r-panneau); }
+
+/* ---------- Étiquette de pseudo au-dessus d’un pion (télé) ----------
+   Pastille pleine de la couleur du joueur, texte nuit, 36 px au moins. */
+.bp-etiquette {
+  display: inline-block; height: var(--tv-etiquette-h); padding: 0 18px;
+  border: 4px solid var(--c-nuit); border-radius: var(--r-pastille);
+  background: var(--joueur); color: var(--c-nuit);
+  font: 700 var(--tv-min)/44px var(--police-texte);
+  white-space: nowrap; max-width: 12ch; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* ---------- Classement (télé) ---------- */
+.bp-classement { display: grid; gap: 10px; }
+.bp-ligne {
+  display: grid; grid-template-columns: 44px 64px 1fr auto auto; align-items: center; gap: 14px;
+  height: 84px; padding: 0 18px 0 12px;
+  border-radius: var(--r-carte); background: var(--c-nuit);
+}
+.bp-ligne__rang { font: 800 var(--tv-min)/1 var(--police-titre); color: var(--texte-doux); text-align: center; }
+.bp-ligne__pseudo { font: 700 var(--tv-min)/1 var(--police-texte); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bp-ligne__val { display: inline-flex; align-items: center; gap: 8px; font: 800 40px/1 var(--police-titre); font-variant-numeric: tabular-nums; }
+
+/* ---------- Code de partie (lobby télé) ----------
+   Alphabet sans caractères ambigus : pas de O/0, I/1/L, S/5, B/8, Z/2. */
+.bp-code { font: 700 var(--tv-code)/1 var(--police-code); letter-spacing: 0.08em; color: var(--c-lampe); }
+
+/* ---------- Bandeau d’événement (récap express) ---------- */
+.bp-bandeau {
+  display: inline-flex; align-items: center; gap: 18px;
+  padding: 14px 28px; border-radius: var(--r-pastille);
+  background: var(--c-lampe); color: var(--c-nuit);
+  font: 700 var(--tv-texte)/1.1 var(--police-texte);
+  box-shadow: 0 6px 0 var(--c-rue);
+}

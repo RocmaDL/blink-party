@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blink Party — planche de direction artistique (piste « Ciel de poche »)</title>
+<!-- Seule dépendance externe : Google Fonts (polices sous licence OFL). En jeu, utiliser system/polices.css (fichiers locaux). -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@500;700&family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,700;0,800;1,400&family=Unbounded:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+{{CSS_SYSTEME}}
+
+/* ===== Mise en page de la planche ===== */
+* { box-sizing: border-box; }
+html { background: var(--c-nuit); }
+body { margin: 0; font-family: var(--police-texte); font-size: 18px; line-height: 1.6; color: var(--c-lampe); }
+.page { max-width: 1440px; margin: 0 auto; padding: 0 48px 96px; }
+a { color: var(--c-lampe); text-decoration-color: var(--c-brume); text-underline-offset: 3px; }
+a:focus-visible { outline: 3px solid var(--c-lampe); outline-offset: 3px; }
+h1, h2, h3 { font-family: var(--police-titre); letter-spacing: var(--approche-titre); line-height: 1.08; text-wrap: balance; margin: 0; }
+h2 { font-size: 44px; font-weight: 800; }
+h3 { font-size: 20px; font-weight: 700; letter-spacing: 0; }
+p { margin: 0; max-width: 62ch; }
+code { font-family: var(--police-code); font-size: .88em; }
+.lead { font-size: 21px; color: var(--c-lampe); }
+.doux { color: var(--c-brume); }
+section { padding-top: 104px; }
+.tete-section { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px; align-items: end; margin-bottom: 36px; }
+.tete-section p { color: var(--c-brume); }
+
+/* En-tête */
+.tete { position: relative; margin: 0 -48px; padding: 72px 48px 64px; background: var(--c-outremer); overflow: hidden; border-bottom: 3px solid var(--c-releve); }
+.tete > svg.ciel { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tete-grille { position: relative; display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 56px; align-items: center; }
+.logo-grand { width: 100%; max-width: 620px; height: auto; display: block; }
+.tete h1 { font-size: 64px; font-weight: 800; margin-bottom: 20px; }
+.tete .meta { font-size: 15px; color: var(--c-brume); margin-bottom: 18px; letter-spacing: .02em; }
+.regles { margin: 28px 0 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.regles li { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 14px; font-weight: 700; }
+.regles li span { font-weight: 400; color: var(--c-brume); }
+
+.saut { position: absolute; left: -999px; top: 12px; z-index: 10; padding: 8px 14px; border-radius: 8px; background: var(--c-lampe); color: var(--c-nuit); }
+.saut:focus { left: 16px; }
+
+/* Blink */
+.grille-blink { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 28px; }
+.scene-blink { background: var(--c-outremer); border-radius: var(--r-panneau); padding: 48px 40px 32px; display: grid; justify-items: center; align-content: center; gap: 28px; border: 3px solid var(--c-releve); }
+.blink-grand { width: min(420px, 100%); height: auto; }
+.etats { display: grid; gap: 20px; }
+.etat { background: var(--c-releve); border-radius: var(--r-carte); padding: 20px 24px; display: grid; grid-template-columns: 150px 1fr; gap: 20px; align-items: center; }
+.etat p { font-size: 16px; }
+.frise { display: grid; grid-template-columns: 90fr 120fr 260fr; height: 40px; border-radius: 10px; overflow: hidden; font: 700 13px/40px var(--police-texte); text-align: center; color: var(--c-nuit); }
+.frise span:nth-child(1) { background: var(--c-blink); }
+.frise span:nth-child(2) { background: var(--c-lampe); }
+.frise span:nth-child(3) { background: var(--c-brume); }
+.tailles { display: flex; align-items: flex-end; gap: 28px; }
+
+/* Palette */
+.grille-palette { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 28px; }
+.nuancier h3 { margin-bottom: 14px; }
+.nuancier ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.nuancier li { border-radius: var(--r-carte); padding: 16px 18px; min-height: 128px; display: grid; align-content: space-between; border: 2px solid var(--trait-discret); }
+.nuancier li:first-child { grid-column: span 2; min-height: 150px; }
+.nuancier li b { font-family: var(--police-titre); font-size: 19px; }
+.nuancier li code { font-size: 15px; }
+.nuancier li span { font-size: 14px; line-height: 1.3; }
+.nuancier li em { font-style: normal; font-size: 14px; font-weight: 700; }
+.joueurs-palette { margin-top: 28px; display: grid; grid-template-columns: repeat(8, 1fr); border-radius: var(--r-carte); overflow: hidden; height: 64px; }
+
+/* Typographie */
+.specimens { display: grid; gap: 20px; }
+.specimen { display: grid; grid-template-columns: 260px 1fr; gap: 32px; padding: 32px; border-radius: var(--r-carte); background: var(--c-outremer); align-items: center; }
+.specimen dl { margin: 0; font-size: 15px; color: var(--c-brume); }
+.specimen dt { font-family: var(--police-titre); font-size: 22px; color: var(--c-lampe); margin-bottom: 6px; }
+.specimen dd { margin: 0; }
+.s-unbounded { font-family: var(--police-titre); font-weight: 800; font-size: 80px; line-height: 1; letter-spacing: -0.02em; }
+.s-chiffres { font-family: var(--police-titre); font-weight: 800; font-size: 56px; font-variant-numeric: tabular-nums; color: var(--c-brume); margin-top: 10px; }
+.s-atkinson { font-size: 44px; line-height: 1.25; }
+.s-atkinson small { display: block; font-size: 36px; color: var(--c-brume); margin-top: 8px; }
+.s-code { font-family: var(--police-code); font-weight: 700; font-size: 120px; line-height: 1; letter-spacing: .08em; }
+.s-code small { display: block; font: 400 18px/1.5 var(--police-texte); letter-spacing: 0; color: var(--c-brume); margin-top: 14px; }
+
+/* Joueurs */
+.grille-joueurs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px 20px; }
+.joueur { margin: 0; display: grid; grid-template-columns: 120px 1fr; gap: 14px; align-items: center; background: var(--c-outremer); border-radius: var(--r-carte); padding: 14px 16px 14px 10px; }
+.joueur figcaption { font-size: 15px; line-height: 1.45; color: var(--c-brume); }
+.joueur figcaption b { display: block; color: var(--c-lampe); font-size: 17px; }
+.joueur figcaption .ligne { display: block; }
+.joueur-gris { margin: 0; }
+.pill { display: table; margin-bottom: 8px; padding: 2px 14px; border-radius: 999px; border: 3px solid var(--c-nuit); background: var(--joueur); color: var(--c-nuit); font-weight: 800; font-size: 16px; }
+.test-gris { margin-top: 20px; display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 28px; align-items: center; background: var(--c-releve); border-radius: var(--r-carte); padding: 20px 24px; }
+.test-gris .rangee { display: flex; flex-wrap: wrap; gap: 18px; filter: grayscale(1); }
+.test-gris p { font-size: 16px; }
+
+/* Cases */
+.grille-cases { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; }
+.case { margin: 0; text-align: left; background: var(--c-outremer); border-radius: var(--r-carte); padding: 20px 18px; display: grid; gap: 12px; justify-items: start; }
+.case figcaption { font-size: 15px; line-height: 1.4; color: var(--c-brume); }
+.case figcaption b { color: var(--c-lampe); font-size: 16px; }
+
+/* Écran télé */
+.ecran-tele { width: 1344px; height: 756px; border-radius: 18px; overflow: hidden; outline: 12px solid var(--c-rue); outline-offset: 0; margin: 12px 0 0; position: relative; }
+.tele-1080 { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; transform: scale(.7); transform-origin: 0 0; }
+.tele-1080 .plateau { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+.hud-haut { position: absolute; left: var(--tv-marge-x); top: var(--tv-marge-y); display: flex; align-items: center; gap: 28px; }
+.hud-logo { height: 72px; width: auto; }
+.hud-tour { font: 800 40px/1 var(--police-titre); padding: 14px 26px; border-radius: 999px; background: var(--c-nuit); border: 3px solid var(--c-trait); font-variant-numeric: tabular-nums; }
+.hud-classement { position: absolute; right: var(--tv-marge-x); top: var(--tv-marge-y); width: 580px; padding: 22px 18px 18px; }
+.hud-classement .bp-ligne { grid-template-columns: 36px 60px minmax(0, 1fr) 96px 120px; gap: 12px; }
+.hud-classement .bp-ligne__val { justify-content: flex-start; }
+.hud-classement h3 { font-size: 40px; margin: 0 8px 16px; }
+.bp-ligne svg { display: block; }
+.bp-ligne__val svg { width: 38px; height: auto; }
+.hud-bas { position: absolute; left: var(--tv-marge-x); bottom: var(--tv-marge-y); }
+.legende-tele { margin-top: 28px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; font-size: 16px; color: var(--c-brume); }
+.legende-tele b { color: var(--c-lampe); }
+
+/* Téléphones */
+.grille-tel { display: grid; grid-template-columns: 390px 390px minmax(0, 1fr); gap: 40px; align-items: start; }
+.tel-cadre { width: 390px; height: 844px; border-radius: 46px; border: 10px solid var(--c-rue); overflow: hidden; position: relative; }
+.tel-ecran { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.tel-statut { height: 34px; background: var(--joueur); }
+.tel-corps { flex: 1; display: flex; flex-direction: column; padding: 20px var(--tel-marge) 24px; gap: 18px; }
+.compteurs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+.compteurs > div { background: var(--surface); border-radius: var(--r-carte); padding: 12px 12px 10px; display: grid; gap: 2px; }
+.compteurs .bp-compteur__nom { font-size: var(--tel-min); }
+.zone-pouce { margin-top: auto; display: grid; gap: 16px; }
+.de-centre { display: grid; justify-items: center; gap: 12px; padding: 6px 0 4px; }
+.de-centre p { font-size: 15px; color: var(--c-brume); text-align: center; }
+.objets-titre { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: 15px; }
+.objets-titre span { color: var(--c-brume); font-weight: 400; }
+.station-titre { font-family: var(--police-titre); font-weight: 800; font-size: var(--tel-titre); line-height: 1.1; }
+.rattrapage { font-size: 15px; background: var(--c-releve); border-radius: var(--r-champ); padding: 10px 12px; border: 2px dashed var(--c-trait); }
+.article { display: grid; grid-template-columns: 52px 1fr; gap: 8px 12px; align-items: center; padding: 12px 14px; border-radius: var(--r-carte); background: var(--surface); }
+.article > svg { width: 52px; height: 52px; }
+.article b { display: block; font-size: 17px; }
+.article small { display: block; font-size: 15px; color: var(--c-brume); line-height: 1.3; }
+.article .prix { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; }
+.article .prix span { display: inline-flex; align-items: center; gap: 6px; font: 800 20px/1 var(--police-titre); }
+.article .bp-bouton { min-height: 48px; padding: 0 16px; font-size: 16px; }
+.notes-tel { display: grid; gap: 22px; font-size: 17px; }
+.notes-tel h3 { margin-bottom: 6px; }
+.notes-tel p { color: var(--c-brume); }
+
+/* Mouvement */
+.grille-mvt { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 3fr) minmax(0, 3fr); gap: 24px; }
+.demo { background: var(--c-outremer); border-radius: var(--r-carte); padding: 24px; display: grid; gap: 16px; align-content: start; }
+.demo p { font-size: 15px; color: var(--c-brume); }
+.mini-ecran { position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: var(--c-outremer); border: 3px solid var(--c-releve); }
+.mini-ecran .s1, .mini-ecran .s2 { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--police-titre); font-weight: 800; }
+.mini-ecran .s1 { font-size: 28px; animation: scene-a 4s infinite steps(1); }
+.mini-ecran .s2 { font-size: 34px; background: var(--c-releve); color: var(--c-lampe); animation: scene-b 4s infinite steps(1); text-align: center; line-height: 1.1; }
+.mini-ecran .s2 small { display: block; font: 700 18px/1.3 var(--police-texte); color: var(--c-brume); margin-top: 8px; }
+@keyframes scene-a { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes scene-b { 0%, 49% { opacity: 0; } 50%, 100% { opacity: 1; } }
+.demo-paupieres::before, .demo-paupieres::after { transition: none; animation: paup-haut 4s infinite var(--courbe-paupiere); }
+.demo-paupieres::after { animation-name: paup-bas; }
+@keyframes paup-haut { 0%, 40% { transform: translateY(-101%); } 45.5%, 50% { transform: translateY(0); } 57%, 100% { transform: translateY(-101%); } }
+@keyframes paup-bas { 0%, 40% { transform: translateY(101%); } 45.5%, 50% { transform: translateY(0); } 57%, 100% { transform: translateY(101%); } }
+.demo-gain { height: 170px; position: relative; display: grid; place-items: center; }
+.demo-gain .g { position: absolute; top: 40px; left: 8%; display: inline-flex; gap: 8px; align-items: center; font: 800 44px/1 var(--police-titre); animation: gain 1.8s var(--courbe-sortie) infinite; }
+.demo-gain .p { position: absolute; top: 40px; right: 8%; display: inline-flex; gap: 8px; align-items: center; font: 800 44px/1 var(--police-titre); color: var(--c-store); animation: perte 1.8s .9s var(--courbe-sortie) infinite; opacity: 0; }
+.mira .mira-clin { opacity: 0; animation: mira-clin 3.6s infinite; }
+.mira .mira-oeil-d { animation: mira-oeil 3.6s infinite; }
+.mira .mira-couronne { transform-box: fill-box; transform-origin: center; animation: mira-pulse 3.6s infinite var(--courbe-paupiere); }
+@keyframes mira-clin { 0%, 70%, 82%, 100% { opacity: 0; } 72%, 80% { opacity: 1; } }
+@keyframes mira-oeil { 0%, 70%, 82%, 100% { opacity: 1; } 72%, 80% { opacity: 0; } }
+@keyframes mira-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+.durees { width: 100%; border-collapse: collapse; font-size: 15px; }
+.durees td { padding: 6px 0; border-bottom: 1px solid var(--trait-discret); }
+.durees td:last-child { text-align: right; font-family: var(--police-titre); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Pied */
+.pied { margin-top: 104px; padding-top: 40px; border-top: 3px solid var(--c-releve); display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 48px; font-size: 16px; color: var(--c-brume); }
+.pied h3 { color: var(--c-lampe); margin-bottom: 10px; }
+.pied ul { margin: 0; padding-left: 18px; }
+.logos-pied { display: flex; gap: 24px; align-items: center; margin-top: 20px; }
+.logos-pied .clair { background: var(--c-lampe); border-radius: var(--r-carte); padding: 10px 18px; }
+.logo-h { height: 72px; width: auto; display: block; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mini-ecran *, .demo-paupieres::before, .demo-paupieres::after, .demo-gain *, .mira * { animation: none !important; }
+  .demo-gain .p { opacity: 1; top: 100px; }
+}
+</style>
+</head>
+<body>
+<a href="#blink" class="saut">Aller au contenu</a>
+<main class="page">
+
+<header class="tete">
+  <svg class="ciel" viewBox="0 0 1440 620" preserveAspectRatio="xMidYMid slice" aria-hidden="true">{{CIEL}}</svg>
+  <div class="tete-grille">
+    {{LOGO_EMPILE}}
+    <div>
+      <p class="meta">Planche de direction artistique · piste recommandée · 18 décembre 2026</p>
+      <h1>Ciel de poche</h1>
+      <p class="lead">Un petit ciel où les étoiles font la fête et se reconnaissent à un clin d’œil. Le plateau est une constellation, les joueurs sont des astres, et ce qu’on collectionne pour gagner, ce sont des clins d’œil.</p>
+      <ul class="regles">
+        <li>{{BLINK_PETIT}}<div>Le jaune n’appartient qu’au Blink. <span>Ce qui est jaune à l’écran vaut une victoire.</span></div></li>
+        <li>{{PION0}}<div>Une couleur et une forme par joueur. <span>Huit astres, huit silhouettes : on se repère même sans voir les couleurs.</span></div></li>
+        <li><span class="bp-chiffre" style="font-size:26px;color:var(--c-lampe)">36</span><div>Rien sous 36 px à la télé. <span>Canevas 1920 × 1080, lu à 3 m.</span></div></li>
+      </ul>
+    </div>
+  </div>
+</header>
+
+<section id="blink" aria-labelledby="t-blink">
+  <div class="tete-section"><h2 id="t-blink">Le Blink</h2><p>Un œil, pas une étoile : une étoile à visage rappellerait trop l’étoile de Mario Party, et l’étoile à cinq branches se lit comme une note. Ouvert, il vaut une victoire ; quand il se ferme, c’est le clin d’œil.</p></div>
+  <div class="grille-blink">
+    <div class="scene-blink">
+      {{BLINK_GRAND}}
+      <p class="doux" style="font-size:15px;font-style:italic">Démo en boucle. En jeu, le Blink ne cligne que lors d’un événement : achat, vol, bonus de fin.</p>
+    </div>
+    <div class="etats">
+      <div class="etat">{{BLINK_OUVERT}}<p><b>Ouvert.</b> Amande jaune <code>#FFD23F</code>, contour nuit, iris nuit, reflet lampe, trois cils.</p></div>
+      <div class="etat">{{BLINK_FERME}}<p><b>Clin d’œil.</b> La paupière devient un croissant jaune, cils vers le bas. Le jaune reste visible.</p></div>
+      <div class="etat" style="grid-template-columns:1fr"><div><p style="margin-bottom:10px"><b>470 ms</b> au total, d’après la mesure d’un clignement volontaire (fermeture rapide, réouverture lente), avec une tenue comique.</p><div class="frise"><span>90</span><span>120</span><span>260 ms</span></div></div></div>
+      <div class="etat" style="grid-template-columns:1fr"><div class="tailles">{{BLINK_TAILLES}}<p style="font-size:15px">24 px : sans cils, contour épaissi.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="palette" aria-labelledby="t-palette">
+  <div class="tete-section"><h2 id="t-palette">Palette</h2><p>Le ciel « heure bleue » vient d’Aperçu. Par-dessus, des couleurs de fête franches. Aucun dégradé, aucun néon violet. Contrastes mesurés avec la formule WCAG 2.x.</p></div>
+  <div class="grille-palette">{{NUANCIER}}</div>
+  <div class="joueurs-palette" aria-label="Les 8 couleurs de joueur">
+    <span style="background:var(--j-tomate)"></span><span style="background:var(--j-ciel)"></span><span style="background:var(--j-pomme)"></span><span style="background:var(--j-lilas)"></span><span style="background:var(--j-mandarine)"></span><span style="background:var(--j-lagon)"></span><span style="background:var(--j-rose)"></span><span style="background:var(--j-lune)"></span>
+  </div>
+</section>
+
+<section id="typo" aria-labelledby="t-typo">
+  <div class="tete-section"><h2 id="t-typo">Typographies</h2><p>Trois familles sous licence OFL. Tailles affichées ici à l’échelle télé, en pixels d’un écran 1920 × 1080.</p></div>
+  <div class="specimens">
+    <div class="specimen"><dl><dt>Unbounded</dt><dd>Titres, chiffres, logo. Large, ronde, hauteur d’x de 566/1000 : lisible de loin. Graisses 600 à 800. Chiffres tabulaires.</dd></dl>
+      <div><div class="s-unbounded">Clin d’œil n° 3</div><div class="s-chiffres">0123456789 · +3 · −5</div></div></div>
+    <div class="specimen"><dl><dt>Atkinson Hyperlegible Next</dt><dd>Texte, pseudos, consignes. Dessinée par le Braille Institute pour distinguer les formes proches. Déjà retenue pour Aperçu.</dd></dl>
+      <div class="s-atkinson">Tout le monde lance son dé en même temps.<small>Pseudo au plus petit : Samir, Inès, Maxime</small></div></div>
+    <div class="specimen"><dl><dt>Atkinson Hyperlegible Mono</dt><dd>Code de partie, lu de loin et retapé sur un téléphone.</dd></dl>
+      <div class="s-code">K7PX<small>Alphabet du code : A C D E F G H J K M N P Q R T U V W X Y 3 4 6 7 9 (sans O 0, I 1 L, S 5, B 8, Z 2)</small></div></div>
+  </div>
+</section>
+
+<section id="joueurs" aria-labelledby="t-joueurs">
+  <div class="tete-section"><h2 id="t-joueurs">Les huit joueurs</h2><p>Huit petits astres, chacun avec sa silhouette et sa couleur. Les deux yeux clignent au repos, à des moments différents. Pseudo dans une pastille de sa couleur, texte nuit.</p></div>
+  <div class="grille-joueurs">{{JOUEURS}}</div>
+  <div class="test-gris">
+    <p><b>Test en niveaux de gris.</b> Les huit silhouettes restent différentes sans aucune couleur. Simulations Machado 2009 : écart minimal entre deux joueurs de 12,6 (protanopie), 11,9 (deutéranopie) et 10,0 (tritanopie) en ΔE00.</p>
+    <div class="rangee">{{JOUEURS_GRIS}}</div>
+  </div>
+</section>
+
+<section id="cases" aria-labelledby="t-cases">
+  <div class="tete-section"><h2 id="t-cases">Les cases</h2><p>Trois indices par case : la forme, la couleur et le symbole. La case Blink est plus grande et porte des rayons. La case générique sert de gabarit aux futures cases.</p></div>
+  <div class="grille-cases">{{CASES}}</div>
+</section>
+
+<section id="tele" aria-labelledby="t-tele">
+  <div class="tete-section"><h2 id="t-tele">Télé : le plateau</h2><p>Écran 1920 × 1080 affiché ici à 70 %. Décor « le Potager de Saturne ». Cinq pions partagent une case : rosace et liste de pseudos à côté.</p></div>
+  <div class="ecran-tele" role="img" aria-label="Maquette de l’écran télé pendant le récap express">
+    <div class="tele-1080 bp-tele">
+      {{PLATEAU}}
+      <div class="hud-haut">{{LOGO_HUD}}<span class="hud-tour">Tour 4 / 12</span></div>
+      <div class="hud-classement bp-panneau">
+        <h3>Classement</h3>
+        <div class="bp-classement">
+          <div class="bp-ligne"><span class="bp-ligne__rang">1</span>{{PION5}}<span class="bp-ligne__pseudo">Inès</span><span class="bp-ligne__val">{{BLINK_PETIT}}3</span><span class="bp-ligne__val">{{PIECE}}12</span></div>
+          <div class="bp-ligne"><span class="bp-ligne__rang">2</span>{{PION0}}<span class="bp-ligne__pseudo">Léa</span><span class="bp-ligne__val">{{BLINK_PETIT}}2</span><span class="bp-ligne__val">{{PIECE}}41</span></div>
+          <div class="bp-ligne"><span class="bp-ligne__rang">3</span>{{PION1}}<span class="bp-ligne__pseudo">Samir</span><span class="bp-ligne__val">{{BLINK_PETIT}}2</span><span class="bp-ligne__val">{{PIECE}}34</span></div>
+          <div class="bp-ligne"><span class="bp-ligne__rang">4</span>{{PION3}}<span class="bp-ligne__pseudo">Nadia</span><span class="bp-ligne__val">{{BLINK_PETIT}}1</span><span class="bp-ligne__val">{{PIECE}}27</span></div>
+          <div class="bp-ligne"><span class="bp-ligne__rang">5</span>{{PION7}}<span class="bp-ligne__pseudo">Zoé</span><span class="bp-ligne__val">{{BLINK_PETIT}}1</span><span class="bp-ligne__val">{{PIECE}}19</span></div>
+          <div class="bp-ligne"><span class="bp-ligne__rang">6</span>{{PION2}}<span class="bp-ligne__pseudo">Jo</span><span class="bp-ligne__val">{{BLINK_PETIT}}1</span><span class="bp-ligne__val">{{PIECE}}8</span></div>
+          <div class="bp-ligne"><span class="bp-ligne__rang">7</span>{{PION4}}<span class="bp-ligne__pseudo">Tom</span><span class="bp-ligne__val">{{BLINK_PETIT}}0</span><span class="bp-ligne__val">{{PIECE}}30</span></div>
+          <div class="bp-ligne"><span class="bp-ligne__rang">8</span>{{PION6}}<span class="bp-ligne__pseudo">Maxime</span><span class="bp-ligne__val">{{BLINK_PETIT}}0</span><span class="bp-ligne__val">{{PIECE}}14</span></div>
+        </div>
+      </div>
+      <div class="hud-bas"><span class="bp-bandeau">{{BLINK_PETIT}} Fin du tour : le Blink change de place</span></div>
+    </div>
+  </div>
+  <div class="legende-tele">
+    <p><b>Zone sûre de 5 %</b> (96 px sur les côtés, 54 px en haut et en bas) : rien d’essentiel au-delà.</p>
+    <p><b>Récap express.</b> Les petits effets (+3, −3) s’affichent tous ensemble au-dessus des pions, avec la pièce et le signe : jamais la couleur seule.</p>
+    <p><b>Classement toujours visible</b> à droite, pion miniature et pseudo, Blinks d’abord, pièces ensuite.</p>
+  </div>
+</section>
+
+<section id="telephone" aria-labelledby="t-tel">
+  <div class="tete-section"><h2 id="t-tel">Téléphone</h2><p>Portrait, une main. Le téléphone prend la couleur de son joueur. Les actions sont dans la moitié basse, à portée du pouce.</p></div>
+  <div class="grille-tel">
+    <div class="tel-cadre bp-tel" style="--joueur:var(--j-ciel)" role="img" aria-label="Maquette téléphone : lancer de dé">
+      <div class="tel-ecran">
+        <div class="tel-statut"></div>
+        <div class="bp-entete">{{PIONG1}}<span class="bp-entete__pseudo">Samir</span><span class="bp-entete__tour">Tour 4 / 12</span></div>
+        <div class="tel-corps">
+          <div class="compteurs">
+            <div class="bp-compteur" style="display:grid">{{BLINK_PETIT}}<span class="bp-compteur__valeur">2</span><span class="bp-compteur__nom">Blinks</span></div>
+            <div class="bp-compteur" style="display:grid">{{PIECE}}<span class="bp-compteur__valeur">34</span><span class="bp-compteur__nom">pièces</span></div>
+            <div style="display:grid"><span class="bp-compteur__valeur">3<sup style="font-size:.5em">e</sup></span><span class="bp-compteur__nom">sur 8</span></div>
+          </div>
+          <div class="zone-pouce">
+            <div class="de-centre">
+              <button class="bp-bouton-de" type="button">{{DE}}Lancer</button>
+              <p>Tout le monde lance en même temps.</p>
+            </div>
+            <div class="objets-titre">Utiliser un objet ? <span>avant le lancer</span></div>
+            <div class="bp-chrono" aria-label="10 secondes pour choisir"><i></i></div>
+            <div class="bp-objets">
+              <button class="bp-objet" type="button" aria-pressed="true"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="9" width="22" height="22" rx="5" fill="#FFF3D6" stroke="#0E1652" stroke-width="3"/><rect x="15" y="3" width="22" height="22" rx="5" fill="#FFF3D6" stroke="#0E1652" stroke-width="3"/><circle cx="21" cy="9" r="2.4" fill="#0E1652"/><circle cx="31" cy="19" r="2.4" fill="#0E1652"/><circle cx="9" cy="25" r="2.4" fill="#0E1652"/></svg>Dé double</button>
+              <button class="bp-objet" type="button" aria-pressed="false"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="M8 6 v14 a12 12 0 0 0 24 0 V6 h-8 v14 a4 4 0 0 1 -8 0 V6z" fill="#FF6B4A" stroke="#0E1652" stroke-width="3" stroke-linejoin="round"/><rect x="8" y="6" width="8" height="6" fill="#DCE3FF"/><rect x="24" y="6" width="8" height="6" fill="#DCE3FF"/></svg>Aimant à pièces</button>
+              <div class="bp-objet bp-objet--vide">vide</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="tel-cadre bp-tel" style="--joueur:var(--j-lagon)" role="img" aria-label="Maquette téléphone : la Station, boutique d’objets">
+      <div class="tel-ecran">
+        <div class="tel-statut"></div>
+        <div class="bp-entete">{{PIONG5}}<span class="bp-entete__pseudo">Inès</span><span class="bp-entete__tour">Tour 4 / 12</span></div>
+        <div class="tel-corps">
+          <div><div class="station-titre">La Station</div><p class="doux" style="font-size:15px">Tu passes devant la boutique. Tu as <b style="color:var(--c-lampe)">18 pièces</b>, 2 objets sur 3.</p></div>
+          <p class="rattrapage">Tu es dernière : tout est 20 % moins cher pour toi ce tour-ci.</p>
+          <div class="article"><svg width="56" height="56" viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="9" width="22" height="22" rx="5" fill="#FFF3D6" stroke="#0E1652" stroke-width="3"/><rect x="15" y="3" width="22" height="22" rx="5" fill="#FFF3D6" stroke="#0E1652" stroke-width="3"/><circle cx="21" cy="9" r="2.4" fill="#0E1652"/><circle cx="31" cy="19" r="2.4" fill="#0E1652"/><circle cx="9" cy="25" r="2.4" fill="#0E1652"/></svg><div><b>Dé double</b><small>Lance deux dés, additionne.</small></div><div class="prix"><span>{{PIECE}}8</span><button class="bp-bouton" type="button">Acheter</button></div></div>
+          <div class="article"><svg width="56" height="56" viewBox="0 0 40 40" aria-hidden="true"><path d="M8 6 v14 a12 12 0 0 0 24 0 V6 h-8 v14 a4 4 0 0 1 -8 0 V6z" fill="#FF6B4A" stroke="#0E1652" stroke-width="3" stroke-linejoin="round"/><rect x="8" y="6" width="8" height="6" fill="#DCE3FF"/><rect x="24" y="6" width="8" height="6" fill="#DCE3FF"/></svg><div><b>Aimant à pièces</b><small>Attire 5 pièces d’un joueur choisi.</small></div><div class="prix"><span>{{PIECE}}12</span><button class="bp-bouton" type="button">Acheter</button></div></div>
+          <div class="article"><svg width="56" height="56" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" fill="#DCE3FF" stroke="#0E1652" stroke-width="3"/><path d="M20 7 L25 20 L20 33 L15 20Z" fill="#FF6B4A" stroke="#0E1652" stroke-width="2.5" stroke-linejoin="round"/></svg><div><b>Boussole à Blink</b><small>Montre où ira le prochain Blink.</small></div><div class="prix"><span>{{PIECE}}20</span><button class="bp-bouton" type="button" disabled>Trop cher</button></div></div>
+          <div class="zone-pouce"><button class="bp-bouton bp-bouton--secondaire bp-bouton--large" type="button">Rien pour moi</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="notes-tel">
+      <div><h3>Une main, le pouce en bas</h3><p>Dans l’étude de Steven Hoober (1 333 observations, 2013), 49 % des personnes tiennent le téléphone d’une main. Le bouton du dé (200 px) et les objets sont dans la moitié basse ; rien d’utile dans le premier quart de l’écran.</p></div>
+      <div><h3>Cibles de 48 px au moins</h3><p>Valeur Android ; Apple conseille 44 pt par défaut. Les boutons principaux font 64 px de haut, avec un relief plein qui s’enfonce au toucher.</p></div>
+      <div><h3>Ta couleur, ton téléphone</h3><p>En-tête, bouton du dé et sélection prennent la couleur du joueur, texte nuit dessus (contraste de 4,75:1 au moins pour les huit couleurs).</p></div>
+      <div><h3>Objets d’exemple</h3><p>Dé double, Aimant à pièces, Boussole à Blink : noms et prix provisoires, la liste du 31 vient du game design.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="mouvement" aria-labelledby="t-mvt">
+  <div class="tete-section"><h2 id="t-mvt">Mouvement</h2><p>On n’anime que la position, l’échelle et l’opacité. Chaque gros événement tient en 15 secondes au plus.</p></div>
+  <div class="grille-mvt">
+    <div class="demo">
+      <div class="mini-ecran"><div class="s1">Plateau · tour 4</div><div class="s2">Clin d’œil n° 3<small>Qui l’a dit ?</small></div><div class="paupieres demo-paupieres"></div></div>
+      <p><b>Transition « paupières ».</b> Deux rideaux de la couleur rue se ferment comme un œil (220 ms), la scène change dans le noir (100 ms), l’œil se rouvre (280 ms).</p>
+    </div>
+    <div class="demo">
+      <div class="demo-gain"><span class="g">{{PIECE}}+3</span><span class="p">{{PIECE}}−3</span></div>
+      <p><b>Gain et perte.</b> 900 ms. Le gain monte, la perte descend en tremblant : le sens se lit sans la couleur.</p>
+    </div>
+    <div class="demo">
+      {{MIRA}}
+      <p><b>Mira</b>, l’animatrice, est une étoile variable. Elle cligne de l’œil pour annoncer, sa couronne respire quand elle parle.</p>
+      <table class="durees"><tr><td>Clin d’œil</td><td>470 ms</td></tr><tr><td>Achat d’un Blink</td><td>2,4 s</td></tr><tr><td>Vol de pièces</td><td>≤ 12 s</td></tr><tr><td>Bonus de fin, chacun</td><td>≤ 8 s</td></tr></table>
+    </div>
+  </div>
+</section>
+
+<footer class="pied">
+  <div>
+    <h3>Ce qui vient d’Aperçu (même client)</h3>
+    <ul>
+      <li>Fond « heure bleue » : outremer, nuit, rue, relevé, trait, lampe, brume, store (rouge), vitrine.</li>
+      <li>L’étoile à huit rais inégaux (ciel du plateau, couronne de Mira, gravure des pièces), le champ d’étoiles et son scintillement.</li>
+      <li>La police Atkinson Hyperlegible Next et ses fichiers, la structure du design system (tokens, polices, composants), la méthode du générateur Python.</li>
+    </ul>
+    <div class="logos-pied">{{LOGO_HORIZONTAL}}<div class="clair">{{LOGO_HORIZONTAL_LAMPE}}</div></div>
+  </div>
+  <div>
+    <h3>Licences</h3>
+    <p>Unbounded, Atkinson Hyperlegible Next et Atkinson Hyperlegible Mono : SIL Open Font License 1.1 (fichiers et licences dans <code>system/fonts/</code>). Tous les dessins de cette planche sont originaux et générés par <code>outils/generer.py</code>. Détails : <code>04-identite.md</code>, <code>sources.md</code>.</p>
+  </div>
+</footer>
+</main>
+</body>
+</html>

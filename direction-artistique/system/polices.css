@@ -1,0 +1,51 @@
+/*
+  Blink Party — polices hébergées avec le jeu (aucun appel réseau pendant la
+  soirée : le Wi-Fi d’une maison pleine est le premier point fragile).
+  À charger avant tokens.css. Licence : SIL Open Font License 1.1, texte joint
+  dans fonts/ pour chaque famille.
+
+  - Unbounded (titres, chiffres, logo) : police variable, axe wght 200 à 900,
+    dépôt google/fonts (ofl/unbounded), réduite au jeu latin (fontTools).
+    Licence : fonts/Unbounded-OFL.txt
+  - Atkinson Hyperlegible Next (texte) : fichiers repris tels quels d’Aperçu
+    (design/system/fonts/), axe wght 200 à 800, romain et italique.
+    Licence : fonts/AtkinsonHyperlegibleNext-OFL.txt
+  - Atkinson Hyperlegible Mono (code de partie) : dépôt google/fonts
+    (ofl/atkinsonhyperlegiblemono), réduite au jeu latin.
+    Licence : fonts/AtkinsonHyperlegibleMono-OFL.txt
+
+  Aucune de ces polices n’a l’espace fine insécable (U+202F) : utiliser
+  l’espace insécable U+00A0 avant « : ; ! ? ».
+*/
+
+@font-face {
+  font-family: "Unbounded";
+  src: url("fonts/Unbounded-wght.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("fonts/AtkinsonHyperlegibleNext-Roman.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("fonts/AtkinsonHyperlegibleNext-Italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Atkinson Hyperlegible Mono";
+  src: url("fonts/AtkinsonHyperlegibleMono-wght.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+}

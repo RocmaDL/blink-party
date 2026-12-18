@@ -1,0 +1,176 @@
+{
+ "3": {
+  "blinks_moy": 1.67,
+  "blinks_ecart_type": 0.92,
+  "ecart_avant": 1.54,
+  "ecart_fin": 2.63,
+  "changements_leader": 2.43,
+  "retournement_bonus": 0.249,
+  "retournement_t3": 0.363,
+  "part_objets": 0.133,
+  "part_blinks": 0.355,
+  "pieces_restantes": 37.4,
+  "pieces_gagnees_par_joueur": 93.8
+ },
+ "4": {
+  "blinks_moy": 1.59,
+  "blinks_ecart_type": 0.91,
+  "ecart_avant": 1.83,
+  "ecart_fin": 2.83,
+  "changements_leader": 2.95,
+  "retournement_bonus": 0.329,
+  "retournement_t3": 0.472,
+  "part_objets": 0.145,
+  "part_blinks": 0.341,
+  "pieces_restantes": 36.9,
+  "pieces_gagnees_par_joueur": 92.8
+ },
+ "6": {
+  "blinks_moy": 1.51,
+  "blinks_ecart_type": 0.9,
+  "ecart_avant": 2.14,
+  "ecart_fin": 3.03,
+  "changements_leader": 3.68,
+  "retournement_bonus": 0.43,
+  "retournement_t3": 0.56,
+  "part_objets": 0.156,
+  "part_blinks": 0.32,
+  "pieces_restantes": 38.7,
+  "pieces_gagnees_par_joueur": 94.5
+ },
+ "8": {
+  "blinks_moy": 1.46,
+  "blinks_ecart_type": 0.88,
+  "ecart_avant": 2.31,
+  "ecart_fin": 3.11,
+  "changements_leader": 4.15,
+  "retournement_bonus": 0.492,
+  "retournement_t3": 0.623,
+  "part_objets": 0.165,
+  "part_blinks": 0.313,
+  "pieces_restantes": 37.7,
+  "pieces_gagnees_par_joueur": 93.2
+ },
+ "durees_reelles": {
+  "30min_3j": {
+   "tours": 5,
+   "prix_blink": 10,
+   "tour_s": 268,
+   "blinks_moy": 0.81,
+   "ecart_avant": 1.13,
+   "ecart_fin": 2.13,
+   "retournement_bonus": 0.386,
+   "part_objets": 0.121
+  },
+  "30min_4j": {
+   "tours": 5,
+   "prix_blink": 10,
+   "tour_s": 276,
+   "blinks_moy": 0.75,
+   "ecart_avant": 1.32,
+   "ecart_fin": 2.21,
+   "retournement_bonus": 0.503,
+   "part_objets": 0.129
+  },
+  "30min_6j": {
+   "tours": 5,
+   "prix_blink": 10,
+   "tour_s": 291,
+   "blinks_moy": 0.72,
+   "ecart_avant": 1.51,
+   "ecart_fin": 2.33,
+   "retournement_bonus": 0.571,
+   "part_objets": 0.133
+  },
+  "30min_8j": {
+   "tours": 5,
+   "prix_blink": 10,
+   "tour_s": 306,
+   "blinks_moy": 0.69,
+   "ecart_avant": 1.61,
+   "ecart_fin": 2.37,
+   "retournement_bonus": 0.605,
+   "part_objets": 0.136
+  },
+  "60min_3j": {
+   "tours": 12,
+   "prix_blink": 20,
+   "tour_s": 268,
+   "blinks_moy": 1.66,
+   "ecart_avant": 1.55,
+   "ecart_fin": 2.64,
+   "retournement_bonus": 0.252,
+   "part_objets": 0.131
+  },
+  "60min_4j": {
+   "tours": 12,
+   "prix_blink": 20,
+   "tour_s": 276,
+   "blinks_moy": 1.57,
+   "ecart_avant": 1.81,
+   "ecart_fin": 2.76,
+   "retournement_bonus": 0.341,
+   "part_objets": 0.148
+  },
+  "60min_6j": {
+   "tours": 11,
+   "prix_blink": 20,
+   "tour_s": 291,
+   "blinks_moy": 1.34,
+   "ecart_avant": 2.04,
+   "ecart_fin": 2.93,
+   "retournement_bonus": 0.428,
+   "part_objets": 0.153
+  },
+  "60min_8j": {
+   "tours": 10,
+   "prix_blink": 15,
+   "tour_s": 306,
+   "blinks_moy": 1.4,
+   "ecart_avant": 2.41,
+   "ecart_fin": 3.14,
+   "retournement_bonus": 0.464,
+   "part_objets": 0.17
+  },
+  "90min_3j": {
+   "tours": 19,
+   "prix_blink": 30,
+   "tour_s": 268,
+   "blinks_moy": 2.22,
+   "ecart_avant": 1.47,
+   "ecart_fin": 2.7,
+   "retournement_bonus": 0.219,
+   "part_objets": 0.136
+  },
+  "90min_4j": {
+   "tours": 18,
+   "prix_blink": 30,
+   "tour_s": 276,
+   "blinks_moy": 1.94,
+   "ecart_avant": 1.69,
+   "ecart_fin": 2.81,
+   "retournement_bonus": 0.319,
+   "part_objets": 0.148
+  },
+  "90min_6j": {
+   "tours": 17,
+   "prix_blink": 30,
+   "tour_s": 291,
+   "blinks_moy": 1.72,
+   "ecart_avant": 1.94,
+   "ecart_fin": 2.94,
+   "retournement_bonus": 0.41,
+   "part_objets": 0.156
+  },
+  "90min_8j": {
+   "tours": 16,
+   "prix_blink": 25,
+   "tour_s": 306,
+   "blinks_moy": 1.81,
+   "ecart_avant": 2.36,
+   "ecart_fin": 3.19,
+   "retournement_bonus": 0.494,
+   "part_objets": 0.17
+  }
+ }
+}

@@ -1,0 +1,193 @@
+/*
+  Blink Party — tokens du design system
+  Source unique des valeurs. Toute couleur, taille ou durée d’un écran Blink
+  Party passe par une de ces variables. Mêmes valeurs dans tokens.json et
+  dans /DESIGN.md (qui fait foi en cas de doute).
+
+  Idée directrice : un ciel de poche où les étoiles font la fête et se
+  reconnaissent à un clin d’œil. Fond « heure bleue » repris d’Aperçu (même
+  client) ; couleurs de fête et jaune Blink propres à Blink Party.
+
+  Polices : charger system/polices.css (fichiers locaux) avant ce fichier,
+  ou la balise Google Fonts indiquée dans DESIGN.md.
+*/
+
+:root {
+  /* ------------------------------------------------------------------
+     1. Couleurs de base
+     (A) = valeur reprise telle quelle d’Aperçu (design/system/tokens.css).
+     Contrastes WCAG 2.x mesurés par outils/couleurs.py.
+     ------------------------------------------------------------------ */
+  --c-outremer: #14206E;   /* (A) fond du plateau télé, le ciel */
+  --c-nuit: #0E1652;       /* (A) fond des téléphones, contours des pions et des cases */
+  --c-rue: #080D3A;        /* (A) fond le plus profond, paupières des transitions */
+  --c-releve: #1C2A86;     /* (A) « ciel relevé » : panneaux posés sur le ciel */
+  --c-trait: #6D78C8;      /* (A) bordures sur sombre, jamais du texte : 3,54:1 sur outremer */
+  --c-lampe: #FFF3D6;      /* (A) texte principal : 13,03:1 sur outremer, 15,17:1 sur nuit */
+  --c-brume: #B9C2F0;      /* (A) texte secondaire : 8,24:1 sur outremer */
+  --c-store: #FF6B4A;      /* (A) case rouge, perte, erreur : 5,10:1 sur outremer */
+  --c-vitrine: #FFE9A8;    /* (A) couronne de Mira, décor seulement */
+
+  --c-blink: #FFD23F;      /* le jaune n’appartient qu’au Blink : 9,95:1 sur outremer */
+  --c-argent: #DCE3FF;     /* pièces (jamais jaunes) */
+  --c-argent-fonce: #8C97D6;
+
+  --c-case-bleue: #3F86FF; /* 4,15:1 sur outremer */
+  --c-case-rouge: var(--c-store);
+  --c-boutique: #33D69F;   /* 7,70:1 */
+  --c-chaos: #FF6FD8;      /* 5,83:1 */
+  --c-generique: var(--c-brume);
+  --c-anneau-bleue: #A9C9FF;      /* anneau intérieur des cases (décor) */
+  --c-anneau-rouge: #FFB4A3;
+  --c-anneau-boutique: #A6F0D4;
+
+  /* Décor des plateaux (jamais du texte) */
+  --d-ambre: #E9A35C;      /* (A) lumière chaude d’Aperçu */
+  --d-terre: #C96F45;
+  --d-braise: #B8563A;     /* (A) */
+  --d-allee: #2A3794;      /* (A) « plan-rue » : anneaux, allées */
+
+  /* ------------------------------------------------------------------
+     2. Les 8 couleurs de joueur (ordre d’attribution par défaut)
+     Toutes ≥ 4,08:1 sur outremer ; texte nuit dessus ≥ 4,75:1.
+     ΔE00 minimal entre deux joueurs : 20,8 en vision normale,
+     12,6 protanopie, 11,9 deutéranopie, 10,0 tritanopie (Machado 2009).
+     Chaque couleur va avec une forme d’astre unique : la couleur seule
+     ne doit jamais porter l’information.
+     ------------------------------------------------------------------ */
+  --j-tomate: #FF3D2E;
+  --j-ciel: #7AB4FF;
+  --j-pomme: #C8F290;
+  --j-lilas: #9670FF;
+  --j-mandarine: #FFA114;
+  --j-lagon: #3FE6E6;
+  --j-rose: #F7699F;
+  --j-lune: #F4F1E4;
+
+  /* ------------------------------------------------------------------
+     3. Rôles (à utiliser dans les composants)
+     ------------------------------------------------------------------ */
+  --fond: var(--c-outremer);
+  --fond-profond: var(--c-nuit);
+  --surface: var(--c-releve);
+  --texte: var(--c-lampe);
+  --texte-doux: var(--c-brume);
+  --trait: var(--c-trait);
+  --trait-discret: rgb(185 194 240 / 0.22);
+  --joueur: var(--j-ciel);          /* remplacé par la couleur du joueur sur son téléphone */
+  --joueur-texte: var(--c-nuit);    /* texte posé sur la couleur du joueur */
+  --gain: var(--c-lampe);           /* « +3 » : signe, flèche vers le haut et pièce, pas de vert */
+  --perte: var(--c-store);          /* « −3 » : signe moins (U+2212), mouvement vers le bas */
+  --erreur: var(--c-store);
+  --focus: var(--c-lampe);         /* pas le jaune : il est réservé au Blink */
+  --selection-fond: var(--c-lampe);
+  --selection-texte: var(--c-nuit);
+
+  /* ------------------------------------------------------------------
+     4. Typographie
+     ------------------------------------------------------------------ */
+  --police-titre: "Unbounded", "Arial Black", system-ui, sans-serif;
+  --police-texte: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --police-code: "Atkinson Hyperlegible Mono", ui-monospace, "Cascadia Mono", monospace;
+
+  /* Télé : pixels d’un canevas 1920 × 1080, calculés pour une télé de 55″
+     vue à 3 m (1 px ≈ 0,63 mm). --tv-echelle passe à 1.25 pour une télé
+     de moins de 50″ ou au-delà de 3,5 m. */
+  --tv-echelle: 1;
+  --tv-min: calc(36px * var(--tv-echelle));      /* plancher absolu : pseudos, légendes */
+  --tv-texte: calc(44px * var(--tv-echelle));    /* consignes, récap */
+  --tv-chiffre: calc(56px * var(--tv-echelle));  /* pièces, Blinks, rangs */
+  --tv-titre: calc(80px * var(--tv-echelle));
+  --tv-affiche: calc(136px * var(--tv-echelle)); /* nom du mini-jeu, gagnant */
+  --tv-code: calc(150px * var(--tv-echelle));    /* code court du lobby */
+
+  /* Téléphone (portrait, une main) */
+  --tel-min: 15px;
+  --tel-texte: 17px;
+  --tel-label: 15px;
+  --tel-bouton: 20px;
+  --tel-titre: 28px;
+  --tel-chiffre: 30px;
+  --tel-geant: 64px;
+
+  --interligne-titre: 1.08;
+  --interligne-texte: 1.5;
+  --approche-titre: -0.02em;
+  --approche-capitales: 0.12em;
+
+  /* ------------------------------------------------------------------
+     5. Espaces
+     ------------------------------------------------------------------ */
+  --e-1: 4px;
+  --e-2: 8px;
+  --e-3: 12px;
+  --e-4: 16px;
+  --e-5: 24px;
+  --e-6: 32px;
+  --e-7: 48px;
+  --e-8: 64px;
+  --e-9: 96px;
+  --tv-marge-x: 96px;   /* zone sûre : 5 % de 1920 */
+  --tv-marge-y: 54px;   /* zone sûre : 5 % de 1080 */
+  --tel-marge: 20px;
+
+  /* ------------------------------------------------------------------
+     6. Rayons, traits, ombres (aucune ombre floue : coûteuse sur une télé)
+     ------------------------------------------------------------------ */
+  --r-champ: 8px;
+  --r-bouton: 16px;
+  --r-carte: 22px;
+  --r-panneau: 32px;
+  --r-pastille: 999px;
+  --trait-pion: 6px;              /* contour nuit des pions et des cases (boîte de 120) */
+  --trait-panneau: 3px solid var(--c-trait);
+  --ombre-relief: 0 6px 0 var(--c-rue);        /* bouton au repos */
+  --ombre-relief-presse: 0 2px 0 var(--c-rue); /* bouton pressé : translateY(4px) */
+
+  /* ------------------------------------------------------------------
+     7. Tailles fixes
+     ------------------------------------------------------------------ */
+  --tv-pion: 88px;
+  --tv-case: 96px;
+  --tv-case-blink: 128px;
+  --tv-etiquette-h: 52px;
+  --tel-cible-min: 48px;
+  --tel-bouton-h: 64px;
+  --tel-bouton-de: 200px;
+
+  /* ------------------------------------------------------------------
+     8. Mouvement
+     ------------------------------------------------------------------ */
+  --d-instant: 120ms;
+  --d-court: 200ms;
+  --d-moyen: 360ms;
+  --d-long: 700ms;
+  --d-clin: 470ms;          /* fermeture 90 + tenue 120 + ouverture 260 */
+  --d-paupiere: 600ms;      /* transition : 220 fermeture, 100 noir, 280 ouverture */
+  --d-gain: 900ms;
+  --d-achat-blink: 2400ms;
+  --d-evenement-max: 15000ms;
+  --courbe-sortie: cubic-bezier(0.22, 1, 0.36, 1);     /* (A) */
+  --courbe-paupiere: cubic-bezier(0.65, 0, 0.35, 1);   /* (A) « entrée-sortie » */
+  --courbe-rebond: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* ------------------------------------------------------------------
+     9. Plans
+     ------------------------------------------------------------------ */
+  --z-plateau: 0;
+  --z-pions: 10;
+  --z-etiquettes: 20;
+  --z-hud: 100;
+  --z-scene: 200;
+  --z-paupieres: 1000;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --d-clin: 1ms;
+    --d-paupiere: 1ms;
+    --d-gain: 1ms;
+  }
+}
+
+::selection { background: var(--selection-fond); color: var(--selection-texte); }

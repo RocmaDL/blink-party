@@ -1,0 +1,2730 @@
+[
+ {
+  "id": "pummel-party-001",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Acidic Atoll",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-002",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Breaking Blocks",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "pummel-party-003",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Bullet Barrage",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "pummel-party-004",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Cannon Circle",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "pummel-party-005",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Explosive Exchange",
+  "verdict_claude": "B",
+  "famille_ou_raison": "E3 · Patate chaude"
+ },
+ {
+  "id": "pummel-party-006",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Laser Leap",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "pummel-party-007",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Magma & Mages",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-008",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Mortar Mayhem",
+  "verdict_claude": "B",
+  "famille_ou_raison": "O2 · Simon collectif"
+ },
+ {
+  "id": "pummel-party-009",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Searing Spotlights",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "pummel-party-010",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Snowy Spin",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-011",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Spooky Spikes",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "pummel-party-012",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Strategic Shockwave",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-013",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Temporal Trails",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-014",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Tunneling Tanks",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-015",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Aftershock Arena",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-016",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Altitude Attack",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-017",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Barn Brawl",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-018",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Crown Capture",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-019",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Daring Dogfight",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-020",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "House Hunting",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-021",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Motor Murder",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-022",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Pummel Punch",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-023",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Speedy Sabers",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-024",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Foggy Fall",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-025",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Miniature Motors",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-026",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Mystery Maze",
+  "verdict_claude": "B",
+  "famille_ou_raison": "O2 · Simon collectif"
+ },
+ {
+  "id": "pummel-party-027",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Rolly Ragdolls",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-028",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Rotor Race",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-029",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Rusty Racers",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-030",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Sidestep Slope",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-031",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Slippery Sprint",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-032",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Sorcerers Sprint",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-033",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Billiard Battle",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-034",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Bouncing Balls",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-035",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Bounding Blocks",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-036",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Elemental Escalation",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-037",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Forklift Fling",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-038",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Gift Grab",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "pummel-party-039",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Grifting Gifts",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-040",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Morphing Maze",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-041",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Sandy Search",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-042",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Traffic Theft",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-043",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Batty Batters",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "pummel-party-044",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Pack And Pile",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "pummel-party-045",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Risky Rubberbands",
+  "verdict_claude": "B",
+  "famille_ou_raison": "E4 · Jusqu’où ?"
+ },
+ {
+  "id": "pummel-party-046",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Rockin Rhythm",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "pummel-party-047",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Swift Shooters",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "pummel-party-048",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Animal Arithmetic",
+  "verdict_claude": "B",
+  "famille_ou_raison": "O4 · Compte et intrus"
+ },
+ {
+  "id": "pummel-party-049",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Fractured Faces",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N7 · Intérêt trop faible pour Blink (peu social, niveaux à concevoir, doublon, jeu de licence)"
+ },
+ {
+  "id": "pummel-party-050",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Memory Menu",
+  "verdict_claude": "B",
+  "famille_ou_raison": "O1 · Commande à retenir"
+ },
+ {
+  "id": "pummel-party-051",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Selfish Stride",
+  "verdict_claude": "B",
+  "famille_ou_raison": "E2 · Pont secret"
+ },
+ {
+  "id": "pummel-party-052",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Word Wars",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "pummel-party-053",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Sharky Swim",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "pummel-party-054",
+  "jeu": "Pummel Party",
+  "dossier": "pummel-party",
+  "nom": "Thunderous Trench",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "super-mario-party-jamboree-001",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Pont en déconstruction (Lumber Tumble)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-002",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Jeux du cirque (Big-Top Quiz)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "O4 · Compte et intrus"
+ },
+ {
+  "id": "super-mario-party-jamboree-003",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Reproduction photo (Camera-Ready)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N7 · Intérêt trop faible pour Blink (peu social, niveaux à concevoir, doublon, jeu de licence)"
+ },
+ {
+  "id": "super-mario-party-jamboree-004",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Manège survolté (Scare-ousel)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-005",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Conquête spatiale (Snag the Flags)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-006",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Pluie de sandwichs (Sandwiched)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-007",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Chemin brûlant (Hot Cross Blocks)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N7 · Intérêt trop faible pour Blink (peu social, niveaux à concevoir, doublon, jeu de licence)"
+ },
+ {
+  "id": "super-mario-party-jamboree-008",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Mauvaises ondes (Light-Wave Battle)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-009",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Intrus cachés (Thwomp the Difference)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "O4 · Compte et intrus"
+ },
+ {
+  "id": "super-mario-party-jamboree-010",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Souffle glacial (Cold Front)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-011",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Panique magmatique (Hot-Hot Hop)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-012",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Domino Whomp (Domination)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-013",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Lancer franc (Three Throw)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-014",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Pierre qui roule (Granite Getaway)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-015",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Penchant pour le golf (Tilt-a-Golf)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N2 · Détection de mouvement, caméra ou capteurs physiques indispensables"
+ },
+ {
+  "id": "super-mario-party-jamboree-016",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Illumination de château (Night Lights)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-017",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Coups sur clous (Hammer It Home)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-018",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Tri marin (Twist and Sort)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-019",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Atmosphère électrique (Shuttle Scuttle)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-020",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Mini-triathlon (Tiny Triathlon)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-021",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Pioche au trésor (Pickax Dash)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-022",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Clés en mains (Gate Key-pers)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N5 · Trop long même raccourci (plateau, cartes, campagne, tour par tour)"
+ },
+ {
+  "id": "super-mario-party-jamboree-023",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Pinglisses sur la banquise (Sled to the Edge)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-024",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Patin sur pièces (Rinks to Riches)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-025",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Monnaie à bascule (Treetop Treasure)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-026",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Trésors maritimes (Treasure Divers)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-027",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Plateformes péril (Platform Peril)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-028",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Auto-tamponneuse ! (Stamp Out!)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-029",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Fourmilis dans les jambes (Trample-line)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-030",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Canon au crépuscule (Sunset Standoff)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-031",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Frénésie à l’emporte-pièce (Cookie Cutters)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-032",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Largage de pointes (Unfriendly Flying Object)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-033",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Partie de cache-frappe (Lost and Pound)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "E2 · Pont secret"
+ },
+ {
+  "id": "super-mario-party-jamboree-034",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Archerie sur rail (Arch Rivals)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-035",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Roule-Mabroules (On-Again, Off-Again)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-036",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Match de booxe (Broozer Bash)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-037",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Pêche à la cage (Cage Catch)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "super-mario-party-jamboree-038",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "La riche rivière de Plessie (Income Stream)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-039",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Boules surprises (Blame It on the Crane)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-040",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Bataille de neige (Snow Brawl)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-041",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Panique boursière (Squeaky Shakedown)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-042",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Rappel sur le fil (Rocky Rope Race)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "super-mario-party-jamboree-043",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Fruits sélectifs (Pickin’ Produce)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-044",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "À parts égales (Prime Cut)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-045",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Dorrie-pédalo (Dorrie Pedal-Paddle)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "super-mario-party-jamboree-046",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Bras de fer mécanique (Robo Arm Wrestle)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-047",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Ombres superposées (Shadow Play)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "super-mario-party-jamboree-048",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Mémoire partagée (Match Makers)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "O3 · Paires"
+ },
+ {
+  "id": "super-mario-party-jamboree-049",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Les mèches panique (Defuse or Lose)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "super-mario-party-jamboree-050",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Saute-canon (Jump the Gun)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "super-mario-party-jamboree-051",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Co-pilotage (Two-Axis Taxi)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "super-mario-party-jamboree-052",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Rouage de la fortune (Tricky Turntable)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "super-mario-party-jamboree-053",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Trésor au lasso (Coin Corral)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-054",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Pêche à la minute (Fast Fishing)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-055",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Distribaffe (Slappy-Go-Round)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-056",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Bowling à l’ancienne (Stone-Eye Bowling)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-057",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Fuzzys à la perche (Fuzzy Heights)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-058",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Billes en tête (All the Marbles)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-059",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Bille roulante (Roll with It)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-060",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Trajectoire sur roue (Prize Line)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-061",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Poussée de pierre (A Stone’s Throw)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-062",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Paire payante (Flip ’n Find)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "O3 · Paires"
+ },
+ {
+  "id": "super-mario-party-jamboree-063",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Belle bagatelle (Prize Drop)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-064",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Mix de Mario (Mario’s Three-peat)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "super-mario-party-jamboree-065",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Énigmes au manoir de Luigi (Luigi Rescue Operation)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N5 · Trop long même raccourci (plateau, cartes, campagne, tour par tour)"
+ },
+ {
+  "id": "super-mario-party-jamboree-066",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Le répit de Peach (Peach’s Day Off)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "super-mario-party-jamboree-067",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Parcours sportif de Daisy (Daisy’s Field Day)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-068",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Quiz télévisé de Wario (Wario’s Buzzer Beater)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "Q1 · Quiz éclair"
+ },
+ {
+  "id": "super-mario-party-jamboree-069",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Flipper avec Waluigi (Waluigi’s Pinball Arcade)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-070",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Course à dos de Yoshi (Yoshi’s Mountain Race)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-071",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Snowboard avec Harmonie (Rosalina’s Radical Race)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-072",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Bongo rythmique de DK (DK’s Konga Line)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-073",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Sur le ring de Bowser Jr. (Jr.’s Jauntlet)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-074",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Face à Dranguille (Dragoneel Slayers)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-075",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Face à Méga Butitine (Mega Stingby Stompers)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-076",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Face à Méga Torti Taupe (Mega Rocky Wrench Wreckers)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-077",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Face à Boss Frère Sumo (Boss Sumo Bro Blitzers)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N7 · Intérêt trop faible pour Blink (peu social, niveaux à concevoir, doublon, jeu de licence)"
+ },
+ {
+  "id": "super-mario-party-jamboree-078",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Face au faux Bowser (Bowser Crashers)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-079",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Tape taupe mécanique (Noggin Knock)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-080",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Casse-brikoopa (Brick Breaker)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-081",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Cuisson parfaite (Gold ’n Brown)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-082",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Sables piquants (Spike’s Gambit)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-083",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Chute des prix (Down the Hatch)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-084",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Cybercircuit (Lane Change)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-085",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Panneau d’alignement (Coin Conveyor)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N7 · Intérêt trop faible pour Blink (peu social, niveaux à concevoir, doublon, jeu de licence)"
+ },
+ {
+  "id": "super-mario-party-jamboree-086",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "En plus grand nombre (Which Door Has More?)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "O4 · Compte et intrus"
+ },
+ {
+  "id": "super-mario-party-jamboree-087",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Canonnade de haut vol (Sky-High Cannons)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-088",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Tout feu, tout flamme (Burning Bridges)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-089",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Fuite en fer (Castle Hassle)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-090",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Chance au trésor (Sleight of Shell)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "O4 · Compte et intrus"
+ },
+ {
+  "id": "super-mario-party-jamboree-091",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Montée périlleuse (Fire Away)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-092",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Casse-pipe de tuiles (The Floor Is Falling)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "super-mario-party-jamboree-093",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Jus de pomme artisanal (Juiceworks)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "super-mario-party-jamboree-094",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "À la volée (Ball Volley)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "super-mario-party-jamboree-095",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Bingo-canon (Ballistic Bingo)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "super-mario-party-jamboree-096",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Grand Bob-ombardement (Bath Bob-ombs)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "super-mario-party-jamboree-097",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Arrose-Chomp (Chomp Wash)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "super-mario-party-jamboree-098",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Huit à la suite (Match! That! Item!)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-099",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Dans le bon ordre (Trading Cards)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "K3 · Dans le bon ordre"
+ },
+ {
+  "id": "super-mario-party-jamboree-100",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Course contre Wiggler (Ski-daddle)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "super-mario-party-jamboree-101",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "En un sens (Look This Way)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-102",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Puzzles à tout va (Puzzle Pandemonium)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "super-mario-party-jamboree-103",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Ragoût acoustique (Soup Troupe)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-104",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Quatuor à la cuillère (Parfait the Course)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-105",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Gâteau en gamme (Whisk Cream)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-106",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Beurre à la mesure (Spread ’n Butter)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-107",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Tempo à la poêle (Short-Stack Chef)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-108",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Burgers baroques (Burger Builders)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-109",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Sandwichs symphoniques (Footlong Frenzy)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-110",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Chorégraphie du curry (Copycat Curry)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-111",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Opérette des brochettes (En Barb!)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-112",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Ballade de la salade (On the Beet)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-113",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Carapaces sur table (Shell Hockey)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-114",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Courrier indésirable (Bowser Filter)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-115",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Empile-peluches (Stuffie Stacker)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-116",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Carambolage (Pull-Back Attack)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-117",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Avalanche de dominos (Domino Effect)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "super-mario-party-jamboree-118",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Bob-omb de peinture (Bob-omb Makeover)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-119",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Sauvetage sous tension (Toad-ally Electric Escape)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-120",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "À fond les ballons (Ice and Easy)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-121",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Rangement explosif (Bob-omb Toss)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-122",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Pêche épineuse (Net Gains)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-123",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Tour de main (Get a Grip)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "super-mario-party-jamboree-124",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "À en perdre la boule (What’s the Scoop?)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "super-mario-party-jamboree-125",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Fête des voisins (Knock-Knock Match)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "O3 · Paires"
+ },
+ {
+  "id": "super-mario-party-jamboree-126",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Goombas en chantier (Goomba Scoopas)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "super-mario-party-jamboree-127",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Fine fleur du fitness (Talking Flower Says)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N2 · Détection de mouvement, caméra ou capteurs physiques indispensables"
+ },
+ {
+  "id": "super-mario-party-jamboree-128",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Interro surprise (Hitting It Rich)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N2 · Détection de mouvement, caméra ou capteurs physiques indispensables"
+ },
+ {
+  "id": "super-mario-party-jamboree-129",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Acrobaties Goombas (Goombalancing Act)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N2 · Détection de mouvement, caméra ou capteurs physiques indispensables"
+ },
+ {
+  "id": "super-mario-party-jamboree-130",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Freinage de précision (Bowser Chicken)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N2 · Détection de mouvement, caméra ou capteurs physiques indispensables"
+ },
+ {
+  "id": "super-mario-party-jamboree-131",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Parcours de vocalises (Speak Up, Junior!)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N2 · Détection de mouvement, caméra ou capteurs physiques indispensables"
+ },
+ {
+  "id": "super-mario-party-jamboree-132",
+  "jeu": "Super Mario Party Jamboree",
+  "dossier": "super-mario-party-jamboree",
+  "nom": "Le rythme dans la peau (Bowser Beats)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N2 · Détection de mouvement, caméra ou capteurs physiques indispensables"
+ },
+ {
+  "id": "everybody-1-2-switch-001",
+  "jeu": "Everybody 1-2-Switch!",
+  "dossier": "everybody-1-2-switch",
+  "nom": "Ballons à gonfler (Balloons)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N2 · Détection de mouvement, caméra ou capteurs physiques indispensables"
+ },
+ {
+  "id": "everybody-1-2-switch-002",
+  "jeu": "Everybody 1-2-Switch!",
+  "dossier": "everybody-1-2-switch",
+  "nom": "Combat de hanches (Hip Bump)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N2 · Détection de mouvement, caméra ou capteurs physiques indispensables"
+ },
+ {
+  "id": "everybody-1-2-switch-003",
+  "jeu": "Everybody 1-2-Switch!",
+  "dossier": "everybody-1-2-switch",
+  "nom": "Cache-cache Joy-Con (Joy-Con Hide & Seek)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N2 · Détection de mouvement, caméra ou capteurs physiques indispensables"
+ },
+ {
+  "id": "everybody-1-2-switch-004",
+  "jeu": "Everybody 1-2-Switch!",
+  "dossier": "everybody-1-2-switch",
+  "nom": "Course de relais (Relay Race)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N2 · Détection de mouvement, caméra ou capteurs physiques indispensables"
+ },
+ {
+  "id": "everybody-1-2-switch-005",
+  "jeu": "Everybody 1-2-Switch!",
+  "dossier": "everybody-1-2-switch",
+  "nom": "Duel au sabre (Samurai Sword Fight)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N2 · Détection de mouvement, caméra ou capteurs physiques indispensables"
+ },
+ {
+  "id": "everybody-1-2-switch-006",
+  "jeu": "Everybody 1-2-Switch!",
+  "dossier": "everybody-1-2-switch",
+  "nom": "Photo couleur (Color Shoot)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "H1 · Chasse à la couleur"
+ },
+ {
+  "id": "everybody-1-2-switch-007",
+  "jeu": "Everybody 1-2-Switch!",
+  "dossier": "everybody-1-2-switch",
+  "nom": "Glacier (Ice Cream Parlor)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "O1 · Commande à retenir"
+ },
+ {
+  "id": "everybody-1-2-switch-008",
+  "jeu": "Everybody 1-2-Switch!",
+  "dossier": "everybody-1-2-switch",
+  "nom": "Enchères (Auction)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "E1 · Vente aux enchères"
+ },
+ {
+  "id": "everybody-1-2-switch-009",
+  "jeu": "Everybody 1-2-Switch!",
+  "dossier": "everybody-1-2-switch",
+  "nom": "Bingo (Bingo)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "K2 · Bingo de salon"
+ },
+ {
+  "id": "everybody-1-2-switch-010",
+  "jeu": "Everybody 1-2-Switch!",
+  "dossier": "everybody-1-2-switch",
+  "nom": "Bonjour, ovni ! (UFOs)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N2 · Détection de mouvement, caméra ou capteurs physiques indispensables"
+ },
+ {
+  "id": "everybody-1-2-switch-011",
+  "jeu": "Everybody 1-2-Switch!",
+  "dossier": "everybody-1-2-switch",
+  "nom": "Minuteur de cuisine (Kitchen Timer)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "O5 · Compte à l’aveugle"
+ },
+ {
+  "id": "everybody-1-2-switch-012",
+  "jeu": "Everybody 1-2-Switch!",
+  "dossier": "everybody-1-2-switch",
+  "nom": "Chaises musicales (Musical Chairs)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N2 · Détection de mouvement, caméra ou capteurs physiques indispensables"
+ },
+ {
+  "id": "everybody-1-2-switch-013",
+  "jeu": "Everybody 1-2-Switch!",
+  "dossier": "everybody-1-2-switch",
+  "nom": "École des Ninjas (Ninjas)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N2 · Détection de mouvement, caméra ou capteurs physiques indispensables"
+ },
+ {
+  "id": "everybody-1-2-switch-014",
+  "jeu": "Everybody 1-2-Switch!",
+  "dossier": "everybody-1-2-switch",
+  "nom": "Quiz Show (Quiz Show)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "Q1 · Quiz éclair"
+ },
+ {
+  "id": "everybody-1-2-switch-015",
+  "jeu": "Everybody 1-2-Switch!",
+  "dossier": "everybody-1-2-switch",
+  "nom": "Squats (Squats)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N2 · Détection de mouvement, caméra ou capteurs physiques indispensables"
+ },
+ {
+  "id": "everybody-1-2-switch-016",
+  "jeu": "Everybody 1-2-Switch!",
+  "dossier": "everybody-1-2-switch",
+  "nom": "1, 2, 3, statue (Statues)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N2 · Détection de mouvement, caméra ou capteurs physiques indispensables"
+ },
+ {
+  "id": "everybody-1-2-switch-017",
+  "jeu": "Everybody 1-2-Switch!",
+  "dossier": "everybody-1-2-switch",
+  "nom": "Saut à la corde (Jump Rope)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N2 · Détection de mouvement, caméra ou capteurs physiques indispensables"
+ },
+ {
+  "id": "jackbox-001",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "You Don’t Know Jack 2015 (Pack 1)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "Q1 · Quiz éclair"
+ },
+ {
+  "id": "jackbox-002",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Drawful (Pack 1)",
+  "verdict_claude": "A",
+  "famille_ou_raison": "D1 · Légende truquée"
+ },
+ {
+  "id": "jackbox-003",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Word Spud (Pack 1)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "M3 · Mêmes mots"
+ },
+ {
+  "id": "jackbox-004",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Lie Swatter (Pack 1)",
+  "verdict_claude": "A",
+  "famille_ou_raison": "Q1 · Quiz éclair"
+ },
+ {
+  "id": "jackbox-005",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Fibbage XL (Pack 1)",
+  "verdict_claude": "A",
+  "famille_ou_raison": "R1 · Faux fait"
+ },
+ {
+  "id": "jackbox-006",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Fibbage 2 (Pack 2)",
+  "verdict_claude": "A",
+  "famille_ou_raison": "R1 · Faux fait"
+ },
+ {
+  "id": "jackbox-007",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Earwax (Pack 2)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "H3 · Bruitage"
+ },
+ {
+  "id": "jackbox-008",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Bidiots (Pack 2)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "E1 · Vente aux enchères"
+ },
+ {
+  "id": "jackbox-009",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Quiplash XL (Pack 2)",
+  "verdict_claude": "A",
+  "famille_ou_raison": "R3 · Duel de répliques"
+ },
+ {
+  "id": "jackbox-010",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Bomb Corp. (Pack 2)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "jackbox-011",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Quiplash 2 (Pack 3)",
+  "verdict_claude": "A",
+  "famille_ou_raison": "R3 · Duel de répliques"
+ },
+ {
+  "id": "jackbox-012",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Trivia Murder Party (Pack 3)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "Q4 · Quiz à vies"
+ },
+ {
+  "id": "jackbox-013",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Guesspionage (Pack 3)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "P1 · Pronostic de salon"
+ },
+ {
+  "id": "jackbox-014",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Fakin’ It (Pack 3)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "S3 · Le faussaire"
+ },
+ {
+  "id": "jackbox-015",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Tee K.O. (Pack 3)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "D3 · Atelier t-shirts"
+ },
+ {
+  "id": "jackbox-016",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Fibbage 3 (Pack 4)",
+  "verdict_claude": "A",
+  "famille_ou_raison": "R1 · Faux fait"
+ },
+ {
+  "id": "jackbox-017",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Survive the Internet (Pack 4)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "R3 · Duel de répliques"
+ },
+ {
+  "id": "jackbox-018",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Monster Seeking Monster (Pack 4)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N5 · Trop long même raccourci (plateau, cartes, campagne, tour par tour)"
+ },
+ {
+  "id": "jackbox-019",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Bracketeering (Pack 4)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "P2 · Casting"
+ },
+ {
+  "id": "jackbox-020",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Civic Doodle (Pack 4)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "D3 · Atelier t-shirts"
+ },
+ {
+  "id": "jackbox-021",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "You Don’t Know Jack: Full Stream (Pack 5)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "Q1 · Quiz éclair"
+ },
+ {
+  "id": "jackbox-022",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Split the Room (Pack 5)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "R5 · Coupe-groupe"
+ },
+ {
+  "id": "jackbox-023",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Mad Verse City (Pack 5)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "R3 · Duel de répliques"
+ },
+ {
+  "id": "jackbox-024",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Zeeple Dome (Pack 5)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "jackbox-025",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Patently Stupid (Pack 5)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "L1 · Diapo surprise"
+ },
+ {
+  "id": "jackbox-026",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Trivia Murder Party 2 (Pack 6)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "Q4 · Quiz à vies"
+ },
+ {
+  "id": "jackbox-027",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Role Models (Pack 6)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "P2 · Casting"
+ },
+ {
+  "id": "jackbox-028",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Joke Boat (Pack 6)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "R3 · Duel de répliques"
+ },
+ {
+  "id": "jackbox-029",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Dictionarium (Pack 6)",
+  "verdict_claude": "A",
+  "famille_ou_raison": "R2 · Faux mot"
+ },
+ {
+  "id": "jackbox-030",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Push the Button (Pack 6)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "S5 · Aliens à bord"
+ },
+ {
+  "id": "jackbox-031",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Quiplash 3 (Pack 7)",
+  "verdict_claude": "A",
+  "famille_ou_raison": "R3 · Duel de répliques"
+ },
+ {
+  "id": "jackbox-032",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "The Devils and the Details (Pack 7)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "jackbox-033",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Champ’d Up (Pack 7)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "D3 · Atelier t-shirts"
+ },
+ {
+  "id": "jackbox-034",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Talking Points (Pack 7)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "L1 · Diapo surprise"
+ },
+ {
+  "id": "jackbox-035",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Blather ’Round (Pack 7)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "M5 · Devine sans le dire"
+ },
+ {
+  "id": "jackbox-036",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Drawful: Animate (Pack 8)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "D1 · Légende truquée"
+ },
+ {
+  "id": "jackbox-037",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "The Wheel of Enormous Proportions (Pack 8)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N5 · Trop long même raccourci (plateau, cartes, campagne, tour par tour)"
+ },
+ {
+  "id": "jackbox-038",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Job Job (Pack 8)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "R3 · Duel de répliques"
+ },
+ {
+  "id": "jackbox-039",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "The Poll Mine (Pack 8)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "P1 · Pronostic de salon"
+ },
+ {
+  "id": "jackbox-040",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Weapons Drawn (Pack 8)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N5 · Trop long même raccourci (plateau, cartes, campagne, tour par tour)"
+ },
+ {
+  "id": "jackbox-041",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Fibbage 4 (Pack 9)",
+  "verdict_claude": "A",
+  "famille_ou_raison": "R1 · Faux fait"
+ },
+ {
+  "id": "jackbox-042",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Roomerang (Pack 9)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N5 · Trop long même raccourci (plateau, cartes, campagne, tour par tour)"
+ },
+ {
+  "id": "jackbox-043",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Junktopia (Pack 9)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "R3 · Duel de répliques"
+ },
+ {
+  "id": "jackbox-044",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Nonsensory (Pack 9)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "P1 · Pronostic de salon"
+ },
+ {
+  "id": "jackbox-045",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Quixort (Pack 9)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "Q3 · Frise et classement"
+ },
+ {
+  "id": "jackbox-046",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Tee K.O. 2 (Pack 10)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "D3 · Atelier t-shirts"
+ },
+ {
+  "id": "jackbox-047",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Timejinx (Pack 10)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "Q3 · Frise et classement"
+ },
+ {
+  "id": "jackbox-048",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "FixyText (Pack 10)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "R3 · Duel de répliques"
+ },
+ {
+  "id": "jackbox-049",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Dodo Re Mi (Pack 10)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "jackbox-050",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Hypnotorious (Pack 10)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "S1 · Mot de travers"
+ },
+ {
+  "id": "jackbox-051",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Fakin’ It All Night Long (Naughty Pack)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "S3 · Le faussaire"
+ },
+ {
+  "id": "jackbox-052",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Dirty Drawful (Naughty Pack)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "D1 · Légende truquée"
+ },
+ {
+  "id": "jackbox-053",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Let Me Finish (Naughty Pack)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "L1 · Diapo surprise"
+ },
+ {
+  "id": "jackbox-054",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Doominate (Pack 11)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "R3 · Duel de répliques"
+ },
+ {
+  "id": "jackbox-055",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Hear Say (Pack 11)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "H3 · Bruitage"
+ },
+ {
+  "id": "jackbox-056",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Cookie Haus (Pack 11)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "D3 · Atelier t-shirts"
+ },
+ {
+  "id": "jackbox-057",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Suspectives (Pack 11)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N5 · Trop long même raccourci (plateau, cartes, campagne, tour par tour)"
+ },
+ {
+  "id": "jackbox-058",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Legends of Trivia (Pack 11)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "jackbox-059",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "We Forgot a Card (Pack 12)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "R3 · Duel de répliques"
+ },
+ {
+  "id": "jackbox-060",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "MegaPals (Pack 12)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "M3 · Mêmes mots"
+ },
+ {
+  "id": "jackbox-061",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Debate and Switch (Pack 12)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "L1 · Diapo surprise"
+ },
+ {
+  "id": "jackbox-062",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Hyperface (Pack 12)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "H2 · Retouche de visages"
+ },
+ {
+  "id": "jackbox-063",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Idol Factions (Pack 12)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "jackbox-064",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Quiplash (Jeu seul)",
+  "verdict_claude": "A",
+  "famille_ou_raison": "R3 · Duel de répliques"
+ },
+ {
+  "id": "jackbox-065",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Fibbage (Jeu seul)",
+  "verdict_claude": "A",
+  "famille_ou_raison": "R1 · Faux fait"
+ },
+ {
+  "id": "jackbox-066",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Drawful 2 (Jeu seul)",
+  "verdict_claude": "A",
+  "famille_ou_raison": "D1 · Légende truquée"
+ },
+ {
+  "id": "jackbox-067",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "YDKJ Classic (Jeu seul)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "Q1 · Quiz éclair"
+ },
+ {
+  "id": "jackbox-068",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "The Jackbox Survey Scramble (Jeu seul)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "P1 · Pronostic de salon"
+ },
+ {
+  "id": "jackbox-069",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Trivia Murder Party 3 (Jeu seul)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "Q4 · Quiz à vies"
+ },
+ {
+  "id": "jackbox-070",
+  "jeu": "Jackbox",
+  "dossier": "jackbox",
+  "nom": "Fakin’ It XL (Jeu seul)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "S3 · Le faussaire"
+ },
+ {
+  "id": "plato-001",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Blitz League",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "plato-002",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Bounce",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "plato-003",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Brawlbots",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N3 · Action 3D, combat, course ou pilotage en temps réel"
+ },
+ {
+  "id": "plato-004",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Bubble Bay",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "plato-005",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Match Monsters",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "plato-006",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Plox",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "plato-007",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Skeeball",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "plato-008",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "4 in a Row",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "plato-009",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Backgammon",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "plato-010",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Bankroll",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N5 · Trop long même raccourci (plateau, cartes, campagne, tour par tour)"
+ },
+ {
+  "id": "plato-011",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Bloko",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N5 · Trop long même raccourci (plateau, cartes, campagne, tour par tour)"
+ },
+ {
+  "id": "plato-012",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Checkers",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "plato-013",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Chess",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "plato-014",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Conquest",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N5 · Trop long même raccourci (plateau, cartes, campagne, tour par tour)"
+ },
+ {
+  "id": "plato-015",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Dice Party",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N5 · Trop long même raccourci (plateau, cartes, campagne, tour par tour)"
+ },
+ {
+  "id": "plato-016",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Dominoes",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "plato-017",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Dots & Boxes",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "plato-018",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Go",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N5 · Trop long même raccourci (plateau, cartes, campagne, tour par tour)"
+ },
+ {
+  "id": "plato-019",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Legions",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "plato-020",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Ludo",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N5 · Trop long même raccourci (plateau, cartes, campagne, tour par tour)"
+ },
+ {
+  "id": "plato-021",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Mancala",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "plato-022",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Match It",
+  "verdict_claude": "B",
+  "famille_ou_raison": "O3 · Paires"
+ },
+ {
+  "id": "plato-023",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Minesweepers",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N7 · Intérêt trop faible pour Blink (peu social, niveaux à concevoir, doublon, jeu de licence)"
+ },
+ {
+  "id": "plato-024",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Reversi",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "plato-025",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Sea Battle",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "plato-026",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Bingo",
+  "verdict_claude": "B",
+  "famille_ou_raison": "K2 · Bingo de salon"
+ },
+ {
+  "id": "plato-027",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Big Two",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N5 · Trop long même raccourci (plateau, cartes, campagne, tour par tour)"
+ },
+ {
+  "id": "plato-028",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Bullsh!t",
+  "verdict_claude": "B",
+  "famille_ou_raison": "K1 · Menteur éclair"
+ },
+ {
+  "id": "plato-029",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Cribbage",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "plato-030",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Gin Rummy",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "plato-031",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Go Fish",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "plato-032",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Hearts",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N5 · Trop long même raccourci (plateau, cartes, campagne, tour par tour)"
+ },
+ {
+  "id": "plato-033",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Ocho",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N5 · Trop long même raccourci (plateau, cartes, campagne, tour par tour)"
+ },
+ {
+  "id": "plato-034",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Old Zombie",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N5 · Trop long même raccourci (plateau, cartes, campagne, tour par tour)"
+ },
+ {
+  "id": "plato-035",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Poker",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N5 · Trop long même raccourci (plateau, cartes, campagne, tour par tour)"
+ },
+ {
+  "id": "plato-036",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Spades",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "plato-037",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Truco",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "plato-038",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Conspiracy",
+  "verdict_claude": "B",
+  "famille_ou_raison": "S5 · Aliens à bord"
+ },
+ {
+  "id": "plato-039",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Deep Thots",
+  "verdict_claude": "B",
+  "famille_ou_raison": "R3 · Duel de répliques"
+ },
+ {
+  "id": "plato-040",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Draw Together",
+  "verdict_claude": "B",
+  "famille_ou_raison": "D2 · Devine mon dessin"
+ },
+ {
+  "id": "plato-041",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Dungeon Tales",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N5 · Trop long même raccourci (plateau, cartes, campagne, tour par tour)"
+ },
+ {
+  "id": "plato-042",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Rock Card",
+  "verdict_claude": "B",
+  "famille_ou_raison": "R4 · Le juge du rire"
+ },
+ {
+  "id": "plato-043",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "The Island",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N6 · Pas un jeu jouable, outil de salon ou règles non documentées"
+ },
+ {
+  "id": "plato-044",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Voice",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N6 · Pas un jeu jouable, outil de salon ou règles non documentées"
+ },
+ {
+  "id": "plato-045",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Werewolf",
+  "verdict_claude": "B",
+  "famille_ou_raison": "S5 · Aliens à bord"
+ },
+ {
+  "id": "plato-046",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Archery",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "plato-047",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Basketball",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "plato-048",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Bowling",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "plato-049",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Carrom",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "plato-050",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Cup Pong",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "plato-051",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Darts",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "plato-052",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Disc-O",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "plato-053",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Mini Golf",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "plato-054",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Pool",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "plato-055",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Table Soccer",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N1 · Réflexes, timing ou adresse au cœur du jeu"
+ },
+ {
+  "id": "plato-056",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Literati",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N4 · Impossible en individuel à 3–8 joueurs (duel, équipes, coopératif, un contre N)"
+ },
+ {
+  "id": "plato-057",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Spelldown",
+  "verdict_claude": "B",
+  "famille_ou_raison": "M4 · Mot mystère"
+ },
+ {
+  "id": "plato-058",
+  "jeu": "Plato",
+  "dossier": "plato",
+  "nom": "Wordbox",
+  "verdict_claude": "B",
+  "famille_ou_raison": "M2 · Grille à mots"
+ },
+ {
+  "id": "jklm-fun-001",
+  "jeu": "JKLM.fun",
+  "dossier": "jklm-fun",
+  "nom": "BombParty",
+  "verdict_claude": "B",
+  "famille_ou_raison": "M1 · Fragment de mot"
+ },
+ {
+  "id": "jklm-fun-002",
+  "jeu": "JKLM.fun",
+  "dossier": "jklm-fun",
+  "nom": "PopSauce",
+  "verdict_claude": "B",
+  "famille_ou_raison": "Q1 · Quiz éclair"
+ },
+ {
+  "id": "jklm-fun-003",
+  "jeu": "JKLM.fun",
+  "dossier": "jklm-fun",
+  "nom": "Game Selector (sélecteur de jeu)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N6 · Pas un jeu jouable, outil de salon ou règles non documentées"
+ },
+ {
+  "id": "jklm-fun-004",
+  "jeu": "JKLM.fun",
+  "dossier": "jklm-fun",
+  "nom": "Master of the Grid (cité, non proposé)",
+  "verdict_claude": "C",
+  "famille_ou_raison": "N6 · Pas un jeu jouable, outil de salon ou règles non documentées"
+ },
+ {
+  "id": "skribbl-io-001",
+  "jeu": "skribbl.io",
+  "dossier": "skribbl-io",
+  "nom": "skribbl.io (Pictionary en ligne, 3 modes de mot)",
+  "verdict_claude": "B",
+  "famille_ou_raison": "D2 · Devine mon dessin"
+ },
+ {
+  "id": "k-games-001",
+  "jeu": "K-Games",
+  "dossier": "k-games",
+  "nom": "Imposteur",
+  "verdict_claude": "A",
+  "famille_ou_raison": "S1 · Mot de travers"
+ },
+ {
+  "id": "k-games-002",
+  "jeu": "K-Games",
+  "dossier": "k-games",
+  "nom": "Spyfall",
+  "verdict_claude": "B",
+  "famille_ou_raison": "S2 · Où sommes-nous ?"
+ },
+ {
+  "id": "k-games-003",
+  "jeu": "K-Games",
+  "dossier": "k-games",
+  "nom": "Géoquizz",
+  "verdict_claude": "B",
+  "famille_ou_raison": "Q2 · Tour du monde"
+ },
+ {
+  "id": "k-games-004",
+  "jeu": "K-Games",
+  "dossier": "k-games",
+  "nom": "Kculture",
+  "verdict_claude": "B",
+  "famille_ou_raison": "Q1 · Quiz éclair"
+ },
+ {
+  "id": "k-games-005",
+  "jeu": "K-Games",
+  "dossier": "k-games",
+  "nom": "L’infiltré",
+  "verdict_claude": "B",
+  "famille_ou_raison": "S4 · Le sosie"
+ }
+]
