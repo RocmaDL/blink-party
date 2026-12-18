@@ -114,7 +114,7 @@ func _ready() -> void:
 
 
 func afficher_tour(n: int, total: int) -> void:
-	_tour.text = "Tour %d / %d" % [n, total]
+	_tour.text = "Tour %d / %d" % [maxi(n, 1), total]
 	var l: float = Polices.titre(700).get_string_size(_tour.text, HORIZONTAL_ALIGNMENT_LEFT, -1, TAILLE_BANNIERE).x
 	_tour_panneau.size.x = l + 80.0
 

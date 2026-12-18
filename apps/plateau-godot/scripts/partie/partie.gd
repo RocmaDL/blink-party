@@ -169,5 +169,10 @@ func _musique() -> void:
 	match etat.phase:
 		"ordre_passage", "annonce_tour", "tour_joueur":
 			Sons.musique("musique_plateau")
+			Sons.ambiance("ambiance_plateau")
+		"lobby":
+			Sons.musique("musique_lobby")
+			Sons.ambiance("")
 		_:
 			Sons.musique("")
+			Sons.ambiance("")

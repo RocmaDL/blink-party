@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import type { EtatPublic, Evenement } from "@blink/shared";
 import { creerPontPlateau } from "../../../lib/pont-plateau";
 
-// Aperçu du plateau Godot (maquette) : la page joue le rôle de la page télé et envoie
-// à l’iframe une suite scénarisée (3 joueurs, 1 tour), un lot après l’autre, en attendant
-// le `fini` de Godot, comme le fera le serveur. Développement uniquement.
-// Variante : ?qualite=basse coupe ombres et contours.
+// Aperçu du plateau Godot : la page joue le rôle de la page télé et envoie à l’iframe un tour
+// de 3 joueurs sur le plateau `potager-saturne` (64 cases), un lot après l’autre, en attendant
+// le `fini` de Godot, comme le fera le serveur. Le tour passe par un embranchement (P02), le
+// Blink (achat puis déplacement), la Station (B1a) et la case Vol de Blink (P13).
+// Développement uniquement. Variante : ?qualite=basse coupe ombres et contours.
 
 interface JoueurScenario {
   id: string;
@@ -20,33 +21,37 @@ interface JoueurScenario {
 }
 
 const JOUEURS: JoueurScenario[] = [
-  { id: "j1", pseudo: "Léa", astre: "anneau", couleur: "tomate", position: "P0", pieces: 14, blinks: 1 },
-  { id: "j2", pseudo: "Samir", astre: "croissant", couleur: "ciel", position: "P0", pieces: 9, blinks: 0 },
-  { id: "j3", pseudo: "Jo", astre: "comete", couleur: "pomme", position: "P1", pieces: 21, blinks: 2 },
+  { id: "j1", pseudo: "Léa", astre: "anneau", couleur: "tomate", position: "P00", pieces: 24, blinks: 1 },
+  { id: "j2", pseudo: "Samir", astre: "croissant", couleur: "ciel", position: "P00", pieces: 19, blinks: 0 },
+  { id: "j3", pseudo: "Jo", astre: "comete", couleur: "pomme", position: "P10", pieces: 21, blinks: 0 },
 ];
 
-/** Cases du chemin de la maquette (P0 à P15, boucle) ; embranchement P5 vers P6 ou Q1. */
-const BOUCLE = Array.from({ length: 16 }, (_, i) => `P${i}`);
+/** Étape du tour de jeu, telle que le serveur la publie dans `etat.etape`. */
+type Etape = "annonce" | "choix" | "de" | "deplacement" | "route" | "blink" | "station" | "case" | "fin";
 
-function suivant(c: string, choix: string): string {
-  if (c === "P5") return choix;
-  if (c.startsWith("Q")) return c === "Q4" ? "P9" : `Q${Number(c.slice(1)) + 1}`;
-  return BOUCLE[(BOUCLE.indexOf(c) + 1) % BOUCLE.length] ?? "P0";
+interface ContexteEtat {
+  tour: number;
+  phase: string;
+  actif: string | null;
+  etape: Etape | null;
+  pasRestants: number | null;
+  caseBlink: string;
 }
 
-function etatPublic(tour: number, actif: string | null, joueurs: JoueurScenario[]): EtatPublic {
+function etatPublic(c: ContexteEtat, joueurs: JoueurScenario[]): EtatPublic {
   // Seuls les champs utiles au plateau sont renseignés ; le reste n’est pas lu par Godot.
   return {
     version: 1,
     code: "TEST",
-    phase: "tour_joueur",
-    tour,
+    phase: c.phase,
+    tour: c.tour,
     reglages: { toursTotal: 8 },
     ordre: joueurs.map((j) => j.id),
-    joueurActifId: actif,
-    etape: actif ? "annonce" : null,
-    pasRestants: null,
+    joueurActifId: c.actif,
+    etape: c.etape,
+    pasRestants: c.pasRestants,
     joueurs: joueurs.map((j) => ({ ...j, estBot: false, connecte: true })),
+    plateau: { id: "potager-saturne", navetteOuverte: 1, caseBlink: c.caseBlink, prixBlink: 15 },
   } as unknown as EtatPublic;
 }
 
@@ -87,47 +92,128 @@ export default function ApercuPlateauGodot() {
     const qualite = new URLSearchParams(location.search).get("qualite") === "basse" ? "basse" : "haute";
     pont.envoyerConfig({ qualite });
     const joueurs = JOUEURS.map((j) => ({ ...j }));
-    pont.envoyerEtat(etatPublic(1, null, joueurs));
+    const ctx: ContexteEtat = { tour: 1, phase: "ordre_passage", actif: null, etape: null, pasRestants: null, caseBlink: "P02" };
+    const publier = (m: Partial<ContexteEtat> = {}) => {
+      Object.assign(ctx, m);
+      pont.envoyerEtat(etatPublic(ctx, joueurs));
+    };
+    publier();
 
     let n = 0;
-    const lot = (tour: number, parties: Record<string, unknown>[]): Evenement[] =>
-      parties.map((p) => ({ id: `e${++n}`, tour, ...p }) as unknown as Evenement);
+    const lot = (parties: Record<string, unknown>[]): Evenement[] =>
+      parties.map((p) => ({ id: `e${++n}`, tour: ctx.tour, ...p }) as unknown as Evenement);
     const jouer = (evts: Evenement[]) =>
       new Promise<void>((resolve) => {
         const dernier = evts[evts.length - 1];
         if (dernier) attentes.set(dernier.id, resolve);
         pont.envoyerEvenements(evts);
       });
+    const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+    const joueur = (id: string) => joueurs.find((x) => x.id === id)!;
 
-    // Valeurs de dé fixées et routes choisies : 4 puis 6 (embranchement vers Q1) puis 3.
-    const tours: { joueurId: string; de: number; route: string }[] = [
-      { joueurId: "j1", de: 4, route: "P6" },
-      { joueurId: "j2", de: 6, route: "Q1" },
-      { joueurId: "j3", de: 3, route: "P6" },
-    ];
+    /** Cases parcourues d’un coup (un événement `pas` par case). */
+    const pas = (id: string, chemin: string[], restantsDebut: number): Record<string, unknown>[] => {
+      const j = joueur(id);
+      let c = j.position;
+      return chemin.map((vers, i) => {
+        const e = { type: "pas", joueurId: id, de: c, vers, restants: restantsDebut - i - 1 };
+        c = vers;
+        return e;
+      });
+    };
+
+    /** Annonce du joueur, dé, puis `de` retombe : la suite est jouée par l’appelant. */
+    const ouvrirTour = async (id: string, valeur: number) => {
+      publier({ actif: id, etape: "annonce", pasRestants: null });
+      await jouer(lot([{ type: "tour_joueur", joueurId: id }]));
+      publier({ etape: "choix" });
+      await pause(800);
+      publier({ etape: "de", pasRestants: valeur });
+      await jouer(lot([{ type: "de", joueurId: id, valeurs: [valeur], total: valeur }]));
+    };
+    const avancer = async (id: string, chemin: string[], restantsDebut: number) => {
+      const evts = pas(id, chemin, restantsDebut);
+      publier({ etape: "deplacement", pasRestants: restantsDebut });
+      await jouer(lot(evts));
+      joueur(id).position = chemin[chemin.length - 1]!;
+      publier({ pasRestants: restantsDebut - chemin.length });
+    };
+    const finTour = async () => {
+      publier({ etape: "fin", pasRestants: null });
+      await pause(1200);
+    };
+    const gainPieces = async (id: string, delta: number, raison: string) => {
+      publier({ etape: "case" });
+      const j = joueur(id);
+      j.pieces = Math.max(j.pieces + delta, 0);
+      await jouer(lot([{ type: "pieces", joueurId: id, delta, raison }]));
+    };
 
     (async () => {
-      for (const t of tours) {
-        if (annule) return;
-        const j = joueurs.find((x) => x.id === t.joueurId)!;
-        pont.envoyerEtat(etatPublic(1, j.id, joueurs));
-        await jouer(lot(1, [{ type: "tour_joueur", joueurId: j.id }]));
-        await jouer(lot(1, [{ type: "de", joueurId: j.id, valeurs: [t.de], total: t.de }]));
-        const pas: Record<string, unknown>[] = [];
-        let c = j.position;
-        for (let i = 0; i < t.de; i++) {
-          const vers = suivant(c, t.route);
-          pas.push({ type: "pas", joueurId: j.id, de: c, vers, restants: t.de - i - 1 });
-          c = vers;
-        }
-        await jouer(lot(1, pas));
-        j.position = c;
-        const delta = ["P1", "P2", "P3", "P5", "P6", "P7", "Q1", "Q3"].includes(c) ? 3 : -3;
-        await jouer(lot(1, [{ type: "pieces", joueurId: j.id, delta, raison: "case" }]));
-        j.pieces += delta;
-        pont.envoyerEtat(etatPublic(1, j.id, joueurs));
-      }
-      pont.envoyerEtat(etatPublic(1, null, joueurs));
+      // Début de partie : dé d’ordre, annonce du tour, survol du plateau.
+      await jouer(lot([{ type: "ordre_passage", valeurs: { j1: 6, j2: 4, j3: 2 }, ordre: ["j1", "j2", "j3"] }]));
+      publier({ phase: "annonce_tour" });
+      await jouer(lot([{ type: "message", texte: "Tour 1 sur 8 : la navette 1 est ouverte." }]));
+      publier({ phase: "tour_joueur" });
+      if (annule) return;
+
+      // 1. Léa (dé 3) : passe sur le Blink en P02, l’achète, puis choisit la route du Potager (P03).
+      await ouvrirTour("j1", 3);
+      await avancer("j1", ["P01", "P02"], 3);
+      publier({ etape: "blink" });
+      await pause(1600);
+      publier({ etape: "case", caseBlink: "P21" });
+      const lea = joueur("j1");
+      lea.pieces -= 15;
+      lea.blinks += 1;
+      await jouer(
+        lot([
+          { type: "blink_achete", joueurId: "j1", prix: 15 },
+          { type: "pieces", joueurId: "j1", delta: -15, raison: "Blink" },
+          { type: "blink_deplace", de: "P02", vers: "P21" },
+        ]),
+      );
+      publier({ etape: "route" });
+      await pause(2400);
+      await avancer("j1", ["P03"], 1);
+      await gainPieces("j1", -3, "case rouge");
+      await finTour();
+      if (annule) return;
+
+      // 2. Samir (dé 3) : à l’embranchement P02, il prend le détour B1a, qui est la Station.
+      await ouvrirTour("j2", 3);
+      await avancer("j2", ["P01", "P02"], 3);
+      publier({ etape: "route" });
+      await pause(2400);
+      await avancer("j2", ["B1a"], 1);
+      publier({ etape: "station" });
+      await pause(3600);
+      publier({ etape: "case" });
+      joueur("j2").pieces -= 6;
+      await jouer(
+        lot([
+          { type: "pieces", joueurId: "j2", delta: -6, raison: "Station" },
+          { type: "objet_gagne", joueurId: "j2", source: "station" },
+        ]),
+      );
+      await finTour();
+      if (annule) return;
+
+      // 3. Jo (dé 3, parti de P10) : tombe sur P13, Vol de Blink : prend un Blink à Léa.
+      await ouvrirTour("j3", 3);
+      await avancer("j3", ["P11", "P12", "P13"], 3);
+      publier({ etape: "case" });
+      lea.blinks -= 1;
+      joueur("j3").blinks += 1;
+      await jouer(
+        lot([
+          { type: "blink_vole", voleurId: "j3", victimeId: "j1" },
+          { type: "scene", nom: "vol_blink", dureeMs: 8000, donnees: { voleurId: "j3", victimeId: "j1" } },
+        ]),
+      );
+      await finTour();
+
+      publier({ actif: null, etape: null });
       journal.termine = true;
     })();
 

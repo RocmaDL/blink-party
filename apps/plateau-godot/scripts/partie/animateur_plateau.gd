@@ -177,8 +177,8 @@ func _pas(evs: Array) -> void:
 		pion.afficher_compteur(restants[index])
 		pion.case_id = cibles[index]
 		plateau.camera.regler_yaw(plateau.yaw_pour_case(cibles[index]))
-		Sons.jouer("saut_case")
-		Sons.jouer("compteur_tic")
+		Sons.jouer("saut_case", index)
+		Sons.jouer("compteur_tic", index)
 		if index < cibles.size() - 1:
 			(plateau.cases[cibles[index]] as CasePlateau).passage()
 	pion.pas_fini.connect(fin_pas)

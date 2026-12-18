@@ -19,7 +19,12 @@ const QUARTIERS: Dictionary = {
 }
 ## Angle de caméra par quartier (la caméra est à l’intérieur de la boucle).
 const YAW_QUARTIER: Dictionary = {"potager": 0.0, "observatoire": -90.0, "port": 180.0, "verger": 90.0}
+## Angles propres à certaines cases : au coin de départ, la pente du Verger (P39 est 4 m plus haut)
+## cacherait la case et le pion si la caméra regardait depuis l’intérieur de la boucle.
+const YAW_CASE: Dictionary = {"P00": 48.0, "P01": 24.0}
 const HAUT_CASE: float = 0.25
+## Largeur de l’œil du Blink en mètres (un pion fait environ 1 m).
+const LARGEUR_OEIL: float = 1.35
 const COULEURS_JOUEUR: Dictionary = {
 	"tomate": Color("FF3D2E"), "ciel": Color("7AB4FF"), "pomme": Color("C8F290"), "lilas": Color("9670FF"),
 	"mandarine": Color("FFA114"), "lagon": Color("3FE6E6"), "rose": Color("F7699F"), "lune": Color("F4F1E4"),
@@ -136,6 +141,10 @@ func _lancer_demo(args: PackedStringArray) -> void:
 	var nb: int = int(_arg_valeur("--joueurs", "6"))
 	demo.demarrer(partie, nb)
 	if args.has("--fixe"):
+		var act: String = _arg_valeur("--actif", "")
+		if act != "":
+			demo.actif = act
+			demo.etape = "deplacement"
 		demo.publier_etat()
 		return
 	if args.has("--video"):
@@ -217,12 +226,12 @@ func _construire_blink() -> void:
 	var oeil: Sprite3D = Sprite3D.new()
 	oeil.texture = load("res://assets/pictos/blink-ouvert.svg")
 	oeil.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	oeil.pixel_size = 0.0185
+	oeil.pixel_size = LARGEUR_OEIL / maxf(float(oeil.texture.get_width()), 1.0)
 	oeil.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	oeil.shaded = false
 	oeil.no_depth_test = true
 	oeil.render_priority = 3
-	oeil.position = Vector3(0, 2.8, 0)
+	oeil.position = Vector3(0, 2.2, 0)
 	oeil.name = "Oeil"
 	_marqueur_blink.add_child(oeil)
 	var faisceau: CylinderMesh = CylinderMesh.new()
@@ -241,8 +250,8 @@ func _construire_blink() -> void:
 	f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_marqueur_blink.add_child(f)
 	var t: Tween = create_tween().set_loops()
-	t.tween_property(oeil, "position:y", 3.05, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	t.tween_property(oeil, "position:y", 2.7, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	t.tween_property(oeil, "position:y", 2.4, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	t.tween_property(oeil, "position:y", 2.05, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 func _vue_initiale() -> void:
@@ -287,7 +296,10 @@ func _arg_valeur(prefixe: String, defaut: String) -> String:
 
 ## Diamètre apparent des cases (px) en 1080p, pour le critère de lisibilité (≥ 120 px).
 func _mesurer_cases() -> void:
-	await get_tree().process_frame
+	await get_tree().create_timer(2.5).timeout
+	for jid: String in pions.keys():
+		var pn: Pion = pions[jid]
+		print("[mesure] pion %s sur %s pos=%s visible=%s echelle=%.2f ecran=%s" % [jid, pn.case_id, str(pn.position), str(pn.visible), pn.scale.x, str(camera.unproject_position(pn.global_position))])
 	var cible: String = _arg_valeur("--cible", "P03")
 	var voisins: Array[String] = [cible]
 	for s: String in donnees.suivants(cible):
@@ -308,7 +320,7 @@ func yaw_pour_case(case_id: String) -> float:
 	if donnees.navette_de_case(case_id) != 0:
 		return _yaw_derniere_case      # sur une navette : on garde l’angle du départ
 	var q: String = donnees.quartier(case_id)
-	_yaw_derniere_case = float(YAW_QUARTIER.get(q, 0.0))
+	_yaw_derniere_case = float(YAW_CASE.get(case_id, YAW_QUARTIER.get(q, 0.0)))
 	return _yaw_derniere_case
 
 
@@ -422,15 +434,15 @@ func _ordre_slots(liste: Array) -> Array:
 func _slot(case_id: String, n: int, index: int) -> Dictionary:
 	var centre: Vector3 = donnees.position_case(case_id) + Vector3(0, HAUT_CASE, 0)
 	if n <= 1:
-		return {"pos": centre, "echelle": 1.0}
+		return {"pos": centre, "echelle": 1.25}
 	var yaw: float = deg_to_rad(camera.yaw_courant_deg()) if camera != null else 0.0
 	var droite: Vector3 = Vector3(cos(yaw), 0, -sin(yaw))
 	var vers_cam: Vector3 = Vector3(sin(yaw), 0, cos(yaw))
 	if n == 2:
 		var s: float = -1.0 if index == 0 else 1.0
-		return {"pos": centre + droite * s * 0.52 + vers_cam * (0.12 if index == 0 else -0.12), "echelle": 0.92}
+		return {"pos": centre + droite * s * 0.52 + vers_cam * (0.12 if index == 0 else -0.12), "echelle": 1.05}
 	if index == 0:
-		return {"pos": centre + vers_cam * 0.55, "echelle": 0.95}
+		return {"pos": centre + vers_cam * 0.6, "echelle": 1.15}
 	var autres: int = n - 1
 	var etendue: float = deg_to_rad(minf(34.0 + 10.0 * autres, 86.0))
 	var a: float = 0.0 if autres == 1 else lerpf(-etendue, etendue, float(index - 1) / float(autres - 1))

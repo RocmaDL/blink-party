@@ -15,6 +15,9 @@ var _voix: Array[AudioStreamPlayer] = []
 var _musique: AudioStreamPlayer
 var _musique_cle: String = ""
 var _tween_musique: Tween
+var _ambiance: AudioStreamPlayer
+var _ambiance_cle: String = ""
+var _tween_ambiance: Tween
 var journal: Array[String] = []     # clés jouées (tests et diagnostic)
 
 
@@ -26,6 +29,9 @@ func _ready() -> void:
 	_musique = AudioStreamPlayer.new()
 	_musique.volume_db = -80.0
 	add_child(_musique)
+	_ambiance = AudioStreamPlayer.new()
+	_ambiance.volume_db = -80.0
+	add_child(_ambiance)
 	_charger_manifeste()
 	if Engine.has_singleton("Pont") or get_tree().root.has_node("Pont"):
 		var pont: Node = get_tree().root.get_node_or_null("Pont")
@@ -38,6 +44,7 @@ func _sur_config(d: Dictionary) -> void:
 		actif = bool(d["son"])
 		if not actif:
 			_musique.stop()
+			_ambiance.stop()
 
 
 func _charger_manifeste() -> void:
@@ -73,15 +80,18 @@ func _flux_de(cle: String) -> AudioStream:
 	return res
 
 
-## Joue un son court. Sans effet si la clé est inconnue ou le son coupé.
-func jouer(cle: String) -> void:
+## Joue un son court. `indice` choisit une variante du manifeste (`saut_case_1..4`,
+## `compteur_tic_1..3`) : variante n° `indice` (modulo), ou au hasard si `indice` < 0.
+## Sans effet si la clé est inconnue ou le son coupé. Respecte le champ `volume`.
+func jouer(cle: String, indice: int = -1) -> void:
+	if _manifeste.is_empty() and not _charge:
+		_charger_manifeste()
+	cle = _variante(cle, indice)
 	journal.append(cle)
 	if journal.size() > 200:
 		journal.pop_front()
 	if not actif:
 		return
-	if _manifeste.is_empty() and not _charge:
-		_charger_manifeste()
 	if not _manifeste.has(cle):
 		return
 	var flux: AudioStream = _flux_de(cle)
@@ -95,8 +105,24 @@ func jouer(cle: String) -> void:
 	if voix == null:
 		voix = _voix[0]
 	voix.stream = flux
-	voix.volume_db = linear_to_db(clampf(float((_manifeste[cle] as Dictionary).get("volume", 1.0)), 0.01, 2.0))
+	voix.volume_db = _volume_db(cle, 1.0)
 	voix.play()
+
+
+## Résout une clé en l’une de ses variantes (`variantes` du manifeste) si elle en a.
+func _variante(cle: String, indice: int) -> String:
+	var info: Dictionary = _manifeste.get(cle, {})
+	var variantes: Array = info.get("variantes", [])
+	if variantes.is_empty():
+		return cle
+	var n: int = indice % variantes.size() if indice >= 0 else randi() % variantes.size()
+	var v: String = str(variantes[n])
+	return v if _manifeste.has(v) else cle
+
+
+func _volume_db(cle: String, defaut: float) -> float:
+	var info: Dictionary = _manifeste.get(cle, {})
+	return linear_to_db(clampf(float(info.get("volume", defaut)), 0.01, 2.0))
 
 
 ## Lance une musique en boucle avec fondu (`""` l’arrête).
@@ -104,22 +130,37 @@ func musique(cle: String) -> void:
 	if cle == _musique_cle:
 		return
 	_musique_cle = cle
-	if _tween_musique != null and _tween_musique.is_valid():
-		_tween_musique.kill()
-	if not actif:
+	_tween_musique = _fondu(_musique, cle, _tween_musique)
+
+
+## Ambiance de fond en boucle (sous la musique), même principe.
+func ambiance(cle: String) -> void:
+	if cle == _ambiance_cle:
 		return
+	_ambiance_cle = cle
+	_tween_ambiance = _fondu(_ambiance, cle, _tween_ambiance)
+
+
+func _fondu(lecteur: AudioStreamPlayer, cle: String, ancien: Tween) -> Tween:
+	if ancien != null and ancien.is_valid():
+		ancien.kill()
+	if not actif:
+		return null
+	if _manifeste.is_empty() and not _charge:
+		_charger_manifeste()
 	var flux: AudioStream = null
 	if cle != "" and _manifeste.has(cle):
 		flux = _flux_de(cle)
-	_tween_musique = create_tween()
-	if _musique.playing:
-		_tween_musique.tween_property(_musique, "volume_db", -80.0, 0.8)
+	var t: Tween = create_tween()
+	if lecteur.playing:
+		t.tween_property(lecteur, "volume_db", -80.0, 0.8)
 	if flux != null:
-		var vol: float = linear_to_db(clampf(float((_manifeste[cle] as Dictionary).get("volume", 0.6)), 0.01, 2.0))
-		_tween_musique.tween_callback(func() -> void:
-			_musique.stream = flux
-			_musique.volume_db = -80.0
-			_musique.play())
-		_tween_musique.tween_property(_musique, "volume_db", vol, 1.2)
+		var vol: float = _volume_db(cle, 0.6)
+		t.tween_callback(func() -> void:
+			lecteur.stream = flux
+			lecteur.volume_db = -80.0
+			lecteur.play())
+		t.tween_property(lecteur, "volume_db", vol, 1.2)
 	else:
-		_tween_musique.tween_callback(_musique.stop)
+		t.tween_callback(lecteur.stop)
+	return t

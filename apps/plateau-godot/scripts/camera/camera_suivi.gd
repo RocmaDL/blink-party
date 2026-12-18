@@ -7,19 +7,19 @@ extends Camera3D
 
 signal survol_fini
 
-@export var distance_suivi: float = 13.0
+@export var distance_suivi: float = 14.5
 @export var elevation_suivi_deg: float = 50.0
 @export var distance_ensemble: float = 64.0
 @export var elevation_ensemble_deg: float = 58.0
 @export var yaw_deg: float = 0.0
-@export var decalage_regard: Vector3 = Vector3(0.0, 0.5, -2.2)
+@export var decalage_regard: Vector3 = Vector3(0.0, 0.5, 1.4)
 @export var raideur: float = 3.2
 
 var _cible: Node3D = null
 var _regard: Vector3 = Vector3.ZERO
 var _regard_voulu: Vector3 = Vector3.ZERO
-var _distance: float = 13.0
-var _distance_voulue: float = 13.0
+var _distance: float = 14.5
+var _distance_voulue: float = 14.5
 var _elevation: float = 50.0
 var _elevation_voulue: float = 50.0
 var _yaw: float = 0.0            # radians, lissé
