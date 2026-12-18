@@ -1,0 +1,25 @@
+{
+  "name": "@blink/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {},
+  "dependencies": {
+    "@blink/shared": "*",
+    "@blink/plateau3d": "*",
+    "@colyseus/sdk": "^0.18.10",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "typescript": "^5",
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/qrcode": "^1.5",
+    "eslint": "^9",
+    "eslint-config-next": "^16.5.3"
+  }
+}

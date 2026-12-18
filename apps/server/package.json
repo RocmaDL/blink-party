@@ -1,0 +1,25 @@
+{
+  "name": "@blink/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {},
+  "dependencies": {
+    "@blink/shared": "*",
+    "colyseus": "^0.18.12",
+    "@colyseus/core": "^0.18.30",
+    "@colyseus/schema": "^5.0.53",
+    "@prisma/client": "^7.10.1",
+    "@prisma/adapter-pg": "^7.10.1",
+    "pg": "^8"
+  },
+  "devDependencies": {
+    "prisma": "^7.10.1",
+    "tsx": "^4.23.16",
+    "typescript": "^5",
+    "vitest": "^5.1.2",
+    "@types/node": "^22",
+    "@types/pg": "^8",
+    "@colyseus/sdk": "^0.18.10"
+  }
+}

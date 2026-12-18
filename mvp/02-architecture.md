@@ -29,6 +29,7 @@ BlinkParty/
   packages/shared/        @blink/shared : types et constantes communs (source TypeScript, sans build)
   apps/server/            @blink/server : Colyseus + moteur + Prisma
   apps/web/               @blink/web : Next.js (App Router)
+  packages/plateau3d/     @blink/plateau3d : composant <Plateau3D> (React Three Fiber)
   mvp/ game-design/ direction-artistique/ analyses/ catalogue-mini-jeux/   documentation
 ```
 
@@ -39,10 +40,15 @@ BlinkParty/
 | `packages/shared/` | back (la version initiale est fournie ; toute modification doit rester compatible et être notée dans `packages/shared/CHANGELOG.md`) |
 | `apps/server/` | back |
 | `apps/web/` | front |
+| `packages/plateau3d/` | plateau 3D (agent agy) : composant React Three Fiber que le front intègre sans le modifier |
 | `docker-compose.yml`, `scripts/`, `.env.example`, Dockerfiles éventuels, section « Démarrer » du `README.md` | infrastructure |
 | `mvp/`, `package.json` racine, `tsconfig.base.json`, `.gitignore` | coordination |
 
 Personne ne fait de `git commit` ni de `git push` : la coordination s’en charge.
+
+**Dépendances** : elles sont déjà installées à la racine (`npm install` du 18/12). Plusieurs personnes travaillent en même temps dans le même dépôt : n’ajouter une dépendance qu’en cas de vrai besoin, avec `npm install <paquet> -w <espace>`, après avoir vérifié qu’aucun autre `npm install` ne tourne (`pgrep -f "npm install"`), et le signaler dans le compte rendu. Versions de référence : Colyseus 0.18 (`colyseus`, client `@colyseus/sdk`), Next 16, React 19, Three.js 0.187, React Three Fiber 9, drei 10, Prisma 7 (`@prisma/adapter-pg`).
+
+**Images Docker** : `node:22-bookworm-slim` pour `server` et `web` (même glibc que le PC, ce qui permet de réutiliser `node_modules`), le dépôt monté dans `/repo`, exécution avec l’UID et le GID de l’utilisateur pour ne pas créer de fichiers appartenant à root.
 
 ## Conventions
 
