@@ -3,3 +3,4 @@ export * from "./plateau.js";
 export * from "./plateau-anneau-navettes.js";
 export * from "./protocole.js";
 export * from "./mini-jeux/compte-juste.js";
+export * from "./rythme.js";
