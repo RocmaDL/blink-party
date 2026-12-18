@@ -18,10 +18,11 @@ Arrêtez les services avec `bash scripts/arreter.sh`. Pour supprimer aussi la ba
 
 ## Le soir du 31 : mode production
 
-Lancez `npm run soiree` (ou `bash scripts/soiree.sh`). Le script détecte l’IP du PC, construit les images (environ 4 minutes la première fois, bien plus court ensuite grâce au cache : faites-le la veille), démarre la pile et affiche l’adresse de la Télé : `http://<IP>:3000`. Arrêtez avec `bash scripts/soiree.sh --arreter` (la base est conservée) ; `--journaux` suit les journaux.
+Lancez `npm run soiree` (ou `bash scripts/soiree.sh`). Le script détecte l’IP du PC, exporte d’abord le plateau Godot (`npm run plateau:exporter`, qui exige Godot 4.8 dans `~/.local/bin/godot` ou la variable `GODOT` ; le script s’arrête avec un message sinon), construit les images (environ 4 minutes la première fois, bien plus court ensuite grâce au cache : faites-le la veille), démarre la pile et affiche l’adresse de la Télé : `http://<IP>:3000`. Arrêtez avec `bash scripts/soiree.sh --arreter` (la base est conservée) ; `--journaux` suit les journaux.
 
 Différences avec le mode développement :
 
+- l’export web du plateau (`apps/web/public/plateau/`) et les sons (`apps/web/public/son/`) sont embarqués dans l’image du site ; ces fichiers sont ignorés par git, donc absents d’un clone : l’export est refait à chaque `npm run soiree` ;
 - le site est compilé (`next build` puis `next start`) : démarrage rapide, pages nettement plus fluides sur le navigateur de la Télé ;
 - le serveur de jeu ne surveille plus les fichiers et aucun dépôt n’est monté : le code est figé dans les images ;
 - les migrations Prisma sont appliquées au démarrage du serveur ;
