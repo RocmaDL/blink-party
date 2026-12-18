@@ -1,19 +1,14 @@
-// Les 9 objets du 31, y compris les objets qui se ciblent en même temps (game-design/01 et 04).
+// Les 9 objets du 31 en tour par tour : utilisés au début de son propre tour (étape « choix »), effet immédiat.
 import { describe, expect, it } from "vitest";
 import { OBJETS } from "@blink/shared";
 import { REGISTRE_OBJETS } from "../src/objets/index.js";
 import { REGLAGES } from "../src/moteur/reglages.js";
-import { resoudreCases } from "../src/moteur/resolution-moteur.js";
-import { avancerJusquaPhase, banc3, evenementsDe, imposerDes, installer, type Banc } from "./aides.js";
+import { resoudreCaseJoueur } from "../src/moteur/resolution-moteur.js";
+import { avancerJusqua, avancerJusquaEtape, avancerJusquaTour, banc3, evenementsDe, installer, lancerDeImpose, type Banc } from "./aides.js";
 
-/** Un joueur utilise un objet pendant la phase objets et dé (avant que le dé soit imposé). */
+/** Le joueur actif utilise un objet pendant l’étape « choix » (avant son dé). */
 function utiliser(banc: Banc, joueurId: string, objet: string, extra: { cible?: string; valeur?: number } = {}): void {
   banc.partie.agir(joueurId, { type: "utiliser_objet", objet: objet as never, ...extra });
-}
-
-function revelation(banc: Banc, des: number | Record<string, number> = 3): void {
-  imposerDes(banc, des);
-  avancerJusquaPhase(banc, "revelation");
 }
 
 describe("registre des objets", () => {
@@ -47,7 +42,7 @@ describe("règles d’utilisation", () => {
     expect(() => utiliser(banc, "j1", "demi_tour")).toThrow(/2 objets/);
   });
 
-  it("un objet ciblé demande d’abord la cible (action « cible »), puis s’applique", () => {
+  it("un objet ciblé demande d’abord la cible (action « cible »), puis s’applique tout de suite", () => {
     const banc = banc3();
     installer(banc, { j1: { inventaire: ["ancre"] } });
     utiliser(banc, "j1", "ancre");
@@ -56,6 +51,7 @@ describe("règles d’utilisation", () => {
     expect(attendu && attendu.type === "cible" ? attendu.ciblesPossibles.sort() : []).toEqual(["j2", "j3"]);
     utiliser(banc, "j1", "ancre", { cible: "j2" });
     expect(banc.partie.joueur("j1").inventaire).toEqual([]);
+    expect(banc.partie.joueur("j2").tour.modif.ancre).toBe(true);
   });
 
   it("une cible invalide (soi-même, inconnue) est refusée", () => {
@@ -73,128 +69,159 @@ describe("règles d’utilisation", () => {
     utiliser(banc, "j1", "de_choisi", { valeur: 5 });
   });
 
-  it("la fenêtre des objets se ferme à 10 s, avant la fin des 15 s du dé", () => {
+  it("les objets ne s’utilisent qu’avant le dé, et seulement à son tour", () => {
     const banc = banc3();
-    installer(banc, { j1: { inventaire: ["bouclier"] } });
-    banc.horloge.avancer(10_100);
-    expect(banc.partie.s.phase).toBe("objets_de");
-    expect(() => utiliser(banc, "j1", "bouclier")).toThrow(/fermée/);
-    expect(banc.partie.etatPrive("j1")?.actionAttendue).toMatchObject({ type: "objets_de", objetsUtilisables: [] });
+    installer(banc, { j1: { inventaire: ["bouclier", "bouclier"] }, j2: { inventaire: ["bouclier"] } });
+    expect(() => utiliser(banc, "j2", "bouclier")).toThrow(/pas ton tour/);
+    banc.partie.agir("j1", { type: "lancer_de" });
+    expect(() => utiliser(banc, "j1", "bouclier")).toThrow(/avant le dé/);
+    expect(banc.partie.etatPrive("j1")?.actionAttendue).toMatchObject({ type: "mon_tour", objetsUtilisables: [], deJaLance: true });
   });
 });
 
-describe("objets qui modifient son déplacement (couche 3)", () => {
+describe("objets qui modifient son déplacement", () => {
   it("Dé double : la valeur est la somme de deux dés", () => {
     const banc = banc3();
     installer(banc, { j1: { inventaire: ["de_double"] } });
     utiliser(banc, "j1", "de_double");
-    revelation(banc, 4);
+    lancerDeImpose(banc, 4);
     const j1 = banc.partie.joueur("j1");
     expect(j1.tour.valeursDe).toHaveLength(2);
     expect(j1.tour.valeursDe[0]).toBe(4);
     expect(j1.tour.deFinal).toBe(4 + (j1.tour.valeursDe[1] as number));
-    expect(banc.partie.joueur("j2").tour.deFinal).toBe(4);
+    expect(evenementsDe(banc, "de")[0]).toMatchObject({ joueurId: "j1", total: j1.tour.deFinal });
   });
 
   it("Dé choisi : remplace la valeur du dé", () => {
     const banc = banc3();
     installer(banc, { j1: { inventaire: ["de_choisi"] } });
     utiliser(banc, "j1", "de_choisi", { valeur: 6 });
-    revelation(banc, 2);
+    banc.partie.agir("j1", { type: "lancer_de" });
     expect(banc.partie.joueur("j1").tour.deFinal).toBe(6);
   });
 
   it("Demi-tour : le pion avance dans le sens inverse", () => {
     const banc = banc3();
-    installer(banc, { j1: { position: "A5", inventaire: ["demi_tour"] }, j2: { position: "A5" }, j3: { position: "A5" } });
+    installer(banc, { j1: { position: "A5", inventaire: ["demi_tour"] }, j2: { position: "A5" } });
     utiliser(banc, "j1", "demi_tour");
-    revelation(banc, 2);
-    avancerJusquaPhase(banc, "deplacement");
+    lancerDeImpose(banc, 2);
+    avancerJusquaTour(banc, "j2");
     expect(banc.partie.joueur("j1").position).toBe("A3");
-    expect(banc.partie.joueur("j2").position).toBe("A7");
+    expect(banc.partie.joueur("j2").position).toBe("A5");
   });
 
   it("Clé de navette : ouvre les 3 navettes pour ce joueur seulement", () => {
     const banc = banc3();
-    installer(banc, { j1: { position: "A10", inventaire: ["cle_navette"] }, j2: { position: "A10" }, j3: { position: "A10" } });
+    installer(banc, { j1: { position: "A10", inventaire: ["cle_navette"] }, j2: { position: "A10" } });
     utiliser(banc, "j1", "cle_navette");
-    revelation(banc, 2);
-    avancerJusquaPhase(banc, "route");
+    lancerDeImpose(banc, 2);
+    avancerJusquaEtape(banc, "route", "j1");
     // Tour 1 : la navette 1 est ouverte, pas la 2. Seul j1 a le choix à la fourche A11.
-    expect(banc.partie.joueur("j1").tour.routes.map((r) => r.chemin.join(">")).sort()).toEqual(["A11>A12", "A11>N2a"]);
-    expect(banc.partie.joueur("j2").tour.routes).toHaveLength(1);
-    expect(banc.partie.etatPrive("j1")?.actionAttendue?.type).toBe("route");
+    expect(banc.partie.joueur("j1").position).toBe("A11");
+    expect(banc.partie.joueur("j1").tour.routes.map((r) => r.chemin.join(">")).sort()).toEqual(["A12", "N2a"]);
+    const attendu = banc.partie.etatPrive("j1")?.actionAttendue;
+    expect(attendu).toMatchObject({ type: "route", parDefaut: expect.any(String) });
+    expect(attendu && attendu.type === "route" ? attendu.choix.map((c) => c.direction).sort() : []).toEqual(["A12", "N2a"]);
     expect(banc.partie.etatPrive("j2")?.actionAttendue?.type).toBe("attente");
+    banc.partie.agir("j1", { type: "choisir_route", direction: "N2a" });
+    avancerJusquaTour(banc, "j2");
+    // Le pion a emprunté la navette 2 (fermée sans la clé) : son dernier pas est sur N2a.
+    expect(evenementsDe(banc, "pas").filter((e) => e.joueurId === "j1").map((e) => e.vers)).toEqual(["A11", "N2a"]);
+    // j2 n’a pas la clé : pas de choix, il continue sur l’anneau.
+    lancerDeImpose(banc, 2);
+    let etapes = "";
+    avancerJusqua(banc, () => { etapes += banc.partie.s.etape ?? ""; return banc.partie.s.joueurActifId === "j3"; }, undefined, 50);
+    expect(etapes).not.toContain("route");
+    expect(evenementsDe(banc, "pas").filter((e) => e.joueurId === "j2").map((e) => e.vers)).toEqual(["A11", "A12"]);
   });
 });
 
-describe("objets qui ciblent un joueur (couche 2)", () => {
-  it("Main baladeuse : vole 6 pièces, ou ce que la cible possède", () => {
+describe("objets qui ciblent un joueur", () => {
+  it("Main baladeuse : vole 6 pièces tout de suite, ou ce que la cible possède", () => {
     const banc = banc3();
     installer(banc, { j1: { pieces: 10, inventaire: ["main_baladeuse"] }, j2: { pieces: 9 }, j3: { pieces: 4, inventaire: ["main_baladeuse"] } });
     utiliser(banc, "j1", "main_baladeuse", { cible: "j2" });
-    utiliser(banc, "j3", "main_baladeuse", { cible: "j2" });
-    banc.partie.s.ordrePriorite = ["j1", "j3", "j2"];
-    revelation(banc);
-    // Le premier voleur prend 6 ; le second vole ce qui reste (3).
-    expect(banc.partie.joueur("j2").pieces).toBe(0);
+    expect(banc.partie.joueur("j2").pieces).toBe(3);
     expect(banc.partie.joueur("j1").pieces).toBe(16);
-    expect(banc.partie.joueur("j3").pieces).toBe(7);
+    expect(evenementsDe(banc, "objet_utilise")[0]).toMatchObject({ joueurId: "j1", cible: "j2", objet: "main_baladeuse" });
+    // Au tour de j3, le second voleur prend ce qui reste.
+    avancerJusquaTour(banc, "j3");
+    utiliser(banc, "j3", "main_baladeuse", { cible: "j2" });
+    expect(banc.partie.joueur("j2").pieces).toBe(0);
+    expect(banc.partie.joueur("j3").pieces).toBeGreaterThanOrEqual(7);
   });
 
-  it("deux joueurs qui se volent mutuellement : les deux effets ont lieu, l’un après l’autre", () => {
+  it("deux joueurs qui se volent à tour de rôle : les deux effets ont lieu", () => {
     const banc = banc3();
     installer(banc, { j1: { pieces: 10, inventaire: ["main_baladeuse"] }, j2: { pieces: 10, inventaire: ["main_baladeuse"] } });
     utiliser(banc, "j1", "main_baladeuse", { cible: "j2" });
+    avancerJusquaTour(banc, "j2");
     utiliser(banc, "j2", "main_baladeuse", { cible: "j1" });
-    revelation(banc);
-    expect(banc.partie.joueur("j1").pieces).toBe(10);
-    expect(banc.partie.joueur("j2").pieces).toBe(10);
+    // Pas de cases : seuls les vols comptent.
     expect(evenementsDe(banc, "objet_utilise").filter((e) => e.objet === "main_baladeuse")).toHaveLength(2);
     expect(evenementsDe(banc, "pieces").filter((e) => e.raison === "main baladeuse")).toHaveLength(4);
+    const j1 = banc.partie.joueur("j1");
+    const j2 = banc.partie.joueur("j2");
+    expect(j1.pieces + j2.pieces).toBeGreaterThanOrEqual(20); // les cases du tour de j1 ont pu rapporter ou coûter 3
   });
 
-  it("Bouclier : annule le premier objet qui cible son porteur et est consommé ; l’attaquant perd son objet", () => {
+  it("Bouclier : posé à son tour, il annule le premier objet qui cible son porteur et est consommé ; l’attaquant perd son objet", () => {
     const banc = banc3();
-    installer(banc, {
-      j1: { pieces: 8, inventaire: ["main_baladeuse"] },
-      j2: { pieces: 10, inventaire: ["bouclier"] },
-      j3: { pieces: 8, inventaire: ["main_baladeuse"] },
-    });
-    utiliser(banc, "j2", "bouclier");
-    utiliser(banc, "j1", "main_baladeuse", { cible: "j2" });
-    utiliser(banc, "j3", "main_baladeuse", { cible: "j2" });
-    banc.partie.s.ordrePriorite = ["j1", "j3", "j2"];
-    revelation(banc);
-    // La protection est posée avant les attaques même jouée après : j1 est bloqué, j3 passe.
-    expect(banc.partie.joueur("j1").pieces).toBe(8);
-    expect(banc.partie.joueur("j1").inventaire).toEqual([]);
-    expect(banc.partie.joueur("j3").pieces).toBe(14);
-    expect(banc.partie.joueur("j2").pieces).toBe(4);
-    expect(banc.partie.joueur("j2").tour.modif.bouclier).toBe(false);
-    const bloque = evenementsDe(banc, "objet_utilise").find((e) => e.joueurId === "j1");
+    installer(banc, { j1: { inventaire: ["bouclier"] }, j2: { pieces: 8, inventaire: ["main_baladeuse"] }, j3: { pieces: 8, inventaire: ["main_baladeuse"] } });
+    utiliser(banc, "j1", "bouclier");
+    expect(banc.partie.joueur("j1").tour.modif.bouclier).toBe(true);
+    expect(banc.rec.etats.at(-1)?.joueurs.find((j) => j.id === "j1")?.effets).toContain("bouclier");
+    const piecesJ1 = banc.partie.joueur("j1").pieces;
+    avancerJusquaTour(banc, "j2");
+    const piecesJ1Avant = banc.partie.joueur("j1").pieces;
+    expect(banc.partie.joueur("j1").tour.modif.bouclier).toBe(true); // le bouclier survit aux tours des autres
+    utiliser(banc, "j2", "main_baladeuse", { cible: "j1" });
+    expect(banc.partie.joueur("j1").pieces).toBe(piecesJ1Avant);
+    expect(piecesJ1Avant).toBeGreaterThanOrEqual(piecesJ1 - 3);
+    expect(banc.partie.joueur("j2").inventaire).toEqual([]);
+    expect(banc.partie.joueur("j1").tour.modif.bouclier).toBe(false);
+    const bloque = evenementsDe(banc, "objet_utilise").find((e) => e.joueurId === "j2");
     expect(bloque?.effet).toMatch(/bouclier/i);
+    // Le bouclier est consommé : le suivant passe.
+    avancerJusquaTour(banc, "j3");
+    const avant = banc.partie.joueur("j1").pieces;
+    utiliser(banc, "j3", "main_baladeuse", { cible: "j1" });
+    expect(banc.partie.joueur("j1").pieces).toBe(avant - Math.min(6, avant));
+  });
+
+  it("Bouclier : expire au début du prochain tour de son porteur", () => {
+    const banc = banc3();
+    installer(banc, { j1: { inventaire: ["bouclier"] } });
+    utiliser(banc, "j1", "bouclier");
+    avancerJusqua(banc, () => banc.partie.s.tour === 2 && banc.partie.s.phase === "tour_joueur" && banc.partie.s.joueurActifId === "j1" && banc.partie.s.etape === "choix", undefined, 50);
+    expect(banc.partie.joueur("j1").tour.modif.bouclier).toBe(false);
   });
 
   it("Bouclier : n’empêche pas la Peau de banane (elle vise une case)", () => {
     const banc = banc3();
-    installer(banc, { j1: { inventaire: ["peau_de_banane"] }, j2: { position: "A5", inventaire: ["bouclier"] } });
-    utiliser(banc, "j2", "bouclier");
-    utiliser(banc, "j1", "peau_de_banane", { cible: "j2" });
-    revelation(banc);
+    installer(banc, { j1: { inventaire: ["bouclier"] }, j2: { position: "A5", inventaire: ["peau_de_banane"] } });
+    utiliser(banc, "j1", "bouclier");
+    avancerJusquaTour(banc, "j2");
+    installer(banc, { j2: { position: "A5", inventaire: ["peau_de_banane"] } });
+    utiliser(banc, "j2", "peau_de_banane", { cible: "j1" });
     expect(banc.partie.s.pieges).toHaveLength(1);
-    expect(banc.partie.joueur("j2").tour.modif.bouclier).toBe(true);
+    expect(banc.partie.joueur("j1").tour.modif.bouclier).toBe(true);
   });
 
-  it("Ancre : divise le dé de la cible par 2 (arrondi au supérieur, minimum 1)", () => {
+  it("Ancre : divise le dé de la cible par 2 à son prochain tour (arrondi au supérieur, minimum 1)", () => {
     const banc = banc3();
     installer(banc, { j1: { inventaire: ["ancre"] } });
     utiliser(banc, "j1", "ancre", { cible: "j2" });
     expect(() => utiliser(banc, "j1", "ancre", { cible: "j2" })).toThrow(/pas cet objet/); // déjà consommée
-    imposerDes(banc, { j1: 3, j2: 5, j3: 1 });
-    avancerJusquaPhase(banc, "revelation");
-    expect(banc.partie.joueur("j2").tour.deFinal).toBe(3);
+    lancerDeImpose(banc, 3);
     expect(banc.partie.joueur("j1").tour.deFinal).toBe(3);
+    avancerJusquaTour(banc, "j2");
+    expect(banc.partie.joueur("j2").tour.modif.ancre).toBe(true); // elle a survécu jusqu’à son tour
+    lancerDeImpose(banc, 5);
+    expect(banc.partie.joueur("j2").tour.deFinal).toBe(3);
+    expect(banc.partie.joueur("j2").tour.modif.ancre).toBe(false); // consommée
+    avancerJusquaTour(banc, "j3");
+    lancerDeImpose(banc, 1);
     expect(banc.partie.joueur("j3").tour.deFinal).toBe(1);
   });
 
@@ -202,8 +229,9 @@ describe("objets qui ciblent un joueur (couche 2)", () => {
     const banc = banc3();
     installer(banc, { j1: { inventaire: ["ancre"] }, j2: { inventaire: ["de_double"] } });
     utiliser(banc, "j1", "ancre", { cible: "j2" });
+    avancerJusquaTour(banc, "j2");
     utiliser(banc, "j2", "de_double");
-    revelation(banc, { j1: 3, j2: 6, j3: 3 });
+    lancerDeImpose(banc, 6);
     const j2 = banc.partie.joueur("j2");
     const somme = j2.tour.valeursDe.reduce((a, b) => a + b, 0);
     expect(j2.tour.valeursDe).toHaveLength(2);
@@ -215,33 +243,29 @@ describe("objets qui ciblent un joueur (couche 2)", () => {
     const banc = banc3();
     installer(banc, { j1: { inventaire: ["ancre"] }, j2: { inventaire: ["de_choisi"] } });
     utiliser(banc, "j1", "ancre", { cible: "j2" });
+    avancerJusquaTour(banc, "j2");
     utiliser(banc, "j2", "de_choisi", { valeur: 6 });
-    revelation(banc);
+    banc.partie.agir("j2", { type: "lancer_de" });
     expect(banc.partie.joueur("j2").tour.deFinal).toBe(3);
   });
 
-  it("Échangeur de places : échange les positions avant le déplacement", () => {
+  it("Échangeur de places : échange les positions tout de suite, avant le déplacement", () => {
     const banc = banc3();
     installer(banc, { j1: { position: "A2", inventaire: ["echangeur"] }, j2: { position: "A9" }, j3: { position: "A14" } });
     utiliser(banc, "j1", "echangeur", { cible: "j2" });
-    revelation(banc);
     expect(banc.partie.joueur("j1").position).toBe("A9");
     expect(banc.partie.joueur("j2").position).toBe("A2");
+    const deplacements = evenementsDe(banc, "deplacement");
+    expect(deplacements.map((e) => `${e.joueurId}:${e.chemin.join(">")}`)).toEqual(["j1:A2>A9", "j2:A9>A2"]);
   });
 
-  it("deux Échangeurs visés sur la même cible se chaînent dans l’ordre de priorité", () => {
+  it("un échange se fait avec la position que la cible occupe à ce moment-là", () => {
     const banc = banc3();
-    installer(banc, {
-      j1: { position: "A2", inventaire: ["echangeur"] },
-      j2: { position: "A9" },
-      j3: { position: "A14", inventaire: ["echangeur"] },
-    });
+    installer(banc, { j1: { position: "A2", inventaire: ["echangeur"] }, j2: { position: "A9" }, j3: { position: "A14", inventaire: ["echangeur"] } });
     utiliser(banc, "j1", "echangeur", { cible: "j2" });
+    avancerJusquaTour(banc, "j3");
+    installer(banc, { j2: { position: "A2" }, j3: { position: "A14" } });
     utiliser(banc, "j3", "echangeur", { cible: "j2" });
-    banc.partie.s.ordrePriorite = ["j1", "j3", "j2"];
-    revelation(banc);
-    // j1 ↔ j2 : j1 en A9, j2 en A2 ; puis j3 ↔ j2 (qui est en A2) : j3 en A2, j2 en A14.
-    expect(banc.partie.joueur("j1").position).toBe("A9");
     expect(banc.partie.joueur("j3").position).toBe("A2");
     expect(banc.partie.joueur("j2").position).toBe("A14");
   });
@@ -264,7 +288,6 @@ describe("Peau de banane", () => {
     const banc = banc3();
     installer(banc, { j1: { inventaire: ["peau_de_banane"], pieces: 10 }, j2: { position: "A5", pieces: 10 }, j3: { pieces: 10 } });
     utiliser(banc, "j1", "peau_de_banane", { cible: "j2" });
-    revelation(banc);
     const piege = banc.partie.s.pieges[0];
     expect(piege).toBeDefined();
     const distance = banc.partie.graphe.distance("A5", piege?.caseId ?? "A5");
@@ -274,20 +297,24 @@ describe("Peau de banane", () => {
     expect(piege?.jusquAuTour).toBe(3); // dure 3 tours : 1, 2 et 3
 
     // Le piège est placé sur une case rouge (−3) : le poseur s’y arrête sans perdre plus ; le premier autre joueur
-    // dans l’ordre de priorité (j3) perd 5 en plus ; le piège disparaît pour le suivant (j2).
-    banc.partie.s.caseBlink = "A9";
+    // arrêté dessus (j3) perd 5 en plus ; le piège disparaît pour le suivant (j2).
     if (piege) piege.caseId = "A2";
-    for (const j of banc.partie.s.joueurs) {
+    const arriver = (id: string): void => {
+      const j = banc.partie.joueur(id);
       j.position = "A2";
       j.pieces = 10;
       j.tour.adeplace = true;
-    }
-    banc.partie.s.ordrePriorite = ["j3", "j1", "j2"];
-    banc.partie.transaction(() => resoudreCases(banc.partie));
+      j.tour.arriveSurBlink = false;
+      banc.partie.transaction(() => resoudreCaseJoueur(banc.partie, j));
+    };
+    arriver("j1");
     expect(banc.partie.joueur("j1").pieces).toBe(7);
+    expect(banc.partie.s.pieges).toHaveLength(1);
+    arriver("j3");
     expect(banc.partie.joueur("j3").pieces).toBe(2);
-    expect(banc.partie.joueur("j2").pieces).toBe(7);
     expect(banc.partie.s.pieges).toHaveLength(0);
+    arriver("j2");
+    expect(banc.partie.joueur("j2").pieces).toBe(7);
     const pertes = evenementsDe(banc, "pieces").filter((e) => e.raison === "peau de banane");
     expect(pertes).toHaveLength(1);
     expect(pertes[0]?.joueurId).toBe("j3");

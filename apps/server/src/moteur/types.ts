@@ -2,6 +2,7 @@
 // dans les instantanés pour reprendre une partie après un redémarrage du serveur.
 import type {
   Astre,
+  EtapeTourJoueur,
   Couleur,
   DureeMinutes,
   IdCase,
@@ -46,26 +47,35 @@ export interface ModifTour {
   bouclier: boolean;
 }
 
+/** Choix possible à un embranchement : la prochaine case, identifiant du choix dans le protocole. */
 export interface RouteCandidate {
-  /** Case d’arrivée : sert d’identifiant de la route dans le protocole. */
-  arrivee: IdCase;
+  suivante: IdCase;
+  /** Suite de cases la plus probable à partir de ce choix (pour la mini-carte), `suivante` comprise. */
   chemin: IdCase[];
   libelle: string;
 }
 
 export interface TourJoueur {
+  /** Dé tiré au lancer (avant les objets qui le modifient). */
   de: number | null;
-  pret: boolean;
   utilisations: Utilisation[];
   ciblePendante: IdObjet | null;
   modif: ModifTour;
   /** Valeurs finales du dé (après objets). */
   deFinal: number | null;
   valeursDe: number[];
+  /** Choix de l’embranchement en cours (étape `route`). */
   routes: RouteCandidate[];
+  /** Prochaine case choisie à l’embranchement, consommée par le déplacement. */
   routeChoisie: IdCase | null;
-  /** Peut acheter le Blink ce tour (pièces vérifiées au début du déplacement). */
+  /** Le Blink a été proposé à ce joueur ce tour (il l’a acheté ou refusé). */
   acheteurBlink: boolean;
+  /** Pause prévue à la fin de la course en cours : embranchement, ou proposition du Blink. */
+  pause: "route" | "blink" | null;
+  /** Événements du choix (objets utilisés) à faire jouer à la télé avant le dé. */
+  evenementsChoix: string[];
+  /** Le pion s’est arrêté, à l’arrivée, sur la case du Blink (l’effet bleu est alors suspendu). */
+  arriveSurBlink: boolean;
   reponseBlink: boolean | null;
   /** Arrêté sur une case Boutique ce tour. */
   presentStation: boolean;
@@ -171,7 +181,18 @@ export interface EtatMoteur {
   blinkEnvole: boolean;
   pieges: PiegeEtat[];
   station: StationEtat | null;
-  /** Ordre de priorité du tour : du dernier du classement au premier. */
+  /** Ordre de passage fixé au début de la partie (dé d’ordre) ; un arrivant en retard s’ajoute à la fin. */
+  ordre: IdJoueur[];
+  /** Position dans `ordre` du joueur dont c’est le tour (−1 avant le premier du tour). */
+  indexJoueurActif: number;
+  joueurActifId: IdJoueur | null;
+  etape: EtapeTourJoueur | null;
+  pasRestants: number | null;
+  /** Dé d’ordre de passage : tous les jets de chaque joueur (un de plus à chaque relance d’égalité). */
+  ordreJets: Record<IdJoueur, number[]>;
+  /** Joueurs qui doivent encore lancer le dé d’ordre dans la manche de dé en cours. */
+  ordreAttendus: IdJoueur[];
+  /** Ordre de priorité du tour : du dernier du classement au premier (mini-jeu et départages). */
   ordrePriorite: IdJoueur[];
   enRattrapage: IdJoueur[];
   /** Offre de la Station tirée au début du tour. */
@@ -191,6 +212,4 @@ export interface EtatMoteur {
   fin: ResultatFinal | null;
   /** Dernière phase atteinte par la partie : sert à terminer proprement. */
   termineLe: number | null;
-  /** Fenêtre des objets (sans le dé) : fin en ms serveur, ou null. */
-  fenetreObjetsFinA: number | null;
 }

@@ -22,24 +22,37 @@ export class GestionnaireBots {
     return this.p.actifs().filter((j) => j.estBot);
   }
 
-  /** À appeler à chaque entrée de phase : programme ce que chaque bot va faire dans cette phase. */
-  planifierPhase(): void {
+  /**
+   * À appeler à chaque entrée d’une étape qui attend un joueur (et au dé d’ordre de passage) : programme ce que les
+   * bots vont faire. Seul le bot dont c’est le tour agit pendant `tour_joueur`.
+   */
+  planifierEtape(): void {
     const p = this.p;
     if (!p.botsActifs) return;
-    for (const bot of this.bots()) {
-      switch (p.s.phase) {
-        case "objets_de":
-          p.planifierBot(this.delai(), () => this.lancerDe(bot));
-          break;
-        case "route":
-          if (bot.tour.routes.length > 1) p.planifierBot(this.delai(), () => this.choisirRoute(bot));
-          break;
-        case "resolution":
-          if (fenetreStationOuverte(p, bot)) p.planifierBot(this.delai(1500, 5000), () => this.stationner(bot));
-          break;
-        default:
-          break;
+    if (p.s.phase === "ordre_passage") {
+      for (const bot of this.bots()) {
+        if (p.s.ordreAttendus.includes(bot.id)) p.planifierBot(this.delai(), () => this.essayer(bot, () => p.agir(bot.id, { type: "lancer_de" })));
       }
+      return;
+    }
+    if (p.s.phase !== "tour_joueur") return;
+    const bot = this.bots().find((j) => j.id === p.s.joueurActifId);
+    if (!bot) return;
+    switch (p.s.etape) {
+      case "choix":
+        p.planifierBot(this.delai(), () => this.jouerObjet(bot));
+        break;
+      case "route":
+        p.planifierBot(this.delai(1000, 2500), () => this.choisirRoute(bot));
+        break;
+      case "blink":
+        p.planifierBot(this.delai(700, 1800), () => this.essayer(bot, () => p.agir(bot.id, { type: "acheter_blink", accepte: true })));
+        break;
+      case "station":
+        if (fenetreStationOuverte(p, bot)) p.planifierBot(this.delai(1500, 5000), () => this.stationner(bot));
+        break;
+      default:
+        break;
     }
   }
 
@@ -75,13 +88,7 @@ export class GestionnaireBots {
     }
   }
 
-  private lancerDe(bot: JoueurEtat): void {
-    const p = this.p;
-    this.essayer(bot, () => p.agir(bot.id, { type: "lancer_de" }));
-    p.planifierBot(this.delai(400, 1500), () => this.jouerObjet(bot));
-  }
-
-  /** Utilise parfois un objet (une chance sur trois), puis se déclare prêt. */
+  /** Utilise parfois un objet (une chance sur trois), puis lance le dé. */
   private jouerObjet(bot: JoueurEtat): void {
     const p = this.p;
     const utilisables = objetsUtilisables(p, bot);
@@ -100,13 +107,14 @@ export class GestionnaireBots {
         }
       });
     }
-    p.planifierBot(this.delai(300, 800), () => this.essayer(bot, () => p.agir(bot.id, { type: "pret" })));
+    p.planifierBot(this.delai(300, 800), () => this.essayer(bot, () => p.agir(bot.id, { type: "lancer_de" })));
   }
 
   private choisirRoute(bot: JoueurEtat): void {
     const p = this.p;
     const routes = bot.tour.routes;
-    const direction = p.botRng.suivant() < 0.8 ? routeParDefaut(p, bot) : (p.botRng.choisir(routes).arrivee);
+    if (routes.length === 0) return;
+    const direction = p.botRng.suivant() < 0.8 ? routeParDefaut(p, bot) : p.botRng.choisir(routes).suivante;
     this.essayer(bot, () => p.agir(bot.id, { type: "choisir_route", direction }));
   }
 

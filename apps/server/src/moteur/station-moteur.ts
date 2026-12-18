@@ -1,9 +1,11 @@
-// La Station (boutique) : offre commune, stock, remise de rattrapage, achats réglés à la fermeture
-// dans l’ordre de priorité (game-design/04-objets-et-boutique.md).
-import type { IdObjet, OffreStation } from "@blink/shared";
+// La Station (boutique) : offre commune à la manche, stock partagé par tous les joueurs de la manche, remise de
+// rattrapage ; en tour par tour, seul le joueur actif arrêté sur la case y accède et ses achats sont réglés à la
+// fermeture de sa fenêtre de 8 s (game-design/04-objets-et-boutique.md).
+import { dureeMs, type IdObjet, type OffreStation } from "@blink/shared";
 import { REGISTRE_OBJETS } from "../objets/index.js";
 import { ErreurJeu } from "./erreurs.js";
 import type { Partie } from "./partie.js";
+import { finStation } from "./tour-joueur.js";
 import type { JoueurEtat } from "./types.js";
 
 /** Tire l’offre du tour : 4 objets actifs, 2 exemplaires chacun. */
@@ -49,7 +51,14 @@ export function achatsRestants(p: Partie, j: JoueurEtat): number {
 }
 
 export function fenetreStationOuverte(p: Partie, j: JoueurEtat): boolean {
-  return !!p.s.station?.ouverte && j.tour.presentStation && !j.tour.stationFerme && (p.s.phase === "resolution" || p.s.phase === "station");
+  return (
+    !!p.s.station?.ouverte &&
+    j.tour.presentStation &&
+    !j.tour.stationFerme &&
+    p.s.phase === "tour_joueur" &&
+    p.s.joueurActifId === j.id &&
+    p.s.etape === "station"
+  );
 }
 
 /** Offres affichées sur le téléphone d’un joueur présent, avec prix remisé et raison d’un éventuel refus. */
@@ -76,17 +85,12 @@ export function offresPourJoueur(p: Partie, j: JoueurEtat): OffreStation[] {
   });
 }
 
+/** Ouvre la fenêtre d’achat (8 s) du joueur actif ; le minuteur est posé par l’étape « station ». */
 export function ouvrirFenetreStation(p: Partie): void {
   const station = p.s.station;
   if (!station) return;
   station.ouverte = true;
-  station.fenetreFinA = p.horloge.maintenant() + p.durees.stationMs;
-  // Les absents n’achètent rien : ils ne retiennent pas la fenêtre.
-  for (const id of station.presents) {
-    const j = p.joueur(id);
-    if (!j.estBot && !j.connecte) j.tour.stationFerme = true;
-  }
-  p.planifier(p.durees.stationMs, () => fermerStation(p));
+  station.fenetreFinA = p.horloge.maintenant() + dureeMs("achat_max");
 }
 
 export function acheterStation(p: Partie, j: JoueurEtat, objet: IdObjet): void {
@@ -118,6 +122,7 @@ export function verifierFermetureStation(p: Partie): void {
 export function fermerStation(p: Partie): void {
   const station = p.s.station;
   if (!station?.ouverte) return;
+  const avant = p.s.compteurEvenements;
   station.ouverte = false;
   station.fenetreFinA = null;
   const ordre = new Map(p.s.ordrePriorite.map((id, i) => [id, i]));
@@ -142,9 +147,6 @@ export function fermerStation(p: Partie): void {
     j.tour.stationFerme = true;
   }
   p.signaler();
-  // Si la phase « station » attendait cette fermeture, la suite est déclenchée par son minuteur ; on avance tout de suite.
-  if (p.s.phase === "station") {
-    p.annulerMinuteurs();
-    p.minuterPhase(1000, () => p.aller("transition_mini_jeu"));
-  }
+  // La fenêtre fermée, l’étape « station » du tour passe à la suite.
+  if (p.s.phase === "tour_joueur" && p.s.etape === "station") finStation(p, avant);
 }

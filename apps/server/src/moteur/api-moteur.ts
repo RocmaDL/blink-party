@@ -1,5 +1,5 @@
 // Implémentation de l’API d’effets offerte aux modules (cases, Chaos, objets).
-import type { IdJoueur, IdObjet } from "@blink/shared";
+import { RYTHME, type IdJoueur, type IdObjet } from "@blink/shared";
 import { REGISTRE_OBJETS } from "../objets/index.js";
 import type { ApiObjets, EvenementSansId } from "./api.js";
 import type { Partie } from "./partie.js";
@@ -111,13 +111,9 @@ export function creerApi(p: Partie): ApiObjets {
     evenement: (e: EvenementSansId) => p.evenement(e),
 
     scene(nom, dureeMs, donnees) {
+      // Une scène dure 8 s au plus (table de rythme) : le tour d’un joueur reste court.
       p.s.scenesCeTour += 1;
-      if (p.s.scenesCeTour <= 3) {
-        p.evenement({ type: "scene", nom, dureeMs, ...(donnees ? { donnees } : {}) });
-      } else {
-        // Au-delà de 3 scènes par tour : bulle condensée de 3 s.
-        p.evenement({ type: "scene", nom, dureeMs: 3000, donnees: { ...donnees, condensee: true } });
-      }
+      p.evenement({ type: "scene", nom, dureeMs: Math.min(dureeMs, RYTHME.scene_max * 1000), ...(donnees ? { donnees } : {}) });
     },
 
     message: (texte) => p.evenement({ type: "message", texte }),
@@ -136,6 +132,10 @@ export function creerApi(p: Partie): ApiObjets {
     echangerPositions(a, b) {
       const ja = j(a);
       const jb = j(b);
+      if (ja.position && jb.position) {
+        p.evenement({ type: "deplacement", joueurId: a, chemin: [ja.position, jb.position] });
+        p.evenement({ type: "deplacement", joueurId: b, chemin: [jb.position, ja.position] });
+      }
       [ja.position, jb.position] = [jb.position, ja.position];
     },
   };

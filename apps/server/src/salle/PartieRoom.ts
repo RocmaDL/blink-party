@@ -135,8 +135,20 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
         if (!estObjet(m) || !("message" in m)) throw new ErreurJeu("message_invalide", "Message de mini-jeu invalide.");
         this.partie.envoyerMiniJeu(id, m["message"]);
       });
+      // La télé (et elle seule) annonce qu’elle a fini de jouer des événements : le serveur passe à l’étape suivante.
+      this.onMessage("tele:fini", (client: Client, message: unknown) =>
+        this.securise(client, () => {
+          if ((client.userData as DonneesClient | undefined)?.role !== "tele") {
+            throw new ErreurJeu("pas_tele", "Seule la télé peut envoyer ce message.");
+          }
+          if (!estObjet(message) || !Array.isArray(message["ids"]) || message["ids"].length > 500 || !message["ids"].every((id) => typeof id === "string" && id.length <= 64)) {
+            throw new ErreurJeu("message_invalide", "Message de télé invalide.");
+          }
+          this.partie.teleFini(message["ids"] as string[]);
+        }),
+      );
       this.onMessage("*", (client, type) => {
-        const connus = ["profil", "reglages", "bot:ajouter", "bot:retirer", "lancer", "rejouer", "retour_lobby", "action", "miniJeu"];
+        const connus = ["profil", "reglages", "bot:ajouter", "bot:retirer", "lancer", "rejouer", "retour_lobby", "action", "miniJeu", "tele:fini"];
         if (!connus.includes(String(type))) this.erreur(client, new ErreurJeu("message_inconnu", "Message non reconnu."));
       });
     }
@@ -178,6 +190,8 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
       this.derniereActivite = Date.now();
       if (options.role === "tele") {
         client.userData = { role: "tele" } satisfies DonneesClient;
+        this.partie.teleArrivee();
+        // Une télé qui arrive ou revient reprend à l’étape en cours (état public : joueur actif, étape, pas restants).
         client.send("etat", this.partie.etatPublic());
         const vue = vueMiniJeuCourante(this.partie, { tele: true });
         if (vue) client.send("miniJeu:vue", vue);
@@ -219,6 +233,10 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
     onLeave(client: Client, code?: number): void {
       this.derniereActivite = Date.now();
       const donnees = client.userData as DonneesClient | undefined;
+      if (donnees?.role === "tele") {
+        this.partie.teleDepart();
+        return;
+      }
       if (donnees?.role !== "joueur" || !donnees.joueurId) return;
       // Si l’appareil est déjà revenu sur une autre connexion, il n’y a rien à faire.
       if (this.clientsParJoueur.get(donnees.joueurId) !== client) return;

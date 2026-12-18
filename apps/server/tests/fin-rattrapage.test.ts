@@ -94,9 +94,9 @@ describe("Blinks filants", () => {
 
 describe("rattrapage", () => {
   it("affiche la remise de 30 % à la Station et prélève le prix remisé", () => {
-    const banc = creerBanc({ humains: 3, partie: { botsActifs: false } });
-    const j = banc.partie.joueur("j3");
-    banc.partie.s.phase = "station";
+    const banc = banc3(); // c’est le tour de j1 : il est arrêté à la Station
+    const j = banc.partie.joueur("j1");
+    banc.partie.s.etape = "station";
     banc.partie.s.rattrapageActif = true;
     banc.partie.s.enRattrapage = [j.id];
     j.pieces = 20;
@@ -176,7 +176,7 @@ describe("rattrapage", () => {
     const banc = banc3({ partie: { rattrapage: false } });
     installer(banc, { j1: { blinks: 2 }, j2: { blinks: 1 }, j3: { blinks: 0 } });
 
-    avancerJusqua(banc, () => banc.partie.s.tour === 2 && banc.partie.s.phase === "annonce");
+    avancerJusqua(banc, () => banc.partie.s.tour === 2 && banc.partie.s.phase === "annonce_tour");
 
     expect(banc.partie.s.rattrapageActif).toBe(false);
     expect(banc.partie.s.enRattrapage).toEqual([]);

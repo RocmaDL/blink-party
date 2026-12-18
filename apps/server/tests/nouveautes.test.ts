@@ -2,7 +2,7 @@
 import type { EtatPrive, IdObjet } from "@blink/shared";
 import { describe, expect, it } from "vitest";
 import { REGLAGES } from "../src/moteur/reglages.js";
-import { avancerJusqua, avancerJusquaPhase, banc3, creerBanc, installer } from "./aides.js";
+import { avancerJusqua, avancerJusquaPhase, banc3, creerBanc, installer, jouerOrdrePassage } from "./aides.js";
 
 const PLEIN: IdObjet[] = ["bouclier", "bouclier", "ancre"];
 
@@ -23,11 +23,11 @@ describe("jeter un objet", () => {
     const p = banc.partie;
     installer(banc, { j1: { inventaire: [...PLEIN], pieces: 100 } });
     const j = p.joueur("j1");
-    // Ouvre la fenêtre de Station pour j1 pendant la résolution.
+    // Ouvre la fenêtre de Station pour j1 pendant son tour (j1 est le joueur actif).
+    p.s.etape = "station";
     p.api.ouvrirStation("j1");
-    p.s.phase = "resolution";
     p.s.station!.ouverte = true;
-    p.s.station!.fenetreFinA = p.horloge.maintenant() + 15_000;
+    p.s.station!.fenetreFinA = p.horloge.maintenant() + 8000;
     const objet = p.s.station!.offres[0]!.objet;
     expect(() => p.agir("j1", { type: "station_acheter", objet })).toThrow(/plein/i);
     p.agir("j1", { type: "jeter_objet", objet: "ancre" });
@@ -116,16 +116,17 @@ describe("préréglage Compétition", () => {
   it("coupe le rattrapage malgré l’écart de Blinks, et tire l’ordre de priorité", () => {
     const fete = banc3();
     installer(fete, { j1: { blinks: 2 }, j2: { blinks: 1 }, j3: { blinks: 0 } });
-    avancerJusqua(fete, () => fete.partie.s.tour === 2 && fete.partie.s.phase === "annonce");
+    avancerJusqua(fete, () => fete.partie.s.tour === 2 && fete.partie.s.phase === "annonce_tour");
     expect(fete.partie.s.rattrapageActif).toBe(true);
     expect(fete.partie.s.ordrePriorite[0]).toBe("j3"); // le dernier d’abord
 
     const comp = creerBanc({ humains: 3, graine: 99, partie: { botsActifs: false } });
     comp.partie.definirPreset(comp.capitaine, "competition");
     comp.partie.lancer(comp.capitaine);
-    avancerJusquaPhase(comp, "objets_de");
+    jouerOrdrePassage(comp);
+    avancerJusquaPhase(comp, "tour_joueur");
     installer(comp, { j1: { blinks: 2 }, j2: { blinks: 1 }, j3: { blinks: 0 } });
-    avancerJusqua(comp, () => comp.partie.s.tour === 2 && comp.partie.s.phase === "annonce");
+    avancerJusqua(comp, () => comp.partie.s.tour === 2 && comp.partie.s.phase === "annonce_tour");
     expect(comp.partie.s.rattrapageActif).toBe(false);
     expect(comp.partie.s.enRattrapage).toEqual([]);
     const t = comp.partie.s.tirage;
@@ -168,7 +169,7 @@ describe("retour au lobby", () => {
     p.retirerBot(banc.capitaine);
     p.ajouterBot(banc.capitaine);
     p.lancer(banc.capitaine);
-    expect(p.s.phase).toBe("annonce");
+    expect(p.s.phase).toBe("ordre_passage");
     expect(p.s.dureeMinutes).toBe(90);
     expect(p.s.preset).toBe("fete");
   });

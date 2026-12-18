@@ -1,14 +1,17 @@
-// Achat du Blink en passant (étapes 5 et 6) et réapparition du Blink.
+// Achat du Blink en passant (tour par tour) et réapparition du Blink : le Blink change de place tout de suite
+// après l’achat (plus « à la fin du tour »).
 import type { IdCase } from "@blink/shared";
 import { ErreurJeu } from "./erreurs.js";
 import type { Partie } from "./partie.js";
 import type { JoueurEtat } from "./types.js";
 
-export function acheteurs(p: Partie): JoueurEtat[] {
-  return p.joueursEnPriorite().filter((j) => j.tour.acheteurBlink);
+/** Le joueur actif peut se voir proposer le Blink maintenant : assez de pièces et pas déjà proposé ce tour. */
+export function peutAcheterBlink(p: Partie, j: JoueurEtat): boolean {
+  return j.tour.reponseBlink === null && j.pieces >= p.s.prixBlink;
 }
 
-function acheter(p: Partie, j: JoueurEtat): void {
+/** Débite et donne le Blink, puis le déplace immédiatement. Sans assez de pièces, c’est un refus. */
+export function acheterBlink(p: Partie, j: JoueurEtat): void {
   const prix = p.s.prixBlink;
   if (j.pieces < prix) {
     j.tour.reponseBlink = false;
@@ -22,52 +25,24 @@ function acheter(p: Partie, j: JoueurEtat): void {
   p.s.blinkAchete = true;
   p.evenement({ type: "blink_achete", joueurId: j.id, prix });
   p.evenement({ type: "pieces", joueurId: j.id, delta: -prix, raison: "Blink" });
+  replacerBlink(p, j);
 }
 
-export function repondreBlink(p: Partie, j: JoueurEtat, accepte: boolean): void {
-  if (p.s.phase !== "blink") throw new ErreurJeu("hors_phase", "Ce n’est pas le moment d’acheter le Blink.");
-  if (!j.tour.acheteurBlink) throw new ErreurJeu("pas_acheteur", "Tu ne peux pas acheter le Blink ce tour-ci.");
+/** Réponse du joueur actif à la proposition du Blink (étape « blink »). */
+export function validerReponseBlink(p: Partie, j: JoueurEtat): void {
+  if (p.s.phase !== "tour_joueur" || p.s.joueurActifId !== j.id || p.s.etape !== "blink") {
+    throw new ErreurJeu("hors_phase", "Ce n’est pas le moment d’acheter le Blink.");
+  }
   if (j.tour.reponseBlink !== null) throw new ErreurJeu("deja_repondu", "Tu as déjà répondu.");
-  if (accepte) acheter(p, j);
-  else j.tour.reponseBlink = false;
-  p.signaler();
-  verifierFermetureBlink(p);
-}
-
-/** Entrée dans la phase : les bots et les absents achètent automatiquement. */
-export function ouvrirBlink(p: Partie): void {
-  for (const j of acheteurs(p)) {
-    if (j.estBot || !j.connecte) acheter(p, j);
-  }
-  if (acheteurs(p).every((j) => j.tour.reponseBlink !== null)) p.minuterPhase(1500, () => finBlink(p));
-  else p.minuterPhase(p.durees.blinkMs, () => finBlink(p));
-}
-
-export function verifierFermetureBlink(p: Partie): void {
-  if (p.s.phase !== "blink") return;
-  const attendus = acheteurs(p).filter((j) => j.connecte || j.estBot);
-  if (attendus.every((j) => j.tour.reponseBlink !== null)) {
-    p.annulerMinuteurs();
-    p.minuterPhase(1500, () => finBlink(p));
-  }
-}
-
-/** Sans réponse au bout de 4 s, l’achat se fait. */
-export function finBlink(p: Partie): void {
-  for (const j of acheteurs(p)) {
-    if (j.tour.reponseBlink === null) acheter(p, j);
-  }
-  p.aller("resolution");
 }
 
 /**
- * Réapparition du Blink : sur l’emplacement qui minimise la distance moyenne aux joueurs qui n’ont pas acheté
- * ce tour (game-design/05-plateaux.md).
+ * Réapparition du Blink : sur l’emplacement qui minimise la distance moyenne aux autres joueurs (ceux qui n’ont
+ * pas acheté), avec un peu de bruit (game-design/05-plateaux.md). `acheteur` est exclu du calcul.
  */
-export function replacerBlink(p: Partie): void {
+export function replacerBlink(p: Partie, acheteur?: JoueurEtat): void {
   if (!p.s.blinkAchete && !p.s.blinkEnvole) return;
-  const acheteursEffectifs = new Set(p.actifs().filter((j) => j.tour.reponseBlink === true).map((j) => j.id));
-  let restants = p.actifs().filter((j) => !acheteursEffectifs.has(j.id) && j.position);
+  let restants = p.actifs().filter((j) => j.id !== acheteur?.id && j.position);
   if (restants.length === 0) restants = p.actifs().filter((j) => j.position);
   const candidats = p.graphe.emplacementsBlink.filter((c) => c !== p.s.caseBlink);
   const distanceMoyenne = (c: IdCase): number =>

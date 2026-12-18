@@ -1,12 +1,13 @@
 // Validation et aiguillage des actions des joueurs (message « action »).
 import { OBJETS, type ActionJoueur, type IdObjet } from "@blink/shared";
-import { repondreBlink } from "./blink-moteur.js";
 import { ErreurJeu } from "./erreurs.js";
-import { lancerDe, marquerPret, utiliserObjet } from "./objets-moteur.js";
+import { utiliserObjet } from "./objets-moteur.js";
+import { lancerDeOrdre } from "./ordre-passage.js";
 import type { Partie } from "./partie.js";
 import { choisirObjetGratuit, jeterObjet, refuserObjetGratuit } from "./recompenses.js";
 import { choisirRoute } from "./route-moteur.js";
 import { acheterStation, fermerStationJoueur } from "./station-moteur.js";
+import { lancerDeTour, repondreBlink } from "./tour-joueur.js";
 import type { JoueurEtat } from "./types.js";
 
 const INVALIDE = "Action non reconnue.";
@@ -22,7 +23,6 @@ export function parserAction(brut: unknown): ActionJoueur {
   switch (a["type"]) {
     case "lancer_de":
     case "station_fermer":
-    case "pret":
       return { type: a["type"] };
     case "utiliser_objet": {
       if (!estObjet(a["objet"])) throw new ErreurJeu("message_invalide", "Cet objet n’existe pas.");
@@ -67,11 +67,9 @@ export function executerAction(p: Partie, j: JoueurEtat, action: ActionJoueur): 
   }
   switch (action.type) {
     case "lancer_de":
-      return lancerDe(p, j);
+      return p.s.phase === "ordre_passage" ? lancerDeOrdre(p, j) : lancerDeTour(p, j);
     case "utiliser_objet":
       return utiliserObjet(p, j, action);
-    case "pret":
-      return marquerPret(p, j);
     case "choisir_route":
       return choisirRoute(p, j, action.direction);
     case "acheter_blink":

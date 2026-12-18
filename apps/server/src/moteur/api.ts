@@ -35,7 +35,7 @@ export interface ApiEffets {
   /** Donne un objet gratuit tiré au hasard ; renvoie null si l’inventaire est plein (le module décide du repli). */
   donnerObjetGratuit(id: IdJoueur, source: "cadeau" | "chaos" | "mini_jeu"): IdObjet | null;
   transfererBlink(de: IdJoueur, vers: IdJoueur): void;
-  /** Le Blink changera de place à la fin du tour. */
+  /** Le Blink changera de place à la fin du tour du joueur (étape « case »). */
   envolerBlink(): void;
   /** Déplacement forcé appliqué après les effets de case, sans activer la case d’arrivée. */
   deplacerPlusTard(id: IdJoueur, vers: IdCase): void;
@@ -46,7 +46,7 @@ export interface ApiEffets {
   ouvrirStation(id: IdJoueur): void;
 
   evenement(e: EvenementSansId): void;
-  /** Gros événement : compte dans le plafond de 3 scènes par tour (au-delà, simple bulle). */
+  /** Gros événement : scène de 8 s au plus. */
   scene(nom: string, dureeMs: number, donnees?: Record<string, unknown>): void;
   message(texte: string): void;
 }
@@ -55,7 +55,7 @@ export interface ApiObjets extends ApiEffets {
   modif(id: IdJoueur): ModifTour;
   /** Vrai si l’effet passe ; faux si un Bouclier de la cible l’annule (il est alors consommé). */
   passeBouclier(cible: IdJoueur): boolean;
-  /** Échange immédiat des positions (avant le déplacement). */
+  /** Échange immédiat des positions (objet utilisé au début du tour, avant le déplacement). */
   echangerPositions(a: IdJoueur, b: IdJoueur): void;
 }
 

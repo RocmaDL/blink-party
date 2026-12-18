@@ -128,7 +128,7 @@ export function choisirObjetGratuit(p: Partie, j: JoueurEtat, objet: IdObjet, je
   p.minuterPhase(2500, () => finRecompenses(p));
 }
 
-/** Fin du tour : objet gratuit par défaut, absences, protections, pièges, puis tour suivant ou fin de partie. */
+/** Fin de la manche : objet gratuit par défaut, absences, protections, pièges, puis manche suivante ou fin de partie. */
 export function finRecompenses(p: Partie): void {
   const r = p.s.recompenses;
   if (r?.gagnant && !r.choixFait && r.propositions[0]) {
@@ -138,7 +138,7 @@ export function finRecompenses(p: Partie): void {
   }
   finDeTour(p);
   if (p.s.tour >= p.s.toursTotal) p.aller("bonus_fin");
-  else p.aller("annonce");
+  else p.aller("annonce_tour");
 }
 
 function finDeTour(p: Partie): void {

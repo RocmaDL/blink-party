@@ -1,5 +1,5 @@
 // Protocole temps réel entre le serveur de jeu (Colyseus) et le web.
-// Voir mvp/02-architecture.md. Toute évolution doit rester compatible et être notée dans CHANGELOG.md.
+// Voir mvp/02-architecture.md. Toute évolution doit être notée dans CHANGELOG.md (la branche refonte/plateau-godot rompt la compatibilité : tour par tour).
 
 import type { Astre, Couleur, DureeMinutes, IdObjet } from "./constantes.js";
 
@@ -15,23 +15,30 @@ export type OptionsEntree =
   | { role: "tele" }
   | { role: "joueur"; appareilId: string };
 
-// ---------- Phases (ordre de game-design/01-boucle-de-tour.md) ----------
+// ---------- Phases (tour par tour, spec de la refonte Godot, section 7) ----------
 
 export type Phase =
   | "lobby"
-  | "annonce" // annonce du tour : navette ouverte, Blink, classement
-  | "objets_de" // fenêtre commune de 15 s : objets puis dé
-  | "revelation" // objets utilisés et valeurs de dé finales
-  | "route" // choix aux embranchements (6 s)
-  | "deplacement" // les pions bougent ensemble
-  | "blink" // confirmation d’achat du Blink (4 s)
-  | "resolution" // effets des cases, récap express, scènes
-  | "station" // achats à la Station
+  | "ordre_passage" // début de partie : chaque joueur frappe un dé, l’ordre est fixé pour toute la partie
+  | "annonce_tour" // « Tour 3 / 8 » : survol du plateau, navette ouverte, Blink (8 s)
+  | "tour_joueur" // le tour d’un seul joueur (`joueurActifId`), découpé en étapes (`etape`)
   | "transition_mini_jeu" // « Clin d’œil n° X »
   | "mini_jeu" // sous-phases : intro, jeu, résultats
   | "recompenses" // gains par rang et objet gratuit
   | "bonus_fin" // Blinks filants
   | "podium"; // classement final
+
+/** Étapes du tour d’un joueur (phase `tour_joueur`). */
+export type EtapeTourJoueur =
+  | "annonce" // « Au tour de Léa » (1,5 s)
+  | "choix" // objets facultatifs puis dé (20 s au plus, dé automatique ensuite)
+  | "de" // le dé tourne puis s’arrête (1,5 s)
+  | "deplacement" // le pion saute case par case (0,45 s par case)
+  | "route" // embranchement : choix de la prochaine case (8 s)
+  | "blink" // passage sur le Blink : acheter ou passer (8 s)
+  | "station" // arrêt sur la Station : achats (8 s)
+  | "case" // effet de la case d’arrivée (1,5 s, scènes 8 s au plus)
+  | "fin"; // la carte du joueur se met à jour (0,5 s)
 
 export type SousPhaseMiniJeu = "intro" | "jeu" | "resultats";
 
@@ -99,6 +106,14 @@ export interface EtatPublic {
   /** Heure de fin estimée (ms), affichée dans le lobby et pendant la partie. */
   heureFinEstimee: number | null;
   tour: number;
+  /** Ajout (tour par tour) : ordre de passage, fixé au début de la partie et inchangé ensuite ([] avant). */
+  ordre: IdJoueur[];
+  /** Ajout : joueur dont c’est le tour (phase `tour_joueur`), sinon null. */
+  joueurActifId: IdJoueur | null;
+  /** Ajout : étape du tour du joueur actif, sinon null. */
+  etape: EtapeTourJoueur | null;
+  /** Ajout : cases qu’il reste à parcourir pendant le déplacement du joueur actif, sinon null. */
+  pasRestants: number | null;
   capitaineId: IdJoueur | null;
   joueurs: JoueurPublic[];
   /** Identifiants des joueurs du 1er au dernier (Blinks, puis pièces). */
@@ -139,12 +154,15 @@ export interface StationPublic {
 export type ActionAttendue =
   | { type: "profil" }
   | { type: "attente" }
-  | { type: "objets_de"; objetsUtilisables: IdObjet[]; deJaLance: boolean }
+  /** Ajout (tour par tour) : début de partie, le joueur frappe son dé d’ordre de passage (`lancer_de`). */
+  | { type: "de_ordre" }
+  /** Ajout : c’est mon tour (étapes choix et dé) ; objets utilisables avant de lancer le dé. */
+  | { type: "mon_tour"; objetsUtilisables: IdObjet[]; deJaLance: boolean }
   | {
       type: "route";
       /**
-       * `direction` identifie la route par sa case d’arrivée (une route = une suite de cases de la longueur du dé).
-       * `chemin` (ajout) donne les cases parcourues, pour la mini-carte.
+       * Embranchement : `direction` est la PROCHAINE CASE choisie (plus la case d’arrivée de tout le déplacement).
+       * `chemin` donne la suite de cases la plus probable à partir de ce choix, pour la mini-carte.
        */
       choix: { direction: IdCase; libelle: string; chemin?: IdCase[] }[];
       parDefaut: IdCase;
@@ -187,14 +205,13 @@ export interface EtatPrive {
 // ---------- Actions des joueurs (message « action ») ----------
 
 export type ActionJoueur =
+  /** Pendant `ordre_passage` : dé d’ordre. Pendant l’étape `choix` du joueur actif : le dé du tour. */
   | { type: "lancer_de" }
   | { type: "utiliser_objet"; objet: IdObjet; cible?: IdJoueur; valeur?: number }
   | { type: "choisir_route"; direction: IdCase }
   | { type: "acheter_blink"; accepte: boolean }
   | { type: "station_acheter"; objet: IdObjet }
   | { type: "station_fermer" }
-  /** Ajout : « Prêt » dans la phase objets et dé (ferme la phase plus tôt si tous sont prêts). */
-  | { type: "pret" }
   /** Ajout : choix de l’objet gratuit du gagnant d’un mini-jeu. */
   | { type: "choisir_objet_gratuit"; objet: IdObjet; /** Ajout : objet de l’inventaire à jeter pour faire de la place (inventaire plein). */ jeter?: IdObjet }
   /** Ajout : jeter un objet de son inventaire (Station ouverte pour le joueur, ou objet gratuit en attente). */
@@ -211,7 +228,14 @@ export type ActionJoueur =
 export type Evenement = { id: string; tour: number } & (
   | { type: "objet_utilise"; joueurId: IdJoueur; objet: IdObjet; cible?: IdJoueur; effet: string }
   | { type: "de"; joueurId: IdJoueur; valeurs: number[]; total: number }
+  /** Déplacement forcé (Téléportation, Recul, échange de places) : le pion rejoint la dernière case de `chemin`. */
   | { type: "deplacement"; joueurId: IdJoueur; chemin: IdCase[] }
+  /** Ajout (tour par tour) : fin du dé d’ordre de passage. `ordre` est vide tant qu’une égalité reste à relancer. */
+  | { type: "ordre_passage"; valeurs: Record<IdJoueur, number>; ordre: IdJoueur[] }
+  /** Ajout : début du tour d’un joueur (« Au tour de Léa »). */
+  | { type: "tour_joueur"; joueurId: IdJoueur }
+  /** Ajout : un saut du pion d’une case à la suivante, `restants` cases à parcourir après ce saut. */
+  | { type: "pas"; joueurId: IdJoueur; de: IdCase; vers: IdCase; restants: number }
   | { type: "pieces"; joueurId: IdJoueur; delta: number; raison: string }
   | { type: "blink_achete"; joueurId: IdJoueur; prix: number }
   | { type: "blink_vole"; voleurId: IdJoueur; victimeId: IdJoueur }
@@ -247,6 +271,8 @@ export interface MessagesClient {
   retour_lobby: Record<string, never>;
   action: ActionJoueur;
   miniJeu: { message: unknown };
+  /** Ajout : la télé (rôle `tele` seulement) a fini de jouer ces événements ; le serveur passe à l’étape suivante. */
+  "tele:fini": { ids: string[] };
 }
 
 export type TypeMessageServeur = keyof MessagesServeur;

@@ -5,12 +5,13 @@ import { HorlogeSimulee } from "../src/moteur/horloge.js";
 import { GRAPHE } from "../src/moteur/plateau.js";
 import { dureeTourSecondes, plafonnerTours, prixBlinkPour, toursPour } from "../src/moteur/reglages.js";
 
-describe("nombre de tours et prix du Blink (game-design/07 et 02)", () => {
-  // Tableau de 07-regles-generales.md
+describe("nombre de tours et prix du Blink (tour par tour : 8 s + N × 25 s + mini-jeu de 200 s)", () => {
+  // Spec de la refonte, section 7 : environ 8 tours en 60 minutes à 8 joueurs, 10 à 4. Le tableau de
+  // 07-regles-generales.md (ancien rythme simultané) est remplacé ; reglages.json n’est pas touché ici.
   const attendu: Record<number, number[]> = {
-    30: [5, 5, 5, 5, 5, 5],
-    60: [12, 12, 11, 11, 11, 10],
-    90: [19, 18, 18, 17, 17, 16],
+    30: [5, 4, 4, 4, 4, 4],
+    60: [11, 10, 10, 9, 8, 8],
+    90: [18, 16, 15, 14, 13, 12],
   };
   for (const [duree, tours] of Object.entries(attendu)) {
     it(`${duree} minutes, de 3 à 8 joueurs`, () => {
@@ -18,15 +19,16 @@ describe("nombre de tours et prix du Blink (game-design/07 et 02)", () => {
     });
   }
 
-  it("durée d’un tour : 268, 276, 284, 291, 298 et 306 s (arrondies)", () => {
-    expect([3, 4, 5, 6, 7, 8].map((n) => Math.round(dureeTourSecondes(n)))).toEqual([269, 276, 284, 291, 299, 306]);
+  it("durée d’une manche : 8 s + 25 s par joueur + 200 s de mini-jeu", () => {
+    expect([3, 4, 5, 6, 7, 8].map((n) => dureeTourSecondes(n))).toEqual([283, 308, 333, 358, 383, 408]);
+    expect(dureeTourSecondes(4)).toBe(5 * 60 + 8); // « ≈ 5 min 20 à 4 joueurs »
+    expect(dureeTourSecondes(8)).toBe(6 * 60 + 48); // « 7 min à 8 joueurs »
   });
 
-  it("le prix du Blink suit le nombre de tours", () => {
+  it("le prix du Blink suit le nombre de tours (table de reglages.json, recalculée par le chantier C)", () => {
     const prix = [4, 6, 7, 10, 11, 13, 14, 16, 17, 19].map((t) => prixBlinkPour(t));
     expect(prix).toEqual([10, 10, 15, 15, 20, 20, 25, 25, 30, 30]);
-    // 60 min à 3 ou 4 joueurs : 12 tours, 20 pièces comme dans le PRD.
-    expect(prixBlinkPour(toursPour(60, 4))).toBe(20);
+    expect(prixBlinkPour(toursPour(60, 3))).toBe(20);
   });
 
   it("applique uniquement un plafond entier positif valide", () => {

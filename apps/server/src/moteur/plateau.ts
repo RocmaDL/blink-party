@@ -52,6 +52,11 @@ export class GraphePlateau {
     return (table.get(depuis) ?? []).filter((a) => a.navette === null || ouvertes.has(a.navette)).map((a) => a.vers);
   }
 
+  /** Cases atteignables en un pas depuis `depuis` (navettes fermées exclues) : plus d’une = embranchement. */
+  suivantsOuverts(depuis: IdCase, sens: Sens, ouvertes: ReadonlySet<number>): IdCase[] {
+    return [...new Set(this.aretes(sens, depuis, ouvertes))];
+  }
+
   /** Toutes les suites de `longueur` cases à partir de `depart` (départ exclu). */
   routes(depart: IdCase, longueur: number, sens: Sens, ouvertes: ReadonlySet<number>): IdCase[][] {
     const resultats: IdCase[][] = [];

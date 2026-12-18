@@ -17,8 +17,8 @@ export interface ModuleObjet {
   nom: string;
   description: string;
   /**
-   * Couche de résolution : 1 protections, 2 objets qui ciblent un joueur, 3 objets qui modifient son propre
-   * déplacement. Dans une couche, l’ordre de priorité décide (le dernier du classement d’abord).
+   * Famille de l’objet : 1 protections, 2 objets qui ciblent un joueur, 3 objets qui modifient son propre
+   * déplacement. En tour par tour, l’effet est appliqué à l’utilisation (plus de résolution en couches).
    */
   couche: 1 | 2 | 3;
   cible: "aucune" | "joueur";
@@ -26,8 +26,8 @@ export interface ModuleObjet {
   bloqueParBouclier?: boolean;
   /** Contrôles propres à l’objet, à l’utilisation. Renvoie un message d’erreur ou null. */
   valider?(ctx: ContexteObjet): string | null;
-  /** Résout l’effet (à la révélation, dans l’ordre des couches). */
+  /** Applique l’effet, tout de suite (objet utilisé pendant l’étape « choix » du tour du joueur). */
   appliquer(ctx: ContexteObjet): void;
-  /** Phrase affichée à la révélation. */
+  /** Phrase affichée sur la télé quand l’objet est utilisé. */
   effet(ctx: ContexteObjet): string;
 }
