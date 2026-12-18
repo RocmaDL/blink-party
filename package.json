@@ -12,6 +12,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "build": "npm run build --workspaces --if-present",
-    "soiree": "bash scripts/soiree.sh"
+    "soiree": "bash scripts/soiree.sh",
+    "plateau:exporter": "bash apps/plateau-godot/outils/exporter.sh"
   }
 }
