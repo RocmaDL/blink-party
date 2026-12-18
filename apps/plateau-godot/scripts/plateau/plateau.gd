@@ -111,7 +111,7 @@ var partie: Partie
 var demo: DemoPartie
 
 
-## Branche la partie : pont (page Next), démo autonome (`--demo`, `--video`) ou simple vue.
+## Branche la partie : pont (page Next), démo autonome (`--demo`, `--video`, `--video-station`) ou simple vue.
 func _demarrer_partie() -> void:
 	partie = Partie.new()
 	partie.name = "Partie"
@@ -149,6 +149,8 @@ func _lancer_demo(args: PackedStringArray) -> void:
 		return
 	if args.has("--video"):
 		demo.scenario_video()
+	elif args.has("--video-station"):
+		demo.scenario_station()
 	else:
 		demo.boucle()
 

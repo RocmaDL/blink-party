@@ -244,6 +244,19 @@ func scenario_video() -> void:
 	publier_etat()
 
 
+## Scénario court pour la vidéo : directement la Station au Port puis le vol de Blink (tours 5 et 6 de scenario_video).
+func scenario_station() -> void:
+	await debut_de_partie()
+	var ordre: Array = joueurs.map(func(j: Dictionary) -> String: return str(j["id"]))
+	joueur(ordre[4])["position"] = "P18"
+	await tour_de(ordre[4], 2, [], false)
+	joueur(ordre[5])["position"] = "P10"
+	await tour_de(ordre[5], 3, [], false)
+	phase = "tour_joueur"
+	actif = ""
+	publier_etat()
+
+
 func boucle() -> void:
 	await debut_de_partie()
 	while true:

@@ -1,0 +1,514 @@
+{
+ "plans": [
+  {
+   "nom": "intro",
+   "type": "motion",
+   "scene": "intro",
+   "duree": 9.6
+  },
+  {
+   "nom": "rejoindre",
+   "type": "duo",
+   "duree": 7.2,
+   "tele": {
+    "source": "partie2/tele.webm",
+    "debut": 48.0,
+    "vitesse": 2.0
+   },
+   "tel": {
+    "source": "partie2/tel.webm",
+    "debut": 6.98,
+    "gel": 1.5,
+    "vitesse": 1.9,
+    "entree": 0.3
+   }
+  },
+  {
+   "nom": "plateau",
+   "type": "plateau",
+   "source": "plateau.avi",
+   "debut": 4.2,
+   "duree": 9.6,
+   "z0": 1.0,
+   "z1": 1.06
+  },
+  {
+   "nom": "tour",
+   "type": "plateau",
+   "source": "plateau.avi",
+   "debut": 29.4,
+   "duree": 12.0,
+   "z0": 1.0,
+   "z1": 1.05,
+   "tels": [
+    {
+     "source": "partie2/tel.webm",
+     "debut": 76.3,
+     "entree": 0.6,
+     "sortie": 3.3,
+     "echelle": 0.72,
+     "y": 90
+    },
+    {
+     "source": "partie2/tel.webm",
+     "debut": 88.6,
+     "entree": 5.0,
+     "sortie": 7.6,
+     "echelle": 0.72,
+     "y": 90
+    }
+   ]
+  },
+  {
+   "nom": "blinks",
+   "type": "plateau",
+   "source": "plateau.avi",
+   "debut": 14.3,
+   "duree": 9.6,
+   "z0": 1.0,
+   "z1": 1.05
+  },
+  {
+   "nom": "station",
+   "type": "plateau",
+   "source": "station.avi",
+   "debut": 18.95,
+   "vitesse": 0.95,
+   "duree": 7.2,
+   "z0": 1.0,
+   "z1": 1.06
+  },
+  {
+   "nom": "mini-jeu",
+   "type": "duo",
+   "duree": 6.0,
+   "transition": false,
+   "tele": {
+    "source": "partie2/tele.webm",
+    "morceaux": [
+     [
+      241.6,
+      2.8
+     ],
+     [
+      252.8,
+      3.2
+     ]
+    ]
+   },
+   "tel": {
+    "source": "partie2/tel.webm",
+    "debut": 205.4,
+    "entree": 0.3
+   }
+  },
+  {
+   "nom": "gains",
+   "type": "tele",
+   "source": "partie2/tele.webm",
+   "duree": 6.0,
+   "morceaux": [
+    [
+     272.8,
+     3.0
+    ],
+    [
+     288.4,
+     3.0
+    ]
+   ]
+  },
+  {
+   "nom": "ensuite",
+   "type": "motion",
+   "scene": "ensuite",
+   "duree": 12.0
+  },
+  {
+   "nom": "filant",
+   "type": "tele",
+   "source": "partie2/tele.webm",
+   "duree": 4.0,
+   "morceaux": [
+    [
+     296.4,
+     4.0
+    ]
+   ],
+   "transition": false
+  },
+  {
+   "nom": "podium",
+   "type": "tele",
+   "source": "partie2/tele.webm",
+   "duree": 8.0,
+   "morceaux": [
+    [
+     315.6,
+     8.0
+    ]
+   ],
+   "z1": 1.04
+  },
+  {
+   "nom": "outro",
+   "type": "motion",
+   "scene": "outro",
+   "duree": 8.0
+  }
+ ],
+ "voix": [
+  {
+   "n": 1,
+   "t": 2.9
+  },
+  {
+   "n": 2,
+   "t": 10.0
+  },
+  {
+   "n": 3,
+   "t": 17.1
+  },
+  {
+   "n": 4,
+   "t": 26.9
+  },
+  {
+   "n": 5,
+   "t": 38.7
+  },
+  {
+   "n": 6,
+   "t": 48.4
+  },
+  {
+   "n": 7,
+   "t": 55.5
+  },
+  {
+   "n": 8,
+   "t": 67.6
+  },
+  {
+   "n": 9,
+   "t": 79.6
+  },
+  {
+   "n": 10,
+   "t": 92.4
+  }
+ ],
+ "bruits": [
+  {
+   "son": "blink_apparait",
+   "t": 0.35,
+   "gain": -10
+  },
+  {
+   "son": "pret",
+   "t": 2.95,
+   "gain": -10
+  },
+  {
+   "son": "rejoindre_1",
+   "t": 4.25,
+   "gain": -17
+  },
+  {
+   "son": "rejoindre_2",
+   "t": 4.37,
+   "gain": -17
+  },
+  {
+   "son": "rejoindre_3",
+   "t": 4.49,
+   "gain": -17
+  },
+  {
+   "son": "rejoindre_4",
+   "t": 4.61,
+   "gain": -17
+  },
+  {
+   "son": "rejoindre_5",
+   "t": 4.73,
+   "gain": -17
+  },
+  {
+   "son": "rejoindre_6",
+   "t": 4.85,
+   "gain": -17
+  },
+  {
+   "son": "rejoindre_7",
+   "t": 4.97,
+   "gain": -17
+  },
+  {
+   "son": "rejoindre_8",
+   "t": 5.09,
+   "gain": -17
+  },
+  {
+   "son": "rejoindre_1",
+   "t": 10.6,
+   "gain": -12
+  },
+  {
+   "son": "rejoindre_2",
+   "t": 13.6,
+   "gain": -12
+  },
+  {
+   "son": "rejoindre_3",
+   "t": 14.1,
+   "gain": -12
+  },
+  {
+   "son": "rejoindre_4",
+   "t": 14.3,
+   "gain": -12
+  },
+  {
+   "son": "rejoindre_5",
+   "t": 16.4,
+   "gain": -12
+  },
+  {
+   "son": "tour_joueur",
+   "t": 27.0,
+   "gain": -13
+  },
+  {
+   "son": "a_toi",
+   "t": 27.05,
+   "gain": -14
+  },
+  {
+   "son": "clic",
+   "t": 29.2,
+   "gain": -10
+  },
+  {
+   "son": "de_roule",
+   "t": 29.5,
+   "gain": -10
+  },
+  {
+   "son": "de_stop",
+   "t": 30.9,
+   "gain": -10
+  },
+  {
+   "son": "saut_case_1",
+   "t": 31.5,
+   "gain": -12
+  },
+  {
+   "son": "saut_case_2",
+   "t": 32.0,
+   "gain": -12
+  },
+  {
+   "son": "saut_case_3",
+   "t": 32.75,
+   "gain": -12
+  },
+  {
+   "son": "saut_case_4",
+   "t": 33.25,
+   "gain": -12
+  },
+  {
+   "son": "saut_case",
+   "t": 33.8,
+   "gain": -12
+  },
+  {
+   "son": "case_bleue",
+   "t": 34.0,
+   "gain": -10
+  },
+  {
+   "son": "tour_joueur",
+   "t": 39.1,
+   "gain": -13
+  },
+  {
+   "son": "de_roule",
+   "t": 40.35,
+   "gain": -10
+  },
+  {
+   "son": "de_stop",
+   "t": 41.85,
+   "gain": -10
+  },
+  {
+   "son": "saut_case_1",
+   "t": 42.25,
+   "gain": -12
+  },
+  {
+   "son": "saut_case_2",
+   "t": 42.75,
+   "gain": -12
+  },
+  {
+   "son": "saut_case_3",
+   "t": 43.15,
+   "gain": -12
+  },
+  {
+   "son": "blink_apparait",
+   "t": 43.4,
+   "gain": -11
+  },
+  {
+   "son": "blink_achat",
+   "t": 45.35,
+   "gain": -8
+  },
+  {
+   "son": "station_ouvre",
+   "t": 48.1,
+   "gain": -9
+  },
+  {
+   "son": "achat_objet",
+   "t": 51.74,
+   "gain": -9
+  },
+  {
+   "son": "mini_jeu_intro",
+   "t": 55.3,
+   "gain": -10
+  },
+  {
+   "son": "compteur_tic_1",
+   "t": 59.3,
+   "gain": -16
+  },
+  {
+   "son": "compteur_tic_2",
+   "t": 59.55,
+   "gain": -16
+  },
+  {
+   "son": "compteur_tic_3",
+   "t": 59.8,
+   "gain": -16
+  },
+  {
+   "son": "clic",
+   "t": 60.7,
+   "gain": -11
+  },
+  {
+   "son": "mini_jeu_fin",
+   "t": 61.3,
+   "gain": -10
+  },
+  {
+   "son": "victoire_manche",
+   "t": 64.25,
+   "gain": -10
+  },
+  {
+   "son": "rejoindre_1",
+   "t": 68.15,
+   "gain": -14
+  },
+  {
+   "son": "rejoindre_2",
+   "t": 68.65,
+   "gain": -14
+  },
+  {
+   "son": "rejoindre_3",
+   "t": 69.15,
+   "gain": -14
+  },
+  {
+   "son": "rejoindre_4",
+   "t": 69.65,
+   "gain": -14
+  },
+  {
+   "son": "rejoindre_5",
+   "t": 70.15,
+   "gain": -14
+  },
+  {
+   "son": "rejoindre_6",
+   "t": 70.65,
+   "gain": -14
+  },
+  {
+   "son": "case_cadeau",
+   "t": 72.95,
+   "gain": -10
+  },
+  {
+   "son": "blink_filant",
+   "t": 79.3,
+   "gain": -8
+  },
+  {
+   "son": "podium_fanfare",
+   "t": 83.3,
+   "gain": -8
+  },
+  {
+   "son": "pret",
+   "t": 91.8,
+   "gain": -10
+  },
+  {
+   "son": "transition",
+   "t": 9.33,
+   "gain": -15
+  },
+  {
+   "son": "transition",
+   "t": 16.53,
+   "gain": -15
+  },
+  {
+   "son": "transition",
+   "t": 26.13,
+   "gain": -15
+  },
+  {
+   "son": "transition",
+   "t": 38.13,
+   "gain": -15
+  },
+  {
+   "son": "transition",
+   "t": 47.73,
+   "gain": -15
+  },
+  {
+   "son": "transition",
+   "t": 54.93,
+   "gain": -15
+  },
+  {
+   "son": "transition",
+   "t": 66.93,
+   "gain": -15
+  },
+  {
+   "son": "transition",
+   "t": 78.93,
+   "gain": -15
+  },
+  {
+   "son": "transition",
+   "t": 90.93,
+   "gain": -15
+  }
+ ]
+}

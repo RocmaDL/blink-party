@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: "Unbounded"; src: url("fonts/Unbounded-wght.woff2") format("woff2"); font-weight: 200 900; }
+@font-face { font-family: "Atkinson"; src: url("fonts/AtkinsonHyperlegibleNext-Roman.woff2") format("woff2"); font-weight: 200 800; }
+:root { --outremer: #14206E; --nuit: #0E1652; --rue: #080D3A; --lampe: #FFF3D6; --blink: #FFD23F; --brume: #B9C2F0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+body.fond { background: radial-gradient(ellipse at 50% 40%, #1C2A86 0%, var(--outremer) 45%, var(--rue) 100%); }
+.scene { position: absolute; inset: 0; display: none; }
+.scene.active { display: block; }
+.ciel span { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--lampe); animation: scintille 2.4s ease-in-out infinite; }
+@keyframes scintille { 0%, 100% { opacity: .25; transform: scale(.7); } 50% { opacity: 1; transform: scale(1.15); } }
+.centre { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.t-titre { font-family: "Unbounded"; font-weight: 800; color: var(--lampe); letter-spacing: -0.01em; }
+.t-texte { font-family: "Atkinson"; color: var(--lampe); }
+
+/* ---------- Intro ---------- */
+#intro .oeil { width: 300px; height: 210px; position: relative; opacity: 0; animation: apparait .7s .3s ease-out forwards, monte .5s 2.6s ease-in forwards; }
+#intro .oeil img { position: absolute; inset: 0; width: 100%; height: 100%; }
+#intro .ferme { opacity: 0; animation: clin 2.6s 1s steps(1) forwards; }
+#intro .ouvert { animation: clin-inv 2.6s 1s steps(1) forwards; }
+@keyframes clin { 0% { opacity: 0 } 22% { opacity: 1 } 34% { opacity: 0 } 100% { opacity: 0 } }
+@keyframes clin-inv { 0% { opacity: 1 } 22% { opacity: 0 } 34% { opacity: 1 } 100% { opacity: 1 } }
+@keyframes apparait { from { opacity: 0; transform: scale(.4) rotate(-12deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
+@keyframes monte { to { opacity: 0; transform: scale(.2) rotate(20deg); } }
+#intro .logo { position: absolute; left: 50%; top: 56%; width: 760px; transform: translate(-50%, -50%) scale(.6); opacity: 0; animation: logo .9s 2.9s cubic-bezier(.2,1.4,.4,1) forwards; }
+@keyframes logo { to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+#intro .accroche { position: absolute; left: 0; right: 0; top: 80%; text-align: center; font-size: 46px; opacity: 0; animation: fondu .8s 3.8s ease-out forwards; }
+@keyframes fondu { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
+#intro .pions { position: absolute; left: 0; right: 0; bottom: 46px; display: flex; justify-content: center; gap: 34px; }
+#intro .pions img { width: 86px; opacity: 0; animation: saute .6s ease-out forwards; }
+@keyframes saute { 0% { opacity: 0; transform: translateY(60px); } 60% { opacity: 1; transform: translateY(-18px); } 100% { opacity: 1; transform: none; } }
+
+/* ---------- Et ensuite ---------- */
+#ensuite .titre { position: absolute; left: 0; right: 0; top: 96px; text-align: center; font-size: 96px; opacity: 0; animation: fondu .6s .1s ease-out forwards; }
+#ensuite .pastille { position: absolute; left: var(--x); top: var(--y); transform: rotate(var(--r)); font-family: "Unbounded"; font-weight: 800; font-size: 56px; color: var(--nuit); background: var(--c); padding: 22px 44px; border-radius: 999px; border: 6px solid var(--nuit); box-shadow: 0 10px 0 var(--nuit); opacity: 0; animation: surgit .55s cubic-bezier(.2,1.5,.4,1) forwards, flotte 3.2s 1s ease-in-out infinite alternate; white-space: nowrap; }
+@keyframes surgit { from { opacity: 0; transform: rotate(var(--r)) scale(.2); } to { opacity: 1; transform: rotate(var(--r)) scale(1); } }
+@keyframes flotte { from { translate: 0 0; } to { translate: 0 -14px; } }
+#ensuite .plus { position: absolute; left: 0; right: 0; text-align: center; bottom: 40px; font-family: "Unbounded"; font-weight: 800; font-size: 130px; color: var(--blink); opacity: 0; animation: surgit .6s cubic-bezier(.2,1.5,.4,1) forwards; --r: -6deg; }
+
+/* ---------- Outro ---------- */
+#outro .logo { width: 720px; opacity: 0; animation: logo2 .9s .3s cubic-bezier(.2,1.4,.4,1) forwards; }
+@keyframes logo2 { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+#outro .rdv { font-size: 64px; margin-top: 56px; opacity: 0; animation: fondu .8s 1.3s ease-out forwards; }
+#outro .date { font-family: "Atkinson"; font-size: 40px; color: var(--brume); margin-top: 18px; opacity: 0; animation: fondu .8s 1.8s ease-out forwards; }
+
+/* ---------- Légende (bandeau bas, fond transparent) ---------- */
+#legende .bandeau { position: absolute; left: 96px; bottom: 78px; display: flex; align-items: center; gap: 22px; background: rgba(14, 22, 82, .92); border: 4px solid #2A3794; border-radius: 22px; padding: 22px 34px 22px 26px; }
+#legende .bandeau img { width: 74px; }
+#legende .bandeau .k { font-family: "Unbounded"; font-weight: 800; font-size: 48px; color: var(--lampe); }
+#legende .bandeau .d { font-family: "Atkinson"; font-size: 36px; color: var(--brume); margin-top: 4px; }
+
+/* ---------- Transition « clin d’œil » (fond transparent) : fermeture 0,22 s, tenue 0,08 s, ouverture 0,26 s ---------- */
+#paupiere .haut, #paupiere .bas { position: absolute; left: -10%; width: 120%; height: 62%; background: var(--nuit); }
+#paupiere .haut { top: 0; border-radius: 0 0 50% 50% / 0 0 22% 22%; transform: translateY(-102%); animation: ferme-h .56s cubic-bezier(.6,0,.4,1) forwards; box-shadow: 0 8px 0 #FFD23F; }
+#paupiere .bas { bottom: 0; border-radius: 50% 50% 0 0 / 22% 22% 0 0; transform: translateY(102%); animation: ferme-b .56s cubic-bezier(.6,0,.4,1) forwards; box-shadow: 0 -8px 0 #FFD23F; }
+@keyframes ferme-h { 0% { transform: translateY(-102%); } 40%, 54% { transform: translateY(-4%); } 100% { transform: translateY(-102%); } }
+@keyframes ferme-b { 0% { transform: translateY(102%); } 40%, 54% { transform: translateY(4%); } 100% { transform: translateY(102%); } }
+/* ---------- Masque d’écran de téléphone (blanc sur noir) ---------- */
+#masque { background: #000; }
+#masque .m { position: absolute; left: 0; top: 0; width: 434px; height: 924px; border-radius: 46px; background: #fff; }
+/* ---------- Cadre de téléphone (fond transparent) ---------- */
+#cadre .tel { position: absolute; left: 0; top: 0; width: 470px; height: 960px; border-radius: 64px; border: 18px solid #0B1140; box-shadow: 0 0 0 4px #2A3794; background: transparent; }
+#cadre .encoche { position: absolute; left: 165px; top: 18px; width: 140px; height: 30px; border-radius: 0 0 18px 18px; background: #0B1140; }
+</style>
+</head>
+<body>
+<div id="intro" class="scene">
+  <div class="ciel" id="ciel"></div>
+  <div class="centre"><div class="oeil"><img class="ouvert" src="assets/blink-ouvert.svg" alt=""><img class="ferme" src="assets/blink-ferme.svg" alt=""></div></div>
+  <img class="logo" src="assets/logo-empile-ciel.svg" alt="Blink Party">
+  <div class="pions" id="pions"></div>
+</div>
+
+<div id="ensuite" class="scene">
+  <div class="ciel" id="ciel2"></div>
+  <h2 class="titre t-titre">Et ensuite ?</h2>
+  <div class="nuage">
+    <span class="pastille" style="--c:#FF5A4E;--x:200px;--y:290px;--r:-4deg;animation-delay:.8s">Quiz éclair</span>
+    <span class="pastille" style="--c:#7FB2FF;--x:1040px;--y:270px;--r:3deg;animation-delay:1.3s">Pont secret</span>
+    <span class="pastille" style="--c:#B9E46B;--x:330px;--y:480px;--r:2deg;animation-delay:1.8s">Faux fait</span>
+    <span class="pastille" style="--c:#A98BFF;--x:980px;--y:470px;--r:-3deg;animation-delay:2.3s">Mot de travers</span>
+    <span class="pastille" style="--c:#FFA23A;--x:140px;--y:670px;--r:-2deg;animation-delay:2.8s">Vente aux enchères</span>
+    <span class="pastille" style="--c:#2EC4B6;--x:1050px;--y:660px;--r:4deg;animation-delay:3.3s">Légende truquée</span>
+    <span class="plus" style="animation-delay:5.6s">+35</span>
+  </div>
+</div>
+
+<div id="outro" class="scene">
+  <div class="ciel" id="ciel3"></div>
+  <div class="centre"><img class="logo" src="assets/logo-empile-ciel.svg" alt="Blink Party"><p class="rdv t-titre">Rendez-vous le 31 décembre</p></div>
+</div>
+
+<div id="legende" class="scene"><div class="bandeau"><img id="leg-img" src="assets/blink-ouvert.svg" alt=""><div><div class="k" id="leg-k"></div><div class="d" id="leg-d"></div></div></div></div>
+
+<div id="cadre" class="scene"><div class="tel"></div><div class="encoche"></div></div>
+<div id="fond" class="scene"><div class="ciel" id="ciel4"></div></div>
+<div id="paupiere" class="scene"><div class="haut"></div><div class="bas"></div></div>
+<div id="masque" class="scene"><div class="m"></div></div>
+
+<script>
+const p = new URLSearchParams(location.search);
+const scene = p.get("scene") || "intro";
+document.getElementById(scene).classList.add("active");
+if (["intro", "ensuite", "outro", "fond"].includes(scene)) document.body.classList.add("fond");
+// Ciel : étoiles à positions fixes (graine) pour un rendu identique à chaque image.
+let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+for (const id of ["ciel", "ciel2", "ciel3", "ciel4"]) { const c = document.getElementById(id); if (!c) continue; for (let i = 0; i < 90; i++) { const e = document.createElement("span"); e.style.left = rnd() * 1920 + "px"; e.style.top = rnd() * 1080 + "px"; e.style.animationDelay = (-rnd() * 2.4) + "s"; const t = 3 + rnd() * 5; e.style.width = e.style.height = t + "px"; c.appendChild(e); } }
+const pions = ["anneau-tomate", "croissant-ciel", "comete-pomme", "caillou-lilas", "soleil-mandarine", "nuage-lagon", "satellite-rose", "fusee-lune"];
+const zp = document.getElementById("pions"); pions.forEach((n, i) => { const im = document.createElement("img"); im.src = `assets/pion-${n}.svg`; im.style.animationDelay = (4.2 + i * 0.12) + "s"; zp.appendChild(im); });
+if (scene === "legende") { document.getElementById("leg-k").textContent = p.get("k") || ""; document.getElementById("leg-d").textContent = p.get("d") || ""; if (p.get("img")) document.getElementById("leg-img").src = "assets/" + p.get("img"); }
+// Pilotage image par image depuis Playwright : toutes les animations à l’instant t (en ms).
+window.allerA = (t) => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = t; } };
+</script>
+</body>
+</html>
