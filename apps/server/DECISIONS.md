@@ -6,6 +6,7 @@
 - **Peau de banane** : ignore le Bouclier (elle vise une case) ; active les tours t à t+2.
 - **Station** : fenêtre de 8 s (`achat_max`) à l’étape `station` du joueur arrêté sur la case ; plus de phase globale. Inventaire plein = achat refusé, sauf si le joueur jette un objet avant (voir « Jeter un objet »).
 - **Objet gratuit** : actions `choisir_objet_gratuit` / `objet_gratuit` ajoutées. Inventaire plein : un humain connecté choisit entre jeter un objet pour prendre le sien, ou refuser (+3 pièces) ; sans réponse en 8 s = +3 pièces. Un bot ou un absent reçoit directement les +3 pièces.
+- **Économie du Potager de Saturne** : objet gratuit du gagnant conservé : règle du PRD ; la simulation l’avait désactivé.
 - **Roulette à la tarte** : la tarte est tirée par le serveur (pas d’écran de choix).
 - **Absence** : 2 tours = veille (non ciblable), 4 tours = retiré automatiquement (rang après les actifs). Retiré qui revient = spectateur.
 - **Lobby** : un absent est écarté au lancement et peut revenir comme arrivant en retard. Arrivée tardive en case A0, jouant au tour suivant.

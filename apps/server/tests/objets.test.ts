@@ -147,7 +147,7 @@ describe("objets qui ciblent un joueur", () => {
     // Au tour de j3, le second voleur prend ce qui reste.
     avancerJusquaTour(banc, "j3");
     utiliser(banc, "j3", "main_baladeuse", { cible: "j2" });
-    expect(banc.partie.joueur("j2").pieces).toBe(0);
+    expect(banc.partie.joueur("j2").pieces).toBe(1);
     expect(banc.partie.joueur("j3").pieces).toBeGreaterThanOrEqual(7);
   });
 
@@ -162,7 +162,7 @@ describe("objets qui ciblent un joueur", () => {
     expect(evenementsDe(banc, "pieces").filter((e) => e.raison === "main baladeuse")).toHaveLength(4);
     const j1 = banc.partie.joueur("j1");
     const j2 = banc.partie.joueur("j2");
-    expect(j1.pieces + j2.pieces).toBeGreaterThanOrEqual(20); // les cases du tour de j1 ont pu rapporter ou coûter 3
+    expect(j1.pieces + j2.pieces).toBeGreaterThanOrEqual(20); // les cases du tour de j1 ont pu rapporter ou coûter 4
   });
 
   it("Bouclier : posé à son tour, il annule le premier objet qui cible son porteur et est consommé ; l’attaquant perd son objet", () => {
@@ -296,7 +296,7 @@ describe("Peau de banane", () => {
     expect(piege?.poseurId).toBe("j1");
     expect(piege?.jusquAuTour).toBe(3); // dure 3 tours : 1, 2 et 3
 
-    // Le piège est placé sur une case rouge (−3) : le poseur s’y arrête sans perdre plus ; le premier autre joueur
+    // Le piège est placé sur une case rouge (−2) : le poseur s’y arrête sans perdre plus ; le premier autre joueur
     // arrêté dessus (j3) perd 5 en plus ; le piège disparaît pour le suivant (j2).
     if (piege) piege.caseId = "A2";
     const arriver = (id: string): void => {
@@ -308,13 +308,13 @@ describe("Peau de banane", () => {
       banc.partie.transaction(() => resoudreCaseJoueur(banc.partie, j));
     };
     arriver("j1");
-    expect(banc.partie.joueur("j1").pieces).toBe(7);
+    expect(banc.partie.joueur("j1").pieces).toBe(8);
     expect(banc.partie.s.pieges).toHaveLength(1);
     arriver("j3");
-    expect(banc.partie.joueur("j3").pieces).toBe(2);
+    expect(banc.partie.joueur("j3").pieces).toBe(3);
     expect(banc.partie.s.pieges).toHaveLength(0);
     arriver("j2");
-    expect(banc.partie.joueur("j2").pieces).toBe(7);
+    expect(banc.partie.joueur("j2").pieces).toBe(8);
     const pertes = evenementsDe(banc, "pieces").filter((e) => e.raison === "peau de banane");
     expect(pertes).toHaveLength(1);
     expect(pertes[0]?.joueurId).toBe("j3");

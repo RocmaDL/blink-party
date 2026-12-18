@@ -25,10 +25,10 @@ describe("nombre de tours et prix du Blink (tour par tour : 8 s + N × 25 s + mi
     expect(dureeTourSecondes(8)).toBe(6 * 60 + 48); // « 7 min à 8 joueurs »
   });
 
-  it("le prix du Blink suit le nombre de tours (table de reglages.json, recalculée par le chantier C)", () => {
+  it("le prix du Blink reste fixe à 20 pièces quel que soit le nombre de tours", () => {
     const prix = [4, 6, 7, 10, 11, 13, 14, 16, 17, 19].map((t) => prixBlinkPour(t));
-    expect(prix).toEqual([10, 10, 15, 15, 20, 20, 25, 25, 30, 30]);
-    expect(prixBlinkPour(toursPour(60, 3))).toBe(20);
+    expect(prix).toEqual(Array(10).fill(20));
+    expect(prixBlinkPour(toursPour(90, 8))).toBe(20);
   });
 
   it("applique uniquement un plafond entier positif valide", () => {

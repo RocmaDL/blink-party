@@ -102,24 +102,24 @@ describe("rattrapage", () => {
     j.pieces = 20;
     j.tour.presentStation = true;
     banc.partie.s.station = {
-      offres: [{ objet: "de_choisi", stock: 2, prixBase: 11 }],
+      offres: [{ objet: "de_choisi", stock: 2, prixBase: 20 }],
       presents: [j.id],
       fenetreFinA: 15_000,
       ouverte: true,
     };
 
     const offre = offresPourJoueur(banc.partie, j).find((o) => o.objet === "de_choisi");
-    expect(offre).toMatchObject({ prix: 8, prixInitial: 11, achetable: true });
+    expect(offre).toMatchObject({ prix: 14, prixInitial: 20, achetable: true });
 
     banc.partie.transaction(() => {
       acheterStation(banc.partie, j, "de_choisi");
       fermerStation(banc.partie);
     });
 
-    expect(j.pieces).toBe(12);
+    expect(j.pieces).toBe(6);
     expect(j.inventaire).toContain("de_choisi");
-    expect(j.stats.piecesDepensees).toBe(8);
-    expect(j.tour.valeurRattrapage).toBe(3);
+    expect(j.stats.piecesDepensees).toBe(14);
+    expect(j.tour.valeurRattrapage).toBe(6);
   });
 
   it("ajoute la prime de +2 au mini-jeu et plafonne la valeur cumulée à 6 pièces par tour", () => {
@@ -144,7 +144,7 @@ describe("rattrapage", () => {
     };
 
     banc.partie.transaction(() => entrerRecompenses(banc.partie));
-    expect(dernier.pieces).toBe(4);
+    expect(dernier.pieces).toBe(6);
     expect(dernier.tour.valeurRattrapage).toBe(2);
 
     const plafond = creerBanc({ humains: 3, partie: { botsActifs: false } });
@@ -168,7 +168,7 @@ describe("rattrapage", () => {
     };
 
     plafond.partie.transaction(() => entrerRecompenses(plafond.partie));
-    expect(joueurPlafonne.pieces).toBe(3);
+    expect(joueurPlafonne.pieces).toBe(5);
     expect(joueurPlafonne.tour.valeurRattrapage).toBe(6);
   });
 

@@ -112,7 +112,7 @@ describe("récompenses de mini-jeu par rang", () => {
     banc.partie.s.rattrapageActif = false;
     banc.partie.s.miniJeu = { id: "x", numero: 1, graine: 1, sousPhase: "resultats", participants: ids, departs: [], classement: null, annule: true, faitsMarquants: [] };
     banc.partie.transaction(() => entrerRecompenses(banc.partie));
-    expect(ids.map((id) => banc.partie.joueur(id).pieces)).toEqual([5, 5, 5]);
+    expect(ids.map((id) => banc.partie.joueur(id).pieces)).toEqual([9, 9, 9]);
     expect(banc.partie.s.recompenses?.propositions).toEqual([]);
   });
 });
