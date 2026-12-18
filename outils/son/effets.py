@@ -120,7 +120,7 @@ def case_rouge(rng):
     n = int(0.3 * SR)
     f = glisse(330, 95, 0.3, 0.7)
     ph = 2 * np.pi * np.cumsum(f) / SR
-    m.add(np.sin(ph) * exp_dec(n, 0.09) * np.minimum(1, np.arange(n) / SR / 0.004), 0.28, 0.85, 0, 0.12)
+    m.add(np.sin(ph) * exp_dec(n, 0.09) * np.minimum(1, np.arange(n) / SR / 0.004), 0.28, 0.85, 0, 0.12, bas=True)
     return m.rendre(0.6, 3000)
 
 
@@ -244,7 +244,7 @@ def piege(rng):
     f = glisse(220, 70, 0.6, 0.6) * (1 + 0.04 * np.sin(2 * np.pi * 9 * t))
     ph = 2 * np.pi * np.cumsum(f) / SR
     tri = (2 / np.pi) * np.arcsin(np.sin(ph))
-    m.add(tri * exp_dec(n, 0.28) * np.minimum(1, t / 0.01), 0.3, 0.7, 0, 0.1)
+    m.add(tri * exp_dec(n, 0.28) * np.minimum(1, t / 0.01), 0.3, 0.7, 0, 0.1, bas=True)
     return m.rendre(0.6, 3000)
 
 
@@ -279,7 +279,7 @@ def annonce_tour(rng):
     m.add(tine(fr("E5"), 1.2, tau=0.4), 0.8, 0.45, -0.2, 0.3)
     m.add(tine(fr("G5"), 1.2, tau=0.4), 0.9, 0.4, 0.2, 0.3)
     m.add(cloche(fr("C6"), 1.0, tau=0.4), 0.9, 0.4, 0.0, 0.4)
-    m.add(basse(fr("C2"), 1.0, tau=0.5), 0.8, 0.7, 0, 0.1)
+    m.add(basse(fr("C2"), 1.0, tau=0.5), 0.8, 0.7, 0, 0.1, bas=True)
     return m.rendre(1.4)
 
 
@@ -289,7 +289,7 @@ def transition(rng):
     n = int(0.4 * SR)
     env = np.hanning(2 * n)[:n]
     m.add(bruit_balaye(rng, 0.4, 3200, 280, 0.8, env), 0, 0.55, 0, 0.15)
-    m.add(marimba(fr("G2"), 0.2, tau=0.04, bend=-3), 0.45, 0.6, 0, 0.1)
+    m.add(marimba(fr("G2"), 0.2, tau=0.04, bend=-3), 0.45, 0.6, 0, 0.1, bas=True)
     m.add(tic_bois(rng, 900, 0.05), 0.45, 0.5, 0, 0.1)
     n2 = int(0.3 * SR)
     m.add(bruit_balaye(rng, 0.3, 400, 2800, 0.8, np.hanning(2 * n2)[:n2]), 0.55, 0.3, 0, 0.15)
@@ -303,7 +303,7 @@ def mini_jeu_intro(rng):
     t0 = 0.7
     for nn, g in (("C4", 0.35), ("E4", 0.3), ("G4", 0.3), ("C5", 0.3)):
         m.add(tine(fr(nn), 1.2, tau=0.4), t0, g, 0, 0.25)
-    m.add(basse(fr("C2"), 1.0, tau=0.4), t0, 0.8, 0, 0.05)
+    m.add(basse(fr("C2"), 1.0, tau=0.4), t0, 0.8, 0, 0.05, bas=True)
     m.add(cloche(fr("C7"), 0.9, tau=0.3), t0, 0.2, 0.3, 0.35)
     for k in range(6):
         m.add(tic_bois(rng, 2400, 0.04), 0.2 + k * 0.1, 0.25, rng.uniform(-.6, .6), 0.05)
@@ -316,7 +316,7 @@ def mini_jeu_fin(rng):
         m.add(marimba(fr(nn), 0.4, tau=0.14, rng=rng), t, 0.8, 0, 0.25)
     for nn, g in (("C4", 0.35), ("G4", 0.3), ("E5", 0.28), ("C6", 0.22)):
         m.add(tine(fr(nn), 1.4, tau=0.55), 0.45, g, 0, 0.3)
-    m.add(basse(fr("C2"), 1.2, tau=0.5), 0.45, 0.8, 0, 0.05)
+    m.add(basse(fr("C2"), 1.2, tau=0.5), 0.45, 0.8, 0, 0.05, bas=True)
     m.add(cloche(fr("G6"), 1.0, tau=0.4), 0.5, 0.25, 0.3, 0.4)
     return m.rendre(1.2)
 
@@ -329,7 +329,7 @@ def victoire_manche(rng):
     for k, nn in enumerate(("C3", "G3", "E4", "G4", "C5")):
         m.add(cor_doux(fr(nn), 1.8, 0.5, att=0.05, rel=0.7), t0, 0.28, -0.4 + 0.2 * k, 0.3)
     m.add(cloche(fr("C6"), 1.5, tau=0.5), t0, 0.5, 0, 0.4)
-    m.add(basse(fr("C2"), 1.4, tau=0.6), t0, 0.8, 0, 0.05)
+    m.add(basse(fr("C2"), 1.4, tau=0.6), t0, 0.8, 0, 0.05, bas=True)
     for k in range(8):
         m.add(cloche(fr("C7") * 2 ** (rng.integers(0, 4) / 6), 0.3, tau=0.08),
               0.7 + k * 0.12, 0.13, rng.uniform(-.7, .7), 0.4)
@@ -346,7 +346,7 @@ def podium_fanfare(rng):
         for k, nn in enumerate(ns):
             m.add(cor_doux(fr(nn), d * sb * 1.6 + (0.8 if d > 1 else 0.1), 0.6, att=0.05, rel=0.25 if d < 1 else 1.0),
                   t, 0.26, -0.5 + 0.25 * k, 0.3)
-        m.add(basse(fr(ns[0].replace("3", "2")), 0.8, tau=0.4), t, 0.7, 0, 0.05)
+        m.add(basse(fr(ns[0].replace("3", "2")), 0.8, tau=0.4), t, 0.7, 0, 0.05, bas=True)
     mel = [(0.0, "G5", 0.5), (0.5, "G5", 0.25), (0.75, "A5", 0.25), (1.0, "C6", 0.9),
            (2.0, "B5", 0.4), (2.5, "A5", 0.4), (3.0, "E6", 1.8)]
     for b, nn, d in mel:

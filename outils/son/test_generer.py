@@ -12,6 +12,7 @@ ICI = Path(__file__).resolve().parent
 sys.path.insert(0, str(ICI))
 
 import generer  # noqa: E402
+from master import ebur, energie_hf  # noqa: E402
 from synth import SR, db, rms_actif  # noqa: E402
 
 CLES_MINIMALES = """clic clic_retour rejoindre pret de_roule de_stop saut_case compteur_tic case_bleue
@@ -21,9 +22,9 @@ victoire_manche podium_fanfare erreur_douce notification ambiance_plateau musiqu
 musique_plateau musique_podium""".split()
 
 
-def decoder(chemin: Path) -> np.ndarray:
+def decoder(chemin: Path, sr: int = SR) -> np.ndarray:
     brut = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(chemin), "-f", "f32le",
-                           "-ac", "2", "-ar", str(SR), "-"], check=True, capture_output=True).stdout
+                           "-ac", "2", "-ar", str(sr), "-"], check=True, capture_output=True).stdout
     return np.frombuffer(brut, dtype="<f4").reshape(-1, 2).T.astype(float)
 
 
@@ -91,6 +92,41 @@ class TestSons(unittest.TestCase):
         effets = {k: db(rms_actif(x)) for k, x in self.audio.items()
                   if self.manifeste[k]["categorie"] in ("interface", "effet")}
         self.assertLessEqual(max(effets.values()) - min(effets.values()), 6.0, effets)
+
+    def test_loudness_lufs(self):
+        """Mesure ffmpeg ebur128 sur les .ogg décodés (sons courts répétés bout à bout)."""
+        lufs = {k: ebur(x)[0] for k, x in self.audio.items()}
+        for k, e in self.manifeste.items():
+            if e["categorie"] == "musique":
+                self.assertAlmostEqual(lufs[k], -16.0, delta=1.0, msg=k)
+        ui = [lufs[k] for k, e in self.manifeste.items() if e["categorie"] in ("interface", "effet")]
+        self.assertLessEqual(max(ui) - min(ui), 2.0, lufs)
+        self.assertAlmostEqual(lufs["ambiance_plateau"], -22.0, delta=1.0)
+
+    def test_crete_reelle(self):
+        for k, x in self.audio.items():
+            self.assertLess(ebur(x)[1], -1.0, f"{k}: crête réelle (dBTP)")
+
+    def test_aigus_parasites_reduits(self):
+        for k, x in self.audio.items():
+            self.assertLess(energie_hf(x), -45.0, k)
+        v1 = ICI.parent.parent / "assets-son" / "v1"
+        if not v1.is_dir():
+            self.skipTest("pas de version 1 à comparer")
+        avant, apres = [], []
+        for k, e in self.manifeste.items():
+            f = v1 / e["fichier"]
+            if f.exists():
+                anc = decoder(f, 44100)
+                avant.append(energie_hf(anc, 44100))
+                apres.append(energie_hf(self.audio[k]))
+        self.assertGreaterEqual(np.mean(avant) - np.mean(apres), 10.0)
+
+    def test_compatible_mono(self):
+        for k, x in self.audio.items():
+            st = np.sqrt(np.mean(x ** 2))
+            mono = np.sqrt(np.mean(((x[0] + x[1]) / 2) ** 2))
+            self.assertLess(abs(db(mono) - db(st)), 1.5, k)
 
     def test_volumes_relatifs(self):
         m = self.manifeste

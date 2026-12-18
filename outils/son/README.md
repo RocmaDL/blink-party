@@ -38,3 +38,7 @@ Do majeur à couleur lydienne (un fa dièse rare), timbres de marimba, cloches d
 3. Déclarer le son dans `catalogue()` de `generer.py` avec `S(cle, fonction, categorie, usage, volume, boucle)`.
 4. Relancer `generer.py` puis les tests : durée (interface < 1,2 s, boucles de 20 à 90 s), crête < −1 dBFS, bouclage sans clic, loudness cohérente (6 dB d’écart au plus).
 5. Ajouter la clé à `SPECTROS` si on veut son spectrogramme dans la planche d’écoute.
+
+## Version 2 (production et mixage)
+
+`assets-son/v1/` garde la première génération (fichiers et spectrogrammes) ; `assets-son/ecouter.html` compare v1 et v2 son par son. Changements : 48 kHz, partiels et FM à bande limitée (FM suréchantillonnée), coupure nette au-dessus de 14 à 17,5 kHz, creux de bas-médiums à 320 Hz, tout passe-haut à 110 Hz sauf la basse (centrée), réverbération plus courte avec pré-délai et retour passe-haut (interface quasi sec), largeur stéréo réduite, musiques allégées (mélodie devant), compression de bus, limiteur doux, loudness ebur128 (musiques −16 LUFS, interface et effets −18, ambiance −22 ; crêtes réelles sous −1,5 dBTP avant encodage), Vorbis `-q:a 6`. Les mesures sont dans `master.py` et `test_generer.py`.

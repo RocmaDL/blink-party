@@ -8,7 +8,10 @@ from __future__ import annotations
 
 import numpy as np
 
-SR = 44100
+SR = 48000
+
+# réglage de réverbération par catégorie (posé par generer.rendre)
+REV = {"t60": 1.0, "wet": 1.0}
 _NOMS = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 
 
@@ -98,6 +101,8 @@ def marimba(f, d=0.5, vel=1.0, bend=0.0, tau=0.22, rng=None):
     ph = phase(f, n, bend)
     x = np.zeros(n)
     for r, a, k in ((1.0, 1.0, 1.0), (3.98, 0.32, 0.30), (9.9, 0.10, 0.10)):
+        if f * r > 15000:
+            continue
         x += a * np.sin(ph * r) * np.exp(-np.arange(n) / SR / (tau * k))
     x *= attaque(n, 0.002)
     if rng is not None:  # petit « toc » de mailloche
@@ -111,18 +116,27 @@ def cloche(f, d=1.0, vel=1.0, tau=0.5):
     ph = phase(f, n)
     x = np.zeros(n)
     for r, a, k in ((1.0, 1.0, 1.0), (2.0, 0.42, 0.6), (2.76, 0.26, 0.4), (5.4, 0.10, 0.18)):
+        if f * r > 15000:
+            continue
         x += a * np.sin(ph * r) * np.exp(-np.arange(n) / SR / (tau * k))
     return relache(x * attaque(n, 0.001) * vel, 0.03)
 
 
 def tine(f, d=1.0, vel=1.0, tau=0.7, indice=1.6):
-    """Piano électrique à dents : FM douce, attaque nette, queue chaude."""
+    """Piano électrique à dents : FM douce, calculée à 2 × SR puis filtrée et décimée
+    (les bandes latérales de la FM ne se replient plus)."""
     n = int(d * SR)
-    ph = phase(f, n)
-    t = np.arange(n) / SR
+    t = np.arange(2 * n) / (2 * SR)
+    ph = 2 * np.pi * f * t
     mod = indice * np.exp(-t / 0.28) * np.sin(ph)
-    x = np.sin(ph + mod) + 0.12 * np.exp(-t / 0.025) * np.sin(ph * 14)
-    x += 0.18 * np.sin(ph * 2) * np.exp(-t / 0.2)
+    x = np.sin(ph + mod) + 0.18 * np.sin(ph * 2) * np.exp(-t / 0.2)
+    if f * 14 < 15000:
+        x += 0.12 * np.exp(-t / 0.025) * np.sin(ph * 14)
+    X = np.fft.rfft(x)
+    fq = np.fft.rfftfreq(2 * n, 1 / (2 * SR))
+    X[fq > 15000] = 0
+    x = np.fft.irfft(X, 2 * n)[::2]
+    t = np.arange(n) / SR
     return relache(x * attaque(n, 0.004) * np.exp(-t / tau) * vel, 0.04)
 
 
@@ -145,7 +159,7 @@ def nappe(f, d=4.0, att=0.8, rel=0.8, vel=1.0):
     r = int(rel * SR)
     if r and r < n:
         env[-r:] *= np.cos(np.linspace(0, np.pi / 2, r)) ** 2
-    return x * env * vel / 3
+    return filtre(x, bas=170) * env * vel / 3
 
 
 def cor_doux(f, d=1.0, vel=1.0, att=0.07, rel=0.2):
@@ -153,7 +167,7 @@ def cor_doux(f, d=1.0, vel=1.0, att=0.07, rel=0.2):
     n = int(d * SR)
     t = np.arange(n) / SR
     ph = phase(f, n) + 0.015 * np.sin(2 * np.pi * 5 * t) * np.minimum(1, t / 0.4)
-    x = sum(a * np.sin(ph * k) for k, a in enumerate((1, .55, .30, .16, .08, .04), 1))
+    x = sum(a * np.sin(ph * k) for k, a in enumerate((1, .55, .30, .16, .08, .04), 1) if f * k < 15000)
     env = np.minimum(1, t / att) * np.minimum(1, (d - t) / rel).clip(0)
     return x * env * vel * 0.6
 
@@ -191,18 +205,23 @@ def _ir(rng, n_ir, t60, sombre=4500.0):
 
 
 class Mix:
-    """Table de mixage : sources mono placées dans le temps, envoi de réverbération."""
+    """Table de mixage : sources mono placées dans le temps, envoi de réverbération.
+    Largeur stéréo modérée, basses (`bas=True`) au centre, tout le reste passe-haut à 110 Hz."""
+
+    LARGEUR = 0.5
 
     def __init__(self, duree, boucle=False, graine=1):
         self.n = int(round(duree * SR))
         self.boucle = boucle
         self.g = np.zeros((2, self.n))
+        self.b = np.zeros(self.n)
         self.env = np.zeros(self.n)
         self.rng = np.random.default_rng(graine)
 
-    def add(self, x, t=0.0, g=1.0, pan=0.0, envoi=0.2):
+    def add(self, x, t=0.0, g=1.0, pan=0.0, envoi=0.2, bas=False):
         i = int(round(t * SR)) % self.n if self.boucle else int(round(t * SR))
         x = np.asarray(x, float)
+        pan = pan * self.LARGEUR
         gl = np.cos((pan + 1) * np.pi / 4)
         gr = np.sin((pan + 1) * np.pi / 4)
         pos = 0
@@ -211,31 +230,44 @@ class Mix:
                 break
             k = min(len(x) - pos, self.n - i)
             seg = x[pos:pos + k] * g
-            self.g[0, i:i + k] += seg * gl
-            self.g[1, i:i + k] += seg * gr
-            self.env[i:i + k] += seg * envoi
+            if bas:
+                self.b[i:i + k] += seg
+            else:
+                self.g[0, i:i + k] += seg * gl
+                self.g[1, i:i + k] += seg * gr
+                self.env[i:i + k] += seg * envoi
             pos += k
             i = 0
             if not self.boucle:
                 break
 
     def rendre(self, t60=1.4, sombre=4500.0):
+        t60 = max(0.15, t60 * REV["t60"])
         r = np.random.default_rng(7)
         n_ir = int(min(t60 * 1.3, 6.0) * SR)
-        out = self.g.copy()
+        pre = int(0.018 * SR)  # pré-délai
+        out = np.stack([filtre(self.g[0], bas=110), filtre(self.g[1], bas=110)])
+        out += self.b * 0.9
         if np.max(np.abs(self.env)) > 0:
+            wet = []
             for c in (0, 1):
-                ir = _ir(r, n_ir, t60, sombre)
+                ir = _ir(r, n_ir, t60, min(sombre, 3800))
                 if self.boucle:
                     rep = np.zeros(self.n)
                     for s in range(0, n_ir, self.n):
                         seg = ir[s:s + self.n]
                         rep[:len(seg)] += seg
                     w = np.fft.irfft(np.fft.rfft(self.env) * np.fft.rfft(rep), self.n)
+                    w = np.roll(w, pre)
                 else:
                     m = self.n + n_ir
                     w = np.fft.irfft(np.fft.rfft(self.env, m) * np.fft.rfft(ir, m), m)[: self.n]
-                out[c] += w
+                    w = np.concatenate([np.zeros(pre), w[:-pre]])
+                wet.append(filtre(w, bas=450))  # retour sans graves : pas de boue
+            mid = (wet[0] + wet[1]) / 2
+            cote = (wet[0] - wet[1]) / 2 * 0.6  # largeur du retour limitée, compatible mono
+            out[0] += (mid + cote) * REV["wet"]
+            out[1] += (mid - cote) * REV["wet"]
         return out
 
 

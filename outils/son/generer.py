@@ -15,7 +15,6 @@ import json
 import shutil
 import subprocess
 import sys
-import tempfile
 import wave
 import zlib
 from pathlib import Path
@@ -27,13 +26,18 @@ sys.path.insert(0, str(ICI))
 
 import effets as fx  # noqa: E402
 import musiques as mu  # noqa: E402
-from synth import SR, db, finaliser, rms_actif  # noqa: E402
+import synth  # noqa: E402
+from master import ebur, energie_hf, masteriser  # noqa: E402
+from synth import SR, db  # noqa: E402
 
 RACINE = ICI.parents[1]
 SORTIE = RACINE / "assets-son"
 COPIES = [RACINE / "apps/plateau-godot/assets/son", RACINE / "apps/web/public/son"]
 
-RMS_CIBLE_DB = -20.0
+RMS_CIBLE_DB = -20.0  # (ancien réglage v1, plus utilisé)
+# réverbération : échelle de durée et de présence par catégorie (interface quasi sec)
+REVERB = {"interface": {"t60": 0.4, "wet": 0.3}, "effet": {"t60": 0.6, "wet": 0.6},
+          "musique": {"t60": 0.6, "wet": 0.6}, "ambiance": {"t60": 0.8, "wet": 0.8}}
 SPECTROS = ["clic", "saut_case_1", "pret", "case_bleue", "a_toi", "blink_apparait",
             "musique_plateau", "musique_lobby", "ambiance_plateau", "musique_podium",
             "podium_fanfare"]
@@ -109,23 +113,18 @@ def catalogue():
 
 def rendre(entree):
     rng = np.random.default_rng(zlib.crc32(entree["cle"].encode()))
+    synth.REV.update(REVERB[entree["cat"]])
     brut = entree["fn"](rng)
-    return finaliser(brut, entree["rms"], boucle=entree["boucle"])
+    return masteriser(brut, entree["cat"], entree["boucle"])
 
 
-def ecrire_wav(chemin: Path, x):
-    pcm = (np.clip(x, -1, 1).T * 32767).round().astype("<i2")
-    with wave.open(str(chemin), "wb") as w:
-        w.setnchannels(2)
-        w.setsampwidth(2)
-        w.setframerate(SR)
-        w.writeframes(pcm.tobytes())
-
-
-def encoder_ogg(wav: Path, ogg: Path):
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav), "-c:a", "libvorbis",
-                    "-q:a", "3", "-map_metadata", "-1", "-fflags", "+bitexact",
-                    "-flags:a", "+bitexact", str(ogg)], check=True)
+def encoder_ogg(x, ogg: Path):
+    """PCM flottant 48 kHz stéréo -> Vorbis qualité 6 (environ 192 kb/s)."""
+    brut = np.ascontiguousarray(x.T.astype("<f4")).tobytes()
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2",
+                    "-i", "-", "-c:a", "libvorbis", "-q:a", "6", "-ar", str(SR), "-map_metadata", "-1",
+                    "-fflags", "+bitexact", "-flags:a", "+bitexact", str(ogg)],
+                   input=brut, check=True)
 
 
 def spectrogramme(ogg: Path, png: Path):
@@ -134,24 +133,29 @@ def spectrogramme(ogg: Path, png: Path):
 
 
 def planche(sortie: Path, manifeste: dict, spectros: set):
+    """Planche d’écoute A/B : version 1 (assets-son/v1) contre version 2 pour chaque son."""
+    v1 = sortie / "v1"
     ordre = [("interface", "Sons d’interface et de déplacement"), ("effet", "Effets de jeu"),
              ("musique", "Musiques"), ("ambiance", "Ambiance")]
     h = ["""<!doctype html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Blink Party : écouter les sons</title>
+<title>Blink Party : comparer les sons (A/B)</title>
 <style>
 :root{color-scheme:dark}
-body{margin:0;background:#0b1233;color:#eef1ff;font:16px/1.5 system-ui,sans-serif;padding:24px;max-width:980px;margin-inline:auto}
+body{margin:0;background:#0b1233;color:#eef1ff;font:16px/1.5 system-ui,sans-serif;padding:24px;max-width:1100px;margin-inline:auto}
 h1{font-size:28px;margin:0 0 4px}h2{margin:36px 0 8px;font-size:20px;color:#ffd166}
 p.note{color:#b9c2f0;margin:0 0 12px}
-.son{display:grid;grid-template-columns:230px 1fr;gap:6px 16px;padding:12px 0;border-top:1px solid #26306b}
+.son{display:grid;grid-template-columns:200px 1fr 1fr;gap:6px 16px;padding:12px 0;border-top:1px solid #26306b}
 .son code{font-size:15px;color:#9be7ff}.son small{color:#9aa6dd}
-audio{width:100%;max-width:420px}img{max-width:100%;border-radius:6px;margin-top:6px}
+.v b{display:block;color:#ffd166;font-weight:600}.v.v1 b{color:#b9c2f0}
+audio{width:100%}img{max-width:100%;border-radius:6px;margin-top:6px}
 button{background:#ffd166;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
 .sticky{position:sticky;top:0;background:#0b1233;padding:10px 0;z-index:2}
+@media(max-width:800px){.son{grid-template-columns:1fr}}
 </style></head><body>
-<div class="sticky"><h1>Blink Party : écouter les sons</h1>
-<p class="note">Tous les sons sont synthétisés par programme (aucun échantillon tiers). Le volume conseillé en jeu est indiqué pour chacun.</p>
+<div class="sticky"><h1>Blink Party : comparer les sons (A/B)</h1>
+<p class="note">Version 1 : première génération. Version 2 : même musique, même timbres, production et mixage repris
+(sans repliement, bas-médiums dégagés, réverbération plus courte, loudness mesurée en LUFS). Sons synthétisés, aucun échantillon tiers.</p>
 <button onclick="document.querySelectorAll('audio').forEach(a=>a.pause())">Tout arrêter</button></div>"""]
     for cat, titre in ordre:
         h.append(f"<h2>{titre}</h2>")
@@ -159,10 +163,17 @@ button{background:#ffd166;border:0;border-radius:8px;padding:8px 14px;font:inher
             if e["categorie"] != cat:
                 continue
             boucle = " loop" if e["boucle"] else ""
-            img = f'<img src="spectrogrammes/{cle}.png" alt="Spectrogramme de {cle}">' if cle in spectros else ""
+
+            def col(etiq, dossier, classe, png):
+                img = (f'<img src="{png}/{cle}.png" alt="Spectrogramme {etiq} de {cle}">'
+                       if (cle in spectros and png) else "")
+                return (f'<div class="v {classe}"><b>{etiq}</b><audio controls preload="none"{boucle} '
+                        f'src="{dossier}{e["fichier"]}"></audio>{img}</div>')
+            a = col("Version 1", "v1/", "v1", "v1/spectrogrammes") if (v1 / e["fichier"]).exists() else "<div></div>"
             h.append(f'<div class="son"><div><code>{cle}</code><br><small>{e["duree_s"]:.2f} s'
-                     f'{" · boucle" if e["boucle"] else ""} · volume {e["volume"]}</small></div>'
-                     f'<div>{html.escape(e["usage"])}<br><audio controls preload="none"{boucle} src="{e["fichier"]}"></audio>{img}</div></div>')
+                     f'{" · boucle" if e["boucle"] else ""} · volume {e["volume"]}</small><br>'
+                     f'<small>{html.escape(e["usage"])}</small></div>{a}'
+                     f'{col("Version 2", "", "v2", "spectrogrammes")}</div>')
     h.append("</body></html>")
     (sortie / "ecouter.html").write_text("\n".join(h), encoding="utf-8")
 
@@ -172,20 +183,19 @@ def generer(sortie: Path = SORTIE, copies=True, images=True, verbeux=True) -> di
     for f in sortie.glob("*.ogg"):
         f.unlink()
     manifeste = {}
-    with tempfile.TemporaryDirectory() as tmp:
+    if True:
         for e in catalogue():
             x = rendre(e)
-            wav = Path(tmp) / f"{e['cle']}.wav"
-            ecrire_wav(wav, x)
-            encoder_ogg(wav, sortie / f"{e['cle']}.ogg")
+            encoder_ogg(x, sortie / f"{e['cle']}.ogg")
             manifeste[e["cle"]] = {
                 "fichier": f"{e['cle']}.ogg", "duree_s": round(x.shape[1] / SR, 3),
                 "boucle": e["boucle"], "volume": e["volume"], "usage": e["usage"],
                 "categorie": e["cat"], **({"variantes": e["variantes"]} if e["variantes"] else {}),
             }
             if verbeux:
-                print(f"{e['cle']:<18} {x.shape[1] / SR:6.2f} s  rms {db(rms_actif(x)):6.1f} dB  "
-                      f"crête {db(np.max(np.abs(x))):6.1f} dB", flush=True)
+                i, tp = ebur(x)
+                print(f"{e['cle']:<18} {x.shape[1] / SR:6.2f} s  {i:6.1f} LUFS  {tp:5.1f} dBTP  "
+                      f"HF16k {energie_hf(x):6.1f} dB", flush=True)
     (sortie / "manifeste.json").write_text(
         json.dumps(manifeste, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     if images:
