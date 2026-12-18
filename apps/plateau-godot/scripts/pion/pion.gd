@@ -23,6 +23,11 @@ var _tween_decalage: Tween
 var _clignement: Timer
 var _echelle_base: float = 1.0
 var hauteur: float = 1.5
+var decalage_etiquette: float = 0.0:
+	set(v):
+		decalage_etiquette = v
+		if _etiquette != null:
+			_etiquette.position.y = hauteur + 0.85 + v
 
 
 func configurer(nom_astre: String, couleur_joueur: Color) -> void:
@@ -110,7 +115,7 @@ func afficher_pseudo(visible_: bool) -> void:
 		_etiquette.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		_etiquette.no_depth_test = true
 		_etiquette.render_priority = 5
-		_etiquette.position = Vector3(0, hauteur + 0.85, 0)
+		_etiquette.position = Vector3(0, hauteur + 0.85 + decalage_etiquette, 0)
 		add_child(_etiquette)
 	_etiquette.visible = visible_
 
@@ -140,7 +145,7 @@ func masquer_compteur() -> void:
 
 
 ## Saute d’une case à l’autre : 0,45 s par case, arc amorti, écrasement à l’atterrissage.
-func parcourir(positions: Array[Vector3]) -> void:
+func parcourir(positions: Array[Vector3], levees: Array = []) -> void:
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
 	if positions.is_empty():
@@ -151,16 +156,20 @@ func parcourir(positions: Array[Vector3]) -> void:
 	var depart: Vector3 = position
 	for i: int in range(positions.size()):
 		var arrivee: Vector3 = positions[i]
-		_tween.tween_method(_saut.bind(depart, arrivee), 0.0, 1.0, duree)
+		var levee: float = float(levees[i]) if i < levees.size() else 0.0
+		_tween.tween_method(_saut.bind(depart, arrivee, levee), 0.0, 1.0, duree)
 		_tween.tween_callback(_atterrir.bind(i, arrivee))
 		depart = arrivee
 	_tween.tween_callback(parcours_fini.emit)
 
 
-func _saut(t: float, a: Vector3, b: Vector3) -> void:
-	var p: Vector3 = a.lerp(b, t)
-	var arc: float = 4.0 * t * (1.0 - t) * HAUTEUR_SAUT
-	position = Vector3(p.x, p.y + arc, p.z)
+func _saut(t: float, a: Vector3, b: Vector3, levee: float = 0.0) -> void:
+	if levee > 0.0:
+		position = Navettes.point_courbe(a, b, levee, t)    # arc de navette
+	else:
+		var p: Vector3 = a.lerp(b, t)
+		var arc: float = 4.0 * t * (1.0 - t) * HAUTEUR_SAUT
+		position = Vector3(p.x, p.y + arc, p.z)
 	# étirement en l’air, léger
 	var s: float = 1.0 + 0.1 * sin(t * PI)
 	_corps.scale = Vector3(1.0 / sqrt(s), s, 1.0 / sqrt(s))

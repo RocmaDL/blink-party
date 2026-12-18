@@ -120,3 +120,43 @@ static func primitive(mesh: Mesh, couleur: Color, contour: bool = true, epaisseu
 	mi.mesh = avec_normales_lissees(mesh) if (contour and contours_actifs) else mesh
 	mi.material_override = toon(couleur, contour, null, epaisseur_px)
 	return mi
+
+
+static var _cache_aabb: Dictionary = {}
+
+
+## Boîte englobante (dans le repère du modèle) d’un .glb, mise en cache.
+static func boite_modele(chemin: String) -> AABB:
+	if _cache_aabb.has(chemin):
+		return _cache_aabb[chemin]
+	var ps: PackedScene = _cache_scenes.get(chemin)
+	if ps == null:
+		ps = load(chemin)
+		_cache_scenes[chemin] = ps
+	var inst: Node3D = ps.instantiate()
+	var total: AABB = AABB()
+	var premier: bool = true
+	for n: Node in inst.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = n as MeshInstance3D
+		var t: Transform3D = mi.transform
+		var parent: Node = mi.get_parent()
+		while parent != null and parent != inst:
+			t = (parent as Node3D).transform * t
+			parent = parent.get_parent()
+		var a: AABB = t * mi.get_aabb()
+		total = a if premier else total.merge(a)
+		premier = false
+	inst.free()
+	_cache_aabb[chemin] = total
+	return total
+
+
+## Modèle habillé dont le pied est à l’origine et le centre (x, z) à l’axe : indispensable
+## pour les modèles du pack Space, dont l’origine est décalée.
+static func modele_centre(chemin: String, contour: bool = true, epaisseur_px: float = 3.5, teinte: Color = Color.WHITE) -> Node3D:
+	var racine: Node3D = Node3D.new()
+	var m: Node3D = modele(chemin, contour, epaisseur_px, teinte)
+	var a: AABB = boite_modele(chemin)
+	m.position = Vector3(-(a.position.x + a.size.x * 0.5), -a.position.y, -(a.position.z + a.size.z * 0.5))
+	racine.add_child(m)
+	return racine

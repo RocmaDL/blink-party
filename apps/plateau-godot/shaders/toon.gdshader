@@ -8,6 +8,7 @@ uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform bool utiliser_tex = false;
 uniform bool couleur_sommet = false;     // la couleur vient de COLOR (terrain)
 uniform bool sillons = false;            // rangs de terre labourée (Potager)
+uniform bool sillons_par_alpha = false;  // intensité des sillons lue dans COLOR.a (terrain)
 uniform float echelle_sillons = 1.1;
 uniform float seuil_ombre : hint_range(0.0, 1.0) = 0.22;
 uniform float seuil_clair : hint_range(0.0, 1.0) = 0.62;
@@ -33,7 +34,8 @@ void fragment() {
 	}
 	if (sillons) {
 		float s = sin((pos_monde.x * 0.92 + pos_monde.z * 0.39) * 6.2831 / echelle_sillons);
-		c.rgb *= 1.0 + 0.10 * smoothstep(-0.2, 0.2, s) - 0.06;
+		float m = sillons_par_alpha ? COLOR.a : 1.0;
+		c.rgb *= 1.0 + m * (0.07 * smoothstep(-0.2, 0.2, s) - 0.04);
 	}
 	ALBEDO = c.rgb;
 	EMISSION = emission_couleur.rgb * emission_force;

@@ -29,14 +29,20 @@ func test_chemin_embranchement() -> void:
 	assert_true(p.est_embranchement("P5"))
 
 
-func test_position_case() -> void:
-	var p: DonneesPlateau = DonneesPlateau.charger("res://donnees/maquette-potager.json")
-	var c: Dictionary = p.cases["P0"]
-	assert_eq(p.position_case("P0"), Vector3(float(c["x"]), float(c["z"]), float(c["y"])))
-	assert_eq(p.cases.size(), 20)
+func test_plateau_complet() -> void:
+	var p: DonneesPlateau = DonneesPlateau.charger("res://donnees/potager-saturne.json")
+	assert_eq(p.cases.size(), 64)
+	assert_eq(p.emplacements_blink.size(), 8)
+	assert_eq(p.navettes.size(), 3)
+	for l: Dictionary in p.liens:
+		assert_true(p.a_case(str(l["de"])) and p.a_case(str(l["vers"])), "lien vers case connue")
+	var c: Dictionary = p.cases["P00"]
+	assert_eq(p.position_case("P00"), Vector3(float(c["x"]), float(c["z"]), float(c["y"])))
 
 
-func test_maquette_boucle_et_embranchement() -> void:
-	var p: DonneesPlateau = DonneesPlateau.charger("res://donnees/maquette-potager.json")
-	assert_eq(p.chemin("P15", 1), PackedStringArray(["P0"]))
-	assert_eq(p.chemin("P4", 3, {"P5": "Q1"}), PackedStringArray(["P5", "Q1", "Q2"]))
+func test_navette_fermee_non_empruntable() -> void:
+	var p: DonneesPlateau = DonneesPlateau.charger("res://donnees/potager-saturne.json")
+	assert_eq(p.navette_du_lien("P03", "N1a"), 1)
+	assert_true(p.suivants_ouverts("P03", 1).has("N1a"))
+	assert_false(p.suivants_ouverts("P03", 2).has("N1a"))
+	assert_true(p.est_embranchement_ouvert("P02", 1))

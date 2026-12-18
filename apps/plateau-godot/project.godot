@@ -5,12 +5,13 @@ config_version=5
 
 config/name="Blink Party : plateau"
 config/description="Plateau tour par tour de Blink Party, affiché dans une iframe de la page télé."
-run/main_scene="res://scenes/maquette/Maquette.tscn"
+run/main_scene="res://scenes/plateau/Plateau.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 
 [autoload]
 
 Pont="*res://scripts/pont/pont.gd"
+Sons="*res://scripts/son/sons.gd"
 Capture="*res://scripts/outils/capture.gd"
 
 [display]
