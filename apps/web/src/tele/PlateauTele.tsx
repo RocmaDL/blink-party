@@ -12,6 +12,7 @@ import { PLATEAU_ANNEAU_NAVETTES, type Evenement, type EtatPublic } from "@blink
 import { Pion } from "../da";
 
 const COTE = 790;
+const DEBORD_HAUT = 130;
 
 function PlateauProvisoire({ etat }: { etat: EtatPublic }) {
   const plateau = PLATEAU_ANNEAU_NAVETTES;
@@ -87,7 +88,10 @@ export function PlateauTele({ etat, evenements, onEvenementsJoues, force2d = fal
   if (!webgl || force2d) return <PlateauProvisoire etat={etat} />;
   return (
     <Frontiere repli={<PlateauProvisoire etat={etat} />}>
-      <Plateau3D etat={etat} evenements={evenements} onEvenementsJoues={onEvenementsJoues} cheminAssets="/da" />
+      {/* Le canvas déborde vers le haut (sous l’en-tête) pour laisser la place aux pseudos empilés et agrandir le plateau. */}
+      <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, top: -DEBORD_HAUT }}>
+        <Plateau3D etat={etat} evenements={evenements} onEvenementsJoues={onEvenementsJoues} cheminAssets="/da" />
+      </div>
     </Frontiere>
   );
 }

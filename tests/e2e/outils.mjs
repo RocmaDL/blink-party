@@ -57,7 +57,7 @@ export async function ouvrirTele(session) {
   try {
     await page.locator(".lobby").waitFor({ timeout: 15_000 });
   } catch {
-    const ecran = (await page.locator("body").innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 250);
+    const ecran = (await page.locator("body").textContent().catch(() => "")).replace(/\s+/g, " ").slice(0, 250);
     throw new Error(`La Télé n’a pas reçu l’état du lobby pour ${code} (écran : ${ecran || "vide"}).`);
   }
   return { ctx, page, code };
@@ -74,7 +74,23 @@ export async function ouvrirTelephone(session, code, pseudo, ctxExistant) {
   await page.locator("#pseudo").waitFor({ timeout: 30_000 });
   await page.locator("#pseudo").fill(pseudo);
   await page.getByRole("button", { name: "Embarquer" }).click();
-  await page.getByRole("heading", { name: "Tu es à bord" }).waitFor({ timeout: 20_000 });
+  try {
+    await page.waitForFunction((nom) => {
+      const titre = [...document.querySelectorAll("main h1")].some((h) => h.textContent?.trim() === "Tu es à bord");
+      const pseudoAffiche = [...document.querySelectorAll(".bp-entete__pseudo")].some((el) => el.textContent?.trim() === nom);
+      return titre || pseudoAffiche;
+    }, pseudo, { timeout: 20_000 });
+  } catch {
+    const ecran = await page.locator("main").textContent().catch(() => "");
+    let capture = "impossible";
+    try {
+      capture = await session.capture(page, `embarquement-${pseudo}`);
+    } catch {}
+    throw new Error(
+      `${pseudo} n’a pas rejoint la partie après avoir embarqué (écran : ${(ecran || "vide").replace(/\s+/g, " ").slice(0, 400)} ; ` +
+      `erreurs navigateur : ${session.erreurs.filter((erreur) => erreur.startsWith(`${pseudo} `)).join(" | ") || "aucune"} ; capture : ${capture}).`,
+    );
+  }
   return { ctx, page, pseudo };
 }
 
@@ -90,7 +106,11 @@ export async function captureEtapes(session, tele, telephones, prefixe = "etape"
 export async function cliquerDisponible(page, nom) {
   const bouton = page.getByRole("button", { name: nom, exact: true }).first();
   if (await bouton.count() && await bouton.isEnabled().catch(() => false)) {
-    await bouton.click({ timeout: 1200 });
+    try {
+      await bouton.click({ timeout: 1200 });
+    } catch {
+      return false;
+    }
     return true;
   }
   return false;
@@ -102,7 +122,11 @@ export async function jouerAction(page, index = 0) {
   const champ = page.getByLabel("Ton estimation");
   if (await champ.count()) {
     const n = Math.min(90, 30 + index * 17);
-    await champ.fill(String(n));
+    try {
+      await champ.fill(String(n));
+    } catch {
+      return false;
+    }
     return cliquerDisponible(page, "Envoyer");
   }
 
@@ -113,8 +137,12 @@ export async function jouerAction(page, index = 0) {
   for (const selecteur of selecteurs) {
     const bouton = page.locator(selecteur).first();
     if (await bouton.count() && await bouton.isEnabled().catch(() => false)) {
-      await bouton.click({ timeout: 1000 });
-      return true;
+      try {
+        await bouton.click({ timeout: 1000 });
+        return true;
+      } catch {
+        return false;
+      }
     }
   }
 
@@ -133,31 +161,84 @@ export async function jouerAction(page, index = 0) {
   if (await route.count()) {
     const bouton = page.locator(".tel__bas button").first();
     if (await bouton.count() && await bouton.isEnabled().catch(() => false)) {
-      await bouton.click({ timeout: 1000 });
-      return true;
+      try {
+        await bouton.click({ timeout: 1000 });
+        return true;
+      } catch {
+        return false;
+      }
     }
   }
 
   const acheter = page.getByRole("button", { name: "Acheter", exact: true }).first();
   if (await acheter.count() && await acheter.isEnabled().catch(() => false)) {
-    await acheter.click({ timeout: 1000 });
-    return true;
+    try {
+      await acheter.click({ timeout: 1000 });
+      return true;
+    } catch {
+      return false;
+    }
   }
   return false;
 }
 
+async function textePage(page) {
+  if (!page || page.isClosed()) return "(page fermée)";
+  const ecran = page.locator("main");
+  const texte = await ecran.count().then((n) => n ? ecran.textContent({ timeout: 1500 }) : page.locator("body").textContent({ timeout: 1500 })).catch(() => "");
+  return texte?.replace(/\s+/g, " ").trim() || "(écran vide ou en rechargement)";
+}
+
+async function echecPilotage(session, tele, telephones, message) {
+  const ecrans = [
+    `Télé : ${(await textePage(tele)).slice(0, 1000)}`,
+    ...await Promise.all(telephones.map(async (telephone) =>
+      `${telephone.pseudo} : ${(await textePage(telephone.page)).slice(0, 1000)}`)),
+  ];
+  const captures = [];
+  for (let i = 0; i < telephones.length + 1; i++) {
+    const page = i === 0 ? tele : telephones[i - 1].page;
+    const nom = i === 0 ? "blocage-tele" : `blocage-telephone-${i}`;
+    if (!page || page.isClosed()) continue;
+    try {
+      captures.push(await session.capture(page, nom));
+    } catch (e) {
+      captures.push(`${nom}: capture impossible (${e.message})`);
+    }
+  }
+  return new Error(
+    `${message}\n${ecrans.join("\n")}\nCaptures : ${captures.join(", ") || "aucune"}`,
+  );
+}
+
 export async function piloterTour(session, tele, telephones, conditionFin, { delai = DELAI_SCENARIO, capturePhases = false } = {}) {
   const debut = Date.now();
+  const delaiSansProgres = 3 * 60 * 1000;
+  let dernierProgres = debut;
+  let derniereSignature = "";
   const prises = new Set();
   let dernierePhase = "";
   while (Date.now() - debut < delai) {
     for (let i = 0; i < telephones.length; i++) {
-      await jouerAction(telephones[i].page, i);
+      try {
+        await jouerAction(telephones[i].page, i);
+      } catch {
+        // The page can be transitioning or a control can disappear between polling and clicking.
+      }
     }
-    const texte = await tele.locator("body").innerText().catch(() => "");
+    const texte = await textePage(tele);
+    const textesTelephones = await Promise.all(telephones.map((telephone) => textePage(telephone.page)));
+    const signature = [texte, ...textesTelephones].join("|");
+    if (signature !== derniereSignature) {
+      derniereSignature = signature;
+      dernierProgres = Date.now();
+    } else if (Date.now() - dernierProgres >= delaiSansProgres) {
+      throw await echecPilotage(session, tele, telephones,
+        `Aucun progrès observable depuis ${Math.round((Date.now() - dernierProgres) / 1000)} s (seuil : ${Math.round(delaiSansProgres / 1000)} s).`);
+    }
     const phase = (await tele.locator(".jeu__tour").textContent().catch(() => "")) + "|" +
-      (await tele.locator(".jeu__consigne").innerText().catch(() => "")) + "|" +
-      (await tele.locator(".tele-ecran--releve h1").first().innerText().catch(() => "")) + "|" +
+      (await tele.locator(".jeu__consigne").textContent().catch(() => "")) + "|" +
+      (await tele.locator(".tele-ecran--releve h1").first().textContent().catch(() => "")) + "|" +
       texte.slice(0, 60);
     if (capturePhases && phase !== dernierePhase) {
       dernierePhase = phase;
@@ -170,7 +251,8 @@ export async function piloterTour(session, tele, telephones, conditionFin, { del
     if (await conditionFin(texte, tele)) return { texte, dureeMs: Date.now() - debut, phases: prises.size };
     await tele.waitForTimeout(300);
   }
-  throw new Error(`Délai dépassé (${Math.round(delai / 1000)} s) ; dernier écran Télé : ${(await tele.locator("body").innerText().catch(() => "")).slice(0, 500)}`);
+  throw await echecPilotage(session, tele, telephones,
+    `Délai maximal de pilotage dépassé (${Math.round(delai / 1000)} s) ; dernier progrès il y a ${Math.round((Date.now() - dernierProgres) / 1000)} s.`);
 }
 
 export async function attendreTour(tele, numero, timeout = 60_000) {

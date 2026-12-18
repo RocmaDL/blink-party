@@ -57,17 +57,19 @@ export const RAYON_CASE = 0.9;
 export const RAYON_CASE_BLINK = 1.12;
 
 /** Échelle monde des pions, assez grande pour les détacher nettement des cases à l’écran. */
-export const ECHELLE_PION_BASE = 3;
+export const ECHELLE_PION_BASE = 5;
+/** Les décalages de la rosace ont été réglés pour une échelle de 3 : on les agrandit avec les pions. */
+const FACTEUR_ROSACE = ECHELLE_PION_BASE / 3;
 export const ECHELLE_BLINK_BASE = 1.32;
 
 /** Hauteur des cases, des pions et du Blink au-dessus du plan du plateau. */
 export const HAUTEUR_CASE = 0.14;
-export const HAUTEUR_PION_BASE = 0.68;
+export const HAUTEUR_PION_BASE = 1.1;
 export const HAUTEUR_BLINK_REPOS = 1.65;
 
 /** Position et champ de vision recalibrés pour garder le plateau et les étiquettes dans la zone sûre. */
 export const CAMERA_POSITION: readonly [number, number, number] = [0, 23.4, 13.5];
-export const CAMERA_CIBLE: readonly [number, number, number] = [0, 0.2, 0.5];
+export const CAMERA_CIBLE: readonly [number, number, number] = [0, 0.2, -1.9];
 export const CAMERA_FOV = 41;
 
 /** Convertit des coordonnées normalisées [0..1] du plateau en position monde [x, y, z]. */
@@ -88,6 +90,13 @@ export interface DecalageRosace {
 
 /** Écrit le décalage en rosace dans un objet existant sans allocation (conforme à 05-joueurs.md). */
 export function ecrireDecalageRosace(cible: DecalageRosace, index: number, total: number): DecalageRosace {
+  ecrireDecalageRosaceBrut(cible, index, total);
+  cible.dx *= FACTEUR_ROSACE;
+  cible.dz *= FACTEUR_ROSACE;
+  return cible;
+}
+
+function ecrireDecalageRosaceBrut(cible: DecalageRosace, index: number, total: number): DecalageRosace {
   if (total <= 1) {
     cible.dx = 0;
     cible.dz = -0.1;
@@ -104,13 +113,13 @@ export function ecrireDecalageRosace(cible: DecalageRosace, index: number, total
   if (total === 3) {
     // En arc : (-46, -16), (0, -50), (46, -16) dans 05-joueurs.md
     if (index === 0) {
-      cible.dx = -1.65;
+      cible.dx = -1.9;
       cible.dz = -0.55;
     } else if (index === 1) {
       cible.dx = 0;
-      cible.dz = -1.85;
+      cible.dz = -1.05;
     } else {
-      cible.dx = 1.65;
+      cible.dx = 1.9;
       cible.dz = -0.55;
     }
     cible.echelle = 0.85;

@@ -14,13 +14,14 @@ export async function executer(browser) {
       return n >= 2;
     }, { delai: 4 * 60 * 1000 });
     await attendreTour(tele, 2);
-    const tardif = await ouvrirTelephone(s, code, "ArriveeTardive");
-    await tele.getByText("ArriveeTardive").waitFor({ timeout: 20_000 });
+    const pseudoTardif = "ArriveeTard";
+    const tardif = await ouvrirTelephone(s, code, pseudoTardif);
+    await tele.getByText(pseudoTardif, { exact: true }).first().waitFor({ timeout: 20_000 });
     await tardif.page.getByText("Tour 2").waitFor({ timeout: 20_000 }).catch(() => {});
     await s.capture(tele, "tour-2-arrivee");
     await s.capture(tardif.page, "telephone-arrive-tard");
-    const ecran = await tardif.page.locator("body").innerText();
-    if (!ecran.includes("ArriveeTardive")) throw new Error("Le quatrième joueur n’apparaît pas sur son téléphone.");
+    const ecran = await tardif.page.locator("body").textContent();
+    if (!ecran.includes(pseudoTardif)) throw new Error("Le quatrième joueur n’apparaît pas sur son téléphone.");
     return `joueur tardif admis au tour 2 (${total} tours annoncés)`;
   });
 }

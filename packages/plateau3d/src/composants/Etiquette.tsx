@@ -67,8 +67,8 @@ function useOverlayElement(zIndex: number, active = true, decalageVerticalMaxPx 
         element.offsetWidth / 2 + 8,
         size.width - element.offsetWidth / 2 - 8
       );
-      const yMin = element.offsetHeight + 8;
-      const yMax = size.height - decalageVerticalMaxPx - 8;
+      const yMin = element.offsetHeight + decalageVerticalMaxPx + 8;
+      const yMax = size.height - 8;
       const y = THREE.MathUtils.clamp(yProjete, yMin, yMax);
       element.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-100%)`;
     }

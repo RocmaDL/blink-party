@@ -16,17 +16,32 @@ export async function executer(browser) {
 
     const categoriesFilantes = new Set();
     const fin = await piloterTour(s, tele, telephones, async (texte) => {
-      const categorie = await tele.locator(".filant__titre").innerText().catch(() => "");
+      const categorie = await tele.locator(".filant__titre").textContent().catch(() => "");
       if (categorie && !/Les Blinks filants arrivent/.test(categorie)) categoriesFilantes.add(categorie);
       return /L’Étoile de la soirée/.test(texte);
     }, { delai: Math.max(12 * 60 * 1000, total * 3 * 60 * 1000), capturePhases: true });
     await s.capture(tele, "podium");
     await s.capture(telephones[0].page, "rang-final");
-    const texte = await tele.locator("body").innerText();
+    const texte = await tele.locator("body").textContent();
     if (!/L’Étoile de la soirée/.test(texte)) throw new Error("Le podium final n’a pas été affiché.");
-    const manquants = telephones.map((t) => t.pseudo).filter((pseudo) => !texte.includes(pseudo));
-    if (manquants.length) throw new Error(`Joueurs absents du classement final : ${manquants.join(", ")}.`);
+    const classement = await tele.locator(".marche").evaluateAll((marches) => marches.map((marche) => ({
+      pseudo: marche.querySelector(".marche__nom")?.textContent?.trim() ?? "",
+      rang: Number(marche.querySelector(".marche__bloc")?.textContent?.trim() ?? 0),
+    })));
+    const pseudosClassement = classement.map((joueur) => joueur.pseudo);
+    const manquants = telephones.map((t) => t.pseudo).filter((pseudo) => !pseudosClassement.includes(pseudo));
+    if (manquants.length || pseudosClassement.length !== telephones.length) {
+      throw new Error(`Classement final incomplet : ${pseudosClassement.join(", ") || "vide"} ; absents : ${manquants.join(", ") || "aucun"}.`);
+    }
+    const rangs = classement.map((joueur) => joueur.rang);
+    if (new Set(rangs).size !== telephones.length || rangs.some((rang) => rang < 1 || rang > telephones.length)) {
+      throw new Error(`Rangs finaux invalides : ${rangs.join(", ")}.`);
+    }
+    const premier = classement.find((joueur) => joueur.rang === 1);
+    if (!premier || !texte.includes(`L’Étoile de la soirée, c’est ${premier.pseudo}`)) {
+      throw new Error(`L’annonce de l’Étoile ne correspond pas au classement final (${premier?.pseudo ?? "aucun premier"}).`);
+    }
     if (categoriesFilantes.size < 2) throw new Error(`Moins de deux Blinks filants observés (${[...categoriesFilantes].join(", ") || "aucun"}).`);
-    return `partie complète (${total} tours) en ${Math.round(fin.dureeMs / 1000)} s ; podium et catégories filantes : ${[...categoriesFilantes].join(" / ")}`;
+    return `partie complète (${total} tours) en ${Math.round(fin.dureeMs / 1000)} s ; classement vérifié ; catégories filantes : ${[...categoriesFilantes].join(" / ")}`;
   });
 }

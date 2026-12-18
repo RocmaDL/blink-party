@@ -42,18 +42,21 @@ interface GeometriesFusionneesAstre {
 interface MateriauxPion {
   corps: THREE.MeshBasicMaterial;
   contour: THREE.MeshBasicMaterial;
+  /** Contour « coque inversée » : seules les faces arrière sont dessinées, derrière le corps (sphères, anneau). */
+  contourCoque: THREE.MeshBasicMaterial;
   sclere: THREE.MeshBasicMaterial;
   cratere: THREE.MeshBasicMaterial;
 }
 
 const cacheMateriauxPion = new Map<string, MateriauxPion>();
 const cacheGeosAstreFusionnees = new Map<Astre, GeometriesFusionneesAstre>();
-const HAUTEUR_ANCRE_ETIQUETTE = 3;
+const HAUTEUR_ANCRE_ETIQUETTE = 3.7;
 
 enregistrerNettoyageCache(() => {
   for (const mats of cacheMateriauxPion.values()) {
     mats.corps.dispose();
     mats.contour.dispose();
+    mats.contourCoque.dispose();
     mats.sclere.dispose();
     mats.cratere.dispose();
   }
@@ -81,7 +84,13 @@ function obtenirMateriauxPion(couleurJoueur: string, connecte: boolean): Materia
   const mats: MateriauxPion = {
     corps: new THREE.MeshBasicMaterial({ color: couleurJoueur, transparent, opacity: opacite }),
     contour: new THREE.MeshBasicMaterial({ color: COULEURS_DA.nuit, transparent, opacity: opacite }),
-    sclere: new THREE.MeshBasicMaterial({ color: COULEURS_DA.lampe, transparent, opacity: opacite }),
+    contourCoque: new THREE.MeshBasicMaterial({
+      color: COULEURS_DA.nuit,
+      side: THREE.BackSide,
+      transparent,
+      opacity: opacite,
+    }),
+    sclere: new THREE.MeshBasicMaterial({ color: "#FFFFFF", transparent, opacity: opacite }),
     cratere: new THREE.MeshBasicMaterial({
       color: COULEURS_DA.nuit,
       transparent: true,
@@ -190,6 +199,7 @@ function DetailsAstre({
   geosFusionnees,
   matCorps,
   matContour,
+  matCoque,
   matCratere,
 }: {
   astre: Astre;
@@ -197,12 +207,13 @@ function DetailsAstre({
   geosFusionnees: GeometriesFusionneesAstre;
   matCorps: THREE.Material;
   matContour: THREE.Material;
+  matCoque: THREE.Material;
   matCratere: THREE.Material;
 }) {
   if (astre === "anneau" && geomPion.anneau && geomPion.anneauContour) {
     return (
       <group rotation={[Math.PI / 2 - 0.28, 0, -0.28]}>
-        <mesh geometry={geomPion.anneauContour} material={matContour} />
+        <mesh geometry={geomPion.anneauContour} material={matCoque} />
         <mesh geometry={geomPion.anneau} material={matCorps} />
       </group>
     );
@@ -279,8 +290,12 @@ export function Pion({
   );
 
   const echelleGroupe = rosaceRepos.echelle * ECHELLE_PION_BASE;
-  const etiquettesEmpilees = totalSurCase === 2 || totalSurCase === 3;
-  const decalageVerticalEtiquette = etiquettesEmpilees ? indexSurCase * 64 : 0;
+  // Chaque pseudo reste au-dessus de son propre pion : les pions étant plus écartés, les pastilles ne se chevauchent plus.
+  const etiquettesEmpilees = false as boolean;
+  // La pile de pseudos grandit vers le haut pour ne pas cacher les pions.
+  const decalageVerticalEtiquette = etiquettesEmpilees ? (indexSurCase - (totalSurCase - 1)) * 64 : 0;
+  // À trois sur une case, le pseudo du pion central est surélevé pour ne pas chevaucher ses voisins.
+  const surelevationCentre = totalSurCase === 3 && indexSurCase === 1 ? -58 : 0;
   const decalageVerticalMaxEtiquette = etiquettesEmpilees ? (totalSurCase - 1) * 64 : 0;
   // L’ancre est enfant du groupe mis à l’échelle : compenser son échelle pour viser le centre de la case.
   const correctionXEtiquette = etiquettesEmpilees ? (1.5 - rosaceRepos.dx) / echelleGroupe : 0;
@@ -415,7 +430,10 @@ export function Pion({
     <group ref={groupeRef} name={`pion-${joueur.id}`}>
       {/* Silhouette inclinée vers la caméra fixe pour rester lisible à 3 m */}
       <group ref={corpsRef} rotation={[-0.36, 0, 0]}>
-        <mesh geometry={geomPion.contour} material={materiaux.contour} />
+        <mesh
+          geometry={geomPion.contour}
+          material={joueur.astre === "anneau" ? materiaux.contourCoque : materiaux.contour}
+        />
         <mesh geometry={geomPion.corps} material={materiaux.corps} />
 
         <DetailsAstre
@@ -424,6 +442,7 @@ export function Pion({
           geosFusionnees={geosFusionnees}
           matCorps={materiaux.corps}
           matContour={materiaux.contour}
+          matCoque={materiaux.contourCoque}
           matCratere={materiaux.cratere}
         />
 
@@ -442,7 +461,7 @@ export function Pion({
       <Etiquette
         joueur={joueur}
         estCapitaine={estCapitaine}
-        decalageVerticalPx={decalageVerticalEtiquette}
+        decalageVerticalPx={decalageVerticalEtiquette + surelevationCentre}
         decalageVerticalMaxPx={decalageVerticalMaxEtiquette}
         decalageX={correctionXEtiquette}
         decalageY={positionYEtiquette}

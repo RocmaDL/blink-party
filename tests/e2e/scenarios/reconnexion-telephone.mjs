@@ -17,7 +17,7 @@ export async function executer(browser) {
     await tel.page.close();
     const retour = s.suivre(await tel.ctx.newPage(), "RetourJoueur reconnecté");
     await retour.goto(`${BASE}/j/${code}`, { waitUntil: "domcontentloaded" });
-    await retour.getByText("RetourJoueur", { exact: true }).waitFor({ timeout: 30_000 });
+    await retour.getByText("RetourJoueur", { exact: true }).first().waitFor({ timeout: 30_000 });
     await retour.locator(".tel__compteurs").waitFor({ timeout: 30_000 });
     await s.capture(retour, "apres-reconnexion");
     const apres = (await retour.locator(".tel__compteurs").innerText()).replace(/\s+/g, " ");

@@ -37,12 +37,14 @@ function CameraFixe() {
     camera.lookAt(CAMERA_CIBLE[0], CAMERA_CIBLE[1], CAMERA_CIBLE[2]);
 
     const ratio = size.height > 0 ? size.width / size.height : 16 / 9;
-    camera.zoom = ratio < 1.15 ? Math.max(0.65, ratio / 1.15) : 1.12;
+    camera.zoom = ratio < 1.15 ? Math.max(0.65, ratio / 1.15) : 0.86;
     camera.updateProjectionMatrix();
   }, [camera, size.height, size.width]);
 
   return null;
 }
+
+const ETIREMENT_X = 1.36;
 
 function plateauPourAffichage(plateau: Plateau): Plateau {
   const casesNavettes = new Set<string>();
@@ -50,15 +52,14 @@ function plateauPourAffichage(plateau: Plateau): Plateau {
     if (lien.navette !== undefined) casesNavettes.add(lien.vers);
     if (lien.navetteRetour !== undefined) casesNavettes.add(lien.de);
   }
-  if (casesNavettes.size === 0) return plateau;
 
   return {
     ...plateau,
-    cases: plateau.cases.map((c) =>
-      casesNavettes.has(c.id)
-        ? { ...c, x: 0.5 + (c.x - 0.5) * 1.52, y: 0.5 + (c.y - 0.5) * 1.52 }
-        : c
-    ),
+    cases: plateau.cases.map((c) => {
+      const k = casesNavettes.has(c.id) ? 1.52 : 1;
+      // Étirement horizontal : le plateau remplit la zone large (16/9) à gauche du classement.
+      return { ...c, x: 0.5 + (c.x - 0.5) * k * ETIREMENT_X, y: 0.5 + (c.y - 0.5) * k };
+    }),
   };
 }
 
