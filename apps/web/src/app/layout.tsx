@@ -20,8 +20,10 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  // Des outils de navigateur (ex. Chrome sur iPhone) injectent des attributs sur <html> avant l’hydratation :
+  // suppressHydrationWarning n’agit que sur les attributs de cet élément, pas sur ses enfants.
   return (
-    <html lang="fr">
+    <html lang="fr" suppressHydrationWarning>
       <body>{children}</body>
     </html>
   );

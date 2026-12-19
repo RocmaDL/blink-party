@@ -1,0 +1,66 @@
+/* Plein écran et installation (téléphone). Valeurs : DESIGN.md, tokens du design system. */
+
+/* Bouton rond « Plein écran » : 48 × 48 px */
+.pe-bouton {
+  display: inline-grid; place-items: center; flex: none;
+  width: var(--tel-cible-min, 48px); height: var(--tel-cible-min, 48px); padding: 0;
+  border: 3px solid var(--c-trait); border-radius: 50%;
+  background: var(--c-releve); color: var(--c-lampe);
+  cursor: pointer; touch-action: manipulation;
+}
+.pe-bouton:active { transform: translateY(2px); }
+.pe-bouton:focus-visible, .pe-secondaire:focus-visible { outline: 3px solid var(--c-lampe); outline-offset: 2px; }
+
+/* Feuille qui monte du bas */
+.pe-fond {
+  position: fixed; inset: 0; z-index: 100;
+  display: flex; align-items: flex-end;
+  background: rgb(8 13 58 / 0.78);
+}
+.pe-feuille {
+  width: 100%; max-height: 100dvh; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: var(--e-3, 12px);
+  padding: var(--e-5, 24px) var(--tel-marge, 20px) calc(var(--e-4, 16px) + env(safe-area-inset-bottom, 0px));
+  background: var(--c-releve); color: var(--c-lampe);
+  border: 3px solid var(--c-trait); border-bottom: 0; border-radius: 32px 32px 0 0;
+  font: 400 var(--tel-texte, 17px)/1.4 var(--police-texte);
+  animation: pe-monte 380ms var(--courbe-sortie, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+.pe-titre {
+  margin: 0; font: 800 22px/1.1 var(--police-titre); letter-spacing: -0.02em; text-wrap: balance;
+}
+.pe-motivation { margin: 0; color: var(--c-brume); text-wrap: pretty; }
+
+.pe-etapes { list-style: none; margin: var(--e-1, 4px) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--e-3, 12px); }
+.pe-etape { display: flex; align-items: center; gap: var(--e-3, 12px); }
+.pe-etape__icone {
+  flex: none; display: grid; place-items: center; width: 48px; height: 48px;
+  border-radius: 16px; background: var(--c-nuit); border: 3px solid var(--c-trait); color: var(--c-lampe);
+}
+.pe-etape__texte { font-size: var(--tel-texte, 17px); line-height: 1.3; text-wrap: pretty; }
+.pe-note { margin: 0; color: var(--c-brume); font-size: var(--tel-label, 15px); }
+.pe-note[role="status"] { color: var(--c-lampe); font-size: var(--tel-texte, 17px); line-height: 1.3; }
+
+.pe-actions { display: flex; flex-direction: column; gap: var(--e-2, 8px); margin-top: var(--e-2, 8px); }
+.pe-principal { font-size: 17px; line-height: 1.15; padding: 0 var(--e-4, 16px); }
+.pe-secondaire {
+  min-height: 48px; padding: 0 var(--e-4, 16px);
+  border: 3px solid var(--c-trait); border-radius: var(--r-bouton, 16px);
+  background: transparent; color: var(--c-lampe);
+  font: 700 var(--tel-texte, 17px)/1.2 var(--police-texte);
+  cursor: pointer; touch-action: manipulation;
+}
+.pe-plus-tard { border-color: transparent; color: var(--c-brume); }
+
+/* Petits écrans : on resserre la feuille sans rien faire défiler */
+@media (max-height: 700px) {
+  .pe-feuille { gap: var(--e-2, 8px); padding-top: var(--e-4, 16px); }
+  .pe-etapes { gap: var(--e-2, 8px); }
+  .pe-etape__icone { width: 44px; height: 44px; }
+}
+
+@keyframes pe-monte { from { transform: translateY(100%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .pe-feuille { animation: none; }
+}
+.pe-feuille:focus { outline: none; }

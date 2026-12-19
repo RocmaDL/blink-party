@@ -1,0 +1,19 @@
+{
+  "id": "/j",
+  "name": "Blink Party",
+  "short_name": "Blink Party",
+  "description": "Le jeu de soirée où les étoiles se reconnaissent à un clin d’œil.",
+  "lang": "fr",
+  "start_url": "/j",
+  "scope": "/j",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "portrait",
+  "background_color": "#0E1652",
+  "theme_color": "#0E1652",
+  "icons": [
+    { "src": "/icones/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icones/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icones/icone-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

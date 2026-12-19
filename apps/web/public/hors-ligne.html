@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E1652">
+<title>Blink Party</title>
+<style>
+  /* Page de secours : le service worker ne met en cache que cette page, pas les polices du jeu.
+     Atkinson Hyperlegible s’affiche si elle est installée sur l’appareil, sinon une pile sans Inter. */
+  :root { --nuit: #0E1652; --rue: #080D3A; --lampe: #FFF3D6; --brume: #B9C2F0; }
+  html, body { margin: 0; height: 100%; background: var(--nuit); color: var(--lampe); font: 400 18px/1.5 "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  main { min-height: 100dvh; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 24px; text-align: center; }
+  h1 { margin: 0; font-size: 28px; line-height: 1.1; text-wrap: balance; }
+  p { margin: 0; max-width: 22em; color: var(--brume); text-wrap: balance; }
+  button { min-height: 64px; padding: 0 32px; border: 3px solid var(--nuit); border-radius: 16px; background: var(--lampe); color: var(--nuit); font: 800 20px/1 "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; box-shadow: 0 6px 0 var(--rue); cursor: pointer; }
+  button:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--rue); }
+  button:focus-visible { outline: 3px solid var(--lampe); outline-offset: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Pas de connexion.</h1>
+  <p>Vérifie que tu es sur le même Wi-Fi que la télé.</p>
+  <button type="button" onclick="location.reload()">Réessayer</button>
+</main>
+</body>
+</html>
