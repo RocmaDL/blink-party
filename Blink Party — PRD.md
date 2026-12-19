@@ -2,6 +2,8 @@
 
 Dec 18, 2026 · @Rocma
 
+> **Mise à jour du 19 décembre** : lobby de la télé refait en quai d’embarquement, menu du téléphone (inviter, plein écran, profil, quitter), PWA, Capitaine stable, écran de chargement. Détail dans `mvp/00-decisions.md`, section « 19 décembre, socle ».
+>
 > **État au 18 décembre au soir** : le socle est codé et tourne dans Docker (voir `mvp/`). Décisions détaillées : `mvp/00-decisions.md`. User stories : `mvp/01-user-stories.md`. Architecture : `mvp/02-architecture.md`. Plan de test : `mvp/03-plan-de-test.md`.
 
 ## Vision
@@ -79,23 +81,27 @@ Personne ne contrôle la télé directement : tout passe par les téléphones. 
 
 ## Lobby, chef de partie et reconnexion
 
-Un joueur rejoint la partie en scannant le QR code affiché sur la télé, sans rien installer.
+Un joueur rejoint la partie en scannant le QR code affiché sur la télé, sans rien installer. Le lobby de la télé est un quai d’embarquement : une navette attend, et chaque joueur à bord y voit son pion arriver.
 
-1. La télé affiche un QR code et, à côté, un code court à taper, pour les téléphones qui lisent mal le QR code.
-2. Le joueur scanne et personnalise son profil : pseudo, avatar, couleur.
-3. Le premier joueur connecté devient Capitaine (le chef de partie).
-4. Le Capitaine règle la partie depuis son téléphone (durée, préréglage « Fête » avec rattrapage ou « Compétition » sans, bots pour tester), puis la lance quand tout le monde est là. Depuis le podium, il peut rejouer ou revenir au lobby pour changer les réglages.
+1. La télé affiche un QR code et, à côté, un code court à taper, pour les téléphones qui lisent mal le QR code. Une ligne d’état indique combien de joueurs manquent, et les réglages (durée, esprit de la partie, heure de fin estimée) restent affichés en discret.
+2. Le joueur scanne et personnalise son profil : pseudo, avatar, couleur. Il n’est « à bord » qu’après avoir appuyé sur « Embarquer » : tant que son profil n’est pas validé, il n’apparaît ni sur la télé ni chez les autres joueurs, et ne compte ni pour le minimum de joueurs ni pour le calcul des manches.
+3. Le premier joueur arrivé devient Capitaine (le chef de partie).
+4. Le Capitaine règle la partie depuis son téléphone (durée, préréglage « Fête » avec rattrapage ou « Compétition » sans, bots pour tester), puis la lance quand tout le monde est là. Il peut retirer un joueur du lobby. Depuis le podium, il peut rejouer ou revenir au lobby pour changer les réglages.
+5. Tout joueur peut inviter quelqu’un depuis son téléphone (QR code, WhatsApp, SMS ou lien) tant que le lobby est ouvert.
 
-**Reconnexion, non négociable** : un joueur dont le téléphone s’éteint ou qui ferme l’onglet retrouve sa place dans la partie, avec son profil, ses pièces, ses Blinks et ses objets intacts.
+**Reconnexion, non négociable** : un joueur dont le téléphone s’éteint ou qui ferme l’onglet retrouve sa place dans la partie, avec son profil, ses pièces, ses Blinks et ses objets intacts. Le Capitaine déconnecté garde son rôle pendant un délai de grâce de 60 secondes (voir plus bas).
 
 Parades aux incidents de téléphone, relevés chez Everybody 1-2-Switch :
 
 - garder l’écran allumé pendant la partie (API Screen Wake Lock) ;
-- repérer une ouverture dans le navigateur intégré d’une autre app (lecteur de QR code, messagerie) et proposer d’ouvrir la page dans le vrai navigateur, où le profil est conservé.
+- repérer une ouverture dans le navigateur intégré d’une autre app (lecteur de QR code, messagerie) et proposer d’ouvrir la page dans le vrai navigateur, où le profil est conservé ;
+- proposer l’ajout à l’écran d’accueil et un bouton plein écran, dans la mesure où le navigateur le permet (sur le réseau local en HTTP, l’installation complète n’est pas possible ; sur iPhone, seul l’écran d’accueil donne le plein écran).
 
 **Joueur déconnecté.** La partie ne se met jamais en pause. Son tour est joué automatiquement avec le dé et les choix par défaut ; le serveur n’attend pas son retour. Dans un mini-jeu, il est classé dernier. S’il revient, il retrouve sa place ; après un redémarrage du serveur, la reprise recommence au début du tour du joueur actif.
 
-**Chef de partie qui s’en va.** Le rôle passe automatiquement au joueur connecté depuis le plus longtemps, et reste à ce joueur si l’ancien chef revient.
+**Chef de partie.** Le Capitaine est le premier arrivé parmi les humains encore dans la partie. S’il se déconnecte, il garde le rôle pendant 60 secondes ; au-delà, le rôle passe au premier arrivé parmi les humains connectés, et revient au Capitaine d’origine dès son retour. S’il quitte volontairement, le rôle passe au suivant sans retour.
+
+**Quitter la partie et être retiré.** Un joueur peut quitter depuis le menu de son téléphone. Dans le lobby, il est retiré et peut rejoindre à nouveau. En cours de partie, un bot prend sa place avec son pion, ses pièces, ses Blinks et ses objets, sans retour possible. Dans le lobby, le Capitaine peut aussi retirer un joueur ; celui-ci peut revenir par un bouton. Retirer un joueur en cours de partie n’est pas prévu : les absents sont joués automatiquement.
 
 ## Mini-jeux
 
@@ -178,7 +184,7 @@ Tout le périmètre vise le 31 décembre 2026. La maquette et le moteur tour par
 Le risque principal est le délai de la refonte avant le 31 décembre. Une partie de test est prévue le 27 ou le 28.
 
 - **Maquette et chemin critique** : valider tôt le rythme et la lisibilité de Godot. Le moteur serveur tour par tour avance en parallèle ; il ne dépend pas de l’acceptation de la maquette.
-- **Poids et chargement Godot** : le moteur web pèse environ 40 Mo. L’export sans threads et le rendu Compatibility sont nécessaires sur le réseau local en HTTP ; les ressources sont mises en cache. Cible de chargement : moins de 15 secondes.
+- **Poids et chargement Godot** : le moteur web pèse environ 40 Mo. L’export sans threads et le rendu Compatibility sont nécessaires sur le réseau local en HTTP ; les ressources sont mises en cache. Cible de chargement : moins de 15 secondes. Mesure du 19 décembre jusqu’au message `pret`, sur une machine très chargée : environ 13 à 15 secondes, contre 29 à 30 avant la construction progressive du plateau. Quelques tâches du navigateur dépassent encore 50 ms ; point ouvert.
 - **Navigateur et performances** : viser un PC relié à la télé en HDMI ; un réglage basse qualité doit être prêt pour les appareils moins puissants. WebGL 2 et les performances sont à vérifier sur l’appareil de test.
 - **Pont et reprise** : Next conserve la connexion Colyseus et relaie les messages vers Godot. Le contrat versionné et les acquittements avec délai de secours évitent qu’une animation ou une télé absente bloque la partie.
 - **Décor** : aucun modèle CC0 ne doit bloquer la maquette ; des formes simples servent de remplacement. Les packs retenus sont limités à 300 Mo chacun.
@@ -196,5 +202,5 @@ Questions ouvertes :
 - [x] Valeurs : `game-design/simulation/reglages.json` (25 pièces au départ, Blink à 20, case bleue +4, rouge −2 ; à 4 joueurs, gains de mini-jeu de 15, 11, 8 et 4), à valider en partie de test.
 - [x] Règle en cas d’égalité au classement final : Blinks, puis pièces, puis tirage animé.
 - [ ] Liste des mini-jeux du 31 : proposition dans `catalogue-mini-jeux/04-selection-31-decembre.md`, à comparer avec le tri de Rocma (`outils/tri-mini-jeux/`).
-- [x] Joueur déconnecté et départ du Capitaine : tour joué automatiquement avec dé et choix par défaut ; dernier au mini-jeu ; rôle de Capitaine transmis au joueur connecté depuis le plus longtemps.
+- [x] Joueur déconnecté et départ du Capitaine : tour joué automatiquement avec dé et choix par défaut ; dernier au mini-jeu ; rôle de Capitaine gardé 60 secondes par un Capitaine déconnecté, puis transmis au premier arrivé parmi les humains connectés, et rendu à l’original à son retour.
 

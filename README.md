@@ -39,6 +39,21 @@ Si ça plante :
 3. en dernier recours, `bash scripts/soiree.sh --arreter`, puis `bash scripts/demarrer.sh` pour revenir au mode développement ;
 4. si les téléphones n’atteignent pas la page, voir le dépannage ci-dessous (Wi-Fi commun, pare-feu sur les ports 3000 et 2567).
 
+## Jouer depuis un téléphone
+
+Le bandeau du téléphone contient un menu en haut à droite : inviter quelqu’un (dans le lobby), plein écran, changer son profil (dans le lobby) et quitter la partie. Un joueur qui quitte en cours de partie est remplacé par un bot. Dans le lobby, le Capitaine peut retirer un joueur depuis sa pastille. Un joueur n’apparaît à bord, sur la télé comme chez les autres, qu’après avoir appuyé sur « Embarquer ».
+
+**Inviter.** La pastille « + Inviter » ouvre une feuille avec un QR code, l’adresse, le code et les boutons WhatsApp, SMS et copier le lien.
+
+**Plein écran et installation.** Un petit bouton, visible dans le lobby, passe le téléphone en plein écran. On peut aussi ajouter Blink Party à l’écran d’accueil. Les limites, sur l’adresse IP locale en HTTP :
+- Android : « Ajouter à l’écran d’accueil » crée un raccourci, sans l’invite d’installation de Chrome ni mode hors ligne. Le plein écran s’arrête si la page est rechargée en entier.
+- iPhone : aucun plein écran dans Safari. Seul l’ajout à l’écran d’accueil donne tout l’écran (Partager, puis « Sur l’écran d’accueil »).
+- Dans le navigateur intégré d’une autre application (lecteur de QR code, messagerie), ni l’un ni l’autre ne marche : ouvrez d’abord la page dans le navigateur.
+
+**Fixez l’IP du PC sur la box** (réservation d’adresse, ou bail DHCP fixe). Si l’adresse change, le raccourci installé sur un téléphone ne retrouve plus la télé.
+
+**Chargement de la télé.** À l’ouverture, la télé affiche un écran de chargement avec une barre de progression, puis le lobby apparaît quand le plateau Godot est prêt. Si le plateau ne répond pas au bout d’environ 25 s, le lobby s’affiche quand même avec un affichage de secours.
+
 ## Tester une partie courte
 
 Définissez `BLINK_TOURS_MAX=4` dans `.env` pour plafonner une partie à quatre tours et atteindre le podium en quelques minutes. Le serveur ignore cette variable si elle est vide ou ne contient pas un entier positif.

@@ -66,3 +66,61 @@ Cette section remplace toute décision antérieure incompatible avec le tour par
 - **Qualité adaptative** : le pont transmet `haute` ou `basse` ; le réglage bas désactive les ombres, les contours et une partie du décor. Appareil encore indécis ; cible principale : PC branché à la télé en HDMI, avec le profil bas disponible pour un navigateur de télé connectée.
 - **Chargement et rendu** : le chargement ne doit pas dépasser 20 secondes ; la cible de vérification est inférieure à 15 secondes sur le réseau local, avec mise en cache. Viser 60 images/s sur PC et au moins 30.
 - **Essai de validation** : Rocma valide d’abord la maquette sur la télé, en jugeant rythme, taille des cases, lisibilité à distance et style. Partie complète de test prévue le 27 ou le 28 décembre ; livraison visée le 31.
+
+## 19 décembre, socle
+
+Aujourd’hui, on ne travaille que sur le socle : lobby, téléphone, installation, chargement. Les mini-jeux sont exclus de la journée et n’ont pas été touchés. Les plans détaillés sont dans `docs/superpowers/plans/2026-12-19-*.md`, chacun avec son statut en tête.
+
+### Lobby de la télé : le quai d’embarquement
+
+- **Hybride Godot et Next.** Godot dessine le quai (une navette, le Blink, huit emplacements) ; Next garde par-dessus le logo, le QR code, le code, l’adresse et deux lignes de texte. Le QR code reste net avant que Godot soit prêt, et les tests de bout en bout lisent toujours le HTML. Aucun nouveau message dans le pont : Godot construit le quai à partir de l’`etat` reçu quand `phase == "lobby"`.
+- **Textes retirés de la télé** : la liste des Blinks filants (elle gâche la surprise de la fin), la phrase « Il faut 3 participants au moins » et les huit « place libre ».
+- **Les réglages sont revenus, en discret.** Le plan les avait retirés de la télé. À l’usage, la ligne « 60 min · Fête · fin vers 12 h 07 » est revenue sous la ligne d’état, car l’heure de fin estimée est demandée par le PRD. Elle reste secondaire ; les réglages se changent sur le téléphone du Capitaine.
+- **QR code de 432 px** (le plan disait 456), au-dessus du minimum de 420 px de `DESIGN.md`. Le bandeau de durée ne le recouvre plus.
+- **Le son reste à Next** pendant le lobby. Godot ne joue rien.
+
+### « À bord » seulement après « Embarquer »
+
+Un joueur qui n’a pas validé son profil n’existe pas pour les autres : ni sur la télé, ni dans les listes et compteurs des téléphones, ni dans le calcul des tours ou du minimum de joueurs. Il ne bloque pas le lancement : il est écarté comme un absent et pourra arriver en retard (jusqu’au tour 3). Le filtre est fait côté serveur, dans la vue publique. Cela corrige aussi le pion qui naissait avec un astre par défaut.
+
+### Retirer un joueur, quitter la partie
+
+- **Retrait par le Capitaine** : dans le lobby seulement, jamais lui-même. Un humain demande une confirmation ; un bot part sans. Le joueur retiré voit « Le Capitaine t’a retiré de la partie » et un bouton « Rejoindre à nouveau ». Son téléphone ne se reconnecte pas tout seul. Le message `bot:retirer` reste accepté par le serveur.
+- **« Quitter la partie »**, dans le menu du bandeau, avec confirmation. Dans le lobby, le joueur est retiré. En cours de partie, **un bot reprend sa place** avec son pion, sa position, ses pièces, ses Blinks, ses objets et son rang ; il n’y a pas de retour possible. Codes de fermeture distincts pour le retrait (4002) et le départ volontaire (4003).
+- **Capitaine stable.** L’ancienne règle faisait changer le rôle de main à la moindre déconnexion, sans retour (écran en veille, Wi-Fi, rechargement). Désormais le Capitaine est le premier arrivé parmi les humains encore dans la partie. Déconnecté, il garde le rôle 60 s (délai de grâce) ; au-delà, le rôle passe au premier arrivé parmi les humains connectés, et revient à l’original dès son retour (« <pseudo> redevient Capitaine »). Un départ volontaire passe le rôle sans retour.
+
+### Inviter
+
+Pendant le lobby, tout joueur peut inviter, depuis la pastille « + Inviter » ou le menu. Le partage natif (`navigator.share`) n’existe pas en HTTP sur l’IP locale, cas normal d’une soirée. On ouvre donc une **feuille** avec un QR code, l’adresse, le code et trois boutons (WhatsApp, SMS, copier le lien). Si `navigator.share` existe, il est utilisé en premier.
+
+### PWA et plein écran
+
+- **Manifeste et icônes** sur les pages du téléphone (`/j`) seulement ; la télé n’est pas concernée. Affichage `fullscreen`, repli `standalone`, portrait.
+- **Service worker minimal**, enregistré seulement en contexte sécurisé. Il ne met en cache que la page hors ligne.
+- **Limites en HTTP.** Sur l’IP locale en HTTP, le service worker ne s’enregistre pas, l’invite d’installation de Chrome ne se déclenche pas et le partage natif est absent. Sur Android, « Ajouter à l’écran d’accueil » crée un raccourci. L’API plein écran fonctionne après un geste, et s’arrête au rechargement complet de la page.
+- **Rien sur iPhone hors écran d’accueil.** Safari n’offre pas de plein écran pour une page : on propose un tuto en trois étapes (Partager, « Sur l’écran d’accueil », Ajouter). Dans le navigateur intégré d’une autre application, on invite d’abord à ouvrir la page dans le vrai navigateur.
+- **Où ça se montre** : un bouton rond dans la barre, **seulement dans le lobby**, une entrée « Plein écran » dans le menu, et une feuille proposée une fois, environ 5 s après « Embarquer », pendant le lobby.
+- **Conseil pour la soirée** : fixer l’adresse IP du PC sur la box (bail DHCP fixe). Sinon l’adresse peut changer, et le raccourci installé sur l’écran d’accueil des téléphones ne mène plus à la télé.
+
+### Chargement de la télé
+
+- **Écran de chargement** avec une barre de progression, puis un rideau en forme de paupières qui révèle le lobby. Le shell HTML de l’export Godot (`web/shell.html`) envoie la progression du téléchargement par le message `chargement`. Si Godot est en erreur ou muet au bout de 25 s, l’écran s’efface et le lobby s’affiche avec son repli HTML.
+- **Construction progressive du plateau.** Godot envoie `pret` une fois le quai dessiné, puis construit le plateau par tranches (`scripts/plateau/tranches.gd`) pendant que le quai est seul visible. Au lancement de la partie, `terminer_construction()` finit le travail d’un trait, dans le noir. L’ancienne mesure du chargement était trompeuse : `pret` partait avant la construction de la scène.
+- **Mesures** (machine très chargée, charge moyenne d’environ 40) : jusqu’à `pret`, environ 29 à 30 s avant, environ 13 à 15 s après. Point ouvert : dans le navigateur, certaines tâches dépassent encore largement 50 ms, jusqu’à environ 800 ms. Détails dans `apps/plateau-godot/CLAUDE.md`.
+
+### Règles du téléphone
+
+- **Aucun défilement, nulle part**, avec la barre du haut affichée, dans la hauteur visible (`100dvh`, jamais `100vh`), de 360 × 640 à 412 × 915.
+- **Aéré : on retire ou on replie, on ne serre pas** et on ne rapetisse pas les textes.
+- **Trois niveaux de hiérarchie** par écran : une chose principale nettement plus grande, un titre court, un secondaire discret. Ce qui n’entre dans aucun niveau part. On masque aussi ce qui n’offre rien : plus de section d’objets quand il n’y en a aucun.
+- **Un système de mise en page commun** : barre du haut, zone haute, espace libre à un seul endroit, zone basse pour l’action principale ; une marge latérale unique de 20 px ; les mêmes espacements d’un écran à l’autre ; éléments d’une même liste strictement identiques.
+- **Une seule barre pendant la partie** : pion, pseudo et compteurs fusionnés, compteurs sans étiquette visible. Le rang reste dans la barre ; sous 400 px de large, le pseudo y est masqué visuellement (il reste lu par les lecteurs d’écran).
+- Les écrans des mini-jeux devront suivre les mêmes règles plus tard.
+
+### Délégation
+
+Copilot CLI reçoit les tâches délimitées tant qu’il a du quota. La deuxième passe du quai a coûté environ 38 crédits ; une grosse tâche en coûte 8 à 14 sur un quota mensuel de 200. Quand le quota manque, ce sont des sous-agents Claude en Sonnet. agy est à 0 % de quota jusqu’au 24 décembre.
+
+### Tests au soir du 19 décembre
+
+GUT : 34 sur 34. Serveur : 161 réussis et 1 ignoré. Web : 52 réussis.
