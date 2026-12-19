@@ -7,6 +7,10 @@ extends Node
 ## file est vide (le serveur publie la position d’arrivée avant que la télé ait fini de jouer
 ## les sauts). Un `etat` reçu au repos est appliqué après un court délai, pour laisser passer
 ## les événements qui le suivent immédiatement.
+##
+## Tant que le plateau n’est pas entièrement construit (il se bâtit en tâche de fond pendant le
+## lobby), un état de partie et les lots d’événements sont retenus : rien ne se joue avant, et
+## `fini` n’est donc envoyé qu’après coup. Le lancement force la fin de la construction.
 
 signal etat_applique
 
@@ -20,6 +24,8 @@ var animateur: AnimateurPlateau
 var envoyer_fini: bool = true
 
 var _en_attente: Dictionary = {}
+var _etat_retenu: Dictionary = {}     # état de partie reçu avant la fin du plateau
+var _lots_retenus: Array = []          # lots d’événements reçus avant la fin du plateau
 var _delai: Timer
 var _station: SceneStation
 var _premier_recalage: bool = true
@@ -38,6 +44,7 @@ func demarrer(p: Plateau) -> void:
 	lecteur.animateur = animateur
 	lecteur.lot_joue.connect(_sur_lot_joue)
 	lecteur.file_vide.connect(_sur_file_vide)
+	plateau.construit.connect(_sur_plateau_complet)
 	etat.joueurs_changes.connect(_creer_joueurs)
 	etat.recale.connect(_recaler_vue)
 	_delai = Timer.new()
@@ -54,10 +61,22 @@ func brancher_pont() -> void:
 
 func _sur_config(d: Dictionary) -> void:
 	if str(d.get("qualite", "haute")) == "basse":
-		plateau.soleil.shadow_enabled = false
+		plateau.appliquer_qualite_basse()
 
 
 func recevoir_etat(d: Dictionary) -> void:
+	var phase_recue: String = str(d.get("phase", etat.phase))
+	if phase_recue != etat.phase:
+		plateau.quai.afficher_phase(phase_recue)
+	if phase_recue == "lobby":
+		_etat_retenu = {}         # retour au lobby : un état de partie retenu n’a plus lieu d’être
+	elif not plateau.complet:
+		_etat_retenu = d          # appliqué dès que le plateau est prêt
+		return
+	_appliquer_etat_recu(d)
+
+
+func _appliquer_etat_recu(d: Dictionary) -> void:
 	if not etat.recu:
 		etat.appliquer(d)         # premier état : on construit tout de suite
 		return
@@ -68,8 +87,23 @@ func recevoir_etat(d: Dictionary) -> void:
 
 
 func recevoir_evenements(lot: Array) -> void:
+	if not plateau.complet:
+		_lots_retenus.append(lot)
+		return
 	_delai.stop()
 	lecteur.recevoir_lot(lot)
+
+
+## Le plateau vient d’être terminé : on rejoue, dans l’ordre, l’état puis les lots retenus.
+func _sur_plateau_complet() -> void:
+	if not _etat_retenu.is_empty():
+		var d: Dictionary = _etat_retenu
+		_etat_retenu = {}
+		_appliquer_etat_recu(d)
+	var lots: Array = _lots_retenus
+	_lots_retenus = []
+	for lot: Variant in lots:
+		recevoir_evenements(lot as Array)
 
 
 func _sur_delai() -> void:
@@ -103,6 +137,11 @@ func _creer_joueurs() -> void:
 
 
 func _recaler_vue() -> void:
+	if etat.phase == "lobby":
+		plateau.quai.actualiser(etat.liste_joueurs(), etat.capitaine_id)
+		_musique()
+		etat_applique.emit()
+		return
 	plateau.interface.afficher_tour(etat.tour, etat.tours_total)
 	plateau.afficher_navette_ouverte(etat.navette_ouverte)
 	plateau.placer_blink(etat.case_blink)
@@ -171,7 +210,7 @@ func _musique() -> void:
 			Sons.musique("musique_plateau")
 			Sons.ambiance("ambiance_plateau")
 		"lobby":
-			Sons.musique("musique_lobby")
+			Sons.musique("")
 			Sons.ambiance("")
 		_:
 			Sons.musique("")

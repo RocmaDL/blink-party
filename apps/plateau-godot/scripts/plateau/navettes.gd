@@ -39,6 +39,7 @@ static func point_courbe(a: Vector3, b: Vector3, levee: float, t: float) -> Vect
 	return a * (u * u) + ctrl * (2.0 * u * t) + b * (t * t)
 
 
+## Coroutine (voir `Tranches`).
 func construire(d: DonneesPlateau) -> void:
 	donnees = d
 	var sh: Shader = load("res://shaders/navette.gdshader")
@@ -61,8 +62,10 @@ func construire(d: DonneesPlateau) -> void:
 			chaine.append(str(c))
 		chaine.append(str(n["vers"]))
 		for i: int in range(chaine.size() - 1):
+			await Tranches.ceder(self)
 			_arc(num, chaine[i], chaine[i + 1])
 		for c: Variant in n["cases"]:
+			await Tranches.ceder(self)
 			_support(num, str(c))
 		_halo_entree(num, str(n["de"]))
 		_halo_entree(num, str(n["vers"]))

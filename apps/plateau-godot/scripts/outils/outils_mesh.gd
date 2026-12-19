@@ -9,8 +9,10 @@ const NUIT: Color = Color("0E1652")
 
 static var _cache_lisse: Dictionary = {}
 static var _cache_scenes: Dictionary = {}
+static var _cache_habille: Dictionary = {}
 static var _contour_mat: ShaderMaterial = null
 static var contours_actifs: bool = true
+static var ms_lisse: int = 0   # chronométrage (`--chrono`) : temps passé dans avec_normales_lissees
 
 
 static func materiau_contour(epaisseur_px: float = 4.0) -> ShaderMaterial:
@@ -38,6 +40,7 @@ static func avec_normales_lissees(src: Mesh) -> ArrayMesh:
 	var cle: int = src.get_instance_id()
 	if _cache_lisse.has(cle):
 		return _cache_lisse[cle]
+	var t_debut: int = Time.get_ticks_msec()
 	var res: ArrayMesh = ArrayMesh.new()
 	for s: int in range(src.get_surface_count()):
 		var arr: Array = src.surface_get_arrays(s)
@@ -68,6 +71,7 @@ static func avec_normales_lissees(src: Mesh) -> ArrayMesh:
 		res.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, fmt)
 		res.surface_set_material(s, src.surface_get_material(s))
 	_cache_lisse[cle] = res
+	ms_lisse += Time.get_ticks_msec() - t_debut
 	return res
 
 
@@ -78,6 +82,13 @@ static func habiller(racine: Node, contour: bool = true, epaisseur_px: float = 3
 		if mi.mesh == null:
 			continue
 		var src: Mesh = mi.mesh
+		# Les instances d’un même modèle partagent un seul maillage habillé (et ses matériaux) :
+		# habiller coûte une copie des sommets et un envoi au GPU, inutiles à répéter.
+		var cle: String = "%d|%s|%.2f|%s" % [src.get_instance_id(), str(contour and contours_actifs), epaisseur_px, teinte.to_html()]
+		if _cache_habille.has(cle):
+			mi.mesh = _cache_habille[cle]
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			continue
 		var cible: Mesh = src
 		if contour and contours_actifs:
 			cible = avec_normales_lissees(src)
@@ -99,6 +110,7 @@ static func habiller(racine: Node, contour: bool = true, epaisseur_px: float = 3
 			var tm: ShaderMaterial = toon(couleur * teinte, contour, tex, epaisseur_px)
 			tm.set_shader_parameter("couleur_sommet", sommet)
 			nouveau.surface_set_material(s, tm)
+		_cache_habille[cle] = nouveau
 		mi.mesh = nouveau
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
@@ -120,6 +132,17 @@ static func primitive(mesh: Mesh, couleur: Color, contour: bool = true, epaisseu
 	mi.mesh = avec_normales_lissees(mesh) if (contour and contours_actifs) else mesh
 	mi.material_override = toon(couleur, contour, null, epaisseur_px)
 	return mi
+
+
+static func retirer_contour(mi: MeshInstance3D) -> void:
+	if mi.material_override != null:
+		mi.material_override.next_pass = null
+	if mi.mesh == null:
+		return
+	for surface: int in range(mi.mesh.get_surface_count()):
+		var mat: Material = mi.mesh.surface_get_material(surface)
+		if mat != null:
+			mat.next_pass = null
 
 
 static var _cache_aabb: Dictionary = {}

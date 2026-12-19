@@ -10,6 +10,7 @@ const LARGEUR: float = 0.95
 var donnees: DonneesPlateau
 
 
+## Coroutine (voir `Tranches`).
 func construire(d: DonneesPlateau) -> void:
 	donnees = d
 	var mat_pt: StandardMaterial3D = StandardMaterial3D.new()
@@ -25,6 +26,7 @@ func construire(d: DonneesPlateau) -> void:
 		var vers: String = str(l["vers"])
 		if d.navette_de_case(de) != 0 or d.navette_de_case(vers) != 0:
 			continue
+		await Tranches.ceder(self)
 		_ruban(d.position_case(de), d.position_case(vers), cyl, mat_pt)
 
 

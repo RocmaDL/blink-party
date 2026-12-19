@@ -71,7 +71,8 @@ func _construire(joueurs: Array) -> void:
 		bandeau.add_theme_stylebox_override("panel", _style(j["couleur"], NUIT, 0, 16))
 		carte.add_child(bandeau)
 		var cote_astre: float = 50.0 if etroit else 66.0
-		var icone: TextureRect = _picto("res://assets/pictos/pion-%s-%s.svg" % [j["astre"], j["couleur_nom"]], Vector2(4, (74.0 - cote_astre) * 0.5), cote_astre)
+		var icone: TextureRect = _picto("", Vector2(4, (74.0 - cote_astre) * 0.5), cote_astre)
+		icone.texture = PictosPions.texture(str(j["astre"]), j["couleur"], str(j["couleur_nom"]))
 		bandeau.add_child(icone)
 		var x_nom: float = cote_astre + 10.0
 		var larg_nom: float = largeur - 14.0 - x_nom - 6.0
@@ -112,7 +113,8 @@ func _picto(chemin: String, pos: Vector2, cote: float = 36.0) -> TextureRect:
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	t.custom_minimum_size = Vector2(cote, cote)
-	t.texture = load(chemin)
+	if chemin != "":
+		t.texture = load(chemin)
 	t.position = pos
 	t.size = Vector2(cote, cote)
 	return t

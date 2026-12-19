@@ -16,6 +16,7 @@ var tours_total: int = 8
 var phase: String = ""
 var etape: String = ""
 var actif_id: String = ""
+var capitaine_id: String = ""
 var pas_restants: int = -1
 var navette_ouverte: int = 0
 var case_blink: String = ""
@@ -34,6 +35,8 @@ func appliquer(etat: Dictionary) -> void:
 		tours_total = int((regl as Dictionary).get("toursTotal", tours_total))
 	var actif: Variant = etat.get("joueurActifId", null)
 	actif_id = str(actif) if actif != null else ""
+	var capitaine: Variant = etat.get("capitaineId", null)
+	capitaine_id = str(capitaine) if capitaine != null else ""
 	var e: Variant = etat.get("etape", null)
 	etape = str(e) if e != null else ""
 	var pr: Variant = etat.get("pasRestants", null)
@@ -50,7 +53,7 @@ func appliquer(etat: Dictionary) -> void:
 	var pg: Variant = etat.get("pieges", [])
 	pieges = pg if typeof(pg) == TYPE_ARRAY else []
 	var liste: Variant = etat.get("joueurs", [])
-	if typeof(liste) == TYPE_ARRAY and not (liste as Array).is_empty():
+	if typeof(liste) == TYPE_ARRAY:
 		var nouveaux: Dictionary = {}
 		var nouveaux_ids: PackedStringArray = PackedStringArray()
 		for j: Variant in liste:

@@ -5,46 +5,48 @@ extends Quartier
 
 func _decorer() -> void:
 	# légumes géants le long de l’allée (bas : devant la caméra aussi)
-	semer(NAT + "crop_pumpkin.glb", 6, 2.1, 4.2, 4.8, 0.25, true, Color.WHITE, 1.9)
-	semer(NAT + "crop_carrot.glb", 7, 2.1, 4.2, 4.6, 0.25, true, Color.WHITE, 2.0)
-	semer(NAT + "crop_melon.glb", 5, 2.1, 4.3, 4.4, 0.25, true, Color.WHITE, 1.8)
-	semer(NAT + "crop_turnip.glb", 6, 2.1, 4.3, 4.6, 0.25, true, Color.WHITE, 2.0)
+	await semer(NAT + "crop_pumpkin.glb", 6, 2.1, 4.2, 4.8, 0.25, true, Color.WHITE, 1.9)
+	await semer(NAT + "crop_carrot.glb", 7, 2.1, 4.2, 4.6, 0.25, true, Color.WHITE, 2.0)
+	await semer(NAT + "crop_melon.glb", 5, 2.1, 4.3, 4.4, 0.25, true, Color.WHITE, 1.8)
+	await semer(NAT + "crop_turnip.glb", 6, 2.1, 4.3, 4.6, 0.25, true, Color.WHITE, 2.0)
 	var vert: Color = Color(0.8, 0.92, 0.88)
-	semer(NAT + "plant_bushDetailed.glb", 14, 2.4, 4.4, 3.2, 0.25, false, vert)
-	semer(NAT + "plant_bush.glb", 8, 2.6, 4.4, 3.0, 0.25, false, vert)
-	semer(NAT + "flower_purpleA.glb", 12, 1.9, 4.0, 4.0, 0.3, false)
-	semer(NAT + "flower_redA.glb", 12, 1.9, 4.0, 4.0, 0.3, false)
-	semer(NAT + "flower_yellowA.glb", 12, 1.9, 4.0, 4.0, 0.3, false)
-	semer(NAT + "mushroom_redGroup.glb", 5, 2.8, 4.4, 4.0)
-	semer(NAT + "mushroom_tanGroup.glb", 4, 2.8, 4.4, 3.8)
-	semer(NAT + "rock_largeA.glb", 4, 2.6, 4.4, 2.6)
-	semer(PLA + "hedge.glb", 8, 2.6, 4.2, 2.2)
+	await semer(NAT + "plant_bushDetailed.glb", 14, 2.4, 4.4, 3.2, 0.25, false, vert)
+	await semer(NAT + "plant_bush.glb", 8, 2.6, 4.4, 3.0, 0.25, false, vert)
+	await semer(NAT + "flower_purpleA.glb", 12, 1.9, 4.0, 4.0, 0.3, false)
+	await semer(NAT + "flower_redA.glb", 12, 1.9, 4.0, 4.0, 0.3, false)
+	await semer(NAT + "flower_yellowA.glb", 12, 1.9, 4.0, 4.0, 0.3, false)
+	await semer(NAT + "mushroom_redGroup.glb", 5, 2.8, 4.4, 4.0)
+	await semer(NAT + "mushroom_tanGroup.glb", 4, 2.8, 4.4, 3.8)
+	await semer(NAT + "rock_largeA.glb", 4, 2.6, 4.4, 2.6)
+	await semer(PLA + "hedge.glb", 8, 2.6, 4.2, 2.2)
 	# arbres en retrait, derrière le chemin
 	var arbre: Color = Color(0.72, 0.86, 0.8)
-	semer(NAT + "tree_fat.glb", 4, 3.4, 4.4, 3.4, 0.2, true, arbre, 4.5)
-	semer(NAT + "tree_oak.glb", 4, 3.4, 4.4, 3.3, 0.2, true, arbre, 4.5)
-	semer(NAT + "tree_detailed.glb", 4, 3.4, 4.4, 3.1, 0.2, true, arbre, 4.5)
+	await semer(NAT + "tree_fat.glb", 4, 3.4, 4.4, 3.4, 0.2, true, arbre, 4.5)
+	await semer(NAT + "tree_oak.glb", 4, 3.4, 4.4, 3.3, 0.2, true, arbre, 4.5)
+	await semer(NAT + "tree_detailed.glb", 4, 3.4, 4.4, 3.1, 0.2, true, arbre, 4.5)
 	# rangs de culture
 	for _i: int in range(5):
 		var c: Variant = point_libre(3.4, 4.2, 0.0, 1.8)
 		if c != null:
-			_rangs(c)
+			await _rangs(c)
 	# serres
 	for _i: int in range(4):
 		var c: Variant = point_libre(3.3, 4.1, 3.2, 2.2)
 		if c != null:
-			_serre(c, rng.randf_range(-20.0, 20.0), rng.randf_range(1.6, 2.0))
+			await _serre(c, rng.randf_range(-20.0, 20.0), rng.randf_range(1.6, 2.0))
 	for cid: String in _cases_q:
 		if donnees.type_case(cid) == "boutique":
-			station(cid)
+			await station(cid)
 	# fanion de départ
 	var p0: Vector3 = donnees.position_case("P00")
-	poser(PLA + "flag.glb", Vector2(p0.x - 1.9, p0.z + 0.2), 3.4)
+	await poser(PLA + "flag.glb", Vector2(p0.x - 1.9, p0.z + 0.2), 3.4)
 
 
 func _rangs(centre: Vector2) -> void:
+	await Tranches.ceder(self)
 	var legumes: Array = ["crops_leafsStageB.glb", "crops_cornStageD.glb", "crops_wheatStageB.glb", "crop_carrot.glb"]
 	for rang: int in range(3):
+		await Tranches.ceder(self)
 		var legume: String = legumes[rang % legumes.size()]
 		for i: int in range(4):
 			var p: Vector2 = centre + Vector2(float(i) * 1.4 - 2.0, float(rang) * 1.6 - 1.6)
@@ -62,6 +64,7 @@ func _rangs(centre: Vector2) -> void:
 
 
 func _serre(p: Vector2, rot: float, echelle: float) -> void:
+	await Tranches.ceder(self)
 	var racine: Node3D = Node3D.new()
 	racine.position = Vector3(p.x, terrain.hauteur_sol(p.x, p.y) - 0.1, p.y)
 	racine.rotation_degrees.y = rot

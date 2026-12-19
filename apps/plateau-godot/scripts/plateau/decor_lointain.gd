@@ -6,6 +6,7 @@ extends Node3D
 const K: String = "res://assets/tiers/kenney/"
 
 
+## Coroutine (voir `Tranches`).
 func construire(centre: Vector3, rng: RandomNumberGenerator) -> void:
 	var saturne: Node3D = Node3D.new()
 	saturne.name = "Saturne"
@@ -50,6 +51,7 @@ void fragment(){
 	# rochers qui flottent autour de la couronne et sous elle
 	var esp: String = K + "space-kit/"
 	for i: int in range(22):
+		await Tranches.ceder(self)
 		var th: float = rng.randf() * TAU
 		var r: float = rng.randf_range(34.0, 58.0)
 		var n: Node3D = OutilsMesh.modele(esp + ("meteor_detailed.glb" if i % 2 == 0 else "rock_largeA.glb"), true, 3.0)

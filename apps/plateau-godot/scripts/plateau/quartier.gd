@@ -25,6 +25,7 @@ var _cases_q: Array[String] = []
 var _centre_ring: Vector2 = Vector2(15, 15)
 
 
+## Coroutine : le décor se pose par tranches (voir `Tranches`).
 func construire(q: String, d: DonneesPlateau, t: Terrain) -> void:
 	nom = q
 	donnees = d
@@ -33,7 +34,7 @@ func construire(q: String, d: DonneesPlateau, t: Terrain) -> void:
 	for cid: String in d.ordre_ids:
 		if d.quartier(cid) == q and d.navette_de_case(cid) == 0:
 			_cases_q.append(cid)
-	_decorer()
+	await _decorer()
 
 
 func _decorer() -> void:
@@ -81,6 +82,7 @@ func point_libre(dmin: float, dmax: float, haut: float = 0.0, marge_bord: float 
 func semer(chemin: String, nombre: int, dmin: float, dmax: float, echelle: float, variation: float = 0.25, contour: bool = true, teinte: Color = Color.WHITE, haut: float = 0.0, dy: float = -0.04) -> Array[Node3D]:
 	var res: Array[Node3D] = []
 	for _k: int in range(nombre):
+		await Tranches.ceder(self)
 		var p: Variant = point_libre(dmin, dmax, haut)
 		if p == null:
 			continue
@@ -95,6 +97,7 @@ func semer(chemin: String, nombre: int, dmin: float, dmax: float, echelle: float
 
 
 func poser(chemin: String, p: Vector2, echelle: float, rot_deg: float = 0.0, dy: float = 0.0, contour: bool = true, teinte: Color = Color.WHITE) -> Node3D:
+	await Tranches.ceder(self)
 	var n: Node3D = _modele(chemin, contour, 3.0, teinte)
 	n.scale = Vector3.ONE * echelle
 	n.rotation_degrees.y = rot_deg
@@ -150,6 +153,7 @@ func dehors(case_id: String) -> Vector2:
 ## Devanture de la Station près d’une case « boutique » : auvent rayé, vitrine, enseigne.
 ## Elle se place derrière la case, hors du chemin, et regarde vers le centre de la boucle.
 func station(case_id: String) -> void:
+	await Tranches.ceder(self)
 	var p: Vector3 = donnees.position_case(case_id)
 	var base: Vector2 = AXE_VUE.get(nom, dehors(case_id))
 	var centre: Vector2 = Vector2(p.x, p.z)

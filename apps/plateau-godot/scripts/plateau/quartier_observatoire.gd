@@ -10,29 +10,29 @@ func _decorer() -> void:
 	for _i: int in range(3):
 		var p: Variant = point_libre(3.8, 4.4, 3.0, 2.4)
 		if p != null:
-			var n: Node3D = poser(ESP + "hangar_roundGlass.glb", p, 1.5, rng.randf() * 360.0, -0.05, true, Color(0.8, 0.85, 1.0))
+			var n: Node3D = await poser(ESP + "hangar_roundGlass.glb", p, 1.5, rng.randf() * 360.0, -0.05, true, Color(0.8, 0.85, 1.0))
 			_lanterne(n, 0.0, 0.0)
-	semer(ESP + "satelliteDish_large.glb", 6, 2.8, 4.2, 3.4, 0.2, true, Color.WHITE, 3.2)
-	semer(ESP + "satelliteDish_detailed.glb", 4, 2.8, 4.2, 3.6, 0.2, true, Color.WHITE, 3.0)
-	semer(ESP + "machine_wireless.glb", 6, 2.4, 4.2, 2.8, 0.2, true, Color.WHITE, 1.8)
-	semer(ESP + "rock_crystalsLargeA.glb", 5, 2.4, 4.4, 2.0, 0.3, true, cristal)
-	semer(ESP + "rock_crystals.glb", 4, 2.4, 4.4, 2.4, 0.3, true, cristal)
-	semer(ESP + "rocks_smallA.glb", 6, 2.2, 4.4, 2.6, 0.25, true, cristal)
-	semer(NAT + "statue_ring.glb", 3, 3.2, 4.2, 3.8, 0.1, true, Color(0.85, 0.85, 1.0), 3.2)
-	semer(NAT + "statue_obelisk.glb", 4, 3.0, 4.2, 4.2, 0.1, true, Color(0.85, 0.85, 1.0), 3.4)
+	await semer(ESP + "satelliteDish_large.glb", 6, 2.8, 4.2, 3.4, 0.2, true, Color.WHITE, 3.2)
+	await semer(ESP + "satelliteDish_detailed.glb", 4, 2.8, 4.2, 3.6, 0.2, true, Color.WHITE, 3.0)
+	await semer(ESP + "machine_wireless.glb", 6, 2.4, 4.2, 2.8, 0.2, true, Color.WHITE, 1.8)
+	await semer(ESP + "rock_crystalsLargeA.glb", 5, 2.4, 4.4, 2.0, 0.3, true, cristal)
+	await semer(ESP + "rock_crystals.glb", 4, 2.4, 4.4, 2.4, 0.3, true, cristal)
+	await semer(ESP + "rocks_smallA.glb", 6, 2.2, 4.4, 2.6, 0.25, true, cristal)
+	await semer(NAT + "statue_ring.glb", 3, 3.2, 4.2, 3.8, 0.1, true, Color(0.85, 0.85, 1.0), 3.2)
+	await semer(NAT + "statue_obelisk.glb", 4, 3.0, 4.2, 4.2, 0.1, true, Color(0.85, 0.85, 1.0), 3.4)
 	# cadrans stellaires posés au sol
 	for _i: int in range(3):
 		var c: Variant = point_libre(2.7, 3.6, 0.0, 1.8)
 		if c != null:
-			_cadran(c)
+			await _cadran(c)
 	for cid: String in _cases_q:
 		if donnees.type_case(cid) == "boutique":
-			station(cid)
+			await station(cid)
 	# antennes à balise
 	for _i: int in range(5):
 		var a: Variant = point_libre(2.8, 4.2, 3.0, 1.6)
 		if a != null:
-			_antenne(a)
+			await _antenne(a)
 
 
 func _lanterne(_n: Node3D, _x: float, _y: float) -> void:
@@ -40,6 +40,7 @@ func _lanterne(_n: Node3D, _x: float, _y: float) -> void:
 
 
 func _cadran(p: Vector2) -> void:
+	await Tranches.ceder(self)
 	var y: float = terrain.hauteur_sol(p.x, p.y) + 0.02
 	var racine: Node3D = Node3D.new()
 	racine.position = Vector3(p.x, y, p.y)
@@ -55,6 +56,7 @@ func _cadran(p: Vector2) -> void:
 
 
 func _antenne(p: Vector2) -> void:
+	await Tranches.ceder(self)
 	var y: float = terrain.hauteur_sol(p.x, p.y)
 	var racine: Node3D = Node3D.new()
 	racine.position = Vector3(p.x, y, p.y)

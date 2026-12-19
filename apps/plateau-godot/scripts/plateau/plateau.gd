@@ -11,6 +11,8 @@ const SCENE_CASE: PackedScene = preload("res://scenes/plateau/CasePlateau.tscn")
 const SCENE_PION: PackedScene = preload("res://scenes/pion/Pion.tscn")
 const SCENE_DE: PackedScene = preload("res://scenes/de/De3D.tscn")
 const SCENE_INTERFACE: PackedScene = preload("res://scenes/interface/Interface.tscn")
+const SCENE_QUAI: PackedScene = preload("res://scenes/lobby/Quai.tscn")
+const QuaiSceneScript = preload("res://scripts/lobby/quai.gd")
 const QUARTIERS: Dictionary = {
 	"potager": preload("res://scenes/quartiers/Potager.tscn"),
 	"observatoire": preload("res://scenes/quartiers/Observatoire.tscn"),
@@ -42,6 +44,10 @@ var soleil: DirectionalLight3D
 var interface: Interface
 var de: De3D
 var qualite_haute: bool = true
+## Vrai : le quai d’abord, le plateau construit ensuite en tâche de fond (mode du pont ; les tests le fixent).
+var progressif: bool = false
+## Vrai quand le plateau (terrain, cases, quartiers…) est entièrement construit.
+var complet: bool = false
 var navette_ouverte: int = 0
 var case_blink: String = ""
 var joueurs: Array = []             # [{id, pseudo, astre, couleur_nom, couleur, blinks, pieces}]
@@ -49,47 +55,48 @@ var pions: Dictionary = {}          # id -> Pion
 var actif_id: String = ""
 
 var _racine_pions: Node3D
+var quai: QuaiSceneScript
+var _environnement_plateau: Environment
 var _sur_case: Dictionary = {}      # case_id -> Array[String]
 var _marqueur_blink: Node3D
 var _anneaux_blink: Dictionary = {}
 var _yaw_derniere_case: float = 0.0
+var _racine_decor: Node3D
+var _chrono: bool = false
+var _t_chrono: int = 0
+
+
+## Chronométrage (option `--chrono`) : durée depuis la mesure précédente.
+func _tc(etape: String) -> void:
+	if not _chrono:
+		return
+	var t: int = Time.get_ticks_msec()
+	if _t_chrono == 0:
+		_t_chrono = t
+	print("[chrono] %-22s %5d ms  (lisses cumulées %d ms)" % [etape, t - _t_chrono, OutilsMesh.ms_lisse])
+	_t_chrono = Time.get_ticks_msec()
 
 
 func _ready() -> void:
 	var t0: int = Time.get_ticks_msec()
-	for arg: String in OS.get_cmdline_user_args():
-		if arg == "--basse":
-			qualite_haute = false
+	_t_chrono = t0
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	_chrono = args.has("--chrono")
+	if args.has("--basse"):
+		qualite_haute = false
 	OutilsMesh.contours_actifs = qualite_haute
+	progressif = progressif or _mode_pont(args)
+	Tranches.synchrone = not progressif
+	Tranches.commencer()
 	donnees = DonneesPlateau.charger(CHEMIN_PLATEAU)
+	_tc("donnees")
 	_environnement()
-	terrain = Terrain.new()
-	terrain.name = "Terrain"
-	add_child(terrain)
-	terrain.construire(donnees)
-	_construire_cases()
-	chemins = Chemins.new()
-	chemins.name = "Chemins"
-	add_child(chemins)
-	chemins.construire(donnees)
-	navettes = Navettes.new()
-	navettes.name = "Navettes"
-	add_child(navettes)
-	navettes.construire(donnees)
-	for q: String in QUARTIERS.keys():
-		var inst: Quartier = (QUARTIERS[q] as PackedScene).instantiate() as Quartier
-		inst.name = q.capitalize()
-		add_child(inst)
-		inst.construire(q, donnees, terrain)
-		quartiers[q] = inst
-	var lointain: DecorLointain = DecorLointain.new()
-	lointain.name = "Lointain"
-	add_child(lointain)
-	lointain.construire(donnees.centre(), _rng_decor())
-	_construire_blink()
-	fleches = FlechesEmbranchement.new()
-	fleches.name = "Fleches"
-	add_child(fleches)
+	_tc("environnement")
+	# Ce qui sert dès le lobby (interface, pions, caméra, quai) se construit tout de suite ;
+	# le plateau lui-même (`_construire_plateau`) vient après, par tranches, tant que le quai est seul visible.
+	_racine_decor = Node3D.new()
+	_racine_decor.name = "Decor"
+	add_child(_racine_decor)
 	interface = SCENE_INTERFACE.instantiate() as Interface
 	add_child(interface)
 	de = SCENE_DE.instantiate() as De3D
@@ -102,9 +109,89 @@ func _ready() -> void:
 	add_child(camera)
 	camera.current = true
 	_vue_initiale()
+	_tc("interface+de+camera")
+	_construire_quai()
+	_tc("quai")
+	if progressif:
+		quai.visible = true
+		_montrer_plateau(false)
+		_demarrer_partie()
+		_tc("partie")
+		_construire_apres_quai()
+		return
+	await _construire_plateau()
 	_demarrer_partie()
 	print("[plateau] construit en %d ms, %d noeuds" % [Time.get_ticks_msec() - t0, get_tree().get_node_count()])
+
+
+## Vrai quand la page Next pilote le plateau : le quai s’affiche d’abord, le plateau se construit ensuite.
+func _mode_pont(args: PackedStringArray) -> bool:
+	if args.has("--sans-partie"):
+		return false
+	return args.has("--pont") or args.has("--demo-lobby") or args.has("--demo-lobby-8") \
+			or (OS.has_feature("web") and Pont.actif)
+
+
+## Construit tout ce qui ne sert qu’à la partie : terrain, cases, chemins, navettes, quartiers, décor
+## lointain, Blink, flèches. Coroutine : voir `Tranches` (en mode synchrone, elle ne suspend jamais).
+func _construire_plateau() -> void:
+	var t0: int = Time.get_ticks_msec()
+	terrain = Terrain.new()
+	terrain.name = "Terrain"
+	_racine_decor.add_child(terrain)
+	await terrain.construire(donnees)
+	_tc("terrain")
+	await _construire_cases()
+	_tc("cases")
+	chemins = Chemins.new()
+	chemins.name = "Chemins"
+	_racine_decor.add_child(chemins)
+	await chemins.construire(donnees)
+	_tc("chemins")
+	navettes = Navettes.new()
+	navettes.name = "Navettes"
+	_racine_decor.add_child(navettes)
+	await navettes.construire(donnees)
+	_tc("navettes")
+	for q: String in QUARTIERS.keys():
+		var inst: Quartier = (QUARTIERS[q] as PackedScene).instantiate() as Quartier
+		inst.name = q.capitalize()
+		_racine_decor.add_child(inst)
+		await inst.construire(q, donnees, terrain)
+		quartiers[q] = inst
+		_tc("quartier " + q)
+	var lointain: DecorLointain = DecorLointain.new()
+	lointain.name = "Lointain"
+	_racine_decor.add_child(lointain)
+	await lointain.construire(donnees.centre(), _rng_decor())
+	_tc("lointain")
+	_construire_blink()
+	_tc("blink")
+	fleches = FlechesEmbranchement.new()
+	fleches.name = "Fleches"
+	_racine_decor.add_child(fleches)
+	complet = true
+	if _chrono:
+		print("[chrono] plateau complet en %d ms, tranche la plus longue %.1f ms, %d noeuds" % [
+				Time.get_ticks_msec() - t0, float(Tranches.plus_longue_us) / 1000.0, get_tree().get_node_count()])
 	construit.emit()
+
+
+## Laisse le quai se dessiner (et le message `pret` partir), puis construit le plateau par tranches.
+func _construire_apres_quai() -> void:
+	for _i: int in range(4):
+		if Tranches.synchrone:
+			break
+		await get_tree().process_frame
+	Tranches.commencer()
+	await _construire_plateau()
+
+
+## Au lancement de la partie : le reste du plateau se construit d’un trait (l’écran est noir),
+## sans attendre les images. `construit` signale la fin.
+func terminer_construction() -> void:
+	if not complet:
+		Tranches.synchrone = true
 
 
 var partie: Partie
@@ -118,9 +205,17 @@ func _demarrer_partie() -> void:
 	add_child(partie)
 	partie.demarrer(self)
 	var args: PackedStringArray = OS.get_cmdline_user_args()
+	if args.has("--demo-lobby"):
+		partie.brancher_pont()
+		_demo_lobby.call_deferred()
+		return
+	if args.has("--demo-lobby-8"):
+		partie.brancher_pont()
+		_demo_lobby_8.call_deferred()
+		return
 	if args.has("--sans-partie"):
 		return
-	if args.has("--pont") or (OS.has_feature("web") and Pont.actif):
+	if progressif or args.has("--pont") or (OS.has_feature("web") and Pont.actif):
 		partie.brancher_pont()
 		if not args.has("--pont"):
 			get_tree().create_timer(2.5).timeout.connect(_secours_demo)
@@ -129,8 +224,55 @@ func _demarrer_partie() -> void:
 
 
 func _secours_demo() -> void:
-	if not Pont.a_recu_etat and demo == null:
-		_lancer_demo(PackedStringArray())
+	if Pont.a_recu_etat or demo != null:
+		return
+	if not complet:
+		terminer_construction()
+		await construit
+	_lancer_demo(PackedStringArray())
+
+
+func _construire_quai() -> void:
+	quai = SCENE_QUAI.instantiate() as QuaiSceneScript
+	quai.name = "Quai"
+	quai.qualite_haute = qualite_haute
+	quai.visible = false
+	add_child(quai)
+	quai.afficher_plateau.connect(_sur_affichage_quai)
+
+
+func _sur_affichage_quai() -> void:
+	if not quai.visible and not complet:
+		terminer_construction()    # le quai est masqué : la fin du plateau se construit dans le noir
+		await construit
+	_montrer_plateau(not quai.visible)
+
+
+## Bascule entre le quai (lobby) et le plateau : visibilité, caméra, fond.
+func _montrer_plateau(montrer_plateau: bool) -> void:
+	for enfant: Node in get_children():
+		if enfant is Node3D and enfant != quai:
+			(enfant as Node3D).visible = montrer_plateau
+		elif enfant is CanvasLayer:
+			(enfant as CanvasLayer).visible = montrer_plateau
+	quai.camera.current = not montrer_plateau
+	camera.current = montrer_plateau
+	if _environnement_plateau != null:
+		_environnement_plateau.background_mode = Environment.BG_SKY if montrer_plateau else Environment.BG_COLOR
+		_environnement_plateau.background_color = Color("14206E")
+
+
+func appliquer_qualite_basse() -> void:
+	qualite_haute = false
+	OutilsMesh.contours_actifs = false
+	if quai != null:
+		quai.qualite_haute = false
+	for noeud: Node in find_children("*", "MeshInstance3D", true, false):
+		var mesh: MeshInstance3D = noeud as MeshInstance3D
+		OutilsMesh.retirer_contour(mesh)
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for noeud: Node in find_children("*", "Light3D", true, false):
+		(noeud as Light3D).shadow_enabled = false
 
 
 func _lancer_demo(args: PackedStringArray) -> void:
@@ -163,6 +305,7 @@ func _rng_decor() -> RandomNumberGenerator:
 
 func _environnement() -> void:
 	var env: Environment = Environment.new()
+	_environnement_plateau = env
 	var ciel: Sky = Sky.new()
 	var mat: ShaderMaterial = ShaderMaterial.new()
 	mat.shader = load("res://shaders/ciel.gdshader")
@@ -189,11 +332,85 @@ func _environnement() -> void:
 	add_child(soleil)
 
 
+func _demo_lobby() -> void:
+	var joueurs: Array[Dictionary] = []
+	_envoyer_etat_demo_lobby(joueurs, "lobby")
+	await get_tree().create_timer(1.0).timeout
+	joueurs.append(_joueur_demo_lobby("j1", "Mina", "anneau", "tomate"))
+	_envoyer_etat_demo_lobby(joueurs, "lobby", "j1")
+	await get_tree().create_timer(1.3).timeout
+	joueurs.append(_joueur_demo_lobby("j2", "Basile", "croissant", "ciel"))
+	_envoyer_etat_demo_lobby(joueurs, "lobby", "j1")
+	await get_tree().create_timer(0.6).timeout
+	joueurs.append(_joueur_demo_lobby("j3", "Lou", "comete", "pomme"))
+	_envoyer_etat_demo_lobby(joueurs, "lobby", "j1")
+	await get_tree().create_timer(1.7).timeout
+	joueurs.append(_joueur_demo_lobby("j4", "Nour", "caillou", "lilas"))
+	_envoyer_etat_demo_lobby(joueurs, "lobby", "j1")
+	await get_tree().create_timer(1.5).timeout
+	joueurs.append(_joueur_demo_lobby("j5", "Raphaël", "soleil", "mandarine"))
+	_envoyer_etat_demo_lobby(joueurs, "lobby", "j1")
+	await get_tree().create_timer(1.3).timeout
+	joueurs.append(_joueur_demo_lobby("j6", "Camille", "nuage", "lagon"))
+	_envoyer_etat_demo_lobby(joueurs, "lobby", "j1")
+	await get_tree().create_timer(1.6).timeout
+	joueurs[2]["connecte"] = false
+	_envoyer_etat_demo_lobby(joueurs, "lobby", "j1")
+	await get_tree().create_timer(1.5).timeout
+	joueurs.remove_at(4)
+	_envoyer_etat_demo_lobby(joueurs, "lobby", "j1")
+	await get_tree().create_timer(1.5).timeout
+	_envoyer_etat_demo_lobby(joueurs, "ordre_passage", "j1")
+
+
+## Pire cas du quai : huit joueurs aux pseudos de douze caractères, puis un changement de profil et un joueur en orbite.
+func _demo_lobby_8() -> void:
+	var joueurs: Array[Dictionary] = []
+	_envoyer_etat_demo_lobby(joueurs, "lobby")
+	await get_tree().create_timer(1.0).timeout
+	var profils: Array[Array] = [
+		["j1", "Marie-Louise", "anneau", "tomate"], ["j2", "Maximilienne", "croissant", "ciel"],
+		["j3", "Pierre-Alain", "comete", "pomme"], ["j4", "Marie-Hélène", "caillou", "lilas"],
+		["j5", "Christophine", "soleil", "mandarine"], ["j6", "Jean-Charles", "nuage", "lagon"],
+		["j7", "Marie-Claire", "satellite", "rose"],
+	]
+	for profil: Array in profils:
+		joueurs.append(_joueur_demo_lobby(str(profil[0]), str(profil[1]), str(profil[2]), str(profil[3])))
+		_envoyer_etat_demo_lobby(joueurs, "lobby", "j1")
+		await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(5.0).timeout
+	joueurs.append(_joueur_demo_lobby("j8", "Guillaumette", "fusee", "lune"))
+	_envoyer_etat_demo_lobby(joueurs, "lobby", "j1")
+	await get_tree().create_timer(3.0).timeout
+	joueurs[2]["astre"] = "soleil"
+	joueurs[2]["couleur"] = "rose"
+	joueurs[2]["pseudo"] = "Pierre-Alain2"
+	_envoyer_etat_demo_lobby(joueurs, "lobby", "j1")
+	await get_tree().create_timer(2.5).timeout
+	joueurs[4]["connecte"] = false
+	_envoyer_etat_demo_lobby(joueurs, "lobby", "j1")
+	await get_tree().create_timer(4.0).timeout
+	_envoyer_etat_demo_lobby(joueurs, "ordre_passage", "j1")
+
+
+func _joueur_demo_lobby(id: String, pseudo: String, astre: String, couleur: String) -> Dictionary:
+	return {"id": id, "pseudo": pseudo, "astre": astre, "couleur": couleur, "connecte": true, "estBot": false, "position": null}
+
+
+func _envoyer_etat_demo_lobby(joueurs: Array[Dictionary], phase: String, capitaine_id: String = "") -> void:
+	Pont.simuler_message(JSON.stringify({
+		"type": "etat",
+		"version": Pont.VERSION,
+		"donnees": {"phase": phase, "capitaineId": capitaine_id, "joueurs": joueurs},
+	}))
+
+
 func _construire_cases() -> void:
 	var racine: Node3D = Node3D.new()
 	racine.name = "Cases"
-	add_child(racine)
+	_racine_decor.add_child(racine)
 	for cid: String in donnees.ordre_ids:
+		await Tranches.ceder(self)
 		var c: CasePlateau = SCENE_CASE.instantiate() as CasePlateau
 		c.name = cid
 		racine.add_child(c)
@@ -219,12 +436,12 @@ func _construire_blink() -> void:
 		a.scale = Vector3(1, 0.3, 1)
 		a.position = donnees.position_case(cid) + Vector3(0, 0.27, 0)
 		a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(a)
+		_racine_decor.add_child(a)
 		_anneaux_blink[cid] = a
 	_marqueur_blink = Node3D.new()
 	_marqueur_blink.name = "Blink"
 	_marqueur_blink.visible = false
-	add_child(_marqueur_blink)
+	_racine_decor.add_child(_marqueur_blink)
 	var oeil: Sprite3D = Sprite3D.new()
 	oeil.texture = load("res://assets/pictos/blink-ouvert.svg")
 	oeil.billboard = BaseMaterial3D.BILLBOARD_ENABLED

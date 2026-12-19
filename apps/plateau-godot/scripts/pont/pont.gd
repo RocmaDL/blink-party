@@ -2,7 +2,8 @@ extends Node
 ## Pont avec la page Next (autoload « Pont »).
 ## Messages versionnés { type, version: 1, donnees } échangés par `postMessage` :
 ##   Next -> Godot : config, etat, evenements
-##   Godot -> Next : pret, fini (ids des événements joués), erreur
+##   Godot -> Next : pret (quai du lobby dessiné ; le plateau se construit ensuite en tâche de fond), fini (ids des événements joués), erreur
+##   (le shell HTML de l’export envoie aussi « chargement » : progression du téléchargement)
 ## Hors navigateur (éditeur, tests, captures), `simuler_message` remplace JavaScript.
 
 signal config_recue(donnees: Dictionary)
@@ -31,6 +32,22 @@ func _ready() -> void:
 	_rappel_message = JavaScriptBridge.create_callback(_sur_message_js)
 	_window.addEventListener("message", _rappel_message)
 	actif = true
+	_annoncer_pret_quand_dessine()
+
+
+## Le pont démarre avant la scène principale (autoload) : « pret » ne part qu’une fois
+## cette scène prête (son `_ready` terminé : le quai du lobby est construit, le plateau lui-même
+## se bâtit ensuite par tranches) et dessinée, pour que la page n’affiche jamais la 3D par morceaux.
+func _annoncer_pret_quand_dessine() -> void:
+	var arbre: SceneTree = get_tree()
+	while arbre.current_scene == null:
+		await arbre.process_frame
+	var scene: Node = arbre.current_scene
+	if not scene.is_node_ready():
+		await scene.ready
+	await arbre.process_frame
+	await arbre.process_frame
+	await RenderingServer.frame_post_draw
 	envoyer("pret", {})
 
 

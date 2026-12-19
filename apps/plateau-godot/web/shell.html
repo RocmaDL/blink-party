@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="fr">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<title>$GODOT_PROJECT_NAME</title>
+		<style>
+/* Aucun écran de chargement ici : la page parente (Next) affiche le sien. Fond uni outremer. */
+html, body, #canvas {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+body {
+	background-color: #14206E;
+	overflow: hidden;
+	touch-action: none;
+}
+
+#canvas {
+	display: block;
+}
+
+#canvas:focus {
+	outline: none;
+}
+		</style>
+		$GODOT_HEAD_INCLUDE
+	</head>
+	<body>
+		<canvas id="canvas"></canvas>
+
+		<script src="$GODOT_URL"></script>
+		<script>
+const GODOT_CONFIG = $GODOT_CONFIG;
+const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	// Messages versionnés vers la page parente, même enveloppe que le pont de Godot.
+	function envoyer(type, donnees) {
+		if (window.parent === window) {
+			return;
+		}
+		window.parent.postMessage({ type: type, version: 1, donnees: donnees }, window.location.origin);
+	}
+
+	function echec(err) {
+		console.error(err);
+		const message = err instanceof Error ? err.message : (typeof err === 'string' ? err : 'Erreur inconnue');
+		envoyer('erreur', { message: message });
+	}
+
+	const manquants = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (manquants.length !== 0) {
+		echec('Fonctions du navigateur manquantes : ' + manquants.join(', '));
+		return;
+	}
+
+	let derniere = -1;
+	engine.startGame({
+		'onProgress': function (current, total) {
+			if (!(current > 0 && total > 0)) {
+				return;
+			}
+			const progression = Math.min(1, current / total);
+			// Pas plus d’un message par 0,5 % (et toujours le dernier).
+			if (progression < 1 && progression - derniere < 0.005) {
+				return;
+			}
+			derniere = progression;
+			envoyer('chargement', { progression: progression });
+		},
+	}).catch(echec);
+}());
+		</script>
+	</body>
+</html>

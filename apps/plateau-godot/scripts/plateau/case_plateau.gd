@@ -16,6 +16,8 @@ const PICTOS: Dictionary = {
 }
 const EPAISSEUR: float = 0.5
 
+static var _cache_corps: Dictionary = {}
+
 var type_case: String = "bleue"
 var rayon: float = 1.0
 var _corps: Node3D
@@ -30,19 +32,7 @@ func configurer(type: String, pilier: float = 1.0) -> void:
 	_corps.name = "Corps"
 	add_child(_corps)
 
-	var mesh: Mesh
-	if type == "boutique":
-		var b: BoxMesh = BoxMesh.new()
-		b.size = Vector3(1.78, EPAISSEUR + pilier, 1.78)
-		mesh = b
-	else:
-		var c: CylinderMesh = CylinderMesh.new()
-		c.top_radius = rayon
-		c.bottom_radius = rayon * 0.96
-		c.height = EPAISSEUR + pilier
-		c.radial_segments = 6 if (type == "cadeau" or type == "vol_blink") else 40
-		c.rings = 1
-		mesh = c
+	var mesh: Mesh = _mesh_corps(type, pilier)
 	var corps: MeshInstance3D = OutilsMesh.primitive(mesh, couleur.darkened(0.25), true, 4.5)
 	# le haut du corps est à +EPAISSEUR/2, le pilier s’enfonce vers le bas
 	corps.position.y = (EPAISSEUR - pilier) * 0.5 - EPAISSEUR * 0.5 + 0.0
@@ -85,3 +75,27 @@ func _rebond(facteur: float, duree: float) -> void:
 	var t: Tween = create_tween()
 	t.tween_property(_corps, "scale", Vector3(facteur, 1.0, facteur), duree * 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	t.tween_property(_corps, "scale", _echelle_repos, duree * 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Maillage du corps, partagé entre les cases de même type et même pilier (les normales
+## lissées du contour ne sont calculées qu’une fois par maillage).
+static func _mesh_corps(type: String, pilier: float) -> Mesh:
+	var cle: String = "%s|%.2f|%s" % [type, pilier, str(OutilsMesh.contours_actifs)]
+	if _cache_corps.has(cle):
+		return _cache_corps[cle]
+	var rayon_t: float = 1.25 if type == "blink" else 1.0
+	var mesh: Mesh
+	if type == "boutique":
+		var b: BoxMesh = BoxMesh.new()
+		b.size = Vector3(1.78, EPAISSEUR + pilier, 1.78)
+		mesh = b
+	else:
+		var c: CylinderMesh = CylinderMesh.new()
+		c.top_radius = rayon_t
+		c.bottom_radius = rayon_t * 0.96
+		c.height = EPAISSEUR + pilier
+		c.radial_segments = 6 if (type == "cadeau" or type == "vol_blink") else 40
+		c.rings = 1
+		mesh = c
+	_cache_corps[cle] = mesh
+	return mesh

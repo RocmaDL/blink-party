@@ -27,6 +27,7 @@ var _cellules: Dictionary = {}     # Vector2i -> Array[int] (segments proches)
 const CELLULE: float = 4.0
 
 
+## Coroutine : le maillage se calcule par tranches (voir `Tranches`).
 func construire(d: DonneesPlateau) -> void:
 	donnees = d
 	for cid: String in d.ordre_ids:
@@ -45,8 +46,8 @@ func construire(d: DonneesPlateau) -> void:
 		var a: Vector3 = d.position_case(de)
 		var b: Vector3 = d.position_case(vers)
 		_segments.append([Vector2(a.x, a.z), Vector2(b.x, b.z)])
-	_indexer_segments()
-	_construire_maillage()
+	await _indexer_segments()
+	await _construire_maillage()
 
 
 func _indexer_segments() -> void:
@@ -58,6 +59,7 @@ func _indexer_segments() -> void:
 	var c0: Vector2i = Vector2i(floori((mini.x - 14.0) / CELLULE), floori((mini.y - 14.0) / CELLULE))
 	var c1: Vector2i = Vector2i(floori((maxi.x + 14.0) / CELLULE), floori((maxi.y + 14.0) / CELLULE))
 	for cx: int in range(c0.x, c1.x + 1):
+		await Tranches.ceder(self)
 		for cy: int in range(c0.y, c1.y + 1):
 			var centre: Vector2 = (Vector2(cx, cy) + Vector2(0.5, 0.5)) * CELLULE
 			var liste: Array = []
@@ -192,6 +194,7 @@ func _construire_maillage() -> void:
 	pos.resize(largeur * (ny + 1))
 	champ.resize(largeur * (ny + 1))
 	for j: int in range(ny + 1):
+		await Tranches.ceder(self)
 		for i: int in range(nx + 1):
 			var p: Vector2 = mini + Vector2(i, j) * PAS
 			pos[j * largeur + i] = p
@@ -200,6 +203,7 @@ func _construire_maillage() -> void:
 	var inclus: Dictionary = {}
 	var utilises: Dictionary = {}
 	for j: int in range(ny):
+		await Tranches.ceder(self)
 		for i: int in range(nx):
 			var a: int = j * largeur + i
 			var b: int = a + 1
@@ -213,6 +217,7 @@ func _construire_maillage() -> void:
 	var finale: Dictionary = {}     # idx -> Vector2
 	var normale: Dictionary = {}    # idx -> Vector2 (sortante)
 	for v: int in utilises.keys():
+		await Tranches.ceder(self)
 		var p: Vector2 = pos[v]
 		var s: float = champ[v]
 		var g: Vector2 = Vector2(
@@ -227,6 +232,7 @@ func _construire_maillage() -> void:
 	_cache_haut.clear()
 	var aretes: Dictionary = {}
 	for k: int in inclus.keys():
+		await Tranches.ceder(self)
 		var q: Array = inclus[k]
 		var a: int = q[0]
 		var b: int = q[1]
@@ -241,7 +247,9 @@ func _construire_maillage() -> void:
 				aretes[cle] = null
 			else:
 				aretes[cle] = e
+	await Tranches.ceder(self)
 	st.generate_normals()
+	await Tranches.ceder(self)
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.name = "Dessus"
 	mi.mesh = st.commit()
@@ -251,7 +259,7 @@ func _construire_maillage() -> void:
 	_sol_mat.set_shader_parameter("sillons_par_alpha", true)
 	mi.material_override = _sol_mat
 	add_child(mi)
-	_falaise(aretes, finale, normale)
+	await _falaise(aretes, finale, normale)
 
 
 static func mini_cle(a: int, b: int) -> int:
@@ -270,6 +278,7 @@ func _sommet_haut(st: SurfaceTool, idx: int, p: Vector2) -> void:
 	st.add_vertex(Vector3(p.x, d[0], p.y))
 
 
+## Coroutine (voir `Tranches`).
 func _falaise(aretes: Dictionary, finale: Dictionary, normale: Dictionary) -> void:
 	# profil : [retrait, profondeur, bruit, teinte]
 	var profil: Array = [[0.0, 0.0, 0.0, 0.0], [0.05, -1.0, 0.0, 0.05], [0.9, -3.0, 0.4, 0.3],
@@ -279,6 +288,7 @@ func _falaise(aretes: Dictionary, finale: Dictionary, normale: Dictionary) -> vo
 	for e: Variant in aretes.values():
 		if e == null:
 			continue
+		await Tranches.ceder(self)
 		var ia: int = (e as Array)[0]
 		var ib: int = (e as Array)[1]
 		var pa: Vector2 = finale[ia]
@@ -297,7 +307,9 @@ func _falaise(aretes: Dictionary, finale: Dictionary, normale: Dictionary) -> vo
 			var v01: Array = anneaux_a[k + 1]
 			var v11: Array = anneaux_b[k + 1]
 			_quad(st, v00, v10, v11, v01, Vector3(normale_arete.x, 0.0, normale_arete.y))
+	await Tranches.ceder(self)
 	st.generate_normals()
+	await Tranches.ceder(self)
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.name = "Falaise"
 	mi.mesh = st.commit()

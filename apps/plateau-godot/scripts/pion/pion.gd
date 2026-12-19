@@ -7,12 +7,16 @@ signal pas_fini(index: int, position_arrivee: Vector3)
 signal parcours_fini
 
 const HAUTEUR_SAUT: float = 0.95
+const TOON_FONDU: Shader = preload("res://shaders/toon_fondu.gdshader")
+const CONTOUR_FONDU: Shader = preload("res://shaders/contour_fondu.gdshader")
 
 var astre: String = "anneau"
 var couleur: Color = Color.WHITE
 var pseudo: String = ""
 var identifiant: String = ""
 var case_id: String = ""
+var opacite: float = 1.0
+var en_orbite: bool = false
 
 var _corps: Node3D            # porte l’écrasement et le rebond
 var _yeux: Array[Node3D] = []
@@ -22,6 +26,7 @@ var _tween: Tween
 var _tween_decalage: Tween
 var _clignement: Timer
 var _echelle_base: float = 1.0
+var _materiaux_opaques: Dictionary = {}   # id du maillage -> matériau opaque d’origine
 var hauteur: float = 1.5
 var decalage_etiquette: float = 0.0:
 	set(v):
@@ -31,15 +36,7 @@ var decalage_etiquette: float = 0.0:
 
 
 func configurer(nom_astre: String, couleur_joueur: Color) -> void:
-	astre = nom_astre
-	couleur = couleur_joueur
-	_corps = Node3D.new()
-	_corps.name = "Corps"
-	add_child(_corps)
-	var res: Dictionary = Astres.construire(astre, couleur)
-	var noeud: Node3D = res["noeud"]
-	_corps.add_child(noeud)
-	_ajouter_yeux(float(res["oeil_x"]), float(res["oeil_y"]), float(res["oeil_z"]))
+	_construire_corps(nom_astre, couleur_joueur)
 	# ombre portée simple au sol (disque sombre) pour ancrer le pion
 	var ombre: MeshInstance3D = MeshInstance3D.new()
 	var d: CylinderMesh = CylinderMesh.new()
@@ -61,6 +58,32 @@ func configurer(nom_astre: String, couleur_joueur: Color) -> void:
 	_clignement.timeout.connect(_cligner)
 	add_child(_clignement)
 	_clignement.start(randf_range(1.0, 4.0))
+
+
+func _construire_corps(nom_astre: String, couleur_joueur: Color) -> void:
+	astre = nom_astre
+	couleur = couleur_joueur
+	_corps = Node3D.new()
+	_corps.name = "Corps"
+	add_child(_corps)
+	move_child(_corps, 0)
+	var res: Dictionary = Astres.construire(astre, couleur)
+	var noeud: Node3D = res["noeud"]
+	_corps.add_child(noeud)
+	_ajouter_yeux(float(res["oeil_x"]), float(res["oeil_y"]), float(res["oeil_z"]))
+
+
+## Change d’astre ou de couleur en cours de route : reconstruit le corps, garde pseudo, ombre et position.
+func reconfigurer(nom_astre: String, couleur_joueur: Color) -> void:
+	if _corps != null:
+		remove_child(_corps)
+		_corps.queue_free()
+	_yeux.clear()
+	_materiaux_opaques.clear()
+	_construire_corps(nom_astre, couleur_joueur)
+	if _etiquette != null:
+		_etiquette.outline_modulate = couleur
+	regler_opacite(opacite)
 
 
 func _ajouter_yeux(ox: float, oy: float, oz: float) -> void:
@@ -105,7 +128,6 @@ func regler_echelle(e: float) -> void:
 func afficher_pseudo(visible_: bool) -> void:
 	if _etiquette == null:
 		_etiquette = Label3D.new()
-		_etiquette.text = pseudo
 		_etiquette.font = Polices.texte(700)
 		_etiquette.font_size = 88
 		_etiquette.pixel_size = 0.0068
@@ -117,7 +139,56 @@ func afficher_pseudo(visible_: bool) -> void:
 		_etiquette.render_priority = 5
 		_etiquette.position = Vector3(0, hauteur + 0.85 + decalage_etiquette, 0)
 		add_child(_etiquette)
+	_etiquette.text = pseudo + ("\nen orbite" if en_orbite else "")
+	_etiquette.modulate.a = opacite
 	_etiquette.visible = visible_
+
+
+func afficher_orbite(orbite: bool) -> void:
+	en_orbite = orbite
+	if _etiquette != null:
+		_etiquette.text = pseudo + ("\nen orbite" if en_orbite else "")
+
+
+func regler_opacite(valeur: float) -> void:
+	opacite = clampf(valeur, 0.0, 1.0)
+	for noeud: Node in find_children("*", "MeshInstance3D", true, false):
+		(noeud as MeshInstance3D).transparency = 1.0 - opacite
+	_regler_fondu_corps()
+	if _etiquette != null:
+		_etiquette.modulate.a = opacite
+
+
+## Le matériau toon est opaque : sous 100 %, le corps passe sur des variantes à opacité (contour compris).
+func _regler_fondu_corps() -> void:
+	if _corps == null:
+		return
+	for noeud: Node in _corps.find_children("*", "MeshInstance3D", true, false):
+		var maillage: MeshInstance3D = noeud as MeshInstance3D
+		var cle: int = maillage.get_instance_id()
+		if opacite >= 0.999:
+			if _materiaux_opaques.has(cle):
+				maillage.material_override = _materiaux_opaques[cle]
+				_materiaux_opaques.erase(cle)
+			continue
+		var actuel: ShaderMaterial = maillage.material_override as ShaderMaterial
+		if actuel == null:
+			continue
+		if not _materiaux_opaques.has(cle):
+			if actuel.shader != OutilsMesh.TOON:
+				continue
+			_materiaux_opaques[cle] = actuel
+			var fondu: ShaderMaterial = actuel.duplicate() as ShaderMaterial
+			fondu.shader = TOON_FONDU
+			if actuel.next_pass != null:
+				var trait_fondu: ShaderMaterial = actuel.next_pass.duplicate() as ShaderMaterial
+				trait_fondu.shader = CONTOUR_FONDU
+				fondu.next_pass = trait_fondu
+			maillage.material_override = fondu
+			actuel = fondu
+		actuel.set_shader_parameter("opacite", opacite)
+		if actuel.next_pass != null:
+			(actuel.next_pass as ShaderMaterial).set_shader_parameter("opacite", opacite)
 
 
 ## Compteur de pas restants au-dessus de la tête.

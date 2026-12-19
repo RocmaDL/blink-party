@@ -10,39 +10,40 @@ func _decorer() -> void:
 	for i: int in range(4):
 		var p: Variant = point_libre(3.0, 4.2, 0.0, 2.2)
 		if p != null:
-			var plat: Node3D = poser(ESP + "platform_large.glb", p, 2.0, 0.0, 0.05)
+			var plat: Node3D = await poser(ESP + "platform_large.glb", p, 2.0, 0.0, 0.05)
 			plat.scale = Vector3(1.9, 1.0, 1.9)
-			poser(ESP + vaisseaux[i % vaisseaux.size()] + ".glb", p, 1.05, rng.randf() * 360.0, 0.1)
+			await poser(ESP + vaisseaux[i % vaisseaux.size()] + ".glb", p, 1.05, rng.randf() * 360.0, 0.1)
 	# fusées sur leur rampe, derrière
 	for _i: int in range(3):
 		var p: Variant = point_libre(3.4, 4.2, 4.0, 2.2)
 		if p != null:
-			_fusee(p, rng.randf_range(1.3, 1.7))
+			await _fusee(p, rng.randf_range(1.3, 1.7))
 	for _i: int in range(2):
 		var p: Variant = point_libre(3.6, 4.2, 3.0, 2.4)
 		if p != null:
-			poser(ESP + "hangar_smallA.glb", p, 1.2, 180.0 + rng.randf_range(-20.0, 20.0), -0.05)
+			await poser(ESP + "hangar_smallA.glb", p, 1.2, 180.0 + rng.randf_range(-20.0, 20.0), -0.05)
 	for _i: int in range(2):
 		var p: Variant = point_libre(3.6, 4.2, 3.0, 2.4)
 		if p != null:
-			poser(ESP + "hangar_roundA.glb", p, 1.2, rng.randf() * 360.0, -0.05)
-	semer(ESP + "barrels.glb", 5, 2.4, 4.2, 1.4, 0.2, true, Color.WHITE, 0.0)
-	semer(ESP + "gate_simple.glb", 4, 2.6, 3.6, 3.0, 0.1, true, Color.WHITE, 2.0)
-	semer(ESP + "pipe_ringHigh.glb", 4, 3.0, 4.2, 3.0, 0.1, true, Color.WHITE, 3.0)
-	semer(ESP + "astronautA.glb", 4, 2.2, 3.4, 2.6, 0.1, true, Color.WHITE, 1.8)
-	semer(ESP + "craterLarge.glb", 4, 2.3, 4.2, 2.6, 0.2)
+			await poser(ESP + "hangar_roundA.glb", p, 1.2, rng.randf() * 360.0, -0.05)
+	await semer(ESP + "barrels.glb", 5, 2.4, 4.2, 1.4, 0.2, true, Color.WHITE, 0.0)
+	await semer(ESP + "gate_simple.glb", 4, 2.6, 3.6, 3.0, 0.1, true, Color.WHITE, 2.0)
+	await semer(ESP + "pipe_ringHigh.glb", 4, 3.0, 4.2, 3.0, 0.1, true, Color.WHITE, 3.0)
+	await semer(ESP + "astronautA.glb", 4, 2.2, 3.4, 2.6, 0.1, true, Color.WHITE, 1.8)
+	await semer(ESP + "craterLarge.glb", 4, 2.3, 4.2, 2.6, 0.2)
 	for cid: String in _cases_q:
 		if donnees.type_case(cid) == "boutique":
-			station(cid)
+			await station(cid)
 	# balises lumineuses le long des cases
 	for cid: String in _cases_q:
 		if rng.randf() < 0.34:
 			var d: Vector2 = AXE_VUE["port"]
 			var pc: Vector3 = donnees.position_case(cid)
-			_balise(Vector2(pc.x + d.x * 2.2 + 0.0, pc.z + d.y * 2.2))
+			await _balise(Vector2(pc.x + d.x * 2.2 + 0.0, pc.z + d.y * 2.2))
 
 
 func _fusee(p: Vector2, echelle: float) -> void:
+	await Tranches.ceder(self)
 	var racine: Node3D = Node3D.new()
 	racine.position = Vector3(p.x, terrain.hauteur_sol(p.x, p.y) - 0.05, p.y)
 	racine.scale = Vector3.ONE * echelle
@@ -61,6 +62,7 @@ func _fusee(p: Vector2, echelle: float) -> void:
 
 
 func _balise(p: Vector2) -> void:
+	await Tranches.ceder(self)
 	if terrain.sdf(p) > -1.0:
 		return
 	var y: float = terrain.hauteur_sol(p.x, p.y)
