@@ -164,6 +164,9 @@ export const compteJuste: ModuleMiniJeu = {
     };
   },
 
-  // Un bot devine au hasard dans la fourchette réaliste du pot.
-  messageBot: (alea) => ({ valeur: 20 + Math.floor(alea() * 180) }),
+  // Un bot devine au hasard dans la fourchette réaliste du pot, une seule fois.
+  messageBot: (alea, _joueur, vue) => {
+    const v = vue as Partial<VueTelephoneCompteJuste> | undefined;
+    return v?.etape === "saisie" && v.valeurEnvoyee == null ? { valeur: 20 + Math.floor(alea() * 180) } : undefined;
+  },
 };

@@ -183,6 +183,7 @@ export const __CAMEL__: ModuleMiniJeu = {
   },
 
   // Mode test : ce qu’un bot envoie pendant la phase jeu. `alea` renvoie un réel dans [0, 1[.
-  // TODO : ne renvoyer que ce qu’un vrai joueur pourrait envoyer.
-  messageBot: (alea) => ({ valeur: __UPPER___MIN + Math.floor(alea() * (__UPPER___MAX - __UPPER___MIN + 1)) }),
+  // Rappelé à chaque nouvelle vue du bot (`vue`) ; renvoyer `undefined` = ne rien envoyer.
+  // TODO : lire `vue` pour ne renvoyer que ce qu’un vrai joueur pourrait envoyer (ici : un seul envoi).
+  messageBot: (alea, _joueur, vue) => (vue === undefined ? undefined : { valeur: __UPPER___MIN + Math.floor(alea() * (__UPPER___MAX - __UPPER___MIN + 1)) }),
 };

@@ -90,7 +90,8 @@ export interface ModuleMiniJeu {
   creer(contexte: ContexteMiniJeu): InstanceMiniJeu;
   /**
    * Facultatif (mode test) : message qu’un bot envoie pendant la phase jeu. `alea` renvoie un réel dans [0, 1[.
-   * Ne renvoyer que ce qu’un vrai joueur pourrait envoyer.
+   * `vue` est la dernière vue téléphone du bot ; le gestionnaire rappelle `messageBot` à chaque nouvelle vue.
+   * Renvoyer `undefined` = ne rien envoyer. Ne renvoyer que ce qu’un vrai joueur pourrait envoyer.
    */
-  messageBot?(alea: () => number, joueur: JoueurMiniJeu): unknown;
+  messageBot?(alea: () => number, joueur: JoueurMiniJeu, vue: unknown): unknown;
 }

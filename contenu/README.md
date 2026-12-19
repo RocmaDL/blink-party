@@ -4,6 +4,9 @@ Les fichiers JSON sont des lots statiques en français. Chaque fichier porte
 `version` (version du format) et `elements` (éléments munis d’un identifiant
 stable, qui ne change pas si le texte est corrigé).
 
+L’image Docker du serveur ne copie que `contenu/mot-de-travers.json` (voir
+`.dockerignore`) : les autres lots ne sont pas embarqués dans l’image.
+
 | Mini-jeu | Fichier | Format d’un élément | Sélection | Lot livré |
 |---|---|---|---:|---:|
 | Quiz éclair | `quiz-eclair.json` | `question`, `choix` (4 réponses), `bonneReponse` (index de 0 à 3), `source` (URL), `difficulte` (1 à 3), `theme`, `verifie` | 120 questions | 144 |
@@ -43,7 +46,9 @@ stable, qui ne change pas si le texte est corrigé).
   être corrigée ou supprimée ; ne jamais marquer une entrée vérifiée par simple
   supposition.
 - Mot de travers : deux mots proches par catégorie ou par son, mais bien
-  distincts et connus de tous (fruits, métiers, animaux, objets, etc.).
+  distincts et connus de tous (fruits, métiers, animaux, objets, etc.). Le
+  mini-jeu Passager clandestin lit la même liste et tire un seul mot parmi les
+  144 (`motA` et `motB` de chaque paire).
 - Vente aux enchères : un objet singulier, drôle et facile à se représenter.
   La valeur est tirée par le serveur ; elle ne figure donc pas dans ce lot.
 - Légende truquée : une chose simple à dessiner au doigt sur un téléphone, sans

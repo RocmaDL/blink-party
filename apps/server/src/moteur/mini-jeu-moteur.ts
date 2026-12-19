@@ -83,8 +83,11 @@ export function entrerMiniJeu(p: Partie): void {
     telephone: (id) => ({
       afficher: (vue) => {
         const en = p.miniJeuEnCours;
+        const nouvelle = !!en && JSON.stringify(en.dernieresVues.get(id)) !== JSON.stringify(vue);
         if (en) en.dernieresVues.set(id, vue);
         p.ecouteur.vueMiniJeu?.({ joueurId: id }, decl.id, vue);
+        // Les bots rejouent à chaque nouvelle vue pendant la phase jeu.
+        if (nouvelle && s.miniJeu?.sousPhase === "jeu") p.bots.planifierMiniJeu(id);
       },
     }),
     signaler: {
@@ -163,7 +166,6 @@ function finIntro(p: Partie): void {
     return;
   }
   p.minuterPhase(jeuMs, () => finJeu(p));
-  p.bots.planifierMiniJeu();
 }
 
 /** Valide le classement rendu : complet, sans doublon, uniquement les participants. */

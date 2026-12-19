@@ -116,9 +116,23 @@ export async function cliquerDisponible(page, nom) {
   return false;
 }
 
+/** Le mini-jeu a commencé : champ de Compte juste ou d’indice de Passager clandestin. */
+export async function miniJeuCommence(page) {
+  return (await page.getByLabel("Ton estimation").count()) > 0 || (await page.getByLabel("Ton indice").count()) > 0;
+}
+
 /** Une action disponible par téléphone à chaque passage, avec gestion du mini-jeu. */
 export async function jouerAction(page, index = 0) {
   if (page.isClosed()) return false;
+  const indice = page.getByLabel("Ton indice");
+  if (await indice.count()) {
+    try {
+      await indice.fill("nuage");
+    } catch {
+      return false;
+    }
+    return cliquerDisponible(page, "Envoyer");
+  }
   const champ = page.getByLabel("Ton estimation");
   if (await champ.count()) {
     const n = Math.min(90, 30 + index * 17);
@@ -133,6 +147,7 @@ export async function jouerAction(page, index = 0) {
   const selecteurs = [
     "button.cible",
     "button.offre",
+    "button.bp-bouton[aria-pressed]", // vote de Passager clandestin
   ];
   for (const selecteur of selecteurs) {
     const bouton = page.locator(selecteur).first();

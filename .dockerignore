@@ -18,7 +18,9 @@ apps/server/src/generated
 # Documentation et conception : inutiles pour construire les images.
 analyses/
 catalogue-mini-jeux/
-contenu/
+# Seule exception : la liste de mots lue par le serveur (Passager clandestin).
+contenu/*
+!contenu/mot-de-travers.json
 direction-artistique/
 game-design/
 mvp/

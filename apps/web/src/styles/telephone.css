@@ -260,3 +260,6 @@ button.lobby-joueur:focus-visible { outline: 3px solid var(--c-lampe); outline-o
 @media (max-width: 400px) {
   .bp-entete--jeu .bp-entete__pseudo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
+
+/* Passager clandestin : bandeau du rôle, toujours visible en haut */
+.pc-bandeau { position: sticky; top: 0; margin: 0; padding: var(--e-3); border-radius: var(--r-carte); background: var(--c-releve); text-align: center; font: 700 18px/1.2 var(--police-texte); }

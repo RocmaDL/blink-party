@@ -1,4 +1,4 @@
-import { jouerAvecSession, ouvrirTele, ouvrirTelephone, piloterTour } from "../outils.mjs";
+import { jouerAvecSession, ouvrirTele, ouvrirTelephone, miniJeuCommence, piloterTour } from "../outils.mjs";
 
 export async function executer(browser) {
   await jouerAvecSession("arrivee-en-retard", browser, async (s) => {
@@ -8,9 +8,9 @@ export async function executer(browser) {
     await telephones[0].page.getByRole("button", { name: "Lancer la partie" }).click();
     await telephones[0].page.getByRole("heading", { name: "Dé d’ordre" }).waitFor({ timeout: 30_000 });
     const total = Number(process.env.E2E_TOURS ?? 2);
-    // Fin du premier tour de déplacements : le mini-jeu commence (« Ton estimation »).
+    // Fin du premier tour de déplacements : le mini-jeu commence (« Ton estimation » ou « Ton indice »).
     await piloterTour(s, tele, telephones, async () =>
-      (await telephones[0].page.getByLabel("Ton estimation").count()) > 0,
+      miniJeuCommence(telephones[0].page),
     { delai: 6 * 60 * 1000 });
     const pseudoTardif = "ArriveeTard";
     const tardif = await ouvrirTelephone(s, code, pseudoTardif);

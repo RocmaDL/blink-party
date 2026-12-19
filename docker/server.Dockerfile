@@ -13,6 +13,7 @@ RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY tsconfig.base.json ./
 COPY packages/shared packages/shared
 COPY apps/server apps/server
+COPY contenu contenu
 RUN cd apps/server && npx prisma generate
 RUN chown -R node:node /repo/apps/server
 

@@ -36,6 +36,8 @@ Durées et efforts : estimations de design (échelle S, M, L définie dans la f
 | Effort | **M** : rôles, vote, deux tours d’indices |
 | Risques | Paire de mots trop éloignée ou trop proche ; joueur silencieux qu’on accuse par défaut ; indices tapés qui trahissent par leur lenteur (laisser envoyer tous ensemble) |
 
+Développé sous le nom Passager clandestin, voir `docs/superpowers/specs/2026-12-19-passager-clandestin-design.md`.
+
 ## Fiche S2 · Où sommes-nous ? (clin d’œil à Spyfall)
 
 | Champ | Contenu |

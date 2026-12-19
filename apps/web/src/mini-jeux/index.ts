@@ -3,9 +3,11 @@
 
 import type { ModuleMiniJeu } from "./types";
 import { compteJuste } from "./compte-juste";
+import { passagerClandestin } from "./passager-clandestin";
 
 export const MINI_JEUX: Record<string, ModuleMiniJeu> = {
   "compte-juste": compteJuste,
+  "passager-clandestin": passagerClandestin,
 };
 
 export function trouverMiniJeu(id: string): ModuleMiniJeu | null {

@@ -4,6 +4,7 @@ import type { IdObjet } from "@blink/shared";
 import { ErreurJeu } from "../moteur/erreurs.js";
 import { messageMiniJeu } from "../moteur/mini-jeu-moteur.js";
 import { ciblesPossibles, objetsUtilisables } from "../moteur/objets-moteur.js";
+import type { Minuteur } from "../moteur/horloge.js";
 import type { Partie } from "../moteur/partie.js";
 import { routeParDefaut } from "../moteur/route-moteur.js";
 import { fenetreStationOuverte, offresPourJoueur } from "../moteur/station-moteur.js";
@@ -12,6 +13,9 @@ import { REGISTRE_MINI_JEUX } from "../mini-jeux/index.js";
 import { REGISTRE_OBJETS } from "../objets/index.js";
 
 export class GestionnaireBots {
+  /** Envoi de mini-jeu en attente par bot (au plus un : une nouvelle vue remplace le précédent). */
+  private readonly envoisMiniJeu = new Map<string, Minuteur>();
+
   constructor(private readonly p: Partie) {}
 
   private delai(min = this.p.durees.botDelaiMinMs, max = this.p.durees.botDelaiMaxMs): number {
@@ -64,20 +68,22 @@ export class GestionnaireBots {
     const mj = p.s.miniJeu;
     const module = mj ? REGISTRE_MINI_JEUX.get(mj.id) : undefined;
     if (!mj || !module?.messageBot) return;
-    const fin = Math.max(2000, Math.min(module.declaration.dureeJeuSecondes * 600, 20_000));
+    const fin = Math.max(2000, Math.min(module.declaration.dureeJeuSecondes * 600, 8000));
     for (const bot of this.bots()) {
       if (!mj.participants.includes(bot.id)) continue;
       if (seulement !== undefined && bot.id !== seulement) continue;
-      p.planifierBot(this.delai(1000, fin), () => {
+      // Un seul envoi en attente par bot : une nouvelle vue remplace le précédent.
+      this.envoisMiniJeu.get(bot.id)?.annuler();
+      this.envoisMiniJeu.set(bot.id, p.planifierBot(this.delai(1000, fin), () => {
         const message = module.messageBot?.(() => p.botRng.suivant(), {
           id: bot.id,
           pseudo: bot.pseudo,
           avatar: bot.astre,
           couleur: bot.couleur,
           connecte: true,
-        });
-        this.essayer(bot, () => messageMiniJeu(p, bot, message));
-      });
+        }, p.miniJeuEnCours?.dernieresVues.get(bot.id));
+        if (message !== undefined) this.essayer(bot, () => messageMiniJeu(p, bot, message));
+      }));
     }
   }
 

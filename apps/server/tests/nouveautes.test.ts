@@ -1,8 +1,8 @@
 // Jeter un objet, préréglage « Compétition », retour au lobby, pot de « Compte juste » (resté secret).
 import type { EtatPrive, IdObjet } from "@blink/shared";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { REGLAGES } from "../src/moteur/reglages.js";
-import { avancerJusqua, avancerJusquaPhase, banc3, creerBanc, installer, jouerOrdrePassage } from "./aides.js";
+import { forcerMiniJeux, avancerJusqua, avancerJusquaPhase, banc3, creerBanc, installer, jouerOrdrePassage } from "./aides.js";
 
 const PLEIN: IdObjet[] = ["bouclier", "bouclier", "ancre"];
 
@@ -176,6 +176,9 @@ describe("retour au lobby", () => {
 });
 
 describe("Compte juste : le pot reste secret", () => {
+  let restaurer = (): void => undefined;
+  beforeAll(() => { restaurer = forcerMiniJeux(["compte-juste"]); });
+  afterAll(() => restaurer());
   it("aucune vue pendant le jeu ne contient le bon nombre", async () => {
     const banc = banc3();
     avancerJusqua(banc, () => banc.partie.s.phase === "mini_jeu" && banc.partie.s.sousPhase === "jeu");

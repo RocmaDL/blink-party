@@ -7,4 +7,4 @@ Un mini-jeu = un fichier qui exporte un `ModuleMiniJeu` (voir `contrat.ts`, repr
 3. L’importer dans `index.ts` et l’ajouter à `MODULES`.
 
 Règles : hasard dérivé de `ctx.graine` seulement, classement complet sans ex æquo, aucune écriture sur pièces, Blinks, objets ou plateau.
-`messageBot` (facultatif) fait jouer les bots du mode test.
+`messageBot(alea, joueur, vue)` (facultatif) fait jouer les bots du mode test : rappelé à chaque nouvelle vue téléphone du bot, `undefined` = rien à envoyer.

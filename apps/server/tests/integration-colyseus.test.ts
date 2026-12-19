@@ -5,7 +5,7 @@ import { createServer } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PersistanceMemoire } from "../src/persistance/memoire.js";
 import { demarrerServeur, type ServeurJeu } from "../src/serveur.js";
-import { HorlogeAcceleree } from "./aides.js";
+import { forcerMiniJeux, HorlogeAcceleree } from "./aides.js";
 
 function portLibre(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -83,7 +83,9 @@ describe("serveur Colyseus : une Télé et trois joueurs", () => {
   let client: Client;
   const persistance = new PersistanceMemoire();
 
+  let restaurerMiniJeux = (): void => undefined;
   beforeAll(async () => {
+    restaurerMiniJeux = forcerMiniJeux(["compte-juste"]);
     port = await portLibre();
     jeu = await demarrerServeur({
       port,
@@ -98,6 +100,7 @@ describe("serveur Colyseus : une Télé et trois joueurs", () => {
   });
 
   afterAll(async () => {
+    restaurerMiniJeux();
     await jeu.arreter();
   });
 

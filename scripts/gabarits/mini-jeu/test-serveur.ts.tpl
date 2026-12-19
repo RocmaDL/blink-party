@@ -57,6 +57,11 @@ describe("__NOM__ : déclaration", () => {
   });
 });
 
+/** Dernière vue téléphone d’un joueur : ce que le moteur passe à `messageBot`. */
+function derniereVue(vues: { cible: string; vue: unknown }[], id: string): unknown {
+  return vues.filter((v) => v.cible === id).at(-1)?.vue;
+}
+
 describe("__NOM__ : déroulement", () => {
   for (const n of [3, 8]) {
     it(`à ${n} joueurs : classement complet sans ex æquo, même si personne ne répond`, () => {
@@ -72,10 +77,10 @@ describe("__NOM__ : déroulement", () => {
   }
 
   it("un joueur déconnecté en cours de jeu ne bloque pas la phase", () => {
-    const { inst, termine, joueurs } = lancer(3);
+    const { inst, termine, joueurs, vues } = lancer(3);
     inst.demarrerIntro();
     inst.demarrerJeu();
-    const msg = __CAMEL__.messageBot?.(() => 0.5, joueurs[0]!);
+    const msg = __CAMEL__.messageBot?.(() => 0.5, joueurs[0]!, derniereVue(vues, "j1"));
     inst.recevoir("j1", msg);
     inst.recevoir("j2", msg);
     expect(termine.jeu).toBe(0);
@@ -108,11 +113,11 @@ describe("__NOM__ : déroulement", () => {
   });
 
   it("les messages des bots sont acceptés tels quels", () => {
-    const { inst, joueurs } = lancer(4);
+    const { inst, joueurs, vues } = lancer(4);
     inst.demarrerJeu();
     const alea = new Alea(3);
     for (const j of joueurs) {
-      const retour = inst.recevoir(j.id, __CAMEL__.messageBot?.(() => alea.suivant(), j));
+      const retour = inst.recevoir(j.id, __CAMEL__.messageBot?.(() => alea.suivant(), j, derniereVue(vues, j.id)));
       expect(retour).toBeUndefined();
     }
     inst.detruire();

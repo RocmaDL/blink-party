@@ -2,6 +2,7 @@
 import { PLATEAU_ANNEAU_NAVETTES, type Evenement, type EtatPublic, type EtatPrive, type IdJoueur } from "@blink/shared";
 import { HorlogeSimulee, type Horloge, type Minuteur } from "../src/moteur/horloge.js";
 import { GraphePlateau } from "../src/moteur/plateau.js";
+import { REGISTRE_MINI_JEUX } from "../src/mini-jeux/index.js";
 import { Partie, type EcouteurPartie, type OptionsPartie } from "../src/moteur/partie.js";
 
 export interface Enregistrement {
@@ -164,4 +165,12 @@ export class HorlogeAcceleree implements Horloge {
     const id = setTimeout(rappel, Math.max(0, ms) / this.facteur);
     return { annuler: () => clearTimeout(id) };
   }
+}
+
+/** Ne laisse tirer que ces mini-jeux (le registre est partagé : à restaurer avec la fonction rendue, en afterAll). */
+export function forcerMiniJeux(ids: string[]): () => void {
+  const registre = REGISTRE_MINI_JEUX as Map<string, (typeof REGISTRE_MINI_JEUX extends ReadonlyMap<string, infer M> ? M : never)>;
+  const retires = [...registre].filter(([id]) => !ids.includes(id));
+  for (const [id] of retires) registre.delete(id);
+  return () => retires.forEach(([id, m]) => registre.set(id, m));
 }

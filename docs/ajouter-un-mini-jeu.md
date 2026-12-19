@@ -49,7 +49,7 @@ npm run typecheck -w @blink/web
 
 Complétez `apps/server/tests/mini-jeu-<id>.test.ts` avec les cas de votre règle (départage, bornes, messages invalides).
 
-**Avec les bots.** Si le module définit `messageBot(alea, joueur)`, les bots du mode test jouent seuls : ils n’envoient que ce qu’un vrai joueur pourrait envoyer. Lancez la pile (`npm run dev`), créez une salle, ajoutez des bots (3 à 8 joueurs en tout), puis lancez la partie. Le mini-jeu est tiré au sort parmi ceux du registre qui acceptent le nombre de joueurs, jamais deux fois de suite. Pour le voir plus souvent, essayez avec un nombre de joueurs que les autres mini-jeux n’acceptent pas, ou jouez plusieurs tours. Vérifiez aussi à la main qu’un téléphone déconnecté en cours de jeu ne bloque rien.
+**Avec les bots.** Si le module définit `messageBot(alea, joueur, vue)` (rappelé à chaque nouvelle vue téléphone du bot ; `undefined` = ne rien envoyer), les bots du mode test jouent seuls : ils n’envoient que ce qu’un vrai joueur pourrait envoyer. Lancez la pile (`npm run dev`), créez une salle, ajoutez des bots (3 à 8 joueurs en tout), puis lancez la partie. Le mini-jeu est tiré au sort parmi ceux du registre qui acceptent le nombre de joueurs, jamais deux fois de suite. Pour le voir plus souvent, essayez avec un nombre de joueurs que les autres mini-jeux n’acceptent pas, ou jouez plusieurs tours. Vérifiez aussi à la main qu’un téléphone déconnecté en cours de jeu ne bloque rien.
 
 ## 5. Liste de contrôle du contrat
 

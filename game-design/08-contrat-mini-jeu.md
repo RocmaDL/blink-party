@@ -178,6 +178,8 @@ interface ModuleMiniJeu {
 }
 ```
 
+Pour les bots du mode test, un module peut aussi définir `messageBot(alea, joueur, vue)` : le serveur le rappelle à chaque nouvelle vue téléphone du bot pendant la phase jeu ; `undefined` = ne rien envoyer.
+
 Les téléphones et la télé reçoivent des « vues » (données d’affichage) produites par le mini-jeu ; le moteur ne connaît pas leur forme. Les interfaces d’affichage restent hors de ce contrat (elles dépendent de la DA et de Next.js).
 
 **Rôle de Colyseus.** L’instance vit dans la salle de partie, côté serveur : l’état est tenu par le serveur, ce qui rend possible le retour d’un joueur déconnecté. Le mini-jeu n’ouvre jamais de connexion de son côté.
