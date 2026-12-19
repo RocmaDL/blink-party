@@ -25,6 +25,7 @@ export type OptionsEntree =
 
 export type Phase =
   | "lobby"
+  | "introduction" // Ajout : règles, « Tous prêts ? », visite guidée du plateau (passable par le Capitaine)
   | "ordre_passage" // début de partie : chaque joueur frappe un dé, l’ordre est fixé pour toute la partie
   | "annonce_tour" // « Tour 3 / 8 » : survol du plateau, navette ouverte, Blink (8 s)
   | "tour_joueur" // le tour d’un seul joueur (`joueurActifId`), découpé en étapes (`etape`)
@@ -88,6 +89,8 @@ export interface ResultatFinal {
     gagnants: IdJoueur[];
     /** Ajout : les 3 premiers de la statistique, pour la révélation. */
     top?: { joueurId: IdJoueur; valeur: number }[];
+    /** Ajout : phrase de règle de la catégorie (`ModuleBonus.statistique`). */
+    statistique?: string;
   }[];
   /** Vrai si un tirage a départagé une égalité au sommet. */
   tirage: boolean;
@@ -110,7 +113,13 @@ export interface EtatPublic {
     preset?: PresetPartie;
     /** Ajout : son de la télé (défaut `true`), commandé par le Capitaine ; la télé applique le muet. */
     sonTele?: boolean;
+    /** Ajout : introduction de début de partie (défaut `true`), réglée par le Capitaine dans le lobby. */
+    introduction?: boolean;
   };
+  /** Ajout : étape de l’introduction (phase `introduction`), null hors phase. */
+  introduction?: { etape: "regles" | "prets" | "visite"; prets: IdJoueur[] } | null;
+  /** Ajout : notion en cours d’affichage (« une notion, un moment »), remise à null à l’étape suivante. */
+  notion?: { notion: string; texte: string; premiere: boolean } | null;
   /** Heure de fin estimée (ms), affichée dans le lobby et pendant la partie. */
   heureFinEstimee: number | null;
   tour: number;
@@ -133,7 +142,7 @@ export interface EtatPublic {
     prixBlink: number;
   };
   /** Catégories de Blinks filants annoncées au lobby. */
-  categoriesBlinksFilants: { id: string; libelle: string }[];
+  categoriesBlinksFilants: { id: string; libelle: string; /** Ajout : phrase de règle. */ statistique?: string }[];
   miniJeu: MiniJeuPublic | null;
   fin: ResultatFinal | null;
   /** Ajout : pièges posés sur le plateau (Peau de banane), visibles de tous. */
@@ -202,6 +211,8 @@ export interface EtatPrive {
   inventaire: IdObjet[];
   /** Valeur de dé tirée (privée tant que la révélation n’a pas eu lieu). */
   deTire: number | null;
+  /** Ajout : position du joueur dans chaque catégorie de Blinks filants (rappel du téléphone). */
+  blinksFilants?: { id: string; libelle: string; rang: number; sur: number }[];
   actionAttendue: ActionAttendue | null;
   /** Profil pré-rempli depuis la base si l’appareil est connu. */
   profilPropose: { pseudo: string; astre: Astre; couleur: Couleur } | null;
@@ -253,6 +264,8 @@ export type Evenement = { id: string; tour: number } & (
   | { type: "rattrapage"; joueurId: IdJoueur; description: string }
   | { type: "scene"; nom: string; dureeMs: number; donnees?: Record<string, unknown> }
   | { type: "message"; texte: string }
+  /** Ajout : notion présentée en légende (`premiere` : texte complet ; sinon demi-phrase de rappel). */
+  | { type: "notion"; notion: string; texte: string; premiere: boolean; dureeMs: number }
 );
 
 // ---------- Messages ----------
@@ -270,13 +283,17 @@ export interface MessagesServeur {
 export interface MessagesClient {
   profil: { pseudo: string; astre: Astre; couleur: Couleur };
   /** `dureeMinutes` devient facultatif, `preset` est ajouté (facultatif) : au moins un des deux. Capitaine, lobby seulement. */
-  reglages: { dureeMinutes?: DureeMinutes; preset?: PresetPartie; sonTele?: boolean };
+  reglages: { dureeMinutes?: DureeMinutes; preset?: PresetPartie; sonTele?: boolean; introduction?: boolean };
   "bot:ajouter": Record<string, never>;
   "bot:retirer": Record<string, never>;
   "joueur:retirer": { joueurId: IdJoueur };
   /** Ajout : le joueur quitte la partie (retiré dans le lobby, remplacé par un bot en partie). */
   quitter: Record<string, never>;
   lancer: Record<string, never>;
+  /** Ajout : « Je suis prêt » pendant l’introduction. */
+  "intro:pret": Record<string, never>;
+  /** Ajout : le Capitaine passe l’introduction. */
+  "intro:passer": Record<string, never>;
   rejouer: Record<string, never>;
   /** Ajout : le Capitaine revient au lobby depuis le podium (mêmes joueurs et bots, réglages conservés). */
   retour_lobby: Record<string, never>;

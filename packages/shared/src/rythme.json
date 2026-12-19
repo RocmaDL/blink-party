@@ -10,5 +10,10 @@
   "route_max": 8,
   "achat_max": 8,
   "secours_marge": 3,
-  "auto_absent": 1.5
+  "auto_absent": 1.5,
+  "intro_regles": 20,
+  "intro_prets_max": 30,
+  "visite_partie": 9,
+  "ordre_par_joueur": 0.7,
+  "ordre_liste": 3
 }
