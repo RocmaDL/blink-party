@@ -16,7 +16,8 @@ import { classer, depouiller, normaliser, validerIndice, validerProposition } fr
 
 const MOTS = contenu.elements.flatMap((e) => [e.motA, e.motB]);
 const MANCHES = 3;
-const DUREES_S = { indices: 20, vote: 20, revelation: 3, derniereChance: 15 } as const;
+// `revote` : second vote, entre les ex æquo seulement, après une égalité.
+const DUREES_S = { indices: 20, vote: 20, revote: 60, revelation: 3, derniereChance: 15 } as const;
 const REGLE = "Tout l’équipage a le même mot, sauf le passager clandestin\u00a0: donnez un indice, votez, démasquez-le en trois manches.";
 const RAPPEL = "Même règle\u00a0: démasquez le passager clandestin en trois manches.";
 const ELIMINE = "Tu es éliminé\u00a0: regarde la suite.";
@@ -32,9 +33,11 @@ export const passagerClandestin: ModuleMiniJeu = {
     rappelEnUnePhrase: { fr: RAPPEL },
     joueursMin: 3,
     joueursMax: 8,
-    // 3 × (20 + 20 + 3) + 15 = 144 s au plus.
-    dureeJeuSecondes: 145,
-    dureeMaxSecondes: 180,
+    // Sans égalité : 3 × (20 + 20 + 3) + 15 = 144 s. Chaque égalité ajoute un second vote de 60 s au plus
+    // (il finit dès que tout le monde a voté). 210 s est le plafond du moteur (240 s − intro − résultats) :
+    // au-delà, le moteur coupe et le passager encore en jeu gagne.
+    dureeJeuSecondes: 210,
+    dureeMaxSecondes: 240,
     retourAutorise: true,
     regleDepartage: {
       fr: "Si le passager gagne, l’équipage est rangé du dernier éliminé au premier, puis par voix reçues. Si l’équipage gagne, par votes justes.",
@@ -63,6 +66,8 @@ export const passagerClandestin: ModuleMiniJeu = {
     const connectes = new Set(ctx.joueurs.filter((j) => j.connecte).map((j) => j.id));
     const indicesParManche: Map<IdJoueur, string>[] = [];
     let votes = new Map<IdJoueur, IdJoueur>();
+    /** Ex æquo du premier vote de la manche, pendant le second vote ; null sinon. */
+    let egalite: IdJoueur[] | null = null;
     let voix = new Map<IdJoueur, number>();
     let elimineCetteManche: Elimine | null = null;
     const elimines: Elimine[] = [];
@@ -91,7 +96,8 @@ export const passagerClandestin: ModuleMiniJeu = {
         case "indices":
           return { etape, ...base, ontEnvoye: ids.filter((id) => indicesManche().has(id)), historique: historique(manche - 1) };
         case "vote":
-          return { etape, ...base, aVote: ids.filter((id) => votes.has(id)), historique: historique(manche) };
+        case "revote":
+          return { etape: "vote", ...base, egalite, aVote: ids.filter((id) => votes.has(id)), historique: historique(manche) };
         case "revelation":
           return { etape, manche, finA, voix: [...voix].map(([joueurId, n]) => ({ joueurId, voix: n })), elimine: elimineCetteManche };
         case "derniereChance":
@@ -107,7 +113,17 @@ export const passagerClandestin: ModuleMiniJeu = {
         case "indices":
           return { etape, manche, finA, ...base, enJeu: enJeu.has(id), monIndice: indicesManche().get(id) ?? null };
         case "vote":
-          return { etape, manche, finA, ...base, enJeu: enJeu.has(id), candidats: ids.filter((c) => c !== id && enJeu.has(c)), monVote: votes.get(id) ?? null };
+        case "revote":
+          return {
+            etape: "vote",
+            manche,
+            finA,
+            ...base,
+            enJeu: enJeu.has(id),
+            egalite: egalite !== null,
+            candidats: (egalite ?? ids).filter((c) => c !== id && enJeu.has(c)),
+            monVote: votes.get(id) ?? null,
+          };
         case "revelation":
           return { etape, manche, ...base, elimine: elimineCetteManche };
         case "derniereChance":
@@ -137,7 +153,7 @@ export const passagerClandestin: ModuleMiniJeu = {
     /** Vrai quand tous les joueurs connectés qui doivent agir l’ont fait. */
     const toutFait = (): boolean => {
       if (etape === "indices") return attendus().every((id) => indicesManche().has(id));
-      if (etape === "vote") return attendus().every((id) => votes.has(id));
+      if (etape === "vote" || etape === "revote") return attendus().every((id) => votes.has(id));
       if (etape === "derniereChance") return proposition !== null || !connectes.has(passager);
       return false;
     };
@@ -157,7 +173,16 @@ export const passagerClandestin: ModuleMiniJeu = {
       manche++;
       indicesParManche.push(new Map());
       votes = new Map();
+      egalite = null;
       ouvrir("indices");
+    };
+
+    /** Ex æquo en tête du vote, s’il y a eu au moins une voix ; null s’il y a un seul joueur en tête ou aucun vote. */
+    const exAequo = (): IdJoueur[] | null => {
+      const d = depouiller(votes);
+      if (d.elimine !== null || d.voix.size === 0) return null;
+      const max = Math.max(...d.voix.values());
+      return ids.filter((id) => d.voix.get(id) === max);
     };
 
     const depouillerManche = (): void => {
@@ -177,7 +202,20 @@ export const passagerClandestin: ModuleMiniJeu = {
       switch (etape) {
         case "indices":
           return ouvrir("vote");
-        case "vote":
+        case "vote": {
+          // Égalité : second vote entre les ex æquo. Les voix du premier vote comptent dans les statistiques.
+          const aDepartager = exAequo();
+          if (aDepartager) {
+            depouillerManche();
+            egalite = aDepartager;
+            votes = new Map();
+            return ouvrir("revote");
+          }
+          depouillerManche();
+          return ouvrir("revelation");
+        }
+        case "revote":
+          // Nouvelle égalité : personne ne descend.
           depouillerManche();
           return ouvrir("revelation");
         case "revelation":
@@ -192,7 +230,7 @@ export const passagerClandestin: ModuleMiniJeu = {
     const recevoir = (joueur: IdJoueur, message: unknown): string | undefined => {
       if (!ids.includes(joueur)) return undefined;
       const m = (typeof message === "object" && message !== null ? message : {}) as Record<string, unknown>;
-      if (etape === "indices" || etape === "vote") {
+      if (etape === "indices" || etape === "vote" || etape === "revote") {
         if (!enJeu.has(joueur)) return ELIMINE;
         if (etape === "indices") {
           if (m.type !== "indice") return "Donne ton indice.";
@@ -203,6 +241,7 @@ export const passagerClandestin: ModuleMiniJeu = {
         } else {
           if (m.type !== "vote") return "Vote pour un joueur.";
           if (typeof m.cible !== "string" || m.cible === joueur || !enJeu.has(m.cible)) return "Vote pour un autre joueur encore en jeu.";
+          if (egalite && !egalite.includes(m.cible)) return "Vote pour l’un des joueurs à égalité.";
           votes.set(joueur, m.cible);
         }
       } else if (etape === "derniereChance") {
@@ -241,6 +280,8 @@ export const passagerClandestin: ModuleMiniJeu = {
         stats: Object.fromEntries(
           ids.map((id) => [id, { role: roleDe(id), votesJustes: votesJustes.get(id) ?? 0, votesRecus: votesRecus.get(id) ?? 0, elimineManche: elimineManche.get(id) ?? 0 }]),
         ),
+        // Tout ou rien : la cagnotte va au passager s’il gagne, sinon à tout l’équipage à parts égales.
+        partage: gagnant === "passager" ? [passager] : ids.filter((id) => id !== passager),
         faitsMarquants: [`Le mot était «\u00a0${mot}\u00a0».`, `${pseudo} était le passager clandestin.`, issue],
       };
       return resultat;

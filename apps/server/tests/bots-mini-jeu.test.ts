@@ -48,4 +48,24 @@ describe("bots et mini-jeux", () => {
       delete process.env["BLINK_MINI_JEU"];
     }
   });
+
+  it("partage : la cagnotte du barème va aux gagnants à parts égales, les autres touchent 0", () => {
+    process.env["BLINK_MINI_JEU"] = "passager-clandestin";
+    try {
+      const banc = creerBanc({ humains: 0, bots: 2, graine: 3 });
+      banc.partie.lancer(banc.capitaine);
+      avancerJusqua(banc, () => banc.partie.s.phase === "mini_jeu");
+      const avant = new Map(banc.partie.s.joueurs.map((j) => [j.id, j.pieces]));
+      avancerJusqua(banc, () => banc.partie.s.phase === "recompenses");
+      const mj = banc.partie.s.miniJeu!;
+      expect(mj.partage?.length).toBeGreaterThan(0);
+      const cagnotte = (banc.partie.reglages.gains_mini_jeu_par_rang["3"] ?? []).reduce((a, b) => a + b, 0);
+      const part = Math.floor(cagnotte / mj.partage!.length);
+      for (const j of banc.partie.s.joueurs) {
+        expect(j.pieces - avant.get(j.id)!).toBe(mj.partage!.includes(j.id) ? part : 0);
+      }
+    } finally {
+      delete process.env["BLINK_MINI_JEU"];
+    }
+  });
 });

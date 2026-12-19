@@ -208,6 +208,7 @@ function finJeu(p: Partie): void {
   const devant = resultat.classement.filter((id) => !partis.includes(id));
   mj.classement = [...devant, ...[...partis].reverse()];
   mj.faitsMarquants = resultat.faitsMarquants ?? [];
+  if (Array.isArray(resultat.partage)) mj.partage = resultat.partage.filter((id) => mj.participants.includes(id) && !partis.includes(id));
   mj.sousPhase = "resultats";
   p.s.sousPhase = "resultats";
   try {

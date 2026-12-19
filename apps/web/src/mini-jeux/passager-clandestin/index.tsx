@@ -65,9 +65,15 @@ function Tele({ vue, etat, maintenant }: PropsMiniJeuTele) {
     return (
       <div className="pc-tele">
         {entete(v.manche)}
-        <p className="t-consigne">{v.etape === "indices" ? "Donnez un indice d’un seul mot" : `Qui est le passager clandestin${NBSP}?`}</p>
+        <p className="t-consigne">
+          {v.etape === "indices"
+            ? "Donnez un indice d’un seul mot"
+            : v.egalite
+              ? `Égalité${NBSP}! Nouveau vote entre ${v.egalite.map(nom).join(" et ")}`
+              : `Qui est le passager clandestin${NBSP}?`}
+        </p>
         <ul className="pc-tele__liste" aria-label={v.etape === "indices" ? "Indices" : "Votes"}>
-          {lignes.map((j) => {
+          {lignes.map((j, rang) => {
             const el = elimines.get(j.id);
             const indices = v.historique.find((h) => h.joueurId === j.id)?.indices ?? [];
             return (
@@ -78,7 +84,15 @@ function Tele({ vue, etat, maintenant }: PropsMiniJeuTele) {
                   <span className="pc-indices">éliminé, {libelleRole(el.role)}</span>
                 ) : v.etape === "vote" ? (
                   <span className="pc-indices">
-                    {Array.from({ length: v.manche }, (_, i) => indices[i] ?? "—").join(" · ")}
+                    {Array.from({ length: v.manche - 1 }, (_, i) => `${indices[i] ?? "—"} · `).join("")}
+                    {/* L’indice de la manche apparaît joueur après joueur (pas au second vote : déjà vu). */}
+                    <span
+                      key={`${v.manche}-${v.egalite ? "bis" : "1"}`}
+                      className={v.egalite ? undefined : "pc-apparait"}
+                      style={v.egalite ? undefined : { animationDelay: `${rang * 0.7}s` }}
+                    >
+                      {indices[v.manche - 1] ?? "—"}
+                    </span>
                     {fait.includes(j.id) ? " ✓" : ""}
                   </span>
                 ) : (
@@ -200,10 +214,10 @@ function Telephone({ vue, etat, maintenant, envoyer, joueur }: PropsMiniJeuTelep
   } else if (v.etape === "indices") {
     corps = <Indice v={v} maintenant={maintenant} envoi={envoi} />;
   } else {
-    corps = <Vote v={v} nom={nom} envoi={envoi} />;
+    corps = <Vote key={`${v.manche}-${v.egalite}`} v={v} nom={nom} envoi={envoi} />;
   }
 
-  const sous = "manche" in v ? `Manche ${v.manche}/3 · ${v.etape === "vote" ? "vote" : v.etape === "indices" ? "indice" : "révélation"}` : "Dernière chance";
+  const sous = "manche" in v ? `Manche ${v.manche}/3 · ${v.etape === "vote" ? (v.egalite ? "second vote" : "vote") : v.etape === "indices" ? "indice" : "révélation"}` : "Dernière chance";
   return (
     <div className="tel__corps">
       <Bandeau role={v.role} mot={v.mot} />
@@ -263,7 +277,7 @@ function Vote({ v, nom, envoi }: { v: Extract<VueTelephonePassagerClandestin, { 
   const choisi = local ?? v.monVote;
   return (
     <>
-      <p>Qui est le passager clandestin{NBSP}?</p>
+      <p>{v.egalite ? <>Égalité{NBSP}! Revote entre eux</> : <>Qui est le passager clandestin{NBSP}?</>}</p>
       <div style={{ display: "grid", gap: 12, width: "100%" }}>
         {v.candidats.map((id) => (
           <button

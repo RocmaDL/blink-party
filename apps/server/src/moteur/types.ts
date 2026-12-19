@@ -149,6 +149,8 @@ export interface MiniJeuEtat {
   classement: IdJoueur[] | null;
   annule: boolean;
   faitsMarquants: string[];
+  /** Gagnants qui se partagent la cagnotte (voir ResultatMiniJeu.partage) ; absent = barème par rang. */
+  partage?: IdJoueur[];
 }
 
 export interface RecompensesEtat {

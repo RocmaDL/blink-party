@@ -72,7 +72,8 @@ describe("Passager clandestin : déclaration", () => {
     expect(d.joueursMin).toBeGreaterThanOrEqual(3);
     expect(d.joueursMax).toBeLessThanOrEqual(8);
     expect(d.joueursMin).toBeLessThanOrEqual(d.joueursMax);
-    expect(d.dureeJeuSecondes).toBeLessThanOrEqual(150);
+    // Exception assumée au 150 s du contrat (second vote après égalité) : 210 s est le plafond du moteur.
+    expect(d.dureeJeuSecondes).toBeLessThanOrEqual(210);
     expect(d.dureeMaxSecondes).toBeLessThanOrEqual(240);
     expect(d.dureeMaxSecondes).toBeGreaterThan(d.dureeJeuSecondes);
   });
@@ -127,8 +128,9 @@ describe("Passager clandestin : déroulement", () => {
         const msg = passagerClandestin.messageBot?.(() => alea.suivant(), j, derniereVue(vues, j.id));
         expect(msg).toBeDefined();
         expect(inst.recevoir(j.id, msg)).toBeUndefined();
-        // Une fois l’action faite, la vue ne demande plus rien au bot (sauf si l’étape a changé).
-        if (tele().etape === etape) expect(passagerClandestin.messageBot?.(() => alea.suivant(), j, derniereVue(vues, j.id))).toBeUndefined();
+        // Une fois l’action faite, la vue ne demande plus rien au bot (sauf si l’étape a changé, second vote compris).
+        const t = tele();
+        if (t.etape === etape && !(t.etape === "vote" && t.egalite)) expect(passagerClandestin.messageBot?.(() => alea.suivant(), j, derniereVue(vues, j.id))).toBeUndefined();
       }
     }
     inst.detruire();
@@ -195,22 +197,82 @@ describe("Passager clandestin : déroulement", () => {
     expect(faits).toHaveLength(3);
   });
 
-  it("égalité au vote : personne n’est éliminé, la manche suivante commence", () => {
+  it("égalité au vote : second vote entre les ex æquo seulement, qui départage", () => {
+    const { inst, ids, tele, vues } = lancer(4);
+    inst.demarrerJeu();
+    indices(inst, ids);
+    const [a, b, c, d] = ids as [string, string, string, string];
+    // a et b à 2 voix chacun.
+    inst.recevoir(a, { type: "vote", cible: b });
+    inst.recevoir(b, { type: "vote", cible: a });
+    inst.recevoir(c, { type: "vote", cible: b });
+    inst.recevoir(d, { type: "vote", cible: a });
+    const t = tele();
+    expect(t.etape === "vote" && t.egalite).toEqual([a, b]);
+    const vc = derniereVue(vues, c) as Extract<VueTelephonePassagerClandestin, { etape: "vote" }>;
+    expect(vc.egalite).toBe(true);
+    expect(vc.candidats).toEqual([a, b]);
+    expect(vc.monVote).toBeNull();
+    expect(typeof inst.recevoir(c, { type: "vote", cible: d })).toBe("string");
+    inst.recevoir(a, { type: "vote", cible: b });
+    inst.recevoir(b, { type: "vote", cible: a });
+    inst.recevoir(c, { type: "vote", cible: b });
+    inst.recevoir(d, { type: "vote", cible: b });
+    const rev = tele();
+    expect(rev.etape === "revelation" && rev.elimine?.joueurId).toBe(b);
+  });
+
+  it("nouvelle égalité au second vote : personne n’est éliminé, la manche suivante commence", () => {
+    const { inst, h, ids, tele } = lancer(4);
+    inst.demarrerJeu();
+    indices(inst, ids);
+    const [a, b, c, d] = ids as [string, string, string, string];
+    const tour = () => {
+      inst.recevoir(a, { type: "vote", cible: b });
+      inst.recevoir(b, { type: "vote", cible: a });
+      inst.recevoir(c, { type: "vote", cible: b });
+      inst.recevoir(d, { type: "vote", cible: a });
+    };
+    tour();
+    expect(tele().etape).toBe("vote");
+    tour();
+    const rev = tele();
+    expect(rev.etape === "revelation" && rev.elimine).toBeNull();
+    h.avancer(3000);
+    const t = tele();
+    expect(t.etape === "indices" && t.manche).toBe(2);
+    expect(t.etape === "indices" && t.enJeu).toHaveLength(4);
+  });
+
+  it("second vote sans réponse : se termine au bout de 60 s", () => {
     const { inst, h, ids, tele } = lancer(4);
     inst.demarrerJeu();
     indices(inst, ids);
     const [a, b, c, d] = ids as [string, string, string, string];
     inst.recevoir(a, { type: "vote", cible: b });
     inst.recevoir(b, { type: "vote", cible: a });
-    inst.recevoir(c, { type: "vote", cible: d });
-    inst.recevoir(d, { type: "vote", cible: c });
-    const rev = tele();
-    expect(rev.etape === "revelation" && rev.elimine).toBeNull();
-    h.avancer(3000);
-    const t = tele();
-    expect(t.etape).toBe("indices");
-    expect(t.etape === "indices" && t.manche).toBe(2);
-    expect(t.etape === "indices" && t.enJeu).toHaveLength(4);
+    inst.recevoir(c, { type: "vote", cible: b });
+    inst.recevoir(d, { type: "vote", cible: a });
+    h.avancer(59_000);
+    expect(tele().etape).toBe("vote");
+    h.avancer(1000);
+    expect(tele().etape).toBe("revelation");
+  });
+
+  it("partage tout ou rien : le passager seul s’il gagne, sinon tout l’équipage", () => {
+    const g = lancer(3);
+    g.inst.demarrerJeu();
+    indices(g.inst, g.ids);
+    voterContre(g.inst, g.ids, g.equipage[0]!, g.passager);
+    g.h.avancer(3000);
+    expect(g.inst.terminer().partage).toEqual([g.passager]);
+    const e = lancer(3);
+    e.inst.demarrerJeu();
+    indices(e.inst, e.ids);
+    voterContre(e.inst, e.ids, e.passager, e.equipage[0]!);
+    e.h.avancer(3000);
+    e.h.avancer(15_000);
+    expect([...(e.inst.terminer().partage ?? [])].sort()).toEqual([...e.equipage].sort());
   });
 
   it("à 3 joueurs, un membre de l’équipage éliminé : le passager gagne tout de suite", () => {

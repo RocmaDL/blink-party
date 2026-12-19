@@ -30,7 +30,8 @@ export interface Elimine {
 export type VueTelePassagerClandestin =
   | { etape: "intro"; regle: string; rappel: boolean }
   | { etape: "indices"; manche: number; finA: number; enJeu: IdJoueur[]; elimines: Elimine[]; ontEnvoye: IdJoueur[]; historique: IndicesJoueur[] }
-  | { etape: "vote"; manche: number; finA: number; enJeu: IdJoueur[]; elimines: Elimine[]; aVote: IdJoueur[]; historique: IndicesJoueur[] }
+  /** `egalite` : ex æquo du premier vote pendant le second vote (on ne vote que pour eux) ; null au premier vote. */
+  | { etape: "vote"; manche: number; finA: number; enJeu: IdJoueur[]; elimines: Elimine[]; egalite: IdJoueur[] | null; aVote: IdJoueur[]; historique: IndicesJoueur[] }
   | { etape: "revelation"; manche: number; finA: number; voix: { joueurId: IdJoueur; voix: number }[]; elimine: Elimine | null }
   | { etape: "derniereChance"; finA: number; passager: IdJoueur }
   | { etape: "resultats"; mot: string; passager: IdJoueur; gagnant: RolePassager; proposition: string | null; classement: IdJoueur[]; faitsMarquants: string[] };
@@ -39,7 +40,7 @@ export type VueTelePassagerClandestin =
 export type VueTelephonePassagerClandestin =
   | { etape: "intro"; regle: string; role: RolePassager; mot: string | null }
   | { etape: "indices"; manche: number; finA: number; role: RolePassager; mot: string | null; enJeu: boolean; monIndice: string | null }
-  | { etape: "vote"; manche: number; finA: number; role: RolePassager; mot: string | null; enJeu: boolean; candidats: IdJoueur[]; monVote: IdJoueur | null }
+  | { etape: "vote"; manche: number; finA: number; role: RolePassager; mot: string | null; enJeu: boolean; egalite: boolean; candidats: IdJoueur[]; monVote: IdJoueur | null }
   | { etape: "revelation"; manche: number; role: RolePassager; mot: string | null; elimine: Elimine | null }
   | { etape: "derniereChance"; finA: number; role: RolePassager; mot: string | null; moi: boolean; maProposition: string | null }
   | { etape: "resultats"; rang: number; gagnant: RolePassager; role: RolePassager; mot: string };

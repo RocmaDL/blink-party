@@ -6,6 +6,13 @@
 
 Titouan veut un mini-jeu de déduction de la famille d’Undercover, mais plus rapide et plus simple que la fiche « Mot de travers » : pas de mot voisin, un seul joueur sans mot, trois manches au plus. Le PRD cite Undercover parmi les jeux attendus pour le 31 (`Blink Party — PRD.md`, ligne 127). Aucun mini-jeu de ce type n’est codé : seul « Compte juste » est au registre.
 
+## 1 bis. Changements après le premier essai (19 décembre, soir)
+
+Décisions de Titouan, qui remplacent ce qui suit quand ils se contredisent :
+- **Égalité au vote : second vote** entre les ex æquo seulement, 60 s au plus (il finit dès que tout le monde a voté). Nouvelle égalité : personne ne descend. Le jeu passe à `dureeJeuSecondes: 210` (plafond du moteur), exception assumée au 150 s du contrat.
+- **Tout ou rien** (remplace le §7 pour les pièces) : la cagnotte, somme du barème par rang, va au passager seul s’il gagne ; sinon tout l’équipage se la partage à parts égales (arrondi à l’entier inférieur). Les perdants ne touchent rien. Le contrat gagne le champ facultatif `ResultatMiniJeu.partage`. Le classement reste rendu (objet gratuit du 1er, statistiques).
+- **Télé : les indices de la manche apparaissent un par un** au moment du vote.
+
 ## 2. Décisions de Titouan
 
 1. Tout le monde reçoit le même mot, sauf **un seul joueur qui n’a pas de mot** (le Mister White d’Undercover). Pas de rôle à mot voisin.

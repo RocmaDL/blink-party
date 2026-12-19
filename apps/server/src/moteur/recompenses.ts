@@ -20,10 +20,12 @@ export function entrerRecompenses(p: Partie): void {
   let gagnant: IdJoueur | null = null;
 
   if (mj && !mj.annule && mj.classement) {
+    // Partage : la cagnotte (somme du barème) va aux gagnants à parts égales, les autres ne touchent rien.
+    const part = mj.partage && mj.partage.length > 0 ? Math.floor(gains.reduce((a, b) => a + b, 0) / mj.partage.length) : null;
     mj.classement.forEach((id, i) => {
       const j = p.joueur(id);
-      const gain = gains[Math.min(i, gains.length - 1)] ?? 0;
-      p.api.gagnerPieces(id, gain, `mini-jeu, rang ${i + 1}`);
+      const gain = part === null ? (gains[Math.min(i, gains.length - 1)] ?? 0) : mj.partage!.includes(id) ? part : 0;
+      if (gain > 0 || part === null) p.api.gagnerPieces(id, gain, part === null ? `mini-jeu, rang ${i + 1}` : "mini-jeu, partage");
       j.stats.rangsMiniJeu.push(i + 1);
     });
     gagnant = mj.classement[0] ?? null;

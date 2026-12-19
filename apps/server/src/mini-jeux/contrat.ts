@@ -66,6 +66,11 @@ export interface ResultatMiniJeu {
   classement: IdJoueur[];
   stats?: Record<IdJoueur, StatsMiniJeu>;
   faitsMarquants?: string[];
+  /**
+   * Facultatif : les gagnants se partagent à parts égales la cagnotte du mini-jeu (somme du barème par rang) ;
+   * les autres participants ne touchent rien. Absent : barème par rang habituel.
+   */
+  partage?: IdJoueur[];
 }
 
 export interface InstanceMiniJeu {

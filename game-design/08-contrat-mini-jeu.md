@@ -65,6 +65,8 @@ interface ResultatMiniJeu {
 
 Le moteur applique les récompenses **à partir du classement**. Le mini-jeu ne choisit rien.
 
+**Exception, tout ou rien** : un mini-jeu peut renvoyer `partage` (liste de gagnants). Le moteur donne alors la cagnotte, somme de la ligne du barème, aux gagnants à parts égales (arrondi inférieur) ; les autres ne touchent rien. Le mini-jeu ne fixe toujours aucun montant. Utilisé par Passager clandestin.
+
 | Joueurs | 1er | 2e | 3e | 4e | 5e | 6e | 7e | 8e |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 3 | 8 | 5 | 2 | | | | | |

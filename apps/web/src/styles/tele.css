@@ -181,3 +181,8 @@
 .pc-nom { font: 700 44px/1 var(--police-texte); white-space: nowrap; }
 .pc-indices { flex: 1; text-align: right; font: 700 40px/1.1 var(--police-texte); color: var(--c-brume); }
 .pc-rang { font: 800 56px/1 var(--police-texte); width: 64px; text-align: center; }
+
+/* Passager clandestin : l’indice de la manche apparaît joueur après joueur (délai posé en ligne). */
+.pc-apparait { display: inline-block; opacity: 0; animation: pc-apparait 400ms ease-out forwards; }
+@keyframes pc-apparait { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pc-apparait { animation: none; opacity: 1; } }
