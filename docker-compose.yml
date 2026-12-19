@@ -34,6 +34,7 @@ services:
       HOME: /tmp
       DATABASE_URL: postgresql://blink:blink@db:5432/blink
       BLINK_TOURS_MAX: ${BLINK_TOURS_MAX:-}
+      BLINK_MINI_JEU: ${BLINK_MINI_JEU:-}
       PORT: "2567"
       HOST_LAN_IP: ${HOST_LAN_IP:-127.0.0.1}
       NODE_ENV: development

@@ -33,4 +33,19 @@ describe("bots et mini-jeux", () => {
       restaurer();
     }
   });
+
+  it("BLINK_MINI_JEU saute le plateau et rejoue le même mini-jeu à chaque tour", () => {
+    process.env["BLINK_MINI_JEU"] = "passager-clandestin";
+    try {
+      const banc = creerBanc({ humains: 0, bots: 2, graine: 1 });
+      banc.partie.lancer(banc.capitaine);
+      expect(banc.partie.s.phase).toBe("transition_mini_jeu");
+      avancerJusqua(banc, () => banc.partie.s.phase === "mini_jeu");
+      avancerJusqua(banc, () => banc.partie.s.phase === "annonce_tour" || banc.partie.s.phase === "transition_mini_jeu");
+      avancerJusqua(banc, () => banc.partie.s.phase === "mini_jeu");
+      expect(banc.partie.s.historiqueMiniJeux).toEqual(["passager-clandestin", "passager-clandestin"]);
+    } finally {
+      delete process.env["BLINK_MINI_JEU"];
+    }
+  });
 });

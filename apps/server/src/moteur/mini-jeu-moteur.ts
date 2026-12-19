@@ -11,6 +11,8 @@ const PLAFOND_MINI_JEU_MS = 240_000;
 
 /** Mini-jeux jouables avec ces joueurs ; jamais le même deux fois de suite quand il y a le choix. */
 export function selectionnerMiniJeu(p: Partie, nombreJoueurs: number): ModuleMiniJeu | null {
+  const force = miniJeuForce();
+  if (force) return force;
   const possibles = [...REGISTRE_MINI_JEUX.values()].filter(
     (m) => nombreJoueurs >= m.declaration.joueursMin && nombreJoueurs <= m.declaration.joueursMax && m.declaration.besoins.length === 0,
   );
@@ -18,6 +20,15 @@ export function selectionnerMiniJeu(p: Partie, nombreJoueurs: number): ModuleMin
   const dernier = p.s.historiqueMiniJeux[p.s.historiqueMiniJeux.length - 1];
   const autres = possibles.filter((m) => m.declaration.id !== dernier);
   return p.rng.choisir(autres.length > 0 ? autres : possibles);
+}
+
+/**
+ * Mode test : `BLINK_MINI_JEU=<id>` saute le plateau et enchaîne ce mini-jeu à chaque tour.
+ * shortcut: lu dans l’environnement du serveur, pas un réglage de partie ; à remplacer par un réglage du lobby si on le garde.
+ */
+export function miniJeuForce(): ModuleMiniJeu | null {
+  const id = process.env["BLINK_MINI_JEU"];
+  return id ? (REGISTRE_MINI_JEUX.get(id) ?? null) : null;
 }
 
 interface Verrou {

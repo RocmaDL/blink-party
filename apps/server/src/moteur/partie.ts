@@ -34,7 +34,7 @@ import { DUREES, REGLAGES, plafonnerTours, prixBlinkPour, toursPour, type Durees
 import { recevoirFiniTele, replanifierAttenteTele, type AttenteTele } from "./synchro-tele.js";
 import type { EtatMoteur, JoueurEtat, StatsJoueur, TourJoueur } from "./types.js";
 import { construireEtatPrive, construireEtatPublic } from "./vues.js";
-import { messageMiniJeu } from "./mini-jeu-moteur.js";
+import { messageMiniJeu, miniJeuForce } from "./mini-jeu-moteur.js";
 
 export interface EcouteurPartie {
   etat?(etat: EtatPublic): void;
@@ -919,7 +919,11 @@ export class Partie {
       this.s.categoriesBlinksFilants = this.categoriesApplicables();
       this.s.joueurs.forEach((j, i) => (j.arriveeSeq = i + 1));
       this.s.ordre = [];
-      this.aller("ordre_passage");
+      // Mode test (BLINK_MINI_JEU) : sans ordre de passage, chaque tour va droit au mini-jeu (tour 1 : joueurs actifs).
+      if (miniJeuForce()) {
+        this.s.tour = 1;
+        this.aller("transition_mini_jeu");
+      } else this.aller("ordre_passage");
     });
   }
 
