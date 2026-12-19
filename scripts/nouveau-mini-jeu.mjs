@@ -213,6 +213,7 @@ function creer(id, nom) {
 Suite :
   1. Cherchez les « TODO » dans les quatre fichiers créés et écrivez votre logique.
   2. npm run typecheck -w @blink/server && npm run test -w @blink/server && npm run typecheck -w @blink/web
+     (le test généré appelle le banc de conformité commun : il vous dit précisément quoi corriger)
   3. Guide : docs/ajouter-un-mini-jeu.md (essai avec les bots, liste de contrôle).
   Retirer ce mini-jeu : npm run nouveau-mini-jeu -- --supprimer ${id}`);
 }

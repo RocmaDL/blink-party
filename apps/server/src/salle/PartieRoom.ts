@@ -9,6 +9,8 @@ import { vueMiniJeuCourante } from "../moteur/mini-jeu-moteur.js";
 import { Partie, type EcouteurPartie, type OptionsPartie } from "../moteur/partie.js";
 import type { EtatMoteur } from "../moteur/types.js";
 import type { Persistance } from "../persistance/interface.js";
+import { tailleJson } from "../mini-jeux/schema.js";
+import { MESSAGE_MAX_OCTETS } from "../mini-jeux/verification.js";
 
 export interface DependancesSalle {
   persistance: Persistance;
@@ -121,9 +123,10 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
       });
       quand("reglages", (_c, id, m) => {
         if (!estObjet(m)) throw new ErreurJeu("message_invalide", "Message de réglages invalide.");
-        if (m["dureeMinutes"] === undefined && m["preset"] === undefined) throw new ErreurJeu("message_invalide", "Message de réglages invalide.");
+        if (m["dureeMinutes"] === undefined && m["preset"] === undefined && m["sonTele"] === undefined) throw new ErreurJeu("message_invalide", "Message de réglages invalide.");
         if (m["dureeMinutes"] !== undefined) this.partie.definirDuree(id, m["dureeMinutes"]);
         if (m["preset"] !== undefined) this.partie.definirPreset(id, m["preset"]);
+        if (m["sonTele"] !== undefined) this.partie.definirSonTele(id, m["sonTele"]);
       });
       quand("bot:ajouter", (_c, id) => this.partie.ajouterBot(id));
       quand("bot:retirer", (_c, id) => this.partie.retirerBot(id));
@@ -151,6 +154,9 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
       quand("action", (_c, id, m) => this.partie.agir(id, parserAction(m)));
       quand("miniJeu", (_c, id, m) => {
         if (!estObjet(m) || !("message" in m)) throw new ErreurJeu("message_invalide", "Message de mini-jeu invalide.");
+        // Rejet au plus tôt d’un message trop gros (le détail — schéma, débit — est vérifié par le moteur).
+        const taille = tailleJson(m["message"]);
+        if (taille === null || taille > MESSAGE_MAX_OCTETS) throw new ErreurJeu("message_invalide", "Message de mini-jeu trop gros ou invalide.");
         this.partie.envoyerMiniJeu(id, m["message"]);
       });
       // La télé (et elle seule) annonce qu’elle a fini de jouer des événements : le serveur passe à l’étape suivante.

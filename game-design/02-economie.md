@@ -6,7 +6,7 @@ Toutes les valeurs sont regroupées dans `simulation/reglages.json`. Ce sont des
 
 | Élément | Valeur | Remarque |
 | --- | --- | --- |
-| Pièces de départ | 8 | Insuffisant pour un Blink : le premier achat arrive vers le tour 3. |
+| Pièces de départ | 0 | Décision du 19 décembre 2026 : tout se gagne en jouant ; le joueur à 0 pièce n’a rien à acheter à la Station (la fenêtre ne s’ouvre pas). |
 | Prix du Blink | 10, 15, 20, 25 ou 30 selon le nombre de tours (tableau plus bas) | **20 pour la partie de 60 min à 3 ou 4 joueurs (12 tours)**, comme le PRD. |
 | Case Bleue | +3 pièces | |
 | Case Rouge | −3 pièces (jamais sous 0) | |
@@ -48,7 +48,7 @@ Ces valeurs sont une table explicite (pas une formule) : elles sont lues telles
 
 ### Revenu moyen
 
-Mesure de la simulation : environ 93 pièces gagnées par joueur sur 12 tours, pièces de départ comprises, quel que soit le nombre de joueurs. Les gains de mini-jeu en font en moyenne 5 par tour (table ci-dessus), soit environ 60 ; le reste vient des cases, des événements Chaos, des vols et du rattrapage. Pour environ 2,2 Blinks à 20 pièces (44), 12 % en objets et environ 28 pièces non dépensées en fin de partie (voir « Limites »).
+Mesure de la simulation (faite avec 25 pièces au départ, non refaite à 0, donc à revoir ; valeur non vérifiée) : environ 93 pièces gagnées par joueur sur 12 tours, pièces de départ comprises, quel que soit le nombre de joueurs. Les gains de mini-jeu en font en moyenne 5 par tour (table ci-dessus), soit environ 60 ; le reste vient des cases, des événements Chaos, des vols et du rattrapage. Pour environ 2,2 Blinks à 20 pièces (44), 12 % en objets et environ 28 pièces non dépensées en fin de partie (voir « Limites »).
 
 ## Rattrapage
 

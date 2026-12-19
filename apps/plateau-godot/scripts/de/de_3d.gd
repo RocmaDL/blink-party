@@ -17,6 +17,8 @@ const POINTS: Dictionary = {
 	6: [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 0), Vector2(1, 0), Vector2(-1, 1), Vector2(1, 1)],
 }
 const TAILLE: float = 1.25
+## Hauteur du sommet de l’arc du lancer (m) : 1 m, pour que le dé reste dans le cadre (avant : 2,1 m).
+const HAUTEUR_ARC: float = 1.0
 
 var valeur_affichee: int = 0
 var _cube: Node3D
@@ -90,7 +92,7 @@ func _vol(t: float, q_deb: Quaternion, q_fin: Quaternion) -> void:
 	var spin: Quaternion = Quaternion(Vector3(0.6, 1.0, 0.35).normalized(), (1.0 - t) * TAU * 2.5)
 	var base: Quaternion = q_deb.slerp(q_fin, smoothstep(0.0, 1.0, t))
 	_cube.quaternion = spin * base
-	_cube.position.y = 3.0 * t * (1.0 - t) * 4.0 * 0.7
+	_cube.position.y = HAUTEUR_ARC * 4.0 * t * (1.0 - t)
 
 
 func _terminer() -> void:

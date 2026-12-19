@@ -1,7 +1,7 @@
 {
   "_commentaire": "Valeurs de départ, à valider à la partie de test. Toutes les valeurs d’économie vivent ici.",
   "tours_par_defaut": 10,
-  "pieces_depart": 25,
+  "pieces_depart": 0,
   "prix_blink": 20,
   "des": {
     "faces": 6

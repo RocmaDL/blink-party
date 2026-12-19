@@ -286,8 +286,15 @@ func _lancer_demo(args: PackedStringArray) -> void:
 		var act: String = _arg_valeur("--actif", "")
 		if act != "":
 			demo.actif = act
-			demo.etape = "deplacement"
+			demo.etape = _arg_valeur("--etape", "deplacement")    # ex. --etape=station
+			var sur: String = _arg_valeur("--case", "")           # ex. --case=P24 : pose le joueur actif
+			if sur != "":
+				demo.joueur(act)["position"] = sur
 		demo.publier_etat()
+		if args.has("--de"):
+			_boucle_de(act)
+		elif args.has("--marche"):
+			_boucle_marche(act, int(_arg_valeur("--marche", "6")))
 		return
 	if args.has("--video"):
 		demo.scenario_video()
@@ -295,6 +302,29 @@ func _lancer_demo(args: PackedStringArray) -> void:
 		demo.scenario_station()
 	else:
 		demo.boucle()
+
+
+## Démonstration du cadrage du dé (option `--fixe --actif=<id> --de`, avec `--video`) : un lancer toutes les 4 s.
+func _boucle_de(act: String) -> void:
+	demo.actif = act if act != "" else "j1"
+	demo.etape = "deplacement"
+	demo.publier_etat()
+	await demo.attendre(3.0)
+	var valeurs: Array = [5, 2, 6]
+	var i: int = 0
+	while true:
+		var v: int = int(valeurs[i % valeurs.size()])
+		await demo.lot([demo.ev("de", {"joueurId": demo.actif, "valeurs": [v], "total": v})])
+		await demo.attendre(2.0)
+		i += 1
+
+
+## Démonstration d’un trajet (option `--fixe --actif=<id> --case=<id> --marche=<pas>`, avec `--video`) :
+## le joueur enchaîne des tours de `pas` cases, pour contrôler la caméra le long du plateau.
+func _boucle_marche(act: String, pas: int) -> void:
+	await demo.attendre(2.0)
+	while true:
+		await demo.tour_de(act, pas, ["P03"], false)
 
 
 func _rng_decor() -> RandomNumberGenerator:

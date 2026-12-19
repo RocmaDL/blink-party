@@ -35,3 +35,11 @@ export interface Plateau {
 export function navetteOuverteAuTour(tour: number): number {
   return ((Math.max(1, tour) - 1) % 3) + 1;
 }
+
+/** Ajout : nom français d’un quartier, avec l’article, pour les textes visibles (« vers le Port »). */
+export const LIBELLE_QUARTIER: Record<NonNullable<CasePlateau["quartier"]>, string> = {
+  potager: "le Potager",
+  observatoire: "l’Observatoire",
+  port: "le Port",
+  verger: "le Verger",
+};

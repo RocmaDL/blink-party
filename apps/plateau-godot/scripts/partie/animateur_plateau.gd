@@ -9,6 +9,8 @@ const SCENE_VOL: PackedScene = preload("res://scenes/scenes_speciales/VolBlink.t
 const ROSE: Color = Color("FF6FD8")
 const LAMPE: Color = Color("FFF3D6")
 const SAUMON: Color = Color("FF6B4A")
+## Recul de la caméra (m) pendant le lancer du dé, rétabli ensuite.
+const RECUL_DE: float = 2.5
 
 var plateau: Plateau
 var etat: EtatPlateau
@@ -126,6 +128,8 @@ func _de(ev: Dictionary) -> void:
 	plateau.de.position = pion.position + haut + (droite * -0.85 if deux else Vector3.ZERO)
 	Sons.jouer("de_roule")
 	plateau.de.frappe.connect(Sons.jouer.bind("de_stop"), CONNECT_ONE_SHOT)
+	# cadrage : la caméra recule pendant le lancer pour garder le dé dans le cadre
+	plateau.camera.zoom(plateau.camera.distance_suivi + RECUL_DE)
 	plateau.de.lancer(int(valeurs[0]), yaw)
 	if deux:
 		if _de2 == null:
@@ -134,6 +138,7 @@ func _de(ev: Dictionary) -> void:
 		_de2.position = pion.position + haut + droite * 0.85
 		_de2.lancer(int(valeurs[1]), yaw)
 	await plateau.de.fini
+	plateau.camera.zoom(plateau.camera.distance_suivi)    # fin du recul : retour à la distance de suivi
 	if deux:
 		_nombre_flottant(pion, "= %d" % total, LAMPE, 1.0)
 
@@ -176,7 +181,10 @@ func _pas(evs: Array) -> void:
 	var fin_pas: Callable = func(index: int, _p: Vector3) -> void:
 		pion.afficher_compteur(restants[index])
 		pion.case_id = cibles[index]
-		plateau.camera.regler_yaw(plateau.yaw_pour_case(cibles[index]))
+		# l’angle ne change qu’aux frontières de quartier (pas à chaque case) ; transition douce côté caméra
+		var avant: String = cibles[index - 1] if index > 0 else depart
+		if d.quartier_change(avant, cibles[index]):
+			plateau.camera.regler_yaw(plateau.yaw_pour_case(cibles[index]))
 		Sons.jouer("saut_case", index)
 		Sons.jouer("compteur_tic", index)
 		if index < cibles.size() - 1:

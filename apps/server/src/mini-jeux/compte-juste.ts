@@ -8,12 +8,12 @@ import {
   type VueTeleCompteJuste,
   type VueTelephoneCompteJuste,
 } from "@blink/shared";
-import { Alea } from "../moteur/alea.js";
 import type { ContexteMiniJeu, IdJoueur, InstanceMiniJeu, ModuleMiniJeu, ResultatMiniJeu } from "./contrat.js";
+import { S } from "./schema.js";
 
 const DUREE_JEU_S = 45;
-const REGLE = "Devine le nombre de pièces dans le pot : le plus proche gagne.";
-const RAPPEL = "Même règle : le plus proche du bon nombre l’emporte.";
+const REGLE = "Devine le nombre de pièces dans le pot : le plus proche gagne.";
+const RAPPEL = "Même règle : le plus proche du bon nombre l’emporte.";
 
 interface Reponse {
   valeur: number;
@@ -22,6 +22,8 @@ interface Reponse {
 
 export const compteJuste: ModuleMiniJeu = {
   declaration: {
+    contrat: 1,
+    absent: "dernier",
     id: ID_COMPTE_JUSTE,
     nom: { fr: "Compte juste", en: "Spot On" },
     regleEnUnePhrase: { fr: REGLE },
@@ -38,11 +40,9 @@ export const compteJuste: ModuleMiniJeu = {
   },
 
   creer(ctx: ContexteMiniJeu): InstanceMiniJeu {
-    // Hasard dérivé de la graine du moteur, jamais Math.random().
-    const alea = new Alea(ctx.graine);
-    const vraiNombre = 20 + Math.floor(alea.suivant() * 180);
+    // Hasard dérivé de la graine du moteur (ctx.alea), jamais Math.random().
+    const vraiNombre = ctx.alea.entier(20, 199);
     const reponses = new Map<IdJoueur, Reponse>();
-    const connectes = new Set(ctx.joueurs.filter((j) => j.connecte).map((j) => j.id));
     const ids = ctx.joueurs.map((j) => j.id);
     let phaseJeu = false;
     let finA = 0;
@@ -73,7 +73,8 @@ export const compteJuste: ModuleMiniJeu = {
       }
     };
 
-    const toutLeMondeARepondu = (): boolean => [...connectes].every((id) => reponses.has(id));
+    // Les présents : humains connectés et bots qui ont une stratégie (un bot passif ne fait pas attendre).
+    const toutLeMondeARepondu = (): boolean => [...ctx.presents()].every((id) => reponses.has(id));
 
     return {
       demarrerIntro() {
@@ -87,9 +88,10 @@ export const compteJuste: ModuleMiniJeu = {
 
       demarrerJeu() {
         phaseJeu = true;
-        finA = ctx.horloge.maintenant() + DUREE_JEU_S * 1000;
+        // Fin réelle imposée par le moteur (elle peut être plus courte que DUREE_JEU_S).
+        finA = ctx.finJeuA() ?? ctx.horloge.maintenant() + DUREE_JEU_S * 1000;
         afficherJeu();
-        if (connectes.size === 0) ctx.signaler.jeuTermine();
+        if (ctx.presents().size === 0) ctx.signaler.jeuTermine();
       },
 
       recevoir(joueur, message) {
@@ -106,26 +108,28 @@ export const compteJuste: ModuleMiniJeu = {
         return undefined;
       },
 
-      joueurDeconnecte(joueur) {
-        connectes.delete(joueur);
+      joueurDeconnecte() {
+        // Le moteur a déjà retiré le joueur de ctx.presents().
         if (phaseJeu && toutLeMondeARepondu()) ctx.signaler.jeuTermine();
       },
 
-      joueurReconnecte(joueur) {
-        connectes.add(joueur);
+      joueurReconnecte() {
         if (phaseJeu) afficherJeu();
       },
 
       terminer(): ResultatMiniJeu {
         phaseJeu = false;
-        const ordre = [...ids].sort((a, b) => {
+        // Meilleur score = plus petit écart ; sans réponse : derrière (absent de `scores`).
+        const scores = new Map<IdJoueur, number>();
+        for (const id of ids) {
+          const e = ecartDe(id);
+          if (e !== null) scores.set(id, -e);
+        }
+        const ordre = ctx.classer(scores, (a, b) => {
           const ra = reponses.get(a);
           const rb = reponses.get(b);
-          if (!ra && !rb) return a < b ? -1 : 1; // départage stable
-          if (!ra) return 1; // pas de réponse : derrière
-          if (!rb) return -1;
-          const ecart = Math.abs(ra.valeur - vraiNombre) - Math.abs(rb.valeur - vraiNombre);
-          return ecart !== 0 ? ecart : ra.heure - rb.heure; // égalité : le plus rapide
+          if (!ra || !rb) return a < b ? -1 : 1; // pas de réponse : départage stable par identifiant
+          return ra.heure - rb.heure; // égalité d’écart : le plus rapide
         });
         resultat = {
           classement: ordre,
@@ -159,11 +163,15 @@ export const compteJuste: ModuleMiniJeu = {
       detruire() {
         phaseJeu = false;
         reponses.clear();
-        connectes.clear();
       },
     };
   },
 
-  // Un bot devine au hasard dans la fourchette réaliste du pot.
-  messageBot: (alea) => ({ valeur: 20 + Math.floor(alea() * 180) }),
+  // Les messages des téléphones : un objet { valeur } (la valeur est contrôlée plus finement par le jeu).
+  messages: S.objet({ valeur: S.nombre(-1e9, 1e9) }),
+
+  // Un bot devine au hasard dans la fourchette réaliste du pot, un peu après le début du jeu.
+  strategieBot: ({ alea, dureeJeuMs }) => [
+    { apresMs: alea.entier(1000, Math.max(2000, Math.min(dureeJeuMs * 0.6, 20_000))), message: { valeur: alea.entier(20, 199) } },
+  ],
 };

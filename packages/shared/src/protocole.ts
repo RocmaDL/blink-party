@@ -108,6 +108,8 @@ export interface EtatPublic {
     modeTest: boolean;
     /** Ajout : préréglage en vigueur (absent = « fete » pour un serveur plus ancien). */
     preset?: PresetPartie;
+    /** Ajout : son de la télé (défaut `true`), commandé par le Capitaine ; la télé applique le muet. */
+    sonTele?: boolean;
   };
   /** Heure de fin estimée (ms), affichée dans le lobby et pendant la partie. */
   heureFinEstimee: number | null;
@@ -268,7 +270,7 @@ export interface MessagesServeur {
 export interface MessagesClient {
   profil: { pseudo: string; astre: Astre; couleur: Couleur };
   /** `dureeMinutes` devient facultatif, `preset` est ajouté (facultatif) : au moins un des deux. Capitaine, lobby seulement. */
-  reglages: { dureeMinutes?: DureeMinutes; preset?: PresetPartie };
+  reglages: { dureeMinutes?: DureeMinutes; preset?: PresetPartie; sonTele?: boolean };
   "bot:ajouter": Record<string, never>;
   "bot:retirer": Record<string, never>;
   "joueur:retirer": { joueurId: IdJoueur };

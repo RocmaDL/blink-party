@@ -85,6 +85,11 @@ export function offresPourJoueur(p: Partie, j: JoueurEtat): OffreStation[] {
   });
 }
 
+/** Vrai si le joueur peut acheter au moins une offre de la Station (sinon la fenêtre ne s’ouvre pas). */
+export function peutAcheterStation(p: Partie, j: JoueurEtat): boolean {
+  return offresPourJoueur(p, j).some((o) => o.achetable);
+}
+
 /** Ouvre la fenêtre d’achat (8 s) du joueur actif ; le minuteur est posé par l’étape « station ». */
 export function ouvrirFenetreStation(p: Partie): void {
   const station = p.s.station;

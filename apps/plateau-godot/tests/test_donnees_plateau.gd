@@ -46,3 +46,32 @@ func test_navette_fermee_non_empruntable() -> void:
 	assert_true(p.suivants_ouverts("P03", 1).has("N1a"))
 	assert_false(p.suivants_ouverts("P03", 2).has("N1a"))
 	assert_true(p.est_embranchement_ouvert("P02", 1))
+
+
+# --- caméra : l’angle ne change qu’aux frontières de quartier (19/12/2026)
+
+func _deux_quartiers() -> DonneesPlateau:
+	var cases: Array = []
+	for id: String in ["A1", "A2", "B1", "B2", "N1"]:
+		cases.append({"id": id, "type": "bleue", "x": 0.0, "y": 0.0, "z": 0.0, "quartier": "potager" if id.begins_with("A") else "port"})
+	var liens: Array = [{"de": "A1", "vers": "A2"}, {"de": "A2", "vers": "B1"}, {"de": "B1", "vers": "B2"}]
+	var d: DonneesPlateau = DonneesPlateau.depuis_dictionnaire({"cases": cases, "liens": liens})
+	d._case_navette["N1"] = 1
+	return d
+
+
+func test_yaw_inchange_dans_un_quartier() -> void:
+	var d: DonneesPlateau = _deux_quartiers()
+	assert_false(d.quartier_change("A1", "A2"))
+	assert_false(d.quartier_change("B1", "B2"))
+
+
+func test_yaw_change_a_la_frontiere() -> void:
+	var d: DonneesPlateau = _deux_quartiers()
+	assert_true(d.quartier_change("A2", "B1"))
+
+
+func test_yaw_navette() -> void:
+	var d: DonneesPlateau = _deux_quartiers()
+	assert_false(d.quartier_change("A2", "N1"), "arriver sur une navette garde l’angle")
+	assert_true(d.quartier_change("N1", "B1"), "sortir d’une navette réoriente")

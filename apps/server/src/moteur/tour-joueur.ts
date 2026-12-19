@@ -11,7 +11,7 @@ import { nouveauTourJoueur } from "./partie.js";
 import { calculerChoixRoute, choisirRoute, navettesOuvertes, routeParDefaut, sensDe } from "./route-moteur.js";
 import { BLINK_ACHAT_SANS_REPONSE } from "./reglages.js";
 import { resoudreCaseJoueur } from "./resolution-moteur.js";
-import { fermerStationJoueur, ouvrirFenetreStation } from "./station-moteur.js";
+import { fermerStationJoueur, ouvrirFenetreStation, peutAcheterStation } from "./station-moteur.js";
 import { attendreTele } from "./synchro-tele.js";
 import type { JoueurEtat } from "./types.js";
 
@@ -309,8 +309,17 @@ function finDeplacement(p: Partie): void {
 function entrerStation(p: Partie): void {
   const j = actif(p);
   entrerEtape(p, "station");
+  const avant = p.s.compteurEvenements;
   // Le module de case ouvre la Station pour ce joueur (offre commune de la manche) et annonce son arrivée.
   REGISTRE_CASES.get("boutique")?.resoudre({ api: p.api, joueur: j, caseId: j.position as IdCase });
+  // Rien à acheter (0 pièce, inventaire plein, stock épuisé) : pas de fenêtre de 8 s pour rien.
+  if (!peutAcheterStation(p, j)) {
+    j.tour.stationFerme = true;
+    p.evenement({ type: "message", texte: "Rien à ta portée pour l’instant." });
+    p.signaler();
+    finStation(p, avant);
+    return;
+  }
   ouvrirFenetreStation(p);
   attendreJoueur(p, j, dureeMs("achat_max"));
   p.bots.planifierEtape();

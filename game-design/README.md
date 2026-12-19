@@ -34,7 +34,7 @@ On gagne avec le plus de Blinks. Sur le Potager de Saturne, le Blink coûte 20 p
 - Les objets se jouent au début du tour, avant le dé. Le joueur choisit sa prochaine case à chaque embranchement.
 - Le Blink coûte 20 pièces, s’achète en passant, puis est déplacé immédiatement. Un silence vaut refus.
 - La Station n’est ouverte qu’au joueur qui s’arrête sur sa case.
-- Économie de référence : 25 pièces au départ, case bleue +4, case rouge −2 ; à quatre joueurs, les récompenses du mini-jeu vont de 15 à 4 pièces.
+- Économie de référence : 0 pièce au départ, case bleue +4, case rouge −2 ; à quatre joueurs, les récompenses du mini-jeu vont de 15 à 4 pièces.
 - Les règles précédentes de simultanéité sont abandonnées ; les détails des exceptions, du joueur absent et des acquittements sont dans `01-boucle-de-tour.md`.
 
 Les résultats de simulation et les paramètres complets sont dans `05b-plateau-potager-saturne.md` et `simulation/`. Les valeurs restent à valider pendant la partie de test du 27 ou du 28 décembre.

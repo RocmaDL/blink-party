@@ -214,6 +214,16 @@ export function Attente({ etat, moi, capitaine, envoyer, surInviter }: { etat: E
                 </button>
               ))}
             </div>
+            <button
+              type="button"
+              className="lobby-son"
+              role="switch"
+              aria-checked={etat.reglages.sonTele !== false}
+              onClick={() => envoyer("reglages", { sonTele: etat.reglages.sonTele === false })}
+            >
+              <span>Son de la télé</span>
+              <span className="lobby-son__etat">{etat.reglages.sonTele !== false ? "Activé" : "Coupé"}</span>
+            </button>
             <button type="button" className="bp-bouton bp-bouton--large" onClick={fermerReglages}>OK</button>
           </>
         } />

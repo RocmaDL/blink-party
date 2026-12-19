@@ -279,6 +279,7 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
                 surPleinEcran={() => setFeuillePleinEcran(true)}
                 surProfil={() => setEdition(true)}
                 surQuitter={() => setConfirmerDepart(true)}
+                sonTele={capitaine ? { actif: etat.reglages.sonTele !== false, basculer: () => envoyer("reglages", { sonTele: etat.reglages.sonTele === false }) } : undefined}
               />
             </>
           }

@@ -95,7 +95,7 @@ export function construireEtatPublic(p: Partie): EtatPublic {
     sousPhase: s.sousPhase,
     maintenantServeur: p.horloge.maintenant(),
     phaseFinA: s.phaseFinA,
-    reglages: { dureeMinutes: s.dureeMinutes, toursTotal: s.toursTotal, modeTest: visibles.some((j) => j.estBot), preset: s.preset },
+    reglages: { dureeMinutes: s.dureeMinutes, toursTotal: s.toursTotal, modeTest: visibles.some((j) => j.estBot), preset: s.preset, sonTele: s.sonTele !== false },
     heureFinEstimee,
     tour: s.tour,
     ordre: [...s.ordre],

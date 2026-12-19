@@ -8,7 +8,7 @@ Tous les paramètres sont dans `simulation/reglages.json` (clé indiquée). Proc
 | 2 | Nombre de tours à 60 min, 8 joueurs (`duree`) | 10 | L’heure de fin réelle contre l’heure estimée | Corriger les durées |
 | 3 | Fenêtre objets et dé | 10 s objets, 15 s au plus pour le dé | Combien d’objets sont jetés ? Les joueurs ont-ils le temps de lire ? | 12 s ou 8 s |
 | 4 | Choix de route | 6 s | Combien de routes par fourche ? Joueurs perdus ? | 8 s |
-| 5 | Pièces de départ (`pieces_depart`) | 8 | Premier achat de Blink : à quel tour ? | 8 à 12 |
+| 5 | Pièces de départ (`pieces_depart`) | 0 (valeur de départ du 19 décembre 2026) | Premier achat de Blink : à quel tour ? | 8 à 12 |
 | 6 | Prix du Blink (`prix_blink_par_tours`) | 20 à 12 tours | Blinks par joueur à la fin avant bonus : cible 2 | ±5 |
 | 7 | Case Bleue (`cases.bleue`) | +3 | Les joueurs visent-ils les Bleues ? Trop riches ? | 2 ou 4 |
 | 8 | Case Rouge (`cases.rouge`) | −3 | Les joueurs ressentent-ils la perte ? | 2 à 5 |

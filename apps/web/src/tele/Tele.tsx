@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Evenement, EtatPublic } from "@blink/shared";
 import { chargerConfig } from "../lib/config";
 import { useCompteARebours } from "../lib/horloge";
-import { abonnerSon, debloquerSon, lireSonCoupe, reglerSonCoupe, sonDebloque } from "../lib/son";
+import { debloquerSon, reglerSonCoupe, sonCoupeDepuis, sonDebloque } from "../lib/son";
 import { arreterBoucle, demarrerBoucle, jouerSon } from "../lib/sons";
 import { progressionBrute } from "../lib/pont-plateau-chargement";
 import { useSalle, type VueMiniJeu, type StatutSalle } from "../lib/salle";
@@ -40,14 +40,11 @@ export function groupeDe(etat: EtatPublic): Groupe {
   }
 }
 
-function BoutonSon({ groupe, surDeblocage }: { groupe: Groupe; surDeblocage: () => void }) {
-  const coupe = useSyncExternalStore(abonnerSon, lireSonCoupe, () => false);
-  const [actif, setActif] = useState(false);
+/** Déblocage du son au premier appui sur la télé (exigence du navigateur) ; aucun bouton visible. */
+function useDeblocageSon(surDeblocage: () => void) {
   useEffect(() => {
     const debloquer = () => {
-      const ok = debloquerSon() || sonDebloque();
-      setActif(ok);
-      if (ok) surDeblocage();
+      if (debloquerSon() || sonDebloque()) surDeblocage();
     };
     window.addEventListener("pointerdown", debloquer);
     window.addEventListener("keydown", debloquer);
@@ -56,28 +53,6 @@ function BoutonSon({ groupe, surDeblocage }: { groupe: Groupe; surDeblocage: () 
       window.removeEventListener("keydown", debloquer);
     };
   }, [surDeblocage]);
-  // Sur le plateau, le bouton ne reste que tant que le son n’est pas débloqué (Godot occupe l’écran).
-  if (groupe === "jeu" && actif && !coupe) return null;
-  return (
-    <button
-      type="button"
-      className={`btn-son ${actif && !coupe ? "btn-son--actif" : ""} ${groupe === "lobby" ? "btn-son--lobby" : ""}`}
-      aria-pressed={coupe}
-      onClick={() => {
-        debloquerSon();
-        setActif(true);
-        reglerSonCoupe(!coupe);
-        if (coupe) {
-          jouerSon("pret");
-          surDeblocage();
-        } else {
-          arreterBoucle("musique_lobby");
-        }
-      }}
-    >
-      {coupe ? "Son coupé" : actif ? "Son actif" : "Activer le son"}
-    </button>
-  );
 }
 
 /** Rideau « paupières » : se ferme, change d’écran dans le noir, se rouvre (600 ms en tout). */
@@ -198,6 +173,14 @@ export function EcranTele({ etat, evenements, confirmerJoues, abonnerEvenements,
   useEffect(() => {
     if (affiche !== "lobby") arreterBoucle("musique_lobby");
   }, [affiche]);
+  useDeblocageSon(surDeblocage);
+  // Muet commandé par le Capitaine : appliqué d’après l’état public ; rétabli, la musique du lobby reprend.
+  const sonCoupe = sonCoupeDepuis(etat.reglages);
+  useEffect(() => {
+    reglerSonCoupe(sonCoupe);
+    if (sonCoupe) arreterBoucle("musique_lobby");
+    else if (affiche === "lobby" && sonDebloque()) demarrerBoucle("musique_lobby");
+  }, [sonCoupe, affiche]);
 
   // Dernières secondes d’un mini-jeu : un tic par seconde.
   useEffect(() => {
@@ -220,7 +203,6 @@ export function EcranTele({ etat, evenements, confirmerJoues, abonnerEvenements,
       {chargement.actif && <Chargement progression={chargement.progression} />}
       <div className={`paupieres ${rideau || chargement.rideau}`} aria-hidden="true" />
       {statut !== "connecte" && <div className="reconnexion" role="status">Reconnexion…</div>}
-      {!chargement.actif && <BoutonSon groupe={affiche} surDeblocage={surDeblocage} />}
     </>
   );
 }

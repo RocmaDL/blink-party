@@ -177,6 +177,8 @@ export interface EtatMoteur {
   rattrapageActif: boolean;
   /** Préréglage de la partie (absent d’un ancien instantané = « fete »). */
   preset: PresetPartie;
+  /** Son de la télé activé (absent d’un ancien instantané = vrai). */
+  sonTele?: boolean;
   capitaineId: IdJoueur | null;
   joueurs: JoueurEtat[];
   compteurJoueurs: number;

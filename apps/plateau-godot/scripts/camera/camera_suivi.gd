@@ -15,6 +15,9 @@ signal survol_fini
 @export var decalage_regard: Vector3 = Vector3(0.0, 0.5, 1.4)
 @export var raideur: float = 3.2
 
+## Vitesse de rotation (amortie) vers l’angle voulu : douce, un changement de quartier dure environ 2 s.
+const VITESSE_YAW: float = 1.6
+
 var _cible: Node3D = null
 var _regard: Vector3 = Vector3.ZERO
 var _regard_voulu: Vector3 = Vector3.ZERO
@@ -127,7 +130,7 @@ func _arreter_tween() -> void:
 
 
 func _process(delta: float) -> void:
-	_yaw = lerp_angle(_yaw, _yaw_voulu, 1.0 - exp(-2.4 * delta))
+	_yaw = lerp_angle(_yaw, _yaw_voulu, 1.0 - exp(-VITESSE_YAW * delta))
 	if _cible != null and is_instance_valid(_cible):
 		_regard_voulu = _cible.global_position + decalage_regard.rotated(Vector3.UP, _yaw)
 	var k: float = 1.0 - exp(-raideur * delta)

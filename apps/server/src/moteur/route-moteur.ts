@@ -1,9 +1,9 @@
 // Embranchements (étape « route ») : le pion s’arrête au carrefour et le joueur choisit la prochaine case.
 import type { IdCase } from "@blink/shared";
-import { navetteOuverteAuTour } from "@blink/shared";
+import { LIBELLE_QUARTIER, navetteOuverteAuTour } from "@blink/shared";
 import { ErreurJeu } from "./erreurs.js";
 import type { Partie } from "./partie.js";
-import type { Sens } from "./plateau.js";
+import type { GraphePlateau, Sens } from "./plateau.js";
 import { continuerDeplacement } from "./tour-joueur.js";
 import type { JoueurEtat, RouteCandidate } from "./types.js";
 
@@ -16,11 +16,24 @@ export function sensDe(j: JoueurEtat): Sens {
   return j.tour.modif.demiTour ? "arriere" : "avant";
 }
 
+/**
+ * Libellé court d’une route, sans identifiant de case : nature, quartier d’arrivée, nombre de cases, Blink.
+ * Exemple : « Détour · vers le Port · 4 cases · passe par le Blink ».
+ */
+export function libelleChemin(graphe: GraphePlateau, chemin: IdCase[], caseBlink: IdCase): string {
+  const navette = chemin.map((c) => graphe.navetteDeCase(c)).find((n) => n !== null);
+  const detour = chemin.some((c) => /^B\d/.test(c));
+  const nature = navette ? `Navette ${navette}` : detour ? "Détour" : "Route principale";
+  const arrivee = graphe.plateau.cases.find((c) => c.id === chemin[chemin.length - 1])?.quartier;
+  const parties = [nature];
+  if (arrivee) parties.push(`vers ${LIBELLE_QUARTIER[arrivee]}`);
+  parties.push(`${chemin.length} case${chemin.length > 1 ? "s" : ""}`);
+  if (chemin.includes(caseBlink)) parties.push("passe par le Blink");
+  return parties.join(" · ");
+}
+
 function libelleRoute(p: Partie, chemin: IdCase[]): string {
-  const arrivee = chemin[chemin.length - 1] ?? "?";
-  const navette = chemin.map((c) => p.graphe.navetteDeCase(c)).find((n) => n !== null);
-  const base = navette ? `Navette ${navette} jusqu’à ${arrivee}` : `Anneau jusqu’à ${arrivee}`;
-  return chemin.includes(p.s.caseBlink) ? `${base} (passe par le Blink)` : base;
+  return libelleChemin(p.graphe, chemin, p.s.caseBlink);
 }
 
 /**

@@ -105,7 +105,7 @@ La passe précédente faisait varier le prix de **2 à 22 pièces** selon la dur
 ### Valeurs retenues
 
 - **Blink : 20 pièces**, même prix dans les douze configurations. Cette valeur garde l’achat significatif tout en restant dans la fourchette de 10 à 20.
-- **Revenus : 25 pièces de départ, +4 sur une case bleue et −2 sur une rouge.** Les gains du mini-jeu passent à :
+- **Revenus : 0 pièce de départ (décision du 19 décembre 2026, simulation faite à 25), +4 sur une case bleue et −2 sur une rouge.** Les gains du mini-jeu passent à :
 
 | Joueurs | Gains du 1er au dernier rang |
 |---:|---|

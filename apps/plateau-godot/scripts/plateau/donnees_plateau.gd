@@ -64,6 +64,19 @@ func type_case(case_id: String) -> String:
 	return str((cases[case_id] as Dictionary).get("type", "bleue"))
 
 
+## Vrai si le pas de `de` vers `vers` doit réorienter la caméra : frontière de quartier, ou sortie
+## d’une navette. Arriver sur une case de navette ne change rien (la caméra garde l’angle du
+## départ, voir `Plateau.yaw_pour_case`).
+func quartier_change(de: String, vers: String) -> bool:
+	if not a_case(de) or not a_case(vers):
+		return false
+	if navette_de_case(vers) != 0:
+		return false
+	if navette_de_case(de) != 0:
+		return true
+	return quartier(de) != quartier(vers)
+
+
 func quartier(case_id: String) -> String:
 	return str((cases[case_id] as Dictionary).get("quartier", ""))
 

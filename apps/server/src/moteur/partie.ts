@@ -34,7 +34,7 @@ import { DUREES, REGLAGES, plafonnerTours, prixBlinkPour, toursPour, type Durees
 import { recevoirFiniTele, replanifierAttenteTele, type AttenteTele } from "./synchro-tele.js";
 import type { EtatMoteur, JoueurEtat, StatsJoueur, TourJoueur } from "./types.js";
 import { construireEtatPrive, construireEtatPublic } from "./vues.js";
-import { messageMiniJeu } from "./mini-jeu-moteur.js";
+import { abandonnerMiniJeu, messageMiniJeu, verifierMinimumMiniJeu } from "./mini-jeu-moteur.js";
 
 export interface EcouteurPartie {
   etat?(etat: EtatPublic): void;
@@ -329,16 +329,67 @@ export class Partie {
 
   // ---------- Minuteurs et phases ----------
 
+  /**
+   * Minuteur de la phase. Une exception dans le rappel est rattrapée et journalisée : elle ne remonte jamais à
+   * `setTimeout` (qui arrêterait le processus, donc toutes les salles). Reprise : voir `recupererErreurMinuteur`.
+   */
   planifier(ms: number, fn: () => void): Minuteur {
-    const m = this.horloge.apres(ms, () => this.transaction(fn));
+    const m = this.horloge.apres(ms, () => this.executerMinuteur(fn, "moteur"));
     this.minuteurs.push(m);
     return m;
   }
 
+  /** Minuteur d’un bot : une exception est journalisée, le bot n’agit pas, la partie continue (chrono de la phase). */
   planifierBot(ms: number, fn: () => void): Minuteur {
-    const m = this.horloge.apres(ms, () => this.transaction(fn));
+    const m = this.horloge.apres(ms, () => this.executerMinuteur(fn, "bot"));
     this.minuteursBots.push(m);
     return m;
+  }
+
+  private echecsConsecutifsMinuteur = 0;
+
+  private executerMinuteur(fn: () => void, origine: "moteur" | "bot"): void {
+    try {
+      this.transaction(fn);
+      if (origine === "moteur") this.echecsConsecutifsMinuteur = 0;
+    } catch (e) {
+      console.error(`[moteur] exception dans un minuteur ${origine} (salle ${this.s.code}, phase ${this.s.phase}) :`, e);
+      if (origine === "moteur") this.recupererErreurMinuteur();
+    }
+  }
+
+  /**
+   * Reprise après une exception d’un minuteur du MOTEUR (la transition de phase n’a pas abouti) :
+   * - mini-jeu en cours : le tour est annulé par le chemin existant (`erreurMiniJeu`) ;
+   * - sinon : retour au point de reprise de la phase (état d’avant son entrée) puis nouvelle entrée dans la phase,
+   *   comme après un redémarrage du serveur ;
+   * - au bout de 3 échecs consécutifs sans minuteur réussi entre-temps, on abandonne (journal) pour ne pas boucler :
+   *   la salle reste en l’état et ses inactivités habituelles la fermeront.
+   */
+  private recupererErreurMinuteur(): void {
+    this.echecsConsecutifsMinuteur++;
+    if (this.echecsConsecutifsMinuteur > 3) {
+      console.error(`[moteur] reprise abandonnée après 3 échecs (salle ${this.s.code}, phase ${this.s.phase}).`);
+      return;
+    }
+    try {
+      this.transaction(() => {
+        if (this.s.phase === "mini_jeu" && this.miniJeuEnCours) {
+          abandonnerMiniJeu(this, new Error("Exception dans un minuteur du moteur"));
+          return;
+        }
+        if (this.pointReprise === null || this.s.phase === "lobby" || this.s.phase === "podium") return;
+        this.annulerMinuteurs();
+        const copie = JSON.parse(this.pointReprise) as Record<string, unknown>;
+        const etat = this.s as unknown as Record<string, unknown>;
+        for (const cle of Object.keys(etat)) delete etat[cle];
+        Object.assign(etat, copie);
+        entrerPhase(this);
+        this.signaler();
+      });
+    } catch (e) {
+      console.error(`[moteur] la reprise a échoué (salle ${this.s.code}, phase ${this.s.phase}) :`, e);
+    }
   }
 
   annulerMinuteurs(): void {
@@ -654,21 +705,25 @@ export class Partie {
     if (!mj.departs.includes(joueurId)) mj.departs.push(joueurId);
     try {
       this.miniJeuEnCours.instance.joueurDeconnecte(joueurId);
-    } catch {
-      /* une erreur du mini-jeu ne doit pas arrêter la partie */
+    } catch (e) {
+      // Une erreur du mini-jeu ne doit pas arrêter la partie : journalisée, le jeu continue.
+      console.error(`[mini-jeu] erreur dans joueurDeconnecte (salle ${this.s.code}, phase ${this.s.phase}) :`, e);
     }
+    // Sous le minimum de joueurs : tour annulé (tout de suite si le retour n’est pas autorisé, sinon à la fin du jeu).
+    verifierMinimumMiniJeu(this);
   }
 
   private notifierMiniJeuRetour(joueurId: IdJoueur): void {
     const mj = this.s.miniJeu;
     const en = this.miniJeuEnCours;
     if (!mj || !en || !mj.participants.includes(joueurId)) return;
-    if (en.module.declaration.retourAutorise && mj.sousPhase === "jeu") {
+    // Retour autorisé pendant l’intro (avant le jeu) comme pendant le jeu : il redevient un joueur à part entière.
+    if (en.module.declaration.retourAutorise && (mj.sousPhase === "jeu" || mj.sousPhase === "intro")) {
       mj.departs = mj.departs.filter((id) => id !== joueurId);
       try {
         en.instance.joueurReconnecte(joueurId);
-      } catch {
-        /* idem */
+      } catch (e) {
+        console.error(`[mini-jeu] erreur dans joueurReconnecte (salle ${this.s.code}, phase ${this.s.phase}) :`, e);
       }
     }
     // Il retrouve la dernière vue de son téléphone.
@@ -796,6 +851,16 @@ export class Partie {
       }
       this.s.preset = preset;
       this.lobbyModifie = true;
+      this.signaler();
+    });
+  }
+
+  /** Son de la télé : le Capitaine le coupe ou le rétablit, dans toutes les phases. */
+  definirSonTele(joueurId: IdJoueur, actif: unknown): void {
+    this.transaction(() => {
+      this.exigerCapitaine(joueurId);
+      if (typeof actif !== "boolean") throw new ErreurJeu("son_invalide", "Le son de la télé est activé ou coupé.");
+      this.s.sonTele = actif;
       this.signaler();
     });
   }
@@ -996,8 +1061,8 @@ export class Partie {
     this.minuteurCapitaine = null;
     try {
       this.miniJeuEnCours?.instance.detruire();
-    } catch {
-      /* ignoré */
+    } catch (e) {
+      console.error(`[mini-jeu] erreur dans detruire à l’arrêt (salle ${this.s.code}) :`, e);
     }
     this.miniJeuEnCours = null;
   }

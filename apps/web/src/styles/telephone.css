@@ -140,8 +140,8 @@ button.carte[disabled] { opacity: .5; cursor: not-allowed; }
 .mj-gabarit__bas { display: flex; flex-direction: column; gap: var(--e-3); justify-content: flex-end; }
 
 /* ---------- Tour par tour ---------- */
-.bp-route { height: 88px; padding-top: var(--e-2); padding-bottom: var(--e-2); }
-.bp-route__texte { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.bp-route { height: auto; min-height: 88px; padding-top: var(--e-2); padding-bottom: var(--e-2); font-size: 18px; line-height: 1.15; }
+.bp-route__texte { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .bp-route__chemin { display: inline-flex; align-items: center; gap: 6px; }
 .bp-route__chemin i { width: 10px; height: 10px; border-radius: 50%; background: currentColor; opacity: .45; }
 .bp-route__chemin i.prochaine { width: 18px; height: 18px; opacity: 1; }
@@ -207,6 +207,14 @@ button.lobby-joueur:focus-visible { outline: 3px solid var(--c-lampe); outline-o
 }
 .lobby-preset small { color: var(--c-brume); font: 400 15px/1.2 var(--police-texte); }
 .lobby-preset[aria-pressed="true"] { border-color: var(--joueur); background: var(--c-rue); }
+.lobby-son {
+  min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); padding: 0 var(--e-3);
+  border: 3px solid var(--c-trait); border-radius: var(--r-bouton); background: transparent; color: var(--c-lampe);
+  font: 700 17px/1.15 var(--police-texte); cursor: pointer; touch-action: manipulation;
+}
+.lobby-son__etat { color: var(--c-brume); font: 400 15px/1.2 var(--police-texte); }
+.lobby-son[aria-checked="true"] { border-color: var(--joueur); background: var(--c-rue); }
+.lobby-son[aria-checked="true"] .lobby-son__etat { color: var(--c-lampe); }
 .lobby-confirmation { align-self: center; }
 .lobby-confirmation__actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e-2); }
 .lobby-dialogue :focus-visible { outline-offset: 3px; }
@@ -233,6 +241,9 @@ button.lobby-joueur:focus-visible { outline: 3px solid var(--c-lampe); outline-o
   min-height: 52px; display: flex; align-items: center; padding: 0 var(--e-3); border: 0; border-radius: var(--r-champ);
   background: transparent; color: inherit; font: 700 17px/1.2 var(--police-texte); text-align: left; cursor: pointer;
 }
+.menu-tel__entree--bascule { justify-content: space-between; gap: var(--e-3); }
+.menu-tel__etat { color: var(--c-brume); font: 400 15px/1.2 var(--police-texte); }
+.menu-tel__entree[aria-checked="true"] .menu-tel__etat { color: var(--c-lampe); }
 .menu-tel__entree:hover { background: var(--c-rue); }
 .menu-tel__entree--danger { color: var(--c-lampe); box-shadow: inset 0 3px 0 var(--c-trait); border-radius: 0 0 var(--r-champ) var(--r-champ); }
 

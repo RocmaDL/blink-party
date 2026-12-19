@@ -41,6 +41,8 @@ Si ça plante :
 
 ## Jouer depuis un téléphone
 
+Le son de la télé n’a plus de bouton à l’écran : le Capitaine le coupe ou le rétablit avec l’interrupteur « Son de la télé » (feuille des réglages du lobby, ou menu du bandeau en partie). Le **déblocage** du son reste un geste sur la télé : le navigateur interdit tout son avant un premier appui (clic, touche ou télécommande) sur la page. Pour s’en passer, lancer Chrome de la télé avec `--autoplay-policy=no-user-gesture-required` (contournement non vérifié ici). Les réglages du lobby (« 60 min · Fête · fin vers … ») restent affichés sur la télé.
+
 Le bandeau du téléphone contient un menu en haut à droite : inviter quelqu’un (dans le lobby), plein écran, changer son profil (dans le lobby) et quitter la partie. Un joueur qui quitte en cours de partie est remplacé par un bot. Dans le lobby, le Capitaine peut retirer un joueur depuis sa pastille. Un joueur n’apparaît à bord, sur la télé comme chez les autres, qu’après avoir appuyé sur « Embarquer ».
 
 **Inviter.** La pastille « + Inviter » ouvre une feuille avec un QR code, l’adresse, le code et les boutons WhatsApp, SMS et copier le lien.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Partie } from "../src/moteur/partie.js";
 import { compteJuste } from "../src/mini-jeux/compte-juste.js";
+import { instanceTest } from "./aides-mini-jeu.js";
 import { PersistanceMemoire } from "../src/persistance/memoire.js";
 import { avancerJusquaPhase, banc3, creerBanc, enregistreur } from "./aides.js";
 import { HorlogeSimulee } from "../src/moteur/horloge.js";
@@ -36,22 +37,14 @@ describe("profil joueur", () => {
 
 describe("Compte juste", () => {
   it("classe le plus proche en premier, départage par la rapidité, absents derniers", () => {
-    const vues: unknown[] = [];
-    const h = new HorlogeSimulee();
-    const joueurs = ["a", "b", "c"].map((id) => ({ id, pseudo: id, avatar: "anneau", couleur: "tomate", connecte: true }));
-    const inst = compteJuste.creer({
-      joueurs, classementActuel: [], nombreJoueurs: 3, graine: 5, reglages: { sonTele: true }, langue: "fr", numeroTour: 1, toursTotal: 5, dejaJoue: false,
-      horloge: { maintenant: () => h.maintenant(), apres: () => undefined },
-      tele: { afficher: (v) => vues.push(v) }, telephone: () => ({ afficher: (v) => vues.push(v) }),
-      signaler: { introTerminee: () => undefined, jeuTermine: () => undefined },
-    });
+    const { inst, h } = instanceTest(compteJuste, 3);
     inst.demarrerIntro(); inst.demarrerJeu();
-    expect(inst.recevoir("a", { valeur: "x" })).toMatch(/entier/);
-    inst.recevoir("a", { valeur: 100 });
+    expect(inst.recevoir("j1", { valeur: 5000 })).toMatch(/entier/);
+    inst.recevoir("j1", { valeur: 100 });
     h.avancer(10);
-    inst.recevoir("b", { valeur: 100 });
+    inst.recevoir("j2", { valeur: 100 });
     const r = inst.terminer();
-    expect(r.classement).toEqual(["a", "b", "c"]);
+    expect(r.classement).toEqual(["j1", "j2", "j3"]);
     expect(new Set(r.classement).size).toBe(3);
   });
 });

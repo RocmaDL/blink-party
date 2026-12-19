@@ -20,7 +20,7 @@ describe("télé et échéance de la Station", () => {
   it("station_echeance_apres_deconnexion : l’échéance suit le nouveau minuteur", () => {
     const banc = banc3();
     banc.partie.s.caseBlink = "A1";
-    installer(banc, { j1: { position: "A2", pieces: 5 } });
+    installer(banc, { j1: { position: "A2", pieces: 30 } });
     lancerDeImpose(banc, 6);
     avancerJusquaEtape(banc, "route", "j1");
     banc.partie.agir("j1", { type: "choisir_route", direction: "A4" });

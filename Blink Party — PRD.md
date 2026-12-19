@@ -42,7 +42,7 @@ Le plateau du 31 est le Potager de Saturne : 64 cases réparties dans quatre qu
 
 **Règles de la case Blink.**
 
-- Un Blink coûte 20 pièces ; chaque joueur commence avec 25 pièces.
+- Un Blink coûte 20 pièces ; chaque joueur commence avec 0 pièce (décision du 19 décembre 2026).
 - On peut l’acheter en **passant** sur sa case. L’achat est proposé une seule fois par tour et le Blink est déplacé immédiatement après l’achat.
 - Le silence vaut refus : un joueur qui ne répond pas à temps ne dépense pas ses pièces. Un joueur absent est joué automatiquement par le serveur.
 - Les cases bleues donnent 4 pièces et les rouges en font perdre 2. Au mini-jeu, à 4 joueurs, les récompenses sont de 15, 11, 8 et 4 pièces selon le rang.
@@ -199,7 +199,7 @@ Questions ouvertes :
 - [x] Technologie du plateau : Godot 4.8 exporté en web sans threads, rendu Compatibility.
 - [x] Serveur temps réel : Colyseus.
 - [x] Nombre minimum de joueurs : 3, chaque mini-jeu déclarant son propre minimum.
-- [x] Valeurs : `game-design/simulation/reglages.json` (25 pièces au départ, Blink à 20, case bleue +4, rouge −2 ; à 4 joueurs, gains de mini-jeu de 15, 11, 8 et 4), à valider en partie de test.
+- [x] Valeurs : `game-design/simulation/reglages.json` (0 pièce au départ, Blink à 20, case bleue +4, rouge −2 ; à 4 joueurs, gains de mini-jeu de 15, 11, 8 et 4), à valider en partie de test.
 - [x] Règle en cas d’égalité au classement final : Blinks, puis pièces, puis tirage animé.
 - [ ] Liste des mini-jeux du 31 : proposition dans `catalogue-mini-jeux/04-selection-31-decembre.md`, à comparer avec le tri de Rocma (`outils/tri-mini-jeux/`).
 - [x] Joueur déconnecté et départ du Capitaine : tour joué automatiquement avec dé et choix par défaut ; dernier au mini-jeu ; rôle de Capitaine gardé 60 secondes par un Capitaine déconnecté, puis transmis au premier arrivé parmi les humains connectés, et rendu à l’original à son retour.
