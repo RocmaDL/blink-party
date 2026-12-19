@@ -536,14 +536,6 @@ func _a_arg(prefixe: String) -> bool:
 	return false
 
 
-## Vrai si l’option est présente, seule (`--marche`) ou avec une valeur (`--marche=5`).
-func _a_arg(nom: String) -> bool:
-	for arg: String in OS.get_cmdline_user_args():
-		if arg == nom or arg.begins_with(nom + "="):
-			return true
-	return false
-
-
 func _arg_valeur(prefixe: String, defaut: String) -> String:
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with(prefixe + "="):
