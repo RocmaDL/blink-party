@@ -120,6 +120,8 @@ export function nouveauTourJoueur(): TourJoueur {
 
 const PSEUDOS_BOTS = ["Orion", "Vega", "Nova", "Lyra", "Sirius", "Atlas", "Pixel", "Cosmo"];
 
+const DELAI_GRACE_CAPITAINE_MS = 60_000;
+
 export class Partie {
   readonly s: EtatMoteur;
   readonly rng: Alea;
@@ -141,6 +143,8 @@ export class Partie {
   /** Minuteurs de la phase en cours, annulés à chaque changement de phase. */
   minuteurs: Minuteur[] = [];
   minuteursBots: Minuteur[] = [];
+  /** Délai de grâce du Capitaine déconnecté : à l’échéance, le rôle est réévalué. Survit aux changements de phase. */
+  private minuteurCapitaine: Minuteur | null = null;
   /** Événements à diffuser au prochain envoi. */
   fileEvenements: Evenement[] = [];
   /** Effets de case différés (déplacements forcés, échanges), appliqués après les effets de case. */
@@ -239,6 +243,7 @@ export class Partie {
       if (!j.estBot) {
         j.connecte = false;
         j.connecteDepuis = null;
+        j.deconnecteDepuis = options.horloge.maintenant();
       }
     }
     const partie = new Partie(options, copie);
@@ -509,18 +514,19 @@ export class Partie {
 
   // ---------- Entrée, sortie, Capitaine ----------
 
-  private astresPris(sauf?: IdJoueur): Set<Astre> {
-    return new Set(this.s.joueurs.filter((j) => j.id !== sauf).map((j) => j.astre));
+  /** Astres pris par les joueurs à bord ; `proposes` ajoute ceux déjà proposés aux joueurs qui choisissent encore (valeurs par défaut distinctes). */
+  private astresPris(sauf?: IdJoueur, proposes = false): Set<Astre> {
+    return new Set(this.s.joueurs.filter((j) => j.id !== sauf && (proposes || j.profilValide)).map((j) => j.astre));
   }
 
-  private couleursPrises(sauf?: IdJoueur): Set<Couleur> {
-    return new Set(this.s.joueurs.filter((j) => j.id !== sauf).map((j) => j.couleur));
+  private couleursPrises(sauf?: IdJoueur, proposes = false): Set<Couleur> {
+    return new Set(this.s.joueurs.filter((j) => j.id !== sauf && (proposes || j.profilValide)).map((j) => j.couleur));
   }
 
   /** Un astre et une couleur libres, en préférant le couple par défaut de la planche de la DA. */
   private profilLibre(preference?: { astre?: Astre; couleur?: Couleur }): { astre: Astre; couleur: Couleur } {
-    const astresPris = this.astresPris();
-    const couleursPrises = this.couleursPrises();
+    const astresPris = this.astresPris(undefined, true);
+    const couleursPrises = this.couleursPrises(undefined, true);
     const astre =
       preference?.astre && !astresPris.has(preference.astre)
         ? preference.astre
@@ -546,6 +552,7 @@ export class Partie {
       profilValide: false,
       connecte: true,
       connecteDepuis: estBot ? null : this.horloge.maintenant(),
+      deconnecteDepuis: null,
       arriveeSeq: n,
       position: null,
       pieces: this.reglages.pieces_depart,
@@ -573,6 +580,7 @@ export class Partie {
       if (existant) {
         existant.connecte = true;
         existant.connecteDepuis = this.horloge.maintenant();
+        existant.deconnecteDepuis = null;
         existant.toursAbsence = 0;
         this.oublierPrive(existant.id);
         this.verifierCapitaine();
@@ -629,6 +637,7 @@ export class Partie {
       } else {
         j.connecte = false;
         j.connecteDepuis = null;
+        j.deconnecteDepuis = this.horloge.maintenant();
         this.notifierMiniJeuDepart(joueurId);
       }
       this.verifierCapitaine();
@@ -667,23 +676,51 @@ export class Partie {
     if (vue !== undefined) this.ecouteur.vueMiniJeu?.({ joueurId }, mj.id, vue);
   }
 
-  /** Capitaine : le premier arrivé ; s’il part, le rôle passe au joueur connecté depuis le plus longtemps, et lui reste. */
+  /**
+   * Capitaine : le premier arrivé (`arriveeSeq`) parmi les humains encore dans la partie. S’il est déconnecté, le rôle
+   * lui reste pendant le délai de grâce (60 s) ; au-delà, il passe au premier arrivé parmi les humains connectés, et
+   * revient au Capitaine d’origine dès son retour. Un départ volontaire le retire des humains : passation sans retour.
+   */
   verifierCapitaine(): void {
-    const actuel = this.s.capitaineId ? this.trouver(this.s.capitaineId) : undefined;
-    if (actuel && actuel.connecte && !actuel.estBot && !actuel.retire) return;
-    const candidats = this.s.joueurs
-      .filter((j) => !j.estBot && j.connecte && !j.retire)
-      .sort((a, b) => (a.connecteDepuis ?? 0) - (b.connecteDepuis ?? 0) || a.arriveeSeq - b.arriveeSeq);
-    const nouveau = candidats[0];
-    if (nouveau) {
-      if (nouveau.id !== this.s.capitaineId && this.s.capitaineId !== null) {
-        this.evenement({ type: "message", texte: `${nouveau.pseudo || "Un joueur"} devient Capitaine.` });
-      }
-      this.s.capitaineId = nouveau.id;
-    } else if (actuel && !actuel.connecte) {
+    const maintenant = this.horloge.maintenant();
+    const humains = this.s.joueurs
+      .filter((j) => !j.estBot && !j.retire && j.profilValide)
+      .sort((a, b) => a.arriveeSeq - b.arriveeSeq);
+    const connectes = humains.filter((j) => j.connecte);
+    const origine = humains[0];
+    this.minuteurCapitaine?.annuler();
+    this.minuteurCapitaine = null;
+    let nouveau: JoueurEtat | undefined;
+    if (connectes.length === 0) {
       // Personne de connecté : la partie continue en automatique ; le rôle sera réattribué au premier retour.
-      this.s.capitaineId = null;
+      nouveau = undefined;
+    } else if (origine && origine.connecte) {
+      nouveau = origine;
+    } else {
+      const reste = DELAI_GRACE_CAPITAINE_MS - (maintenant - (origine?.deconnecteDepuis ?? 0));
+      if (origine && origine.deconnecteDepuis != null && reste > 0) {
+        nouveau = origine;
+        this.minuteurCapitaine = this.horloge.apres(reste, () => {
+          this.minuteurCapitaine = null;
+          this.transaction(() => {
+            this.verifierCapitaine();
+            this.lobbyModifie = true;
+            this.signaler();
+          });
+        });
+      } else {
+        nouveau = connectes[0];
+      }
     }
+    const avant = this.s.capitaineId;
+    if (nouveau && avant !== null && nouveau.id !== avant) {
+      // « Redevient » : le rôle revient au Capitaine d’origine, qui l’avait gardé jusqu’à la fin du délai de grâce.
+      const precedent = this.trouver(avant);
+      const suppleant = !!precedent && !precedent.estBot && !precedent.retire && precedent.arriveeSeq > nouveau.arriveeSeq;
+      const verbe = origine && nouveau.id === origine.id && suppleant ? "redevient" : "devient";
+      this.evenement({ type: "message", texte: `${nouveau.pseudo || "Un joueur"} ${verbe} Capitaine.` });
+    }
+    this.s.capitaineId = nouveau?.id ?? null;
   }
 
   // ---------- Lobby ----------
@@ -700,7 +737,7 @@ export class Partie {
 
   /** Nombre de participants qui joueraient si la partie démarrait maintenant. */
   participantsPrevus(): JoueurEtat[] {
-    return this.s.joueurs.filter((j) => j.estBot || j.connecte);
+    return this.s.joueurs.filter((j) => j.profilValide && (j.estBot || j.connecte));
   }
 
   recalculerReglagesLobby(): void {
@@ -729,6 +766,7 @@ export class Partie {
       j.couleur = couleur;
       j.profilValide = true;
       j.profilPropose = null;
+      this.verifierCapitaine();
       if (j.appareilId) this.ecouteur.profil?.(j.appareilId, { pseudo, astre, couleur });
       this.lobbyModifie = true;
       this.signaler();
@@ -793,15 +831,64 @@ export class Partie {
     });
   }
 
+  retirerJoueur(capitaineId: IdJoueur, joueurId: IdJoueur): void {
+    this.transaction(() => {
+      this.exigerCapitaine(capitaineId);
+      this.exigerLobby();
+      if (joueurId === capitaineId) {
+        throw new ErreurJeu("retrait_capitaine", "Le Capitaine ne peut pas se retirer lui-même.");
+      }
+      if (!this.s.joueurs.some((j) => j.id === joueurId)) {
+        throw new ErreurJeu("joueur_introuvable", "Ce joueur ne fait pas partie de la partie.");
+      }
+      this.s.joueurs = this.s.joueurs.filter((j) => j.id !== joueurId);
+      this.recalculerReglagesLobby();
+      this.lobbyModifie = true;
+      this.signaler();
+    });
+  }
+
+  /**
+   * Un joueur quitte la partie de lui-même. Dans le lobby, il est retiré (comme par le Capitaine). Ensuite, un bot prend
+   * sa place : pseudo, pion, position, pièces, Blinks, objets et rang sont conservés, et le bot joue aussitôt ce que le
+   * joueur devait faire (tour, route, Blink, Station, mini-jeu), sans attendre le chrono. Le rôle de Capitaine passe
+   * au suivant, sans retour possible.
+   */
+  quitter(joueurId: IdJoueur): void {
+    this.transaction(() => {
+      const j = this.joueur(joueurId);
+      if (j.estBot) throw new ErreurJeu("joueur_introuvable", "Ce joueur ne fait pas partie de la partie.");
+      if (this.s.phase === "lobby") {
+        this.s.joueurs = this.s.joueurs.filter((x) => x.id !== joueurId);
+        this.recalculerReglagesLobby();
+      } else {
+        if (!j.profilValide) {
+          j.pseudo = j.pseudo || `Joueur ${j.arriveeSeq}`;
+          j.profilValide = true;
+          j.profilPropose = null;
+        }
+        j.estBot = true;
+        j.appareilId = null;
+        j.connecte = true;
+        j.connecteDepuis = null;
+        j.deconnecteDepuis = null;
+        j.toursAbsence = 0;
+      }
+      this.derniersPrives.delete(joueurId);
+      this.verifierCapitaine();
+      this.lobbyModifie = true;
+      this.signaler();
+      if (this.s.phase !== "lobby") this.bots.reprendre(joueurId);
+    });
+  }
+
   lancer(joueurId: IdJoueur): void {
     this.transaction(() => {
       this.exigerCapitaine(joueurId);
       this.exigerLobby();
       // Les absents du lobby sont écartés : ils pourront revenir comme arrivants en retard (jusqu’au tour 3).
-      const presents = this.s.joueurs.filter((j) => j.estBot || j.connecte);
-      if (presents.some((j) => !j.profilValide)) {
-        throw new ErreurJeu("profil_manquant", "Certains joueurs n’ont pas encore choisi leur profil.");
-      }
+      // Un joueur qui n’a pas encore appuyé sur « Embarquer » est écarté de la même façon.
+      const presents = this.participantsPrevus();
       if (presents.length < JOUEURS_MIN) {
         throw new ErreurJeu("pas_assez_de_joueurs", `Il faut au moins ${JOUEURS_MIN} joueurs (bots compris) pour lancer la partie.`);
       }
@@ -905,6 +992,8 @@ export class Partie {
   /** Arrête minuteurs et mini-jeu (fermeture de la salle). */
   arreter(): void {
     this.annulerMinuteurs();
+    this.minuteurCapitaine?.annuler();
+    this.minuteurCapitaine = null;
     try {
       this.miniJeuEnCours?.instance.detruire();
     } catch {

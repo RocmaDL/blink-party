@@ -26,18 +26,19 @@ export class GestionnaireBots {
    * À appeler à chaque entrée d’une étape qui attend un joueur (et au dé d’ordre de passage) : programme ce que les
    * bots vont faire. Seul le bot dont c’est le tour agit pendant `tour_joueur`.
    */
-  planifierEtape(): void {
+  planifierEtape(seulement?: string): void {
     const p = this.p;
     if (!p.botsActifs) return;
     if (p.s.phase === "ordre_passage") {
       for (const bot of this.bots()) {
+        if (seulement !== undefined && bot.id !== seulement) continue;
         if (p.s.ordreAttendus.includes(bot.id)) p.planifierBot(this.delai(), () => this.essayer(bot, () => p.agir(bot.id, { type: "lancer_de" })));
       }
       return;
     }
     if (p.s.phase !== "tour_joueur") return;
     const bot = this.bots().find((j) => j.id === p.s.joueurActifId);
-    if (!bot) return;
+    if (!bot || (seulement !== undefined && bot.id !== seulement)) return;
     switch (p.s.etape) {
       case "choix":
         p.planifierBot(this.delai(), () => this.jouerObjet(bot));
@@ -57,7 +58,7 @@ export class GestionnaireBots {
   }
 
   /** À appeler au début de la phase jeu du mini-jeu. */
-  planifierMiniJeu(): void {
+  planifierMiniJeu(seulement?: string): void {
     const p = this.p;
     if (!p.botsActifs) return;
     const mj = p.s.miniJeu;
@@ -66,6 +67,7 @@ export class GestionnaireBots {
     const fin = Math.max(2000, Math.min(module.declaration.dureeJeuSecondes * 600, 20_000));
     for (const bot of this.bots()) {
       if (!mj.participants.includes(bot.id)) continue;
+      if (seulement !== undefined && bot.id !== seulement) continue;
       p.planifierBot(this.delai(1000, fin), () => {
         const message = module.messageBot?.(() => p.botRng.suivant(), {
           id: bot.id,
@@ -77,6 +79,15 @@ export class GestionnaireBots {
         this.essayer(bot, () => messageMiniJeu(p, bot, message));
       });
     }
+  }
+
+  /**
+   * Un humain vient de quitter la partie et un bot prend sa place : programme ce que ce bot doit faire dans l’étape
+   * en cours, pour que la partie avance sans attendre le chrono du joueur parti.
+   */
+  reprendre(botId: string): void {
+    this.planifierEtape(botId);
+    if (this.p.s.phase === "mini_jeu" && this.p.s.miniJeu?.sousPhase === "jeu") this.planifierMiniJeu(botId);
   }
 
   private essayer(bot: JoueurEtat, fn: () => void): void {

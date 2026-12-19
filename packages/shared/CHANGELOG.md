@@ -2,6 +2,8 @@
 
 Toute modification doit rester compatible avec le web et le serveur. Noter ici la date, ce qui change et pourquoi.
 
+- 2026-12-19 (lot E, quitter) : ajout du message client `quitter` et du code de fermeture `CODE_FERMETURE_JOUEUR_PARTI` (4003), pour que le téléphone n’essaie pas de se reconnecter après un départ volontaire.
+- 2026-12-19 (lot C, lobby téléphone) : ajout du message client `joueur:retirer` (Capitaine, lobby seulement) et du code de fermeture `CODE_FERMETURE_JOUEUR_RETIRE` pour signaler au téléphone qu’il doit attendre un clic avant de rejoindre à nouveau.
 - 2026-12-18 : version initiale (constantes, plateau Anneau et navettes, protocole temps réel).
 - 2026-12-18 (back) : ajouts uniquement, aucun type existant n’est modifié ni retiré.
   - `mini-jeux/compte-juste.ts` : `ID_COMPTE_JUSTE`, `MessageCompteJuste`, `VueTeleCompteJuste`, `VueTelephoneCompteJuste`, bornes de saisie (exportés par l’index).

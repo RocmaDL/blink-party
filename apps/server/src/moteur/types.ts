@@ -99,6 +99,8 @@ export interface JoueurEtat {
   connecte: boolean;
   /** Date (ms) de la dernière connexion, pour désigner le Capitaine. */
   connecteDepuis: number | null;
+  /** Date (ms) de la dernière déconnexion, pour le délai de grâce du Capitaine (absent des anciens instantanés). */
+  deconnecteDepuis?: number | null;
   /** Ordre d’arrivée dans la salle. */
   arriveeSeq: number;
   position: IdCase | null;

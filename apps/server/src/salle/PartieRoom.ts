@@ -1,6 +1,6 @@
 // Salle Colyseus « partie » : adaptateur mince entre le réseau et le moteur (src/moteur). Aucune règle de jeu ici :
 // la salle reçoit des messages, les valide en surface, les confie au moteur et diffuse ce que le moteur émet.
-import { ALPHABET_CODE, LONGUEUR_CODE, type MessagesClient, type MessagesServeur } from "@blink/shared";
+import { ALPHABET_CODE, CODE_FERMETURE_JOUEUR_PARTI, CODE_FERMETURE_JOUEUR_RETIRE, LONGUEUR_CODE, type MessagesClient, type MessagesServeur } from "@blink/shared";
 import { Room, ServerError, matchMaker, type Client } from "colyseus";
 import type { Horloge } from "../moteur/horloge.js";
 import { ErreurJeu } from "../moteur/erreurs.js";
@@ -127,6 +127,24 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
       });
       quand("bot:ajouter", (_c, id) => this.partie.ajouterBot(id));
       quand("bot:retirer", (_c, id) => this.partie.retirerBot(id));
+      quand("joueur:retirer", (_c, id, m) => {
+        if (!estObjet(m) || typeof m["joueurId"] !== "string") {
+          throw new ErreurJeu("message_invalide", "Message de retrait invalide.");
+        }
+        const joueurId = m["joueurId"];
+        this.partie.retirerJoueur(id, joueurId);
+        const retire = this.clientsParJoueur.get(joueurId);
+        if (retire) {
+          this.clientsParJoueur.delete(joueurId);
+          retire.leave(CODE_FERMETURE_JOUEUR_RETIRE, "Le Capitaine t’a retiré de la partie.");
+        }
+      });
+      quand("quitter", (client, id) => {
+        this.partie.quitter(id);
+        // Départ volontaire : la connexion est fermée avec un code dédié, le téléphone ne se reconnecte pas.
+        this.clientsParJoueur.delete(id);
+        client.leave(CODE_FERMETURE_JOUEUR_PARTI, "Tu as quitté la partie.");
+      });
       quand("lancer", (_c, id) => this.partie.lancer(id));
       quand("rejouer", (_c, id) => this.partie.rejouer(id));
       quand("retour_lobby", (_c, id) => this.partie.retourLobby(id));
@@ -148,7 +166,7 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
         }),
       );
       this.onMessage("*", (client, type) => {
-        const connus = ["profil", "reglages", "bot:ajouter", "bot:retirer", "lancer", "rejouer", "retour_lobby", "action", "miniJeu", "tele:fini"];
+        const connus = ["profil", "reglages", "bot:ajouter", "bot:retirer", "joueur:retirer", "lancer", "rejouer", "retour_lobby", "action", "miniJeu", "tele:fini"];
         if (!connus.includes(String(type))) this.erreur(client, new ErreurJeu("message_inconnu", "Message non reconnu."));
       });
     }

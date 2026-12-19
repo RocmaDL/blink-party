@@ -6,6 +6,12 @@ import type { Astre, Couleur, DureeMinutes, IdObjet } from "./constantes.js";
 export type IdJoueur = string;
 export type IdCase = string;
 
+/** Fermeture envoyée au téléphone quand le Capitaine le retire du lobby. */
+export const CODE_FERMETURE_JOUEUR_RETIRE = 4002;
+
+/** Fermeture envoyée au téléphone quand le joueur quitte lui-même la partie (message `quitter`) : pas de reconnexion automatique. */
+export const CODE_FERMETURE_JOUEUR_PARTI = 4003;
+
 /** Ajout : préréglage de partie choisi par le Capitaine. « fete » (défaut) : rattrapage actif, ordre de priorité du dernier au premier. « competition » : rattrapage coupé, ordre de priorité tiré au sort. */
 export type PresetPartie = "fete" | "competition";
 
@@ -265,6 +271,9 @@ export interface MessagesClient {
   reglages: { dureeMinutes?: DureeMinutes; preset?: PresetPartie };
   "bot:ajouter": Record<string, never>;
   "bot:retirer": Record<string, never>;
+  "joueur:retirer": { joueurId: IdJoueur };
+  /** Ajout : le joueur quitte la partie (retiré dans le lobby, remplacé par un bot en partie). */
+  quitter: Record<string, never>;
   lancer: Record<string, never>;
   rejouer: Record<string, never>;
   /** Ajout : le Capitaine revient au lobby depuis le podium (mêmes joueurs et bots, réglages conservés). */

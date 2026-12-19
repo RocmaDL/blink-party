@@ -135,15 +135,6 @@ describe("rattrapage", () => {
 });
 
 describe("Capitaine et déconnexion", () => {
-  it("le rôle passe au joueur connecté depuis le plus longtemps et lui reste au retour de l’ancien", () => {
-    const banc = creerBanc({ humains: 3 });
-    banc.horloge.avancer(1000);
-    banc.partie.deconnecter("j1");
-    expect(banc.partie.s.capitaineId).toBe("j2");
-    banc.partie.rejoindre("appareil-1");
-    expect(banc.partie.s.capitaineId).toBe("j2");
-  });
-
   it("un joueur déconnecté voit son dé lancé seul quand vient son tour", () => {
     const banc = banc3();
     banc.partie.deconnecter("j3");

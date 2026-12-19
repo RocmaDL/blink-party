@@ -48,17 +48,20 @@ function aAgi(p: Partie, j: JoueurEtat): boolean {
 
 export function construireEtatPublic(p: Partie): EtatPublic {
   const s = p.s;
-  const classement = s.fin ? s.fin.classement.map((c) => c.joueurId) : p.classement().map((j) => j.id);
+  // Dans le lobby, un joueur qui n’a pas encore appuyé sur « Embarquer » n’existe pas pour les autres.
+  const visibles = s.phase === "lobby" ? s.joueurs.filter((j) => j.profilValide) : s.joueurs;
+  const idsVisibles = new Set(visibles.map((j) => j.id));
+  const classement = (s.fin ? s.fin.classement.map((c) => c.joueurId) : p.classement().map((j) => j.id)).filter((id) => idsVisibles.has(id));
   // Les joueurs absents du classement final (ex. arrivés après) suivent.
-  for (const j of s.joueurs) if (!classement.includes(j.id)) classement.push(j.id);
+  for (const j of visibles) if (!classement.includes(j.id)) classement.push(j.id);
   const rang = new Map(classement.map((id, i) => [id, i + 1]));
 
-  const nbPrevus = s.phase === "lobby" ? Math.max(3, p.participantsPrevus().length) : s.joueurs.length;
+  const nbPrevus = s.phase === "lobby" ? Math.max(3, p.participantsPrevus().length) : visibles.length;
   const dureeTour = dureeTourSecondes(nbPrevus, p.reglages);
   const debut = s.phase === "lobby" ? p.horloge.maintenant() : (s.debutPartieA ?? p.horloge.maintenant());
   const heureFinEstimee = s.phase === "podium" ? null : debut + (p.reglages.duree.ouverture_et_fin_s + s.toursTotal * dureeTour) * 1000;
 
-  const joueurs: JoueurPublic[] = s.joueurs.map((j) => ({
+  const joueurs: JoueurPublic[] = visibles.map((j) => ({
     id: j.id,
     pseudo: j.pseudo,
     astre: j.astre,
@@ -92,7 +95,7 @@ export function construireEtatPublic(p: Partie): EtatPublic {
     sousPhase: s.sousPhase,
     maintenantServeur: p.horloge.maintenant(),
     phaseFinA: s.phaseFinA,
-    reglages: { dureeMinutes: s.dureeMinutes, toursTotal: s.toursTotal, modeTest: s.joueurs.some((j) => j.estBot), preset: s.preset },
+    reglages: { dureeMinutes: s.dureeMinutes, toursTotal: s.toursTotal, modeTest: visibles.some((j) => j.estBot), preset: s.preset },
     heureFinEstimee,
     tour: s.tour,
     ordre: [...s.ordre],
@@ -179,7 +182,7 @@ function actionAttendue(p: Partie, j: JoueurEtat): ActionAttendue | null {
 }
 
 export function construireEtatPrive(p: Partie, j: JoueurEtat): EtatPrive {
-  const autres = p.s.joueurs.filter((x) => x.id !== j.id);
+  const autres = p.s.joueurs.filter((x) => x.id !== j.id && x.profilValide);
   const inventaire: IdObjet[] = [...j.inventaire];
   // Le dé : celui d’ordre de passage au début de la partie, puis celui du tour (visible du joueur actif seulement).
   let deTire: number | null = null;

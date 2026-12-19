@@ -108,7 +108,52 @@ describe("serveur Colyseus : une Télé et trois joueurs", () => {
     expect((await rep.json()).statut).toBe("ok");
   });
 
+  it("retire un humain avec le code de fermeture dédié et retire un bot sans socket", async () => {
+    const roomTele = await client.create("partie", { role: "tele" });
+    const tele = suivre(roomTele);
+    const code = roomTele.roomId;
+    const rooms: Room[] = [];
+    const suivis: Suivi[] = [];
+    for (let i = 1; i <= 3; i++) {
+      const room = await client.joinById(code, { role: "joueur", appareilId: `appareil-retrait-${i}` });
+      rooms.push(room);
+      suivis.push(suivre(room));
+    }
+    const [capitaine, retire, troisieme] = suivis as [Suivi, Suivi, Suivi];
+    await attendre(() => [capitaine, retire, troisieme].every((x) => x.prive !== null), "trois joueurs connectés");
+    // Un joueur n’est « à bord » qu’après avoir embarqué (profil validé).
+    expect(tele.etat?.joueurs.length ?? 0).toBe(0);
+    [capitaine, retire, troisieme].forEach((x, i) => x.room.send("profil", { pseudo: `Retrait ${i}`, astre: x.prive?.profilPropose?.astre, couleur: x.prive?.profilPropose?.couleur }));
+    await attendre(() => tele.etat?.joueurs.length === 3, "trois joueurs au lobby");
+    const idHumain = retire.prive!.joueurId;
+    const botRoom = capitaine.room;
+    botRoom.send("bot:ajouter", {});
+    await attendre(() => tele.etat?.joueurs.length === 4, "bot ajouté");
+    const idBot = tele.etat!.joueurs.find((j) => j.estBot)!.id;
+
+    let codeFermeture: number | null = null;
+    retire.room.onLeave((codeRecu) => { codeFermeture = codeRecu; });
+    capitaine.room.send("joueur:retirer", { joueurId: idBot });
+    await attendre(() => tele.etat?.joueurs.length === 3, "bot retiré");
+    expect(tele.etat?.joueurs.some((j) => j.id === idBot)).toBe(false);
+
+    capitaine.room.send("joueur:retirer", { joueurId: idHumain });
+    await attendre(() => codeFermeture !== null && !tele.etat?.joueurs.some((j) => j.id === idHumain), "joueur retiré et socket fermée");
+    expect(codeFermeture).toBe(4002);
+
+    // Départ volontaire : code dédié, le troisième joueur disparaît de la télé.
+    let codeParti: number | null = null;
+    troisieme.room.onLeave((codeRecu) => { codeParti = codeRecu; });
+    troisieme.room.send("quitter", {});
+    await attendre(() => codeParti !== null && tele.etat?.joueurs.length === 1, "joueur parti et socket fermée");
+    expect(codeParti).toBe(4003);
+
+    await roomTele.leave();
+    await Promise.all(rooms.map((room) => room.leave().catch(() => undefined)));
+  });
+
   it("joue un tour, puis coupe et reconnecte un joueur", async () => {
+    const partiesAvant = persistance.parties.size;
     // --- Télé : crée la partie, le code de la salle est le code de partie à 4 caractères.
     const roomTele = await client.create("partie", { role: "tele" });
     const tele = suivre(roomTele, { fini: true });
@@ -198,7 +243,7 @@ describe("serveur Colyseus : une Télé et trois joueurs", () => {
     expect(total).toBeGreaterThan(24);
 
     // --- La partie a été enregistrée.
-    expect(persistance.parties.size).toBe(1);
+    expect(persistance.parties.size).toBe(partiesAvant + 1);
     expect(persistance.nbInstantanes).toBeGreaterThan(5);
     await roomTele.leave();
     for (const s of [j1, j2, retour]) await s.room.leave();
@@ -238,6 +283,8 @@ describe("serveur Colyseus : une Télé et trois joueurs", () => {
       await attendre(() => s.prive !== null, `état privé du joueur ${i}`);
     }
     const [cap, autre] = joueurs as [Suivi, Suivi];
+    joueurs.forEach((x, i) => x.room.send("profil", { pseudo: `Reglage ${i}`, astre: x.prive?.profilPropose?.astre, couleur: x.prive?.profilPropose?.couleur }));
+    await attendre(() => tele.etat?.joueurs.length === 2, "deux joueurs embarqués");
     await attendre(() => tele.etat?.reglages.preset === "fete", "préréglage Fête par défaut");
 
     autre.room.send("reglages", { preset: "competition" });
