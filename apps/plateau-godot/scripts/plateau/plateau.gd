@@ -293,7 +293,7 @@ func _lancer_demo(args: PackedStringArray) -> void:
 		demo.publier_etat()
 		if args.has("--de"):
 			_boucle_de(act)
-		elif args.has("--marche"):
+		elif _a_arg("--marche"):
 			_boucle_marche(act, int(_arg_valeur("--marche", "6")))
 		return
 	if args.has("--video"):
@@ -532,6 +532,14 @@ func _vue_initiale() -> void:
 func _a_arg(prefixe: String) -> bool:
 	for arg: String in OS.get_cmdline_user_args():
 		if arg == prefixe or arg.begins_with(prefixe + "="):
+			return true
+	return false
+
+
+## Vrai si l’option est présente, seule (`--marche`) ou avec une valeur (`--marche=5`).
+func _a_arg(nom: String) -> bool:
+	for arg: String in OS.get_cmdline_user_args():
+		if arg == nom or arg.begins_with(nom + "="):
 			return true
 	return false
 
