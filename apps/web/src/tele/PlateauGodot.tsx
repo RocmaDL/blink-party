@@ -17,6 +17,9 @@ export interface PropsPlateauGodot {
   /** Godot a fini de jouer ces événements : retire de la file et prévient le serveur (`tele:fini`). */
   confirmerJoues: (ids: string[]) => void;
   visible: boolean;
+  onDisponibiliteChange: (pret: boolean, erreur: string | null) => void;
+  /** Progression du téléchargement de l’export Godot (0 à 1), envoyée par son shell HTML. */
+  onChargement?: (progression: number) => void;
 }
 
 declare global {
@@ -26,18 +29,27 @@ declare global {
   }
 }
 
-export function PlateauGodot({ etat, evenementsEnAttente, abonnerEvenements, confirmerJoues, visible }: PropsPlateauGodot) {
+export function PlateauGodot({ etat, evenementsEnAttente, abonnerEvenements, confirmerJoues, visible, onDisponibiliteChange, onChargement }: PropsPlateauGodot) {
   const refIframe = useRef<HTMLIFrameElement>(null);
   const refRelais = useRef<RelaisPlateau | null>(null);
   const refEtat = useRef(etat);
   const refAttente = useRef(evenementsEnAttente);
   const refConfirmer = useRef(confirmerJoues);
+  const refChargement = useRef(onChargement);
   const [pret, setPret] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
 
   useEffect(() => {
     refConfirmer.current = confirmerJoues;
   }, [confirmerJoues]);
+
+  useEffect(() => {
+    refChargement.current = onChargement;
+  }, [onChargement]);
+
+  useEffect(() => {
+    onDisponibiliteChange(pret, erreur);
+  }, [pret, erreur, onDisponibiliteChange]);
 
   useEffect(() => {
     const iframe = refIframe.current;
@@ -59,6 +71,7 @@ export function PlateauGodot({ etat, evenementsEnAttente, abonnerEvenements, con
       diag.pret = true;
       setPret(true);
     });
+    const arretChargement = pont.surChargement((p) => refChargement.current?.(p));
     const arretErreur = pont.surErreur((m) => {
       diag.erreurs.push(m);
       setErreur(m);
@@ -76,6 +89,7 @@ export function PlateauGodot({ etat, evenementsEnAttente, abonnerEvenements, con
     return () => {
       arretLots();
       arretPret();
+      arretChargement();
       arretErreur();
       relais.detruire();
       pont.detruire();
@@ -94,7 +108,7 @@ export function PlateauGodot({ etat, evenementsEnAttente, abonnerEvenements, con
   }, [visible]);
 
   return (
-    <div className="plateau-godot" style={{ visibility: visible ? "visible" : "hidden", pointerEvents: "none" }} aria-hidden={!visible}>
+    <div className={`plateau-godot ${visible ? "plateau-godot--visible" : ""}`} style={{ pointerEvents: "none" }} aria-hidden={!visible}>
       <iframe
         ref={refIframe}
         src="/plateau/index.html"

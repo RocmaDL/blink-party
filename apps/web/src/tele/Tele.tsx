@@ -7,7 +7,9 @@ import { chargerConfig } from "../lib/config";
 import { useCompteARebours } from "../lib/horloge";
 import { abonnerSon, debloquerSon, lireSonCoupe, reglerSonCoupe, sonDebloque } from "../lib/son";
 import { arreterBoucle, demarrerBoucle, jouerSon } from "../lib/sons";
+import { progressionBrute } from "../lib/pont-plateau-chargement";
 import { useSalle, type VueMiniJeu, type StatutSalle } from "../lib/salle";
+import { Chargement } from "./Chargement";
 import { Ciel } from "./Ciel";
 import { Echelle } from "./Echelle";
 import { EcranJeu } from "./EcranJeu";
@@ -107,6 +109,62 @@ function usePaupieres(groupe: Groupe) {
   return { affiche, rideau };
 }
 
+/** Délai au bout duquel un Godot encore muet n’empêche plus d’afficher le lobby (repli HTML). */
+export const DELAI_CHARGEMENT_MAX_MS = 25_000;
+
+/**
+ * Écran de chargement : couvre le lobby (monté dessous) jusqu’au `pret` de Godot, puis la barre
+ * atteint 100 % et le rideau « paupières » (600 ms) révèle le lobby complet. Godot en erreur ou muet
+ * au bout de 25 s : l’écran s’efface et le lobby s’affiche avec son repli HTML.
+ */
+function useChargement(godotPret: boolean, godotErreur: string | null) {
+  const [telechargement, setTelechargement] = useState(0);
+  const [secondesPreparation, setSecondesPreparation] = useState(0);
+  const [termine, setTermine] = useState(false);
+  const [expire, setExpire] = useState(false);
+  const [rideau, setRideau] = useState<"" | "fermees" | "ouvertes">("");
+
+  const surChargement = useCallback((p: number) => setTelechargement((avant) => Math.max(avant, p)), []);
+
+  // Garde-fou : rien ne reste bloqué.
+  useEffect(() => {
+    const t = setTimeout(() => setExpire(true), DELAI_CHARGEMENT_MAX_MS);
+    return () => clearTimeout(t);
+  }, []);
+
+  // Téléchargement fini : la préparation avance doucement jusqu’au `pret`.
+  const telechargeFini = telechargement >= 1;
+  useEffect(() => {
+    if (!telechargeFini || godotPret) return;
+    const debut = Date.now();
+    const i = setInterval(() => setSecondesPreparation((Date.now() - debut) / 1000), 200);
+    return () => clearInterval(i);
+  }, [telechargeFini, godotPret]);
+
+  // `pret` : la barre finit de se remplir (320 ms), puis les paupières (220 + 100 + 280).
+  useEffect(() => {
+    if (!godotPret) return;
+    const t1 = setTimeout(() => {
+      setRideau("fermees");
+      jouerSon("transition");
+    }, 400);
+    const t2 = setTimeout(() => {
+      setTermine(true);
+      setRideau("ouvertes");
+    }, 720);
+    const t3 = setTimeout(() => setRideau(""), 1040);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      clearTimeout(t3);
+    };
+  }, [godotPret]);
+
+  const actif = !termine && !expire && !godotErreur;
+  const progression = progressionBrute({ connecte: true, telechargement, pret: godotPret && !godotErreur, secondesPreparation });
+  return { actif, progression, rideau, surChargement };
+}
+
 export interface PropsEcranTele {
   etat: EtatPublic;
   evenements: Evenement[];
@@ -124,6 +182,14 @@ export function EcranTele({ etat, evenements, confirmerJoues, abonnerEvenements,
   const secondes = useCompteARebours(etat.phaseFinA, maintenant);
   const groupe = groupeDe(etat);
   const { affiche, rideau } = usePaupieres(groupe);
+  const [godotPret, setGodotPret] = useState(false);
+  const [godotErreur, setGodotErreur] = useState<string | null>(null);
+  const chargement = useChargement(godotPret, godotErreur);
+  const visibilitePlateau = affiche === "jeu" || (affiche === "lobby" && godotPret && !godotErreur);
+  const signalerDisponibiliteGodot = useCallback((pret: boolean, erreur: string | null) => {
+    setGodotPret(pret);
+    setGodotErreur(erreur);
+  }, []);
 
   // Musique du lobby (si le manifeste la fournit) : démarre une fois le son débloqué, s’arrête au départ.
   const surDeblocage = useCallback(() => {
@@ -143,17 +209,18 @@ export function EcranTele({ etat, evenements, confirmerJoues, abonnerEvenements,
   return (
     <>
       <Ciel />
-      <PlateauGodot etat={etat} evenementsEnAttente={evenements} abonnerEvenements={abonnerEvenements} confirmerJoues={confirmerJoues} visible={affiche === "jeu"} />
-      {affiche === "lobby" && <Lobby etat={etat} urlPublique={urlPublique} />}
+      <PlateauGodot etat={etat} evenementsEnAttente={evenements} abonnerEvenements={abonnerEvenements} confirmerJoues={confirmerJoues} visible={visibilitePlateau} onDisponibiliteChange={signalerDisponibiliteGodot} onChargement={chargement.surChargement} />
+      {affiche === "lobby" && <Lobby etat={etat} urlPublique={urlPublique} godotPret={godotPret && !godotErreur} />}
       {affiche === "jeu" && <EcranJeu etat={etat} secondes={secondes} />}
       {affiche === "clin" && <TransitionClin etat={etat} />}
       {affiche === "mini_jeu" && <HoteMiniJeu etat={etat} vue={vue} maintenant={maintenant} secondes={secondes} />}
       {affiche === "recompenses" && <Recompenses etat={etat} journal={journal} />}
       {affiche === "filants" && <BlinksFilants etat={etat} />}
       {affiche === "podium" && <Podium etat={etat} />}
-      <div className={`paupieres ${rideau}`} aria-hidden="true" />
+      {chargement.actif && <Chargement progression={chargement.progression} />}
+      <div className={`paupieres ${rideau || chargement.rideau}`} aria-hidden="true" />
       {statut !== "connecte" && <div className="reconnexion" role="status">Reconnexion…</div>}
-      <BoutonSon groupe={affiche} surDeblocage={surDeblocage} />
+      {!chargement.actif && <BoutonSon groupe={affiche} surDeblocage={surDeblocage} />}
     </>
   );
 }
@@ -184,11 +251,12 @@ export function Tele({ code }: { code: string }) {
         </div>
       );
     }
+    if (!etat && statut !== "reconnexion") return <Chargement progression={progressionBrute({ connecte: false, telechargement: 0, pret: false, secondesPreparation: 0 })} />;
     if (!etat) {
       return (
         <div className="tele-ecran">
           <div className="attente-tele">
-            <h1 className="t-titre">{statut === "reconnexion" ? "Reconnexion…" : "Le ciel s’allume…"}</h1>
+            <h1 className="t-titre">Reconnexion…</h1>
           </div>
         </div>
       );

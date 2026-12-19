@@ -4,6 +4,7 @@
     "lib": ["dom", "dom.iterable", "esnext"],
     "jsx": "react-jsx",
     "allowJs": false,
+    "allowImportingTsExtensions": true,
     "noEmit": true,
     "incremental": true,
     "plugins": [{ "name": "next" }],

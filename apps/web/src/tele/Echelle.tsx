@@ -16,11 +16,13 @@ export function Echelle({ children, fixe }: { children: ReactNode; fixe?: { larg
     window.addEventListener("resize", calc);
     return () => window.removeEventListener("resize", calc);
   }, [fixe?.largeur, fixe?.hauteur]);
+  // Tant que l’échelle n’est pas calculée (avant l’hydratation), le CSS cale la toile lui-même :
+  // l’écran de chargement s’affiche dès la première image, au lieu d’un fond bleu nuit uni.
   return (
     <div className="tele-fenetre bp-tele" ref={ref}>
       <div
         className="tele-toile"
-        style={{ transform: `translate(${-960 * echelle}px, ${-540 * echelle}px) scale(${echelle})`, visibility: echelle ? "visible" : "hidden" }}
+        style={echelle ? { transform: `translate(${-960 * echelle}px, ${-540 * echelle}px) scale(${echelle})` } : undefined}
       >
         {children}
       </div>

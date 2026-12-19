@@ -1,118 +1,137 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import QRCode from "qrcode";
-import { JOUEURS_MAX, JOUEURS_MIN, type EtatPublic } from "@blink/shared";
+import type { EtatPublic } from "@blink/shared";
 import { Casquette, Logo, Pion } from "../da";
-import { formaterHeure } from "../lib/format";
 import { jouerSon } from "../lib/sons";
+import { ligneEtatLobby, morceauxReglagesLobby } from "../lib/lobby";
 
-function useQr(texte: string): string {
-  const [url, setUrl] = useState("");
+function useQrSvg(texte: string): string {
+  const [svg, setSvg] = useState("");
   useEffect(() => {
-    let ok = true;
-    QRCode.toDataURL(texte, { margin: 4, width: 360, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#FFFFFF" } })
-      .then((u) => ok && setUrl(u))
-      .catch(() => ok && setUrl(""));
+    let actif = true;
+    QRCode.toString(texte, {
+      type: "svg",
+      margin: 4,
+      errorCorrectionLevel: "M",
+      color: { dark: "#000000", light: "#FFFFFF" },
+    }).then((resultat) => {
+      if (actif) setSvg(resultat);
+    }).catch((erreur: unknown) => {
+      console.error("Impossible de générer le QR code du lobby.", erreur);
+    });
     return () => {
-      ok = false;
+      actif = false;
     };
   }, [texte]);
-  return url;
+  return svg;
 }
 
-export function Lobby({ etat, urlPublique }: { etat: EtatPublic; urlPublique: string }) {
-  const lien = `${urlPublique.replace(/\/$/, "")}/j/${etat.code}`;
-  const qr = useQr(lien);
+/** Affiche une valeur ; quand elle change, l’ancienne s’efface et la nouvelle rebondit (pas au premier affichage). */
+function ValeurAnimee({ texte, classe }: { texte: string; classe?: string }) {
+  const [suivi, setSuivi] = useState({ texte, ancien: null as string | null, n: 0 });
+  if (suivi.texte !== texte) {
+    setSuivi({ texte, ancien: suivi.texte, n: suivi.n + 1 });
+  }
+  useEffect(() => {
+    if (suivi.ancien === null) return;
+    const minuteur = setTimeout(() => setSuivi((v) => (v.n === suivi.n ? { ...v, ancien: null } : v)), 700);
+    return () => clearTimeout(minuteur);
+  }, [suivi.n, suivi.ancien]);
+  return (
+    <span className={`valeur ${classe ?? ""}`}>
+      <span className={suivi.n > 0 ? "valeur__nouvelle valeur__nouvelle--change" : "valeur__nouvelle"} key={`n${suivi.n}`}>{texte}</span>
+      {suivi.ancien !== null && (
+        <span className="valeur__ancienne" aria-hidden="true" key={`a${suivi.n}`}>{suivi.ancien}</span>
+      )}
+    </span>
+  );
+}
+
+export function Lobby({ etat, urlPublique, godotPret }: { etat: EtatPublic; urlPublique: string; godotPret: boolean }) {
+  const base = urlPublique.replace(/\/$/, "");
+  const lien = `${base}/j/${etat.code}`;
   const adresseCourte = `${urlPublique.replace(/^https?:\/\//, "").replace(/\/$/, "")}/j`;
-  const nb = etat.joueurs.length;
-  const [arrivees, setArrivees] = useState<Set<string>>(new Set());
+  const tailleAdresse = 660 / (adresseCourte.length * 0.64);
+  const qr = useQrSvg(lien);
+  // Comme le serveur (participantsPrevus) : les joueurs en orbite ne comptent pas.
+  const nb = etat.joueurs.filter((j) => j.estBot || j.connecte).length;
   const connus = useRef(new Set(etat.joueurs.map((j) => j.id)));
 
   useEffect(() => {
-    const neufs = etat.joueurs.filter((j) => !connus.current.has(j.id)).map((j) => j.id);
-    if (neufs.length === 0) return;
-    neufs.forEach((id) => connus.current.add(id));
-    setArrivees((s) => new Set([...s, ...neufs]));
-    jouerSon("rejoindre");
-  }, [etat.joueurs, nb]);
+    const nouveaux = etat.joueurs.filter((j) => !connus.current.has(j.id));
+    if (nouveaux.length === 0) return;
+    nouveaux.forEach((j) => connus.current.add(j.id));
+    nouveaux.forEach(() => jouerSon("rejoindre"));
+  }, [etat.joueurs]);
 
-  const places = Array.from({ length: JOUEURS_MAX }, (_, i) => etat.joueurs[i] ?? null);
-  const { dureeMinutes, toursTotal } = etat.reglages;
-  const competition = etat.reglages.preset === "competition";
+  const reglages = morceauxReglagesLobby(etat.reglages.dureeMinutes, etat.reglages.preset, etat.heureFinEstimee);
+  const capitaine = etat.joueurs.find((j) => j.id === etat.capitaineId);
 
   return (
     <div className="tele-ecran lobby">
       <div className="lobby__gauche">
         <div className="lobby__logo">
-          <Logo variante="empile" largeur={250} />
-          <h1 className="t-titre" style={{ maxWidth: 780 }}>Scanne pour embarquer</h1>
+          <Logo variante="horizontal" largeur={360} />
         </div>
-        <div className="lobby__invite">
+        <section className="lobby__carte" aria-label="Rejoindre la partie">
+          <h1 className="lobby__consigne">Scanne pour embarquer</h1>
           <div className="lobby__qr">
             {qr ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={qr} alt={`QR code pour rejoindre la partie ${etat.code}`} width={360} height={360} />
+              <div
+                className="lobby__qr-svg"
+                role="img"
+                aria-label={`QR code pour rejoindre la partie ${etat.code}`}
+                dangerouslySetInnerHTML={{ __html: qr }}
+              />
             ) : (
-              <div style={{ width: 360, height: 360 }} />
+              <div className="lobby__qr-svg" aria-hidden="true" />
             )}
           </div>
-          <div className="lobby__code">
-            <span className="t-consigne t-doux">ou tape ce code</span>
-            <span className="bp-code" aria-label={`Code ${etat.code.split("").join(" ")}`}>{etat.code}</span>
-            <span className="t-consigne t-doux" style={{ marginTop: 10 }}>sur</span>
-            <span className="lobby__adresse">{adresseCourte}</span>
-          </div>
+          <span className="lobby__code-invite">Sinon, dans ton navigateur :</span>
+          <span className="lobby__adresse" style={{ fontSize: `clamp(var(--tv-min), ${tailleAdresse}px, var(--tv-texte))` }}>{adresseCourte}</span>
+          <span className="lobby__code-invite">puis tape le code</span>
+          <span className="bp-code lobby__code" role="img" aria-label={`Code ${etat.code.split("").join(" ")}`}>{etat.code}</span>
+        </section>
+      </div>
+
+      <div className="lobby__bandeau">
+        <p className="lobby__etat" role="status">{ligneEtatLobby(nb, capitaine?.pseudo ?? null)}</p>
+        <div className="lobby__reglages" role="group" aria-label="Réglages de la partie">
+          <ValeurAnimee texte={reglages.duree} />
+          <span aria-hidden="true"> · </span>
+          <ValeurAnimee texte={reglages.esprit} />
+          {reglages.fin !== null && (
+            <>
+              <span aria-hidden="true"> · </span>
+              <ValeurAnimee texte={reglages.fin} />
+            </>
+          )}
         </div>
       </div>
 
-      <section className="lobby__liste" aria-label="Joueurs à bord">
-        <h2>
-          À bord <span>{nb}{" "}sur{" "}{JOUEURS_MAX}</span>
-        </h2>
-        {places.map((j, i) =>
-          j ? (
-            <div key={j.id} className={`place ${arrivees.has(j.id) ? "place--arrivee" : ""}`}>
-              <Pion astre={j.astre} couleur={j.couleur} taille={72} delai={(i * 0.37) % 1} estompe={!j.connecte} />
-              <span className="place__nom">{j.pseudo}</span>
-              <span style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                {j.estBot && <span className="badge-bot">bot</span>}
-                {etat.capitaineId === j.id && <Casquette taille={56} />}
-              </span>
+      {!godotPret && (
+        <div className="lobby__repli" aria-hidden="true">
+          {etat.joueurs.map((joueur) => (
+            <div className="lobby__repli-joueur" key={joueur.id}>
+              {etat.capitaineId === joueur.id && <Casquette taille={56} />}
+              <Pion astre={joueur.astre} couleur={joueur.couleur} taille={120} estompe={!joueur.connecte} />
+              <span className="lobby__repli-pseudo" style={{ "--joueur": `var(--j-${joueur.couleur})` } as CSSProperties} title={joueur.pseudo}>{joueur.pseudo}</span>
             </div>
-          ) : (
-            <div key={`libre-${i}`} className="place place--libre">
-              <span className="place__rond">{i + 1}</span>
-              <span className="place__nom">place libre</span>
-              <span />
-            </div>
-          ),
-        )}
-      </section>
-
-      <div className="lobby__bas">
-        <div className="lobby__duree">
-          <span className="t-pastille">
-            {dureeMinutes}{" "}min · {toursTotal}{" "}tours
-            {etat.heureFinEstimee ? ` · fin vers ${formaterHeure(etat.heureFinEstimee)}` : ""}
-          </span>
-          <span className="t-pastille" data-preset={competition ? "competition" : "fete"}>
-            {competition ? "Compétition, sans rattrapage" : "Fête, avec rattrapage"}
-          </span>
-          {nb < JOUEURS_MIN && <span className="t-consigne t-doux">{`Il faut ${JOUEURS_MIN} participants au moins`}</span>}
+          ))}
         </div>
-        {etat.categoriesBlinksFilants.length > 0 && (
-          <div className="lobby__filants">
-            <b>Blinks filants possibles :</b>
-            {etat.categoriesBlinksFilants.map((c) => (
-              <span key={c.id}>
-                {" "}
-                <span className="chip">{c.libelle}</span>
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
+      )}
+
+      <ul className="lobby__liste sr-only" aria-label="Joueurs à bord">
+        {etat.joueurs.map((joueur) => (
+          <li key={joueur.id}>
+            {joueur.pseudo}
+            {etat.capitaineId === joueur.id ? ", Capitaine" : ""}
+            {!joueur.connecte ? ", en orbite" : ""}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

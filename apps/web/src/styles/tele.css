@@ -1,6 +1,6 @@
 /* Télé : canevas 1920 × 1080 mis à l’échelle (DESIGN.md §4). Rien sous 44 px (retour de Rocma du 18/12 : textes plus gros). */
 .tele-fenetre { position: fixed; inset: 0; background: var(--c-rue); overflow: hidden; }
-.tele-toile { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: 0 0; background: var(--c-outremer); overflow: hidden; }
+.tele-toile { --e: min(tan(atan2(100vw, 1920px)), tan(atan2(100vh, 1080px))); position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform: translate(calc(-960px * var(--e)), calc(-540px * var(--e))) scale(var(--e)); transform-origin: 0 0; background: var(--c-outremer); overflow: hidden; }
 .bp-tele { color: var(--texte); font-size: 44px; }
 .bp-tele p, .bp-tele h1, .bp-tele h2, .bp-tele ul, .bp-tele ol { margin: 0; }
 .bp-tele ul, .bp-tele ol { padding: 0; }
@@ -14,32 +14,34 @@
 .t-chiffre { font: 800 56px/1 var(--police-texte); font-variant-numeric: tabular-nums; }
 .t-pastille { display: inline-flex; align-items: center; gap: 14px; height: 64px; padding: 0 28px; border-radius: 999px; background: var(--c-nuit); border: 3px solid var(--c-trait); font: 700 44px/1 var(--police-texte); white-space: nowrap; }
 
-/* ---------- Lobby ---------- */
-.lobby { display: grid; grid-template-columns: 1090px 1fr; column-gap: 60px; grid-template-rows: auto 1fr; row-gap: 16px; }
-.lobby__gauche { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
-.lobby__logo { display: flex; align-items: center; gap: 40px; }
-.lobby__invite { display: flex; gap: 44px; align-items: flex-start; }
-.lobby__qr { flex: none; padding: 20px; background: #fff; border-radius: var(--r-panneau); border: 4px solid var(--c-nuit); box-shadow: 0 8px 0 var(--c-rue); }
-.lobby__qr canvas, .lobby__qr img { width: 360px; height: 360px; display: block; image-rendering: pixelated; }
-.lobby__code { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; }
-.lobby__code .bp-code { font-size: 150px; letter-spacing: 0.06em; }
-.lobby__adresse { font: 700 44px/1.1 var(--police-code); color: var(--c-lampe); overflow-wrap: anywhere; }
-.lobby__liste { grid-column: 2; grid-row: 1 / 3; align-self: start; background: var(--c-releve); border: var(--trait-panneau); border-radius: var(--r-panneau); padding: 22px 28px 26px; display: flex; flex-direction: column; gap: 10px; }
-.lobby__liste h2 { margin: 0 0 6px; font: 800 44px/1.1 var(--police-titre); letter-spacing: -0.02em; display: flex; justify-content: space-between; align-items: baseline; }
-.lobby__liste h2 span { font: 700 44px/1 var(--police-texte); color: var(--c-brume); }
-.place { display: grid; grid-template-columns: 72px 1fr auto; align-items: center; gap: 22px; height: 76px; }
-.place--libre .place__rond { width: 68px; height: 68px; border-radius: 50%; border: 4px dashed var(--c-trait); display: grid; place-items: center; font: 800 44px/1 var(--police-titre); color: var(--c-brume); }
-.place--libre .place__nom { color: var(--c-brume); font-size: 44px; }
-.place__nom { font: 700 44px/1 var(--police-texte); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.place--arrivee .pion-boite { animation: arrivee 360ms var(--courbe-rebond) both; }
-@keyframes arrivee { from { transform: translateY(-60px) scale(.8); opacity: 0; } to { transform: none; opacity: 1; } }
-.badge-bot { font: 700 44px/1 var(--police-texte); color: var(--c-brume); border: 3px solid var(--c-trait); border-radius: 999px; padding: 6px 16px; }
-.lobby__bas { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; gap: 14px; }
-.lobby__duree { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }
-.lobby__filants { font: 400 44px/1.3 var(--police-texte); color: var(--c-brume); }
-.lobby__filants b { color: var(--c-lampe); font-weight: 700; margin-right: 8px; }
-.lobby__filants .chip { color: var(--c-lampe); white-space: nowrap; }
-.lobby__filants span + span > .chip::before { content: "·"; color: var(--c-brume); margin: 0 14px 0 0; }
+/* ---------- Lobby : quai de la télé ---------- */
+.lobby { z-index: 1; }
+.lobby__gauche { position: absolute; inset: 170px auto var(--tv-marge-y) var(--tv-marge-x); width: 720px; display: flex; flex-direction: column; }
+.lobby__logo { position: absolute; left: 0; top: -116px; width: 360px; height: 96px; display: flex; align-items: center; }
+.lobby__carte { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-around; padding: 14px 24px; border: var(--trait-panneau); border-radius: var(--r-panneau); background: var(--c-releve); text-align: center; }
+.lobby__consigne { font: 700 var(--tv-texte)/1.1 var(--police-texte); color: var(--c-lampe); white-space: nowrap; }
+.lobby__qr { width: 432px; height: 432px; flex: none; background: #fff; }
+.lobby__qr-svg, .lobby__qr-svg svg { display: block; width: 432px; height: 432px; }
+.lobby__code-invite { font: 400 var(--tv-min)/1.1 var(--police-texte); color: var(--c-brume); }
+.lobby__code { display: block; font-size: var(--tv-code); line-height: 1; letter-spacing: 0.06em; }
+.lobby__adresse { max-width: 100%; overflow-wrap: anywhere; font: 700 var(--tv-texte)/1.1 var(--police-code); color: var(--c-lampe); white-space: nowrap; }
+.lobby__bandeau { position: absolute; left: 864px; top: var(--tv-marge-y); width: 960px; height: 111px; display: flex; flex-direction: column; align-items: flex-end; justify-content: flex-start; text-align: right; white-space: nowrap; }
+.lobby__etat { height: 56px; display: flex; align-items: center; color: var(--c-lampe); font: 700 44px/1.1 var(--police-texte); letter-spacing: -0.02em; }
+.lobby__reglages { height: 48px; display: flex; align-items: center; gap: 0.3em; color: var(--c-brume); font: 400 36px/1.1 var(--police-texte); }
+.valeur { position: relative; display: inline-block; }
+.valeur__nouvelle--change { display: inline-block; animation: valeur-entree 600ms cubic-bezier(0.34, 1.56, 0.64, 1) both; transform-origin: 50% 60%; }
+.valeur__ancienne { position: absolute; right: 0; top: 0; animation: valeur-sortie 600ms linear both; pointer-events: none; }
+@keyframes valeur-entree { 0% { opacity: 0; transform: scale(1); } 40% { opacity: 1; transform: scale(1.12); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes valeur-sortie { 0% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .valeur__nouvelle--change { animation: none; }
+  .valeur__ancienne { display: none; }
+}
+.lobby__repli { position: absolute; left: 864px; top: 170px; width: 960px; height: 760px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 48px; align-content: center; }
+.lobby__repli-joueur { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.lobby__repli-joueur .casquette { position: absolute; top: -12px; left: calc(50% + 14px); z-index: 1; }
+.lobby__repli-pseudo { max-width: 100%; box-sizing: border-box; min-height: 44px; padding: 4px 16px; border-radius: 999px; background: var(--joueur); color: var(--c-nuit); font: 700 var(--tv-min)/1.1 var(--police-texte); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lobby__liste { list-style: none; }
 
 /* ---------- Jeu : calque Next posé sur le plateau Godot ---------- */
 .jeu__compte { align-self: center; font: 800 72px/1 var(--police-texte); font-variant-numeric: tabular-nums; min-width: 110px; text-align: center; }
@@ -104,9 +106,10 @@
 @keyframes chute { to { transform: translateY(1140px); } }
 
 /* ---------- Divers télé ---------- */
-.btn-son { position: absolute; right: 24px; top: 16px; z-index: 2000; height: 64px; padding: 0 28px; border-radius: 999px; border: 3px solid var(--c-lampe); background: var(--c-nuit); color: var(--c-lampe); font: 700 44px/1 var(--police-texte); cursor: pointer; box-shadow: 0 5px 0 var(--c-rue); }
+.btn-son { position: absolute; right: var(--tv-marge-x); top: var(--tv-marge-y); z-index: 2000; height: 64px; padding: 0 28px; border-radius: 999px; border: 3px solid var(--c-lampe); background: var(--c-nuit); color: var(--c-lampe); font: 700 44px/1 var(--police-texte); cursor: pointer; box-shadow: var(--ombre-relief); }
+.btn-son:active { transform: translateY(4px); box-shadow: var(--ombre-relief-presse); }
 .btn-son--actif:hover, .btn-son--actif:focus-visible { opacity: 1; }
-.reconnexion { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); z-index: 2000; height: 52px; padding: 0 26px; border-radius: 999px; background: var(--c-lampe); color: var(--c-nuit); font: 700 44px/52px var(--police-texte); }
+.reconnexion { position: absolute; left: 50%; top: var(--tv-marge-y); transform: translateX(-50%); z-index: 2000; height: 52px; padding: 0 26px; border-radius: 999px; background: var(--c-lampe); color: var(--c-nuit); font: 700 44px/52px var(--police-texte); }
 .attente-tele { height: 100%; display: grid; place-items: center; text-align: center; }
 .attente-tele .t-titre { max-width: 1300px; }
 .btn-tele { display: inline-flex; align-items: center; justify-content: center; height: 84px; padding: 0 44px; border-radius: var(--r-bouton); border: 3px solid var(--c-nuit); background: var(--c-lampe); color: var(--c-nuit); font: 800 44px/1 var(--police-titre); box-shadow: var(--ombre-relief); text-decoration: none; cursor: pointer; }
@@ -139,11 +142,29 @@
 .station-tele__stock { font: 400 44px/1.2 var(--police-texte); }
 
 /* ---------- Plateau Godot (iframe) et son calque ---------- */
-.plateau-godot { position: absolute; inset: 0; z-index: var(--z-plateau); background: var(--c-outremer); }
+.plateau-godot { position: absolute; inset: 0; z-index: var(--z-plateau); background: var(--c-outremer); opacity: 0; visibility: hidden; transition: opacity 400ms var(--courbe-sortie), visibility 0s linear 400ms; }
+.plateau-godot--visible { opacity: 1; visibility: visible; transition-delay: 0s; }
 .plateau-godot__cadre { width: 1920px; height: 1080px; border: 0; display: block; background: var(--c-outremer); }
 .plateau-godot__etat { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; font: 700 56px/1.2 var(--police-texte); color: var(--c-lampe); text-align: center; }
 .plateau-godot__etat--erreur { color: var(--c-store); }
 .jeu-calque { position: absolute; inset: 0; z-index: var(--z-hud); pointer-events: none; }
 .jeu-calque__compte { position: absolute; left: 50%; top: 24px; transform: translateX(-50%); padding: 8px 32px; border-radius: var(--r-carte); background: var(--c-nuit); }
 .btn-son--actif { opacity: .55; }
-.btn-son--lobby { top: auto; bottom: 40px; right: 72px; }
+.btn-son--lobby { top: auto; bottom: var(--tv-marge-y); right: var(--tv-marge-x); }
+
+@media (prefers-reduced-motion: reduce) {
+  .plateau-godot { transition-duration: 1ms; }
+}
+
+/* ---------- Écran de chargement de la Télé ---------- */
+.chargement { position: absolute; inset: 0; z-index: 500; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--c-outremer); }
+.chargement__blink { margin-top: 56px; }
+.chargement .chargement__texte { margin: 24px 0 0; }
+.chargement .chargement__piste { margin-top: 16px; }
+.chargement__texte { font: 700 44px/1.1 var(--police-texte); color: var(--c-lampe); }
+.chargement__piste { width: 720px; height: 28px; border-radius: 999px; background: var(--c-releve); border: 3px solid var(--c-trait); box-sizing: border-box; overflow: hidden; }
+.chargement__remplissage { width: 100%; height: 100%; border-radius: 999px; background: var(--c-lampe); transform: scaleX(0); transform-origin: left center; transition: transform 320ms var(--courbe-sortie); }
+
+@media (prefers-reduced-motion: reduce) {
+  .chargement__remplissage { transition: none; }
+}

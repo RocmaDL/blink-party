@@ -99,4 +99,21 @@ describe("pont du plateau", () => {
     m.pont.detruire();
     assert.equal(m.ecouteurs.size, 0);
   });
+
+  it("chargement : la progression arrive bornée à 0..1, le reste est ignoré", () => {
+    const m = monde();
+    const vus: number[] = [];
+    m.pont.surChargement((p) => vus.push(p));
+    m.emettre(m.contentWindow, { type: "chargement", version: 1, donnees: { progression: 0.4 } });
+    m.emettre(m.contentWindow, JSON.stringify({ type: "chargement", version: 1, donnees: { progression: 7 } }));
+    m.emettre(m.contentWindow, { type: "chargement", version: 1, donnees: { progression: "x" } });
+    m.emettre(m.contentWindow, { type: "chargement", version: 1, donnees: null });
+    m.emettre({}, { type: "chargement", version: 1, donnees: { progression: 0.9 } });
+    assert.deepEqual(vus, [0.4, 1]);
+  });
+
+  it("type_inconnu : ignoré sans erreur", () => {
+    const m = monde();
+    assert.doesNotThrow(() => m.emettre(m.contentWindow, { type: "inconnu", version: 1, donnees: {} }));
+  });
 });
