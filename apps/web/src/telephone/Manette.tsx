@@ -24,6 +24,7 @@ function Connecte({ code, appareilId }: { code: string; appareilId: string }) {
         vueMiniJeu={salle.vueMiniJeu}
         erreur={salle.erreur}
         envoyer={salle.envoyer}
+        rejoindre={salle.rejoindre}
         maintenant={salle.maintenant}
       />
     </>

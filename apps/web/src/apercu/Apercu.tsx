@@ -55,6 +55,7 @@ function ApercuTel({ s }: { s: ScenarioTel }) {
         vueMiniJeu={vue ? { miniJeuId: "compte-juste", vue } : null}
         erreur={null}
         envoyer={() => undefined}
+        rejoindre={() => undefined}
         maintenant={maintenant}
       />
     </>

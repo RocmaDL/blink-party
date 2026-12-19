@@ -72,28 +72,31 @@ export function Profil({
   };
 
   return (
-    <div className="tel__corps" style={styleJoueur(couleur)}>
-      <h1>{titre}</h1>
-      <div className="apercu-pion">
-        <Pion astre={astre} couleur={couleur} taille={96} />
-        <div className="champ" style={{ flex: 1 }}>
-          <label htmlFor="pseudo">Ton pseudo</label>
-          <input
-            id="pseudo"
-            value={pseudo}
-            maxLength={PSEUDO_MAX_TEL}
-            autoComplete="off"
-            autoCapitalize="words"
-            enterKeyHint="done"
-            onChange={(e) => setPseudo(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && valider()}
-          />
+    <div className="tel__corps ecran" style={styleJoueur(couleur)}>
+      <div className="tel__haut">
+        <h1>{titre}</h1>
+        <div className="apercu-pion">
+          <Pion astre={astre} couleur={couleur} taille={72} />
+          <div className="champ" style={{ flex: 1 }}>
+            <label htmlFor="pseudo">Ton pseudo</label>
+            <input
+              id="pseudo"
+              // Un outil de navigateur peut injecter un attribut sur le champ avant l’hydratation.
+              suppressHydrationWarning
+              value={pseudo}
+              maxLength={PSEUDO_MAX_TEL}
+              autoComplete="off"
+              autoCapitalize="words"
+              enterKeyHint="done"
+              onChange={(e) => setPseudo(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && valider()}
+            />
+          </div>
         </div>
       </div>
 
-      <div className="champ">
-        <span className="etiquette" id="l-astre">Choisis ton astre</span>
-        <div className="astres" role="group" aria-labelledby="l-astre">
+      <div className="tel__groupes">
+        <div className="astres" role="group" aria-label="Choisis ton astre">
           {ASTRES.map((a) => {
             const par = pris.parAstre.get(a);
             return (
@@ -106,17 +109,14 @@ export function Profil({
                 aria-label={par ? `${NOM_ASTRE[a]}, pris par ${par}` : NOM_ASTRE[a]}
                 onClick={() => setAstre(a)}
               >
-                <Pion astre={a} couleur={couleur} taille={60} vivant={false} />
+                <Pion astre={a} couleur={couleur} taille={48} vivant={false} />
                 <small>{par ?? NOM_ASTRE[a]}</small>
               </button>
             );
           })}
         </div>
-      </div>
 
-      <div className="champ">
-        <span className="etiquette" id="l-couleur">Choisis ta couleur</span>
-        <div className="couleurs" role="group" aria-labelledby="l-couleur">
+        <div className="couleurs" role="group" aria-label="Choisis ta couleur">
           {(Object.keys(COULEURS) as Couleur[]).map((c) => (
             <button
               key={c}

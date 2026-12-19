@@ -7,12 +7,16 @@ import { Pion } from "../da";
 import { trouverMiniJeu } from "../mini-jeux";
 import type { StatutSalle, VueMiniJeu, ErreurServeur } from "../lib/salle";
 import { Entete, Compteurs, MessageErreur, styleJoueur } from "./commun";
-import { AchatBlink, Attente, Cible, Inventaire, ObjetGratuit, Route, Station } from "./Ecrans";
+import { AchatBlink, Attente, Cible, Dialogue, MesObjets, ObjetGratuit, Route, Station } from "./Ecrans";
 import { AttenteTour } from "./AttenteTour";
 import { DeOrdre, MonTour } from "./MonTour";
 import { actionAffichable, creerVibreur, estMonTour, type Vibreur } from "./tour";
 import { RangFinal } from "./Fin";
 import { Profil } from "./Profil";
+import { MenuBandeau } from "./Menu";
+import { FeuilleInvitation, partagerNatif } from "./Invitation";
+import { construireInvitation } from "../lib/invitation";
+import { BoutonPleinEcran, FeuillePleinEcran, usePleinEcran } from "./PleinEcran";
 
 type Envoyer = <K extends keyof MessagesClient>(type: K, message?: MessagesClient[K]) => void;
 
@@ -23,6 +27,7 @@ export interface PropsEcranTelephone {
   vueMiniJeu: VueMiniJeu | null;
   erreur: ErreurServeur | null;
   envoyer: Envoyer;
+  rejoindre: () => void;
   maintenant: () => number;
 }
 
@@ -47,10 +52,55 @@ function ToastErreur({ erreur }: { erreur: ErreurServeur | null }) {
   return <MessageErreur>{erreur.message}</MessageErreur>;
 }
 
-export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoyer, maintenant }: PropsEcranTelephone) {
+export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoyer, rejoindre, maintenant }: PropsEcranTelephone) {
   const [onglet, setOnglet] = useState<"jeu" | "objets">("jeu");
   const [edition, setEdition] = useState(false);
   const [revoila, setRevoila] = useState(false);
+  const [confirmerDepart, setConfirmerDepart] = useState(false);
+  const [invitation, setInvitation] = useState(false);
+  const [feuillePleinEcran, setFeuillePleinEcran] = useState(false);
+  const pleinEcran = usePleinEcran();
+  const declencheurInvitation = useRef<HTMLElement | null>(null);
+
+  const aBord = !!etat && !!prive && etat.joueurs.some((j) => j.id === prive.joueurId);
+  const enLobby = etat?.phase === "lobby";
+
+  // Feuille « Plein écran » : une seule fois, 5 s après « Embarquer », pendant le lobby, jamais par-dessus autre chose.
+  const dejaVuSansBord = useRef(false);
+  const etatFeuilles = useRef({ aProposer: false, lobby: false, autre: false });
+  useEffect(() => {
+    etatFeuilles.current = { aProposer: pleinEcran.aProposer, lobby: !!enLobby, autre: confirmerDepart || invitation || feuillePleinEcran };
+  });
+  useEffect(() => {
+    if (!aBord) {
+      if (etat && prive) dejaVuSansBord.current = true;
+      return;
+    }
+    if (!dejaVuSansBord.current) return;
+    dejaVuSansBord.current = false;
+    const id = setTimeout(() => {
+      const e = etatFeuilles.current;
+      if (e.aProposer && e.lobby && !e.autre) setFeuillePleinEcran(true);
+    }, 5000);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aBord]);
+
+  const fermerDepart = () => {
+    setConfirmerDepart(false);
+    document.querySelector<HTMLElement>("[data-menu-bouton]")?.focus();
+  };
+  const inviter = async (declencheur?: HTMLElement | null) => {
+    declencheurInvitation.current = declencheur ?? null;
+    if (!etat) return;
+    const faitParLeSysteme = await partagerNatif(construireInvitation(window.location.origin, etat.code));
+    if (!faitParLeSysteme) setInvitation(true);
+  };
+  const fermerInvitation = () => {
+    setInvitation(false);
+    const d = declencheurInvitation.current;
+    (d && d.isConnected ? d : document.querySelector<HTMLElement>("[data-menu-bouton]"))?.focus();
+  };
 
   // « Te revoilà » 1 s après une reconnexion.
   const precedent = useRef(statut);
@@ -81,12 +131,48 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
   if (statut === "introuvable") {
     return (
       <main className="tel bp-tel">
-        <div className="tel__corps">
-          <div className="tel__centre" style={{ flex: 1, justifyContent: "center" }}>
+        <div className="tel__corps ecran">
+          <div className="tel__haut">
             <h1>Cette partie n’existe plus</h1>
-            <p className="doux">Vérifie le code sur la télé, ou scanne de nouveau le QR code.</p>
-            <Link className="bp-bouton" href="/j" style={{ textDecoration: "none" }}>Saisir un code</Link>
+            <p className="doux">Vérifie le code sur la télé.</p>
           </div>
+          <div className="tel__bas">
+            <Link className="bp-bouton bp-bouton--large" href="/j" style={{ textDecoration: "none" }}>Saisir un code</Link>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  if (statut === "retire") {
+    return (
+      <main className="tel bp-tel">
+        <div className="tel__corps ecran">
+          <div className="tel__haut">
+            <h1>Le Capitaine t’a retiré de la partie</h1>
+          </div>
+          <div className="tel__bas">
+            <button type="button" className="bp-bouton bp-bouton--large" onClick={rejoindre}>Rejoindre à nouveau</button>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  if (statut === "parti") {
+    const enPartie = !!etat && etat.phase !== "lobby";
+    return (
+      <main className="tel bp-tel">
+        <div className="tel__corps ecran">
+          <div className="tel__haut">
+            <h1>Tu as quitté la partie</h1>
+            {enPartie && <p className="doux">Un bot joue à ta place.</p>}
+          </div>
+          {!enPartie && (
+            <div className="tel__bas">
+              <button type="button" className="bp-bouton bp-bouton--large" onClick={rejoindre}>Rejoindre à nouveau</button>
+            </div>
+          )}
         </div>
       </main>
     );
@@ -95,8 +181,8 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
   if (!etat || !prive) {
     return (
       <main className="tel bp-tel">
-        <div className="tel__corps">
-          <div className="tel__centre" style={{ flex: 1, justifyContent: "center" }}>
+        <div className="tel__corps ecran">
+          <div className="tel__haut">
             <h1>{statut === "reconnexion" ? "Reconnexion…" : "On te rejoint…"}</h1>
           </div>
         </div>
@@ -112,9 +198,9 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
   let corps;
   if (revoila && moi) {
     corps = (
-      <div className="tel__corps revoila">
-        <div className="tel__centre" style={{ flex: 1, justifyContent: "center" }}>
-          <Pion astre={moi.astre} couleur={moi.couleur} taille={140} />
+      <div className="tel__corps ecran revoila">
+        <div className="tel__haut">
+          <div className="tel__heros"><Pion astre={moi.astre} couleur={moi.couleur} taille={96} /></div>
           <h1>Te revoilà</h1>
         </div>
       </div>
@@ -153,17 +239,17 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
     corps = mod ? (
       <mod.Telephone vue={vueMiniJeu?.vue ?? null} etat={etat} prive={prive} joueur={moi} maintenant={maintenant} envoyer={(message) => envoyer("miniJeu", { message })} />
     ) : (
-      <div className="tel__corps"><div className="tel__centre" style={{ flex: 1, justifyContent: "center" }}><h1>{etat.miniJeu.nom}</h1><p className="doux">Regarde la télé pour jouer.</p></div></div>
+      <div className="tel__corps ecran"><div className="tel__haut"><h1>{etat.miniJeu.nom}</h1><p className="doux">Regarde la télé pour jouer.</p></div></div>
     );
   } else if (!enJeu) {
-    corps = <Attente etat={etat} moi={moi} capitaine={capitaine} envoyer={envoyer} surProfil={() => setEdition(true)} />;
+    corps = <Attente etat={etat} moi={moi} capitaine={capitaine} envoyer={envoyer} surInviter={(d) => void inviter(d)} />;
   } else if (etat.phase === "tour_joueur" || etat.phase === "ordre_passage" || etat.phase === "annonce_tour") {
     corps = <AttenteTour etat={etat} prive={prive} moi={moi} />;
   } else {
     corps = (
-      <div className="tel__corps">
-        <div className="tel__centre" style={{ flex: 1, justifyContent: "center" }}>
-          <Pion astre={moi.astre} couleur={moi.couleur} taille={120} />
+      <div className="tel__corps ecran">
+        <div className="tel__haut">
+          <div className="tel__heros"><Pion astre={moi.astre} couleur={moi.couleur} taille={96} /></div>
           <h1>Regarde la télé</h1>
           <p className="doux">{TEXTE_ATTENTE[etat.phase] ?? "Ça se passe sur la télé"}</p>
         </div>
@@ -172,23 +258,39 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
   }
 
   const montrerOnglets = !!moi && enJeu && etat.phase !== "podium" && action?.type !== "mini_jeu" && !edition;
-  const pleinEcran = !moi || action?.type === "profil" || edition || etat.phase === "podium";
+  const ecranPlein = !moi || action?.type === "profil" || edition || etat.phase === "podium";
 
   return (
-    <main className="tel bp-tel" style={styleJoueur(moi?.couleur ?? null)}>
+    <main className={`tel bp-tel ${!enJeu && !ecranPlein ? "tel--lobby" : ""}`} style={styleJoueur(moi?.couleur ?? null)}>
       {statut === "reconnexion" && <div className="reco-tel" role="status">Reconnexion…</div>}
-      {moi && !pleinEcran && <Entete joueur={moi} etat={etat} capitaine={capitaine} />}
-      {moi && enJeu && !pleinEcran && <Compteurs joueur={moi} />}
+      {moi && !ecranPlein && (
+        <Entete
+          joueur={moi}
+          etat={etat}
+          capitaine={capitaine}
+          compteurs={enJeu ? <Compteurs joueur={moi} /> : undefined}
+          actions={
+            <>
+              {!enJeu && <BoutonPleinEcran />}
+              <MenuBandeau
+                lobby={!enJeu}
+                pleinEcranPossible={pleinEcran.pret && !pleinEcran.installe && !pleinEcran.actif && pleinEcran.plateforme !== "bureau" && pleinEcran.plateforme !== "integre"}
+                surInviter={() => void inviter(null)}
+                surPleinEcran={() => setFeuillePleinEcran(true)}
+                surProfil={() => setEdition(true)}
+                surQuitter={() => setConfirmerDepart(true)}
+              />
+            </>
+          }
+        />
+      )}
       {montrerOnglets && onglet === "objets" ? (
-        <div className="tel__corps">
-          <Inventaire prive={prive} />
-          <p className="doux">Tes objets restent secrets : personne d’autre ne les voit.</p>
-        </div>
+        <MesObjets prive={prive} />
       ) : (
         corps
       )}
       {erreur && (
-        <div style={{ padding: "0 var(--tel-marge) var(--e-3)" }}>
+        <div className="tel__toast">
           <ToastErreur erreur={erreur} />
         </div>
       )}
@@ -197,6 +299,20 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
           <button type="button" role="tab" aria-selected={onglet === "jeu"} onClick={() => setOnglet("jeu")}>Jeu</button>
           <button type="button" role="tab" aria-selected={onglet === "objets"} onClick={() => setOnglet("objets")}>Mes objets</button>
         </nav>
+      )}
+      {invitation && <FeuilleInvitation code={etat.code} fermer={fermerInvitation} />}
+      <FeuillePleinEcran ouverte={feuillePleinEcran} onFermer={() => setFeuillePleinEcran(false)} />
+      {confirmerDepart && (
+        <Dialogue titreId="depart-titre" classe="lobby-confirmation" fermer={fermerDepart} enfants={
+          <>
+            <h2 id="depart-titre">Quitter la partie{"\u00A0"}?</h2>
+            {enJeu && <p className="lobby-sous-titre">Un bot jouera à ta place.</p>}
+            <div className="lobby-confirmation__actions">
+              <button type="button" className="bp-bouton bp-bouton--ghost bp-bouton--moyen" data-focus-initial onClick={fermerDepart}>Annuler</button>
+              <button type="button" className="bp-bouton bp-bouton--moyen" onClick={() => { setConfirmerDepart(false); envoyer("quitter"); }}>Quitter</button>
+            </div>
+          </>
+        } />
       )}
     </main>
   );

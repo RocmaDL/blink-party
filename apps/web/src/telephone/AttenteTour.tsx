@@ -26,11 +26,13 @@ export function AttenteTour({ etat, prive, moi }: { etat: EtatPublic; prive: Eta
   const jeSuis = quiSuit === moi.id && actif?.id !== moi.id;
 
   return (
-    <div className="tel__corps">
-      <div className="tel__centre" style={{ flex: 1, justifyContent: "center" }}>
+    <div className="tel__corps ecran">
+      <div className="tel__haut">
+        <div className="tel__heros">
+          <Pion astre={(actif ?? moi).astre} couleur={(actif ?? moi).couleur} taille={96} />
+        </div>
         {actif ? (
           <>
-            <Pion astre={actif.astre} couleur={actif.couleur} taille={120} />
             <h1>Au tour de {actif.pseudo}</h1>
             <p className="doux">{etat.etape ? (ETAPE[etat.etape] ?? "Regarde la télé") : "Regarde la télé"}</p>
             {pas && <p className="pas-restants" aria-live="polite">Il lui reste {pas}</p>}
@@ -38,19 +40,16 @@ export function AttenteTour({ etat, prive, moi }: { etat: EtatPublic; prive: Eta
           </>
         ) : (
           <>
-            <Pion astre={moi.astre} couleur={moi.couleur} taille={120} />
             <h1>Regarde la télé</h1>
             {rang !== null && etat.phase === "ordre_passage" && <p className="doux">Tu joues en position {rang}</p>}
           </>
         )}
       </div>
-      <div className="tel__bas">
-        <div className="champ">
-          <span className="etiquette">Mes objets</span>
-          {prive.inventaire.length === 0 ? (
-            <p className="doux">Aucun objet pour l’instant.</p>
-          ) : (
-            <div className="objets-liste objets-liste--compact">
+      {(prive.inventaire.length > 0 || (rang !== null && actif)) && (
+        <div className="tel__bas">
+          {rang !== null && actif && <p className="doux">Tu passes en position {rang} sur {etat.ordre.length}</p>}
+          {prive.inventaire.length > 0 && (
+            <div className="objets-liste objets-liste--compact" aria-label="Mes objets">
               {prive.inventaire.map((id, i) => (
                 <span key={`${id}-${i}`} className="puce">
                   <IconeObjet id={id} taille={32} />
@@ -59,9 +58,8 @@ export function AttenteTour({ etat, prive, moi }: { etat: EtatPublic; prive: Eta
               ))}
             </div>
           )}
-          {rang !== null && actif && <p className="doux">Tu passes en position {rang} sur {etat.ordre.length}.</p>}
         </div>
-      </div>
+      )}
     </div>
   );
 }

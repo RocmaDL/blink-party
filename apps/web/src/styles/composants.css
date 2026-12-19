@@ -57,6 +57,9 @@
   background: var(--joueur); color: var(--joueur-texte);
   border-bottom: 3px solid var(--c-nuit);
 }
+.bp-entete--bouton {
+  width: 100%; border: 0; text-align: left; font: inherit; cursor: pointer;
+}
 .bp-entete__pseudo { font: 800 20px/1.1 var(--police-titre); }
 .bp-entete__tour { font: 700 var(--tel-label)/1 var(--police-texte); }
 

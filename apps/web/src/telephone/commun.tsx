@@ -3,40 +3,42 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { EtatPublic, JoueurPublic } from "@blink/shared";
 import { Blink, Casquette, Piece, Pion } from "../da";
+import { rangOrdinal } from "../lib/format";
 
 export function styleJoueur(couleur: JoueurPublic["couleur"] | null): CSSProperties {
   return { ["--joueur" as string]: couleur ? `var(--j-${couleur})` : "var(--j-ciel)" } as CSSProperties;
 }
 
-export function Entete({ joueur, etat, capitaine }: { joueur: JoueurPublic; etat: EtatPublic; capitaine: boolean }) {
+export function Entete({ joueur, capitaine, actions, compteurs }: { joueur: JoueurPublic; etat?: EtatPublic; capitaine: boolean; actions?: ReactNode; compteurs?: ReactNode }) {
   return (
-    <header className="bp-entete">
-      <Pion astre={joueur.astre} couleur={joueur.couleur} taille={44} vivant={false} />
-      <span className="bp-entete__pseudo" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        {joueur.pseudo}
-        {capitaine && <Casquette taille={30} />}
+    <header className={`bp-entete bp-entete--menu ${compteurs ? "bp-entete--jeu" : ""}`}>
+      <Pion astre={joueur.astre} couleur={joueur.couleur} taille={40} vivant={false} />
+      <span className="bp-entete__identite">
+        <span className="bp-entete__pseudo">{joueur.pseudo}</span>
+        {capitaine && <Casquette taille={26} />}
       </span>
-      {etat.phase !== "lobby" && etat.phase !== "ordre_passage" && etat.tour > 0 && <span className="bp-entete__tour">Tour {etat.tour}{" / "}{etat.reglages.toursTotal}</span>}
+      <span className="bp-entete__droite">
+        {compteurs}
+        {actions}
+      </span>
     </header>
   );
 }
 
+/** Compteurs sans étiquettes visibles : Blink, pièce, rang. Les noms restent dans les étiquettes accessibles. */
 export function Compteurs({ joueur }: { joueur: JoueurPublic }) {
   return (
-    <div className="tel__compteurs" aria-label="Tes compteurs">
-      <div className="bp-compteur">
-        <span className="bp-compteur__nom">Blinks</span>
-        <span className="bp-compteur__valeur"><Blink largeur={34} />{joueur.blinks}</span>
-      </div>
-      <div className="bp-compteur">
-        <span className="bp-compteur__nom">Pièces</span>
-        <span className="bp-compteur__valeur"><Piece taille={30} />{joueur.pieces}</span>
-      </div>
-      <div className="bp-compteur">
-        <span className="bp-compteur__nom">Rang</span>
-        <span className="bp-compteur__valeur">{joueur.rang || "–"}</span>
-      </div>
-    </div>
+    <span className="tel__compteurs" role="group" aria-label="Tes compteurs">
+      <span className="bp-compteur" role="img" aria-label={`Blinks : ${joueur.blinks}`}>
+        <Blink largeur={26} />{joueur.blinks}
+      </span>
+      <span className="bp-compteur" role="img" aria-label={`Pièces : ${joueur.pieces}`}>
+        <Piece taille={22} />{joueur.pieces}
+      </span>
+      <span className="bp-compteur" role="img" aria-label={joueur.rang ? `Rang : ${joueur.rang}` : "Rang : aucun"}>
+        {joueur.rang ? rangOrdinal(joueur.rang) : "–"}
+      </span>
+    </span>
   );
 }
 

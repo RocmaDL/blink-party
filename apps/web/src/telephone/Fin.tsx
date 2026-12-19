@@ -11,21 +11,20 @@ export function RangFinal({ etat, moi, capitaine, envoyer }: { etat: EtatPublic;
   const rang = entree?.rang ?? moi.rang;
   const filants = (etat.fin?.blinksFilants ?? []).filter((b) => b.gagnants.includes(moi.id));
   return (
-    <div className="tel__corps">
-      <div className="tel__centre" style={{ flex: 1, justifyContent: "center" }}>
-        <Pion astre={moi.astre} couleur={moi.couleur} taille={140} />
-        <p className="doux">Ton rang final</p>
-        <div className="rang-final">
-          <span className="tel__geant" aria-label={`Rang ${rang}`}>{rangOrdinal(rang)}</span>
+    <div className="tel__corps ecran">
+      <div className="tel__haut">
+        <div className="tel__heros">
+          <Pion astre={moi.astre} couleur={moi.couleur} taille={96} />
         </div>
-        <p style={{ display: "flex", gap: 24, alignItems: "center", font: "800 24px var(--police-titre)" }}>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><Blink largeur={44} />{entree?.blinks ?? moi.blinks}</span>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><Piece taille={34} />{entree?.pieces ?? moi.pieces}</span>
+        <p className="doux">Ton rang final</p>
+        <span className="tel__geant tel__geant--de" aria-label={`Rang ${rang}`}>{rangOrdinal(rang)}</span>
+        <p className="tel__resultats">
+          <span><Blink largeur={44} />{entree?.blinks ?? moi.blinks}</span>
+          <span><Piece taille={34} />{entree?.pieces ?? moi.pieces}</span>
         </p>
         {filants.map((b) => (
-          <span key={b.categorie} className="badge-filant"><Blink largeur={30} />Blink filant{" "}: {b.libelle}</span>
+          <span key={b.categorie} className="badge-filant"><Blink largeur={30} />Blink filant{"\u00A0"}: {b.libelle}</span>
         ))}
-        <p>Merci d’avoir joué</p>
       </div>
       {capitaine && (
         <div className="tel__bas">

@@ -5,6 +5,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Client, type Room } from "@colyseus/sdk";
 import {
+  CODE_FERMETURE_JOUEUR_PARTI,
+  CODE_FERMETURE_JOUEUR_RETIRE,
   NOM_SALLE,
   type Evenement,
   type EtatPrive,
@@ -14,7 +16,7 @@ import {
 } from "@blink/shared";
 import { chargerConfig, urlServeur } from "./config";
 
-export type StatutSalle = "connexion" | "connecte" | "reconnexion" | "introuvable";
+export type StatutSalle = "connexion" | "connecte" | "reconnexion" | "introuvable" | "retire" | "parti";
 
 export interface VueMiniJeu {
   miniJeuId: string;
@@ -44,6 +46,7 @@ export interface Salle {
   /** Pour les mises en scène de l’interface : appelé à chaque lot d’événements reçu. */
   abonnerEvenements: (cb: (lot: Evenement[]) => void) => () => void;
   envoyer: <K extends keyof MessagesClient>(type: K, message?: MessagesClient[K]) => void;
+  rejoindre: () => void;
   quitter: () => void;
 }
 
@@ -114,8 +117,11 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
   const [vueMiniJeu, setVueMiniJeu] = useState<VueMiniJeu | null>(null);
   const [erreur, setErreur] = useState<ErreurServeur | null>(null);
   const [evenements, setEvenements] = useState<Evenement[]>([]);
+  const [numeroRejoindre, setNumeroRejoindre] = useState(0);
 
   const roomRef = useRef<Room | null>(null);
+  const retireRef = useRef(false);
+  const demandeRejoindreRef = useRef(false);
   const decalageRef = useRef(0);
   const abonnes = useRef(new Set<(lot: Evenement[]) => void>());
   const vusRef = useRef(new Set<string>());
@@ -135,7 +141,14 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
         decalageRef.current = e.maintenantServeur - Date.now();
         setEtat(e);
       });
-      room.onMessage("prive", (p: EtatPrive) => setPrive(p));
+      room.onMessage("prive", (p: EtatPrive) => {
+        setPrive(p);
+        const profil = p.profilPropose;
+        if (demandeRejoindreRef.current && profil?.pseudo) {
+          room.send("profil", profil);
+          demandeRejoindreRef.current = false;
+        }
+      });
       room.onMessage("miniJeu:vue", (v: VueMiniJeu) => setVueMiniJeu(v));
       room.onMessage("evenements", (lot: Evenement[]) => {
         const neufs = lot.filter((e) => !vusRef.current.has(e.id));
@@ -148,9 +161,19 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
         compteurErreur.current += 1;
         setErreur({ ...e, n: compteurErreur.current });
       });
-      room.onLeave(() => {
+      room.onLeave((code) => {
         if (!actif || roomRef.current !== room) return;
         roomRef.current = null;
+        if (role === "joueur" && code === CODE_FERMETURE_JOUEUR_RETIRE) {
+          retireRef.current = true;
+          setStatut("retire");
+          return;
+        }
+        if (role === "joueur" && code === CODE_FERMETURE_JOUEUR_PARTI) {
+          retireRef.current = true;
+          setStatut("parti");
+          return;
+        }
         setStatut("reconnexion");
         planifier();
       });
@@ -161,7 +184,7 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
 
     const joindre = async () => {
       minuteur = undefined;
-      if (!actif) return;
+      if (!actif || retireRef.current) return;
       try {
         if (!client) {
           const config = await chargerConfig();
@@ -219,7 +242,7 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
 
     // Un téléphone qui sort de veille retente tout de suite.
     const auRetour = () => {
-      if (document.visibilityState === "visible" && actif && !roomRef.current && !minuteur) {
+      if (document.visibilityState === "visible" && actif && !retireRef.current && !roomRef.current && !minuteur) {
         tentative = 0;
         void joindre();
       }
@@ -236,7 +259,7 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
       roomRef.current = null;
       if (room) void room.leave();
     };
-  }, [code, role, appareilId]);
+  }, [code, role, appareilId, numeroRejoindre]);
 
   const envoyer = useCallback(<K extends keyof MessagesClient>(type: K, message?: MessagesClient[K]) => {
     roomRef.current?.send(type, message ?? {});
@@ -272,5 +295,12 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
     if (room) void room.leave();
   }, []);
 
-  return { statut, etat, prive, vueMiniJeu, erreur, evenements, marquerJoues, confirmerJoues, maintenant, abonnerEvenements, envoyer, quitter };
+  const rejoindre = useCallback(() => {
+    retireRef.current = false;
+    demandeRejoindreRef.current = true;
+    setStatut("connexion");
+    setNumeroRejoindre((n) => n + 1);
+  }, []);
+
+  return { statut, etat, prive, vueMiniJeu, erreur, evenements, marquerJoues, confirmerJoues, maintenant, abonnerEvenements, envoyer, rejoindre, quitter };
 }
