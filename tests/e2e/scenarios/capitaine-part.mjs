@@ -5,10 +5,10 @@ export async function executer(browser) {
     const { page: tele, code } = await ouvrirTele(s);
     const ancien = await ouvrirTelephone(s, code, "AncienCap");
     const suivant = await ouvrirTelephone(s, code, "Suivant");
-    await tele.getByText("AncienCap").waitFor();
+    await tele.waitForFunction(() => window.__plateauTele?.etat?.joueurs.some((j) => j.pseudo === "AncienCap"), { timeout: 60_000 });
     await s.capture(tele, "avant-depart");
     await ancien.page.close();
-    await suivant.page.getByRole("button", { name: "Ajouter un bot" }).waitFor({ timeout: 15_000 });
+    await suivant.page.getByRole("button", { name: "Ajouter un bot" }).waitFor({ timeout: 90_000 }); // délai de grâce du Capitaine : 60 s
     await s.capture(suivant.page, "nouveau-capitaine");
     const cap = await suivant.page.locator(".bp-entete").innerText().catch(() => "");
     if (!cap.includes("Suivant")) throw new Error("Le rôle Capitaine n’est pas passé au joueur resté connecté.");

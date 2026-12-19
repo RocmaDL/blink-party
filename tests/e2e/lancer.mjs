@@ -5,8 +5,10 @@ const noms = [
   "bots",
   "reconnexion-telephone",
   "rechargement-tele",
+  "retirer-joueur",
   "capitaine-part",
   "arrivee-en-retard",
+  "quitter-et-embarquer",
 ];
 const demandes = process.argv.slice(2);
 const inconnus = demandes.filter((nom) => !noms.includes(nom));
@@ -19,7 +21,10 @@ if (inconnus.length) {
   const resultats = [];
   try {
     browser = await chromium.launch({
-      args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+      // E2E_ANGLE=gl-egl : rendu GPU (bien plus rapide que SwiftShader, surtout pour les captures avec Godot).
+      args: process.env.E2E_ANGLE
+        ? [`--use-angle=${process.env.E2E_ANGLE}`, "--ignore-gpu-blocklist"]
+        : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
     });
     for (const nom of selection) {
       const module = await import(new URL(`./scenarios/${nom}.mjs`, import.meta.url));

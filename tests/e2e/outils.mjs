@@ -183,8 +183,9 @@ export async function jouerAction(page, index = 0) {
 
 async function textePage(page) {
   if (!page || page.isClosed()) return "(page fermée)";
-  const ecran = page.locator("main");
-  const texte = await ecran.count().then((n) => n ? ecran.textContent({ timeout: 1500 }) : page.locator("body").textContent({ timeout: 1500 })).catch(() => "");
+  // Texte visible seulement (innerText) : la télé n’a pas de <main>, et le textContent du <body>
+  // ramenait les scripts de flux de Next (volumineux, lent à lire sur une machine chargée).
+  const texte = await page.evaluate(() => (document.querySelector("main") ?? document.body).innerText).catch(() => "");
   return texte?.replace(/\s+/g, " ").trim() || "(écran vide ou en rechargement)";
 }
 

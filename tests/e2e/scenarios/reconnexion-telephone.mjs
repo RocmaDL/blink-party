@@ -22,7 +22,16 @@ export async function executer(browser) {
     await s.capture(retour, "apres-reconnexion");
     const apres = (await retour.locator(".tel__compteurs").innerText()).replace(/\s+/g, " ");
     if (avant && avant !== apres) throw new Error(`Compteurs modifiés après reconnexion (${avant} → ${apres}).`);
-    if ((await tele.locator(".lobby__liste").count()) > 0) throw new Error("La partie semble être revenue au lobby après reconnexion.");
+    try {
+      await tele.locator(".lobby__liste").waitFor({ state: "detached", timeout: 15_000 });
+    } catch {
+      const diagnostic = await tele.evaluate(() => ({
+        phase: window.__plateauTele?.etat?.phase,
+        lobby: document.querySelector(".lobby__liste") !== null,
+        texte: document.body.innerText.slice(0, 250),
+      }));
+      throw new Error(`Le lobby reste visible après le lancement : ${JSON.stringify(diagnostic)}`);
+    }
     await retour.getByRole("tab", { name: "Mes objets" }).click();
     const inventaireApres = (await retour.locator(".tel__corps").innerText()).replace(/\s+/g, " ");
     if (inventaireAvant !== inventaireApres) throw new Error(`Inventaire modifié après reconnexion (${inventaireAvant} → ${inventaireApres}).`);

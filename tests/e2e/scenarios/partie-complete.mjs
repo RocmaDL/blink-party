@@ -14,9 +14,21 @@ export async function executer(browser) {
     await telephones[0].page.getByRole("heading", { name: "Dé d’ordre" }).waitFor({ timeout: 30_000 });
 
     const categoriesFilantes = new Set();
+    // Les Blinks filants ne durent que quelques secondes : un observateur dans la page les relève en continu
+    // (un sondage toutes les quelques secondes les ratait sur une machine chargée).
+    await tele.evaluate(() => {
+      window.__filants = [];
+      const relever = () => {
+        const t = document.querySelector(".filant__titre")?.textContent?.trim();
+        if (t && !window.__filants.includes(t)) window.__filants.push(t);
+      };
+      new MutationObserver(relever).observe(document.body, { childList: true, subtree: true, characterData: true });
+      relever();
+    });
     const fin = await piloterTour(s, tele, telephones, async (texte) => {
-      const categorie = await tele.locator(".filant__titre").textContent().catch(() => "");
-      if (categorie && !/Les Blinks filants arrivent/.test(categorie)) categoriesFilantes.add(categorie);
+      for (const categorie of await tele.evaluate(() => window.__filants ?? []).catch(() => [])) {
+        if (!/Les Blinks filants arrivent/.test(categorie)) categoriesFilantes.add(categorie);
+      }
       return /L’Étoile de la soirée/.test(texte);
     }, { delai: Math.max(12 * 60 * 1000, total * 3 * 60 * 1000), capturePhases: true });
     await s.capture(tele, "podium");

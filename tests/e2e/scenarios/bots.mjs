@@ -8,7 +8,8 @@ export async function executer(browser) {
     await capitaine.page.getByRole("button", { name: "Ajouter un bot" }).click();
     await capitaine.page.getByRole("button", { name: "Ajouter un bot" }).click();
     await tele.getByText("CapitaineBot").waitFor();
-    await tele.getByText("bot", { exact: true }).first().waitFor();
+    // Le lobby refait n’affiche plus d’étiquette « bot » : on vérifie l’état public de la télé.
+    await tele.waitForFunction(() => window.__plateauTele?.etat?.joueurs.filter((j) => j.estBot).length === 2, { timeout: 30_000 });
     await s.capture(tele, "lobby-avec-bots");
     await capitaine.page.getByRole("button", { name: "Lancer la partie" }).click();
     await capitaine.page.getByRole("heading", { name: "Dé d’ordre" }).waitFor({ timeout: 30_000 });

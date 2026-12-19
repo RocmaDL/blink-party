@@ -14,11 +14,11 @@ export async function executer(browser) {
     const url = teleData.page.url();
     await teleData.page.reload({ waitUntil: "domcontentloaded" });
     await teleData.page.waitForURL(url, { timeout: 15_000 });
-    await teleData.page.locator(".lobby").waitFor({ state: "detached", timeout: 30_000 });
+    await teleData.page.waitForFunction(
+      () => window.__plateauTele?.etat?.phase !== "lobby" && window.__plateauTele?.etat?.joueurs.some((j) => j.pseudo === "TeleReprise"),
+      { timeout: 30_000 },
+    );
     await s.capture(teleData.page, "apres-rechargement");
-    if (!(await teleData.page.locator("body").innerText()).includes("TeleReprise")) {
-      throw new Error("La Télé rechargée ne montre pas le joueur de la partie initiale.");
-    }
     return `Télé rechargée en cours du tour ; code ${teleData.code} conservé`;
   });
 }
