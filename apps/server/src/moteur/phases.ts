@@ -4,6 +4,8 @@
 import { dureeMs, navetteOuverteAuTour } from "@blink/shared";
 import { entrerBonusFin, entrerPodium } from "./fin-moteur.js";
 import { entrerMiniJeu } from "./mini-jeu-moteur.js";
+import { presenterNotionSiNouvelle } from "./notions.js";
+import { entrerIntroduction, verifierPrets } from "./introduction.js";
 import { entrerOrdrePassage, planifierOrdre } from "./ordre-passage.js";
 import type { Partie } from "./partie.js";
 import { entrerRecompenses } from "./recompenses.js";
@@ -14,6 +16,9 @@ import { entrerTourJoueur, prochainJoueurDuTour, reevaluerTourJoueur } from "./t
 export function entrerPhase(p: Partie): void {
   switch (p.s.phase) {
     case "lobby":
+      break;
+    case "introduction":
+      entrerIntroduction(p);
       break;
     case "ordre_passage":
       entrerOrdrePassage(p);
@@ -48,6 +53,10 @@ export function entrerPhase(p: Partie): void {
  * l’étape est recalculé (1,5 s s’il est absent, délai normal à son retour). Un absent ne retient jamais la table.
  */
 export function reevaluerFermetures(p: Partie, joueurId?: string): void {
+  if (p.s.phase === "introduction") {
+    verifierPrets(p);
+    return;
+  }
   if (p.s.phase === "ordre_passage") {
     if (joueurId === undefined || p.s.ordreAttendus.includes(joueurId)) planifierOrdre(p);
     return;
@@ -86,6 +95,7 @@ function entrerAnnonceTour(p: Partie): void {
   calculerRattrapage(p);
   s.offreTour = tirerOffre(p);
   p.evenement({ type: "message", texte: `Tour ${s.tour} sur ${s.toursTotal} : la navette ${navetteOuverteAuTour(s.tour)} est ouverte.` });
+  presenterNotionSiNouvelle(p, "navette"); // première navette annoncée
   for (const id of s.enRattrapage) {
     const j = p.joueur(id);
     p.evenement({
@@ -94,6 +104,7 @@ function entrerAnnonceTour(p: Partie): void {
       description: `${j.pseudo} est en rattrapage : −30 % à la Station et +${p.reglages.rattrapage.prime_mini_jeu} pièces au mini-jeu.`,
     });
   }
+  if (s.enRattrapage.length > 0) presenterNotionSiNouvelle(p, "rattrapage"); // premier rattrapage annoncé
   // La télé joue le survol du plateau (8 s) puis rejoint le premier joueur.
   attendreTele(p, p.idsDepuis(avant), dureeMs("debut_tour"), () => prochainJoueurDuTour(p));
 }

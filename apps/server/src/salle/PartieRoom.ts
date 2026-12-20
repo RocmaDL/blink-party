@@ -123,10 +123,11 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
       });
       quand("reglages", (_c, id, m) => {
         if (!estObjet(m)) throw new ErreurJeu("message_invalide", "Message de réglages invalide.");
-        if (m["dureeMinutes"] === undefined && m["preset"] === undefined && m["sonTele"] === undefined) throw new ErreurJeu("message_invalide", "Message de réglages invalide.");
+        if (m["dureeMinutes"] === undefined && m["preset"] === undefined && m["sonTele"] === undefined && m["introduction"] === undefined) throw new ErreurJeu("message_invalide", "Message de réglages invalide.");
         if (m["dureeMinutes"] !== undefined) this.partie.definirDuree(id, m["dureeMinutes"]);
         if (m["preset"] !== undefined) this.partie.definirPreset(id, m["preset"]);
         if (m["sonTele"] !== undefined) this.partie.definirSonTele(id, m["sonTele"]);
+        if (m["introduction"] !== undefined) this.partie.definirIntroduction(id, m["introduction"]);
       });
       quand("bot:ajouter", (_c, id) => this.partie.ajouterBot(id));
       quand("bot:retirer", (_c, id) => this.partie.retirerBot(id));
@@ -148,6 +149,8 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
         this.clientsParJoueur.delete(id);
         client.leave(CODE_FERMETURE_JOUEUR_PARTI, "Tu as quitté la partie.");
       });
+      quand("intro:pret", (_c, id) => this.partie.introPret(id));
+      quand("intro:passer", (_c, id) => this.partie.introPasser(id));
       quand("lancer", (_c, id) => this.partie.lancer(id));
       quand("rejouer", (_c, id) => this.partie.rejouer(id));
       quand("retour_lobby", (_c, id) => this.partie.retourLobby(id));
@@ -172,7 +175,7 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
         }),
       );
       this.onMessage("*", (client, type) => {
-        const connus = ["profil", "reglages", "bot:ajouter", "bot:retirer", "joueur:retirer", "lancer", "rejouer", "retour_lobby", "action", "miniJeu", "tele:fini"];
+        const connus = ["profil", "reglages", "bot:ajouter", "bot:retirer", "joueur:retirer", "lancer", "rejouer", "retour_lobby", "action", "miniJeu", "tele:fini", "intro:pret", "intro:passer"];
         if (!connus.includes(String(type))) this.erreur(client, new ErreurJeu("message_inconnu", "Message non reconnu."));
       });
     }

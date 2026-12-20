@@ -1,6 +1,7 @@
 // Aides de test : parties pilotées par une horloge simulée, sans réseau ni base de données.
 import { PLATEAU_ANNEAU_NAVETTES, type Evenement, type EtatPublic, type EtatPrive, type IdJoueur } from "@blink/shared";
 import { HorlogeSimulee, type Horloge, type Minuteur } from "../src/moteur/horloge.js";
+import { NOTIONS } from "../src/moteur/notions.js";
 import { GraphePlateau } from "../src/moteur/plateau.js";
 import { Partie, type EcouteurPartie, type OptionsPartie } from "../src/moteur/partie.js";
 
@@ -37,7 +38,7 @@ export interface Banc {
 }
 
 /** Crée une partie en lobby avec `humains` joueurs connectés (profil validé) et `bots` bots. */
-export function creerBanc(options: { humains?: number; bots?: number; graine?: number; partie?: Partial<OptionsPartie> } = {}): Banc {
+export function creerBanc(options: { humains?: number; bots?: number; graine?: number; introduction?: boolean; partie?: Partial<OptionsPartie> } = {}): Banc {
   const horloge = new HorlogeSimulee();
   const { ecouteur, rec } = enregistreur();
   const partie = new Partie({
@@ -48,6 +49,8 @@ export function creerBanc(options: { humains?: number; bots?: number; graine?: n
     plateau: new GraphePlateau(PLATEAU_ANNEAU_NAVETTES),
     ...options.partie,
   });
+  // Les tests de moteur partent du dé d’ordre : l’introduction est désactivée sauf demande (`introduction: true`).
+  partie.s.introductionActive = options.introduction === true;
   let capitaine = "";
   const humains = options.humains ?? 0;
   for (let i = 0; i < humains; i++) {
@@ -118,9 +121,11 @@ export function lancerDeImpose(banc: Banc, valeur: number): void {
  * Partie lancée à `humains` joueurs (sans bots actifs). L’ordre de passage est tiré puis fixé à j1, j2, j3… ;
  * on s’arrête au début de l’étape « choix » du premier joueur au tour 1.
  */
-export function banc3(options: { humains?: number; graine?: number; partie?: Partial<OptionsPartie> } = {}): Banc {
+export function banc3(options: { humains?: number; graine?: number; notions?: boolean; partie?: Partial<OptionsPartie> } = {}): Banc {
   const banc = creerBanc({ humains: options.humains ?? 3, graine: options.graine ?? 99, partie: { botsActifs: false, ...options.partie } });
   banc.partie.lancer(banc.capitaine);
+  // Les notions sont déjà vues (sauf demande) : les tests de tour ne comptent pas les pauses de lecture.
+  if (options.notions !== true) banc.partie.s.notionsVues = Object.keys(NOTIONS);
   jouerOrdrePassage(banc);
   banc.partie.s.ordre = banc.partie.s.joueurs.map((j) => j.id);
   avancerJusquaTour(banc, "j1");

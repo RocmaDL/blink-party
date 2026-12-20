@@ -39,7 +39,7 @@ describe("ordre de passage", () => {
     banc.partie.agir("j2", { type: "lancer_de" });
     banc.partie.agir("j3", { type: "lancer_de" });
     expect(evenementsDe(banc, "ordre_passage")[0]?.ordre).toEqual([]); // égalité : pas d’ordre encore
-    banc.horloge.avancer(4000);
+    banc.horloge.avancer(5200);
     expect(banc.partie.s.phase).toBe("ordre_passage");
     expect(banc.partie.s.ordreAttendus).toEqual(["j1", "j2"]);
     expect(prive(banc, "j3").actionAttendue?.type).toBe("attente");
@@ -49,7 +49,7 @@ describe("ordre de passage", () => {
     rng.entier = origine;
     expect(banc.partie.s.ordre).toEqual(["j3", "j2", "j1"]);
     expect(evenementsDe(banc, "ordre_passage")).toHaveLength(2);
-    banc.horloge.avancer(4000);
+    banc.horloge.avancer(6700);
     expect(banc.partie.s.phase).toBe("annonce_tour");
   });
 

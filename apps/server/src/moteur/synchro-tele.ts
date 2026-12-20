@@ -41,7 +41,11 @@ function terminer(p: Partie, a: AttenteTele): void {
  */
 export function attendreTele(p: Partie, ids: string[], dureePrevueMs: number, suite: () => void): void {
   p.attenteTele?.minuteur?.annuler();
-  const attente: AttenteTele = { ids: [...ids], recus: new Set(), debutMs: p.horloge.maintenant(), dureePrevueMs, suite, minuteur: null };
+  // Une notion présentée dans ce lot (voir `notions.ts`) : sa lecture allonge l’attente, et la télé l’acquitte aussi.
+  const notion = p.notionLot;
+  p.notionLot = null;
+  const tous = notion ? [...ids, ...notion.ids.filter((id) => !ids.includes(id))] : [...ids];
+  const attente: AttenteTele = { ids: tous, recus: new Set(), debutMs: p.horloge.maintenant(), dureePrevueMs: dureePrevueMs + (notion?.dureeMs ?? 0), suite, minuteur: null };
   p.attenteTele = attente;
   planifierSecours(p, attente);
 }

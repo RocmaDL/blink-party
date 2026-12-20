@@ -28,6 +28,7 @@ import { creerApi } from "./api-moteur.js";
 import { ErreurJeu } from "./erreurs.js";
 import { executerAction } from "./actions.js";
 import type { Horloge, Minuteur } from "./horloge.js";
+import { marquerPret, passerIntroduction } from "./introduction.js";
 import { entrerPhase, reevaluerFermetures } from "./phases.js";
 import { GRAPHE, graphePourPlateauId, type GraphePlateau } from "./plateau.js";
 import { DUREES, REGLAGES, plafonnerTours, prixBlinkPour, toursPour, type Durees, type Reglages } from "./reglages.js";
@@ -140,6 +141,8 @@ export class Partie {
   nbTeles = 0;
   /** Attente du « fini » de la télé en cours (hors état sérialisé). */
   attenteTele: AttenteTele | null = null;
+  /** Notion présentée dans le lot d’événements en cours (hors état sérialisé) : lue puis vidée par `attendreTele`. */
+  notionLot: { dureeMs: number; ids: string[] } | null = null;
   /** Minuteurs de la phase en cours, annulés à chaque changement de phase. */
   minuteurs: Minuteur[] = [];
   minuteursBots: Minuteur[] = [];
@@ -189,6 +192,10 @@ export class Partie {
         prixBlink: this.reglages.prix_blink,
         rattrapageActif: false,
         preset: "fete",
+        introductionActive: true,
+        intro: null,
+        notionsVues: [],
+        notionEnCours: null,
         capitaineId: null,
         joueurs: [],
         compteurJoueurs: 0,
@@ -238,6 +245,11 @@ export class Partie {
   static restaurer(options: OptionsPartie, etat: EtatMoteur): Partie {
     const copie = JSON.parse(JSON.stringify(etat)) as EtatMoteur;
     copie.preset ??= "fete";
+    // Instantané d’avant l’introduction et les notions : réglage actif, aucune notion vue, aucune étape en cours.
+    copie.introductionActive ??= true;
+    copie.intro ??= null;
+    copie.notionsVues ??= [];
+    copie.notionEnCours ??= null;
     migrerEtatSimultane(copie);
     for (const j of copie.joueurs) {
       if (!j.estBot) {
@@ -407,6 +419,9 @@ export class Partie {
     this.s.sousPhase = null;
     this.s.phaseFinA = null;
     this.s.annonceFaite = false;
+    this.s.notionEnCours = null;
+    this.notionLot = null;
+    if (phase !== "introduction") this.s.intro = null;
     if (phase !== "tour_joueur") {
       this.s.etape = null;
       this.s.pasRestants = null;
@@ -507,7 +522,7 @@ export class Partie {
   /** Un joueur qui participe au tour courant (ni retiré, ni en attente d’entrer en jeu). */
   estActif(j: JoueurEtat): boolean {
     if (j.retire) return false;
-    if (this.s.phase === "lobby" || this.s.phase === "ordre_passage") return true;
+    if (this.s.phase === "lobby" || this.s.phase === "introduction" || this.s.phase === "ordre_passage") return true;
     return j.premierTourJeu <= this.s.tour;
   }
 
@@ -865,6 +880,18 @@ export class Partie {
     });
   }
 
+  /** Introduction de début de partie : le Capitaine l’active ou la désactive, dans le lobby. */
+  definirIntroduction(joueurId: IdJoueur, actif: unknown): void {
+    this.transaction(() => {
+      this.exigerCapitaine(joueurId);
+      this.exigerLobby();
+      if (typeof actif !== "boolean") throw new ErreurJeu("introduction_invalide", "L’introduction est activée ou désactivée.");
+      this.s.introductionActive = actif;
+      this.lobbyModifie = true;
+      this.signaler();
+    });
+  }
+
   ajouterBot(joueurId: IdJoueur): void {
     this.transaction(() => {
       this.exigerCapitaine(joueurId);
@@ -944,6 +971,21 @@ export class Partie {
       this.lobbyModifie = true;
       this.signaler();
       if (this.s.phase !== "lobby") this.bots.reprendre(joueurId);
+      // Pendant l’introduction, le joueur devenu bot compte prêt : l’étape « Tous prêts ? » peut se terminer.
+      if (this.s.phase === "introduction") reevaluerFermetures(this, joueurId);
+    });
+  }
+
+  /** « Je suis prêt » pendant l’introduction. */
+  introPret(joueurId: IdJoueur): void {
+    this.transaction(() => marquerPret(this, this.joueur(joueurId)));
+  }
+
+  /** Le Capitaine passe l’introduction. */
+  introPasser(joueurId: IdJoueur): void {
+    this.transaction(() => {
+      this.exigerCapitaine(joueurId);
+      passerIntroduction(this);
     });
   }
 
@@ -984,7 +1026,9 @@ export class Partie {
       this.s.categoriesBlinksFilants = this.categoriesApplicables();
       this.s.joueurs.forEach((j, i) => (j.arriveeSeq = i + 1));
       this.s.ordre = [];
-      this.aller("ordre_passage");
+      this.s.notionsVues = [];
+      this.s.notionEnCours = null;
+      this.aller(this.s.introductionActive !== false ? "introduction" : "ordre_passage");
     });
   }
 

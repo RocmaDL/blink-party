@@ -9,6 +9,7 @@ import {
 } from "@blink/shared";
 import { REGISTRE_BONUS } from "../bonus/index.js";
 import { REGISTRE_MINI_JEUX } from "../mini-jeux/index.js";
+import { joueursPrets } from "./introduction.js";
 import { ciblesPossibles, objetsUtilisables } from "./objets-moteur.js";
 import type { Partie } from "./partie.js";
 import { dureeTourSecondes } from "./reglages.js";
@@ -95,7 +96,9 @@ export function construireEtatPublic(p: Partie): EtatPublic {
     sousPhase: s.sousPhase,
     maintenantServeur: p.horloge.maintenant(),
     phaseFinA: s.phaseFinA,
-    reglages: { dureeMinutes: s.dureeMinutes, toursTotal: s.toursTotal, modeTest: visibles.some((j) => j.estBot), preset: s.preset, sonTele: s.sonTele !== false },
+    reglages: { dureeMinutes: s.dureeMinutes, toursTotal: s.toursTotal, modeTest: visibles.some((j) => j.estBot), preset: s.preset, sonTele: s.sonTele !== false, introduction: s.introductionActive !== false },
+    introduction: s.phase === "introduction" && s.intro ? { etape: s.intro.etape, prets: joueursPrets(p) } : null,
+    notion: s.notionEnCours ?? null,
     heureFinEstimee,
     tour: s.tour,
     ordre: [...s.ordre],

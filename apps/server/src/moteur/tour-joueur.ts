@@ -10,6 +10,7 @@ import type { Partie } from "./partie.js";
 import { nouveauTourJoueur } from "./partie.js";
 import { calculerChoixRoute, choisirRoute, navettesOuvertes, routeParDefaut, sensDe } from "./route-moteur.js";
 import { BLINK_ACHAT_SANS_REPONSE } from "./reglages.js";
+import { presenterNotionSiNouvelle } from "./notions.js";
 import { resoudreCaseJoueur } from "./resolution-moteur.js";
 import { fermerStationJoueur, ouvrirFenetreStation, peutAcheterStation } from "./station-moteur.js";
 import { attendreTele } from "./synchro-tele.js";
@@ -32,6 +33,7 @@ function entrerEtape(p: Partie, etape: EtapeTourJoueur): void {
   p.annulerMinuteurs();
   p.s.etape = etape;
   p.s.phaseFinA = null;
+  p.s.notionEnCours = null; // une notion ne dure que le temps de l’étape où elle est présentée
   p.signaler();
 }
 
@@ -196,7 +198,9 @@ export function lancerDeTour(p: Partie, j: JoueurEtat): void {
 function commencerDeplacement(p: Partie): void {
   const j = actif(p);
   if (j.position && j.position === p.s.caseBlink && peutAcheterBlink(p, j)) {
-    proposerBlink(p);
+    // Première proposition d’achat : la notion du Blink se lit avant d’ouvrir la réponse du joueur.
+    if (presenterNotionSiNouvelle(p, "blink") > 0) attendreTele(p, [], 0, () => proposerBlink(p));
+    else proposerBlink(p);
     return;
   }
   continuerDeplacement(p);
@@ -238,6 +242,7 @@ export function continuerDeplacement(p: Partie): void {
     s.pasRestants = (s.pasRestants ?? 1) - 1;
     ids.push(p.evenement({ type: "pas", joueurId: j.id, de: depuis, vers: suivante, restants: s.pasRestants }));
     if (suivante === s.caseBlink) {
+      presenterNotionSiNouvelle(p, "blink"); // premier passage sur le Blink (une notion par lot d’événements)
       if (s.pasRestants === 0) j.tour.arriveSurBlink = true;
       if (peutAcheterBlink(p, j)) {
         j.tour.pause = "blink";
@@ -312,6 +317,8 @@ function entrerStation(p: Partie): void {
   const avant = p.s.compteurEvenements;
   // Le module de case ouvre la Station pour ce joueur (offre commune de la manche) et annonce son arrivée.
   REGISTRE_CASES.get("boutique")?.resoudre({ api: p.api, joueur: j, caseId: j.position as IdCase });
+  // Premier arrêt à la Station : la notion se lit (y compris sans rien à acheter).
+  presenterNotionSiNouvelle(p, "station");
   // Rien à acheter (0 pièce, inventaire plein, stock épuisé) : pas de fenêtre de 8 s pour rien.
   if (!peutAcheterStation(p, j)) {
     j.tour.stationFerme = true;
@@ -320,9 +327,14 @@ function entrerStation(p: Partie): void {
     finStation(p, avant);
     return;
   }
-  ouvrirFenetreStation(p);
-  attendreJoueur(p, j, dureeMs("achat_max"));
-  p.bots.planifierEtape();
+  const ouvrir = (): void => {
+    ouvrirFenetreStation(p);
+    attendreJoueur(p, j, dureeMs("achat_max"));
+    p.bots.planifierEtape();
+  };
+  // Une notion à lire : la fenêtre d’achat ne s’ouvre qu’après sa lecture sur la télé.
+  if (p.notionLot) attendreTele(p, p.idsDepuis(avant), 0, ouvrir);
+  else ouvrir();
 }
 
 /** La fenêtre de la Station est fermée et réglée : la télé joue les achats, puis l’effet de case. */

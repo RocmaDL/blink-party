@@ -56,6 +56,16 @@ export function lancerDeOrdre(p: Partie, j: JoueurEtat): void {
   if (s.ordreAttendus.length === 0) resoudreOrdre(p);
 }
 
+/**
+ * Durée prévue de la révélation du dé d’ordre pour N joueurs (millisecondes). Ordre définitif : le dé, une valeur par
+ * joueur (`ordre_par_joueur` chacune), puis la liste « 1. Léa, 2. Tom… » (`ordre_liste`). Égalité (`ordre: []`) : le dé,
+ * les valeurs, puis l’annonce des ex æquo (`annonce_joueur`). À 8 joueurs : 1,5 + 5,6 + 3 = 10,1 s (< 12 s).
+ */
+export function dureeRevelationOrdreMs(nbJoueurs: number, egalite: boolean): number {
+  const valeurs = nbJoueurs * dureeMs("ordre_par_joueur");
+  return dureeMs("de") + valeurs + (egalite ? dureeMs("annonce_joueur") : dureeMs("ordre_liste"));
+}
+
 function dernierJet(p: Partie, id: IdJoueur): number {
   const jets = p.s.ordreJets[id] ?? [];
   return jets[jets.length - 1] ?? 0;
@@ -84,7 +94,7 @@ function resoudreOrdre(p: Partie): void {
 
   if (egalites.length > 0 && tours < RELANCES_MAX) {
     const evt = p.evenement({ type: "ordre_passage", valeurs, ordre: [] });
-    attendreTele(p, [evt], dureeMs("de") + dureeMs("annonce_joueur"), () => {
+    attendreTele(p, [evt], dureeRevelationOrdreMs(ids.length, true), () => {
       s.ordreAttendus = egalites;
       p.signaler();
       planifierOrdre(p);
@@ -95,5 +105,5 @@ function resoudreOrdre(p: Partie): void {
   const arrivee = new Map(p.s.joueurs.map((j) => [j.id, j.arriveeSeq]));
   s.ordre = [...ids].sort((a, b) => comparer(s.ordreJets[a] ?? [], s.ordreJets[b] ?? []) || (arrivee.get(a) ?? 0) - (arrivee.get(b) ?? 0));
   const evt = p.evenement({ type: "ordre_passage", valeurs, ordre: [...s.ordre] });
-  attendreTele(p, [evt], dureeMs("de") + dureeMs("annonce_joueur"), () => p.aller("annonce_tour"));
+  attendreTele(p, [evt], dureeRevelationOrdreMs(ids.length, false), () => p.aller("annonce_tour"));
 }

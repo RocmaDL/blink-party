@@ -2,6 +2,7 @@
 import { RYTHME, type IdJoueur, type IdObjet } from "@blink/shared";
 import { REGISTRE_OBJETS } from "../objets/index.js";
 import type { ApiObjets, EvenementSansId } from "./api.js";
+import { presenterNotionSiNouvelle } from "./notions.js";
 import type { Partie } from "./partie.js";
 import type { JoueurEtat } from "./types.js";
 
@@ -70,6 +71,7 @@ export function creerApi(p: Partie): ApiObjets {
       const objet = p.rng.choisir(possibles);
       cible.inventaire.push(objet);
       p.evenement({ type: "objet_gagne", joueurId: id, source });
+      if (p.s.phase === "tour_joueur" && p.s.etape === "case") presenterNotionSiNouvelle(p, "objets");
       return objet;
     },
 

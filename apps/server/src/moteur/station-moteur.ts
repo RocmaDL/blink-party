@@ -5,6 +5,7 @@ import { dureeMs, type IdObjet, type OffreStation } from "@blink/shared";
 import { REGISTRE_OBJETS } from "../objets/index.js";
 import { ErreurJeu } from "./erreurs.js";
 import type { Partie } from "./partie.js";
+import { presenterNotionSiNouvelle } from "./notions.js";
 import { finStation } from "./tour-joueur.js";
 import type { JoueurEtat } from "./types.js";
 
@@ -146,6 +147,7 @@ export function fermerStation(p: Partie): void {
       j.tour.valeurRattrapage += remise;
       p.evenement({ type: "pieces", joueurId: j.id, delta: -prix, raison: "Station" });
       p.evenement({ type: "objet_gagne", joueurId: j.id, source: "station" });
+      if (p.s.phase === "tour_joueur" && p.s.etape === "station") presenterNotionSiNouvelle(p, "objets");
       if (remise > 0) p.evenement({ type: "rattrapage", joueurId: j.id, description: `Remise de rattrapage : ${remise} pièce${remise > 1 ? "s" : ""} de moins à la Station.` });
     }
     j.tour.stationDemandes = [];

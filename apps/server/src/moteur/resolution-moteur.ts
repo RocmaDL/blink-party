@@ -2,6 +2,7 @@
 // demandés par l’effet, réapparition du Blink s’il s’est envolé.
 import { REGISTRE_CASES } from "../cases/index.js";
 import { replacerBlink } from "./blink-moteur.js";
+import { presenterNotionSiNouvelle } from "./notions.js";
 import type { Partie } from "./partie.js";
 import type { JoueurEtat } from "./types.js";
 
@@ -22,6 +23,7 @@ export function resoudreCaseJoueur(p: Partie, j: JoueurEtat): void {
 
     // 2. Effet de case. L’effet bleu est suspendu sur la case du Blink ; la Station a déjà été jouée à son étape.
     const type = j.tour.arriveSurBlink ? "blink" : p.graphe.type(j.position);
+    if (type === "chaos") presenterNotionSiNouvelle(p, "chaos"); // avant la scène du Chaos
     if (type !== "boutique") REGISTRE_CASES.get(type)?.resoudre({ api: p.api, joueur: j, caseId: j.position });
   }
 

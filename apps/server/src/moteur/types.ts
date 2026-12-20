@@ -179,6 +179,17 @@ export interface EtatMoteur {
   preset: PresetPartie;
   /** Son de la télé activé (absent d’un ancien instantané = vrai). */
   sonTele?: boolean;
+  /** Introduction de début de partie activée (absent d’un ancien instantané = vrai). */
+  introductionActive?: boolean;
+  /**
+   * Étape de l’introduction en cours (phase `introduction`), null hors phase. `appuis` : humains qui ont appuyé sur
+   * « Je suis prêt » (les bots et les absents comptent prêts sans appui). Absent d’un ancien instantané.
+   */
+  intro?: { etape: "regles" | "prets" | "visite"; appuis: IdJoueur[] } | null;
+  /** Notions déjà présentées dans cette partie (« une notion, un moment »), remis à zéro au lancement. */
+  notionsVues?: string[];
+  /** Notion en cours d’affichage, remise à null à l’étape suivante. */
+  notionEnCours?: { notion: string; texte: string; premiere: boolean } | null;
   capitaineId: IdJoueur | null;
   joueurs: JoueurEtat[];
   compteurJoueurs: number;
