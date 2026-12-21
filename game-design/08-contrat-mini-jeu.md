@@ -1,6 +1,6 @@
 # 08. Contrat de mini-jeu
 
-Destinataire : un développeur qui crée un mini-jeu **sans toucher au plateau ni aux autres mini-jeux**. Contexte supposé (PRD) : Next.js pour les téléphones, serveur temps réel Colyseus avec état centralisé, plateau 2D sur la télé. Les types ci-dessous sont une **ébauche** ; le code du projet les reprendra.
+Destinataire : un développeur qui crée un mini-jeu **sans toucher au plateau ni aux autres mini-jeux**. Contexte supposé (PRD) : Next.js pour les téléphones, serveur temps réel Colyseus avec état centralisé, plateau 2D sur la télé. Les types ci-dessous sont une **ébauche** ; la version du code (contrat v1) est `apps/server/src/mini-jeux/contrat.ts`, qui ajoute notamment `ctx.alea`, `ctx.finJeuA()`, `ctx.presents()`, `ctx.classer()`, les schémas de messages et les stratégies de bots.
 
 Principe : le mini-jeu **joue**, le moteur **décide de ce que ça rapporte**. Un mini-jeu rend un classement ; il ne touche jamais aux pièces, Blinks, objets ou au plateau.
 
@@ -27,10 +27,12 @@ Le moteur pilote les phases ; le mini-jeu les implémente.
 | Phase | Durée | Contenu | Qui la termine |
 | --- | --- | --- | --- |
 | `intro` | 15 s au plus | Règle en une phrase, démonstration de 15 s au plus. Mini-jeu déjà joué : rappel en une phrase, 5 s | Le mini-jeu (appel `introTerminee`) ou le moteur à 15 s |
-| `jeu` | `dureeJeuSecondes`, déclarée | Le mini-jeu proprement dit | Le mini-jeu quand tout est fini, ou le moteur à la durée maximale |
+| `jeu` | `dureeJeuSecondes`, déclarée, raccourcie si besoin (voir ci-dessous) | Le mini-jeu proprement dit | Le mini-jeu quand tout est fini (appel `jeuTermine`), ou le moteur à la fin du jeu (`finJeuA`) |
 | `resultats` | 15 s au plus | Affichage du classement et de faits marquants, **sans** les récompenses (le moteur les affiche après) | Le moteur à 15 s |
 
 Durées de référence : intro + jeu + résultats ≤ 3 min nominales, 4 min au plus (PRD : 3 à 4 min tout compris). Le plafond du moteur est 240 s ; un mini-jeu qui a besoin de plus doit se justifier devant le chef de projet.
+
+Durée réelle du jeu, fixée par le moteur au début de la phase `jeu` : `dureeJeuSecondes`, ramenée si besoin à min(`dureeMaxSecondes`, 240 s) − intro (15 s, ou 5 s si déjà joué) − résultats (15 s), et jamais moins de 5 s. Le mini-jeu la lit avec `ctx.finJeuA()`. À l’enregistrement, une déclaration dont `dureeMaxSecondes` est inférieure à 15 + `dureeJeuSecondes` + 15 est refusée.
 
 ### Déconnexion pendant le mini-jeu
 - Le moteur prévient avec `joueurDeconnecte(id)`.
@@ -39,8 +41,8 @@ Durées de référence : intro + jeu + résultats ≤ 3 min nominales, 4 min au
 - Un joueur déconnecté ne doit jamais bloquer la phase : le mini-jeu doit prévoir une saisie manquante (valeur par défaut ou tirage).
 
 ### Abandon
-- Si le nombre de joueurs présents tombe **sous le minimum déclaré**, le moteur annule le mini-jeu. Aucun classement, aucune récompense d’objet. Chaque joueur présent reçoit les pièces du rang ⌈N/2⌉ (voir tableau). Le tour continue.
-- Si le mini-jeu lève une erreur ou ne rend pas son résultat dans les 5 s qui suivent la fin de la phase, le moteur traite le tour comme annulé (même règle) et consigne l’erreur.
+- Si le nombre de joueurs présents (humains connectés et tous les bots) tombe **sous le minimum déclaré**, le moteur annule le mini-jeu : tout de suite si `retourAutorise` est faux, sinon à la fin de la phase `jeu`. Aucun classement, aucune récompense d’objet. Chaque participant encore dans la partie reçoit les pièces du rang ⌈N/2⌉ (voir tableau). Le tour continue.
+- Si le mini-jeu lève une erreur (à la création, dans une phase, dans `terminer` ou dans un minuteur) ou rend un classement invalide, le moteur traite le tour comme annulé (même règle) et consigne l’erreur. `terminer` est appelé de façon synchrone : il n’y a pas de délai de 5 s.
 - Le chef n’a pas de bouton d’abandon : la durée maximale suffit.
 
 ## 3. Ce qu’un mini-jeu doit renvoyer
@@ -67,18 +69,18 @@ Le moteur applique les récompenses **à partir du classement**. Le mini-jeu ne 
 
 | Joueurs | 1er | 2e | 3e | 4e | 5e | 6e | 7e | 8e |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 3 | 8 | 5 | 2 | | | | | |
-| 4 | 8 | 6 | 4 | 2 | | | | |
-| 5 | 8 | 6 | 5 | 4 | 2 | | | |
-| 6 | 8 | 7 | 6 | 4 | 3 | 2 | | |
-| 7 | 8 | 7 | 6 | 5 | 4 | 3 | 2 | |
-| 8 | 8 | 7 | 6 | 5 | 5 | 4 | 3 | 2 |
+| 3 | 15 | 9 | 4 | | | | | |
+| 4 | 15 | 11 | 8 | 4 | | | | |
+| 5 | 15 | 12 | 10 | 7 | 4 | | | |
+| 6 | 15 | 13 | 10 | 8 | 6 | 4 | | |
+| 7 | 15 | 13 | 11 | 9 | 7 | 6 | 4 | |
+| 8 | 15 | 14 | 12 | 10 | 9 | 7 | 6 | 4 |
 
-Source : `simulation/reglages.json`, clé `gains_mini_jeu_par_rang`. Valeurs de départ, à valider en test.
+Source : `simulation/reglages.json`, clé `gains_mini_jeu_par_rang` (copie lue par le serveur : `apps/server/src/moteur/reglages.json`). Valeurs de départ, à valider en test.
 
 - **Objet gratuit** : le gagnant en choisit un parmi 3 tirés par le moteur (`04-objets-et-boutique.md`).
-- **Prime de rattrapage** : +2 pièces pour les derniers du classement général, ajoutée par le moteur (`02-economie.md`).
-- **Mini-jeu annulé** : tous les présents reçoivent les pièces du rang ⌈N/2⌉ (3e pour 5 joueurs, 2e pour 4), pas d’objet.
+- **Prime de rattrapage** : +2 pièces pour les derniers du classement général, ajoutée par le moteur, dans la limite de 6 pièces de rattrapage par tour et par joueur (`02-economie.md`).
+- **Mini-jeu annulé** : tous les participants encore dans la partie reçoivent les pièces du rang ⌈N/2⌉ (3e pour 5 joueurs, 2e pour 4), pas d’objet.
 - **Pièces négatives** : aucune. Un mini-jeu ne retire jamais de pièces.
 
 ### Interdictions
@@ -119,7 +121,7 @@ interface DeclarationMiniJeu {
 }
 ```
 
-**Besoins.** Un besoin non disponible sur la télé ou un téléphone écarte le mini-jeu (comme « joueurs sous le minimum »). Exemple : « audioTele » est écarté si le chef a coupé le son.
+**Besoins.** Un besoin que l’hôte ne gère pas écarte le mini-jeu (comme « joueurs sous le minimum »). Aujourd’hui, l’hôte gère `audioTele` et `saisieTexte` (`CAPACITES_HOTE`, `apps/server/src/mini-jeux/verification.ts`) ; `camera`, `micro` et `capteurs` écartent toujours le jeu. Le réglage du son de la télé n’entre pas dans ce tri : il est transmis au jeu (`reglages.sonTele`).
 
 **Sélection.** Le moteur écarte un mini-jeu si le nombre de joueurs présents est sous son minimum ou sur son maximum, et ne tire jamais le même mini-jeu deux tours de suite (PRD).
 
@@ -147,7 +149,7 @@ interface ContexteMiniJeu {
   numeroTour: number;
   toursTotal: number;
   dejaJoue: boolean;
-  horloge: { maintenant(): number; apres(ms: number, rappel: () => void): void };
+  horloge: { maintenant(): number; apres(ms: number, rappel: () => void): { annuler(): void } };
   // Outils fournis par le moteur : envoi d’état à la télé et aux téléphones.
   tele: { afficher(vue: unknown): void };
   telephone: (id: IdJoueur) => { afficher(vue: unknown): void };
@@ -161,7 +163,8 @@ interface InstanceMiniJeu {
   demarrerIntro(): void;
   demarrerJeu(): void;
   // Message d’un téléphone (saisie, choix). Rejeter ce qui est hors phase ou invalide.
-  recevoir(joueur: IdJoueur, message: unknown): void;
+  // Renvoyer un texte français refuse le message (affiché au joueur) ; ne rien renvoyer l’accepte ou l’ignore.
+  recevoir(joueur: IdJoueur, message: unknown): void | string;
   joueurDeconnecte(joueur: IdJoueur): void;
   joueurReconnecte(joueur: IdJoueur): void;
   // Appelé à la fin de la phase jeu (naturelle ou forcée) : rend le résultat.
@@ -258,6 +261,8 @@ function mulberry32(a: number) {
 ```
 
 Remarques sur l’exemple : il n’écrit rien en dehors de son instance ; il ne touche aucune pièce ni aucun objet ; son départage est déterministe pour une graine et un ordre de réponse donnés ; son classement contient chaque joueur une fois.
+
+Le module réel, `apps/server/src/mini-jeux/compte-juste.ts`, suit le contrat v1 : il tire son hasard de `ctx.alea` et attend les joueurs de `ctx.presents()` plutôt que ceux marqués `connecte`.
 
 ## 8. Liste de contrôle avant de livrer un mini-jeu
 
