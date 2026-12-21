@@ -2,8 +2,13 @@
   "name": "blink-party",
   "private": true,
   "type": "module",
-  "workspaces": ["apps/*", "packages/*"],
-  "engines": { "node": ">=22" },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "bash scripts/demarrer.sh",
     "e2e": "node tests/e2e/lancer.mjs",
@@ -13,6 +18,11 @@
     "test": "npm run test --workspaces --if-present",
     "build": "npm run build --workspaces --if-present",
     "soiree": "bash scripts/soiree.sh",
-    "plateau:exporter": "bash apps/plateau-godot/outils/exporter.sh"
+    "sauvegarder": "bash scripts/sauvegarder.sh",
+    "plateau:exporter": "bash apps/plateau-godot/outils/exporter.sh",
+    "blind-test:catalogue": "node scripts/blind-test-catalogue.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0"
   }
 }

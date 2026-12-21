@@ -2,11 +2,22 @@ import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 
-const require = createRequire("/home/rocma/Dev/apercu/package.json");
-export const { chromium } = require("playwright");
+// Playwright vient d’abord des dépendances du dépôt (npm install à la racine) ; repli sur l’ancien projet externe.
+function chargerPlaywright() {
+  try {
+    return createRequire(import.meta.url)("playwright");
+  } catch {
+    try {
+      return createRequire("/home/rocma/Dev/apercu/package.json")("playwright");
+    } catch {
+      throw new Error("Playwright introuvable : lancez « npm install » à la racine du dépôt (puis « npx playwright install chromium »).");
+    }
+  }
+}
+export const { chromium } = chargerPlaywright();
 
 export const BASE = (process.env.BASE ?? "http://localhost:3000").replace(/\/$/, "");
-export const SORTIE = process.env.SORTIE ?? "/tmp/claude-1000/s/964767848314/scratchpad/e2e-suite/";
+export const SORTIE = process.env.SORTIE ?? "test-results/e2e/";
 export const DELAI_SCENARIO = Number(process.env.E2E_TIMEOUT_MS ?? 12 * 60 * 1000);
 
 export async function creerSession(nom, browser) {
@@ -281,4 +292,33 @@ export async function jouerAvecSession(nom, browser, action) {
 /** Le Capitaine passe l’introduction (règles, « Tous prêts ? », visite) pour aller droit au dé d’ordre. */
 export async function passerIntroduction(page) {
   await page.getByRole("button", { name: "Passer l’introduction" }).click({ timeout: 20_000 });
+}
+
+/** Vérifie que le site et le serveur de jeu répondent ; renvoie la liste des problèmes (vide si tout va bien). */
+export async function verifierPile() {
+  const problemes = [];
+  const lire = async (url) => {
+    const reponse = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);
+    return reponse;
+  };
+  let portServeur = 2567;
+  try {
+    await lire(`${BASE}/`);
+    try {
+      const config = await (await lire(`${BASE}/api/config`)).json();
+      if (Number.isInteger(config.portServeur)) portServeur = config.portServeur;
+    } catch {
+      // /api/config absent : on garde le port par défaut.
+    }
+  } catch (e) {
+    problemes.push(`Le site ne répond pas sur ${BASE} (${e.message}). Démarrez la pile : npm run dev ou npm run soiree.`);
+  }
+  const urlServeur = `${new URL(BASE).protocol}//${new URL(BASE).hostname}:${portServeur}/sante`;
+  try {
+    await lire(urlServeur);
+  } catch (e) {
+    problemes.push(`Le serveur de jeu ne répond pas sur ${urlServeur} (${e.message}).`);
+  }
+  return problemes;
 }

@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qualite:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.6-alpine
+        env:
+          POSTGRES_USER: blink
+          POSTGRES_PASSWORD: blink
+          POSTGRES_DB: blink_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U blink -d blink_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://blink:blink@localhost:5432/blink_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      # Applique les migrations sur la base de test avant prisma.test.ts.
+      - run: npx prisma migrate deploy
+        working-directory: apps/server
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+      - run: npm run test -w @blink/server
+      - run: npm run test -w @blink/web --if-present
+      - run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose -f docker-compose.prod.yml config -q
+      - run: docker compose -f docker-compose.yml config -q
+      - run: docker build -f docker/server.Dockerfile -t blink-server:ci .
+      - run: docker build -f docker/web.Dockerfile -t blink-web:ci .

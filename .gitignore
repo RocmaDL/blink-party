@@ -4,6 +4,8 @@ node_modules/
 dist/
 coverage/
 .env
+.env.*
+!.env.example
 *.log
 .DS_Store
 postgres-data/
@@ -16,3 +18,6 @@ apps/plateau-godot/.godot/
 # Exemple Godot (télé) : projet d’outils et export web des exemples
 outils/mini-jeu-godot/.godot/
 apps/web/exemples/godot-*/
+
+# Sauvegardes de la base (scripts/sauvegarder.sh)
+sauvegardes/

@@ -25,3 +25,14 @@ mvp/
 outils/
 tests/
 *.md
+# Inutiles aux images
+apps/plateau-godot/.godot/
+outils/mini-jeu-godot/.godot/
+assets-son/
+docs/
+sauvegardes/
+.github/
+.claude/
+.vscode/
+.idea/
+**/.env

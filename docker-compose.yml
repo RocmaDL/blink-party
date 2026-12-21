@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:17-alpine
+    image: postgres:17.6-alpine
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-blink}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-blink}
@@ -15,24 +15,30 @@ services:
       timeout: 5s
       retries: 10
       start_period: 5s
+    restart: unless-stopped
 
   deps:
-    image: node:22-bookworm-slim
+    build:
+      context: .
+      dockerfile: docker/dev.Dockerfile
+    image: blink-dev:node22
     working_dir: /repo
     user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     environment:
       HOME: /tmp
     volumes:
       - .:/repo
-    command: npm install --no-audit --no-fund
+    # --no-save : ne modifie ni package.json ni package-lock.json. `npm ci` serait plus strict, mais il efface
+    # node_modules, que le serveur et le site en cours d’exécution utilisent via le volume monté.
+    command: npm install --no-save --no-audit --no-fund
 
   server:
-    image: node:22-bookworm-slim
+    image: blink-dev:node22
     working_dir: /repo
     user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     environment:
       HOME: /tmp
-      DATABASE_URL: postgresql://blink:blink@db:5432/blink
+      DATABASE_URL: postgresql://${POSTGRES_USER:-blink}:${POSTGRES_PASSWORD:-blink}@db:5432/${POSTGRES_DB:-blink}
       BLINK_TOURS_MAX: ${BLINK_TOURS_MAX:-}
       PORT: "2567"
       HOST_LAN_IP: ${HOST_LAN_IP:-127.0.0.1}
@@ -47,10 +53,17 @@ services:
     ports:
       - "0.0.0.0:2567:2567"
     command: npm run dev -w @blink/server
+    # 503 = base injoignable mais processus vivant : le jeu continue, le conteneur reste sain.
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:2567/sante').then(r=>process.exit(r.status===200||r.status===503?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
     restart: unless-stopped
 
   web:
-    image: node:22-bookworm-slim
+    image: blink-dev:node22
     working_dir: /repo
     user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     environment:

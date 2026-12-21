@@ -1,4 +1,4 @@
-import { chromium } from "./outils.mjs";
+import { chromium, verifierPile } from "./outils.mjs";
 
 const noms = [
   "partie-complete",
@@ -13,9 +13,13 @@ const noms = [
 ];
 const demandes = process.argv.slice(2);
 const inconnus = demandes.filter((nom) => !noms.includes(nom));
+const problemesPile = inconnus.length ? [] : await verifierPile();
 if (inconnus.length) {
   console.error(`Scénario(s) inconnu(s) : ${inconnus.join(", ")}\nChoix : ${noms.join(", ")}`);
   process.exitCode = 2;
+} else if (problemesPile.length) {
+  console.error(`Pile injoignable, aucun scénario lancé :\n- ${problemesPile.join("\n- ")}`);
+  process.exitCode = 1;
 } else {
   const selection = demandes.length ? demandes : noms;
   let browser;

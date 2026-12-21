@@ -6,8 +6,8 @@
   "scripts": {
     "prisma:generer": "prisma generate",
     "prisma:migrer": "prisma migrate deploy",
-    "dev": "bash scripts/preparer-base.sh && tsx watch src/index.ts",
-    "start": "bash scripts/preparer-base.sh && tsx src/index.ts",
+    "dev": "bash scripts/preparer-base.sh tsx watch src/index.ts",
+    "start": "bash scripts/preparer-base.sh tsx src/index.ts",
     "build": "bash scripts/generer-client.sh && tsc --noEmit -p tsconfig.json",
     "typecheck": "bash scripts/generer-client.sh && tsc --noEmit -p tsconfig.json",
     "lint": "bash scripts/generer-client.sh && tsc --noEmit -p tsconfig.json",

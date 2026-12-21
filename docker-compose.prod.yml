@@ -7,7 +7,7 @@ name: blinkparty-prod
 
 services:
   db:
-    image: postgres:17-alpine
+    image: postgres:17.6-alpine
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-blink}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-blink}
@@ -40,8 +40,9 @@ services:
         condition: service_healthy
     ports:
       - "0.0.0.0:${PORT_SERVEUR:-2567}:2567"
+    # 503 = base injoignable mais processus vivant : le jeu continue, le conteneur reste sain.
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:2567/sante').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:2567/sante').then(r=>process.exit(r.status===200||r.status===503?0:1)).catch(()=>process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 6

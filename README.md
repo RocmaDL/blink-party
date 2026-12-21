@@ -4,7 +4,7 @@ Blink Party est un jeu de soirée sur navigateur, avec une Télé partagée et l
 
 ## Prérequis
 
-Il faut Node.js 22, npm, Docker avec le plug-in Compose et un réseau Wi-Fi commun aux appareils. Les dépendances npm sont déjà présentes dans le dépôt.
+Il faut Node.js 22, npm, Docker avec le plug-in Compose et un réseau Wi-Fi commun aux appareils. Les dépendances npm s’installent avec `npm install` à la racine (le mode Docker les installe lui-même dans le service `deps`). Les tests de bout en bout demandent aussi Chromium : `npx playwright install chromium`.
 
 ## Démarrer
 
@@ -38,6 +38,17 @@ Si ça plante :
 2. relancez simplement `bash scripts/soiree.sh` (reconstruit si besoin et redémarre) ;
 3. en dernier recours, `bash scripts/soiree.sh --arreter`, puis `bash scripts/demarrer.sh` pour revenir au mode développement ;
 4. si les téléphones n’atteignent pas la page, voir le dépannage ci-dessous (Wi-Fi commun, pare-feu sur les ports 3000 et 2567).
+
+### Avant et pendant la soirée
+
+- **Avertissements de test.** `soiree.sh` affiche en grand toute variable de test active dans `.env` ou l’environnement (`BLINK_TOURS_MAX`, `BLINK_MINI_JEU`, `BLINK_MINI_JEUX_EXEMPLES`…) et demande confirmation (`o/N`). `--oui` supprime la question (automatisme) ; hors terminal interactif, sans `--oui`, le script refuse de continuer si une de ces variables est active.
+- **IP fixe.** L’IP du PC est attribuée par DHCP : réservez-la sur la box, sinon les téléphones ne retrouveront plus la Télé si elle change. Le script la revérifie à la fin du lancement.
+- **Veille.** Dans un terminal, le script reste au premier plan et bloque la mise en veille (`systemd-inhibit`) ; Ctrl+C relâche le blocage sans arrêter la soirée. `--rendre-la-main` désactive ce comportement : réglez alors l’alimentation du PC sur « ne jamais suspendre ».
+- **Contrôle réseau.** Après le démarrage, le script appelle `/sante` (port 2567) et le site (port 3000) depuis l’IP du réseau et affiche OK ou ÉCHEC.
+- **Export Godot.** Exportez le plateau la veille (`npm run plateau:exporter`). Sans Godot, `soiree.sh` réutilise l’export déjà présent dans `apps/web/public/plateau/` (avec un avertissement).
+- **Sauvegarde.** `npm run sauvegarder` (`scripts/sauvegarder.sh`) écrit un `pg_dump` dans `sauvegardes/AAAA-MM-JJ-HHMM.sql` (dossier ignoré par git). Il est appelé automatiquement avant le lancement de la soirée et avant `arreter.sh --tout-effacer`. Restauration : `docker exec -i <conteneur db> psql -U blink -d blink < sauvegardes/FICHIER.sql`.
+- **Base indisponible.** Si PostgreSQL reste injoignable, le serveur démarre quand même avec la persistance en mémoire (avertissement dans les journaux) : la partie se joue, mais rien n’est conservé. Relancez le serveur une fois la base revenue.
+- **Exposition réseau.** Le serveur et le site écoutent sur `0.0.0.0` et le serveur répond avec CORS `*`. C’est acceptable uniquement sur un réseau de confiance (Wi-Fi de la maison) : jamais sur un réseau public ni exposé sur Internet.
 
 ## Jouer depuis un téléphone
 
