@@ -1,18 +1,29 @@
-Simulation séquentielle du Potager de Saturne — 3 000 parties par configuration
+Simulation séquentielle du Potager de Saturne — 2 000 parties par configuration
+Date : 21 décembre 2026. Réglages : simulation/reglages.json.
+Configuration : 0 pièce au départ, Blink à 20, premier Blink sur P11, case bleue +4, rouge −2, gains de mini-jeu 15 à 4, objet gratuit du gagnant actif, 9 objets à la Station, 2 catégories de bonus, manche = 8 + 25 × N + 200 s.
 
-Durée | Joueurs | Tours | Prix | Blinks/joueur | Blinks/tour | Changements de leader | Objets dépensés | Écart avant/après bonus | Retour. bonus | Pièces restantes
---- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---:
-30 min | 3 | 5 | 20 | 1.52 | 0.304 | 1.22 | 8.9% | 1.35 / 1.94 | 47% | 46.7
-30 min | 4 | 4 | 20 | 1.43 | 0.359 | 1.27 | 4.7% | 1.10 / 1.79 | 58% | 40.8
-30 min | 6 | 4 | 20 | 1.25 | 0.312 | 1.42 | 5.3% | 1.61 / 2.13 | 63% | 44.5
-30 min | 8 | 4 | 20 | 1.17 | 0.291 | 1.57 | 5.3% | 1.91 / 2.39 | 61% | 46.9
-60 min | 3 | 11 | 20 | 2.87 | 0.261 | 2.54 | 18.4% | 1.87 / 2.53 | 36% | 68.3
-60 min | 4 | 10 | 20 | 2.60 | 0.260 | 3.18 | 18.3% | 1.89 / 2.54 | 45% | 64.1
-60 min | 6 | 9 | 20 | 2.18 | 0.243 | 3.30 | 18.4% | 2.51 / 3.04 | 47% | 63.4
-60 min | 8 | 8 | 20 | 1.91 | 0.239 | 3.30 | 18.9% | 2.74 / 3.24 | 48% | 59.6
-90 min | 3 | 18 | 20 | 4.47 | 0.249 | 3.69 | 22.1% | 2.37 / 3.02 | 30% | 93.5
-90 min | 4 | 16 | 20 | 3.91 | 0.244 | 4.59 | 21.9% | 2.39 / 2.99 | 38% | 86.9
-90 min | 6 | 14 | 20 | 3.24 | 0.231 | 4.79 | 20.6% | 3.10 / 3.60 | 40% | 85.2
-90 min | 8 | 12 | 20 | 2.70 | 0.225 | 4.72 | 20.4% | 3.38 / 3.86 | 41% | 79.1
+Durée | Joueurs | Tours | Prix | Blinks/joueur | Blinks/tour | 1er achat (tour) | Joueurs à 0 Blink | Changements de leader | Objets dépensés | Écart avant/après bonus | Retour. bonus | Pièces restantes
+--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---:
+30 min | 3 | 5 | 20 | 0.76 | 0.152 | 3.8 | 36% | 1.23 | 7.5% | 1.11 / 2.19 | 38% | 39.3
+30 min | 4 | 4 | 20 | 0.54 | 0.136 | 3.4 | 48% | 1.25 | 4.0% | 0.98 / 2.07 | 50% | 35.0
+30 min | 6 | 4 | 20 | 0.47 | 0.117 | 3.4 | 55% | 1.55 | 3.8% | 1.06 / 2.11 | 62% | 36.3
+30 min | 8 | 4 | 20 | 0.43 | 0.107 | 3.4 | 59% | 1.69 | 3.6% | 1.09 / 2.04 | 68% | 38.1
+60 min | 3 | 11 | 20 | 2.15 | 0.196 | 5.0 | 6% | 2.55 | 15.3% | 1.77 / 2.71 | 31% | 65.5
+60 min | 4 | 10 | 20 | 1.85 | 0.185 | 4.8 | 8% | 3.07 | 16.8% | 1.89 / 2.74 | 42% | 60.4
+60 min | 6 | 9 | 20 | 1.47 | 0.163 | 4.8 | 16% | 3.48 | 17.9% | 2.25 / 2.98 | 50% | 57.1
+60 min | 8 | 8 | 20 | 1.21 | 0.151 | 4.6 | 23% | 3.51 | 19.1% | 2.29 / 2.96 | 54% | 52.6
+90 min | 3 | 18 | 20 | 3.81 | 0.212 | 5.6 | 1% | 3.76 | 17.1% | 2.26 / 3.10 | 27% | 97.7
+90 min | 4 | 16 | 20 | 3.17 | 0.198 | 5.4 | 1% | 4.46 | 18.9% | 2.37 / 3.12 | 39% | 87.9
+90 min | 6 | 14 | 20 | 2.54 | 0.181 | 5.6 | 4% | 4.96 | 19.2% | 2.98 / 3.63 | 42% | 80.9
+90 min | 8 | 12 | 20 | 2.01 | 0.167 | 5.6 | 10% | 4.84 | 19.5% | 3.11 / 3.74 | 44% | 73.6
 
-Moyenne des 12 configurations | Blinks/tour : 0.268 | Dépenses objets : 15.3%
+Nombre de tours par défaut du moteur (12)
+
+Durée | Joueurs | Tours | Prix | Blinks/joueur | Blinks/tour | 1er achat (tour) | Joueurs à 0 Blink | Changements de leader | Objets dépensés | Écart avant/après bonus | Retour. bonus | Pièces restantes
+--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---:
+12 tours | 3 | 12 | 20 | 2.43 | 0.202 | 5.1 | 4% | 2.67 | 15.3% | 1.86 / 2.77 | 30% | 69.8
+12 tours | 4 | 12 | 20 | 2.29 | 0.191 | 5.1 | 4% | 3.58 | 17.5% | 2.08 / 2.87 | 40% | 69.8
+12 tours | 6 | 12 | 20 | 2.14 | 0.178 | 5.4 | 7% | 4.37 | 18.3% | 2.76 / 3.39 | 44% | 71.5
+12 tours | 8 | 12 | 20 | 2.04 | 0.170 | 5.5 | 9% | 4.96 | 19.7% | 3.16 / 3.76 | 44% | 72.8
+
+Moyenne des 12 configurations de durée | Blinks/tour : 0.164 | Dépenses objets : 13.6%

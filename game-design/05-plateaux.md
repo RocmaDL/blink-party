@@ -1,12 +1,14 @@
 # 05. Plateaux
 
+> **Document historique.** Le plateau du 31 est le Potager de Saturne, décrit dans `05b-plateau-potager-saturne.md` (64 cases, 8 emplacements du Blink, 13 Stations). La suite de ce fichier décrit l’ancien « Anneau et navettes » (30 cases, boucle simultanée, 6 emplacements du Blink, Blink déplacé en fin de tour) : ses valeurs ne sont plus celles du jeu et la simulation ne le lit plus. Il reste utile pour les pistes de plateaux suivants, en bas de page.
+
 Les plateaux sont décrits **mécaniquement**, avec un nom de travail. La direction artistique (piste « espace » envisagée) les habillera sans changer le graphe.
 
 Enseignement suivi : un plateau de Jamboree a **une mécanique centrale forte** qui transforme la carte (`analyses/super-mario-party-jamboree/14-enseignements-pour-blink-party.md`, R5 ; `05a-plateaux.md`). Ici : les navettes.
 
 ## Plateau du 31 : « Anneau et navettes » (nom de travail)
 
-Fichier exploitable : `plateaux/anneau-navettes.json` (30 cases, 33 liens). Il est généré par `simulation/generer_plateau.py`, et c’est ce fichier que lit la simulation.
+Fichier exploitable : `plateaux/anneau-navettes.json` (30 cases, 33 liens), généré par `simulation/generer_plateau.py`. La simulation lit désormais `packages/shared/src/plateaux/potager-saturne.json`.
 
 ### Mécanique centrale : les navettes
 

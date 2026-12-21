@@ -18,7 +18,7 @@ La durée estimée d’une manche est :
 
 | Étape | Durée de `RYTHME` | Déroulement |
 |---|---:|---|
-| Annonce de manche | `debut_tour` : 8 s | Annonce « Tour X / Y », survol du plateau, présentation de la navette ouverte et du Blink, puis caméra vers le joueur actif. |
+| Annonce de manche | `debut_tour` : 8 s | Annonce « Tour X / Y », survol du plateau, présentation de la navette ouverte et du Blink, puis caméra vers le joueur actif. |
 | Annonce du joueur | `annonce_joueur` : 1,5 s | Caméra sur le pion, carte du joueur mise en avant, téléphone averti que c’est son tour. |
 | Choix | `choix_max` : 20 s | Le joueur peut utiliser ses objets, puis lancer le dé. Le dé est lancé automatiquement à l’échéance. |
 | Révélation du dé | `de` : 1,5 s | Le résultat du dé est montré sur la télé et le téléphone. |
@@ -37,7 +37,7 @@ Les étapes sans action ou animation à montrer sont sautées. Les durées des c
 
 ### 1. Annonce
 
-La télé annonce le joueur actif, le met en évidence dans la rangée de cartes et cadre son pion. Son téléphone affiche « À toi de jouer ». Les autres téléphones indiquent le joueur actif et conservent les compteurs et l’inventaire privés de leur propriétaire.
+La télé annonce le joueur actif, le met en évidence dans la rangée de cartes et cadre son pion. Son téléphone affiche « À toi de jouer ». Les autres téléphones indiquent le joueur actif et conservent les compteurs et l’inventaire privés de leur propriétaire.
 
 ### 2. Objets, puis dé
 
@@ -61,7 +61,7 @@ Un déplacement forcé, comme une téléportation ou un recul, ne déclenche pas
 
 À l’arrivée, le serveur résout l’effet de la case et les effets applicables, puis la télé l’affiche. Les scènes durent au plus 8 secondes chacune ; il n’y a plus de plafond de trois scènes par tour. La carte du joueur est mise à jour et l’étape de fin dure 0,5 seconde avant le tour du joueur suivant.
 
-Après le tour du dernier joueur, la page Next.js prend le relais : transition, mini-jeu, récompenses. Le mini-jeu est joué une fois par manche. À quatre joueurs, les récompenses de référence sont de 15, 11, 8 et 4 pièces selon le rang. Le contrat serveur conserve l’objet gratuit du gagnant ; la simulation économique le désactive, différence à garder présente lors de l’équilibrage.
+Après le tour du dernier joueur, la page Next.js prend le relais : transition, mini-jeu, récompenses. Le mini-jeu est joué une fois par manche. À quatre joueurs, les récompenses de référence sont de 15, 11, 8 et 4 pièces selon le rang. Le gagnant du mini-jeu choisit en outre un objet gratuit parmi 3 propositions (`mini_jeu.objet_gratuit_gagnant`, actif dans le moteur et dans la simulation depuis le 21 décembre 2026).
 
 ## Joueur absent et reprise
 
@@ -78,7 +78,7 @@ Le serveur envoie à la page Télé les événements à jouer et attend les iden
 Les règles ci-dessous appartiennent à l’ancienne boucle et ne s’appliquent plus :
 
 - lancer les dés et déplacer tous les pions en même temps ;
-- fenêtre commune objets-dé, bouton « Prêt » et résolution en trois couches ;
+- fenêtre commune objets-dé, bouton « Prêt » et résolution en trois couches ;
 - ordre de priorité par classement pour résoudre les conflits, les objets ou le stock de boutique ;
 - choix groupé d’une route entière par mini-carte, puis déplacement simultané ;
 - confirmation simultanée du Blink, achat collectif avant déplacement du Blink en fin de tour ;

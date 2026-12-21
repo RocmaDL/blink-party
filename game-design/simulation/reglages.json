@@ -1,6 +1,6 @@
 {
   "_commentaire": "Valeurs de départ, à valider à la partie de test. Toutes les valeurs d’économie vivent ici.",
-  "tours_par_defaut": 10,
+  "tours_par_defaut": 12,
   "pieces_depart": 0,
   "prix_blink": 20,
   "des": {
@@ -20,7 +20,7 @@
   "mini_jeu": {
     "gain_rang_1": 15,
     "gain_dernier_rang": 4,
-    "objet_gratuit_gagnant": false,
+    "objet_gratuit_gagnant": true,
     "ecart_competence": 0.5
   },
   "rattrapage": {
@@ -179,7 +179,8 @@
   "blink": {
     "reapparition": "proche_des_non_acheteurs",
     "parmi": 1,
-    "bruit": 0
+    "bruit": 0,
+    "initial": "P11"
   },
   "duree": {
     "plateau_base_s": 8,
@@ -234,5 +235,6 @@
       6,
       4
     ]
-  }
+  },
+  "prix_blink_par_tours": []
 }

@@ -1,4 +1,7 @@
-"""Simulation séquentielle de Blink Party. Usage : python3 -I simuler.py [parties=3000] [reglages.json].
+"""Simulation séquentielle de Blink Party, alignée sur le moteur (apps/server) le 21 décembre 2026 :
+0 pièce au départ, premier Blink sur P11, objet gratuit du gagnant actif, durée d’une manche 8 + 25 × N + 200 s.
+Usage : python3 -I simuler.py [parties=3000] [reglages.json]. Les résultats ne sont écrits dans resultats.json et
+resultats.txt que pour le fichier de réglages par défaut ; un autre fichier ne fait qu’afficher.
 Les joueurs sont contrôlés par des heuristiques simples ; les résultats indiquent des tendances, pas un équilibre humain garanti."""
 import json, random, sys, math, statistics as st, pathlib
 ICI = pathlib.Path(__file__).resolve().parent
@@ -62,7 +65,9 @@ def gain_rang(r, n):
 def jouer(n, tours):
     js = [J(i) for i in range(n)]
     ordre = list(js)
-    blink = min(SPOTS, key=lambda spot: dist("P00", spot))
+    # Premier Blink : emplacement fixé par les réglages (P11, décision du 21 décembre 2026) ; à défaut, le plus proche du départ.
+    blink = R["blink"].get("initial") or min(SPOTS, key=lambda spot: dist("P00", spot))
+    premier_achat = {}
     pieges = []
     dernier_chef = None
     changements = 0
@@ -169,6 +174,7 @@ def jouer(n, tours):
                     j.blinks += 1
                     j.depense_blink += PRIX_BL
                     achete = True
+                    premier_achat.setdefault(j.i, t)
                     candidats_blink = [s for s in SPOTS if s != ancien]
                     autres_joueurs = [x for x in js if x is not j]
                     if R["blink"]["reapparition"] == "aleatoire":
@@ -206,6 +212,10 @@ def jouer(n, tours):
                     victime.blinks -= 1
                     j.blinks += 1
                     victime.immunite = R["cases"]["vol_blink"]["immunite_tours"]
+                else:
+                    # Lot de consolation du moteur (cases.cadeau_pieces_si_plein) quand le vol n’a pas lieu.
+                    j.pieces += R["cases"]["cadeau_pieces_si_plein"]
+                    j.gagne_total += R["cases"]["cadeau_pieces_si_plein"]
             elif ty == "boutique":
                 reserve = PRIX_BL if dist(j.pos, blink) <= 8 else 6
                 achats = 0
@@ -281,6 +291,9 @@ def jouer(n, tours):
         part_obj=sum(j.depense_obj for j in js) / sum(j.gagne_total for j in js),
         part_blink=sum(j.depense_blink for j in js) / sum(j.gagne_total for j in js),
         restant=sum(j.pieces for j in js) / n,
+        premier_achat=[premier_achat.get(j.i) for j in js],
+        zero_blink=sum(1 for b in bl_avant if b == 0) / n,
+        fin_zero_pieces=sum(1 for j in js if j.pieces == 0) / n,
         gagne=sum(j.gagne_total for j in js) / n,
     )
 
@@ -330,70 +343,93 @@ def tours_pour(duree_min, n):
     d = R["duree"]; tour = d["plateau_base_s"] + d["plateau_par_joueur_s"]*n + d["mini_jeu_nominal_s"]
     return max(4, int(math.floor((duree_min*60 - d["ouverture_et_fin_s"])/tour + 0.5))), tour
 
+def mesurer(n, tours, duree_label, graine):
+    random.seed(graine)
+    parties = [jouer(n, tours) for _ in range(PARTIES)]
+    moyenne = lambda cle: st.mean(partie[cle] for partie in parties)
+    blinks = [nombre for partie in parties for nombre in partie["blinks"]]
+    premiers = [t for partie in parties for t in partie["premier_achat"] if t is not None]
+    total = sum(len(partie["premier_achat"]) for partie in parties)
+    d = R["duree"]
+    return {
+        "tours": tours,
+        "duree_tour_s": round(d["plateau_base_s"] + d["plateau_par_joueur_s"] * n + d["mini_jeu_nominal_s"]),
+        "plateau_s": round(d["plateau_base_s"] + d["plateau_par_joueur_s"] * n),
+        "prix_blink": PRIX_BL,
+        "blinks_moy": round(st.mean(blinks), 2),
+        "blinks_par_tour": round(st.mean(blinks) / tours, 3),
+        "blinks_ecart_type": round(st.pstdev(blinks), 2),
+        "premier_achat_tour_moy": round(st.mean(premiers), 1) if premiers else None,
+        "joueurs_sans_achat": round(1 - len(premiers) / total, 3),
+        "joueurs_a_zero_blink": round(moyenne("zero_blink"), 3),
+        "changements_leader": round(moyenne("changements"), 2),
+        "ecart_avant": round(moyenne("ecart_avant"), 2),
+        "ecart_fin": round(moyenne("ecart_fin"), 2),
+        "retournement_bonus": round(moyenne("retournement_bonus"), 3),
+        "retournement_t3": round(moyenne("retournement_t3"), 3),
+        "part_objets": round(moyenne("part_obj"), 3),
+        "part_blinks": round(moyenne("part_blink"), 3),
+        "pieces_restantes": round(moyenne("restant"), 1),
+        "pieces_gagnees_par_joueur": round(moyenne("gagne"), 1),
+    }
+
+ENTETE = ("Durée | Joueurs | Tours | Prix | Blinks/joueur | Blinks/tour | 1er achat (tour) | Joueurs à 0 Blink | "
+          "Changements de leader | Objets dépensés | Écart avant/après bonus | Retour. bonus | Pièces restantes")
+
+def ligne(libelle, n, r):
+    achat = f"{r['premier_achat_tour_moy']:.1f}" if r["premier_achat_tour_moy"] is not None else "-"
+    return (
+        f"{libelle} | {n} | {r['tours']} | {PRIX_BL} | {r['blinks_moy']:.2f} | {r['blinks_par_tour']:.3f} | {achat} | "
+        f"{r['joueurs_a_zero_blink']:.0%} | {r['changements_leader']:.2f} | {r['part_objets']:.1%} | "
+        f"{r['ecart_avant']:.2f} / {r['ecart_fin']:.2f} | {r['retournement_bonus']:.0%} | {r['pieces_restantes']:.1f}"
+    )
+
 if __name__ == "__main__":
+    par_defaut = len(sys.argv) <= 2
     resultats = {}
     lignes = [
         f"Simulation séquentielle du Potager de Saturne — {PARTIES:,} parties par configuration".replace(",", " "),
+        f"Date : 21 décembre 2026. Réglages : {'simulation/reglages.json' if par_defaut else sys.argv[2]}.",
+        f"Configuration : {R['pieces_depart']} pièce au départ, Blink à {PRIX_BL}, premier Blink sur "
+        f"{R['blink'].get('initial') or 'l’emplacement le plus proche du départ'}, case bleue +{R['cases']['bleue']}, "
+        f"rouge −{R['cases']['rouge']}, gains de mini-jeu {R['mini_jeu']['gain_rang_1']} à {R['mini_jeu']['gain_dernier_rang']}, "
+        f"objet gratuit du gagnant {'actif' if R['mini_jeu']['objet_gratuit_gagnant'] else 'coupé'}, "
+        f"{R['boutique']['objets_proposes']} objets à la Station, {R['bonus_fin']['categories_tirees']} catégories de bonus, "
+        f"manche = {R['duree']['plateau_base_s']} + {R['duree']['plateau_par_joueur_s']:g} × N + {R['duree']['mini_jeu_nominal_s']} s.",
         "",
-        "Durée | Joueurs | Tours | Prix | Blinks/joueur | Blinks/tour | Changements de leader | Objets dépensés | Écart avant/après bonus | Retour. bonus | Pièces restantes",
-        "--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---:",
+        ENTETE,
+        "--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---:",
     ]
-    print(lignes[0])
-    print(lignes[2])
+    for t in lignes: print(t)
     for duree in (30, 60, 90):
         for n in (3, 4, 6, 8):
-            tours, duree_tour = tours_pour(duree, n)
-            PRIX_BL = R["prix_blink"]
-            random.seed(20261218 + duree * 100 + n)
-            parties = [jouer(n, tours) for _ in range(PARTIES)]
-            moyenne = lambda cle: st.mean(partie[cle] for partie in parties)
-            blinks = [nombre for partie in parties for nombre in partie["blinks"]]
-            cle = f"{duree}min_{n}j"
-            resultat = {
-                "tours": tours,
-                "duree_tour_s": round(duree_tour),
-                "prix_blink": PRIX_BL,
-                "blinks_moy": round(st.mean(blinks), 2),
-                "blinks_par_tour": round(st.mean(blinks) / tours, 3),
-                "blinks_ecart_type": round(st.pstdev(blinks), 2),
-                "changements_leader": round(moyenne("changements"), 2),
-                "ecart_avant": round(moyenne("ecart_avant"), 2),
-                "ecart_fin": round(moyenne("ecart_fin"), 2),
-                "retournement_bonus": round(moyenne("retournement_bonus"), 3),
-                "retournement_t3": round(moyenne("retournement_t3"), 3),
-                "part_objets": round(moyenne("part_obj"), 3),
-                "part_blinks": round(moyenne("part_blink"), 3),
-                "pieces_restantes": round(moyenne("restant"), 1),
-                "pieces_gagnees_par_joueur": round(moyenne("gagne"), 1),
-            }
-            resultats[cle] = resultat
-            ligne = (
-                f"{duree} min | {n} | {tours} | {PRIX_BL} | {resultat['blinks_moy']:.2f} | "
-                f"{resultat['blinks_par_tour']:.3f} | {resultat['changements_leader']:.2f} | "
-                f"{resultat['part_objets']:.1%} | "
-                f"{resultat['ecart_avant']:.2f} / "
-                f"{resultat['ecart_fin']:.2f} | {resultat['retournement_bonus']:.0%} | "
-                f"{resultat['pieces_restantes']:.1f}"
-            )
-            print(ligne)
-            lignes.append(ligne)
+            tours, _ = tours_pour(duree, n)
+            r = mesurer(n, tours, duree, 20261218 + duree * 100 + n)
+            resultats[f"{duree}min_{n}j"] = r
+            l = ligne(f"{duree} min", n, r); print(l); lignes.append(l)
+    lignes += ["", "Nombre de tours par défaut du moteur (" + str(R["tours_par_defaut"]) + ")", "", ENTETE,
+               "--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---:"]
+    par_tours = {}
+    for n in (3, 4, 6, 8):
+        r = mesurer(n, R["tours_par_defaut"], "defaut", 20261221 + n)
+        par_tours[f"{R['tours_par_defaut']}tours_{n}j"] = r
+        l = ligne(f"{R['tours_par_defaut']} tours", n, r); print(l); lignes.append(l)
     resultat_complet = {
+        "date": "2026-12-21",
         "parties_par_configuration": PARTIES,
-        "duree_tour_formule": "8 + N × 25 + 200 secondes",
+        "duree_tour_formule": f"{R['duree']['plateau_base_s']} + N × {R['duree']['plateau_par_joueur_s']:g} + {R['duree']['mini_jeu_nominal_s']} secondes",
         "temps_hors_tours_s": R["duree"]["ouverture_et_fin_s"],
         "prix_blink_unique": R["prix_blink"],
+        "premier_blink": R["blink"].get("initial"),
+        "pieces_depart": R["pieces_depart"],
         "blinks_par_tour_moyen": round(st.mean(x["blinks_par_tour"] for x in resultats.values()), 3),
         "part_objets_moyenne_configurations": round(st.mean(x["part_objets"] for x in resultats.values()), 3),
         "durees_reelles": resultats,
+        "tours_par_defaut": par_tours,
     }
-    lignes.append("")
-    lignes.append(
-        f"Moyenne des 12 configurations | Blinks/tour : "
-        f"{resultat_complet['blinks_par_tour_moyen']:.3f} | "
-        f"Dépenses objets : {resultat_complet['part_objets_moyenne_configurations']:.1%}"
-    )
+    lignes += ["", f"Moyenne des 12 configurations de durée | Blinks/tour : {resultat_complet['blinks_par_tour_moyen']:.3f} | "
+               f"Dépenses objets : {resultat_complet['part_objets_moyenne_configurations']:.1%}"]
     print(lignes[-1])
-    (ICI / "resultats.json").write_text(
-        json.dumps(resultat_complet, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-    )
-    (ICI / "resultats.txt").write_text("\n".join(lignes) + "\n", encoding="utf-8")
+    if par_defaut:
+        (ICI / "resultats.json").write_text(json.dumps(resultat_complet, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        (ICI / "resultats.txt").write_text("\n".join(lignes) + "\n", encoding="utf-8")

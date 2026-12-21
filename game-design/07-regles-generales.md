@@ -1,6 +1,6 @@
 # 07. Règles générales
 
-Valeurs de départ à valider en test.
+Valeurs de départ à valider en test. La boucle courante (tour par tour) est décrite dans `01-boucle-de-tour.md` ; les durées viennent de `apps/server/src/moteur/reglages.ts` (`dureeTourSecondes`, `toursPour`) et de `packages/shared/src/rythme.json`.
 
 ## Préréglages de durée et nombre de tours
 
@@ -8,19 +8,19 @@ Le chef choisit 30, 60 ou 90 minutes. Le moteur calcule le nombre de tours et af
 
 **Formule.**
 
-- Durée d’un tour : `58 + 7,5 × N + 188` secondes (N = joueurs présents au lancement ; voir `01-boucle-de-tour.md`).
-- Temps réservé hors tours : 420 s (règles et annonce des catégories : 2 min ; bonus et classement final : 5 min).
-- Nombre de tours : `arrondi((durée × 60 − 420) / durée d’un tour)`, minimum 4.
+- Durée d’une manche : `8 + 25 × N + 200` secondes (N = joueurs présents au lancement ; 8 s d’annonce, 25 s de plateau par joueur, 200 s de mini-jeu nominal ; voir `01-boucle-de-tour.md`).
+- Temps réservé hors manches : 420 s (`duree.ouverture_et_fin_s` : règles, bonus et classement final).
+- Nombre de tours : `arrondi((durée × 60 − 420) / durée d’une manche)`, minimum 4.
 
 | Durée | 3 joueurs | 4 joueurs | 5 joueurs | 6 joueurs | 7 joueurs | 8 joueurs |
 | --- | --- | --- | --- | --- | --- | --- |
-| 30 min | 5 | 5 | 5 | 5 | 5 | 5 |
-| 60 min | 12 | 12 | 11 | 11 | 11 | 10 |
-| 90 min | 19 | 18 | 18 | 17 | 17 | 16 |
+| 30 min | 5 | 4 | 4 | 4 | 4 | 4 |
+| 60 min | 11 | 10 | 10 | 9 | 8 | 8 |
+| 90 min | 18 | 16 | 15 | 14 | 13 | 12 |
 
-(Durées de tour : 268 s, 276 s, 284 s, 291 s, 298 s, 306 s de 3 à 8 joueurs.)
+(Durées de manche : 283 s, 308 s, 333 s, 358 s, 383 s, 408 s de 3 à 8 joueurs. Le moteur propose aussi `tours_par_defaut` = 12 quand aucune durée n’est choisie.)
 
-Le prix du Blink suit le nombre de tours (`02-economie.md`). Un mini-jeu qui dépasse son temps nominal retarde l’heure de fin ; le lobby l’indique comme « estimation ».
+Le prix du Blink est fixe, 20 pièces, quel que soit le nombre de tours (`prix_blink_par_tours` est vide ; `02-economie.md`). Un mini-jeu qui dépasse son temps nominal retarde l’heure de fin ; le lobby l’indique comme « estimation ».
 
 Le chef peut aussi fixer **à la main** un nombre de tours (de 4 à 20), l’heure de fin se recalcule.
 
@@ -31,7 +31,7 @@ Le chef peut aussi fixer **à la main** un nombre de tours (de 4 à 20), l’heu
 | Durée | 30, 60 ou 90 minutes | 60 |
 | Préréglage | « Fête » (rattrapage, ordre de priorité du dernier) ou « Compétition » (pas de rattrapage, tirage pour l’ordre) | Fête |
 | Mini-jeux exclus | Liste à cocher | Aucun |
-| Plateau | Un seul le 31 | Anneau et navettes |
+| Plateau | Un seul le 31 | Potager de Saturne |
 | Langue | Français ou anglais, passée aux mini-jeux | Français |
 | Couper le son de la télé | Oui / Non | Non |
 | Accepter les arrivées en cours de partie | Oui / Non | Oui |
@@ -61,9 +61,9 @@ Statuts d’un joueur : connecté, déconnecté, en veille.
 | Événement | Règle |
 | --- | --- |
 | Déconnexion | La partie ne s’arrête jamais. Le joueur apparaît grisé avec une icône. |
-| Phase objets et dé | Dé lancé automatiquement à la fin de la phase (15 s au maximum). Aucun objet utilisé sauf ceux déjà enregistrés. |
-| Route | Route par défaut. |
-| Achat du Blink | Automatique si les pièces suffisent. |
+| Phase objets et dé | Dé lancé automatiquement après 1,5 s (`auto_absent`) pour un absent, ou à 20 s (`choix_max`) sans réponse. Aucun objet utilisé. |
+| Route | Route par défaut (8 s, `route_max`, ou 1,5 s pour un absent). |
+| Achat du Blink | Refusé : le silence vaut refus, y compris pour un absent. |
 | Boutique | Aucun achat. |
 | Mini-jeu | Classé dernier (PRD), sauf si le mini-jeu autorise le retour (`08-contrat-mini-jeu.md`). Il reçoit les gains du dernier rang. |
 | Retour | Il reprend la main à l’étape en cours, profil, pièces, Blinks et objets intacts. Retour pendant un mini-jeu : voir le contrat. |
@@ -100,4 +100,4 @@ Pourquoi tard permis : la soirée du 31 voit des gens arriver. Pourquoi plafonn
 
 ## Fin de partie
 
-Dernier tour terminé : 2 catégories de bonus (`06-bonus-de-fin.md`), tirage éventuel, classement final avec les 3 premiers sur un podium, puis retour au lobby (même code, mêmes joueurs) pour rejouer.
+Dernier tour terminé : 2 catégories de Blinks filants (`06-bonus-de-fin.md`, `bonus_fin.categories_tirees`), tirage éventuel, classement final avec les 3 premiers sur un podium, puis retour au lobby (même code, mêmes joueurs) pour rejouer.

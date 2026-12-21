@@ -6,7 +6,7 @@ Le plateau de la refonte Godot est un jardin orbital parcouru de près. Sa méca
 
 Le plateau compte **64 cases** : 40 sur la boucle, 15 sur quatre embranchements et 9 sur les trois navettes. La boucle traverse les quartiers dans l’ordre Potager → Observatoire → Port → Verger → Potager. Les coordonnées `x`, `y` et `z` sont en mètres ; chaque case fait 2 m de diamètre et les centres sont séparés d’au moins 3 m. Les niveaux de `z` donnent les terrasses, les rampes et les ponts hauts.
 
-La répartition reprend les proportions du plateau de départ (30 cases), avec des nombres entiers pour 64 cases :
+La répartition reprend les proportions de l’ancien plateau de 30 cases, avec des nombres entiers pour 64 cases :
 
 | Type | Cases | Part |
 |---|---:|---:|
@@ -18,7 +18,7 @@ La répartition reprend les proportions du plateau de départ (30 cases), avec d
 | Vol de Blink | 2 | 3,13 % |
 | **Total** | **64** | **100 %** |
 
-Les emplacements du Blink sont des cases bleues quand le Blink est ailleurs. Ils sont répartis deux par quartier : **P01 et P02**, **P11 et P12**, **P21 et P22**, **P31 et P32**. Le plateau n’a qu’un Blink actif à la fois ; quand un joueur l’achète en passant, il est déplacé immédiatement vers un autre emplacement.
+Les 8 emplacements du Blink sont des cases bleues quand le Blink est ailleurs. Ils sont répartis deux par quartier : **P01 et P02**, **P11 et P12**, **P21 et P22**, **P31 et P32**. Le plateau n’a qu’un Blink actif à la fois, **placé sur P11 au début de la partie** ; quand un joueur l’achète en passant, il est déplacé immédiatement vers un autre emplacement.
 
 ## Les quatre quartiers
 
@@ -73,39 +73,22 @@ Les positions exactes, liens orientés, quartiers et hauteurs se trouvent dans `
 
 ## Tour par tour et économie simulée
 
-Les joueurs jouent leurs tours **à la suite**, dans l’ordre établi. Chaque joueur peut utiliser ses objets au début de son tour, lance son dé, choisit ses embranchements et résout sa case d’arrivée. Le Blink est acheté en le traversant, puis déplacé tout de suite ; il n’attend plus la fin d’une fenêtre commune. Le mini-jeu est simulé après le passage de tous les joueurs. Les conflits simultanés et la fenêtre commune objets-dé ne sont pas simulés.
+Les joueurs jouent leurs tours **à la suite**, dans l’ordre établi. Chaque joueur peut utiliser ses objets au début de son tour, lance son dé, choisit ses embranchements et résout sa case d’arrivée. Le Blink est acheté en le traversant, puis déplacé tout de suite ; il n’attend plus la fin d’une fenêtre commune. Le **premier Blink de la partie est sur P11** (décision du 21 décembre 2026). Le mini-jeu est simulé après le passage de tous les joueurs. Les conflits simultanés et la fenêtre commune objets-dé n’existent plus et ne sont pas simulés.
 
-La durée d’un tour est `8 + N × 25 + 200` secondes. Le calcul conserve les 420 secondes hors tours pour l’ouverture, les bonus et le classement final ; les nombres de tours sont arrondis au plus proche, avec un minimum de quatre. La simulation utilise 3 000 parties par configuration :
+La durée d’une manche est `8 + N × 25 + 200` secondes (283 s à 3 joueurs, 308 s à 4, 333 s à 5, 358 s à 6, 383 s à 7, 408 s à 8). Le calcul conserve les 420 secondes hors manches ; les nombres de tours sont arrondis au plus proche, avec un minimum de quatre :
 
-| Durée | Joueurs | Tours |
-|---|---:|---:|
-| 30 min | 3 / 4 / 6 / 8 | 5 / 4 / 4 / 4 |
-| 60 min | 3 / 4 / 6 / 8 | 11 / 10 / 9 / 8 |
-| 90 min | 3 / 4 / 6 / 8 | 18 / 16 / 14 / 12 |
+| Durée | 3 joueurs | 4 joueurs | 6 joueurs | 8 joueurs |
+|---|---:|---:|---:|---:|
+| 30 min | 5 | 4 | 4 | 4 |
+| 60 min | 11 | 10 | 9 | 8 |
+| 90 min | 18 | 16 | 14 | 12 |
 
-### Avant / après
-
-La passe précédente faisait varier le prix de **2 à 22 pièces** selon la durée et le nombre de joueurs. Le nouveau prix est fixe à **20 pièces** ; les revenus ont été ajustés pour que le nombre de Blinks suive le nombre de tours. Chaque cellule compare les mesures de la passe précédente et de cette passe (3 000 parties) :
-
-| Durée | Joueurs | Prix avant → après | Blinks/joueur avant → après | Changements de leader avant → après | Objets dépensés après |
-|---|---:|---:|---:|---:|---:|
-| 30 min | 3 | 2 → 20 | 1,70 → 1,52 | 1,27 → 1,22 | 8,9 % |
-| 30 min | 4 | 2 → 20 | 1,55 → 1,43 | 1,33 → 1,27 | 4,7 % |
-| 30 min | 6 | 2 → 20 | 1,33 → 1,25 | 1,47 → 1,42 | 5,3 % |
-| 30 min | 8 | 2 → 20 | 1,24 → 1,17 | 1,60 → 1,57 | 5,3 % |
-| 60 min | 3 | 9 → 20 | 1,45 → 2,87 | 2,80 → 2,54 | 18,4 % |
-| 60 min | 4 | 8 → 20 | 2,74 → 2,60 | 2,92 → 3,18 | 18,3 % |
-| 60 min | 6 | 8 → 20 | 2,26 → 2,18 | 3,21 → 3,30 | 18,4 % |
-| 60 min | 8 | 8 → 20 | 1,97 → 1,91 | 3,26 → 3,30 | 18,9 % |
-| 90 min | 3 | 22 → 20 | 2,69 → 4,47 | 3,99 → 3,69 | 22,1 % |
-| 90 min | 4 | 15 → 20 | 2,41 → 3,91 | 4,56 → 4,59 | 21,9 % |
-| 90 min | 6 | 10 → 20 | 1,91 → 3,24 | 5,33 → 4,79 | 20,6 % |
-| 90 min | 8 | 8 → 20 | 2,79 → 2,70 | 4,65 → 4,72 | 20,4 % |
+Les résultats de la simulation du 21 décembre 2026 (2 000 parties par ligne, 0 pièce au départ, Blink à 20, +4 / −2, gains de 15 à 4, objet gratuit actif) sont dans `02-economie.md` et, avec leur configuration, dans `simulation/resultats.txt` et `resultats.json`.
 
 ### Valeurs retenues
 
-- **Blink : 20 pièces**, même prix dans les douze configurations. Cette valeur garde l’achat significatif tout en restant dans la fourchette de 10 à 20.
-- **Revenus : 0 pièce de départ (décision du 19 décembre 2026, simulation faite à 25), +4 sur une case bleue et −2 sur une rouge.** Les gains du mini-jeu passent à :
+- **Blink : 20 pièces**, prix fixe dans toutes les configurations (`prix_blink_par_tours` vide dans le moteur).
+- **Revenus : 0 pièce de départ (décision du 19 décembre 2026), +4 sur une case bleue et −2 sur une rouge.** Les gains du mini-jeu sont :
 
 | Joueurs | Gains du 1er au dernier rang |
 |---:|---|
@@ -116,6 +99,6 @@ La passe précédente faisait varier le prix de **2 à 22 pièces** selon la dur
 | 7 | 15, 13, 11, 9, 7, 6, 4 |
 | 8 | 15, 14, 12, 10, 9, 7, 6, 4 |
 
-- **Objets :** prix de 11 (dé double, bouclier, clé navette, peau de banane), 13 (main baladeuse, ancre, demi-tour), 20 (dé choisi) et 22 (échangeur) ; la boutique propose les neuf objets et autorise jusqu’à trois achats. Le mini-jeu ne donne plus d’objet gratuit au gagnant, afin de laisser davantage de place aux achats ; les cadeaux sur les cases restent actifs.
+- **Objets :** prix de 11 (dé double, bouclier, clé navette, peau de banane), 13 (main baladeuse, ancre, demi-tour), 20 (dé choisi) et 22 (échangeur) ; la Station propose les neuf objets et autorise jusqu’à trois achats par passage. Le gagnant du mini-jeu reçoit un objet gratuit à choisir parmi 3 (actif dans le moteur et, depuis le 21 décembre 2026, dans la simulation) ; les cadeaux sur les cases restent actifs.
 
-La moyenne sur les douze configurations est de **0,268 Blink par joueur et par tour** et **15,3 % des pièces gagnées dépensées en objets**. À 60 minutes, on obtient **2,54 à 3,30 changements de leader** par partie, donc au moins deux dans chaque taille de groupe. Les parties de 30 minutes restent sous la cible de part dépensée en objets (4,7 à 8,9 %) faute de tours et d’occasions de boutique ; les formats 60 et 90 minutes sont dans la fourchette (18,3 à 22,1 %). Les résultats détaillés sont dans `game-design/simulation/resultats.json` et `resultats.txt`.
+La moyenne sur les douze configurations de durée est de **0,164 Blink par joueur et par tour** et **13,6 % des pièces gagnées dépensées en objets**. À 60 minutes : 2,55 à 3,51 changements de leader par partie, 1,21 à 2,15 Blinks par joueur avant bonus. Les parties de 30 minutes sont à 0,43 à 0,76 Blink par joueur : trop courtes avec 0 pièce au départ (voir `02-economie.md`).
