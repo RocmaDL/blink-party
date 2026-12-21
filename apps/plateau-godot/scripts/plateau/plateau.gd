@@ -170,6 +170,8 @@ func _construire_plateau() -> void:
 	fleches = FlechesEmbranchement.new()
 	fleches.name = "Fleches"
 	_racine_decor.add_child(fleches)
+	if not _a_arg("--sans-degagement"):
+		camera.volumes = volumes_camera()
 	complet = true
 	if _chrono:
 		print("[chrono] plateau complet en %d ms, tranche la plus longue %.1f ms, %d noeuds" % [
@@ -291,12 +293,31 @@ func _lancer_demo(args: PackedStringArray) -> void:
 			if sur != "":
 				demo.joueur(act)["position"] = sur
 		demo.publier_etat()
+		if _a_arg("--navette"):
+			demo.navette = int(_arg_valeur("--navette", "1"))
+		if _a_arg("--surveille"):
+			var m2: PackedStringArray = _arg_valeur("--surveille", "").split(":")
+			var sv: BalayageCamera = BalayageCamera.new()
+			add_child(sv)
+			sv.surveiller(self, m2[0], float(m2[1]))
+		if _a_arg("--balayage"):
+			var morceaux: PackedStringArray = _arg_valeur("--balayage", "").split(":")
+			if morceaux.size() == 2:
+				var balayage: BalayageCamera = BalayageCamera.new()
+				add_child(balayage)
+				var angles: PackedFloat32Array = PackedFloat32Array()
+				for a: String in _arg_valeur("--yaws", "").split(",", false):
+					angles.append(float(a))
+				balayage.balayer(self, morceaux[0], morceaux[1].split(","), angles)
+			return
 		if args.has("--de"):
 			_boucle_de(act)
 		elif _a_arg("--marche"):
 			_boucle_marche(act, int(_arg_valeur("--marche", "6")))
 		return
-	if args.has("--video"):
+	if args.has("--visite"):
+		demo.scenario_visite()
+	elif args.has("--video"):
 		demo.scenario_video()
 	elif args.has("--video-station"):
 		demo.scenario_station()
@@ -324,7 +345,26 @@ func _boucle_de(act: String) -> void:
 func _boucle_marche(act: String, pas: int) -> void:
 	await demo.attendre(2.0)
 	while true:
-		await demo.tour_de(act, pas, ["P03"], false)
+		await demo.tour_de(act, pas, _arg_valeur("--routes", "P03").split(","), false)
+
+
+## Volumes suspendus (cases des navettes, supports, arcs) que la caméra de suivi doit éviter.
+func volumes_camera() -> Array[AABB]:
+	var res: Array[AABB] = []
+	var racines: Array[Node] = [navettes]
+	for cid: String in cases.keys():
+		if donnees.navette_de_case(cid) != 0:
+			racines.append(cases[cid])
+	for racine: Node in racines:
+		for n: Node in racine.find_children("*", "MeshInstance3D", true, false):
+			var m: MeshInstance3D = n as MeshInstance3D
+			if m.mesh == null or m.get_aabb().size.y > 6.0:
+				continue
+			var boite: AABB = m.global_transform * m.get_aabb()
+			if boite.size.x + boite.size.z < 0.5:
+				continue
+			res.append(boite)
+	return res
 
 
 func _rng_decor() -> RandomNumberGenerator:

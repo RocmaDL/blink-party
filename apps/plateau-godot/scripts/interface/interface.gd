@@ -170,7 +170,8 @@ func titre_scene(titre: String, sous: String, couleur: Color, duree: float) -> v
 	_tween_scene.tween_property(_scene, "modulate:a", 1.0, 0.2)
 	_tween_scene.tween_property(_scene, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_tween_scene.chain().tween_interval(maxf(duree - 0.5, 0.1))
-	_tween_scene.tween_property(_scene, "modulate:a", 0.0, 0.3)
+	# chain() : sans lui, le fondu de sortie partait en même temps que la pause (titre visible une demi-seconde)
+	_tween_scene.chain().tween_property(_scene, "modulate:a", 0.0, 0.3)
 
 
 func cacher_titre_scene() -> void:

@@ -29,6 +29,17 @@ var _yaw: float = 0.0            # radians, lissé
 var _yaw_voulu: float = 0.0
 var _libre: bool = false
 var _tween: Tween = null
+## Volumes que la caméra ne doit pas traverser (cases suspendues des navettes, leurs supports et leurs arcs).
+## Pendant le suivi, la caméra raccourcit son bras (distance) juste avant d’en toucher un, comme un bras à ressort :
+## sans cela, elle passait dans une case suspendue et un grand aplat vert cachait l’écran.
+var volumes: Array[AABB] = []
+## Distance de dégagement qui sépare la caméra d’un volume (m).
+const MARGE_VOLUME: float = 1.2
+## Le bras ne descend pas sous cette distance (m), pour que le pion reste cadré.
+const DISTANCE_MIN: float = 3.0
+## Distance de dernier recours, quand même le bras minimal toucherait un volume (m).
+const DISTANCE_URGENCE: float = 1.2
+var _distance_effective: float = 14.5
 
 
 func _ready() -> void:
@@ -37,6 +48,7 @@ func _ready() -> void:
 	far = 600.0
 	_distance = distance_suivi
 	_distance_voulue = distance_suivi
+	_distance_effective = distance_suivi
 	_elevation = elevation_suivi_deg
 	_elevation_voulue = elevation_suivi_deg
 	_yaw = deg_to_rad(yaw_deg)
@@ -66,6 +78,11 @@ func zoom(distance: float, elevation: float = -1.0) -> void:
 	_distance_voulue = distance
 	if elevation > 0.0:
 		_elevation_voulue = elevation
+
+
+## Point que la caméra cherche à regarder (cible du lissage).
+func regard_voulu() -> Vector3:
+	return _regard_voulu
 
 
 ## Place la caméra sur un point libre (sans suivre de pion).
@@ -120,6 +137,7 @@ func snap() -> void:
 		_regard = _regard_voulu
 	_distance = _distance_voulue
 	_elevation = _elevation_voulue
+	_distance_effective = _distance_degagee(_distance)
 	_appliquer()
 
 
@@ -137,10 +155,51 @@ func _process(delta: float) -> void:
 	_regard = _regard.lerp(_regard_voulu, k)
 	_distance = lerpf(_distance, _distance_voulue, 1.0 - exp(-2.0 * delta))
 	_elevation = lerpf(_elevation, _elevation_voulue, 1.0 - exp(-2.0 * delta))
+	# le bras se raccourcit vite devant un volume, et se rallonge doucement une fois dégagé
+	var libre: float = _distance_degagee(_distance)
+	var vitesse: float = 9.0 if libre < _distance_effective else 1.6
+	_distance_effective = lerpf(_distance_effective, libre, 1.0 - exp(-vitesse * delta))
 	_appliquer()
 
 
-func _appliquer() -> void:
+## Direction (du regard vers la caméra) pour l’angle et l’élévation courants.
+func _direction() -> Vector3:
 	var el: float = deg_to_rad(_elevation)
-	var dir: Vector3 = Vector3(0.0, sin(el), cos(el)).rotated(Vector3.UP, _yaw)
-	look_at_from_position(_regard + dir * _distance, _regard, Vector3.UP)
+	return Vector3(0.0, sin(el), cos(el)).rotated(Vector3.UP, _yaw)
+
+
+## Plus grande distance (≤ `voulue`) à laquelle la caméra reste à `MARGE_VOLUME` des volumes.
+## Seulement pendant le suivi d’un pion : en caméra libre (survol, vue d’ensemble, visite guidée), les points
+## regardés sont choisis, et le bras raccourci collait la caméra au décor.
+func _distance_degagee(voulue: float) -> float:
+	if volumes.is_empty() or _cible == null:
+		return voulue
+	return distance_degagee(_regard, _direction(), voulue, volumes)
+
+
+## Fonction pure (testée) : distance libre le long de `dir` depuis `regard`, bornée à [DISTANCE_MIN, voulue].
+## Un volume qui contient déjà le regard (le pion est sur la case suspendue) est ignoré.
+static func distance_degagee(regard: Vector3, dir: Vector3, voulue: float, obstacles: Array[AABB]) -> float:
+	var res: float = voulue
+	var fin: Vector3 = regard + dir * voulue
+	for v: AABB in obstacles:
+		var g: AABB = v.grow(MARGE_VOLUME)
+		if g.has_point(regard):
+			continue
+		var touche: Variant = g.intersects_segment(regard, fin)
+		if touche != null:
+			res = minf(res, regard.distance_to(touche as Vector3))
+	var plancher: float = minf(DISTANCE_MIN, voulue)
+	if res >= plancher:
+		return res
+	# le bras minimal finirait lui-même dans un volume (arc tout proche d’une case de navette) :
+	# mieux vaut s’approcher du pion que voir l’écran rempli par le décor
+	var point: Vector3 = regard + dir * plancher
+	for v: AABB in obstacles:
+		if v.grow(MARGE_VOLUME * 0.5).has_point(point) and not v.grow(MARGE_VOLUME).has_point(regard):
+			return maxf(res, DISTANCE_URGENCE)
+	return plancher
+
+
+func _appliquer() -> void:
+	look_at_from_position(_regard + _direction() * _distance_effective, _regard, Vector3.UP)

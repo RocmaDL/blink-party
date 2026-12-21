@@ -77,6 +77,19 @@ func attendre(s: float) -> void:
 
 # ---------------------------------------------------------------- scénarios
 
+## Visite guidée de l’introduction (option `--visite`) : les trois parties à la suite, puis le dé d’ordre.
+func scenario_visite() -> void:
+	phase = "introduction"
+	publier_etat()
+	await attendre(1.0)
+	var evs: Array = []
+	for k: int in [1, 2, 3]:
+		evs.append(ev("scene", {"nom": "visite_plateau", "dureeMs": int(Rythme.duree("visite_partie") * 1000), "donnees": {"partie": k, "total": 3}}))
+	for e: Dictionary in evs:
+		await lot([e])
+	await debut_de_partie()
+
+
 ## Début de partie : tous sur la case de départ, dé d’ordre, annonce de la manche et survol.
 func debut_de_partie() -> void:
 	phase = "ordre_passage"

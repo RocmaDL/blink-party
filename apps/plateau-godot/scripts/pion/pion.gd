@@ -124,8 +124,9 @@ func regler_echelle(e: float) -> void:
 	scale = Vector3.ONE * e
 
 
-## Pseudo en pastille au-dessus de la tête (sur le pion actif).
-func afficher_pseudo(visible_: bool) -> void:
+## Pseudo en pastille au-dessus de la tête. `discret` : pastille réduite (pions qui ne jouent pas),
+## pour que le pseudo de chaque pion reste lisible sans voler la vedette au joueur actif.
+func afficher_pseudo(visible_: bool, discret: bool = false) -> void:
 	if _etiquette == null:
 		_etiquette = Label3D.new()
 		_etiquette.font = Polices.texte(700)
@@ -140,7 +141,9 @@ func afficher_pseudo(visible_: bool) -> void:
 		_etiquette.position = Vector3(0, hauteur + 0.85 + decalage_etiquette, 0)
 		add_child(_etiquette)
 	_etiquette.text = pseudo + ("\nen orbite" if en_orbite else "")
-	_etiquette.modulate.a = opacite
+	_etiquette.modulate.a = opacite * (0.85 if discret else 1.0)
+	_etiquette.scale = Vector3.ONE * (0.72 if discret else 1.0)
+	_etiquette.render_priority = 4 if discret else 5
 	_etiquette.visible = visible_
 
 

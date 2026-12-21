@@ -66,6 +66,7 @@ func _sur_config(d: Dictionary) -> void:
 
 func recevoir_etat(d: Dictionary) -> void:
 	var phase_recue: String = str(d.get("phase", etat.phase))
+	etat.phase_recue = phase_recue
 	if phase_recue != etat.phase:
 		plateau.quai.afficher_phase(phase_recue)
 	if phase_recue == "lobby":
@@ -167,7 +168,7 @@ func _recaler_vue() -> void:
 	plateau.actif_id = etat.actif_id
 	for jid: String in plateau.pions.keys():
 		var pn: Pion = plateau.pions[jid]
-		pn.afficher_pseudo(jid == etat.actif_id)
+		pn.afficher_pseudo(true, jid != etat.actif_id)
 		if jid != etat.actif_id or etat.pas_restants <= 0:
 			pn.masquer_compteur()
 	if etat.actif_id != "" and plateau.pions.has(etat.actif_id):

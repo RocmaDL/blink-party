@@ -99,7 +99,7 @@ func _tour_joueur(ev: Dictionary) -> void:
 		return
 	var j: Dictionary = plateau.joueur(jid)
 	for p: Pion in plateau.pions.values():
-		p.afficher_pseudo(false)
+		p.afficher_pseudo(true, true)
 		p.masquer_compteur()
 	plateau.cacher_choix_route()
 	plateau.suivre_joueur(jid)
@@ -390,6 +390,10 @@ func _scene(ev: Dictionary) -> void:
 			s.queue_free()
 		"echange_pieces":
 			await _echange_pieces(donnees, minf(duree, 4.0))
+		"visite_plateau":
+			# pas de plafond `scene_max` ici : chaque partie dure `visite_partie` (9 s) d’après le serveur
+			var d_visite: float = float(ev.get("dureeMs", 9000)) / 1000.0
+			await VisitePlateau.jouer(plateau, int(donnees.get("partie", 1)), d_visite, func() -> bool: return etat == null or etat.phase_recue in ["", "introduction"])
 		"roulette_tarte":
 			plateau.interface.titre_scene("Roulette à la tarte", "On tente sa chance…", ROSE, minf(duree, 4.0))
 			Sons.jouer("case_chaos")
@@ -414,8 +418,7 @@ func _etiquette_effet(pion: Pion, texte: String, couleur: Color) -> void:
 	pion.afficher_pseudo(false)
 	_nombre_flottant(pion, texte, couleur, Rythme.duree("effet_case"))
 	await _attendre(Rythme.duree("effet_case"))
-	if pion.identifiant == plateau.actif_id:
-		pion.afficher_pseudo(true)
+	pion.afficher_pseudo(true, pion.identifiant != plateau.actif_id)
 	plateau.replacer_toutes(true)
 
 

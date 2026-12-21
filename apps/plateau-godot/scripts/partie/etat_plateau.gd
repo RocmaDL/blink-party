@@ -14,6 +14,8 @@ var ids: PackedStringArray = PackedStringArray()         # ordre d’arrivée da
 var tour: int = 1
 var tours_total: int = 8
 var phase: String = ""
+## Phase du dernier état reçu, à jour même quand l’application de l’état attend la fin de la file d’événements.
+var phase_recue: String = ""
 var etape: String = ""
 var actif_id: String = ""
 var capitaine_id: String = ""
