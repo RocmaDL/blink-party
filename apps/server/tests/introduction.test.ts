@@ -193,14 +193,28 @@ describe("phase d’introduction", () => {
     expect(() => banc.partie.introPasser(banc.capitaine)).toThrow(/introduction/);
   });
 
-  it("un joueur arrivé pendant l’introduction lance son dé d’ordre avec les autres", () => {
+  it("un joueur arrivé pendant l’introduction lance son dé d’ordre avec les autres, une fois son profil validé", () => {
     const banc = benchIntro();
     banc.horloge.avancer(1000);
     const r = banc.partie.rejoindre("appareil-retard");
     expect(r.joueurId).not.toBeNull();
+    const j = banc.partie.joueur(r.joueurId as string);
+    banc.partie.definirProfil(j.id, { pseudo: "Retard", astre: j.astre, couleur: j.couleur });
     banc.partie.introPasser(banc.capitaine);
     expect(banc.partie.s.ordreAttendus).toContain(r.joueurId);
     expect(banc.partie.s.ordreAttendus).toHaveLength(4);
+  });
+
+  it("un joueur arrivé pendant l’introduction sans profil ne lance pas le dé d’ordre", () => {
+    const banc = benchIntro();
+    const r = banc.partie.rejoindre("appareil-sans-profil");
+    banc.partie.introPasser(banc.capitaine);
+    expect(banc.partie.s.ordreAttendus).not.toContain(r.joueurId);
+    expect(banc.partie.s.ordreAttendus).toHaveLength(3);
+    // Il valide son profil pendant le dé d’ordre : il lance avec les autres.
+    const j = banc.partie.joueur(r.joueurId as string);
+    banc.partie.definirProfil(j.id, { pseudo: "Tardif", astre: j.astre, couleur: j.couleur });
+    expect(banc.partie.s.ordreAttendus).toContain(r.joueurId);
   });
 
   it("reprise après redémarrage : l’introduction reprend à l’étape « regles »", () => {

@@ -4,7 +4,7 @@ import { REGISTRE_MINI_JEUX } from "../mini-jeux/index.js";
 import type { ContexteMiniJeu, JoueurMiniJeu, ModuleMiniJeu, ResultatMiniJeu } from "../mini-jeux/contrat.js";
 import { classerParScores } from "../mini-jeux/classement.js";
 import { tailleJson, validerSchema, type Schema } from "../mini-jeux/schema.js";
-import { besoinsCouverts, DEBIT_MAX_MESSAGES_PAR_SECONDE, MESSAGE_MAX_OCTETS, VUE_MAX_OCTETS } from "../mini-jeux/verification.js";
+import { besoinsCouverts, CAPACITES_HOTE, DEBIT_MAX_MESSAGES_PAR_SECONDE, MESSAGE_MAX_OCTETS, VUE_MAX_OCTETS } from "../mini-jeux/verification.js";
 import { Alea, deriverGraine } from "./alea.js";
 import { ErreurJeu } from "./erreurs.js";
 import type { Partie } from "./partie.js";
@@ -21,7 +21,8 @@ function avertirUneFois(cle: string, texte: string): void {
 
 /**
  * Mini-jeux jouables avec ces joueurs : nombre de joueurs dans [min, max] et `besoins` couverts par l’hôte
- * (`CAPACITES_HOTE`) ; jamais le même deux fois de suite quand il y a le choix.
+ * (`CAPACITES_HOTE`, moins `audioTele` quand le Capitaine a coupé le son de la télé) ; jamais le même deux fois de
+ * suite quand il y a le choix.
  * Développement : la variable d’environnement `BLINK_MINI_JEU=<id>` force ce mini-jeu (ignorée avec un avertissement
  * si l’id est inconnu, ou si le nombre de joueurs sort de ses bornes).
  */
@@ -37,8 +38,10 @@ export function selectionnerMiniJeu(p: Partie, nombreJoueurs: number): ModuleMin
       return m;
     }
   }
+  // Télé muette : un jeu qui a besoin du son (blind test) serait injouable, on ne le tire pas.
+  const capacites = p.s.sonTele === false ? CAPACITES_HOTE.filter((b) => b !== "audioTele") : CAPACITES_HOTE;
   const possibles = [...REGISTRE_MINI_JEUX.values()].filter(
-    (m) => nombreJoueurs >= m.declaration.joueursMin && nombreJoueurs <= m.declaration.joueursMax && besoinsCouverts(m.declaration),
+    (m) => nombreJoueurs >= m.declaration.joueursMin && nombreJoueurs <= m.declaration.joueursMax && besoinsCouverts(m.declaration, capacites),
   );
   if (possibles.length === 0) return null;
   const dernier = p.s.historiqueMiniJeux[p.s.historiqueMiniJeux.length - 1];

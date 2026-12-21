@@ -31,15 +31,26 @@ const ETAPES_ATTENTE: EtapeTourJoueur[] = ["choix", "route", "blink", "station"]
 
 function entrerEtape(p: Partie, etape: EtapeTourJoueur): void {
   p.annulerMinuteurs();
+  p.echeanceEtapeA = null;
   p.s.etape = etape;
   p.s.phaseFinA = null;
   p.s.notionEnCours = null; // une notion ne dure que le temps de l’étape où elle est présentée
   p.signaler();
 }
 
-/** Étape qui attend le joueur : délai normal, ou 1,5 s s’il est absent ; puis choix par défaut. */
+/**
+ * Étape qui attend le joueur : délai normal, ou 1,5 s s’il est absent ; puis choix par défaut. L’échéance normale
+ * (`echeanceEtapeA`) est retenue pour toute l’étape : un retour du joueur ne la rallonge jamais.
+ */
 function attendreJoueur(p: Partie, j: JoueurEtat, delaiMs: number): void {
-  p.minuterPhase(estAbsent(j) ? dureeMs("auto_absent") : delaiMs, () => jouerAuto(p));
+  p.echeanceEtapeA = p.horloge.maintenant() + delaiMs;
+  planifierAttenteJoueur(p, j);
+}
+
+/** (Re)programme l’attente de l’étape : 1,5 s si le joueur est absent, sinon ce qui reste jusqu’à l’échéance. */
+function planifierAttenteJoueur(p: Partie, j: JoueurEtat): void {
+  const restant = Math.max(0, (p.echeanceEtapeA ?? p.horloge.maintenant()) - p.horloge.maintenant());
+  p.minuterPhase(estAbsent(j) ? Math.min(dureeMs("auto_absent"), restant) : restant, () => jouerAuto(p));
 }
 
 function delaiEtape(etape: EtapeTourJoueur): number {
@@ -145,13 +156,18 @@ export function jouerAuto(p: Partie): void {
   }
 }
 
-/** Après une déconnexion ou un retour du joueur actif : recalcule le délai de l’étape qui l’attend. */
+/**
+ * Après une déconnexion ou un retour du joueur actif : recalcule le délai de l’étape qui l’attend. Le retour (ou une
+ * seconde connexion du même appareil) reprend l’échéance d’origine de l’étape, sans la rallonger.
+ */
 export function reevaluerTourJoueur(p: Partie): void {
   const s = p.s;
   if (s.phase !== "tour_joueur" || p.attenteTele || !s.etape || !ETAPES_ATTENTE.includes(s.etape)) return;
   const j = actif(p);
   p.annulerMinuteurs();
-  attendreJoueur(p, j, delaiEtape(s.etape));
+  // Sans échéance connue (ne devrait pas arriver), l’étape repart avec son délai normal.
+  if (p.echeanceEtapeA === null) attendreJoueur(p, j, delaiEtape(s.etape));
+  else planifierAttenteJoueur(p, j);
   // La fenêtre de la Station suit le nouveau minuteur.
   if (s.etape === "station" && s.station?.ouverte) s.station.fenetreFinA = s.phaseFinA;
   p.bots.planifierEtape();

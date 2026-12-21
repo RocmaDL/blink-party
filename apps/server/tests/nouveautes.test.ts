@@ -177,8 +177,12 @@ describe("retour au lobby", () => {
 
 describe("Compte juste : le pot reste secret", () => {
   it("aucune vue pendant le jeu ne contient le bon nombre", async () => {
+    const avant = process.env["BLINK_MINI_JEU"];
+    process.env["BLINK_MINI_JEU"] = "compte-juste"; // le registre compte plusieurs jeux : on impose celui-ci
     const banc = banc3();
     avancerJusqua(banc, () => banc.partie.s.phase === "mini_jeu" && banc.partie.s.sousPhase === "jeu");
+    if (avant === undefined) delete process.env["BLINK_MINI_JEU"];
+    else process.env["BLINK_MINI_JEU"] = avant;
     const vuesJeu = banc.rec.vues.filter((v) => (v.vue as { etape: string }).etape === "jeu" || (v.vue as { etape: string }).etape === "saisie");
     expect(vuesJeu.length).toBeGreaterThan(0);
     for (const v of vuesJeu) expect(Object.keys(v.vue as object)).not.toContain("bonNombre");

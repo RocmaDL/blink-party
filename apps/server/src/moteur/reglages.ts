@@ -44,7 +44,8 @@ export interface Reglages {
   objets: Record<string, ReglagesObjet>;
   objets_gratuits: string[];
   chaos: ReglagesChaos[];
-  blink: { reapparition: string; parmi: number; bruit: number };
+  /** `initial` : case du premier Blink de la partie (si le plateau a cet emplacement), voir CASE_PREMIER_BLINK. */
+  blink: { reapparition: string; parmi: number; bruit: number; initial?: string };
   duree: {
     plateau_base_s: number;
     plateau_par_joueur_s: number;
@@ -97,11 +98,13 @@ export const DUREES: Durees = {
 };
 
 /**
- * Durée nominale d’une manche en secondes, pour N joueurs (spec de la refonte, section 7) :
- * début de tour 8 s + 25 s par joueur + mini-jeu (200 s environ).
+ * Durée nominale d’une manche en secondes, pour N joueurs (spec de la refonte, section 7), lue dans reglages.json :
+ * début de tour (`plateau_base_s`, 8 s) + `plateau_par_joueur_s` (25 s) par joueur + mini-jeu (`mini_jeu_nominal_s`,
+ * 200 s environ).
  */
-export function dureeTourSecondes(nbJoueurs: number, _r: Reglages = REGLAGES): number {
-  return 8 + nbJoueurs * 25 + 200;
+export function dureeTourSecondes(nbJoueurs: number, r: Reglages = REGLAGES): number {
+  const d = r.duree;
+  return d.plateau_base_s + nbJoueurs * d.plateau_par_joueur_s + d.mini_jeu_nominal_s;
 }
 
 /** Nombre de tours pour une durée en minutes (minimum 4). */

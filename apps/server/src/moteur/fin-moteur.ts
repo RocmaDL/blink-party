@@ -10,7 +10,8 @@ export const REVELATION_GAGNANT_MS = 11_000;
 
 export function entrerBonusFin(p: Partie): void {
   const s = p.s;
-  const joueurs = p.s.joueurs.filter((j) => !j.retire);
+  // Un humain qui n’a jamais embarqué (profil jamais validé) ne concourt pas.
+  const joueurs = p.s.joueurs.filter((j) => !j.retire && (j.estBot || j.profilValide));
   // Classement d’avant bonus : sert à départager les égalités de catégorie (le moins bien classé l’emporte).
   const avant = p.classement().filter((j) => !j.retire);
   const rangAvant = new Map(avant.map((j, i) => [j.id, i]));
@@ -77,9 +78,12 @@ export function entrerBonusFin(p: Partie): void {
   });
 }
 
-/** Blinks, puis pièces, puis tirage. Les joueurs retirés ferment la marche (le premier retiré finit dernier). */
+/**
+ * Blinks, puis pièces, puis tirage. Les joueurs retirés ferment la marche (le premier retiré finit dernier). Un humain
+ * qui n’a jamais embarqué (profil jamais validé) n’est pas classé.
+ */
 function classerFinal(p: Partie): { classement: JoueurEtat[]; tirage: boolean } {
-  const actifs = p.s.joueurs.filter((j) => !j.retire);
+  const actifs = p.s.joueurs.filter((j) => !j.retire && (j.estBot || j.profilValide));
   const retires = p.s.joueurs.filter((j) => j.retire).sort((a, b) => (b.ordreRetrait ?? 0) - (a.ordreRetrait ?? 0));
   const cle = new Map<IdJoueur, number>(actifs.map((j) => [j.id, p.rng.suivant()]));
   const tries = [...actifs].sort((a, b) => b.blinks - a.blinks || b.pieces - a.pieces || (cle.get(a.id) ?? 0) - (cle.get(b.id) ?? 0));

@@ -82,8 +82,11 @@ describe("serveur Colyseus : une Télé et trois joueurs", () => {
   let port: number;
   let client: Client;
   const persistance = new PersistanceMemoire();
+  // Le scénario répond comme dans « Compte juste » : on l’impose, le registre comptant d’autres jeux à 3 joueurs.
+  const miniJeuAvant = process.env["BLINK_MINI_JEU"];
 
   beforeAll(async () => {
+    process.env["BLINK_MINI_JEU"] = "compte-juste";
     port = await portLibre();
     jeu = await demarrerServeur({
       port,
@@ -99,6 +102,8 @@ describe("serveur Colyseus : une Télé et trois joueurs", () => {
 
   afterAll(async () => {
     await jeu.arreter();
+    if (miniJeuAvant === undefined) delete process.env["BLINK_MINI_JEU"];
+    else process.env["BLINK_MINI_JEU"] = miniJeuAvant;
   });
 
   it("répond sur /sante", async () => {

@@ -14,9 +14,5 @@ const jeu = await demarrerServeur({ port, persistance });
 const adresse = ipLocale ?? "localhost";
 console.log(`[serveur] Blink Party écoute sur le port ${jeu.port} (ws://${adresse}:${jeu.port}, santé : http://${adresse}:${jeu.port}/sante)`);
 console.log(`[serveur] Base : ${urlBase ? "PostgreSQL" : "mémoire (DATABASE_URL absente)"}, parties reprises : ${jeu.reprises}`);
-
-async function arret(): Promise<void> {
-  await persistance.fermer().catch(() => undefined);
-}
-process.once("SIGTERM", () => void arret());
-process.once("SIGINT", () => void arret());
+// SIGTERM et SIGINT : l’arrêt propre de Colyseus (instantanés, fermeture des salles, puis de la persistance via
+// `server.onShutdown`, voir serveur.ts). Aucun second gestionnaire ici : il entrerait en concurrence avec lui.

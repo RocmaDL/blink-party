@@ -26,10 +26,11 @@ export class PersistancePrisma implements Persistance {
   private enFile(cle: string, tache: () => Promise<void>): Promise<void> {
     const precedente = this.files.get(cle) ?? Promise.resolve();
     const suite = precedente.then(tache, tache);
-    this.files.set(
-      cle,
-      suite.catch(() => undefined),
-    );
+    const queue: Promise<void> = suite.catch(() => undefined).then(() => {
+      // File vide (aucune écriture ajoutée entre-temps) : l’entrée est retirée, la Map ne grossit pas indéfiniment.
+      if (this.files.get(cle) === queue) this.files.delete(cle);
+    });
+    this.files.set(cle, queue);
     return suite;
   }
 
@@ -48,8 +49,10 @@ export class PersistancePrisma implements Persistance {
     });
   }
 
-  enregistrerInstantane(etat: EtatMoteur): Promise<void> {
-    const copie = json(etat);
+  enregistrerInstantane(etatVivant: EtatMoteur): Promise<void> {
+    // Tout est calculé depuis une copie prise maintenant : l’état vivant du moteur change avant que la file n’arrive ici.
+    const copie = json(etatVivant);
+    const etat = copie as unknown as EtatMoteur;
     return this.enFile(etat.partieId, async () => {
       const statut = statutDepuisPhase(etat.phase);
       const existante = await this.prisma.partie.findUnique({ where: { id: etat.partieId }, select: { statut: true } });
@@ -108,11 +111,10 @@ export class PersistancePrisma implements Persistance {
 
   enregistrerEvenements(partieId: string, evenements: Evenement[]): Promise<void> {
     if (evenements.length === 0) return Promise.resolve();
+    const donnees = evenements.map((e) => ({ partieId, tour: e.tour, type: e.type, contenu: json(e) }));
     return this.enFile(partieId, async () => {
-      await this.prisma.evenement.createMany({
-        data: evenements.map((e) => ({ partieId, tour: e.tour, type: e.type, contenu: json(e) })),
-      });
-    }).catch(() => undefined);
+      await this.prisma.evenement.createMany({ data: donnees });
+    }).catch((e) => console.error(`[persistance] événements de la partie ${partieId} non enregistrés :`, e));
   }
 
   async chargerPartiesEnCours(): Promise<EtatMoteur[]> {
@@ -160,6 +162,14 @@ export class PersistancePrisma implements Persistance {
       termineLe: p.termineLe,
       classement: p.participations.map((x) => ({ pseudo: x.pseudo, rang: x.rangFinal, blinks: x.blinks, pieces: x.pieces, estBot: x.estBot })),
     }));
+  }
+
+  async verifier(): Promise<void> {
+    await this.prisma.$queryRaw`SELECT 1`;
+  }
+
+  async attendre(partieId: string): Promise<void> {
+    await this.files.get(partieId);
   }
 
   async fermer(): Promise<void> {

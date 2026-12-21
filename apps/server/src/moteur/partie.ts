@@ -123,6 +123,23 @@ const PSEUDOS_BOTS = ["Orion", "Vega", "Nova", "Lyra", "Sirius", "Atlas", "Pixel
 
 const DELAI_GRACE_CAPITAINE_MS = 60_000;
 
+/**
+ * Case du premier Blink de la partie (décision de game design validée par Rocma) : P11, sur le plateau Potager de
+ * Saturne (`blink.initial` de reglages.json, cette constante sinon). Sur un plateau qui n’a pas cet emplacement
+ * (plateaux de test), le premier Blink est tiré au hasard parmi les emplacements, comme avant.
+ */
+export const CASE_PREMIER_BLINK = "P11";
+
+/** Options de `Partie.restaurer`. */
+export interface OptionsReprise {
+  /**
+   * Vrai pour suspendre la partie reprise tant qu’aucun humain n’est revenu : la phase n’est rejouée (minuteurs,
+   * bots) qu’au premier retour d’un humain. Faux par défaut (moteur seul, tests) : la partie repart aussitôt et les
+   * absents jouent en automatique. La salle Colyseus l’active (voir PartieRoom).
+   */
+  attendreRetourHumain?: boolean;
+}
+
 export class Partie {
   readonly s: EtatMoteur;
   readonly rng: Alea;
@@ -148,6 +165,11 @@ export class Partie {
   minuteursBots: Minuteur[] = [];
   /** Délai de grâce du Capitaine déconnecté : à l’échéance, le rôle est réévalué. Survit aux changements de phase. */
   private minuteurCapitaine: Minuteur | null = null;
+  /**
+   * Échéance normale de l’étape du tour qui attend le joueur actif (heure de l’horloge), hors état sérialisé : un
+   * retour du joueur reprend cette échéance au lieu de relancer le délai complet (tour-joueur.ts).
+   */
+  echeanceEtapeA: number | null = null;
   /** Événements à diffuser au prochain envoi. */
   fileEvenements: Evenement[] = [];
   /** Effets de case différés (déplacements forcés, échanges), appliqués après les effets de case. */
@@ -217,6 +239,8 @@ export class Partie {
         offreTour: [],
         categoriesBlinksFilants: [],
         compteurEvenements: 0,
+        epoqueEvenements: 0,
+        jetonTele: randomUUID(),
         compteurUtilisations: 0,
         tirage: {},
         scenesCeTour: 0,
@@ -242,9 +266,11 @@ export class Partie {
    * Reprend une partie sauvegardée : tous les humains sont déconnectés jusqu’à leur retour, et la phase en cours
    * recommence à son début (US-41).
    */
-  static restaurer(options: OptionsPartie, etat: EtatMoteur): Partie {
+  static restaurer(options: OptionsPartie, etat: EtatMoteur, reprise: OptionsReprise = {}): Partie {
     const copie = JSON.parse(JSON.stringify(etat)) as EtatMoteur;
     copie.preset ??= "fete";
+    // Nouvelle époque d’identifiants : les événements émis après la reprise ne répètent pas ceux d’avant l’arrêt.
+    copie.epoqueEvenements = (copie.epoqueEvenements ?? 0) + 1;
     // Instantané d’avant l’introduction et les notions : réglage actif, aucune notion vue, aucune étape en cours.
     copie.introductionActive ??= true;
     copie.intro ??= null;
@@ -261,11 +287,29 @@ export class Partie {
     const partie = new Partie(options, copie);
     // La reprise recommence à ce point : un second arrêt pendant la reprise enregistre le même point.
     partie.pointReprise = JSON.stringify(copie);
+    // Enregistré tout de suite : un nouvel arrêt brutal reprendrait à l’époque suivante, jamais à la même.
+    partie.ecouteur.instantane?.(copie);
+    const suspendre = reprise.attendreRetourHumain === true && copie.phase !== "lobby" && copie.phase !== "podium";
     partie.transaction(() => {
       partie.verifierCapitaine();
-      if (copie.phase !== "lobby") entrerPhase(partie);
+      if (suspendre) partie.repriseEnAttente = true;
+      else if (copie.phase !== "lobby") entrerPhase(partie);
     });
     return partie;
+  }
+
+  /**
+   * Partie reprise suspendue : aucun humain n’est encore revenu, la phase n’a pas été rejouée (aucun minuteur, aucun
+   * bot). Le premier humain qui revient (ou qui arrive) la relance (`relancerReprise`).
+   */
+  repriseEnAttente = false;
+
+  /** Relance une partie reprise suspendue : la phase en cours recommence à son début. */
+  private relancerReprise(): void {
+    if (!this.repriseEnAttente) return;
+    this.repriseEnAttente = false;
+    entrerPhase(this);
+    this.signaler();
   }
 
   // ---------- Transactions et envoi ----------
@@ -273,12 +317,32 @@ export class Partie {
   /** Regroupe les modifications : l’état n’est diffusé qu’à la fin de la transaction la plus externe. */
   transaction<T>(fn: () => T): T {
     this.profondeur++;
+    let echec = false;
     try {
       return fn();
+    } catch (e) {
+      // Une ErreurJeu est un refus attendu (rien n’a changé) ; toute autre exception laisse un état incohérent.
+      if (!(e instanceof ErreurJeu)) echec = true;
+      throw e;
     } finally {
       this.profondeur--;
-      if (this.profondeur === 0) this.flush();
+      if (this.profondeur === 0) {
+        if (echec) this.abandonnerEnvoi();
+        else this.flush();
+      }
     }
+  }
+
+  /**
+   * Transaction en échec (exception inattendue) : les événements de la transaction ne sont pas diffusés et l’état
+   * n’est pas envoyé. La reprise (`recupererErreurMinuteur`) ou la prochaine transaction réussie diffusera l’état
+   * cohérent. Les identifiants des événements jetés ne sont jamais réutilisés (le compteur ne recule pas).
+   */
+  private abandonnerEnvoi(): void {
+    this.fileEvenements = [];
+    this.notionLot = null;
+    this.deplacementsForces = [];
+    this.echangesDifferes = [];
   }
 
   signaler(): void {
@@ -360,7 +424,7 @@ export class Partie {
 
   private echecsConsecutifsMinuteur = 0;
 
-  private executerMinuteur(fn: () => void, origine: "moteur" | "bot"): void {
+  private executerMinuteur(fn: () => void, origine: "moteur" | "bot" | "capitaine"): void {
     try {
       this.transaction(fn);
       if (origine === "moteur") this.echecsConsecutifsMinuteur = 0;
@@ -392,10 +456,15 @@ export class Partie {
         }
         if (this.pointReprise === null || this.s.phase === "lobby" || this.s.phase === "podium") return;
         this.annulerMinuteurs();
+        // Le compteur d’événements ne recule jamais : des identifiants déjà émis ne doivent pas ressortir.
+        const compteur = this.s.compteurEvenements;
+        const epoque = this.s.epoqueEvenements;
         const copie = JSON.parse(this.pointReprise) as Record<string, unknown>;
         const etat = this.s as unknown as Record<string, unknown>;
         for (const cle of Object.keys(etat)) delete etat[cle];
         Object.assign(etat, copie);
+        this.s.compteurEvenements = Math.max(compteur, this.s.compteurEvenements);
+        this.s.epoqueEvenements = epoque;
         entrerPhase(this);
         this.signaler();
       });
@@ -469,21 +538,31 @@ export class Partie {
   /** Ajoute un événement à diffuser ; renvoie son identifiant (la télé le renvoie dans `tele:fini`). */
   evenement(e: EvenementSansId): string {
     this.s.compteurEvenements += 1;
-    const complet = { ...e, id: `e${this.s.compteurEvenements}`, tour: this.s.tour } as Evenement;
+    const complet = { ...e, id: this.idEvenement(this.s.compteurEvenements), tour: this.s.tour } as Evenement;
     this.fileEvenements.push(complet);
     this.signaler();
     return complet.id;
   }
 
+  /**
+   * Identifiant (chaîne opaque pour les clients) du n-ième événement de l’époque en cours : `e<n>` avant toute
+   * reprise, `e<époque>-<n>` ensuite. Unique pour toute la vie de la partie, reprises comprises.
+   */
+  private idEvenement(n: number): string {
+    const epoque = this.s.epoqueEvenements ?? 0;
+    return epoque === 0 ? `e${n}` : `e${epoque}-${n}`;
+  }
+
   /** Événements créés depuis que le compteur valait `compteur` (encore dans la file : dans la même transaction). */
   evenementsDepuis(compteur: number): Evenement[] {
-    return this.fileEvenements.filter((e) => Number(e.id.slice(1)) > compteur);
+    const ids = new Set(this.idsDepuis(compteur));
+    return this.fileEvenements.filter((e) => ids.has(e.id));
   }
 
   /** Identifiants des événements créés depuis que le compteur valait `compteur`. */
   idsDepuis(compteur: number): string[] {
     const ids: string[] = [];
-    for (let n = compteur + 1; n <= this.s.compteurEvenements; n++) ids.push(`e${n}`);
+    for (let n = compteur + 1; n <= this.s.compteurEvenements; n++) ids.push(this.idEvenement(n));
     return ids;
   }
 
@@ -522,6 +601,8 @@ export class Partie {
   /** Un joueur qui participe au tour courant (ni retiré, ni en attente d’entrer en jeu). */
   estActif(j: JoueurEtat): boolean {
     if (j.retire) return false;
+    // Un humain qui n’a pas encore validé son profil (arrivant en retard, écarté au lancement) attend d’embarquer.
+    if (!j.estBot && !j.profilValide) return false;
     if (this.s.phase === "lobby" || this.s.phase === "introduction" || this.s.phase === "ordre_passage") return true;
     return j.premierTourJeu <= this.s.tour;
   }
@@ -650,6 +731,7 @@ export class Partie {
         existant.toursAbsence = 0;
         this.oublierPrive(existant.id);
         this.verifierCapitaine();
+        if (!existant.estBot && !existant.retire) this.relancerReprise();
         this.notifierMiniJeuRetour(existant.id);
         this.lobbyModifie = true;
         reevaluerFermetures(this, existant.id);
@@ -668,12 +750,9 @@ export class Partie {
       j.profilPropose = profilConnu ? { pseudo: profilConnu.pseudo, astre: j.astre, couleur: j.couleur } : { pseudo: "", astre: j.astre, couleur: j.couleur };
       if (!enLobby) this.preparerArriveeEnRetard(j);
       this.s.joueurs.push(j);
-      if (this.s.phase === "ordre_passage") {
-        // Arrivée pendant le dé d’ordre : il lance avec les autres.
-        this.s.ordreJets[j.id] = [];
-        this.s.ordreAttendus.push(j.id);
-      }
+      // Arrivée pendant le dé d’ordre : il lancera avec les autres une fois son profil validé (`definirProfil`).
       this.verifierCapitaine();
+      this.relancerReprise();
       this.lobbyModifie = true;
       this.signaler();
       return { joueurId: j.id, spectateur: false, nouveau: true };
@@ -770,14 +849,15 @@ export class Partie {
       const reste = DELAI_GRACE_CAPITAINE_MS - (maintenant - (origine?.deconnecteDepuis ?? 0));
       if (origine && origine.deconnecteDepuis != null && reste > 0) {
         nouveau = origine;
-        this.minuteurCapitaine = this.horloge.apres(reste, () => {
-          this.minuteurCapitaine = null;
-          this.transaction(() => {
+        // Même protection que les minuteurs de phase : une exception est journalisée, jamais remontée à setTimeout.
+        this.minuteurCapitaine = this.horloge.apres(reste, () =>
+          this.executerMinuteur(() => {
+            this.minuteurCapitaine = null;
             this.verifierCapitaine();
             this.lobbyModifie = true;
             this.signaler();
-          });
-        });
+          }, "capitaine"),
+        );
       } else {
         nouveau = connectes[0];
       }
@@ -831,16 +911,37 @@ export class Partie {
       const couleur = profil.couleur as Couleur;
       if (this.astresPris(j.id).has(astre)) throw new ErreurJeu("astre_pris", "Cet astre est déjà pris.");
       if (this.couleursPrises(j.id).has(couleur)) throw new ErreurJeu("couleur_prise", "Cette couleur est déjà prise.");
+      const embarqueEnJeu = !j.profilValide && this.s.phase !== "lobby";
       j.pseudo = pseudo;
       j.astre = astre;
       j.couleur = couleur;
       j.profilValide = true;
       j.profilPropose = null;
+      if (embarqueEnJeu) this.embarquerEnCours(j);
       this.verifierCapitaine();
       if (j.appareilId) this.ecouteur.profil?.(j.appareilId, { pseudo, astre, couleur });
       this.lobbyModifie = true;
       this.signaler();
     });
+  }
+
+  /**
+   * Un arrivant en retard (ou un joueur écarté au lancement) valide son profil en cours de partie : il entre en jeu au
+   * début de la manche suivante (jamais au milieu de la manche en cours), et lance le dé d’ordre si celui-ci est en
+   * cours et n’en est pas encore à départager des égalités.
+   */
+  private embarquerEnCours(j: JoueurEtat): void {
+    const s = this.s;
+    if (s.phase === "introduction") return; // le dé d’ordre le comptera (premierTourJeu = 1)
+    if (s.phase === "ordre_passage") {
+      const departage = Object.values(s.ordreJets).some((jets) => jets.length > 1);
+      if (!(j.id in s.ordreJets) && s.ordreAttendus.length > 0 && !departage) {
+        s.ordreJets[j.id] = [];
+        s.ordreAttendus.push(j.id);
+      }
+      return;
+    }
+    j.premierTourJeu = Math.max(j.premierTourJeu, s.tour + 1);
   }
 
   definirDuree(joueurId: IdJoueur, dureeMinutes: unknown): void {
@@ -999,6 +1100,9 @@ export class Partie {
       if (presents.length < JOUEURS_MIN) {
         throw new ErreurJeu("pas_assez_de_joueurs", `Il faut au moins ${JOUEURS_MIN} joueurs (bots compris) pour lancer la partie.`);
       }
+      // Les humains connectés qui n’ont pas fini leur profil restent dans la partie comme arrivants en retard : ils
+      // embarquent dès que leur profil est validé (au lieu de rester bloqués sur « Joueur inconnu »).
+      const enRetard = this.s.joueurs.filter((j) => !j.estBot && j.connecte && !j.profilValide);
       this.s.joueurs = presents;
       const depart = this.graphe.ids[0] ?? "A0";
       for (const j of this.s.joueurs) {
@@ -1017,7 +1121,8 @@ export class Partie {
       this.s.toursTotal = plafonnerTours(toursPour(this.s.dureeMinutes, this.s.joueurs.length, this.reglages), process.env["BLINK_TOURS_MAX"]);
       this.s.prixBlink = prixBlinkPour(this.s.toursTotal, this.reglages);
       this.s.tour = 0;
-      this.s.caseBlink = this.rng.choisir(this.graphe.emplacementsBlink);
+      const premierBlink = this.reglages.blink.initial ?? CASE_PREMIER_BLINK;
+      this.s.caseBlink = this.graphe.emplacementsBlink.includes(premierBlink) ? premierBlink : this.rng.choisir(this.graphe.emplacementsBlink);
       this.s.pieges = [];
       this.s.fin = null;
       this.s.miniJeu = null;
@@ -1025,11 +1130,52 @@ export class Partie {
       this.s.debutPartieA = this.horloge.maintenant();
       this.s.categoriesBlinksFilants = this.categoriesApplicables();
       this.s.joueurs.forEach((j, i) => (j.arriveeSeq = i + 1));
-      this.s.ordre = [];
       this.s.notionsVues = [];
       this.s.notionEnCours = null;
+      this.reinitialiserManche();
+      for (const j of enRetard) {
+        j.stats = nouveauxStats();
+        j.tour = nouveauTourJoueur();
+        j.toursAbsence = 0;
+        j.immuniteVol = 0;
+        this.preparerArriveeEnRetard(j);
+        j.arriveeSeq = this.s.joueurs.length + 1;
+        this.s.joueurs.push(j);
+      }
       this.aller(this.s.introductionActive !== false ? "introduction" : "ordre_passage");
     });
+  }
+
+  /**
+   * Remet à zéro tout ce qui appartient à une manche ou à la fin d’une partie précédente (rattrapage, tirage, offre de
+   * la Station, Blink de la manche, ordre de passage, récompenses…). Appelé au lancement et au retour au lobby.
+   */
+  private reinitialiserManche(): void {
+    const s = this.s;
+    s.rattrapageActif = false;
+    s.enRattrapage = [];
+    s.tirage = {};
+    s.offreTour = [];
+    s.ordrePriorite = [];
+    s.station = null;
+    s.recompenses = null;
+    s.blinkAchete = false;
+    s.blinkEnvole = false;
+    s.scenesCeTour = 0;
+    s.annonceFaite = false;
+    s.termineLe = null;
+    s.ordre = [];
+    s.indexJoueurActif = -1;
+    s.joueurActifId = null;
+    s.etape = null;
+    s.pasRestants = null;
+    s.ordreJets = {};
+    s.ordreAttendus = [];
+    s.intro = null;
+    for (const j of s.joueurs) {
+      j.retire = false;
+      j.ordreRetrait = null;
+    }
   }
 
   rejouer(joueurId: IdJoueur): void {
@@ -1073,6 +1219,7 @@ export class Partie {
       this.s.pasRestants = null;
       this.s.ordreJets = {};
       this.s.ordreAttendus = [];
+      this.reinitialiserManche();
       this.derniersPrives.clear();
       this.recalculerReglagesLobby();
       this.lobbyModifie = true;

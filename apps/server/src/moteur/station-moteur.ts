@@ -9,7 +9,7 @@ import { presenterNotionSiNouvelle } from "./notions.js";
 import { finStation } from "./tour-joueur.js";
 import type { JoueurEtat } from "./types.js";
 
-/** Tire l’offre du tour : 4 objets actifs, 2 exemplaires chacun. */
+/** Tire l’offre du tour : `boutique.objets_proposes` objets actifs (reglages.json), 2 exemplaires chacun. */
 export function tirerOffre(p: Partie): { objet: IdObjet; stock: number; prixBase: number }[] {
   const actifs = [...REGISTRE_OBJETS.keys()].filter((o) => p.reglages.objets[o]?.actif !== false);
   return p.rng

@@ -13,6 +13,8 @@ import { avancerJusqua, creerBanc, type Banc } from "./aides.js";
 import { avancerJusquaSousPhase, bancMiniJeu } from "./aides-mini-jeu.js";
 
 const registre = REGISTRE_MINI_JEUX as Map<string, ModuleMiniJeu>;
+/** Registre réel au chargement du fichier : restauré après chaque test, quel que soit le nombre de jeux. */
+const registreInitial = new Map(registre);
 
 const declarationBase: DeclarationMiniJeu = {
   contrat: 1,
@@ -89,8 +91,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  for (const id of posés.splice(0)) registre.delete(id);
-  registre.set(compteJuste.declaration.id, compteJuste);
+  posés.splice(0);
+  registre.clear();
+  for (const [id, m] of registreInitial) registre.set(id, m);
   delete process.env["BLINK_MINI_JEU"];
   vi.restoreAllMocks();
 });
@@ -137,12 +140,27 @@ describe("sélection : besoins de l’hôte et sélection forcée", () => {
   it("tire un jeu à saisie de texte, jamais un jeu qui exige la caméra", () => {
     const { banc, fin } = bancMiniJeu("compte-juste", 3);
     try {
-      registre.delete("compte-juste");
+      registre.clear(); // seuls les jeux d’essai restent en lice
       poser(moduleEssai({ id: "texte", besoins: ["saisieTexte", "audioTele"] }));
       expect(selectionnerMiniJeu(banc.partie, 3)?.declaration.id).toBe("texte");
       registre.delete("texte");
       poser(moduleEssai({ id: "camera", besoins: ["camera"] }));
       expect(selectionnerMiniJeu(banc.partie, 3)).toBeNull();
+    } finally {
+      fin();
+    }
+  });
+
+  it("ne tire pas un jeu qui a besoin du son quand le Capitaine a coupé le son de la télé", () => {
+    const { banc, fin } = bancMiniJeu("compte-juste", 3);
+    try {
+      registre.clear();
+      poser(moduleEssai({ id: "audio", besoins: ["audioTele"] }));
+      expect(selectionnerMiniJeu(banc.partie, 3)?.declaration.id).toBe("audio");
+      banc.partie.s.sonTele = false;
+      expect(selectionnerMiniJeu(banc.partie, 3)).toBeNull();
+      poser(moduleEssai({ id: "muet", besoins: [] }));
+      expect(selectionnerMiniJeu(banc.partie, 3)?.declaration.id).toBe("muet");
     } finally {
       fin();
     }

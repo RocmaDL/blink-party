@@ -1,5 +1,5 @@
 // Amorçage du serveur Colyseus : salle « partie », route HTTP /sante, CORS ouvert pour le réseau local,
-// reprise des parties en cours.
+// reprise des parties en cours (avant d’accepter les connexions), fermeture de la persistance à l’arrêt.
 import { NOM_SALLE } from "@blink/shared";
 import { Server, WebSocketTransport, matchMaker } from "colyseus";
 import { HorlogeReelle, type Horloge } from "./moteur/horloge.js";
@@ -63,17 +63,59 @@ export async function demarrerServeur(options: OptionsServeur): Promise<ServeurJ
       });
       app.get("/sante", async (_req, res) => {
         const salles = await matchMaker.query({ name: NOM_SALLE });
-        res.json({ statut: "ok", parties: salles.length, enMarcheDepuisMs: Date.now() - demarre });
+        const commun = { parties: salles.length, enMarcheDepuisMs: Date.now() - demarre };
+        try {
+          await verifierBase(options.persistance);
+          res.json({ statut: "ok", base: "ok", ...commun });
+        } catch (e) {
+          // La partie continue sans base (la persistance attrape ses erreurs) ; la sonde, elle, signale le problème.
+          res.status(503).json({ statut: "degrade", base: "ko", detail: e instanceof Error ? e.message : String(e), ...commun });
+        }
       });
     },
   });
   server.define(NOM_SALLE, creerClasseSalle({ persistance: options.persistance, horloge, ...(options.optionsPartie ? { optionsPartie: options.optionsPartie } : {}) }));
+  // Arrêt propre (SIGTERM, SIGINT, ou `arreter`) : Colyseus enregistre les instantanés (onBeforeShutdown des salles),
+  // ferme les salles (onDispose attend leurs écritures), puis la persistance est fermée en dernier.
+  server.onShutdown(async () => {
+    await options.persistance.fermer().catch((e) => console.error("[persistance] fermeture :", e));
+  });
+
+  // Reprise des parties en cours (US-41), AVANT d’écouter le port : un client qui revient trouve sa salle dès que le
+  // serveur accepte les connexions (sinon « salle introuvable » pendant la reprise). Le matchmaker est prêt
+  // (`onReady`) avant `listen` ; les salles sont créées sur ce processus.
+  await matchMaker.onReady;
+  const reprises = await reprendreParties(options.persistance);
   await server.listen(options.port, options.hote);
 
-  // Reprise des parties en cours (US-41) : chaque partie recommence au début de sa phase.
+  return {
+    server,
+    port: options.port,
+    reprises,
+    arreter: async () => {
+      await server.gracefullyShutdown(false);
+    },
+  };
+}
+
+/** SELECT 1 (ou équivalent) borné à 2 s : la sonde ne reste jamais pendue sur une base qui ne répond pas. */
+async function verifierBase(persistance: Persistance): Promise<void> {
+  let minuteur: ReturnType<typeof setTimeout> | undefined;
+  const delai = new Promise<never>((_, rejeter) => {
+    minuteur = setTimeout(() => rejeter(new Error("La base ne répond pas (2 s).")), 2000);
+  });
+  try {
+    await Promise.race([persistance.verifier(), delai]);
+  } finally {
+    clearTimeout(minuteur);
+  }
+}
+
+/** Recrée les salles des parties en cours : chaque partie recommence au début de sa phase. */
+async function reprendreParties(persistance: Persistance): Promise<number> {
   let reprises = 0;
   try {
-    for (const etat of await options.persistance.chargerPartiesEnCours()) {
+    for (const etat of await persistance.chargerPartiesEnCours()) {
       if (!graphePourPlateauId(etat.plateauId)) {
         console.error(`[reprise] partie ${etat.code} ignorée : plateau absent ou inconnu (${etat.plateauId ?? "non renseigné"})`);
         continue;
@@ -88,13 +130,5 @@ export async function demarrerServeur(options: OptionsServeur): Promise<ServeurJ
   } catch (e) {
     console.error("[reprise] lecture des parties en cours impossible :", e);
   }
-
-  return {
-    server,
-    port: options.port,
-    reprises,
-    arreter: async () => {
-      await server.gracefullyShutdown(false);
-    },
-  };
+  return reprises;
 }

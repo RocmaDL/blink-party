@@ -12,13 +12,26 @@ export const CODE_FERMETURE_JOUEUR_RETIRE = 4002;
 /** Fermeture envoyée au téléphone quand le joueur quitte lui-même la partie (message `quitter`) : pas de reconnexion automatique. */
 export const CODE_FERMETURE_JOUEUR_PARTI = 4003;
 
+/** Fermeture envoyée à l’ancienne connexion quand le même appareil rejoint depuis un autre onglet : définitive, pas de reconnexion. */
+export const CODE_FERMETURE_AUTRE_ONGLET = 4001;
+
+/**
+ * Code d’erreur (ServerError) quand une télé rejoint sans jeton valide (`OptionsEntree.jetonTele`). La télé créatrice
+ * reçoit son jeton par le message `tele:jeton` juste après son entrée.
+ */
+export const CODE_REFUS_JETON_TELE = 403;
+
 /** Ajout : préréglage de partie choisi par le Capitaine. « fete » (défaut) : rattrapage actif, ordre de priorité du dernier au premier. « competition » : rattrapage coupé, ordre de priorité tiré au sort. */
 export type PresetPartie = "fete" | "competition";
 
 // ---------- Entrée dans la salle ----------
 
 export type OptionsEntree =
-  | { role: "tele" }
+  /**
+   * `jetonTele` : jeton reçu par `tele:jeton` à la création de la partie ; obligatoire pour revenir dans une partie
+   * existante (`joinById`). Absent à la création (`create`).
+   */
+  | { role: "tele"; jetonTele?: string }
   | { role: "joueur"; appareilId: string };
 
 // ---------- Phases (tour par tour, spec de la refonte Godot, section 7) ----------
@@ -277,6 +290,11 @@ export interface MessagesServeur {
   evenements: Evenement[];
   "miniJeu:vue": { miniJeuId: string; vue: unknown };
   erreur: { code: string; message: string };
+  /**
+   * Ajout : jeton secret de la télé, envoyé à la télé seulement (à son entrée, et à chaque retour accepté). À garder
+   * (sessionStorage) et à présenter dans `OptionsEntree.jetonTele` pour revenir dans la partie.
+   */
+  "tele:jeton": { jeton: string };
 }
 
 /** Messages envoyés par les clients. */

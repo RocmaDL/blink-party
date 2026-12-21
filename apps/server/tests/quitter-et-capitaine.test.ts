@@ -40,10 +40,11 @@ describe("« à bord » seulement après « Embarquer »", () => {
     expect(construireEtatPrive(banc.partie, second).astresPris).toHaveLength(3);
 
     expect(() => banc.partie.lancer(banc.capitaine)).not.toThrow(ErreurJeu);
-    const ids = banc.partie.s.joueurs.map((j) => j.id);
-    expect(ids).not.toContain(indecis.id);
-    expect(ids).not.toContain(second.id);
-    expect(ids).toHaveLength(3);
+    // Les non-validés connectés restent comme arrivants en retard : ni actifs, ni dans le dé d’ordre.
+    expect(banc.partie.actifs().map((j) => j.id)).toHaveLength(3);
+    expect(banc.partie.actifs().map((j) => j.id)).not.toContain(indecis.id);
+    expect(banc.partie.s.ordreAttendus).not.toContain(second.id);
+    expect(banc.partie.trouver(indecis.id)?.profilValide).toBe(false);
   });
 
   it("il manque toujours de vrais joueurs validés : pas assez de joueurs", () => {

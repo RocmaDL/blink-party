@@ -218,6 +218,17 @@ export interface EtatMoteur {
   offreTour: { objet: IdObjet; stock: number; prixBase: number }[];
   categoriesBlinksFilants: string[];
   compteurEvenements: number;
+  /**
+   * Époque des identifiants d’événements : incrémentée à chaque reprise (redémarrage du serveur), pour que les
+   * identifiants émis après la reprise ne répètent jamais ceux d’avant (la télé filtre les doublons par identifiant).
+   * Absente d’un ancien instantané = 0.
+   */
+  epoqueEvenements?: number;
+  /**
+   * Jeton secret de la télé créatrice : une télé ne (re)prend le rôle `tele` qu’en le présentant. Absent d’un ancien
+   * instantané (toute télé est alors acceptée, voir PartieRoom). Jamais diffusé dans l’état public.
+   */
+  jetonTele?: string;
   compteurUtilisations: number;
   /** Tirage unique par tour pour départager les égalités (ordre de priorité reproductible). */
   tirage: Record<IdJoueur, number>;

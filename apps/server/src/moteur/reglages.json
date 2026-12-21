@@ -179,12 +179,13 @@
   "blink": {
     "reapparition": "proche_des_non_acheteurs",
     "parmi": 1,
-    "bruit": 0
+    "bruit": 0,
+    "initial": "P11"
   },
   "duree": {
-    "plateau_base_s": 58,
-    "plateau_par_joueur_s": 7.5,
-    "mini_jeu_nominal_s": 188,
+    "plateau_base_s": 8,
+    "plateau_par_joueur_s": 25,
+    "mini_jeu_nominal_s": 200,
     "ouverture_et_fin_s": 420,
     "mini_jeu_plafond_s": 240
   },

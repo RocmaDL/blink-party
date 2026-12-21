@@ -161,6 +161,7 @@ describe("arrivée en retard", () => {
     const r = banc.partie.rejoindre("appareil-tardif");
     expect(r.joueurId).not.toBeNull();
     const j = banc.partie.joueur(r.joueurId as string);
+    banc.partie.definirProfil(j.id, { pseudo: "Tardif", astre: j.astre, couleur: j.couleur });
     expect(j.pieces).toBe(20);
     expect(j.blinks).toBe(1);
     expect(j.inventaire).toEqual([]);
