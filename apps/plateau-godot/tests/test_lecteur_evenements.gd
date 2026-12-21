@@ -13,6 +13,8 @@ class FauxAnimateur:
 
 	func jouer(evs: Array) -> void:
 		appels.append(evs.duplicate())
+		if duree <= 0.0:
+			return    # groupe sans animation : fini pendant l’appel, sans aucun await
 		await arbre.create_timer(duree).timeout
 
 
@@ -161,6 +163,16 @@ func test_scene_longue_suit_sa_duree_annoncee() -> void:
 	await wait_for_signal(_lecteur.file_vide, 3.0)
 	assert_eq(_lecteur.nb_delais_depasses, 0, "la durée annoncée prime sur le plafond fixe")
 	assert_eq(_anim.nb_interruptions, 0)
+
+
+func test_groupe_sans_animation_ne_tombe_pas_au_delai() -> void:
+	# Les Blinks filants sont des écrans Next : l’animateur ne fait rien et rend la main tout de suite.
+	_anim.duree = 0.0
+	_lecteur.delai_max_s = 0.5
+	_lecteur.recevoir_lot([_ev("n1", "scene", {"nom": "blink_filant", "dureeMs": 100})])
+	await wait_for_signal(_lecteur.file_vide, 1.0)
+	assert_eq(_lecteur.nb_delais_depasses, 0, "un groupe fini pendant l’appel n’attend pas le délai")
+	assert_signal_emit_count(_lecteur, "lot_joue", 1)
 
 
 func test_anomalies_comptees_sans_spam() -> void:

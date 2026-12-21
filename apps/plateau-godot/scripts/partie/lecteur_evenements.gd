@@ -38,6 +38,9 @@ var nb_lots_joues: int = 0
 var _ids_joues: Dictionary = {}       # id -> true, avec `_ordre_ids` pour oublier les plus anciens
 var _ordre_ids: Array[String] = []
 var _delai_depasse: bool = false
+## Dernier jeton dont le groupe a fini : un groupe sans animation (scène affichée par Next) finit pendant l’appel,
+## avant que `_jouer_groupe` n’attende le signal ; ce jeton évite d’attendre alors jusqu’au délai de secours.
+var _dernier_termine: int = -1
 
 
 func occupe() -> bool:
@@ -146,7 +149,7 @@ func _jouer_groupe(groupe: Array) -> void:
 	add_child(minuteur)
 	minuteur.start()
 	_executer(groupe, mien)
-	while true:
+	while _dernier_termine != mien:
 		var j: int = await _groupe_termine
 		if j == mien:
 			break
@@ -164,6 +167,7 @@ func _sur_delai_depasse(jeton: int) -> void:
 	if jeton != _jeton:
 		return
 	_delai_depasse = true
+	_dernier_termine = jeton
 	_groupe_termine.emit(jeton)
 
 
@@ -172,4 +176,5 @@ func _executer(groupe: Array, jeton: int) -> void:
 	# Jeton d’annulation : si le délai a déjà clos ce groupe, l’ancien ne conclut pas une seconde fois.
 	if jeton != _jeton or _delai_depasse:
 		return
+	_dernier_termine = jeton
 	_groupe_termine.emit(jeton)
