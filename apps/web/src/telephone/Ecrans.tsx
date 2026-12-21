@@ -306,6 +306,29 @@ export function MesObjets({ prive }: { prive: EtatPrive }) {
   );
 }
 
+/** Onglet « Filants » : les catégories de Blinks filants de la soirée et la place du joueur dans chacune. */
+export function MesFilants({ prive }: { prive: EtatPrive }) {
+  const liste = prive.blinksFilants ?? [];
+  return (
+    <div className="tel__corps ecran">
+      <div className="tel__haut">
+        <h1>Blinks filants</h1>
+        <p className="doux">À la fin, chaque catégorie offre un Blink au meilleur.</p>
+      </div>
+      {liste.length > 0 && (
+        <ul className="filants-grille" aria-label="Ta place dans chaque catégorie">
+          {liste.map((c) => (
+            <li key={c.id} className={`filant-case ${c.rang === 1 ? "filant-case--tete" : ""}`}>
+              <span className="filant-case__nom">{c.libelle}</span>
+              <span className="filant-case__rang">{c.rang === 0 ? "Pas classé" : c.rang === 1 ? "En tête" : `${c.rang}e sur${"\u00A0"}${c.sur}`}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** « Un objet avant le dé ? » : seulement les objets utilisables maintenant. */
 export function ObjetsAvantDe({
   objets,

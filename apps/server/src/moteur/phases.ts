@@ -4,7 +4,7 @@
 import { dureeMs, navetteOuverteAuTour } from "@blink/shared";
 import { entrerBonusFin, entrerPodium } from "./fin-moteur.js";
 import { entrerMiniJeu } from "./mini-jeu-moteur.js";
-import { presenterNotionSiNouvelle } from "./notions.js";
+import { presenterNotion, presenterNotionSiNouvelle } from "./notions.js";
 import { entrerIntroduction, verifierPrets } from "./introduction.js";
 import { entrerOrdrePassage, planifierOrdre } from "./ordre-passage.js";
 import type { Partie } from "./partie.js";
@@ -105,8 +105,17 @@ function entrerAnnonceTour(p: Partie): void {
     });
   }
   if (s.enRattrapage.length > 0) presenterNotionSiNouvelle(p, "rattrapage"); // premier rattrapage annoncé
+  // Rappel des Blinks filants (lot P3) : à mi-partie, puis deux manches avant la fin. Une seule notion par lot :
+  // si une autre a déjà été présentée à cette annonce, le rappel est simplement omis.
+  if (toursDeRappelFilants(s.toursTotal).includes(s.tour)) presenterNotion(p, "blinks_filants", { rappel: true });
   // La télé joue le survol du plateau (8 s) puis rejoint le premier joueur.
   attendreTele(p, p.idsDepuis(avant), dureeMs("debut_tour"), () => prochainJoueurDuTour(p));
+}
+
+/** Tours où la télé rappelle les Blinks filants : la mi-partie (après la moitié des tours) et l’avant-dernier tour. */
+export function toursDeRappelFilants(toursTotal: number): number[] {
+  if (toursTotal < 3) return [];
+  return [...new Set([Math.floor(toursTotal / 2) + 1, toursTotal - 1])];
 }
 
 /** Rattrapage : les ⌈N/4⌉ derniers, seulement si l’écart entre le premier et le dernier est d’au moins 1 Blink. */

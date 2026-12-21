@@ -86,7 +86,7 @@ export function etatMiniJeu(sous: "intro" | "jeu" | "resultats"): EtatPublic {
   return etatBase("mini_jeu", { sousPhase: sous, miniJeu: { ...MINI_JEU, sousPhase: sous }, phaseFinA: Date.now() + 38000 });
 }
 
-export function etatFin(phase: "bonus_fin" | "podium"): EtatPublic {
+export function etatFin(phase: "bonus_fin" | "podium", ecouleFilantsMs = 0): EtatPublic {
   const base = etatBase(phase);
   const ordre = [...base.joueurs].sort((a, b) => b.blinks - a.blinks || b.pieces - a.pieces);
   return {
@@ -96,11 +96,13 @@ export function etatFin(phase: "bonus_fin" | "podium"): EtatPublic {
     fin: {
       classement: ordre.map((j, i) => ({ joueurId: j.id, rang: i + 1, blinks: j.blinks + (i === 1 ? 1 : 0), pieces: j.pieces })),
       blinksFilants: [
-        { categorie: "objets", libelle: "Le plus d’objets utilisés", gagnants: ["j2"] },
-        { categorie: "pieces", libelle: "Le plus de pièces gagnées", gagnants: ["j1"] },
+        { categorie: "gachette", libelle: "Gâchette", statistique: "Objets utilisés", gagnants: ["j2"], top: [{ joueurId: "j2", valeur: 6 }, { joueurId: "j4", valeur: 4 }, { joueurId: "j1", valeur: 3 }] },
+        { categorie: "tirelire", libelle: "Tirelire", statistique: "Pièces en poche à la fin", gagnants: ["j1"], top: [{ joueurId: "j1", valeur: 31 }, { joueurId: "j3", valeur: 22 }, { joueurId: "j6", valeur: 15 }] },
       ],
       tirage: false,
     },
+    // séquence des Blinks filants : 4 s + 2 × 15 s, `ecouleFilantsMs` depuis le début
+    ...(phase === "bonus_fin" ? { phaseFinA: Date.now() + 34_000 - ecouleFilantsMs } : {}),
   };
 }
 

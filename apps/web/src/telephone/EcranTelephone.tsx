@@ -7,7 +7,7 @@ import { Pion } from "../da";
 import { trouverMiniJeu } from "../mini-jeux";
 import type { StatutSalle, VueMiniJeu, ErreurServeur } from "../lib/salle";
 import { Entete, Compteurs, MessageErreur, NotionContexte, styleJoueur } from "./commun";
-import { AchatBlink, Attente, Cible, Dialogue, MesObjets, ObjetGratuit, Route, Station } from "./Ecrans";
+import { AchatBlink, Attente, Cible, Dialogue, MesFilants, MesObjets, ObjetGratuit, Route, Station } from "./Ecrans";
 import { AttenteTour } from "./AttenteTour";
 import { DeOrdre, MonTour } from "./MonTour";
 import { IntroductionTel } from "./Introduction";
@@ -54,7 +54,7 @@ function ToastErreur({ erreur }: { erreur: ErreurServeur | null }) {
 }
 
 export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoyer, rejoindre, maintenant }: PropsEcranTelephone) {
-  const [onglet, setOnglet] = useState<"jeu" | "objets">("jeu");
+  const [onglet, setOnglet] = useState<"jeu" | "objets" | "filants">("jeu");
   const [edition, setEdition] = useState(false);
   const [revoila, setRevoila] = useState(false);
   const [confirmerDepart, setConfirmerDepart] = useState(false);
@@ -292,6 +292,8 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
       )}
       {montrerOnglets && onglet === "objets" ? (
         <MesObjets prive={prive} />
+      ) : montrerOnglets && onglet === "filants" ? (
+        <MesFilants prive={prive} />
       ) : (
         <NotionContexte.Provider value={notion}>{corps}</NotionContexte.Provider>
       )}
@@ -304,6 +306,7 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
         <nav className="onglets" role="tablist" aria-label="Navigation">
           <button type="button" role="tab" aria-selected={onglet === "jeu"} onClick={() => setOnglet("jeu")}>Jeu</button>
           <button type="button" role="tab" aria-selected={onglet === "objets"} onClick={() => setOnglet("objets")}>Mes objets</button>
+          <button type="button" role="tab" aria-selected={onglet === "filants"} onClick={() => setOnglet("filants")}>Filants</button>
         </nav>
       )}
       {invitation && <FeuilleInvitation code={etat.code} fermer={fermerInvitation} />}

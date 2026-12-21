@@ -26,7 +26,7 @@ Dossier rédigé le 18 décembre 2026. La boucle de jeu est au tour par tour : 
 
 Une manche comprend l’annonce du tour, le tour de chaque joueur dans un ordre fixé au début de la partie, puis un mini-jeu nominal de 200 secondes. Sa durée de référence est `8 + N × 25 + 200` secondes. Les objets sont utilisés avant le dé du joueur actif ; le Blink s’achète en passant et est déplacé immédiatement. La télé joue les événements dans l’ordre et en acquitte les lots au serveur.
 
-On gagne avec le plus de Blinks. Sur le Potager de Saturne, le Blink coûte 20 pièces ; chaque joueur commence avec 25, les cases bleues donnent 4 pièces et les rouges en font perdre 2. À quatre joueurs, les récompenses du mini-jeu vont de 15 à 4 pièces selon le rang. Le plateau compte 64 cases en quatre quartiers, avec trois navettes dont une seule est ouverte par manche. Voir `05b-plateau-potager-saturne.md` pour le tracé et les mesures de simulation.
+On gagne avec le plus de Blinks. Sur le Potager de Saturne, le Blink coûte 20 pièces ; chaque joueur commence avec 0 pièce, les cases bleues donnent 4 pièces et les rouges en font perdre 2. À quatre joueurs, les récompenses du mini-jeu vont de 15 à 4 pièces selon le rang. Le plateau compte 64 cases en quatre quartiers, avec trois navettes dont une seule est ouverte par manche. Voir `05b-plateau-potager-saturne.md` pour le tracé et les mesures de simulation.
 
 ## Règles à retenir
 

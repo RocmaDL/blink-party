@@ -52,7 +52,7 @@ Chaque statistique se compte à partir d’événements déjà tenus par le mote
 | Pendant la partie | | Le téléphone montre la liste, et le score courant du joueur et du leader pour chaque catégorie. |
 | Fin de la dernière manche | 4 s | « Les bonus ! » |
 | Tirage d’une catégorie | 15 s chacune | Roulette des 12 cartes sur la télé, arrêt sur la catégorie tirée, classement des 3 premiers de la statistique, +1 Blink au gagnant avec son pion qui saute, le nouveau total de Blinks. |
-| Total | environ 40 s | Puis classement final |
+| Total | 34 s (4 s + 2 × 15 s), 42 s avec un tirage | Puis classement final |
 | Égalité finale | 8 s | Voir `07-regles-generales.md` |
 
 Les catégories sont des modules : une statistique, un libellé, un minimum, une fonction de score. Ajouter une catégorie = créer un fichier et le déclarer.

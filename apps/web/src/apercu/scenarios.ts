@@ -43,7 +43,10 @@ export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
   "tele-mj-jeu": { type: "tele", titre: "Télé : mini-jeu, jeu", etat: () => etatMiniJeu("jeu"), vue: () => vuesCompteJuste().tele.jeu },
   "tele-mj-resultats": { type: "tele", titre: "Télé : mini-jeu, résultats", etat: () => etatMiniJeu("resultats"), vue: () => vuesCompteJuste().tele.resultats },
   "tele-recompenses": { type: "tele", titre: "Télé : récompenses", etat: () => etatBase("recompenses", { phaseFinA: null }), evenements: evenementsRecompenses },
-  "tele-filants": { type: "tele", titre: "Télé : Blinks filants", etat: () => etatFin("bonus_fin") },
+  "tele-filants": { type: "tele", titre: "Télé : Blinks filants, introduction", etat: () => etatFin("bonus_fin", 500) },
+  "tele-filants-regle": { type: "tele", titre: "Télé : Blinks filants, règle de la catégorie", etat: () => etatFin("bonus_fin", 5000) },
+  "tele-filants-podium": { type: "tele", titre: "Télé : Blinks filants, podium des trois premiers", etat: () => etatFin("bonus_fin", 13_000) },
+  "tele-filants-gagnant": { type: "tele", titre: "Télé : Blinks filants, gagnant", etat: () => etatFin("bonus_fin", 16_000) },
   "tele-podium": { type: "tele", titre: "Télé : podium", etat: () => etatFin("podium") },
 
   "tel-profil": { type: "tel", titre: "Téléphone : profil", etat: () => etatLobby(), prive: () => privePour({ actionAttendue: { type: "profil" }, estCapitaine: false, joueurId: "j9" }) },
@@ -53,6 +56,16 @@ export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
   "tel-de-ordre": { type: "tel", titre: "Téléphone : dé d’ordre (dé neutre)", etat: () => etatBase("ordre_passage", { phaseFinA: Date.now() + 14000 }), prive: act({ type: "de_ordre" }) },
   "tel-de-ordre-obtenu": { type: "tel", titre: "Téléphone : dé d’ordre, valeur obtenue", etat: () => etatBase("ordre_passage", { phaseFinA: Date.now() + 9000 }), prive: () => privePour({ deTire: 4, actionAttendue: { type: "attente" } }) },
   "tel-de-ordre-egalite": { type: "tel", titre: "Téléphone : dé d’ordre, égalité (relance)", etat: () => etatBase("ordre_passage", { phaseFinA: Date.now() + 18000 }), prive: () => privePour({ deTire: 4, actionAttendue: { type: "de_ordre" } }) },
+  "tel-filants": {
+    type: "tel",
+    titre: "Téléphone : onglet Filants (douze catégories)",
+    etat: () => etatTour("choix", "j3"),
+    prive: () =>
+      privePour({
+        actionAttendue: { type: "attente" },
+        blinksFilants: ["Roi des mini-jeux", "Voyageur", "Sans-faute", "Cible fidèle", "Gâchette", "Gros dépensier", "Pickpocket", "Casse-cou", "Tirelire", "Régulier", "Collectionneur", "Chasseur de Blink"].map((libelle, k) => ({ id: `c${k}`, libelle, rang: [1, 3, 0, 2, 5, 0, 4, 1, 2, 6, 0, 3][k] ?? 0, sur: 6 })),
+      }),
+  },
   "tel-attente-ordre": { type: "tel", titre: "Téléphone : ordre de passage, position connue", etat: () => etatBase("ordre_passage", { phaseFinA: null, ordre: ["j2", "j1", "j3"] }), prive: () => privePour({ deTire: 5, actionAttendue: { type: "attente" } }) },
   "tel-intro-regles": { type: "tel", titre: "Téléphone : introduction, règles (joueur)", etat: () => etatBase("introduction", { introduction: { etape: "regles", prets: [] }, phaseFinA: Date.now() + 14000 }), prive: () => privePour({ estCapitaine: false, joueurId: "j2" }) },
   "tel-intro-regles-capitaine": { type: "tel", titre: "Téléphone : introduction, règles (Capitaine, Passer)", etat: () => etatBase("introduction", { introduction: { etape: "regles", prets: [] }, phaseFinA: Date.now() + 14000 }), prive: () => privePour() },

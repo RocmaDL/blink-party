@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { entrerBonusFin } from "../src/moteur/fin-moteur.js";
+import { REVELATION_GAGNANT_MS, entrerBonusFin } from "../src/moteur/fin-moteur.js";
+import { toursDeRappelFilants } from "../src/moteur/phases.js";
 import { entrerRecompenses } from "../src/moteur/recompenses.js";
 import { acheterStation, fermerStation, offresPourJoueur } from "../src/moteur/station-moteur.js";
-import { construireEtatPublic } from "../src/moteur/vues.js";
+import { construireEtatPrive, construireEtatPublic } from "../src/moteur/vues.js";
 import { avancerJusqua, banc3, creerBanc, installer } from "./aides.js";
 
 function partiePourFin() {
@@ -89,6 +90,76 @@ describe("Blinks filants", () => {
 
     banc.horloge.avancer(60_000);
     expect(banc.partie.s.phase).toBe("podium");
+  });
+});
+
+describe("Blinks filants : séquence de fin (lot P3)", () => {
+  function preparer() {
+    const banc = creerBanc({ humains: 3, partie: { botsActifs: false } });
+    banc.partie.s.tour = 1;
+    banc.partie.s.phase = "bonus_fin";
+    installer(banc, { j1: { blinks: 3, pieces: 20 }, j2: { blinks: 2, pieces: 5 }, j3: { blinks: 2, pieces: 40 } });
+    banc.partie.joueur("j1").stats.objetsAchetes = 2;
+    banc.partie.joueur("j3").stats.objetsAchetes = 2;
+    banc.partie.s.categoriesBlinksFilants = ["collectionneur", "tirelire"];
+    return banc;
+  }
+
+  it("la phrase de règle part avec chaque catégorie, au lobby comme à la fin", () => {
+    const banc = preparer();
+    expect(construireEtatPublic(banc.partie).categoriesBlinksFilants.every((c) => typeof c.statistique === "string" && c.statistique.length > 0)).toBe(true);
+    const fin = calculerFin(banc);
+    expect(fin.blinksFilants.map((b) => b.statistique)).toEqual(expect.arrayContaining(["Objets achetés à la Station", "Pièces en poche à la fin"]));
+  });
+
+  it("le +1 Blink s’ajoute au compteur à la révélation du gagnant, pas avant ; le classement final le compte déjà", () => {
+    const banc = preparer();
+    const fin = calculerFin(banc);
+    expect(fin.classement.map((c) => c.blinks)).toEqual([4, 3, 2]);
+    const j3 = banc.partie.joueur("j3");
+    expect(j3.blinks).toBe(2);
+    banc.horloge.avancer(banc.partie.durees.bonusIntroMs + REVELATION_GAGNANT_MS - 100);
+    expect(j3.blinks).toBe(2);
+    banc.horloge.avancer(200);
+    expect(j3.blinks).toBe(3);
+    banc.horloge.avancer(banc.partie.durees.bonusParCategorieMs);
+    expect(j3.blinks).toBe(4);
+    banc.horloge.avancer(60_000);
+    expect(banc.partie.s.phase).toBe("podium");
+    expect(j3.blinks).toBe(4);
+  });
+
+  it("chaque catégorie dure 15 s après une introduction de 4 s", () => {
+    const banc = preparer();
+    calculerFin(banc);
+    expect(banc.partie.durees.bonusIntroMs).toBe(4000);
+    expect(banc.partie.durees.bonusParCategorieMs).toBe(15_000);
+    expect(banc.partie.s.phaseFinA).toBe(banc.horloge.maintenant() + 4000 + 2 * 15_000);
+  });
+
+  it("le téléphone reçoit sa place dans chaque catégorie annoncée (0 : pas encore éligible)", () => {
+    const banc = preparer();
+    banc.partie.s.phase = "tour_joueur";
+    const places = (id: string) => new Map((construireEtatPrive(banc.partie, banc.partie.joueur(id)).blinksFilants ?? []).map((c) => [c.id, c]));
+    expect(places("j1").get("tirelire")).toMatchObject({ rang: 2, sur: 3 }); // 20 pièces, derrière j3 (40)
+    expect(places("j2").get("tirelire")?.rang).toBe(0); // 5 pièces : sous le minimum de la catégorie
+    banc.partie.s.phase = "lobby";
+    expect(construireEtatPrive(banc.partie, banc.partie.joueur("j2")).blinksFilants).toBeUndefined();
+  });
+
+  it("la télé suit les mêmes durées (apps/web/src/lib/filants.ts)", async () => {
+    const web = await import("../../web/src/lib/filants.js");
+    const banc = preparer();
+    expect(web.FILANTS_INTRO_MS).toBe(banc.partie.durees.bonusIntroMs);
+    expect(web.FILANTS_PAR_CATEGORIE_MS).toBe(banc.partie.durees.bonusParCategorieMs);
+    expect(web.FILANTS_TIRAGE_MS).toBe(banc.partie.durees.tirageMs);
+    expect(web.FILANTS_GAGNANT_MS).toBe(REVELATION_GAGNANT_MS);
+  });
+
+  it("rappels à mi-partie et à l’avant-dernier tour", () => {
+    expect(toursDeRappelFilants(8)).toEqual([5, 7]);
+    expect(toursDeRappelFilants(4)).toEqual([3]);
+    expect(toursDeRappelFilants(2)).toEqual([]);
   });
 });
 

@@ -88,6 +88,13 @@
 .filant__titre { font: 800 80px/1.08 var(--police-titre); letter-spacing: -0.02em; max-width: 1500px; text-wrap: balance; }
 .filant__gagnants { display: flex; gap: 80px; align-items: flex-end; justify-content: center; }
 .filant__gagnant { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.filant__titre--petit { font-size: 60px; }
+.filant__regle { color: var(--c-brume); max-width: 1400px; text-wrap: balance; }
+.filant__podium { list-style: none; margin: 0; padding: 0; display: flex; gap: 72px; align-items: flex-end; justify-content: center; }
+.filant__marche { display: flex; flex-direction: column; align-items: center; gap: 10px; opacity: 0; transform: translateY(24px); transition: opacity 300ms var(--courbe-sortie), transform 300ms var(--courbe-sortie); }
+.filant__marche--vue { opacity: 1; transform: none; }
+.filant__rang { font: 800 44px/1 var(--police-titre); color: var(--c-lampe); }
+@media (prefers-reduced-motion: reduce) { .filant__marche { transition: none; transform: none; } }
 .filant__etoile { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: var(--c-lampe); left: 0; top: 0; animation: etoile-filante 1200ms var(--courbe-sortie) both; }
 .filant__etoile::after { content: ""; position: absolute; right: 8px; top: 5px; width: 260px; height: 4px; background: var(--c-lampe); border-radius: 4px; transform-origin: right center; opacity: .6; }
 @keyframes etoile-filante { from { transform: translate(200px, 80px) rotate(28deg); opacity: 0; } 20% { opacity: 1; } to { transform: translate(1150px, 560px) rotate(28deg); opacity: 0; } }

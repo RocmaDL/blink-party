@@ -126,7 +126,7 @@ On n’anime que `transform` et `opacity` (et `scale`, `alpha`, `position` côt�
 | Gain ou perte de pièces | 900 ms |
 | Achat d’un Blink | 2,4 s |
 | Vol de pièces (scène) | 12 s au plus |
-| Bonus de fin, chacun | 8 s au plus |
+| Bonus de fin (Blinks filants), par catégorie | 15 s (introduction de 4 s) |
 | Tout gros événement | 15 s au plus (PRD) |
 
 Courbes : sortie `cubic-bezier(0.22, 1, 0.36, 1)`, paupière `cubic-bezier(0.65, 0, 0.35, 1)`, rebond `cubic-bezier(0.34, 1.56, 0.64, 1)`. Au plus 40 étoiles qui scintillent à l’écran.

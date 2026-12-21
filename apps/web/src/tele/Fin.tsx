@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Evenement, EtatPublic, JoueurPublic } from "@blink/shared";
 import { Blink, Mira, Piece, Pion } from "../da";
 import { signe } from "../lib/format";
+import { dureeFilantsMs, etapeFilants, marchesVisibles } from "../lib/filants";
 import { jouerSon } from "../lib/sons";
 
 // ---------- Récompenses du mini-jeu ----------
@@ -51,50 +52,89 @@ export function Recompenses({ etat, journal }: { etat: EtatPublic; journal: Even
 }
 
 // ---------- Blinks filants ----------
+// Séquence calée sur l’horloge du serveur (`lib/filants.ts`) : introduction de 4 s, puis pour chaque catégorie sa
+// phrase de règle, le podium des trois premiers et le gagnant (+1 Blink, ajouté au même instant par le serveur).
 
-const DUREE_SCENE_FILANT_MS = 8000;
-
-export function BlinksFilants({ etat }: { etat: EtatPublic }) {
+export function BlinksFilants({ etat, maintenant }: { etat: EtatPublic; maintenant: () => number }) {
   const liste = etat.fin?.blinksFilants ?? [];
-  return <SceneFilants key={liste.map((b) => b.categorie).join("|")} etat={etat} />;
+  return <SceneFilants key={liste.map((b) => b.categorie).join("|")} etat={etat} maintenant={maintenant} />;
 }
 
-function SceneFilants({ etat }: { etat: EtatPublic }) {
-  const liste = etat.fin?.blinksFilants ?? [];
-  const [i, setI] = useState(0);
+function useEcoule(debutMs: number | null, maintenant: () => number): number {
+  const [ecoule, setEcoule] = useState(() => (debutMs === null ? 0 : maintenant() - debutMs));
   useEffect(() => {
-    if (liste.length < 2) return;
-    const id = setInterval(() => setI((x) => Math.min(liste.length - 1, x + 1)), DUREE_SCENE_FILANT_MS);
+    if (debutMs === null) return;
+    const id = setInterval(() => setEcoule(maintenant() - debutMs), 200);
     return () => clearInterval(id);
-  }, [liste.length]);
-  useEffect(() => {
-    jouerSon("mini_jeu_fin");
-  }, [i]);
+  }, [debutMs, maintenant]);
+  return ecoule;
+}
 
-  const courante = liste[i];
-  const gagnants = (courante?.gagnants ?? []).map((id) => etat.joueurs.find((j) => j.id === id)).filter((j): j is JoueurPublic => !!j);
+function SceneFilants({ etat, maintenant }: { etat: EtatPublic; maintenant: () => number }) {
+  const liste = etat.fin?.blinksFilants ?? [];
+  const total = dureeFilantsMs(liste.length, etat.fin?.tirage ?? false);
+  const debut = etat.phaseFinA === null ? null : etat.phaseFinA - total;
+  const etape = etapeFilants(useEcoule(debut, maintenant), liste.length);
+  const courante = etape.moment === "intro" ? undefined : liste[etape.index];
+  const cle = `${etape.moment}-${etape.index}`;
+
+  useEffect(() => {
+    if (etape.moment === "gagnant") jouerSon("blink_filant");
+    else if (etape.moment === "regle" || etape.moment === "intro") jouerSon("transition");
+  }, [cle, etape.moment]);
+
+  const joueur = (id: string) => etat.joueurs.find((j) => j.id === id);
+  const gagnants = (courante?.gagnants ?? []).map(joueur).filter((j): j is JoueurPublic => !!j);
+  const top = (courante?.top ?? []).flatMap((t) => {
+    const j = joueur(t.joueurId);
+    return j ? [{ j, valeur: t.valeur }] : [];
+  });
+  const visibles = etape.moment === "podium" ? marchesVisibles(etape.dansMoment, top.length) : top.length;
+
   return (
     <div className="tele-ecran tele-ecran--releve">
-      <div className="filant" key={i}>
-        <p className="filant__cat">Un Blink filant va tomber</p>
-        {courante ? (
+      <div className="filant" key={cle}>
+        {etape.moment === "intro" || !courante ? (
           <>
-            <h1 className="filant__titre">{courante.libelle}</h1>
-            <div className="filant__gagnants">
-              {gagnants.length === 0 && <span className="t-consigne t-doux">Personne ne s’est démarqué</span>}
-              {gagnants.map((j) => (
-                <div key={j.id} className="filant__gagnant">
-                  <Blink largeur={120} clin={1} className="blink-grand" />
-                  <Pion astre={j.astre} couleur={j.couleur} taille={200} />
-                  <span className="recomp__nom">{j.pseudo}</span>
-                  <span className="t-chiffre">+1</span>
-                </div>
-              ))}
-            </div>
-            <i className="filant__etoile" aria-hidden="true" />
+            <h1 className="filant__titre">Les Blinks filants</h1>
+            <p className="t-consigne filant__regle">
+              {liste.length > 0 ? `${liste.length === 1 ? "Une catégorie offre" : `${liste.length} catégories offrent`} un Blink de plus au meilleur joueur.` : "Aucune catégorie ce soir."}
+            </p>
           </>
         ) : (
-          <h1 className="filant__titre">Les Blinks filants arrivent</h1>
+          <>
+            <p className="filant__cat">
+              Blink filant {etape.index + 1} sur {liste.length}
+            </p>
+            <h1 className={`filant__titre ${etape.moment === "regle" ? "" : "filant__titre--petit"}`}>{courante.libelle}</h1>
+            {courante.statistique && <p className="t-consigne filant__regle">{courante.statistique}</p>}
+            {etape.moment === "podium" && (
+              <ol className="filant__podium" aria-label="Les trois premiers">
+                {top.map(({ j, valeur }, k) => (
+                  <li key={j.id} className={`filant__marche ${top.length - k <= visibles ? "filant__marche--vue" : ""}`} style={{ order: [1, 0, 2][k] ?? k }}>
+                    <Pion astre={j.astre} couleur={j.couleur} taille={k === 0 ? 150 : 110} />
+                    <span className="recomp__nom">{j.pseudo}</span>
+                    <span className="t-chiffre">{valeur}</span>
+                    <span className="filant__rang">{k + 1}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {etape.moment === "gagnant" && (
+              <div className="filant__gagnants">
+                {gagnants.length === 0 && <span className="t-consigne t-doux">Personne ne s’est démarqué</span>}
+                {gagnants.map((j) => (
+                  <div key={j.id} className="filant__gagnant">
+                    <Blink largeur={120} clin={1} className="blink-grand" />
+                    <Pion astre={j.astre} couleur={j.couleur} taille={200} />
+                    <span className="recomp__nom">{j.pseudo}</span>
+                    <span className="t-chiffre">+1 Blink</span>
+                  </div>
+                ))}
+                <i className="filant__etoile" aria-hidden="true" />
+              </div>
+            )}
+          </>
         )}
         <div style={{ position: "absolute", left: 0, bottom: 0 }}><Mira taille={140} /></div>
       </div>

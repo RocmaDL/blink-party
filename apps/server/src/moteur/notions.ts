@@ -40,7 +40,7 @@ export const NOTIONS: Record<string, TexteNotion> = {
   },
   blinks_filants: {
     texte: "Les Blinks filants : à la fin, des catégories offrent un Blink de plus au meilleur joueur.",
-    rappel: "Les Blinks filants arrivent : un Blink de plus à gagner.",
+    rappel: "Rappel : à la fin, les Blinks filants offrent un Blink de plus.",
   },
 };
 

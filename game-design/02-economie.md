@@ -6,7 +6,7 @@ Toutes les valeurs sont regroupées dans `simulation/reglages.json`. Ce sont des
 
 | Élément | Valeur | Remarque |
 | --- | --- | --- |
-| Pièces de départ | 0 | Décision du 19 décembre 2026 : tout se gagne en jouant ; le joueur à 0 pièce n’a rien à acheter à la Station (la fenêtre ne s’ouvre pas). |
+| Pièces de départ | 0 | Décision du 19 décembre 2026 : tout se gagne en jouant ; le joueur à 0 pièce n’a rien à acheter à la Station (la fenêtre ne s’ouvre pas ; message « Rien à ta portée pour l’instant. »). |
 | Prix du Blink | 10, 15, 20, 25 ou 30 selon le nombre de tours (tableau plus bas) | **20 pour la partie de 60 min à 3 ou 4 joueurs (12 tours)**, comme le PRD. |
 | Case Bleue | +3 pièces | |
 | Case Rouge | −3 pièces (jamais sous 0) | |

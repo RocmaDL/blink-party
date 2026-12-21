@@ -206,7 +206,7 @@ export function EcranTele({ etat, evenements, confirmerJoues, abonnerEvenements,
       {affiche === "clin" && <TransitionClin etat={etat} />}
       {affiche === "mini_jeu" && <HoteMiniJeu etat={etat} vue={vue} maintenant={maintenant} secondes={secondes} />}
       {affiche === "recompenses" && <Recompenses etat={etat} journal={journal} />}
-      {affiche === "filants" && <BlinksFilants etat={etat} />}
+      {affiche === "filants" && <BlinksFilants etat={etat} maintenant={maintenant} />}
       {affiche === "podium" && <Podium etat={etat} />}
       {chargement.actif && <Chargement progression={chargement.progression} />}
       <div className={`paupieres ${rideau || chargement.rideau}`} aria-hidden="true" />

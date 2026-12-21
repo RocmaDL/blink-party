@@ -116,7 +116,7 @@ export function construireEtatPublic(p: Partie): EtatPublic {
     },
     categoriesBlinksFilants: s.categoriesBlinksFilants.flatMap((id) => {
       const m = REGISTRE_BONUS.get(id);
-      return m ? [{ id, libelle: m.libelle }] : [];
+      return m ? [{ id, libelle: m.libelle, statistique: m.statistique }] : [];
     }),
     miniJeu:
       mj && declaration && (s.phase === "mini_jeu" || s.phase === "recompenses")
@@ -184,6 +184,22 @@ function actionAttendue(p: Partie, j: JoueurEtat): ActionAttendue | null {
   }
 }
 
+/**
+ * Rappel du téléphone : la place du joueur dans chaque catégorie annoncée. Classement par valeur décroissante parmi les
+ * joueurs éligibles (même mesure que la fin de partie, sans le départage) ; `rang` 0 : pas encore éligible.
+ */
+export function positionsBlinksFilants(p: Partie, j: JoueurEtat): NonNullable<EtatPrive["blinksFilants"]> {
+  const joueurs = p.s.joueurs.filter((x) => !x.retire && x.profilValide);
+  return p.s.categoriesBlinksFilants.flatMap((id) => {
+    const m = REGISTRE_BONUS.get(id);
+    if (!m) return [];
+    const eligibles = joueurs.filter((x) => m.eligible(x));
+    const v = m.valeur(j);
+    const rang = m.eligible(j) ? 1 + eligibles.filter((x) => m.valeur(x) > v).length : 0;
+    return [{ id, libelle: m.libelle, rang, sur: joueurs.length }];
+  });
+}
+
 export function construireEtatPrive(p: Partie, j: JoueurEtat): EtatPrive {
   const autres = p.s.joueurs.filter((x) => x.id !== j.id && x.profilValide);
   const inventaire: IdObjet[] = [...j.inventaire];
@@ -196,6 +212,7 @@ export function construireEtatPrive(p: Partie, j: JoueurEtat): EtatPrive {
     estCapitaine: p.s.capitaineId === j.id,
     inventaire,
     deTire,
+    ...(p.s.phase !== "lobby" && !j.retire ? { blinksFilants: positionsBlinksFilants(p, j) } : {}),
     actionAttendue: actionAttendue(p, j),
     profilPropose: j.profilValide ? null : j.profilPropose,
     astresPris: autres.map((x) => x.astre),

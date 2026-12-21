@@ -18,6 +18,7 @@ export type NomSon =
   | "podium_fanfare"
   | "piece_gain"
   | "blink_apparait"
+  | "blink_filant"
   | "pret";
 
 /** Son de repli (synthèse) quand le fichier du manifeste manque. */
@@ -31,6 +32,7 @@ const REPLI: Record<NomSon, Effet> = {
   podium_fanfare: "fanfare",
   piece_gain: "piece_gain",
   blink_apparait: "clin",
+  blink_filant: "fanfare",
   pret: "clin",
 };
 
