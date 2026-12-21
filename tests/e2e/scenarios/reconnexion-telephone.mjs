@@ -11,7 +11,7 @@ export async function executer(browser) {
     await passerIntroduction(tel.page);
     await tel.page.getByRole("heading", { name: "Dé d’ordre" }).waitFor({ timeout: 30_000 });
     await tel.page.getByRole("button", { name: "Lancer", exact: true }).click({ timeout: 5000 }).catch(() => {});
-    await tel.page.getByRole("tab", { name: "Mes objets" }).click();
+    await tel.page.getByRole("button", { name: "Mes objets" }).click();
     const inventaireAvant = (await tel.page.locator(".tel__corps").innerText()).replace(/\s+/g, " ");
     await s.capture(tel.page, "avant-fermeture");
     const avant = (await tel.page.locator(".tel__compteurs").innerText().catch(() => "")).replace(/\s+/g, " ");
@@ -33,7 +33,7 @@ export async function executer(browser) {
       }));
       throw new Error(`Le lobby reste visible après le lancement : ${JSON.stringify(diagnostic)}`);
     }
-    await retour.getByRole("tab", { name: "Mes objets" }).click();
+    await retour.getByRole("button", { name: "Mes objets" }).click();
     const inventaireApres = (await retour.locator(".tel__corps").innerText()).replace(/\s+/g, " ");
     if (inventaireAvant !== inventaireApres) throw new Error(`Inventaire modifié après reconnexion (${inventaireAvant} → ${inventaireApres}).`);
     await s.capture(retour, "inventaire-retrouve");

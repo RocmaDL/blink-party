@@ -8,6 +8,7 @@ const { creerRelaisPlateau } = (await import(new URL("./relais-plateau.ts", impo
 function faussePont() {
   const appels: { type: string; donnees: unknown }[] = [];
   let auFini: ((ids: string[]) => void) | null = null;
+  const auxPret = new Set<() => void>();
   const pont: PontPlateau = {
     envoyerConfig: (c) => void appels.push({ type: "config", donnees: c }),
     envoyerEtat: (e) => void appels.push({ type: "etat", donnees: e }),
@@ -18,12 +19,15 @@ function faussePont() {
         auFini = null;
       };
     },
-    surPret: () => () => undefined,
+    surPret: (cb) => {
+      auxPret.add(cb);
+      return () => auxPret.delete(cb);
+    },
     surErreur: () => () => undefined,
     estPret: () => true,
     detruire: () => undefined,
   };
-  return { pont, appels, fini: (ids: string[]) => auFini?.(ids), ecoute: () => auFini !== null };
+  return { pont, appels, recharge: () => auxPret.forEach((cb) => cb()), fini: (ids: string[]) => auFini?.(ids), ecoute: () => auFini !== null };
 }
 
 const etat = (tour: number) => ({ phase: "tour_joueur", tour }) as unknown as EtatPublic;
@@ -81,5 +85,21 @@ describe("relais du plateau", () => {
     assert.ok(m.ecoute());
     r.detruire();
     assert.equal(m.ecoute(), false);
+  });
+
+  it("rechargement_en_plein_lot : les lots non acquittés sont renvoyés dans l’ordre, les acquittés non", () => {
+    const m = faussePont();
+    const r = creerRelaisPlateau({ pont: m.pont, config: { qualite: "haute" }, confirmer: () => undefined });
+    r.recevoir([evt("e1"), evt("e2")]);
+    r.recevoir([evt("e3")]);
+    m.fini(["e1"]);
+    m.appels.length = 0;
+    m.recharge(); // nouveau `pret` : le pont renvoie config et état, puis le relais rejoue
+    const lots = m.appels.filter((a) => a.type === "evenements").map((a) => (a.donnees as Evenement[]).map((e) => e.id));
+    assert.deepEqual(lots, [["e2"], ["e3"]]);
+    m.fini(["e2", "e3"]);
+    m.appels.length = 0;
+    m.recharge();
+    assert.equal(m.appels.length, 0);
   });
 });

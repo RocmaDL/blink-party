@@ -123,14 +123,15 @@ button.carte[disabled] { opacity: .5; cursor: not-allowed; }
 .erreur-tel svg { flex: none; color: var(--c-store); }
 .onglets { flex: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); background: var(--c-rue); border-top: 3px solid var(--c-trait); padding-bottom: env(safe-area-inset-bottom); }
 .onglets button { height: 56px; border: 0; background: transparent; color: var(--c-brume); font: 700 17px/1 var(--police-texte); cursor: pointer; }
-.onglets button[aria-selected="true"] { color: var(--c-lampe); box-shadow: inset 0 -5px 0 var(--joueur); }
+.onglets button[aria-current="page"] { color: var(--c-lampe); box-shadow: inset 0 -5px 0 var(--joueur); }
 .bandeau-nav { display: flex; flex-direction: column; gap: var(--e-3); padding: var(--e-4) var(--tel-marge); background: var(--c-lampe); color: var(--c-nuit); font: 700 17px/1.35 var(--police-texte); }
 .bandeau-nav .bp-bouton { background: var(--c-nuit); color: var(--c-lampe); border-color: var(--c-nuit); box-shadow: 0 6px 0 var(--c-trait); min-height: 52px; }
 .reco-tel { position: fixed; left: 50%; bottom: 76px; transform: translateX(-50%); z-index: 50; padding: 8px 18px; border-radius: 999px; background: var(--c-lampe); color: var(--c-nuit); font: 700 15px/1.2 var(--police-texte); }
 .code-cases { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--e-3); }
 .code-cases input { width: 100%; height: 76px; text-align: center; border-radius: var(--r-champ); border: 3px solid var(--c-trait); background: var(--c-rue); color: var(--c-lampe); font: 700 28px/1 var(--police-code); text-transform: uppercase; padding: 0; }
 .code-cases input:focus-visible { border-color: var(--c-lampe); outline: none; }
-.revoila { animation: arrivee-t 500ms var(--courbe-sortie) both; }
+.revoila-tel { position: fixed; left: 50%; top: calc(var(--e-3) + env(safe-area-inset-top)); z-index: 50; padding: var(--e-3) var(--e-5); border-radius: 999px; background: var(--c-lampe); color: var(--c-nuit); font: 700 17px/1.2 var(--police-texte); pointer-events: none; animation: revoila-tel 1800ms var(--courbe-sortie) both; }
+@keyframes revoila-tel { 0% { transform: translate(-50%, -16px); opacity: 0; } 15%, 80% { transform: translate(-50%, 0); opacity: 1; } 100% { transform: translate(-50%, -8px); opacity: 0; } }
 .pion-centre { display: grid; place-items: center; }
 .rang-final { display: flex; align-items: baseline; gap: var(--e-3); }
 .badge-filant { display: inline-flex; align-items: center; gap: var(--e-2); padding: var(--e-2) var(--e-4); border-radius: var(--r-pastille); border: 3px solid var(--c-trait); font: 700 17px/1.2 var(--police-texte); }
@@ -255,7 +256,7 @@ button.lobby-joueur:focus-visible { outline: 3px solid var(--c-lampe); outline-o
 .invitation__adresse { font: 700 17px/1.2 var(--police-code); color: var(--c-brume); overflow-wrap: anywhere; }
 .invitation__code { font: 800 34px/1 var(--police-code); letter-spacing: .12em; }
 .invitation__actions { align-self: stretch; display: grid; grid-template-columns: auto auto 1fr; gap: var(--e-2); }
-.invitation__actions .bp-bouton { padding: 0 8px; font-size: 15px; white-space: nowrap; text-decoration: none; min-width: 0; }
+.invitation__actions .bp-bouton { padding: 0 8px; font-size: 15px; white-space: nowrap; text-decoration: none; min-width: 48px; }
 .invitation .bp-bouton--large { align-self: stretch; }
 .invitation .lobby-sous-titre { min-height: 20px; }
 @media (max-width: 380px) {
@@ -263,7 +264,7 @@ button.lobby-joueur:focus-visible { outline: 3px solid var(--c-lampe); outline-o
   .bp-entete--menu .bp-entete__pseudo { font-size: 18px; }
   .bp-entete__droite { gap: 4px; }
   .invitation { padding: var(--e-3); }
-  .invitation__actions .bp-bouton { font-size: 14px; padding: 0 6px; }
+  .invitation__actions .bp-bouton { font-size: 15px; padding: 0 6px; }
 }
 
 /* Pendant la partie, sur un écran étroit, le rang passe avant le pseudo : le pion identifie déjà le joueur.
@@ -283,7 +284,7 @@ button.lobby-joueur:focus-visible { outline: 3px solid var(--c-lampe); outline-o
 /* Petits écrans (360 × 640) : la notion perd son cadre et tient en deux lignes, pour ne jamais faire défiler. */
 @media (max-height: 700px) {
   .tel__haut:has(.notion-tel) { gap: var(--e-2); }
-  .notion-tel { padding: 0; background: transparent; font-size: 14px; line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .notion-tel { padding: 0; background: transparent; font-size: 15px; line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 }
 
 /* Onglet « Filants » : jusqu’à douze catégories sur deux colonnes, sans défilement (320 × 568 compris) */
@@ -292,3 +293,12 @@ button.lobby-joueur:focus-visible { outline: 3px solid var(--c-lampe); outline-o
 .filant-case--tete { border-color: var(--joueur); }
 .filant-case__nom { font: 700 14px/1.1 var(--police-texte); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .filant-case__rang { font: 400 13px/1.1 var(--police-texte); color: var(--c-brume); }
+@media (prefers-reduced-motion: reduce) {
+  .revoila-tel { animation: none !important; transform: translateX(-50%); }
+}
+/* Éclat d’accent quand le tour arrive : opacité seule, sans effet sur la mise en page. */
+.eclat-tour { position: fixed; inset: 0; z-index: 45; pointer-events: none; box-shadow: inset 0 0 0 8px var(--joueur, var(--c-lampe)); background: color-mix(in srgb, var(--joueur, var(--c-lampe)) 22%, transparent); animation: eclat-tour 900ms var(--courbe-sortie) both; }
+@keyframes eclat-tour { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .eclat-tour { animation: none !important; opacity: 1; background: none; }
+}

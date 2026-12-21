@@ -18,13 +18,20 @@ export function useEcranAllume(actif: boolean): void {
     let video: HTMLVideoElement | null = null;
     let canvas: HTMLCanvasElement | null = null;
     let repliDemarre = false;
+    let peindre: ReturnType<typeof setInterval> | undefined;
 
     const nav = navigator as NavigateurWakeLock;
 
     const demanderVerrou = async () => {
       if (!nav.wakeLock) return false;
       try {
-        verrou = await nav.wakeLock.request("screen");
+        const obtenu = await nav.wakeLock.request("screen");
+        if (arrete) {
+          // Démonté pendant la demande : on libère aussitôt le verrou obtenu.
+          void obtenu.release().catch(() => undefined);
+          return false;
+        }
+        verrou = obtenu;
         return true;
       } catch {
         return false;
@@ -50,12 +57,11 @@ export function useEcranAllume(actif: boolean): void {
         Object.assign(video.style, { position: "fixed", width: "1px", height: "1px", opacity: "0", pointerEvents: "none", left: "0", top: "0" });
         document.body.appendChild(video);
         // Peindre une image de temps en temps pour que le flux continue.
-        const peindre = setInterval(() => {
+        peindre = setInterval(() => {
           if (!ctx) return;
           ctx.fillStyle = Math.random() > 0.5 ? "#0E1652" : "#0E1653";
           ctx.fillRect(0, 0, 16, 16);
         }, 1000);
-        video.addEventListener("emptied", () => clearInterval(peindre));
         void video.play().then(() => {
           repliDemarre = true;
         }).catch(() => {
@@ -87,6 +93,7 @@ export function useEcranAllume(actif: boolean): void {
 
     return () => {
       arrete = true;
+      if (peindre !== undefined) clearInterval(peindre);
       document.removeEventListener("visibilitychange", auRetour);
       window.removeEventListener("pointerdown", auToucher);
       void verrou?.release().catch(() => undefined);

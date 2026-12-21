@@ -118,7 +118,7 @@ export function QuiJoueEnPremier({ etat, secondes, maintenant }: { etat: EtatPub
                     Lancé
                   </>
                 ) : (
-                  "Il lance…"
+                  "Dé en cours…"
                 )}
               </span>
             </li>

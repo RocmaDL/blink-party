@@ -8,6 +8,7 @@ import type { ConfigPlateau, PontPlateau } from "./pont-plateau";
  * - `majEtat` : garde le dernier état et le transmet au plateau ;
  * - `recevoir` : transmet chaque lot d’événements, dans l’ordre, sans doublon d’identifiant ;
  * - `majVisible(true)` : au retour sur le plateau, renvoie l’état courant (Godot se recale) ;
+ * - un rechargement de l’iframe (nouveau `pret`) : après config et état, les lots non acquittés sont renvoyés dans l’ordre ;
  * - chaque `fini` de Godot est relayé au serveur (`confirmer`), une seule fois par identifiant.
  */
 export interface RelaisPlateau {
@@ -27,6 +28,10 @@ export interface OptionsRelais {
 export function creerRelaisPlateau({ pont, config, confirmer }: OptionsRelais): RelaisPlateau {
   const transmis = new Set<string>();
   const acquittes = new Set<string>();
+  // Lots transmis dont tous les événements ne sont pas encore acquittés, dans l’ordre d’envoi :
+  // renvoyés après l’état si l’iframe se recharge en plein lot (Godot a tout perdu).
+  let enAttente: Evenement[][] = [];
+  let dejaPret = pont.estPret();
   let dernierEtat: EtatPublic | null = null;
   let visible = false;
 
@@ -35,7 +40,18 @@ export function creerRelaisPlateau({ pont, config, confirmer }: OptionsRelais): 
     const neufs = ids.filter((id) => !acquittes.has(id));
     if (neufs.length === 0) return;
     neufs.forEach((id) => acquittes.add(id));
+    enAttente = enAttente
+      .map((lot) => lot.filter((e) => !acquittes.has(e.id)))
+      .filter((lot) => lot.length > 0);
     confirmer(neufs);
+  });
+  const arretPret = pont.surPret(() => {
+    // Le pont a déjà renvoyé config et état ; le premier `pret` vide aussi sa propre file.
+    if (!dejaPret) {
+      dejaPret = true;
+      return;
+    }
+    for (const lot of enAttente) pont.envoyerEvenements(lot);
   });
 
   return {
@@ -47,6 +63,7 @@ export function creerRelaisPlateau({ pont, config, confirmer }: OptionsRelais): 
       const neufs = lot.filter((e) => !transmis.has(e.id));
       if (neufs.length === 0) return;
       neufs.forEach((e) => transmis.add(e.id));
+      enAttente.push(neufs);
       pont.envoyerEvenements(neufs);
     },
     majVisible(v) {
@@ -56,6 +73,7 @@ export function creerRelaisPlateau({ pont, config, confirmer }: OptionsRelais): 
     },
     detruire() {
       arretFini();
+      arretPret();
     },
   };
 }

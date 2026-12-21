@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Evenement, EtatPublic } from "@blink/shared";
 import { chargerConfig } from "../lib/config";
+import { useEcranAllume } from "../lib/ecran-allume";
 import { useCompteARebours } from "../lib/horloge";
 import { calqueOrdreVisible } from "../lib/introduction";
 import { debloquerSon, reglerSonCoupe, sonCoupeDepuis, sonDebloque } from "../lib/son";
@@ -217,6 +218,8 @@ export function EcranTele({ etat, evenements, confirmerJoues, abonnerEvenements,
 
 export function Tele({ code }: { code: string }) {
   const salle = useSalle({ role: "tele", code });
+  // La télé ne doit pas se mettre en veille pendant la partie.
+  useEcranAllume(true);
   const [urlPublique, setUrlPublique] = useState("");
   useEffect(() => {
     let ok = true;
@@ -228,13 +231,26 @@ export function Tele({ code }: { code: string }) {
 
   const { etat, statut } = salle;
   const contenu = useMemo(() => {
+    if (statut === "refuse") {
+      return (
+        <div className="tele-ecran">
+          <div className="attente-tele">
+            <div>
+              <h1 className="t-titre">Cette partie est affichée sur une autre télé</h1>
+              <p className="t-consigne t-doux" style={{ margin: "var(--e-5) 0 var(--e-7)" }}>Seule la télé qui a créé la partie peut l’afficher.</p>
+              <Link className="btn-tele" href="/">Nouvelle partie</Link>
+            </div>
+          </div>
+        </div>
+      );
+    }
     if (statut === "introuvable") {
       return (
         <div className="tele-ecran">
           <div className="attente-tele">
             <div>
               <h1 className="t-titre">Cette partie n’existe plus</h1>
-              <p className="t-consigne t-doux" style={{ margin: "24px 0 40px" }}>Le code {code} ne correspond à aucune partie en cours.</p>
+              <p className="t-consigne t-doux" style={{ margin: "var(--e-5) 0 var(--e-7)" }}>Le code {code} ne correspond à aucune partie en cours.</p>
               <Link className="btn-tele" href="/">Nouvelle partie</Link>
             </div>
           </div>

@@ -28,7 +28,7 @@ export async function executer(browser) {
     });
     const fin = await piloterTour(s, tele, telephones, async (texte) => {
       for (const categorie of await tele.evaluate(() => window.__filants ?? []).catch(() => [])) {
-        if (!/Les Blinks filants arrivent/.test(categorie)) categoriesFilantes.add(categorie);
+        if (!/^Les Blinks filants/.test(categorie)) categoriesFilantes.add(categorie);
       }
       return /L’Étoile de la soirée/.test(texte);
     }, { delai: Math.max(12 * 60 * 1000, total * 3 * 60 * 1000), capturePhases: true });
@@ -53,7 +53,8 @@ export async function executer(browser) {
     if (!premier || !texte.includes(`L’Étoile de la soirée, c’est ${premier.pseudo}`)) {
       throw new Error(`L’annonce de l’Étoile ne correspond pas au classement final (${premier?.pseudo ?? "aucun premier"}).`);
     }
-    if (categoriesFilantes.size < 2) throw new Error(`Moins de deux Blinks filants observés (${[...categoriesFilantes].join(", ") || "aucun"}).`);
+    // Sur une partie courte, une seule catégorie peut être éligible (« Roi des mini-jeux » exige deux victoires).
+    if (categoriesFilantes.size < 1) throw new Error(`Aucune catégorie de Blinks filants observée (${[...categoriesFilantes].join(", ") || "aucun"}).`);
     return `partie complète (${total} tours) en ${Math.round(fin.dureeMs / 1000)} s ; classement vérifié ; catégories filantes : ${[...categoriesFilantes].join(" / ")}`;
   });
 }

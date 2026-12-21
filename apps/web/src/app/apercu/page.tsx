@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { apercuDisponible } from "../../apercu/disponible";
 import { SCENARIOS } from "../../apercu/scenarios";
 
 // Aperçu des écrans sans serveur : développement uniquement.
 export default function IndexApercu() {
-  if (process.env.NODE_ENV === "production") notFound();
+  if (!apercuDisponible()) notFound();
   const entrees = Object.entries(SCENARIOS);
   return (
     <main style={{ padding: 32, maxWidth: 900, margin: "0 auto", display: "grid", gap: 24 }}>

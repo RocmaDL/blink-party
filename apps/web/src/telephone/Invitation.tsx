@@ -79,7 +79,7 @@ export function FeuilleInvitation({ code, fermer }: { code: string; fermer: () =
         <div className="invitation__actions">
           <a className="bp-bouton bp-bouton--ghost bp-bouton--moyen" href={invitation.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp</a>
           <a className="bp-bouton bp-bouton--ghost bp-bouton--moyen" href={invitation.sms}>SMS</a>
-          <button type="button" className="bp-bouton bp-bouton--ghost bp-bouton--moyen" onClick={copier}>Copier le lien</button>
+          <button type="button" className="bp-bouton bp-bouton--ghost bp-bouton--moyen" onClick={copier}>Copier</button>
         </div>
         <p className="lobby-sous-titre" role="status">{message || "Il faut être sur le même Wi-Fi que la télé."}</p>
         <button type="button" className="bp-bouton bp-bouton--large" data-focus-initial onClick={fermer}>Fermer</button>

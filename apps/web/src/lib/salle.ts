@@ -5,7 +5,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Client, type Room } from "@colyseus/sdk";
 import {
+  CODE_FERMETURE_AUTRE_ONGLET as CODE_AUTRE_ONGLET_PARTAGE,
   CODE_FERMETURE_JOUEUR_PARTI,
+  CODE_REFUS_JETON_TELE,
   CODE_FERMETURE_JOUEUR_RETIRE,
   NOM_SALLE,
   type Evenement,
@@ -15,8 +17,9 @@ import {
   type OptionsEntree,
 } from "@blink/shared";
 import { chargerConfig, urlServeur } from "./config";
+import { CODE_FERMETURE_AUTRE_ONGLET, CODE_REFUS_JETON, attenteReconnexion, doitRelancerAuRetour, garderNeufs, introuvableDefinitif, quatre001Definitif, type DebutConnexion, estRefusJetonTele, garderJetonTele, lireJetonTele } from "./reconnexion";
 
-export type StatutSalle = "connexion" | "connecte" | "reconnexion" | "introuvable" | "retire" | "parti";
+export type StatutSalle = "connexion" | "connecte" | "reconnexion" | "introuvable" | "retire" | "parti" | "ailleurs" | "refuse";
 
 export interface VueMiniJeu {
   miniJeuId: string;
@@ -62,10 +65,24 @@ interface TamponSalle {
 }
 const sallesCreees = new Map<string, { room: Room; tampon: TamponSalle }>();
 
+function stockageSession(): Storage | null {
+  try {
+    return typeof sessionStorage === "undefined" ? null : sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+// Les constantes copiées dans reconnexion.ts (modules testés sans @blink/shared) doivent rester identiques.
+if (CODE_AUTRE_ONGLET_PARTAGE !== CODE_FERMETURE_AUTRE_ONGLET || CODE_REFUS_JETON_TELE !== CODE_REFUS_JETON) {
+  console.error("[salle] constantes de reconnexion désalignées avec @blink/shared");
+}
+
 /** Branche des écouteurs provisoires qui gardent les derniers messages reçus. */
 function mettreEnTampon(room: Room): TamponSalle {
   const tampon: TamponSalle = { etat: null, prive: null, vue: null, evenements: [], detacher: () => {} };
   const desabonnements = [
+    room.onMessage("tele:jeton", (m: { jeton: string }) => garderJetonTele(stockageSession(), room.roomId, m.jeton)),
     room.onMessage("etat", (e: EtatPublic) => { tampon.etat = e; }),
     room.onMessage("prive", (p: EtatPrive) => { tampon.prive = p; }),
     room.onMessage("miniJeu:vue", (v: VueMiniJeu) => { tampon.vue = v; }),
@@ -97,7 +114,6 @@ export function creerPartieTele(): Promise<string> {
   return creationEnCours;
 }
 
-const ATTENTES_MS = [800, 1500, 2500, 4000, 6000];
 const MAX_EVENEMENTS = 300;
 
 function estSalleIntrouvable(e: unknown): boolean {
@@ -124,19 +140,30 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
   const demandeRejoindreRef = useRef(false);
   const decalageRef = useRef(0);
   const abonnes = useRef(new Set<(lot: Evenement[]) => void>());
+  // Tentatives de connexion de cet onglet (tous effets confondus) : sert à reconnaître un 4001 causé par soi-même.
+  const debutsRef = useRef<DebutConnexion[]>([]);
   const vusRef = useRef(new Set<string>());
   const compteurErreur = useRef(0);
+  const compteurConnexion = useRef(0);
 
   useEffect(() => {
     let actif = true;
     let tentative = 0;
     let minuteur: ReturnType<typeof setTimeout> | undefined;
     let client: Client | null = null;
+    // Une seule tentative de connexion à la fois (config + joinById sont asynchrones).
+    let enCours = false;
+    // Début de la série d’échecs « salle introuvable » : au redémarrage du serveur, les salles reviennent après quelques secondes.
+    let premierIntrouvable: number | null = null;
 
-    const lier = (room: Room) => {
+    const lier = (room: Room, idConnexion: number) => {
       roomRef.current = room;
       tentative = 0;
+      premierIntrouvable = null;
+      // Nouvelle liaison : les identifiants d’événements d’une salle reprise par le serveur peuvent se répéter.
+      vusRef.current.clear();
       setStatut("connecte");
+      if (role === "tele") room.onMessage("tele:jeton", (m: { jeton: string }) => garderJetonTele(stockageSession(), room.roomId, m.jeton));
       room.onMessage("etat", (e: EtatPublic) => {
         decalageRef.current = e.maintenantServeur - Date.now();
         setEtat(e);
@@ -151,9 +178,8 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
       });
       room.onMessage("miniJeu:vue", (v: VueMiniJeu) => setVueMiniJeu(v));
       room.onMessage("evenements", (lot: Evenement[]) => {
-        const neufs = lot.filter((e) => !vusRef.current.has(e.id));
+        const neufs = garderNeufs(vusRef.current, lot);
         if (neufs.length === 0) return;
-        neufs.forEach((e) => vusRef.current.add(e.id));
         setEvenements((prec) => [...prec, ...neufs].slice(-MAX_EVENEMENTS));
         abonnes.current.forEach((cb) => cb(neufs));
       });
@@ -164,6 +190,12 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
       room.onLeave((code) => {
         if (!actif || roomRef.current !== room) return;
         roomRef.current = null;
+        if (role === "joueur" && code === CODE_FERMETURE_AUTRE_ONGLET && quatre001Definitif({ debuts: debutsRef.current, idCourant: idConnexion, maintenant: Date.now() })) {
+          // Le même appareil a repris la place ailleurs : on ne se reconnecte pas (sinon les deux onglets se chassent).
+          retireRef.current = true;
+          setStatut("ailleurs");
+          return;
+        }
         if (role === "joueur" && code === CODE_FERMETURE_JOUEUR_RETIRE) {
           retireRef.current = true;
           setStatut("retire");
@@ -184,14 +216,17 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
 
     const joindre = async () => {
       minuteur = undefined;
-      if (!actif || retireRef.current) return;
+      if (!actif || retireRef.current || enCours) return;
+      enCours = true;
+      const idConnexion = ++compteurConnexion.current;
+      debutsRef.current = [...debutsRef.current.filter((d) => Date.now() - d.t < 60_000), { id: idConnexion, t: Date.now() }];
       try {
         if (!client) {
           const config = await chargerConfig();
           client = new Client(urlServeur(config.portServeur));
         }
         if (!actif) return;
-        const entree: OptionsEntree = role === "tele" ? { role: "tele" } : { role: "joueur", appareilId };
+        const entree: OptionsEntree = role === "tele" ? { role: "tele", jetonTele: lireJetonTele(stockageSession(), code) } : { role: "joueur", appareilId };
         const deja = role === "tele" ? sallesCreees.get(code) : undefined;
         let room: Room;
         if (deja) {
@@ -204,7 +239,7 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
           return;
         }
         sallesCreees.delete(code);
-        lier(room);
+        lier(room, idConnexion);
         if (deja) {
           // Rejoue ce qui est arrivé pendant la redirection, puis retire les écouteurs provisoires.
           const { tampon } = deja;
@@ -222,18 +257,32 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
         }
       } catch (e) {
         if (!actif) return;
-        if (estSalleIntrouvable(e)) {
-          setStatut("introuvable");
+        if (role === "tele" && estRefusJetonTele(e)) {
+          // Refus définitif : une autre télé a créé cette partie. Pas de boucle de reconnexion.
+          retireRef.current = true;
+          setStatut("refuse");
           return;
+        }
+        if (estSalleIntrouvable(e)) {
+          const maintenantMs = Date.now();
+          premierIntrouvable ??= maintenantMs;
+          if (introuvableDefinitif(premierIntrouvable, maintenantMs)) {
+            setStatut("introuvable");
+            return;
+          }
+        } else {
+          premierIntrouvable = null;
         }
         setStatut((s) => (s === "connecte" ? "reconnexion" : s === "connexion" ? "connexion" : "reconnexion"));
         planifier();
+      } finally {
+        enCours = false;
       }
     };
 
     const planifier = () => {
       if (!actif || minuteur) return;
-      const attente = ATTENTES_MS[Math.min(tentative, ATTENTES_MS.length - 1)] ?? 6000;
+      const attente = attenteReconnexion(tentative);
       tentative += 1;
       minuteur = setTimeout(joindre, attente);
     };
@@ -242,10 +291,26 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
 
     // Un téléphone qui sort de veille retente tout de suite.
     const auRetour = () => {
-      if (document.visibilityState === "visible" && actif && !retireRef.current && !roomRef.current && !minuteur) {
-        tentative = 0;
-        void joindre();
+      if (document.visibilityState !== "visible") return;
+      const room = roomRef.current;
+      const decision = doitRelancerAuRetour({
+        actif,
+        definitif: retireRef.current,
+        enCours,
+        salleOuverte: room ? room.connection?.isOpen !== false : false,
+        salleExiste: !!room,
+        minuteurArme: !!minuteur,
+      });
+      if (decision === "rien") return;
+      tentative = 0;
+      if (decision === "quitter-puis-joindre" && room) {
+        // Connexion fantôme (réseau coupé sans fermeture signalée) : on la ferme avant de rejoindre.
+        roomRef.current = null;
+        try { void room.leave(); } catch { /* déjà fermée */ }
+        setStatut("reconnexion");
       }
+      if (minuteur) { clearTimeout(minuteur); minuteur = undefined; }
+      void joindre();
     };
     document.addEventListener("visibilitychange", auRetour);
     window.addEventListener("online", auRetour);

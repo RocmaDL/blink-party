@@ -7,15 +7,15 @@ import { NotionTel } from "./commun";
 import { libellePas, rangDePassage } from "./tour";
 
 const ETAPE: Record<string, string> = {
-  annonce: "Il arrive sur le plateau",
-  choix: "Il choisit un objet ou lance le dé",
+  annonce: "Arrivée sur le plateau",
+  choix: "Objet ou dé\u00A0?",
   de: "Le dé roule",
-  deplacement: "Son pion avance",
-  route: "Il choisit sa route",
-  blink: "Il hésite devant le Blink",
-  station: "Il fait le plein à la Station",
-  case: "Sa case s’active",
-  fin: "Son tour se termine",
+  deplacement: "Le pion avance",
+  route: "Choix de la route",
+  blink: "Devant le Blink",
+  station: "Plein à la Station",
+  case: "La case s’active",
+  fin: "Fin du tour",
 };
 
 /** Ce que voit un joueur qui n’est pas (ou pas encore) le joueur actif : aucun bouton de tour. */
@@ -37,7 +37,7 @@ export function AttenteTour({ etat, prive, moi }: { etat: EtatPublic; prive: Eta
             <h1>Au tour de {actif.pseudo}</h1>
             <p className="doux">{etat.etape ? (ETAPE[etat.etape] ?? "Regarde la télé") : "Regarde la télé"}</p>
             <NotionTel />
-            {pas && <p className="pas-restants" aria-live="polite">Il lui reste {pas}</p>}
+            {pas && <p className="pas-restants" aria-live="polite">Encore {pas}</p>}
             {jeSuis && <p className="a-suivre">Tu joues juste après</p>}
           </>
         ) : (

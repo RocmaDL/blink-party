@@ -103,14 +103,14 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
     (d && d.isConnected ? d : document.querySelector<HTMLElement>("[data-menu-bouton]"))?.focus();
   };
 
-  // « Te revoilà » 1 s après une reconnexion.
+  // Bandeau « Te revoilà » après une reconnexion.
   const precedent = useRef(statut);
   useEffect(() => {
     const etaitCoupe = precedent.current === "reconnexion";
     precedent.current = statut;
     if (etaitCoupe && statut === "connecte") {
       setRevoila(true);
-      const id = setTimeout(() => setRevoila(false), 1000);
+      const id = setTimeout(() => setRevoila(false), 1800);
       return () => clearTimeout(id);
     }
   }, [statut]);
@@ -127,6 +127,19 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
       }
     }, 200);
     vibreur.current.maj(monTour);
+  }, [monTour]);
+
+  // Signal visuel court quand mon tour arrive (iOS ne vibre pas) : un éclat d’accent, jamais à la première observation.
+  const [eclatTour, setEclatTour] = useState(false);
+  const monTourAvant = useRef<boolean | null>(null);
+  useEffect(() => {
+    const avant = monTourAvant.current;
+    monTourAvant.current = monTour;
+    if (avant === false && monTour) {
+      setEclatTour(true);
+      const id = setTimeout(() => setEclatTour(false), 900);
+      return () => clearTimeout(id);
+    }
   }, [monTour]);
 
   if (statut === "introuvable") {
@@ -154,6 +167,22 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
           </div>
           <div className="tel__bas">
             <button type="button" className="bp-bouton bp-bouton--large" onClick={rejoindre}>Rejoindre à nouveau</button>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  if (statut === "ailleurs") {
+    return (
+      <main className="tel bp-tel">
+        <div className="tel__corps ecran">
+          <div className="tel__haut">
+            <h1>Partie ouverte dans un autre onglet</h1>
+            <p className="doux">Cet appareil joue déjà ailleurs.</p>
+          </div>
+          <div className="tel__bas">
+            <button type="button" className="bp-bouton bp-bouton--large" onClick={rejoindre}>Reprendre ici</button>
           </div>
         </div>
       </main>
@@ -197,16 +226,7 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
   const enJeu = etat.phase !== "lobby";
 
   let corps;
-  if (revoila && moi) {
-    corps = (
-      <div className="tel__corps ecran revoila">
-        <div className="tel__haut">
-          <div className="tel__heros"><Pion astre={moi.astre} couleur={moi.couleur} taille={96} /></div>
-          <h1>Te revoilà</h1>
-        </div>
-      </div>
-    );
-  } else if (!moi || action?.type === "profil" || edition) {
+  if (!moi || action?.type === "profil" || edition) {
     corps = (
       <Profil
         key={`${prive.profilPropose?.pseudo ?? ""}-${edition ? "e" : "n"}`}
@@ -268,6 +288,10 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
   return (
     <main className={`tel bp-tel ${!enJeu && !ecranPlein ? "tel--lobby" : ""}`} style={styleJoueur(moi?.couleur ?? null)}>
       {statut === "reconnexion" && <div className="reco-tel" role="status">Reconnexion…</div>}
+      {/* Région annoncée aux lecteurs d’écran : toujours présente, son texte change quand le tour arrive. */}
+      <p className="sr-only" role="status">{monTour ? "À toi de jouer" : revoila && moi ? "Te revoilà\u00A0!" : ""}</p>
+      {eclatTour && <div className="eclat-tour" aria-hidden="true" />}
+      {revoila && moi && <div className="revoila-tel" aria-hidden="true">Te revoilà{"\u00A0"}!</div>}
       {moi && !ecranPlein && (
         <Entete
           joueur={moi}
@@ -303,10 +327,10 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
         </div>
       )}
       {montrerOnglets && (
-        <nav className="onglets" role="tablist" aria-label="Navigation">
-          <button type="button" role="tab" aria-selected={onglet === "jeu"} onClick={() => setOnglet("jeu")}>Jeu</button>
-          <button type="button" role="tab" aria-selected={onglet === "objets"} onClick={() => setOnglet("objets")}>Mes objets</button>
-          <button type="button" role="tab" aria-selected={onglet === "filants"} onClick={() => setOnglet("filants")}>Filants</button>
+        <nav className="onglets" aria-label="Sections de la partie">
+          <button type="button" aria-current={onglet === "jeu" ? "page" : undefined} onClick={() => setOnglet("jeu")}>Jeu</button>
+          <button type="button" aria-current={onglet === "objets" ? "page" : undefined} onClick={() => setOnglet("objets")}>Mes objets</button>
+          <button type="button" aria-current={onglet === "filants" ? "page" : undefined} onClick={() => setOnglet("filants")}>Filants</button>
         </nav>
       )}
       {invitation && <FeuilleInvitation code={etat.code} fermer={fermerInvitation} />}

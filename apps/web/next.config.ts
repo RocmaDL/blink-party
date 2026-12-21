@@ -18,7 +18,22 @@ const config: NextConfig = {
   // Les jeux embarqués vivent dans une iframe sandbox sans origine : pour charger leurs propres fichiers (fetch d’un
   // .wasm ou d’un .pck Godot), les ressources de `public/mini-jeux/` portent un en-tête CORS ouvert (fichiers publics).
   async headers() {
-    return [{ source: "/mini-jeux/:chemin*", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] }];
+    return [
+      {
+        // Toutes les pages. `frame-ancestors 'self'` ne regarde que les ancêtres du document : les iframes de la télé
+        // (plateau Godot, mini-jeux sandboxées sans origine) sont des enfants de la page, pas des ancêtres. Pas de
+        // script-src : Next en développement utilise eval et Godot charge du wasm.
+        source: "/:chemin*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+        ],
+      },
+      { source: "/mini-jeux/:chemin*", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] },
+    ];
   },
   allowedDevOrigins: ipLocale ? [ipLocale] : [],
   reactStrictMode: true,
