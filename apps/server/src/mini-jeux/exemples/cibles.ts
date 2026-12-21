@@ -1,6 +1,6 @@
 // EXEMPLE (rendu « iframe ») : « Cibles ». Des cibles apparaissent à des endroits et des instants tirés de la graine ;
 // chaque joueur touche celles qu’il voit, le plus vite possible (de 10 à 20 points par cible). L’écran de jeu est un
-// petit jeu HTML/canvas qui vit dans une iframe (apps/web/exemples/mini-jeux/cibles/index.html) et parle au cœur par le SDK
+// petit jeu HTML/canvas qui vit dans une iframe (apps/web/exemples/cibles/index.html) et parle au cœur par le SDK
 // `blink-hote.js`. Ce module serveur est identique à celui d’un jeu React : seul le dessin change.
 //
 // NON enregistré en production : il n’entre au registre que si `BLINK_MINI_JEUX_EXEMPLES=1` (voir ../index.ts), et la

@@ -15,7 +15,13 @@ Un mini-jeu web, ce sont deux vues : une pour la Télé, une pour les téléphon
    - `Tele` reçoit `{ vue, etat, maintenant, envoyer }` ; `Telephone` reçoit en plus `prive` et `joueur`. `vue` est ce que le serveur a envoyé dans `miniJeu:vue` (de type `unknown` : lisez-la avec un garde de type, comme `lireVueTele` dans `compte-juste`).
    - `envoyer(message)` transmet `message` tel quel au module serveur (message client `miniJeu`). Sur la Télé, `envoyer` ne fait rien.
    - `maintenant()` donne l’heure du serveur : calculez les comptes à rebours avec `useCompteARebours(finA, maintenant)` ou `useFractionRestante` (`src/lib/horloge.ts`), jamais avec `Date.now()` seul.
-4. **Déclarer dans le registre.** Dans `index.ts`, ajoutez `"mon-jeu": monJeu` à `MINI_JEUX`. La clé est l’identifiant du mini-jeu côté serveur (`miniJeu.id` de l’état public).
+4. **Déclarer dans le registre.** Dans `index.ts`, ajoutez une entrée à `MINI_JEUX`. La clé est l’identifiant du mini-jeu côté serveur (`miniJeu.id` de l’état public). Forme actuelle, qui passe par un manifeste de rendu (`rendu.tsx`) :
+
+   ```ts
+   "mon-jeu": modulePourManifeste(reactDiffere(() => import("./mon-jeu").then((m) => m.monJeu))),
+   ```
+
+   `reactDiffere` charge le module React en différé ; pour un rendu en iframe (HTML, canvas, Godot, protocole `blink-hote/1`), déclarez plutôt un rendu `{ type: "iframe", … }` par surface. La forme directe `"mon-jeu": monJeu` reste acceptée (le générateur `scripts/nouveau-mini-jeu.mjs` l’écrit). Détails : [docs/mini-jeux/](../../../../docs/mini-jeux/README.md).
 
 ## Ce que l’hôte fait pour vous
 

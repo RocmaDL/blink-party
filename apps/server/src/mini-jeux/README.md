@@ -84,9 +84,10 @@ jeu (« déjà répondu », bornes fines, texte d’erreur affiché au joueur) r
 - `BLINK_MINI_JEU=<id>` (variable d’environnement du serveur) force ce mini-jeu à chaque tour. Identifiant inconnu, ou
   nombre de joueurs hors de ses bornes : ignoré avec un avertissement au journal (sélection normale).
 - Banc de conformité : `apps/server/tests/conformite/banc.ts` (`verifierConformiteMiniJeu(module)`), exécuté pour chaque
-  jeu du registre par `tests/conformite-mini-jeux.test.ts`. Point d’accroche : `verificationsSupplementaires` (règles de
-  `DESIGN.md` côté web, à ajouter par le lot suivant). Aides : `tests/aides-mini-jeu.ts` (`bancMiniJeu`,
-  `jouerParcours`, `instanceTest`, `contexteTest`, `HorlogeSimulee` qui exécute vraiment les minuteurs).
+  jeu du registre par `tests/conformite-mini-jeux.test.ts`. Point d’accroche : `verificationsSupplementaires`, branché par `tests/conformite/design-web.ts` (règles de
+  `DESIGN.md` vérifiables dans le code web du jeu). Aides : `tests/aides-mini-jeu.ts` (`bancMiniJeu`, `instanceTest`,
+  `contexteTest`), `jouerParcours` dans `tests/conformite/banc.ts`, `HorlogeSimulee` (exécute vraiment les minuteurs)
+  dans `src/moteur/horloge.ts`. Documentation complète du contrat : [docs/mini-jeux/README.md](../../../../docs/mini-jeux/README.md).
 - Convention : le fichier du jeu s’appelle `<id>.ts` dans ce dossier (le banc y cherche `Math.random`, `Date.now`,
   `setTimeout`).
 

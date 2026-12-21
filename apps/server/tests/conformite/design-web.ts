@@ -15,6 +15,8 @@ export function brancherDesignWeb(): void {
     it("respecte les règles de DESIGN.md vérifiables dans son code web", () => {
       const id = module.declaration.id;
       // Jeux de production : src/mini-jeux/<id>/ ; exemples de la documentation : exemples/<id sans « exemple- »>/.
+      // La télé Godot (exemple-cibles-godot, dossier exemples/godot-cibles) n’est volontairement pas contrôlée : c’est un export
+      // Godot (wasm), sans DOM écrit à la main ; le nom du dossier ne correspond d’ailleurs pas à l’id, donc il est ignoré.
       const dossiers = [join(WEB, "src/mini-jeux", id), join(WEB, "exemples", id.replace(/^exemple-/, ""))].filter((d) => existsSync(d));
       const problemes = dossiers.flatMap((d) => verifierDossier(d, WEB));
       expect(problemes, `\n${formater(problemes)}`).toEqual([]);
