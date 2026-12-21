@@ -1,8 +1,10 @@
 // Lieux du mini-jeu « Balade mystère » : une balade filmée sur YouTube par lieu.
-// Chaque vidéo a été vérifiée le 21/12/2026 : elle existe et accepte l’intégration (réponse 200 de l’oEmbed YouTube,
-// titre et chaîne relevés). Les coordonnées sont celles du centre-ville ou du quartier filmé quand le titre le nomme.
+// Chaque vidéo a été vérifiée le 21/12/2026 : elle existe, accepte l’intégration (oEmbed 200 et `playableInEmbed` du
+// lecteur), n’est ni un direct ni restreinte par l’âge, et sa durée correspond. Titre et chaîne relevés. Les
+// coordonnées sont celles du centre-ville ou du quartier filmé quand le titre le nomme.
 // La seconde de départ est tirée au hasard par le jeu entre 15 % et 70 % de la durée, pour éviter le générique.
-// Ajouter un lieu : vérifier l’oEmbed (https://www.youtube.com/oembed?format=json&url=…), puis l’ajouter ici.
+// Ajouter un lieu : vérifier l’oEmbed (https://www.youtube.com/oembed?format=json&url=…) et, sur la page de la vidéo,
+// `playabilityStatus` (statut OK, `playableInEmbed`), puis l’ajouter ici.
 
 export interface LieuVideo {
   ville: string;
@@ -71,4 +73,51 @@ export const LIEUX_BALADE: readonly LieuVideo[] = [
   { ville: "Oslo", pays: "Norvège", lat: 59.9139, lon: 10.7522, video: "qK8gxK0OAoM", dureeS: 1803, chaine: "NorwegianLarsen" },
   { ville: "Helsinki", pays: "Finlande", lat: 60.1699, lon: 24.9384, video: "J8W_LB6YqcI", dureeS: 3563, chaine: "Atmos Walks" },
   { ville: "Tokyo", pays: "Japon", lat: 35.6762, lon: 139.6503, video: "28ZjrtD_iL0", dureeS: 12604, chaine: "World Wanderings – 4K Walking Tours" },
+  { ville: "Dakar", pays: "Sénégal", lat: 14.6928, lon: -17.4467, video: "1KNGGLBpgPA", dureeS: 3949, chaine: "Kenny Walker" },
+  { ville: "Accra", pays: "Ghana", lat: 5.556, lon: -0.1969, video: "VXUxkr9OsiI", dureeS: 10208, chaine: "4K WALK IN GHANA VIDEOS" },
+  { ville: "Lagos", pays: "Nigeria", lat: 6.4541, lon: 3.3947, video: "LZJ000F-CLc", dureeS: 2899, chaine: "Fragile Rovers" },
+  { ville: "Zanzibar", pays: "Tanzanie", lat: -6.163, lon: 39.189, video: "SGCv2xRf4RY", dureeS: 2615, chaine: "Erman’s Walkscapes" },
+  { ville: "Tunis", pays: "Tunisie", lat: 36.799, lon: 10.171, video: "OpiRUgXkX_s", dureeS: 1788, chaine: "Walks and Adventures" },
+  { ville: "Kigali", pays: "Rwanda", lat: -1.9441, lon: 30.0619, video: "zsF13YUJIsc", dureeS: 4602, chaine: "BLA BLA WALKER 🐧 Tokyo Walking Tour" },
+  { ville: "Johannesburg", pays: "Afrique du Sud", lat: -26.1076, lon: 28.0567, video: "9kS1h4iYBC0", dureeS: 3466, chaine: "Yash Naidoo" },
+  { ville: "Jérusalem", pays: "Israël", lat: 31.7767, lon: 35.2345, video: "g7VCU8nv2U0", dureeS: 5650, chaine: "ExploreTheWorld" },
+  { ville: "Amman", pays: "Jordanie", lat: 31.9539, lon: 35.9106, video: "-rjbq7HK3HU", dureeS: 4194, chaine: "4K WORLD TOUR" },
+  { ville: "Beyrouth", pays: "Liban", lat: 33.8938, lon: 35.5018, video: "GMvpqxOV11c", dureeS: 4172, chaine: "4K WORLD TOUR" },
+  { ville: "Mascate", pays: "Oman", lat: 23.6139, lon: 58.5922, video: "GHoJwXZpxPQ", dureeS: 1952, chaine: "4K NIGHT TOUR" },
+  { ville: "Doha", pays: "Qatar", lat: 25.2854, lon: 51.531, video: "MWvrDzIzfhQ", dureeS: 4293, chaine: "Atmos Walks" },
+  { ville: "Tbilissi", pays: "Géorgie", lat: 41.6938, lon: 44.8015, video: "-pAXbJVqbYA", dureeS: 5716, chaine: "World Wanderings – 4K Walking Tours" },
+  { ville: "Erevan", pays: "Arménie", lat: 40.1792, lon: 44.4991, video: "QKlkvqUKUAE", dureeS: 2845, chaine: "OBSERVER" },
+  { ville: "Bakou", pays: "Azerbaïdjan", lat: 40.3667, lon: 49.8352, video: "dClOFVLFQRo", dureeS: 5960, chaine: "traveler_HIRO" },
+  { ville: "Delhi", pays: "Inde", lat: 28.6562, lon: 77.241, video: "mxQ-uu99CWo", dureeS: 1404, chaine: "Walking in India" },
+  { ville: "Jaipur", pays: "Inde", lat: 26.9239, lon: 75.8267, video: "IxTdsPTeMn8", dureeS: 6232, chaine: "GlobalWalk Tours" },
+  { ville: "Katmandou", pays: "Népal", lat: 27.7046, lon: 85.3076, video: "uuIfmC6H4-4", dureeS: 4951, chaine: "traveler_HIRO" },
+  { ville: "Colombo", pays: "Sri Lanka", lat: 6.9344, lon: 79.8428, video: "_97u8WQ5ICY", dureeS: 1761, chaine: "Aussie Jetsetter" },
+  { ville: "Shanghai", pays: "Chine", lat: 31.24, lon: 121.49, video: "euvrgJKqrNc", dureeS: 6211, chaine: "World Wanderings – 4K Walking Tours" },
+  { ville: "Pékin", pays: "Chine", lat: 39.9042, lon: 116.4074, video: "uTj4l2KWqUc", dureeS: 4114, chaine: "4K WORLD TOUR" },
+  { ville: "Osaka", pays: "Japon", lat: 34.6687, lon: 135.5013, video: "axewALA2s_E", dureeS: 9283, chaine: "World Wanderings – 4K Walking Tours" },
+  { ville: "Manille", pays: "Philippines", lat: 14.5509, lon: 121.0503, video: "QUBv9qM1b4A", dureeS: 11332, chaine: "Manila in 4K" },
+  { ville: "Kuala Lumpur", pays: "Malaisie", lat: 3.1478, lon: 101.6953, video: "sLwhC92mF2k", dureeS: 13534, chaine: "Walking OZ" },
+  { ville: "Hô Chi Minh-Ville", pays: "Viêt Nam", lat: 10.7769, lon: 106.7009, video: "_Rc-sSE29Vc", dureeS: 4025, chaine: "4K WORLD TOUR" },
+  { ville: "Jakarta", pays: "Indonésie", lat: -6.2253, lon: 106.8093, video: "htfALaZ84-I", dureeS: 3616, chaine: "Walking Expedition" },
+  { ville: "Chiang Mai", pays: "Thaïlande", lat: 18.7883, lon: 98.9853, video: "_enulk5K5NY", dureeS: 4351, chaine: "Walking Expedition" },
+  { ville: "Samarcande", pays: "Ouzbékistan", lat: 39.6542, lon: 66.9597, video: "dH6utfe8fGw", dureeS: 3384, chaine: "City Walking Tours" },
+  { ville: "Almaty", pays: "Kazakhstan", lat: 43.238, lon: 76.945, video: "5XKyJe3Viqw", dureeS: 4710, chaine: "World Wanderings – 4K Walking Tours" },
+  { ville: "Madrid", pays: "Espagne", lat: 40.4168, lon: -3.7038, video: "eWITYTwg3-A", dureeS: 6948, chaine: "Wispy Walks" },
+  { ville: "Florence", pays: "Italie", lat: 43.7696, lon: 11.2558, video: "RtJyvZYeQTk", dureeS: 4170, chaine: "Walking Expedition" },
+  { ville: "Munich", pays: "Allemagne", lat: 48.1374, lon: 11.5755, video: "yyDVVh6Achg", dureeS: 14340, chaine: "Walking OZ" },
+  { ville: "Bruxelles", pays: "Belgique", lat: 50.8467, lon: 4.3525, video: "7DNf0c0KSqw", dureeS: 7834, chaine: "Walking OZ" },
+  { ville: "Bruges", pays: "Belgique", lat: 51.2093, lon: 3.2247, video: "zZyOQFpe_lw", dureeS: 3897, chaine: "Walk The Tour" },
+  { ville: "Zurich", pays: "Suisse", lat: 47.3769, lon: 8.5417, video: "z2ukgp0qxDg", dureeS: 3445, chaine: "Swiss Walker" },
+  { ville: "Varsovie", pays: "Pologne", lat: 52.2297, lon: 21.0122, video: "2kSQyVJY2Yc", dureeS: 2011, chaine: "Wonderful World | Warsaw Walking Tours 4K" },
+  { ville: "Belgrade", pays: "Serbie", lat: 44.8176, lon: 20.4633, video: "gfBQJWomAb4", dureeS: 5442, chaine: "4K WORLD TOUR" },
+  { ville: "Dubrovnik", pays: "Croatie", lat: 42.6403, lon: 18.1083, video: "_93zEDEYBf0", dureeS: 4690, chaine: "Arwin Tours" },
+  { ville: "Tallinn", pays: "Estonie", lat: 59.437, lon: 24.7536, video: "l3zXa9UlnvE", dureeS: 4103, chaine: "4K WORLD TOUR" },
+  { ville: "Riga", pays: "Lettonie", lat: 56.9496, lon: 24.1052, video: "Tptns3n91gY", dureeS: 3735, chaine: "Just Driving 4K" },
+  { ville: "Lyon", pays: "France", lat: 45.764, lon: 4.8357, video: "QhxzuHBdl38", dureeS: 3345, chaine: "Traveling Eleph" },
+  { ville: "Marseille", pays: "France", lat: 43.2965, lon: 5.3698, video: "tGAjSJbNsok", dureeS: 6952, chaine: "Walk The Tour" },
+  { ville: "La Valette", pays: "Malte", lat: 35.8989, lon: 14.5146, video: "6EXe8RhZvFk", dureeS: 4527, chaine: "Gimbal Walk TV" },
+  { ville: "Ljubljana", pays: "Slovénie", lat: 46.0511, lon: 14.5051, video: "Z6aFOhdKkdE", dureeS: 3916, chaine: "Slovenia Walks & Views" },
+  { ville: "Los Angeles", pays: "États-Unis", lat: 34.0522, lon: -118.2437, video: "6ycuCtvqRks", dureeS: 13442, chaine: "Walking OZ" },
+  { ville: "Las Vegas", pays: "États-Unis", lat: 36.1147, lon: -115.1728, video: "p_GnUkm-G1M", dureeS: 9277, chaine: "Wind Walk Travel Videos" },
+  { ville: "La Nouvelle-Orléans", pays: "États-Unis", lat: 29.9584, lon: -90.0644, video: "grN4Oacu1fM", dureeS: 8567, chaine: "Nature Harmony TV" },
 ];

@@ -2,10 +2,11 @@
 // 1. La conformité au contrat est vérifiée par le banc commun (apps/server/tests/conformite/banc.ts).
 // 2. Ci-dessous, les cas propres à la règle : distance, points, manches, départage, messages d’une autre manche.
 import { describe, expect, it } from "vitest";
-import type { VueTeleBaladeMystere } from "@blink/shared";
+import { ID_BALADE_MYSTERE, type VueTeleBaladeMystere } from "@blink/shared";
 import { baladeMystere, distanceKm, pointsPour } from "../src/mini-jeux/balade-mystere.js";
 import { LIEUX_BALADE } from "../src/mini-jeux/balade-mystere-lieux.js";
 import { instanceTest } from "./aides-mini-jeu.js";
+import { avancerJusqua, banc3 } from "./aides.js";
 import { verifierConformiteMiniJeu } from "./conformite/banc.js";
 
 verifierConformiteMiniJeu(baladeMystere);
@@ -143,5 +144,44 @@ describe("Balade mystère : manches", () => {
     // j3 a 0 point aussi (antipode) mais une distance cumulée plus petite que « aucune épingle ».
     expect(classement[0]).toBe("j3");
     inst.detruire();
+  });
+});
+
+describe("Balade mystère dans une vraie partie (moteur, plateau, récompenses)", () => {
+  it("tirée par le moteur, jouée en trois manches, elle désigne le gagnant des récompenses", () => {
+    const avant = process.env["BLINK_MINI_JEU"];
+    process.env["BLINK_MINI_JEU"] = ID_BALADE_MYSTERE;
+    try {
+      const banc = banc3();
+      const p = banc.partie;
+      avancerJusqua(banc, () => p.s.phase === "mini_jeu" && p.s.sousPhase === "jeu");
+      expect(p.s.miniJeu?.id).toBe(ID_BALADE_MYSTERE);
+
+      // À chaque manche ouverte : j1 vise juste, j2 à côté, j3 loin. Le lieu se lit dans la vidéo que montre la télé.
+      const joues = new Set<number>();
+      avancerJusqua(banc, () => {
+        const derniere = [...banc.rec.vues].reverse().find((v) => v.cible === "tele")?.vue as VueTeleBaladeMystere | undefined;
+        if (derniere?.etape === "jeu" && derniere.mode === "devinette" && !joues.has(derniere.manche) && banc.horloge.maintenant() >= derniere.ouvertA) {
+          joues.add(derniere.manche);
+          const lieu = LIEUX_BALADE.find((l) => l.video === derniere.video.id)!;
+          p.envoyerMiniJeu("j1", { manche: derniere.manche, lat: lieu.lat, lon: lieu.lon });
+          p.envoyerMiniJeu("j2", { manche: derniere.manche, lat: lieu.lat + 2, lon: lieu.lon });
+          p.envoyerMiniJeu("j3", { manche: derniere.manche, lat: -lieu.lat, lon: lieu.lon > 0 ? lieu.lon - 180 : lieu.lon + 180 });
+        }
+        return p.s.phase !== "mini_jeu";
+      });
+
+      expect(joues.size).toBe(3);
+      expect(banc.rec.erreurs).toEqual([]);
+      expect(p.s.recompenses?.gagnant).toBe("j1");
+      // Pendant les devinettes, aucun téléphone ne reçoit le lieu.
+      for (const v of banc.rec.vues) {
+        const vue = v.vue as { etape?: string; mode?: string };
+        if (v.cible !== "tele" && vue.etape === "jeu" && vue.mode === "devinette") expect(JSON.stringify(vue)).not.toMatch(/ville|lat"/);
+      }
+    } finally {
+      if (avant === undefined) delete process.env["BLINK_MINI_JEU"];
+      else process.env["BLINK_MINI_JEU"] = avant;
+    }
   });
 });
