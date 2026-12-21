@@ -44,6 +44,7 @@ func demarrer(p: Plateau) -> void:
 	lecteur.animateur = animateur
 	lecteur.lot_joue.connect(_sur_lot_joue)
 	lecteur.file_vide.connect(_sur_file_vide)
+	lecteur.anomalie.connect(_sur_anomalie)
 	plateau.construit.connect(_sur_plateau_complet)
 	etat.joueurs_changes.connect(_creer_joueurs)
 	etat.recale.connect(_recaler_vue)
@@ -105,6 +106,11 @@ func _sur_plateau_complet() -> void:
 	_lots_retenus = []
 	for lot: Variant in lots:
 		recevoir_evenements(lot as Array)
+
+
+func _sur_anomalie(message: String) -> void:
+	if envoyer_fini:
+		Pont.envoyer("erreur", {"message": message})
 
 
 func _sur_delai() -> void:

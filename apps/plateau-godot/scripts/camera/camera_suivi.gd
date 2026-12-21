@@ -29,6 +29,7 @@ var _yaw: float = 0.0            # radians, lissé
 var _yaw_voulu: float = 0.0
 var _libre: bool = false
 var _tween: Tween = null
+var _survol_actif: bool = false
 ## Volumes que la caméra ne doit pas traverser (cases suspendues des navettes, leurs supports et leurs arcs).
 ## Pendant le suivi, la caméra raccourcit son bras (distance) juste avant d’en toucher un, comme un bras à ressort :
 ## sans cela, elle passait dans une case suspendue et un grand aplat vert cachait l’écran.
@@ -118,13 +119,14 @@ func survoler(points: Array[Vector3], duree: float, yaws: Array[float] = [], dis
 	_regard_voulu = points[0]
 	if not yaws.is_empty():
 		_yaw_voulu = deg_to_rad(yaws[0])
+	_survol_actif = true
 	_tween = create_tween()
 	var par_point: float = duree / maxf(points.size(), 1)
 	for i: int in range(points.size()):
 		_tween.tween_property(self, "_regard_voulu", points[i], par_point).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		if i < yaws.size():
 			_tween.parallel().tween_callback(regler_yaw.bind(yaws[i]))
-	_tween.tween_callback(survol_fini.emit)
+	_tween.tween_callback(_terminer_survol)
 
 
 ## Place la caméra tout de suite (sans amortissement), utile aux captures.
@@ -141,10 +143,19 @@ func snap() -> void:
 	_appliquer()
 
 
+func _terminer_survol() -> void:
+	_survol_actif = false
+	survol_fini.emit()
+
+
+## Un survol interrompu (autre commande de caméra) émet tout de même `survol_fini` : son attente reprend.
 func _arreter_tween() -> void:
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
 	_tween = null
+	if _survol_actif:
+		_survol_actif = false
+		survol_fini.emit()
 
 
 func _process(delta: float) -> void:

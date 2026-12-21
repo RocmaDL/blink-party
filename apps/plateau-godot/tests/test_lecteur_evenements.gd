@@ -6,6 +6,10 @@ class FauxAnimateur:
 	var appels: Array = []          # un élément par appel : liste d’événements reçus
 	var duree: float = 0.08
 	var arbre: SceneTree
+	var nb_interruptions: int = 0
+
+	func interrompre() -> void:
+		nb_interruptions += 1
 
 	func jouer(evs: Array) -> void:
 		appels.append(evs.duplicate())
@@ -104,3 +108,123 @@ func test_groupe_trop_long_ne_bloque_pas() -> void:
 	_lecteur.recevoir_lot([_ev("m1", "message", {"texte": "a"})])
 	await wait_for_signal(_lecteur.file_vide, 2.0)
 	assert_signal_emit_count(_lecteur, "lot_joue", 1)
+
+
+func test_doublon_acquitte_sans_rejouer() -> void:
+	_lecteur.recevoir_lot([_ev("d1", "message", {"texte": "a"})])
+	_lecteur.recevoir_lot([_ev("d1", "message", {"texte": "a"}), _ev("d2", "message", {"texte": "b"})])
+	await wait_for_signal(_lecteur.file_vide, 3.0)
+	assert_eq(_anim.appels.size(), 2, "d1 n’est joué qu’une fois")
+	assert_signal_emit_count(_lecteur, "lot_joue", 2)
+	assert_eq(get_signal_parameters(_lecteur, "lot_joue", 1), [PackedStringArray(["d1", "d2"])], "le doublon est tout de même acquitté")
+	assert_eq(_lecteur.nb_doublons, 1)
+
+
+func test_ensemble_des_ids_borne() -> void:
+	for i: int in range(LecteurEvenements.MAX_IDS_JOUES + 50):
+		_lecteur._memoriser_id("x%d" % i)
+	assert_eq(_lecteur._ids_joues.size(), LecteurEvenements.MAX_IDS_JOUES)
+	assert_false(_lecteur.a_deja_joue("x0"), "les plus anciens sont oubliés")
+	assert_true(_lecteur.a_deja_joue("x%d" % (LecteurEvenements.MAX_IDS_JOUES + 49)))
+
+
+func test_delai_depasse_interrompt_et_passe_au_suivant() -> void:
+	_anim.duree = 0.6
+	_lecteur.delai_max_s = 0.1
+	_lecteur.recevoir_lot([_ev("t1", "message", {"texte": "long"})])
+	_lecteur.recevoir_lot([_ev("t2", "message", {"texte": "suivant"})])
+	await wait_for_signal(_lecteur.file_vide, 3.0)
+	assert_eq(_anim.nb_interruptions, 2, "chaque groupe abandonné est interrompu")
+	assert_signal_emit_count(_lecteur, "lot_joue", 2)
+	assert_eq(_lecteur.nb_delais_depasses, 2)
+	assert_signal_emitted(_lecteur, "anomalie")
+	# les anciens groupes, qui finissent après coup, ne concluent pas une seconde fois
+	await wait_seconds(0.9)
+	assert_signal_emit_count(_lecteur, "lot_joue", 2)
+
+
+func test_groupe_qui_finit_a_temps_n_est_pas_interrompu() -> void:
+	_anim.duree = 0.05
+	_lecteur.delai_max_s = 1.0
+	_lecteur.recevoir_lot([_ev("o1", "message", {"texte": "ok"})])
+	await wait_for_signal(_lecteur.file_vide, 2.0)
+	assert_eq(_anim.nb_interruptions, 0)
+	assert_eq(_lecteur.nb_delais_depasses, 0)
+	assert_eq(_lecteur.get_child_count(), 0, "le minuteur de secours est retiré")
+
+
+func test_scene_longue_suit_sa_duree_annoncee() -> void:
+	# Une scène annonce sa durée (Blinks filants : 15 s) : le plafond fixe ne doit pas l’abandonner avant.
+	_anim.duree = 0.3
+	_lecteur.delai_max_s = 0.1
+	_lecteur.recevoir_lot([_ev("s1", "scene", {"nom": "blink_filant", "dureeMs": 400})])
+	await wait_for_signal(_lecteur.file_vide, 3.0)
+	assert_eq(_lecteur.nb_delais_depasses, 0, "la durée annoncée prime sur le plafond fixe")
+	assert_eq(_anim.nb_interruptions, 0)
+
+
+func test_anomalies_comptees_sans_spam() -> void:
+	var lot: Array = []
+	for i: int in range(10):
+		lot.append(42)    # pas un objet
+	_lecteur.recevoir_lot(lot)
+	await wait_for_signal(_lecteur.file_vide, 2.0)
+	assert_eq(_lecteur.nb_anomalies, 10)
+	assert_signal_emit_count(_lecteur, "anomalie", LecteurEvenements.MAX_ANOMALIES_SIGNALEES)
+	assert_signal_emit_count(_lecteur, "lot_joue", 1)
+
+
+class Emetteur:
+	extends RefCounted
+	signal jamais
+
+
+func test_animateur_interrompu_n_est_pas_poursuivi() -> void:
+	var a: AnimateurPlateau = AnimateurPlateau.new()
+	add_child_autofree(a)
+	var etat: Dictionary = {"fini": false}
+	var f: Callable = func() -> void:
+		await a._attendre(0.05)
+		etat["fini"] = true
+	f.call()
+	a.interrompre()
+	await wait_seconds(0.2)
+	assert_false(etat["fini"], "la coroutine abandonnée ne reprend pas")
+
+
+func test_attente_de_signal_plafonnee() -> void:
+	var a: AnimateurPlateau = AnimateurPlateau.new()
+	add_child_autofree(a)
+	var e: Emetteur = Emetteur.new()
+	var etat: Dictionary = {"fini": false}
+	var f: Callable = func() -> void:
+		await a._attendre_signal(e.jamais, 0.05)
+		etat["fini"] = true
+	f.call()
+	await wait_seconds(0.25)
+	assert_true(etat["fini"], "un signal qui ne vient jamais ne bloque pas")
+	assert_false(e.jamais.has_connections(), "aucune connexion ne reste")
+
+
+func test_survol_interrompu_emet_survol_fini() -> void:
+	var cam: CameraSuivi = CameraSuivi.new()
+	add_child_autofree(cam)
+	watch_signals(cam)
+	var points: Array[Vector3] = [Vector3.ZERO, Vector3(5, 0, 0)]
+	cam.survoler(points, 5.0)
+	assert_signal_not_emitted(cam, "survol_fini")
+	cam.regarder(Vector3.ZERO, 20.0)    # autre commande : le survol est coupé
+	assert_signal_emit_count(cam, "survol_fini", 1)
+	cam.regler_yaw(10.0)
+	assert_signal_emit_count(cam, "survol_fini", 1, "pas d’émission en dehors d’un survol")
+
+
+func test_second_parcours_emet_parcours_fini() -> void:
+	var pion: Pion = Pion.new()
+	add_child_autofree(pion)
+	watch_signals(pion)
+	var cibles: Array[Vector3] = [Vector3(1, 0, 0)]
+	pion.parcourir(cibles)
+	assert_signal_not_emitted(pion, "parcours_fini")
+	pion.parcourir(cibles)
+	assert_signal_emit_count(pion, "parcours_fini", 1, "le premier parcours, remplacé, est conclu")

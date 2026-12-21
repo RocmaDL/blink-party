@@ -221,7 +221,9 @@ func masquer_compteur() -> void:
 ## Saute d’une case à l’autre : 0,45 s par case, arc amorti, écrasement à l’atterrissage.
 func parcourir(positions: Array[Vector3], levees: Array = []) -> void:
 	if _tween != null and _tween.is_valid():
+		# Un parcours encore en cours est remplacé : on le termine pour que son attente reprenne.
 		_tween.kill()
+		parcours_fini.emit()
 	if positions.is_empty():
 		parcours_fini.emit()
 		return
@@ -235,6 +237,15 @@ func parcourir(positions: Array[Vector3], levees: Array = []) -> void:
 		_tween.tween_callback(_atterrir.bind(i, arrivee))
 		depart = arrivee
 	_tween.tween_callback(parcours_fini.emit)
+
+
+## Arrête le parcours en cours sur place, sans rien émettre (voir `AnimateurPlateau.interrompre`).
+func arreter_parcours() -> void:
+	if _tween != null and _tween.is_valid():
+		_tween.kill()
+	_tween = null
+	if _corps != null:
+		_corps.scale = Vector3.ONE
 
 
 func _saut(t: float, a: Vector3, b: Vector3, levee: float = 0.0) -> void:

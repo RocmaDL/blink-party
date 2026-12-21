@@ -87,6 +87,14 @@ func lancer(valeur: int, yaw_deg: float = 0.0) -> void:
 	_tween.tween_callback(_terminer)
 
 
+## Abandonne le lancer en cours : tween tué, dé masqué, sans émettre `fini` (l’appelant a renoncé à l’attendre).
+func interrompre() -> void:
+	if _tween != null and _tween.is_valid():
+		_tween.kill()
+	_tween = null
+	visible = false
+
+
 func _vol(t: float, q_deb: Quaternion, q_fin: Quaternion) -> void:
 	# deux tours et demi : l’angle décroît jusqu’à la position finale
 	var spin: Quaternion = Quaternion(Vector3(0.6, 1.0, 0.35).normalized(), (1.0 - t) * TAU * 2.5)

@@ -125,6 +125,19 @@ func _volume_db(cle: String, defaut: float) -> float:
 	return linear_to_db(clampf(float(info.get("volume", defaut)), 0.01, 2.0))
 
 
+## À la sortie (fin des tests, fermeture), les lecteurs lâchent leurs flux : sinon le moteur signale
+## des instances Ogg et des ressources encore utilisées.
+func _exit_tree() -> void:
+	for t: Tween in [_tween_musique, _tween_ambiance]:
+		if t != null and t.is_valid():
+			t.kill()
+	for lecteur: AudioStreamPlayer in _voix + [_musique, _ambiance]:
+		if lecteur != null:
+			lecteur.stop()
+			lecteur.stream = null
+	_flux.clear()
+
+
 ## Lance une musique en boucle avec fondu (`""` l’arrête).
 func musique(cle: String) -> void:
 	if cle == _musique_cle:

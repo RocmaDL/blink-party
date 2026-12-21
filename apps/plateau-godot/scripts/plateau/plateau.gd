@@ -185,6 +185,9 @@ func _construire_apres_quai() -> void:
 		if Tranches.synchrone:
 			break
 		await get_tree().process_frame
+	if not Tranches.synchrone:
+		await Prechauffage.lancer(_racine_decor, camera)
+		_tc("prechauffage")
 	Tranches.commencer()
 	await _construire_plateau()
 

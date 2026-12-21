@@ -100,6 +100,8 @@ func test_changement_de_profil_reconfigure_le_pion() -> void:
 	var fond: Color = (pastille.material_override as StandardMaterial3D).albedo_color
 	assert_eq(fond, QuaiSceneScript.COULEURS["lagon"])
 	assert_eq(quai.pions.size(), 1)
+	# les anciens corps remplacés par `reconfigurer` sont libérés au prochain passage : on le laisse venir
+	await wait_process_frames(2)
 
 
 func test_pastilles_au_dessus_de_la_tete_sans_chevauchement() -> void:

@@ -14,8 +14,28 @@ const RECUL_DE: float = 2.5
 
 var plateau: Plateau
 var etat: EtatPlateau
+## Groupe des effets visuels temporaires (étiquettes, anneaux, coffre) : `interrompre` les libère.
+const GROUPE_EFFETS: StringName = &"effet_animateur"
+## Groupe des scènes spéciales en cours (achat, vol) : `interrompre` les libère.
+const GROUPE_SCENES: StringName = &"scene_animateur"
+## Marge ajoutée à la durée attendue d’une animation avant d’abandonner l’attente de son signal.
+const MARGE_ATTENTE_S: float = 3.0
+
+signal _reveil(jeton: int)
+## Jamais émis : une coroutine abandonnée (voir `interrompre`) s’y suspend pour de bon.
+signal _abandon
+
 var _vol_en_attente: Dictionary = {}
 var _de2: De3D
+var _generation: int = 0          # +1 à chaque `interrompre` : les anciennes coroutines ne poursuivent pas
+var _jeton_attente: int = 0
+var _tweens: Array[Tween] = []
+var _recul_actif: bool = false
+var _son_de: Callable = Sons.jouer.bind("de_stop")
+var _pion_pas: Pion = null
+var _fin_pas: Callable = Callable()
+var _pion_rapetisse: Pion = null
+var _echelle_pion: float = 1.0
 
 
 func jouer(evs: Array) -> void:
@@ -59,7 +79,85 @@ func jouer(evs: Array) -> void:
 
 
 func _attendre(s: float) -> void:
+	var g: int = _generation
 	await get_tree().create_timer(s).timeout
+	await _garde(g)
+
+
+## Si `interrompre` a eu lieu pendant l’attente, la coroutine appelante est abandonnée ici.
+func _garde(g: int) -> void:
+	if g != _generation:
+		await _abandon
+
+
+## Attend `signal_` au plus `plafond` secondes : une animation interrompue ou perdue ne bloque jamais le lecteur.
+func _attendre_signal(signal_: Signal, plafond: float) -> void:
+	var g: int = _generation
+	_jeton_attente += 1
+	var jeton: int = _jeton_attente
+	var reveil: Callable = _reveil.emit.bind(jeton)
+	signal_.connect(reveil, CONNECT_ONE_SHOT)
+	get_tree().create_timer(plafond).timeout.connect(reveil)
+	while true:
+		var j: int = await _reveil
+		if j == jeton:
+			break
+	if signal_.is_connected(reveil):
+		signal_.disconnect(reveil)
+	await _garde(g)
+
+
+## Tween lié au nœud animé (il meurt avec lui) et suivi pour être tué par `interrompre`.
+func _tween_sur(noeud: Node) -> Tween:
+	var t: Tween = noeud.create_tween()
+	_tweens = _tweens.filter(func(x: Tween) -> bool: return x.is_valid())
+	_tweens.append(t)
+	return t
+
+
+func _effet(noeud: Node) -> void:
+	noeud.add_to_group(GROUPE_EFFETS)
+
+
+## Abandonne tout ce qui est en cours (délai du lecteur dépassé) : tweens tués, caméra, dé, pions,
+## scènes spéciales et effets rétablis ou libérés ; les coroutines en attente ne reprennent plus.
+func interrompre() -> void:
+	_generation += 1
+	for t: Tween in _tweens:
+		if t != null and t.is_valid():
+			t.kill()
+	_tweens.clear()
+	if plateau == null:
+		return
+	if _pion_pas != null and is_instance_valid(_pion_pas):
+		if _fin_pas.is_valid() and _pion_pas.pas_fini.is_connected(_fin_pas):
+			_pion_pas.pas_fini.disconnect(_fin_pas)
+		_pion_pas.arreter_parcours()
+		_pion_pas.masquer_compteur()
+		_pion_pas.afficher_pseudo(true)
+	_pion_pas = null
+	_fin_pas = Callable()
+	if _pion_rapetisse != null and is_instance_valid(_pion_rapetisse):
+		_pion_rapetisse.scale = Vector3.ONE * _echelle_pion
+	_pion_rapetisse = null
+	if plateau.de != null:
+		if plateau.de.frappe.is_connected(_son_de):
+			plateau.de.frappe.disconnect(_son_de)
+		plateau.de.interrompre()
+	if _de2 != null and is_instance_valid(_de2):
+		_de2.interrompre()
+	if _recul_actif and plateau.camera != null:
+		plateau.camera.zoom(plateau.camera.distance_suivi)
+	_recul_actif = false
+	for n: Node in get_tree().get_nodes_in_group(GROUPE_SCENES):
+		if is_instance_valid(n) and plateau.is_ancestor_of(n):
+			n.queue_free()
+	for n: Node in get_tree().get_nodes_in_group(GROUPE_EFFETS):
+		if is_instance_valid(n) and plateau.is_ancestor_of(n):
+			n.queue_free()
+	_vol_en_attente = {}
+	plateau.cacher_titre_si_besoin()
+	plateau.replacer_toutes(true)
 
 
 func _pion(id: String) -> Pion:
@@ -127,8 +225,10 @@ func _de(ev: Dictionary) -> void:
 	var deux: bool = valeurs.size() >= 2
 	plateau.de.position = pion.position + haut + (droite * -0.85 if deux else Vector3.ZERO)
 	Sons.jouer("de_roule")
-	plateau.de.frappe.connect(Sons.jouer.bind("de_stop"), CONNECT_ONE_SHOT)
+	if not plateau.de.frappe.is_connected(_son_de):
+		plateau.de.frappe.connect(_son_de, CONNECT_ONE_SHOT)
 	# cadrage : la caméra recule pendant le lancer pour garder le dé dans le cadre
+	_recul_actif = true
 	plateau.camera.zoom(plateau.camera.distance_suivi + RECUL_DE)
 	plateau.de.lancer(int(valeurs[0]), yaw)
 	if deux:
@@ -137,7 +237,10 @@ func _de(ev: Dictionary) -> void:
 			plateau.add_child(_de2)
 		_de2.position = pion.position + haut + droite * 0.85
 		_de2.lancer(int(valeurs[1]), yaw)
-	await plateau.de.fini
+	await _attendre_signal(plateau.de.fini, Rythme.duree("de") + MARGE_ATTENTE_S)
+	if plateau.de.frappe.is_connected(_son_de):
+		plateau.de.frappe.disconnect(_son_de)
+	_recul_actif = false
 	plateau.camera.zoom(plateau.camera.distance_suivi)    # fin du recul : retour à la distance de suivi
 	if deux:
 		_nombre_flottant(pion, "= %d" % total, LAMPE, 1.0)
@@ -189,10 +292,17 @@ func _pas(evs: Array) -> void:
 		Sons.jouer("compteur_tic", index)
 		if index < cibles.size() - 1:
 			(plateau.cases[cibles[index]] as CasePlateau).passage()
+	if _pion_pas != null and is_instance_valid(_pion_pas) and _fin_pas.is_valid() and _pion_pas.pas_fini.is_connected(_fin_pas):
+		_pion_pas.pas_fini.disconnect(_fin_pas)
+	_pion_pas = pion
+	_fin_pas = fin_pas
 	pion.pas_fini.connect(fin_pas)
 	pion.parcourir(positions, levees)
-	await pion.parcours_fini
-	pion.pas_fini.disconnect(fin_pas)
+	await _attendre_signal(pion.parcours_fini, positions.size() * Rythme.duree("saut_case") + MARGE_ATTENTE_S)
+	if pion.pas_fini.is_connected(fin_pas):
+		pion.pas_fini.disconnect(fin_pas)
+	_pion_pas = null
+	_fin_pas = Callable()
 	var derniere: String = cibles[cibles.size() - 1]
 	if restants[restants.size() - 1] <= 0:
 		plateau.poser_sur_case(jid, derniere)
@@ -234,7 +344,9 @@ func _deplacement(ev: Dictionary) -> void:
 	plateau.suivre_joueur(jid)
 	# déplacement forcé : le pion rétrécit, réapparaît à l’arrivée avec un petit tourbillon
 	var echelle: float = pion.scale.x
-	var t: Tween = create_tween()
+	_pion_rapetisse = pion
+	_echelle_pion = echelle
+	var t: Tween = _tween_sur(pion)
 	t.tween_property(pion, "scale", Vector3.ONE * 0.05, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	Sons.jouer("piege")
 	await _attendre(0.35)
@@ -243,8 +355,9 @@ func _deplacement(ev: Dictionary) -> void:
 	plateau.camera.regler_yaw(plateau.yaw_pour_case(cible))
 	plateau.camera.suivre(pion)
 	await _attendre(0.45)
-	var t2: Tween = create_tween()
+	var t2: Tween = _tween_sur(pion)
 	t2.tween_property(pion, "scale", Vector3.ONE * echelle, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_pion_rapetisse = null
 	pion.rebondir()
 	plateau.replacer_toutes(true)
 	await _attendre(0.5)
@@ -271,7 +384,10 @@ func _pieces(ev: Dictionary) -> void:
 func _blink_achete(ev: Dictionary) -> void:
 	var s: SceneAchatBlink = SCENE_ACHAT.instantiate() as SceneAchatBlink
 	plateau.add_child(s)
+	s.add_to_group(GROUPE_SCENES)
+	var g: int = _generation
 	await s.jouer(plateau, ev)
+	await _garde(g)
 	s.queue_free()
 
 
@@ -295,7 +411,7 @@ func _blink_deplace(ev: Dictionary) -> void:
 	var milieu: Vector3 = (a + b) * 0.5
 	plateau.camera.regarder(milieu, clampf(14.0 + dist * 0.45, 14.0, 60.0))
 	Sons.jouer("blink_apparait")
-	var t: Tween = create_tween()
+	var t: Tween = _tween_sur(marque)
 	t.tween_method(func(u: float) -> void: marque.position = Navettes.point_courbe(a, b, 3.0 + dist * 0.18, u), 0.0, 1.0, 1.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await _attendre(2.0)
 	plateau.placer_blink(vers)
@@ -325,9 +441,10 @@ func _objet_gagne(ev: Dictionary) -> void:
 		var coffre: Node3D = OutilsMesh.modele_centre("res://assets/tiers/kenney/platformer-kit/chest.glb", true, 3.0)
 		coffre.scale = Vector3.ONE * 2.4
 		plateau.add_child(coffre)
+		_effet(coffre)
 		coffre.position = pion.position + Vector3(0, pion.hauteur + 1.2, 0)
 		coffre.scale = Vector3.ZERO
-		var t: Tween = create_tween()
+		var t: Tween = _tween_sur(coffre)
 		t.tween_property(coffre, "scale", Vector3.ONE * 2.4, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		t.parallel().tween_property(coffre, "rotation:y", TAU, 1.2)
 		t.tween_property(coffre, "position:y", coffre.position.y + 1.2, 0.4)
@@ -370,7 +487,7 @@ func _debut_de_manche(n: int, total: int, navette: int, texte: String) -> void:
 	plateau.interface.titre_scene("Tour %d sur %d" % [n, total], "La navette %d est ouverte" % navette if navette > 0 else "", Color("7BFFE8"), Rythme.duree("debut_tour") * 0.45)
 	Sons.jouer("annonce_tour")
 	plateau.survoler_quartiers(Rythme.duree("debut_tour"))
-	await plateau.camera.survol_fini
+	await _attendre_signal(plateau.camera.survol_fini, Rythme.duree("debut_tour") + MARGE_ATTENTE_S)
 	plateau.cacher_titre_si_besoin()
 
 
@@ -382,11 +499,14 @@ func _scene(ev: Dictionary) -> void:
 		"vol_blink":
 			var s: SceneVolBlink = SCENE_VOL.instantiate() as SceneVolBlink
 			plateau.add_child(s)
+			s.add_to_group(GROUPE_SCENES)
 			var params: Dictionary = donnees.duplicate()
 			if params.is_empty() and not _vol_en_attente.is_empty():
 				params = {"voleurId": _vol_en_attente.get("voleurId"), "victimeId": _vol_en_attente.get("victimeId")}
 			_vol_en_attente = {}
+			var g: int = _generation
 			await s.jouer(plateau, params)
+			await _garde(g)
 			s.queue_free()
 		"echange_pieces":
 			await _echange_pieces(donnees, minf(duree, 4.0))
@@ -436,8 +556,9 @@ func _nombre_flottant(pion: Pion, texte: String, couleur: Color, duree: float) -
 	l.render_priority = 7
 	l.position = pion.position + Vector3(0, pion.hauteur + 1.2, 0.3)
 	plateau.add_child(l)
+	_effet(l)
 	l.scale = Vector3.ZERO
-	var t: Tween = create_tween()
+	var t: Tween = _tween_sur(l)
 	t.tween_property(l, "scale", Vector3.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	t.parallel().tween_property(l, "position:y", l.position.y + 0.9, duree)
 	t.tween_property(l, "modulate:a", 0.0, 0.25)
@@ -461,7 +582,8 @@ func _tourbillon(pos: Vector3) -> void:
 		m.scale = Vector3(1, 0.3, 1)
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		plateau.add_child(m)
-		var t: Tween = create_tween()
+		_effet(m)
+		var t: Tween = _tween_sur(m)
 		t.tween_property(m, "rotation:y", TAU * (2.0 + i), 3.0)
 		t.parallel().tween_property(m, "position:y", m.position.y + 3.0, 3.0)
 		t.parallel().tween_property(m, "scale", Vector3(2.2, 0.3, 2.2), 3.0)
