@@ -1,12 +1,21 @@
 // Registre des mini-jeux côté web : identifiant du mini-jeu (celui du module serveur) → ses deux vues.
+// Chaque entrée déclare, par surface, un rendu (`react` chargé en différé, ou `iframe`) : voir rendu.tsx.
 // Ajouter un mini-jeu : voir README.md dans ce dossier.
 
 import type { ModuleMiniJeu } from "./types";
-import { compteJuste } from "./compte-juste";
+import { modulePourManifeste, reactDiffere } from "./rendu";
 
 export const MINI_JEUX: Record<string, ModuleMiniJeu> = {
-  "compte-juste": compteJuste,
+  "compte-juste": modulePourManifeste(reactDiffere(() => import("./compte-juste").then((m) => m.compteJuste))),
 };
+
+// Exemples de la documentation (iframe) : réservés au développement, absents du build de production.
+// `require` dans une branche constante : webpack supprime la branche (et le module) du build de production,
+// ce qu’un `import` statique ne ferait pas.
+if (process.env.NODE_ENV !== "production") {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  Object.assign(MINI_JEUX, (require("./exemples") as typeof import("./exemples")).MINI_JEUX_EXEMPLES);
+}
 
 export function trouverMiniJeu(id: string): ModuleMiniJeu | null {
   return MINI_JEUX[id] ?? MINI_JEUX[id.replace(/_/g, "-")] ?? null;

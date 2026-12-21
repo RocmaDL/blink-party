@@ -1,5 +1,6 @@
 node_modules/
 .next/
+.next-*/
 dist/
 coverage/
 .env
@@ -11,3 +12,7 @@ playwright-report/
 
 apps/web/public/plateau/
 apps/plateau-godot/.godot/
+
+# Exemple Godot (télé) : projet d’outils et export web des exemples
+outils/mini-jeu-godot/.godot/
+apps/web/exemples/godot-*/

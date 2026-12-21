@@ -9,7 +9,7 @@
     "start": "next start -H 0.0.0.0 -p 3000",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "node --test src/lib/*.test.ts src/telephone/*.test.ts"
+    "test": "node --test src/lib/*.test.ts src/telephone/*.test.ts src/mini-jeux/*.test.ts src/mini-jeux/hotes/*.test.ts"
   },
   "dependencies": {
     "@blink/shared": "*",

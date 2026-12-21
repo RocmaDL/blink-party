@@ -1,0 +1,23 @@
+// Branche sur le banc de conformité les règles de DESIGN.md vérifiables côté web (texte télé ≥ 36 px, boutons ≥ 48 px,
+// jaune réservé au Blink, mouvement en transform/opacity) : le même contrôle que `npm test -w apps/web`
+// (apps/web/src/mini-jeux/design.ts), appliqué au dossier web du jeu s’il existe.
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { expect, it } from "vitest";
+import { formater, verifierDossier } from "../../../web/src/mini-jeux/design.js";
+import { verificationsSupplementaires } from "./banc.js";
+
+const WEB = join(dirname(fileURLToPath(import.meta.url)), "../../../web");
+
+export function brancherDesignWeb(): void {
+  verificationsSupplementaires.push((module) => {
+    it("respecte les règles de DESIGN.md vérifiables dans son code web", () => {
+      const id = module.declaration.id;
+      // Jeux de production : src/mini-jeux/<id>/ ; exemples de la documentation : exemples/<id sans « exemple- »>/.
+      const dossiers = [join(WEB, "src/mini-jeux", id), join(WEB, "exemples", id.replace(/^exemple-/, ""))].filter((d) => existsSync(d));
+      const problemes = dossiers.flatMap((d) => verifierDossier(d, WEB));
+      expect(problemes, `\n${formater(problemes)}`).toEqual([]);
+    });
+  });
+}

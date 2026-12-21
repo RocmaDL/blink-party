@@ -192,7 +192,9 @@ export function verifierConformiteMiniJeu(m: ModuleMiniJeu): void {
     });
 
     it("n’utilise ni Math.random ni Date.now (ni d’autre source de temps ou de hasard) dans son fichier", () => {
-      const fichier = join(DOSSIER_JEUX, `${decl.id}.ts`);
+      // Convention : `<id>.ts` ; les exemples de la documentation vivent dans `exemples/<id sans « exemple- »>.ts`.
+      const candidats = [join(DOSSIER_JEUX, `${decl.id}.ts`), join(DOSSIER_JEUX, "exemples", `${decl.id.replace(/^exemple-/, "")}.ts`)];
+      const fichier = candidats.find((c) => existsSync(c)) ?? (candidats[0] as string);
       expect(existsSync(fichier), `fichier ${decl.id}.ts attendu dans src/mini-jeux/ (une ligne par jeu)`).toBe(true);
       const source = sansCommentaires(readFileSync(fichier, "utf8"));
       for (const interdit of [/\bMath\.random\b/, /\bDate\.now\b/, /\bnew Date\b/, /\bperformance\.now\b/, /\bcrypto\.random/, /\bsetTimeout\b/, /\bsetInterval\b/]) {

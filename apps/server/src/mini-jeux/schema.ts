@@ -101,7 +101,8 @@ export function validerSchema(schema: Schema, valeur: unknown, chemin = "message
 export function tailleJson(valeur: unknown): number | null {
   try {
     const t = JSON.stringify(valeur);
-    return t === undefined ? null : Buffer.byteLength(t, "utf8");
+    // TextEncoder plutôt que Buffer : ce fichier est aussi chargé dans le navigateur (hôte de développement).
+    return t === undefined ? null : new TextEncoder().encode(t).length;
   } catch {
     return null;
   }

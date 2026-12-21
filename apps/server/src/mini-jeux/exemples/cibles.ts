@@ -1,0 +1,176 @@
+// EXEMPLE (rendu « iframe ») : « Cibles ». Des cibles apparaissent à des endroits et des instants tirés de la graine ;
+// chaque joueur touche celles qu’il voit, le plus vite possible (de 10 à 20 points par cible). L’écran de jeu est un
+// petit jeu HTML/canvas qui vit dans une iframe (apps/web/exemples/mini-jeux/cibles/index.html) et parle au cœur par le SDK
+// `blink-hote.js`. Ce module serveur est identique à celui d’un jeu React : seul le dessin change.
+//
+// NON enregistré en production : il n’entre au registre que si `BLINK_MINI_JEUX_EXEMPLES=1` (voir ../index.ts), et la
+// page /dev/mini-jeu le propose toujours. Voir docs/mini-jeux/README.md.
+import type { ContexteMiniJeu, IdJoueur, InstanceMiniJeu, ModuleMiniJeu, ResultatMiniJeu } from "../contrat.js";
+import { S } from "../schema.js";
+
+export const ID_CIBLES = "exemple-cibles";
+const NOMBRE_CIBLES = 12;
+/** Durée pendant laquelle une cible reste touchable (ms). */
+const VISIBLE_MS = 1800;
+/** Marge accordée à la latence réseau (ms). */
+const GRACE_MS = 300;
+const DUREE_JEU_S = 30;
+
+export interface Cible {
+  id: number;
+  /** Position dans le terrain, de 0 à 1. */
+  x: number;
+  y: number;
+  /** Instant d’apparition, en ms depuis le début du jeu. */
+  apparaitMs: number;
+}
+
+/** Petit générateur à graine (mulberry32), local : les cibles ne dépendent que de la graine du tour. */
+function generateur(graine: number): () => number {
+  let e = graine | 0;
+  return () => {
+    e = (e + 0x6d2b79f5) | 0;
+    let t = Math.imul(e ^ (e >>> 15), 1 | e);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Les mêmes cibles pour tout le monde (et pour les bots), dérivées de la graine du tour. */
+export function genererCibles(graine: number): Cible[] {
+  const r = generateur(graine ^ 0x5eed);
+  return Array.from({ length: NOMBRE_CIBLES }, (_, id) => ({
+    id,
+    x: Math.round((0.1 + r() * 0.8) * 1000) / 1000,
+    y: Math.round((0.15 + r() * 0.7) * 1000) / 1000,
+    apparaitMs: 1500 + id * 2100 + Math.floor(r() * 400),
+  }));
+}
+
+const REGLE = "Touche chaque cible dès qu’elle apparaît : plus tu es rapide, plus elle rapporte.";
+const RAPPEL = "Même règle : touche les cibles le plus vite possible.";
+
+export const cibles: ModuleMiniJeu = {
+  declaration: {
+    contrat: 1,
+    absent: "dernier",
+    id: ID_CIBLES,
+    nom: { fr: "Cibles (exemple)" },
+    regleEnUnePhrase: { fr: REGLE },
+    rappelEnUnePhrase: { fr: RAPPEL },
+    joueursMin: 3,
+    joueursMax: 8,
+    dureeJeuSecondes: DUREE_JEU_S,
+    dureeMaxSecondes: 90,
+    retourAutorise: true,
+    regleDepartage: { fr: "En cas d’égalité, celui qui a touché le plus de cibles, puis le premier dans l’ordre d’arrivée." },
+    besoins: [],
+    contenuRenouvelable: false,
+    etiquettes: ["réflexe", "exemple"],
+  },
+
+  creer(ctx: ContexteMiniJeu): InstanceMiniJeu {
+    const liste = genererCibles(ctx.graine);
+    const ids = ctx.joueurs.map((j) => j.id);
+    const scores = new Map<IdJoueur, number>(ids.map((id) => [id, 0]));
+    const touchees = new Map<IdJoueur, Set<number>>(ids.map((id) => [id, new Set()]));
+    let debutA = 0;
+    let finA = 0;
+    let phaseJeu = false;
+    let resultat: ResultatMiniJeu | null = null;
+
+    const pseudo = (id: IdJoueur): string => ctx.joueurs.find((j) => j.id === id)?.pseudo ?? id;
+    const afficherTele = (): void => {
+      ctx.tele.afficher({
+        etape: "jeu",
+        finA,
+        scores: ids.map((id) => ({ joueurId: id, pseudo: pseudo(id), score: scores.get(id) ?? 0 })),
+      });
+    };
+    const afficherTelephone = (id: IdJoueur): void => {
+      ctx.telephone(id).afficher({
+        etape: "jeu",
+        debutA,
+        finA,
+        visibleMs: VISIBLE_MS,
+        cibles: liste,
+        touchees: [...(touchees.get(id) ?? [])],
+        score: scores.get(id) ?? 0,
+      });
+    };
+
+    return {
+      demarrerIntro() {
+        ctx.tele.afficher({ etape: "intro", regle: ctx.dejaJoue ? RAPPEL : REGLE });
+        for (const id of ids) ctx.telephone(id).afficher({ etape: "intro", regle: ctx.dejaJoue ? RAPPEL : REGLE });
+      },
+
+      demarrerJeu() {
+        phaseJeu = true;
+        debutA = ctx.horloge.maintenant();
+        finA = ctx.finJeuA() ?? debutA + DUREE_JEU_S * 1000;
+        afficherTele();
+        for (const id of ids) afficherTelephone(id);
+      },
+
+      recevoir(joueur, message) {
+        if (!phaseJeu || !ids.includes(joueur)) return undefined;
+        // Le schéma a déjà vérifié la forme ; on se défend quand même (le banc appelle `recevoir` sans passer par lui).
+        const cible = (message as { cible?: unknown } | null)?.cible;
+        if (typeof cible !== "number") return undefined;
+        const c = liste[cible];
+        const deja = touchees.get(joueur);
+        if (!c || !deja || deja.has(cible)) return undefined;
+        const ecoule = ctx.horloge.maintenant() - debutA - c.apparaitMs;
+        if (ecoule < 0 || ecoule > VISIBLE_MS + GRACE_MS) return undefined; // pas visible : ignoré
+        deja.add(cible);
+        const rapidite = Math.max(0, 1 - ecoule / VISIBLE_MS);
+        scores.set(joueur, (scores.get(joueur) ?? 0) + 10 + Math.round(10 * rapidite));
+        afficherTele();
+        afficherTelephone(joueur);
+        return undefined;
+      },
+
+      joueurDeconnecte() {
+        // Rien à attendre : le jeu dure un temps fixe et ne dépend de personne.
+      },
+
+      joueurReconnecte(joueur) {
+        if (phaseJeu) afficherTelephone(joueur);
+      },
+
+      terminer(): ResultatMiniJeu {
+        phaseJeu = false;
+        const classement = ctx.classer(scores, (a, b) => (touchees.get(b)?.size ?? 0) - (touchees.get(a)?.size ?? 0));
+        resultat = { classement, stats: Object.fromEntries(ids.map((id) => [id, { score: scores.get(id) ?? 0, touchees: touchees.get(id)?.size ?? 0 }])) };
+        return resultat;
+      },
+
+      demarrerResultats() {
+        const classement = resultat?.classement ?? ids;
+        ctx.tele.afficher({ etape: "resultats", classement: classement.map((id) => ({ joueurId: id, pseudo: pseudo(id), score: scores.get(id) ?? 0 })) });
+        classement.forEach((id, i) => ctx.telephone(id).afficher({ etape: "resultats", rang: i + 1, score: scores.get(id) ?? 0 }));
+      },
+
+      detruire() {
+        phaseJeu = false;
+      },
+    };
+  },
+
+  messages: S.objet({ cible: S.entier(0, NOMBRE_CIBLES - 1) }),
+
+  vues: {
+    tele: S.ou(
+      S.objet({ etape: S.enum("intro"), regle: S.chaine(200) }),
+      S.objet({ etape: S.enum("jeu"), finA: S.nombre(0, 1e15), scores: S.tableau(S.objet({ joueurId: S.chaine(20), pseudo: S.chaine(40), score: S.entier(0, 100000) }), 8) }),
+      S.objet({ etape: S.enum("resultats"), classement: S.tableau(S.objet({ joueurId: S.chaine(20), pseudo: S.chaine(40), score: S.entier(0, 100000) }), 8) }),
+    ),
+  },
+
+  // Un bot touche environ trois cibles sur quatre, entre 0,3 s et 1,4 s après leur apparition.
+  strategieBot: ({ alea, graine }) =>
+    genererCibles(graine)
+      .filter(() => alea.suivant() < 0.75)
+      .map((c) => ({ apresMs: c.apparaitMs + alea.entier(300, 1400), message: { cible: c.id } })),
+};

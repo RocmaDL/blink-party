@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cibles : mini-jeu d’exemple (iframe)</title>
+<!--
+  EXEMPLE de mini-jeu HTML/canvas pour Blink Party : une seule page, deux surfaces.
+  - téléphone : le canvas affiche les cibles qui apparaissent ; un toucher envoie { cible: n } au serveur ;
+  - télé      : le canvas affiche le score de chaque joueur (barres), mis à jour à chaque vue.
+  Le serveur (apps/server/src/mini-jeux/exemples/cibles.ts) tire les cibles et compte les points : cette page dessine
+  ce qu’elle reçoit et transmet les touchers, rien de plus. SDK : /mini-jeux/sdk/blink-hote.js
+  Règles de DESIGN.md respectées : texte télé ≥ 36 px, cible tactile ≥ 48 px, pas de jaune, mouvement en
+  transform/opacity (ici : dessin canvas, apparition en fondu), prefers-reduced-motion respecté.
+-->
+<style>
+  html, body { margin: 0; height: 100%; background: #0E1652; color: #FFF3D6; font-family: system-ui, sans-serif; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: manipulation; }
+  #texte { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 24px; box-sizing: border-box; pointer-events: none; }
+  #texte p { margin: 0; max-width: 28ch; line-height: 1.25; }
+  .tele #texte p { font-size: 44px; }
+  .telephone #texte p { font-size: 24px; }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Zone de jeu"></canvas>
+<div id="texte" role="status"><p></p></div>
+<script src="/mini-jeux/sdk/blink-hote.js"></script>
+<script>
+(function () {
+  "use strict";
+  var canvas = document.getElementById("c");
+  var ctx = canvas.getContext("2d");
+  var zoneTexte = document.getElementById("texte");
+  var surface = "telephone", reduire = false, joueur = null;
+  var vue = null, phase = "intro", dernierDessin = 0;
+  var COULEURS = { tomate: "#FF3D2E", ciel: "#7AB4FF", pomme: "#C8F290", mandarine: "#FF9A3D", lagon: "#2FD3C6", lune: "#DCE3FF", violette: "#B58CFF", citron: "#F2E85C" };
+
+  var hote = BlinkHote.demarrer({
+    surInit: function (init) {
+      surface = init.surface; reduire = init.reduireMouvements; joueur = init.joueur || null;
+      document.body.className = surface;
+      redimensionner();
+    },
+    surVue: function (v) { vue = v; if (v && v.etape) phase = v.etape; dessiner(); },
+    surPhase: function (nom) { phase = nom; dessiner(); },
+    surPause: function () { enPause = true; },
+    surReprise: function () { enPause = false; boucle(); }
+  });
+  var enPause = false;
+
+  function redimensionner() {
+    var r = window.devicePixelRatio || 1;
+    canvas.width = Math.round(canvas.clientWidth * r);
+    canvas.height = Math.round(canvas.clientHeight * r);
+    ctx.setTransform(r, 0, 0, r, 0, 0);
+    dessiner();
+  }
+  window.addEventListener("resize", redimensionner);
+
+  function dire(texte) {
+    zoneTexte.style.display = texte ? "flex" : "none";
+    zoneTexte.firstElementChild.textContent = texte || "";
+  }
+
+  // ---------- Téléphone : les cibles ----------
+  var TAILLE_CIBLE = 72; // ≥ 48 px
+  function cibleVisible(c, ecoule) { return ecoule >= c.apparaitMs && ecoule <= c.apparaitMs + vue.visibleMs; }
+  function positions() {
+    var w = canvas.clientWidth, h = canvas.clientHeight, m = TAILLE_CIBLE / 2 + 8;
+    return vue.cibles.map(function (c) { return { c: c, x: m + c.x * (w - 2 * m), y: m + c.y * (h - 2 * m) }; });
+  }
+  function dessinerTelephone() {
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    ctx.clearRect(0, 0, w, h);
+    if (!vue || vue.etape === "intro") { dire("Touche chaque cible dès qu’elle apparaît."); return; }
+    if (vue.etape === "resultats") { dire("Rang " + vue.rang + " avec " + vue.score + " points. Regarde la télé."); return; }
+    dire("");
+    var ecoule = hote.maintenant() - vue.debutA;
+    ctx.fillStyle = "#B9C2F0"; ctx.font = "700 20px system-ui, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.fillText(vue.score + " points", 16, 16);
+    var restant = Math.max(0, Math.ceil((vue.finA - hote.maintenant()) / 1000));
+    ctx.textAlign = "right"; ctx.fillText(restant + " s", w - 16, 16);
+    positions().forEach(function (p) {
+      if (vue.touchees.indexOf(p.c.id) >= 0 || !cibleVisible(p.c, ecoule)) return;
+      var vieillesse = (ecoule - p.c.apparaitMs) / vue.visibleMs; // 0 → 1
+      var fondu = reduire ? 1 : Math.min(1, (ecoule - p.c.apparaitMs) / 150);
+      ctx.globalAlpha = fondu;
+      ctx.fillStyle = COULEURS[(joueur && joueur.couleur) || "ciel"] || "#7AB4FF";
+      ctx.beginPath(); ctx.arc(p.x, p.y, TAILLE_CIBLE / 2, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#0E1652"; ctx.lineWidth = 6; ctx.stroke();
+      ctx.strokeStyle = "#FFF3D6"; ctx.lineWidth = 4; ctx.beginPath();
+      ctx.arc(p.x, p.y, TAILLE_CIBLE / 2 + 8, -Math.PI / 2, -Math.PI / 2 + (1 - vieillesse) * Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 1;
+    });
+  }
+  canvas.addEventListener("pointerdown", function (e) {
+    if (surface !== "telephone" || !vue || vue.etape !== "jeu") return;
+    var r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    var ecoule = hote.maintenant() - vue.debutA;
+    var touche = positions().filter(function (p) {
+      return vue.touchees.indexOf(p.c.id) < 0 && cibleVisible(p.c, ecoule) && Math.hypot(p.x - x, p.y - y) <= TAILLE_CIBLE / 2 + 12;
+    })[0];
+    if (!touche) return;
+    vue.touchees.push(touche.c.id); // retour immédiat ; le serveur confirme avec la vue suivante
+    hote.envoyer({ cible: touche.c.id });
+    dessiner();
+  });
+
+  // ---------- Télé : les scores ----------
+  function dessinerTele() {
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    ctx.clearRect(0, 0, w, h);
+    if (!vue || vue.etape === "intro") { dire("Touche chaque cible dès qu’elle apparaît."); return; }
+    dire("");
+    var lignes = vue.etape === "jeu" ? vue.scores : vue.classement;
+    var tri = lignes.slice().sort(function (a, b) { return b.score - a.score; });
+    var max = Math.max(50, tri.length ? tri[0].score : 0), ligne = Math.min(88, (h - 40) / Math.max(1, tri.length));
+    ctx.textBaseline = "middle";
+    tri.forEach(function (l, i) {
+      var y = 20 + i * ligne + ligne / 2, x0 = 340, largeur = (w - x0 - 200) * (l.score / max);
+      ctx.fillStyle = "#FFF3D6"; ctx.font = "700 40px system-ui, sans-serif"; ctx.textAlign = "left";
+      ctx.fillText(l.pseudo, 24, y);
+      ctx.fillStyle = "#7AB4FF"; ctx.fillRect(x0, y - ligne * 0.3, Math.max(8, largeur), ligne * 0.6);
+      ctx.fillStyle = "#FFF3D6"; ctx.fillText(String(l.score), x0 + Math.max(8, largeur) + 16, y);
+    });
+  }
+
+  function dessiner() { if (surface === "tele") dessinerTele(); else dessinerTelephone(); }
+  // Pendant le jeu, le téléphone redessine en continu (cibles qui apparaissent et s’éteignent).
+  function boucle() {
+    if (enPause) return;
+    if (surface === "telephone" && vue && vue.etape === "jeu") dessiner();
+    requestAnimationFrame(boucle);
+  }
+  boucle();
+  hote.pret();
+})();
+</script>
+</body>
+</html>

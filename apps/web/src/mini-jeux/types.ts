@@ -23,7 +23,15 @@ export interface PropsMiniJeuTelephone {
   envoyer: (message: unknown) => void;
 }
 
+/** Type de rendu déclaré pour chaque surface (voir `rendu.tsx`). */
+export interface RenduDeclare {
+  tele: "react" | "iframe";
+  telephone: "react" | "iframe";
+}
+
 export interface ModuleMiniJeu {
   Tele: ComponentType<PropsMiniJeuTele>;
   Telephone: ComponentType<PropsMiniJeuTelephone>;
+  /** Rendu déclaré (information : la page de développement l’affiche). Absent = `react`. */
+  rendu?: RenduDeclare;
 }
