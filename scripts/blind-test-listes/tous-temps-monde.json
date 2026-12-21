@@ -1,0 +1,266 @@
+{
+  "source": "https://en.wikipedia.org/wiki/List_of_best-selling_singles",
+  "extraitLe": "2026-12-21",
+  "note": "Extrait des tableaux Wikipédia (titres, artistes, critère). Ordre : celui de la source.",
+  "titres": [
+    {
+      "artiste": "Xiao Zhan",
+      "titre": "Spotlight",
+      "annee": "2020",
+      "critere": "ventes déclarées : 54.3 millions"
+    },
+    {
+      "artiste": "Bing Crosby",
+      "titre": "White Christmas",
+      "annee": "1942",
+      "critere": "ventes déclarées : 50 millions"
+    },
+    {
+      "artiste": "Elton John",
+      "titre": "Candle in the Wind 1997",
+      "annee": "1997",
+      "critere": "ventes déclarées : 33 millions",
+      "note": "Double face A avec « Something About the Way You Look Tonight » : on garde la face la plus connue."
+    },
+    {
+      "artiste": "Bing Crosby",
+      "titre": "Silent Night",
+      "annee": "1935",
+      "critere": "ventes déclarées : 30 millions"
+    },
+    {
+      "artiste": "Tino Rossi",
+      "titre": "Petit Papa Noël",
+      "annee": "1946",
+      "critere": "ventes déclarées : 30 millions"
+    },
+    {
+      "artiste": "Bill Haley & His Comets",
+      "titre": "Rock Around the Clock",
+      "annee": "1954",
+      "critere": "ventes déclarées : 25 millions"
+    },
+    {
+      "artiste": "Whitney Houston",
+      "titre": "I Will Always Love You",
+      "annee": "1992",
+      "critere": "ventes déclarées : 24 millions"
+    },
+    {
+      "artiste": "Adele",
+      "titre": "Rolling in the Deep",
+      "annee": "2010",
+      "critere": "ventes déclarées : 20.6 millions"
+    },
+    {
+      "artiste": "Elvis Presley",
+      "titre": "It's Now or Never",
+      "annee": "1960",
+      "critere": "ventes déclarées : 20 millions"
+    },
+    {
+      "artiste": "USA for Africa",
+      "titre": "We Are the World",
+      "annee": "1985",
+      "critere": "ventes déclarées : 20 millions"
+    },
+    {
+      "artiste": "Ed Sheeran",
+      "titre": "Shape of You",
+      "annee": "2017",
+      "critere": "top 10 des unités certifiées"
+    },
+    {
+      "artiste": "Mariah Carey",
+      "titre": "All I Want for Christmas Is You",
+      "annee": "1994",
+      "critere": "top 10 des unités certifiées"
+    },
+    {
+      "artiste": "Post Malone and Swae Lee",
+      "titre": "Sunflower",
+      "annee": "2018",
+      "critere": "top 10 des unités certifiées"
+    },
+    {
+      "artiste": "The Chainsmokers featuring Halsey",
+      "titre": "Closer",
+      "annee": "2016",
+      "critere": "top 10 des unités certifiées"
+    },
+    {
+      "artiste": "Bruno Mars",
+      "titre": "Just the Way You Are",
+      "annee": "2010",
+      "critere": "top 10 des unités certifiées"
+    },
+    {
+      "artiste": "Ed Sheeran",
+      "titre": "Thinking Out Loud",
+      "annee": "2014",
+      "critere": "top 10 des unités certifiées"
+    },
+    {
+      "artiste": "Journey",
+      "titre": "Don't Stop Believin'",
+      "annee": "1981",
+      "critere": "top 10 des unités certifiées"
+    },
+    {
+      "artiste": "Lil Nas X featuring Billy Ray Cyrus",
+      "titre": "Old Town Road",
+      "annee": "2018",
+      "critere": "top 10 des unités certifiées"
+    },
+    {
+      "artiste": "Hozier",
+      "titre": "Take Me to Church",
+      "annee": "2013",
+      "critere": "top 10 des unités certifiées"
+    },
+    {
+      "artiste": "Glass Animals",
+      "titre": "Heat Waves",
+      "annee": "2020",
+      "critere": "top 10 des unités certifiées"
+    },
+    {
+      "artiste": "Barry Sadler",
+      "titre": "The Ballad of the Green Berets",
+      "annee": "1966",
+      "critere": "meilleure vente de son année"
+    },
+    {
+      "artiste": "The Beatles",
+      "titre": "Hey Jude",
+      "annee": "1968",
+      "critere": "meilleure vente de son année"
+    },
+    {
+      "artiste": "The Archies",
+      "titre": "Sugar, Sugar",
+      "annee": "1969",
+      "critere": "meilleure vente de son année"
+    },
+    {
+      "artiste": "Madonna",
+      "titre": "Vogue",
+      "annee": "1990",
+      "critere": "meilleure vente de son année"
+    },
+    {
+      "artiste": "Fugees",
+      "titre": "Killing Me Softly",
+      "annee": "1996",
+      "critere": "meilleure vente de son année"
+    },
+    {
+      "artiste": "Celine Dion",
+      "titre": "My Heart Will Go On",
+      "annee": "1998",
+      "critere": "meilleure vente de son année"
+    },
+    {
+      "artiste": "Avril Lavigne",
+      "titre": "Girlfriend",
+      "annee": "2007",
+      "critere": "meilleure vente de son année"
+    },
+    {
+      "artiste": "Lil Wayne featuring Static Major",
+      "titre": "Lollipop",
+      "annee": "2008",
+      "critere": "meilleure vente de son année"
+    },
+    {
+      "artiste": "Lady Gaga",
+      "titre": "Poker Face",
+      "annee": "2009",
+      "critere": "meilleure vente de son année"
+    },
+    {
+      "artiste": "Kesha",
+      "titre": "Tik Tok",
+      "annee": "2010",
+      "critere": "meilleure vente de son année"
+    },
+    {
+      "artiste": "Carly Rae Jepsen",
+      "titre": "Call Me Maybe",
+      "annee": "2012",
+      "critere": "meilleure vente de son année"
+    },
+    {
+      "artiste": "Robin Thicke featuring T.I. and Pharrell",
+      "titre": "Blurred Lines",
+      "annee": "2013",
+      "critere": "meilleure vente de son année"
+    },
+    {
+      "artiste": "Pharrell Williams",
+      "titre": "Happy",
+      "annee": "2014",
+      "critere": "meilleure vente de son année"
+    },
+    {
+      "artiste": "Wiz Khalifa featuring Charlie Puth",
+      "titre": "See You Again",
+      "annee": "2015",
+      "critere": "meilleure vente de son année"
+    },
+    {
+      "artiste": "Drake featuring Wizkid and Kyla",
+      "titre": "One Dance",
+      "annee": "2016",
+      "critere": "meilleure vente de son année"
+    },
+    {
+      "artiste": "Camila Cabello featuring Young Thug",
+      "titre": "Havana",
+      "annee": "2018",
+      "critere": "meilleure vente de son année"
+    },
+    {
+      "artiste": "Billie Eilish",
+      "titre": "Bad Guy",
+      "annee": "2019",
+      "critere": "meilleure vente de son année"
+    },
+    {
+      "artiste": "The Weeknd",
+      "titre": "Blinding Lights",
+      "annee": "2020",
+      "critere": "meilleure vente de son année"
+    },
+    {
+      "artiste": "The Weeknd",
+      "titre": "Save Your Tears",
+      "annee": "2021",
+      "critere": "meilleure vente de son année"
+    },
+    {
+      "artiste": "Harry Styles",
+      "titre": "As It Was",
+      "annee": "2022",
+      "critere": "meilleure vente de son année"
+    },
+    {
+      "artiste": "Miley Cyrus",
+      "titre": "Flowers",
+      "annee": "2023",
+      "critere": "meilleure vente de son année"
+    },
+    {
+      "artiste": "Benson Boone",
+      "titre": "Beautiful Things",
+      "annee": "2024",
+      "critere": "meilleure vente de son année"
+    },
+    {
+      "artiste": "Rosé and Bruno Mars",
+      "titre": "APT.",
+      "annee": "2025",
+      "critere": "meilleure vente de son année"
+    }
+  ]
+}

@@ -6,3 +6,4 @@ export * from "./protocole.js";
 export * from "./mini-jeux/compte-juste.js";
 export * from "./rythme.js";
 export * from "./mini-jeux/balade-mystere.js";
+export * from "./mini-jeux/blind-test.js";

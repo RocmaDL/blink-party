@@ -1,0 +1,47 @@
+/* Mini-jeu « Blind test » : écrans Télé (canevas 1920 × 1080, texte de 36 px au moins). Jetons : DESIGN.md §5. */
+
+.bt-tele { display: grid; grid-template-columns: 760px 1fr; column-gap: var(--e-8); height: 100%; align-items: center; }
+.bt-tele--intro { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-7); }
+.bt-tele--resultats { display: block; align-self: center; width: 1300px; margin: 0 auto; }
+.bt-tele__gauche { display: flex; flex-direction: column; gap: var(--e-6); }
+.bt-catalogue { text-align: center; }
+.bt-resultats__catalogue { margin: 0 0 var(--e-5); }
+
+/* Égaliseur : neuf barres, mouvement en transform seulement. */
+.bt-egaliseur { display: flex; align-items: flex-end; gap: var(--e-4); height: 260px; }
+.bt-egaliseur i { display: block; width: 52px; height: 100%; border-radius: var(--r-pastille); background: var(--c-lampe); transform-origin: bottom; transform: scaleY(0.18); opacity: 0.55; }
+.bt-egaliseur--actif i { opacity: 1; animation: bt-danse 700ms ease-in-out infinite alternate; }
+@keyframes bt-danse { from { transform: scaleY(0.15); } to { transform: scaleY(1); } }
+
+.bt-chrono { height: 20px; width: 100%; }
+.bt-alerte { color: var(--c-store); }
+
+/* Révélation : pochette, titre, artiste. Titre à 72 px : les titres de chansons sont longs. */
+.bt-revele { display: flex; flex-direction: column; gap: var(--e-5); animation: bt-arrivee 420ms var(--courbe-rebond) both; }
+.bt-pochette { width: 360px; height: 360px; border-radius: var(--r-carte); border: var(--trait-panneau); object-fit: cover; background: var(--c-nuit); }
+.bt-revele__titre { font-size: 72px; } /* design-ok: titres de chansons longs, deux lignes au plus */
+
+/* Qui a trouvé quoi : un mot pour chaque état, la couleur n’en porte jamais seule le sens. */
+.bt-joueurs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--e-3); align-content: center; }
+.bt-joueur { display: grid; grid-template-columns: 72px 1fr auto; align-items: center; gap: var(--e-4); min-height: 88px; padding: 0 var(--e-6) 0 var(--e-3); border-radius: var(--r-carte); background: var(--c-nuit); border: 3px solid transparent; transition: transform 300ms var(--courbe-rebond), opacity 300ms var(--courbe-sortie); }
+.bt-joueur__etat { font: 700 40px/1 var(--police-texte); color: var(--c-brume); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bt-joueur--artiste { background: var(--c-releve); }
+.bt-joueur--titre { background: var(--c-releve); border-color: var(--c-lampe); transform: scale(1.02); }
+.bt-joueur--titre .bt-joueur__etat, .bt-joueur--artiste .bt-joueur__etat { color: var(--c-lampe); }
+
+/* Résultats */
+.bt-classement { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--e-2); }
+.bt-classement li { display: grid; grid-template-columns: 80px 96px 1fr auto 160px; align-items: center; gap: var(--e-5); min-height: 84px; padding: 0 var(--e-6) 0 var(--e-4); border-radius: var(--r-carte); background: var(--c-nuit); animation: bt-arrivee 360ms var(--courbe-rebond) both; }
+.bt-classement li.bt-premier { min-height: 112px; border: var(--trait-panneau); background: var(--c-releve); }
+.bt-rang, .bt-score { font: 800 56px/1 var(--police-texte); font-variant-numeric: tabular-nums; text-align: center; }
+.bt-score { text-align: right; }
+.bt-nom { font: 700 44px/1 var(--police-texte); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bt-detail { font: 700 40px/1 var(--police-texte); color: var(--c-brume); font-variant-numeric: tabular-nums; }
+
+@keyframes bt-arrivee { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .bt-egaliseur--actif i { animation: none; transform: scaleY(0.6); }
+  .bt-revele, .bt-classement li { animation-duration: 1ms; }
+  .bt-joueur { transition-duration: 1ms; }
+}

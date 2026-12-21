@@ -4,10 +4,12 @@
 
 import type { ModuleMiniJeu } from "./types";
 import { modulePourManifeste, reactDiffere } from "./rendu";
+import { blindTest } from "./blind-test";
 
 export const MINI_JEUX: Record<string, ModuleMiniJeu> = {
   "compte-juste": modulePourManifeste(reactDiffere(() => import("./compte-juste").then((m) => m.compteJuste))),
   "balade-mystere": modulePourManifeste(reactDiffere(() => import("./balade-mystere").then((m) => m.baladeMystere))),
+  "blind-test": blindTest,
 };
 
 // Exemples de la documentation (iframe) : réservés au développement, absents du build de production.

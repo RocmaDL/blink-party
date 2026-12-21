@@ -1,0 +1,19 @@
+/* Mini-jeu « Blind test » : écrans téléphone (cibles tactiles de 48 px au moins). Jetons : DESIGN.md §5. */
+
+/* Le champ reste dans la moitié haute : le clavier du téléphone couvre le bas de l’écran. */
+.bt-tel-gabarit { grid-template-rows: auto 1fr auto; }
+.bt-tel-saisie { justify-content: flex-start; align-items: stretch; gap: var(--e-4); padding-top: var(--e-5); }
+.bt-tel-formulaire { width: 100%; gap: var(--e-3); }
+
+.bt-retour { margin: 0; padding: var(--e-3) var(--e-4); border-radius: var(--r-champ); border: 3px solid var(--c-trait); background: var(--c-releve); text-align: left; animation: bt-retour 240ms var(--courbe-sortie) both; }
+.bt-retour--titre { border-color: var(--c-lampe); font-weight: 700; }
+.bt-retour--artiste { border-color: var(--joueur); }
+.bt-retour--rate { border-color: var(--c-store); }
+@keyframes bt-retour { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.bt-tel-verdict { font-size: 64px; }
+.bt-tel-verdict--rate { color: var(--c-store); }
+
+@media (prefers-reduced-motion: reduce) {
+  .bt-retour { animation-duration: 1ms; }
+}
