@@ -7,6 +7,7 @@ import { modulePourManifeste, reactDiffere } from "./rendu";
 
 export const MINI_JEUX: Record<string, ModuleMiniJeu> = {
   "compte-juste": modulePourManifeste(reactDiffere(() => import("./compte-juste").then((m) => m.compteJuste))),
+  "balade-mystere": modulePourManifeste(reactDiffere(() => import("./balade-mystere").then((m) => m.baladeMystere))),
 };
 
 // Exemples de la documentation (iframe) : réservés au développement, absents du build de production.

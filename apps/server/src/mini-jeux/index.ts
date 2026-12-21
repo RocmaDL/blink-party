@@ -4,8 +4,9 @@ import { compteJuste } from "./compte-juste.js";
 import type { ModuleMiniJeu } from "./contrat.js";
 import { MODULES_EXEMPLES } from "./exemples/index.js";
 import { creerRegistre } from "./verification.js";
+import { baladeMystere } from "./balade-mystere.js";
 
-const MODULES: ModuleMiniJeu[] = [compteJuste];
+const MODULES: ModuleMiniJeu[] = [compteJuste, baladeMystere];
 
 // Exemples de la documentation : jamais en production. `BLINK_MINI_JEUX_EXEMPLES=1` les ajoute au registre (essais en
 // partie réelle, avec `BLINK_MINI_JEU=exemple-cibles`) ; la page /dev/mini-jeu du site les propose de toute façon.
