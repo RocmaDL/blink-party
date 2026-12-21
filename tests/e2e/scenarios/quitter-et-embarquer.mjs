@@ -1,4 +1,4 @@
-import { jouerAvecSession, ouvrirTele, ouvrirTelephone, piloterTour, BASE } from "../outils.mjs";
+import { jouerAvecSession, ouvrirTele, ouvrirTelephone, piloterTour, BASE, passerIntroduction } from "../outils.mjs";
 
 const joueursTele = (tele) => tele.evaluate(() => window.__plateauTele?.etat?.joueurs ?? []);
 
@@ -69,6 +69,7 @@ export async function executer(browser) {
 
     // 5. Quitter en partie : un bot prend la place et la partie continue.
     await capitaine.page.getByRole("button", { name: "Lancer la partie" }).click();
+    await passerIntroduction(capitaine.page);
     await capitaine.page.getByRole("heading", { name: "Dé d’ordre" }).waitFor({ timeout: 30_000 });
     const avant = (await joueursTele(tele)).find((j) => j.pseudo === "Partant");
     await quitterParLeMenu(partant.page);

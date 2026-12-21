@@ -2,6 +2,7 @@ import { chromium } from "./outils.mjs";
 
 const noms = [
   "partie-complete",
+  "introduction",
   "bots",
   "reconnexion-telephone",
   "rechargement-tele",

@@ -1,4 +1,4 @@
-import { jouerAvecSession, ouvrirTele, ouvrirTelephone } from "../outils.mjs";
+import { jouerAvecSession, ouvrirTele, ouvrirTelephone, passerIntroduction } from "../outils.mjs";
 
 export async function executer(browser) {
   await jouerAvecSession("rechargement-tele", browser, async (s) => {
@@ -8,6 +8,7 @@ export async function executer(browser) {
     // Il faut 3 participants pour lancer : le Capitaine ajoute un bot.
     await tel1.page.getByRole("button", { name: "Ajouter un bot" }).click();
     await tel1.page.getByRole("button", { name: "Lancer la partie" }).click();
+    await passerIntroduction(tel1.page);
     await tel1.page.getByRole("heading", { name: "Dé d’ordre" }).waitFor({ timeout: 30_000 });
     await tel1.page.getByRole("button", { name: "Lancer", exact: true }).click({ timeout: 5000 }).catch(() => {});
     await s.capture(teleData.page, "avant-rechargement");

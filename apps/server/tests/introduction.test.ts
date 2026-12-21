@@ -84,6 +84,17 @@ describe("phase d’introduction", () => {
     expect(etatPublic(banc).introduction?.etape).toBe("visite");
   });
 
+  it("un « Je suis prêt » tardif (visite commencée ou introduction passée) est ignoré sans erreur", () => {
+    const banc = benchIntro();
+    banc.horloge.avancer(20_000);
+    banc.horloge.avancer(30_000);
+    expect(etatPublic(banc).introduction?.etape).toBe("visite");
+    expect(() => banc.partie.introPret("j1")).not.toThrow();
+    banc.partie.introPasser(banc.capitaine);
+    expect(banc.partie.s.phase).toBe("ordre_passage");
+    expect(() => banc.partie.introPret("j2")).not.toThrow();
+  });
+
   it("« Je suis prêt » est refusé pendant les règles", () => {
     const banc = benchIntro();
     expect(() => banc.partie.introPret("j1")).toThrow(/prêt/);

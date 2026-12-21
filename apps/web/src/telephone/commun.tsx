@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import { createContext, useContext, type CSSProperties, type ReactNode } from "react";
 import type { EtatPublic, JoueurPublic } from "@blink/shared";
 import { Blink, Casquette, Piece, Pion } from "../da";
 import { rangOrdinal } from "../lib/format";
@@ -50,6 +50,20 @@ export function MessageErreur({ children }: { children: ReactNode }) {
         <path d="M12 10v5M12 17.5v.5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
       </svg>
       <span>{children}</span>
+    </p>
+  );
+}
+
+/** Notion en cours d’affichage sur la télé, fournie seulement au joueur concerné (le joueur actif). */
+export const NotionContexte = createContext<{ texte: string; premiere: boolean } | null>(null);
+
+/** Phrase de la notion, sous le titre de l’étape : trois niveaux de lecture, sans défilement. */
+export function NotionTel() {
+  const notion = useContext(NotionContexte);
+  if (!notion) return null;
+  return (
+    <p className={`notion-tel ${notion.premiere ? "" : "notion-tel--rappel"}`} role="status">
+      {notion.texte}
     </p>
   );
 }

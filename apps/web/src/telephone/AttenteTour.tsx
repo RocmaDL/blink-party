@@ -3,6 +3,7 @@
 import type { EtatPrive, EtatPublic, JoueurPublic } from "@blink/shared";
 import { IconeObjet, Pion } from "../da";
 import { OBJET } from "../lib/libelles";
+import { NotionTel } from "./commun";
 import { libellePas, rangDePassage } from "./tour";
 
 const ETAPE: Record<string, string> = {
@@ -35,6 +36,7 @@ export function AttenteTour({ etat, prive, moi }: { etat: EtatPublic; prive: Eta
           <>
             <h1>Au tour de {actif.pseudo}</h1>
             <p className="doux">{etat.etape ? (ETAPE[etat.etape] ?? "Regarde la télé") : "Regarde la télé"}</p>
+            <NotionTel />
             {pas && <p className="pas-restants" aria-live="polite">Il lui reste {pas}</p>}
             {jeSuis && <p className="a-suivre">Tu joues juste après</p>}
           </>

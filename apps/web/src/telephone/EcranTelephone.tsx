@@ -6,10 +6,11 @@ import Link from "next/link";
 import { Pion } from "../da";
 import { trouverMiniJeu } from "../mini-jeux";
 import type { StatutSalle, VueMiniJeu, ErreurServeur } from "../lib/salle";
-import { Entete, Compteurs, MessageErreur, styleJoueur } from "./commun";
+import { Entete, Compteurs, MessageErreur, NotionContexte, styleJoueur } from "./commun";
 import { AchatBlink, Attente, Cible, Dialogue, MesObjets, ObjetGratuit, Route, Station } from "./Ecrans";
 import { AttenteTour } from "./AttenteTour";
 import { DeOrdre, MonTour } from "./MonTour";
+import { IntroductionTel } from "./Introduction";
 import { actionAffichable, creerVibreur, estMonTour, type Vibreur } from "./tour";
 import { RangFinal } from "./Fin";
 import { Profil } from "./Profil";
@@ -220,12 +221,14 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
     );
   } else if (etat.phase === "podium") {
     corps = <RangFinal etat={etat} moi={moi} capitaine={capitaine} envoyer={envoyer} />;
+  } else if (etat.phase === "introduction") {
+    corps = <IntroductionTel etat={etat} moi={moi} capitaine={capitaine} envoyer={envoyer} maintenant={maintenant} />;
   } else if (action?.type === "objet_gratuit") {
     corps = <ObjetGratuit action={action} prive={prive} envoyer={envoyer} />;
   } else if (action?.type === "cible") {
     corps = <Cible action={action} etat={etat} envoyer={envoyer} />;
-  } else if (action?.type === "de_ordre") {
-    corps = <DeOrdre envoyer={envoyer} />;
+  } else if (etat.phase === "ordre_passage" && (action?.type === "de_ordre" || action?.type === "attente" || !action)) {
+    corps = <DeOrdre etat={etat} prive={prive} moi={moi} envoyer={envoyer} maintenant={maintenant} />;
   } else if (action?.type === "mon_tour") {
     corps = <MonTour etat={etat} prive={prive} action={action} envoyer={envoyer} maintenant={maintenant} />;
   } else if (action?.type === "route") {
@@ -257,7 +260,9 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
     );
   }
 
-  const montrerOnglets = !!moi && enJeu && etat.phase !== "podium" && action?.type !== "mini_jeu" && !edition;
+  const montrerOnglets = !!moi && enJeu && etat.phase !== "podium" && etat.phase !== "introduction" && action?.type !== "mini_jeu" && !edition;
+  // Notion en cours à la télé : répétée sous le titre, seulement pour le joueur actif (le joueur concerné).
+  const notion = etat.notion && etat.joueurActifId === moi?.id ? { texte: etat.notion.texte, premiere: etat.notion.premiere } : null;
   const ecranPlein = !moi || action?.type === "profil" || edition || etat.phase === "podium";
 
   return (
@@ -288,7 +293,7 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
       {montrerOnglets && onglet === "objets" ? (
         <MesObjets prive={prive} />
       ) : (
-        corps
+        <NotionContexte.Provider value={notion}>{corps}</NotionContexte.Provider>
       )}
       {erreur && (
         <div className="tel__toast">

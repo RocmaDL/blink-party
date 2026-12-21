@@ -32,6 +32,8 @@ function terminer(p: Partie, a: AttenteTele): void {
   if (p.attenteTele !== a) return;
   p.attenteTele = null;
   a.minuteur?.annuler();
+  // la notion du lot a été lue : la télé ne doit plus l’afficher pendant l’étape suivante (qui peut en présenter une autre)
+  if (p.s.notionEnCours) p.s.notionEnCours = null;
   a.suite();
 }
 

@@ -49,11 +49,12 @@ function attendus(p: Partie): JoueurEtat[] {
   return p.s.joueurs.filter((j) => !j.estBot && !j.retire && j.profilValide && j.connecte);
 }
 
-/** Joueurs comptés prêts (bots, absents, humains qui ont appuyé), pour l’affichage de la télé. */
+/** Joueurs comptés prêts (bots, absents, profils pas encore validés, humains qui ont appuyé), pour l’affichage. */
 export function joueursPrets(p: Partie): IdJoueur[] {
   const appuis = p.s.intro?.appuis ?? [];
   return p.s.joueurs
-    .filter((j) => !j.retire && (j.estBot || !j.connecte || appuis.includes(j.id)))
+    // même règle que `attendus` : qui n’est pas attendu (bot, absent, profil pas encore validé) compte prêt
+    .filter((j) => !j.retire && (j.estBot || !j.connecte || !j.profilValide || appuis.includes(j.id)))
     .map((j) => j.id);
 }
 
@@ -67,6 +68,8 @@ export function verifierPrets(p: Partie): void {
 /** « Je suis prêt » d’un humain, pendant l’étape « Tous prêts ? ». Sans effet s’il a déjà appuyé. */
 export function marquerPret(p: Partie, j: JoueurEtat): void {
   const intro = p.s.intro;
+  // Appui tardif (la visite a commencé, ou le Capitaine a passé l’introduction) : sans effet, sans erreur à l’écran.
+  if ((p.s.phase === "introduction" && intro?.etape === "visite") || p.s.phase === "ordre_passage") return;
   if (p.s.phase !== "introduction" || intro?.etape !== "prets") {
     throw new ErreurJeu("hors_phase", "Ce n’est pas le moment de dire que tu es prêt.");
   }

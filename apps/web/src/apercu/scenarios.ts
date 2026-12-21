@@ -1,7 +1,7 @@
 // Scénarios de la page /apercu : un état d’exemple par écran (sans serveur).
 
 import type { ActionAttendue, EtatPublic, Evenement } from "@blink/shared";
-import { etatBase, etatFin, etatLobby, etatMiniJeu, etatTour, evenementsRecompenses, privePour, vuesCompteJuste } from "./fixtures";
+import { etatBase, joueurs, etatFin, etatLobby, etatMiniJeu, etatTour, evenementsRecompenses, privePour, vuesCompteJuste } from "./fixtures";
 
 export interface ScenarioTele {
   type: "tele";
@@ -24,7 +24,11 @@ const act = (a: ActionAttendue) => () => privePour({ actionAttendue: a });
 
 export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
   "tele-lobby": { type: "tele", titre: "Télé : lobby", etat: () => etatLobby() },
-  "tele-ordre": { type: "tele", titre: "Télé : ordre de passage (plateau Godot)", etat: () => etatBase("ordre_passage", { phaseFinA: null }) },
+  "tele-ordre": { type: "tele", titre: "Télé : ordre de passage, révélation (plateau Godot)", etat: () => etatBase("ordre_passage", { phaseFinA: null, joueurs: joueurs().map((j) => ({ ...j, aAgi: true })) }) },
+  "tele-ordre-attente": { type: "tele", titre: "Télé : Qui joue en premier ?", etat: () => etatBase("ordre_passage", { phaseFinA: Date.now() + 14000 }) },
+  "tele-intro-regles": { type: "tele", titre: "Télé : introduction, règles", etat: () => etatBase("introduction", { introduction: { etape: "regles", prets: [] }, phaseFinA: Date.now() + 14000 }) },
+  "tele-intro-prets": { type: "tele", titre: "Télé : introduction, Tous prêts ?", etat: () => etatBase("introduction", { introduction: { etape: "prets", prets: ["j1", "j3"] }, phaseFinA: Date.now() + 22000 }) },
+  "tele-intro-visite": { type: "tele", titre: "Télé : introduction, visite (plateau Godot seul)", etat: () => etatBase("introduction", { introduction: { etape: "visite", prets: [] }, phaseFinA: Date.now() + 27000 }) },
   "tele-tour": { type: "tele", titre: "Télé : tour d’un joueur (plateau Godot)", etat: () => etatTour("choix", "j3") },
   "tele-station": {
     type: "tele",
@@ -46,8 +50,20 @@ export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
   "tel-profil-navigateur": { type: "tel", titre: "Téléphone : profil, navigateur intégré", etat: () => etatLobby(), prive: () => privePour({ actionAttendue: { type: "profil" }, estCapitaine: false, joueurId: "j9" }), bandeau: true },
   "tel-attente-capitaine": { type: "tel", titre: "Téléphone : à bord (Capitaine)", etat: () => etatLobby(), prive: () => privePour() },
   "tel-attente": { type: "tel", titre: "Téléphone : à bord", etat: () => etatLobby(), prive: () => privePour({ estCapitaine: false, joueurId: "j2" }) },
-  "tel-de-ordre": { type: "tel", titre: "Téléphone : dé d’ordre", etat: () => etatBase("ordre_passage", { phaseFinA: null }), prive: act({ type: "de_ordre" }) },
-  "tel-attente-ordre": { type: "tel", titre: "Téléphone : ordre de passage, en attente", etat: () => etatBase("ordre_passage", { phaseFinA: null, ordre: ["j2", "j1", "j3"] }), prive: act({ type: "attente" }) },
+  "tel-de-ordre": { type: "tel", titre: "Téléphone : dé d’ordre (dé neutre)", etat: () => etatBase("ordre_passage", { phaseFinA: Date.now() + 14000 }), prive: act({ type: "de_ordre" }) },
+  "tel-de-ordre-obtenu": { type: "tel", titre: "Téléphone : dé d’ordre, valeur obtenue", etat: () => etatBase("ordre_passage", { phaseFinA: Date.now() + 9000 }), prive: () => privePour({ deTire: 4, actionAttendue: { type: "attente" } }) },
+  "tel-de-ordre-egalite": { type: "tel", titre: "Téléphone : dé d’ordre, égalité (relance)", etat: () => etatBase("ordre_passage", { phaseFinA: Date.now() + 18000 }), prive: () => privePour({ deTire: 4, actionAttendue: { type: "de_ordre" } }) },
+  "tel-attente-ordre": { type: "tel", titre: "Téléphone : ordre de passage, position connue", etat: () => etatBase("ordre_passage", { phaseFinA: null, ordre: ["j2", "j1", "j3"] }), prive: () => privePour({ deTire: 5, actionAttendue: { type: "attente" } }) },
+  "tel-intro-regles": { type: "tel", titre: "Téléphone : introduction, règles (joueur)", etat: () => etatBase("introduction", { introduction: { etape: "regles", prets: [] }, phaseFinA: Date.now() + 14000 }), prive: () => privePour({ estCapitaine: false, joueurId: "j2" }) },
+  "tel-intro-regles-capitaine": { type: "tel", titre: "Téléphone : introduction, règles (Capitaine, Passer)", etat: () => etatBase("introduction", { introduction: { etape: "regles", prets: [] }, phaseFinA: Date.now() + 14000 }), prive: () => privePour() },
+  "tel-intro-prets": { type: "tel", titre: "Téléphone : Tous prêts ? (joueur)", etat: () => etatBase("introduction", { introduction: { etape: "prets", prets: ["j1"] }, phaseFinA: Date.now() + 22000 }), prive: () => privePour({ estCapitaine: false, joueurId: "j2" }) },
+  "tel-intro-prets-capitaine": { type: "tel", titre: "Téléphone : Tous prêts ? (Capitaine, Passer)", etat: () => etatBase("introduction", { introduction: { etape: "prets", prets: [] }, phaseFinA: Date.now() + 22000 }), prive: () => privePour() },
+  "tel-intro-pret-envoye": { type: "tel", titre: "Téléphone : prêt envoyé, en attente des autres", etat: () => etatBase("introduction", { introduction: { etape: "prets", prets: ["j1", "j2", "j3"] }, phaseFinA: Date.now() + 22000 }), prive: () => privePour({ estCapitaine: false, joueurId: "j2" }) },
+  "tel-intro-visite": { type: "tel", titre: "Téléphone : visite du plateau (joueur)", etat: () => etatBase("introduction", { introduction: { etape: "visite", prets: [] }, phaseFinA: Date.now() + 27000 }), prive: () => privePour({ estCapitaine: false, joueurId: "j2" }) },
+  "tel-intro-visite-capitaine": { type: "tel", titre: "Téléphone : visite du plateau (Capitaine, Passer)", etat: () => etatBase("introduction", { introduction: { etape: "visite", prets: [] }, phaseFinA: Date.now() + 27000 }), prive: () => privePour() },
+  "tel-notion-premiere": { type: "tel", titre: "Téléphone : notion, première fois (Station)", etat: () => etatTour("station", "j5", { notion: { notion: "station", texte: "La Station vend des objets contre des pièces. Chaque joueur peut y acheter une fois par passage.", premiere: true } }), prive: () => privePour({ joueurId: "j5", estCapitaine: false, actionAttendue: { type: "station", achatsRestants: 1, offres: [{ objet: "de_double", prix: 5, prixInitial: 6, achetable: true }, { objet: "bouclier", prix: 5, prixInitial: 6, achetable: true }, { objet: "echangeur", prix: 10, prixInitial: 12, achetable: false, raison: "Il te manque 3 pièces" }] } }) },
+  "tel-notion-rappel": { type: "tel", titre: "Téléphone : notion, rappel (Blink)", etat: () => etatTour("blink", "j1", { notion: { notion: "blink", texte: "Le Blink compte pour gagner.", premiere: false } }), prive: act({ type: "blink", prix: 20, peutPayer: true }) },
+  "tel-notion-mon-tour": { type: "tel", titre: "Téléphone : notion pendant mon tour (Chaos)", etat: () => etatTour("case", "j2", { notion: { notion: "chaos", texte: "Une case Chaos mélange la partie : tout peut arriver, pour le meilleur comme pour le pire.", premiere: true } }), prive: () => privePour({ joueurId: "j2", estCapitaine: false, actionAttendue: { type: "attente" } }) },
   "tel-mon-tour": { type: "tel", titre: "Téléphone : à toi de jouer", etat: () => etatTour("choix", "j1"), prive: act({ type: "mon_tour", objetsUtilisables: ["de_double", "bouclier"], deJaLance: false }) },
   "tel-de-lance": { type: "tel", titre: "Téléphone : dé lancé", etat: () => etatTour("de", "j1", { phaseFinA: null }), prive: () => privePour({ deTire: 5, actionAttendue: { type: "mon_tour", objetsUtilisables: [], deJaLance: true } }) },
   "tel-au-tour-de": { type: "tel", titre: "Téléphone : au tour d’un autre (déplacement)", etat: () => etatTour("deplacement", "j3"), prive: () => privePour({ joueurId: "j2", estCapitaine: false, actionAttendue: { type: "attente" } }) },

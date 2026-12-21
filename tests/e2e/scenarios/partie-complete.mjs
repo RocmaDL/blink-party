@@ -1,4 +1,4 @@
-import { jouerAvecSession, ouvrirTele, ouvrirTelephone, piloterTour } from "../outils.mjs";
+import { jouerAvecSession, ouvrirTele, ouvrirTelephone, piloterTour, passerIntroduction } from "../outils.mjs";
 
 export async function executer(browser) {
   await jouerAvecSession("partie-complete", browser, async (s) => {
@@ -11,6 +11,7 @@ export async function executer(browser) {
     await telephones[0].page.getByRole("button", { name: "Lancer la partie" }).click();
     // Tour par tour : la Télé n’affiche plus « Tour n / N » ; le serveur est lancé avec BLINK_TOURS_MAX=2.
     const total = Number(process.env.E2E_TOURS ?? 2);
+    await passerIntroduction(telephones[0].page);
     await telephones[0].page.getByRole("heading", { name: "Dé d’ordre" }).waitFor({ timeout: 30_000 });
 
     const categoriesFilantes = new Set();

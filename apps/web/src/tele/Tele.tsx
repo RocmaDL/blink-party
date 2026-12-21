@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Evenement, EtatPublic } from "@blink/shared";
 import { chargerConfig } from "../lib/config";
 import { useCompteARebours } from "../lib/horloge";
+import { calqueOrdreVisible } from "../lib/introduction";
 import { debloquerSon, reglerSonCoupe, sonCoupeDepuis, sonDebloque } from "../lib/son";
 import { arreterBoucle, demarrerBoucle, jouerSon } from "../lib/sons";
 import { progressionBrute } from "../lib/pont-plateau-chargement";
@@ -14,17 +15,20 @@ import { Ciel } from "./Ciel";
 import { Echelle } from "./Echelle";
 import { EcranJeu } from "./EcranJeu";
 import { BlinksFilants, Podium, Recompenses } from "./Fin";
+import { IntroductionTele, QuiJoueEnPremier } from "./Introduction";
 import { Lobby } from "./Lobby";
 import { HoteMiniJeu, TransitionClin } from "./MiniJeuTele";
 import { useJournal } from "./mise-en-scene";
 import { PlateauGodot } from "./PlateauGodot";
 
-type Groupe = "lobby" | "jeu" | "clin" | "mini_jeu" | "recompenses" | "filants" | "podium";
+type Groupe = "lobby" | "introduction" | "jeu" | "clin" | "mini_jeu" | "recompenses" | "filants" | "podium";
 
 export function groupeDe(etat: EtatPublic): Groupe {
   switch (etat.phase) {
     case "lobby":
       return "lobby";
+    case "introduction":
+      return "introduction";
     case "transition_mini_jeu":
       return "clin";
     case "mini_jeu":
@@ -160,7 +164,9 @@ export function EcranTele({ etat, evenements, confirmerJoues, abonnerEvenements,
   const [godotPret, setGodotPret] = useState(false);
   const [godotErreur, setGodotErreur] = useState<string | null>(null);
   const chargement = useChargement(godotPret, godotErreur);
-  const visibilitePlateau = affiche === "jeu" || (affiche === "lobby" && godotPret && !godotErreur);
+  // Introduction : règles et « Tous prêts ? » sur le ciel (plateau masqué) ; pendant la visite, le plateau Godot seul.
+  const visiteGuidee = affiche === "introduction" && etat.introduction?.etape === "visite";
+  const visibilitePlateau = affiche === "jeu" || visiteGuidee || (affiche === "lobby" && godotPret && !godotErreur);
   const signalerDisponibiliteGodot = useCallback((pret: boolean, erreur: string | null) => {
     setGodotPret(pret);
     setGodotErreur(erreur);
@@ -194,7 +200,9 @@ export function EcranTele({ etat, evenements, confirmerJoues, abonnerEvenements,
       <Ciel />
       <PlateauGodot etat={etat} evenementsEnAttente={evenements} abonnerEvenements={abonnerEvenements} confirmerJoues={confirmerJoues} visible={visibilitePlateau} onDisponibiliteChange={signalerDisponibiliteGodot} onChargement={chargement.surChargement} />
       {affiche === "lobby" && <Lobby etat={etat} urlPublique={urlPublique} godotPret={godotPret && !godotErreur} />}
+      {affiche === "introduction" && <IntroductionTele etat={etat} maintenant={maintenant} />}
       {affiche === "jeu" && <EcranJeu etat={etat} secondes={secondes} />}
+      {affiche === "jeu" && calqueOrdreVisible(etat) && <QuiJoueEnPremier etat={etat} secondes={secondes} maintenant={maintenant} />}
       {affiche === "clin" && <TransitionClin etat={etat} />}
       {affiche === "mini_jeu" && <HoteMiniJeu etat={etat} vue={vue} maintenant={maintenant} secondes={secondes} />}
       {affiche === "recompenses" && <Recompenses etat={etat} journal={journal} />}

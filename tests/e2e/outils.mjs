@@ -33,7 +33,7 @@ export async function creerSession(nom, browser) {
 
   async function capture(page, nomCapture) {
     const fichier = path.join(dossier, `${nomCapture}.png`);
-    await page.screenshot({ path: fichier, fullPage: true, animations: "disabled" });
+    await page.screenshot({ path: fichier, fullPage: true, animations: "disabled", timeout: 120_000 });
     return fichier;
   }
 
@@ -276,4 +276,9 @@ export async function jouerAvecSession(nom, browser, action) {
   } finally {
     await session.fermer();
   }
+}
+
+/** Le Capitaine passe l’introduction (règles, « Tous prêts ? », visite) pour aller droit au dé d’ordre. */
+export async function passerIntroduction(page) {
+  await page.getByRole("button", { name: "Passer l’introduction" }).click({ timeout: 20_000 });
 }

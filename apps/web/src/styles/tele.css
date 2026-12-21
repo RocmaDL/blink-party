@@ -163,3 +163,25 @@
 @media (prefers-reduced-motion: reduce) {
   .chargement__remplissage { transition: none; }
 }
+
+/* ---------- Introduction (règles, « Tous prêts ? ») et attente du dé d’ordre ---------- */
+.intro { display: flex; flex-direction: column; gap: 32px; }
+.intro--ordre { background: rgba(8, 13, 58, .94); }
+.intro .t-consigne { margin: 0; }
+.intro__regles { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 20px; flex: 1; min-height: 0; justify-content: center; }
+.intro__regle { display: flex; align-items: center; gap: 36px; min-height: 120px; padding: 0 44px 0 28px; border-radius: var(--r-carte); background: var(--c-releve); animation: intro-arrivee 420ms var(--courbe-rebond) both; animation-delay: calc(var(--i, 0) * 260ms); }
+.intro__icone { flex: none; width: 104px; display: grid; place-items: center; }
+.intro__texte { font: 700 48px/1.15 var(--police-texte); color: var(--c-lampe); text-wrap: balance; }
+.intro__cartes { list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 260px; gap: 24px; align-content: center; }
+.intro__carte { box-sizing: border-box; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; border-radius: var(--r-carte); border: 4px solid var(--c-trait); background: var(--c-nuit); color: var(--c-brume); transition: transform 300ms var(--courbe-rebond), border-color 200ms linear; }
+.intro__carte--pret { border-color: var(--joueur); background: var(--c-releve); color: var(--c-lampe); transform: scale(1.03); }
+.intro__pseudo { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 48px/1.1 var(--police-titre); color: var(--c-lampe); }
+.intro__etat { display: inline-flex; align-items: center; gap: 12px; font: 700 40px/1.1 var(--police-texte); }
+.intro__barre, .intro-barre { flex: none; height: 24px; border-radius: 999px; background: var(--c-nuit); border: 3px solid var(--c-trait); box-sizing: border-box; overflow: hidden; }
+.intro-barre > i { display: block; height: 100%; background: var(--c-lampe); transform-origin: left center; transition: transform 100ms linear; }
+.intro__compte { position: absolute; right: var(--tv-marge-x); top: var(--tv-marge-y); }
+@keyframes intro-arrivee { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .intro__regle { animation: none; }
+  .intro__carte { transition: none; }
+}

@@ -16,6 +16,7 @@ import { Blink, IconeObjet, Piece, Pion } from "../da";
 import { useFractionRestante } from "../lib/horloge";
 import { formaterHeure, pluriel } from "../lib/format";
 import { OBJET } from "../lib/libelles";
+import { NotionTel } from "./commun";
 import { actionChoisirRoute, choixDeRoute } from "./tour";
 
 type Envoyer = <K extends keyof MessagesClient>(type: K, message?: MessagesClient[K]) => void;
@@ -224,6 +225,16 @@ export function Attente({ etat, moi, capitaine, envoyer, surInviter }: { etat: E
               <span>Son de la télé</span>
               <span className="lobby-son__etat">{etat.reglages.sonTele !== false ? "Activé" : "Coupé"}</span>
             </button>
+            <button
+              type="button"
+              className="lobby-son"
+              role="switch"
+              aria-checked={etat.reglages.introduction !== false}
+              onClick={() => envoyer("reglages", { introduction: etat.reglages.introduction === false })}
+            >
+              <span>Introduction</span>
+              <span className="lobby-son__etat">{etat.reglages.introduction !== false ? "Activée" : "Passée"}</span>
+            </button>
             <button type="button" className="bp-bouton bp-bouton--large" onClick={fermerReglages}>OK</button>
           </>
         } />
@@ -349,6 +360,7 @@ export function Route({ action, etat, envoyer, maintenant }: { action: Extract<A
       <div className="tel__haut">
         <Barre finA={etat.phaseFinA} dureeMs={8000} maintenant={maintenant} />
         <h1>Quelle route{"\u00A0"}?</h1>
+        <NotionTel />
       </div>
       <div className="tel__bas">
         {choix.map((c) => (
@@ -388,6 +400,7 @@ export function AchatBlink({ action, moi, envoyer, etat, maintenant }: { action:
       <div className="tel__haut">
         <Barre finA={etat.phaseFinA} dureeMs={8000} maintenant={maintenant} />
         <h1>Le Blink est là</h1>
+        <NotionTel />
         <p className="tel__prix">
           <span className="tel__prix-valeur"><Piece taille={32} />{action.prix}{" "}{action.prix > 1 ? "pièces" : "pièce"}{"\u00A0"}?</span>
           <span className="doux tel__prix-reste">Tu as <Piece taille={24} />{moi.pieces}</span>
@@ -450,6 +463,7 @@ export function Station({ action, moi, prive, envoyer, etat, maintenant }: { act
       <div className="tel__haut">
         <Barre finA={etat.phaseFinA} dureeMs={8000} maintenant={maintenant} />
         <h1>La Station</h1>
+        <NotionTel />
         <p className="doux tel__ligne">Tes pièces <Piece taille={24} /> <b>{moi.pieces}</b> · {pluriel(action.achatsRestants, "achat possible", "achats possibles")}</p>
       </div>
       <div className="tel__liste" style={{ marginTop: "var(--e-3)" }}>
@@ -508,6 +522,7 @@ export function ObjetGratuit({ action, prive, envoyer }: { action: Extract<Actio
     <div className="tel__corps ecran">
       <div className="tel__haut">
         <h1>Tu as gagné un objet</h1>
+        <NotionTel />
         {plein && (
           <p className="doux">
             {etapeJeter ? "Inventaire plein : choisis l’objet à jeter." : (
@@ -548,6 +563,7 @@ export function Cible({ action, etat, envoyer }: { action: Extract<ActionAttendu
     <div className="tel__corps ecran">
       <div className="tel__haut">
         <h1>Qui vises-tu{"\u00A0"}?</h1>
+        <NotionTel />
         <p className="doux tel__ligne"><IconeObjet id={action.objet} taille={28} />{OBJET[action.objet].nom}</p>
       </div>
       <div className="tel__bas">
