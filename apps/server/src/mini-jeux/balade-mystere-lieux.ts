@@ -1,6 +1,6 @@
 // Lieux du mini-jeu « Balade mystère » : une balade filmée sur YouTube par lieu.
-// Chaque vidéo a été vérifiée le 21/12/2026 : elle existe, accepte l’intégration (oEmbed 200 et `playableInEmbed` du
-// lecteur), n’est ni un direct ni restreinte par l’âge, et sa durée correspond. Titre et chaîne relevés. Les
+// Chaque vidéo a été vérifiée le 21/12/2026 (les 15 dernières le 22/12/2026) : elle existe, accepte l’intégration
+// (oEmbed 200 et `playableInEmbed` du lecteur), n’est ni un direct ni restreinte par l’âge, et sa durée correspond. Titre et chaîne relevés. Les
 // coordonnées sont celles du centre-ville ou du quartier filmé quand le titre le nomme.
 // La seconde de départ est tirée au hasard par le jeu entre 15 % et 70 % de la durée, pour éviter le générique.
 // Ajouter un lieu : vérifier l’oEmbed (https://www.youtube.com/oembed?format=json&url=…) et, sur la page de la vidéo,
@@ -120,4 +120,19 @@ export const LIEUX_BALADE: readonly LieuVideo[] = [
   { ville: "Los Angeles", pays: "États-Unis", lat: 34.0522, lon: -118.2437, video: "6ycuCtvqRks", dureeS: 13442, chaine: "Walking OZ" },
   { ville: "Las Vegas", pays: "États-Unis", lat: 36.1147, lon: -115.1728, video: "p_GnUkm-G1M", dureeS: 9277, chaine: "Wind Walk Travel Videos" },
   { ville: "La Nouvelle-Orléans", pays: "États-Unis", lat: 29.9584, lon: -90.0644, video: "grN4Oacu1fM", dureeS: 8567, chaine: "Nature Harmony TV" },
+  { ville: "Miami", pays: "États-Unis", lat: 25.7663, lon: -80.1917, video: "sMVs0OGyIUk", dureeS: 1971, chaine: "Sunshine Riding" },
+  { ville: "Boston", pays: "États-Unis", lat: 42.3601, lon: -71.0589, video: "8NVjJsjFLEA", dureeS: 4226, chaine: "Walking Expedition" },
+  { ville: "Toronto", pays: "Canada", lat: 43.6532, lon: -79.3832, video: "yNun-Rs-OU4", dureeS: 10681, chaine: "World Wanderings – 4K Walking Tours" },
+  { ville: "Seattle", pays: "États-Unis", lat: 47.6062, lon: -122.3321, video: "18I2pbrirFM", dureeS: 2504, chaine: "Beyond The Skylines" },
+  { ville: "Santiago", pays: "Chili", lat: -33.4489, lon: -70.6693, video: "LKxpqHnjKVc", dureeS: 4875, chaine: "Walking Expedition" },
+  { ville: "Quito", pays: "Équateur", lat: -0.2201, lon: -78.5126, video: "0e4SGzqWwBE", dureeS: 6016, chaine: "WAZ HERE World" },
+  { ville: "Cuzco", pays: "Pérou", lat: -13.517, lon: -71.9785, video: "Kh5o5pUFSog", dureeS: 9711, chaine: "World Wanderings – 4K Walking Tours" },
+  { ville: "Medellín", pays: "Colombie", lat: 6.2442, lon: -75.5812, video: "TvSZDz46IZc", dureeS: 1971, chaine: "Travelao" },
+  { ville: "Montevideo", pays: "Uruguay", lat: -34.907, lon: -56.209, video: "8hVETnRpG_o", dureeS: 2154, chaine: "4K WALK" },
+  { ville: "São Paulo", pays: "Brésil", lat: -23.5614, lon: -46.6559, video: "eQOeUD3_uoU", dureeS: 3661, chaine: "AFRICAN TIGRESS" },
+  { ville: "Oaxaca", pays: "Mexique", lat: 17.061, lon: -96.7253, video: "-FiCcF25XK8", dureeS: 6199, chaine: "Destination Walking Tours" },
+  { ville: "San Juan", pays: "Porto Rico", lat: 18.4655, lon: -66.1057, video: "MtSyquQ99AI", dureeS: 7512, chaine: "Cody Graysin // CGM" },
+  { ville: "Auckland", pays: "Nouvelle-Zélande", lat: -36.8485, lon: 174.7633, video: "XcsVwkZawOU", dureeS: 7709, chaine: "World Traveler" },
+  { ville: "Wellington", pays: "Nouvelle-Zélande", lat: -41.2865, lon: 174.7762, video: "rtNU6CTzChg", dureeS: 5558, chaine: "World Traveler" },
+  { ville: "Perth", pays: "Australie", lat: -31.9523, lon: 115.8613, video: "Q7D7akd9IYU", dureeS: 3108, chaine: "Aeolyn Travel" },
 ];
