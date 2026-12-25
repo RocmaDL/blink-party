@@ -39,3 +39,21 @@ describe("séquence des Blinks filants", () => {
     assert.equal(m.marchesVisibles(5000, 2), 2);
   });
 });
+
+describe("écrans de fin joués par le plateau", () => {
+  it("le podium et les Blinks filants, si Godot est prêt ; sinon la page les affiche", () => {
+    for (const ecran of ["podium", "filants"]) {
+      assert.equal(m.finJoueeParLePlateau(ecran, true, true), true, ecran);
+      assert.equal(m.finJoueeParLePlateau(ecran, false, true), false, `${ecran} sans Godot`);
+    }
+  });
+
+  it("sans la scène 3D des Blinks filants, la page garde leur écran", () => {
+    assert.equal(m.finJoueeParLePlateau("filants", true, false), false);
+    assert.equal(m.finJoueeParLePlateau("podium", true, false), true);
+  });
+
+  it("aucun autre écran n’est laissé au plateau", () => {
+    for (const ecran of ["lobby", "introduction", "jeu", "clin", "mini_jeu", "recompenses"]) assert.equal(m.finJoueeParLePlateau(ecran, true, true), false, ecran);
+  });
+});

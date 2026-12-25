@@ -1,4 +1,4 @@
-/* Mini-jeu « Balade mystère » : écrans Télé (canevas 1920 × 1080, texte de 36 px au moins). */
+/* Mini-jeu « Balade ministère » : écrans Télé (canevas 1920 × 1080, texte de 36 px au moins). */
 
 /* Carte commune (télé et téléphone) */
 .bm-carte { display: block; width: 100%; height: auto; }
@@ -7,23 +7,25 @@
 .bm-trait { stroke: var(--c-lampe); fill: none; opacity: 0.75; }
 
 /* Intro : la carte du monde en filigrane */
-.bm-tele-intro { display: grid; place-items: center; height: 100%; }
-.bm-tele-intro__carte { width: 100%; max-height: 100%; opacity: 0.85; }
+.bm-tele-intro { width: 100%; }
+.bm-tele-intro__carte { display: block; width: 100%; height: auto; }
 
-/* Devinette : la vidéo occupe tout l’écran, sous la barre de titre de l’hôte */
-.bm-tele-devinette {
+/* Balade : tout l’écran, bandeau du titre compris. La vidéo est dessous, le rideau ou la révélation la cachent. */
+.bm-scene, .bm-tele-devinette, .bm-tele-fond {
   position: absolute;
   left: calc(-1 * var(--tv-marge-x));
   right: calc(-1 * var(--tv-marge-x));
   top: -150px;
   bottom: calc(-1 * var(--tv-marge-y));
   overflow: hidden;
-  background: var(--c-rue);
 }
-.bm-video { position: absolute; inset: 0; overflow: hidden; }
+/* La vidéo commence sous le bandeau, qui est plein : ni image ni titre du lecteur ne dépassent en haut. */
+.bm-scene { top: -2px; background: var(--c-rue); }
 /* Agrandie de 20 % : le titre et le logo du lecteur, sur ses bords, sortent du cadre. */
-.bm-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; transform: scale(1.2); pointer-events: none; }
-.bm-tele-devinette__voile { position: absolute; left: 0; right: 0; top: 0; height: 150px; background: color-mix(in srgb, var(--c-rue) 80%, transparent); }
+.bm-scene iframe { position: absolute; left: 0; bottom: 0; width: 1920px; height: 1080px; border: 0; transform: scale(1.2); pointer-events: none; }
+.bm-tele-bandeau { position: absolute; left: 0; right: 0; top: 0; height: 150px; background: var(--c-rue); }
+.bm-tele-fond { background: var(--c-outremer); }
+.bm-tele-dessus { position: absolute; inset: 0; }
 .bm-tele-devinette__bas {
   position: absolute;
   left: var(--tv-marge-x);
@@ -37,67 +39,25 @@
   border-radius: var(--r-panneau);
   background: color-mix(in srgb, var(--c-rue) 80%, transparent);
 }
-.bm-tele-manche { display: flex; align-items: center; gap: 28px; font: 800 44px/1 var(--police-texte); }
-.bm-tele-chrono { min-width: 2ch; font: 800 56px/1 var(--police-titre); font-variant-numeric: tabular-nums; text-align: right; }
-.bm-tele-chrono--urgent { color: var(--c-store); }
-.bm-tele-poses, .bm-tele-scores, .bm-tele-final { list-style: none; margin: 0; padding: 0; }
-.bm-tele-poses { display: flex; gap: 16px; }
-/* Pions toujours pleins (l’opacité réduite veut dire « déconnecté ») ; une coche dit qui a posé. */
-.bm-tele-poses li { position: relative; transition: transform 200ms var(--courbe-sortie); }
-.bm-tele-poses li.bm-pose { transform: translateY(-6px); }
-.bm-pose__coche { position: absolute; right: -8px; bottom: -6px; width: 30px; height: 30px; animation: bm-coche 260ms var(--courbe-rebond) both; }
-.bm-pose__coche circle { fill: var(--c-lampe); stroke: var(--c-nuit); stroke-width: 2.5; }
-.bm-pose__coche path { fill: none; stroke: var(--c-nuit); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.bm-tele-manche { display: flex; align-items: center; gap: var(--e-5); font-weight: 800; }
+.bm-tele-doux { font-size: var(--tv-min); color: var(--texte-doux); }
 
-/* Révélation : carte à gauche, lieu et épingles à droite */
-.bm-tele-revelation { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 48px; height: 100%; align-items: center; }
-.bm-tele-revelation__carte { border-radius: var(--r-panneau); overflow: hidden; animation: bm-apparition 360ms var(--courbe-sortie) both; }
-.bm-tele-revelation__cote { display: grid; gap: 14px; align-content: center; }
-.bm-tele-ville { font: 800 80px/1.05 var(--police-titre); letter-spacing: var(--approche-titre); }
-.bm-tele-pays { font: 700 44px/1.2 var(--police-texte); color: var(--c-brume); margin-bottom: 12px; }
-.bm-tele-doux { font: 600 36px/1.3 var(--police-texte); color: var(--c-brume); }
-.bm-tele-scores { display: grid; gap: 10px; }
-.bm-tele-scores li { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto auto; gap: 18px; align-items: center; font: 700 40px/1 var(--police-texte); }
-.bm-tele-nom { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bm-tele-distance { color: var(--c-brume); font-variant-numeric: tabular-nums; }
-.bm-tele-points { font-weight: 800; font-variant-numeric: tabular-nums; }
-.bm-tele-credit { margin-top: 12px; font: 500 36px/1.3 var(--police-texte); color: var(--c-brume); }
+/* La vidéo ne se lance pas : deux indices à sa place, au-dessus de la barre des joueurs. */
+.bm-tele-repli { position: absolute; inset: 0; box-sizing: border-box; display: grid; align-content: center; gap: var(--e-7); padding: 150px var(--tv-marge-x) 200px; background: var(--c-rue); }
+.bm-tele-indices { display: grid; gap: var(--e-5); }
+.bm-tele-indices > p { margin: 0; padding: var(--e-6) var(--e-7); border-radius: var(--r-panneau); background: var(--c-releve); font: 800 60px/1.15 var(--police-titre); text-wrap: balance; }
 
-/* Résultats de la balade */
-.bm-tele-resultats { display: grid; gap: 28px; align-content: center; height: 100%; max-width: 1400px; margin: 0 auto; }
-.bm-tele-final { display: grid; gap: 10px; }
-.bm-tele-final li { display: grid; grid-template-columns: 90px 80px minmax(0, 1fr) auto; gap: 24px; align-items: center; min-height: 84px; padding: 0 32px; border-radius: var(--r-carte); background: var(--c-nuit); font: 700 44px/1 var(--police-texte); animation: bm-apparition 360ms var(--courbe-sortie) both; }
-/* Délais irréguliers (DESIGN.md, § 8). */
-.bm-tele-final li:nth-child(2) { animation-delay: 70ms; }
-.bm-tele-final li:nth-child(3) { animation-delay: 160ms; }
-.bm-tele-final li:nth-child(4) { animation-delay: 220ms; }
-.bm-tele-final li:nth-child(5) { animation-delay: 310ms; }
-.bm-tele-final li:nth-child(6) { animation-delay: 360ms; }
-.bm-tele-final li:nth-child(7) { animation-delay: 450ms; }
-.bm-tele-final li:nth-child(8) { animation-delay: 500ms; }
-.bm-tele-final li.bm-tele-final__premier { min-height: 112px; }
-.bm-tele-rang { font: 800 56px/1 var(--police-titre); font-variant-numeric: tabular-nums; }
-
-@keyframes bm-coche {
-  from { opacity: 0; transform: scale(0.4); }
-  to { opacity: 1; transform: none; }
-}
-
-@keyframes bm-apparition {
-  from { opacity: 0; transform: translateY(16px); }
-  to { opacity: 1; transform: none; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bm-tele-revelation__carte, .bm-tele-final li { animation: none; }
-  .bm-tele-poses li { transition: none; }
-  .bm-pose__coche { animation: none; }
-}
+/* Révélation : le lieu au-dessus de sa carte, sur toute la hauteur de la zone. */
+.bm-revelation { display: grid; gap: var(--e-5); }
 
 /* Chargement de la vidéo : rideau plein, puis fondu à l’ouverture du chrono. */
-.bm-tele-chargement { position: absolute; inset: 0; display: grid; place-content: center; gap: 16px; text-align: center; background: var(--c-rue); transition: opacity 600ms var(--courbe-sortie); }
+.bm-tele-chargement, .bm-tele-chargement__carte { position: absolute; inset: 0; }
+.bm-tele-chargement__carte { width: 100%; height: 100%; opacity: 0.35; }
+.bm-tele-chargement__texte { position: relative; max-width: 1200px; text-wrap: balance; }
+/* Classement provisoire : la même zone utile que les autres écrans, sous la barre de titre de l’hôte. */
+.bm-tele-chargement__classement { position: absolute; inset: 150px var(--tv-marge-x) var(--tv-marge-y); }
+.bm-tele-chargement { display: grid; place-content: center; background: var(--c-rue); transition: opacity 600ms var(--courbe-sortie); }
 .bm-tele-chargement--fini { opacity: 0; pointer-events: none; }
-.bm-tele-chargement__titre { font: 800 80px/1.05 var(--police-titre); letter-spacing: var(--approche-titre); }
 @media (prefers-reduced-motion: reduce) {
   .bm-tele-chargement { transition: none; }
 }

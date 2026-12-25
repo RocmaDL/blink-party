@@ -139,6 +139,11 @@ export class PersistancePrisma implements Persistance {
     return reprises;
   }
 
+  async sauvegardes(partieId: string): Promise<{ heure: number; etat: EtatMoteur }[]> {
+    const lignes = await this.prisma.instantane.findMany({ where: { partieId }, orderBy: { id: "asc" }, select: { etat: true, creeLe: true } });
+    return lignes.map((l) => ({ heure: l.creeLe.getTime(), etat: l.etat as unknown as EtatMoteur }));
+  }
+
   async marquerAbandonnee(partieId: string): Promise<void> {
     await this.enFile(partieId, async () => {
       await this.prisma.partie.updateMany({ where: { id: partieId, statut: { in: ["lobby", "en_cours"] } }, data: { statut: "abandonnee" } });

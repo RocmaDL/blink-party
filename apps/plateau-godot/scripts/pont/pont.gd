@@ -9,6 +9,8 @@ extends Node
 signal config_recue(donnees: Dictionary)
 signal etat_recu(donnees: Dictionary)
 signal evenements_recus(evenements: Array)
+## Un mini-jeu joué par Godot : { id, vue, maintenant, pause }, puis { id: null } à la fin.
+signal mini_jeu_recu(donnees: Dictionary)
 
 const VERSION: int = 1
 
@@ -18,6 +20,9 @@ var _rappel_message: JavaScriptObject = null   # conservé : sinon Godot le lib�
 var _origine: String = "*"
 var actif: bool = false
 var a_recu_etat: bool = false
+var pret_envoye: bool = false
+## Dans la page télé, par opposition à `/plateau/index.html` ouvert seul (démo).
+var dans_une_page: bool = false
 
 
 func _ready() -> void:
@@ -29,6 +34,7 @@ func _ready() -> void:
 		push_error("Pont : interface window indisponible")
 		return
 	_origine = str(_window.location.origin)
+	dans_une_page = bool(JavaScriptBridge.eval("window.parent !== window", true))
 	_rappel_message = JavaScriptBridge.create_callback(_sur_message_js)
 	_window.addEventListener("message", _rappel_message)
 	actif = true
@@ -48,6 +54,7 @@ func _annoncer_pret_quand_dessine() -> void:
 	await arbre.process_frame
 	await arbre.process_frame
 	await RenderingServer.frame_post_draw
+	pret_envoye = true
 	envoyer("pret", {})
 
 
@@ -88,6 +95,9 @@ func simuler_message(texte: String) -> void:
 		"evenements":
 			if typeof(donnees) == TYPE_ARRAY:
 				evenements_recus.emit(donnees)
+		"miniJeu":
+			if typeof(donnees) == TYPE_DICTIONARY:
+				mini_jeu_recu.emit(donnees)
 
 
 ## Envoie un message à la page parente (sans effet hors navigateur).

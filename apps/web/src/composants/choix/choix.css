@@ -1,0 +1,27 @@
+/* Une réponse à prendre parmi quelques-unes (téléphone). */
+.bp-choix { display: grid; gap: var(--e-2); width: 100%; }
+.bp-choix__option {
+  box-sizing: border-box; min-width: 0; min-height: 56px; display: flex; align-items: center; justify-content: center; gap: var(--e-3); padding: var(--e-2);
+  border: 3px solid var(--trait); border-radius: var(--r-bouton); background: transparent; color: var(--texte);
+  font: 800 18px/1.15 var(--police-titre); text-align: center;
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: transform var(--d-instant) var(--courbe-sortie);
+}
+.bp-choix__option:active { transform: translateY(2px); }
+.bp-choix__option[aria-pressed="true"] { border-color: var(--c-nuit); background: var(--joueur); color: var(--joueur-texte); }
+.bp-choix__option[disabled] { cursor: not-allowed; transform: none; }
+.bp-choix__option[disabled]:not([aria-pressed="true"]) { border-style: dashed; color: var(--texte-doux); }
+.bp-choix__texte { min-width: 0; display: grid; gap: var(--e-1); overflow-wrap: anywhere; }
+.bp-choix__texte small { font: 400 var(--tel-label)/1.2 var(--police-texte); }
+
+.bp-choix--cartes .bp-choix__option { min-height: 76px; justify-content: flex-start; padding: var(--e-3); font: 700 var(--tel-texte)/1.15 var(--police-texte); text-align: left; }
+.bp-choix--cartes .bp-choix__option:not([aria-pressed="true"]) small { color: var(--texte-doux); }
+
+.bp-choix--reponses { gap: var(--e-3); }
+.bp-choix--reponses .bp-choix__option { min-height: var(--tel-bouton-h); justify-content: flex-start; padding: var(--e-2) var(--e-4) var(--e-2) var(--e-2); background: var(--surface); font: 700 var(--tel-texte)/1.2 var(--police-texte); text-align: left; }
+.bp-choix--reponses .bp-choix__option[aria-pressed="true"] { background: var(--joueur); }
+.bp-choix__lettre { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: var(--r-champ); background: var(--c-nuit); color: var(--c-lampe); font: 800 18px/1 var(--police-titre); }
+
+@media (prefers-reduced-motion: reduce) {
+  .bp-choix__option { transition: none; }
+}

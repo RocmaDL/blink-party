@@ -1,9 +1,10 @@
 // Aides de test : parties pilotées par une horloge simulée, sans réseau ni base de données.
-import { PLATEAU_ANNEAU_NAVETTES, type Evenement, type EtatPublic, type EtatPrive, type IdJoueur } from "@blink/shared";
+import { PLATEAU_ANNEAU_NAVETTES, PLATEAU_POTAGER_SATURNE, type Evenement, type EtatPublic, type EtatPrive, type IdJoueur } from "@blink/shared";
 import { HorlogeSimulee, type Horloge, type Minuteur } from "../src/moteur/horloge.js";
 import { NOTIONS } from "../src/moteur/notions.js";
 import { GraphePlateau } from "../src/moteur/plateau.js";
 import { Partie, type EcouteurPartie, type OptionsPartie } from "../src/moteur/partie.js";
+import { REGLAGES, type Reglages } from "../src/moteur/reglages.js";
 
 export interface Enregistrement {
   etats: EtatPublic[];
@@ -37,7 +38,30 @@ export interface Banc {
   capitaine: IdJoueur;
 }
 
-/** Crée une partie en lobby avec `humains` joueurs connectés (profil validé) et `bots` bots. */
+/** Réglages du jeu sans les événements du plateau (une règle ne dépend pas d’un tirage) ni les paris (le dé part tout de suite). */
+export function sansEvenements(r: Reglages = REGLAGES): Reglages {
+  return { ...r, evenements: { ...r.evenements, actif: false }, paris: { ...r.paris, actif: false } };
+}
+
+/** Règles d’avant la Clairière : ni Tournesol, ni Citerne, ni attractions, ni duel, ni Crépuscule. */
+export function sansAttractions(r: Reglages = sansEvenements()): Reglages {
+  return { ...r, attractions: { ...r.attractions, actif: false } };
+}
+
+/** Réglages où un seul événement peut être tiré, au tour voulu, avec des montants au choix. */
+export function seulEvenement(id: string, options: { tour?: number; params?: Record<string, number> } = {}): Reglages {
+  const r = structuredClone(REGLAGES);
+  r.evenements.premier_tour = options.tour ?? 1;
+  r.evenements.tous_les = 99;
+  for (const [cle, e] of Object.entries(r.evenements.liste)) e.actif = cle === id;
+  Object.assign(r.evenements.liste[id]!, options.params);
+  return r;
+}
+
+/**
+ * Crée une partie en lobby avec `humains` joueurs connectés (profil validé) et `bots` bots. Les événements du plateau
+ * sont coupés, sauf si le test donne ses propres réglages (`partie.reglages`).
+ */
 export function creerBanc(options: { humains?: number; bots?: number; graine?: number; introduction?: boolean; partie?: Partial<OptionsPartie> } = {}): Banc {
   const horloge = new HorlogeSimulee();
   const { ecouteur, rec } = enregistreur();
@@ -47,6 +71,7 @@ export function creerBanc(options: { humains?: number; bots?: number; graine?: n
     graine: options.graine ?? 12345,
     ecouteur,
     plateau: new GraphePlateau(PLATEAU_ANNEAU_NAVETTES),
+    reglages: sansEvenements(),
     ...options.partie,
   });
   // Les tests de moteur partent du dé d’ordre : l’introduction est désactivée sauf demande (`introduction: true`).
@@ -129,6 +154,16 @@ export function banc3(options: { humains?: number; graine?: number; notions?: bo
   jouerOrdrePassage(banc);
   banc.partie.s.ordre = banc.partie.s.joueurs.map((j) => j.id);
   avancerJusquaTour(banc, "j1");
+  return banc;
+}
+
+/**
+ * `banc3` sur le Potager de Saturne, Blink rangé loin des essais (P20). Les joueurs partent de D0 : `installer` les place.
+ */
+export function bancPotager(options: Parameters<typeof banc3>[0] = {}): Banc {
+  const banc = banc3({ ...options, partie: { plateau: new GraphePlateau(PLATEAU_POTAGER_SATURNE), ...options.partie } });
+  banc.partie.s.caseBlink = "P20";
+  banc.rec.evenements.length = 0;
   return banc;
 }
 

@@ -1,29 +1,83 @@
-Simulation séquentielle du Potager de Saturne — 2 000 parties par configuration
-Date : 21 décembre 2026. Réglages : simulation/reglages.json.
-Configuration : 0 pièce au départ, Blink à 20, premier Blink sur P11, case bleue +4, rouge −2, gains de mini-jeu 15 à 4, objet gratuit du gagnant actif, 9 objets à la Station, 2 catégories de bonus, manche = 8 + 25 × N + 200 s.
+Simulation séquentielle du Potager de Saturne — 1 500 parties par configuration
+Date : 22 décembre 2026. Réglages : simulation/reglages.json.
+Configuration : 0 pièce au départ, Blink à 20 jusqu’à 5 tours, 30 jusqu’à 11 tours, 40 jusqu’à 99 tours (plus 1 fois ce prix par Blink possédé), premier Blink sur P11, case bleue +4, rouge −2, 2 navette(s) ouverte(s) par tour, gains de mini-jeu 15 à 4, objet gratuit du gagnant actif, 9 objets à la Station, 2 catégories de bonus, manche = 8 + 25 × N + 200 s.
 
-Durée | Joueurs | Tours | Prix | Blinks/joueur | Blinks/tour | 1er achat (tour) | Joueurs à 0 Blink | Changements de leader | Objets dépensés | Écart avant/après bonus | Retour. bonus | Pièces restantes
---- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---:
-30 min | 3 | 5 | 20 | 0.76 | 0.152 | 3.8 | 36% | 1.23 | 7.5% | 1.11 / 2.19 | 38% | 39.3
-30 min | 4 | 4 | 20 | 0.54 | 0.136 | 3.4 | 48% | 1.25 | 4.0% | 0.98 / 2.07 | 50% | 35.0
-30 min | 6 | 4 | 20 | 0.47 | 0.117 | 3.4 | 55% | 1.55 | 3.8% | 1.06 / 2.11 | 62% | 36.3
-30 min | 8 | 4 | 20 | 0.43 | 0.107 | 3.4 | 59% | 1.69 | 3.6% | 1.09 / 2.04 | 68% | 38.1
-60 min | 3 | 11 | 20 | 2.15 | 0.196 | 5.0 | 6% | 2.55 | 15.3% | 1.77 / 2.71 | 31% | 65.5
-60 min | 4 | 10 | 20 | 1.85 | 0.185 | 4.8 | 8% | 3.07 | 16.8% | 1.89 / 2.74 | 42% | 60.4
-60 min | 6 | 9 | 20 | 1.47 | 0.163 | 4.8 | 16% | 3.48 | 17.9% | 2.25 / 2.98 | 50% | 57.1
-60 min | 8 | 8 | 20 | 1.21 | 0.151 | 4.6 | 23% | 3.51 | 19.1% | 2.29 / 2.96 | 54% | 52.6
-90 min | 3 | 18 | 20 | 3.81 | 0.212 | 5.6 | 1% | 3.76 | 17.1% | 2.26 / 3.10 | 27% | 97.7
-90 min | 4 | 16 | 20 | 3.17 | 0.198 | 5.4 | 1% | 4.46 | 18.9% | 2.37 / 3.12 | 39% | 87.9
-90 min | 6 | 14 | 20 | 2.54 | 0.181 | 5.6 | 4% | 4.96 | 19.2% | 2.98 / 3.63 | 42% | 80.9
-90 min | 8 | 12 | 20 | 2.01 | 0.167 | 5.6 | 10% | 4.84 | 19.5% | 3.11 / 3.74 | 44% | 73.6
+Durée | Joueurs | Tours | Blinks/joueur | Blinks/tour | 1er achat (tour) | Joueurs à 0 Blink | Changements de leader | Objets dépensés | Écart avant/après bonus | Retour. bonus | Pièces restantes
+--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---:
+30 min | 3 | 5 | 0.59 | 0.119 | 3.9 | 43% | 1.29 | 12.2% | 0.94 / 1.78 | 42% | 39.3
+30 min | 4 | 4 | 0.35 | 0.088 | 3.4 | 65% | 1.33 | 7.5% | 0.95 / 1.90 | 53% | 37.1
+30 min | 6 | 4 | 0.26 | 0.065 | 3.4 | 74% | 1.59 | 8.5% | 0.95 / 1.76 | 66% | 38.1
+30 min | 8 | 4 | 0.22 | 0.054 | 3.4 | 78% | 1.79 | 9.3% | 0.97 / 1.62 | 75% | 39.4
+60 min | 3 | 11 | 1.18 | 0.108 | 5.9 | 8% | 2.26 | 19.4% | 0.85 / 1.76 | 39% | 59.3
+60 min | 4 | 10 | 0.96 | 0.096 | 5.9 | 17% | 2.50 | 21.2% | 1.04 / 1.82 | 49% | 58.3
+60 min | 6 | 9 | 0.68 | 0.076 | 5.8 | 36% | 2.91 | 24.0% | 1.19 / 1.95 | 64% | 57.1
+60 min | 8 | 8 | 0.50 | 0.063 | 5.4 | 51% | 2.93 | 25.1% | 1.08 / 1.86 | 70% | 54.3
+90 min | 3 | 18 | 1.58 | 0.088 | 8.0 | 1% | 3.20 | 20.9% | 0.84 / 1.67 | 42% | 77.9
+90 min | 4 | 16 | 1.32 | 0.082 | 8.1 | 5% | 3.75 | 22.9% | 1.05 / 1.84 | 51% | 76.0
+90 min | 6 | 14 | 0.97 | 0.069 | 8.3 | 15% | 4.05 | 25.9% | 1.24 / 1.88 | 59% | 75.4
+90 min | 8 | 12 | 0.70 | 0.058 | 7.7 | 33% | 4.15 | 27.9% | 1.23 / 2.04 | 69% | 71.3
 
 Nombre de tours par défaut du moteur (12)
 
-Durée | Joueurs | Tours | Prix | Blinks/joueur | Blinks/tour | 1er achat (tour) | Joueurs à 0 Blink | Changements de leader | Objets dépensés | Écart avant/après bonus | Retour. bonus | Pièces restantes
---- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---:
-12 tours | 3 | 12 | 20 | 2.43 | 0.202 | 5.1 | 4% | 2.67 | 15.3% | 1.86 / 2.77 | 30% | 69.8
-12 tours | 4 | 12 | 20 | 2.29 | 0.191 | 5.1 | 4% | 3.58 | 17.5% | 2.08 / 2.87 | 40% | 69.8
-12 tours | 6 | 12 | 20 | 2.14 | 0.178 | 5.4 | 7% | 4.37 | 18.3% | 2.76 / 3.39 | 44% | 71.5
-12 tours | 8 | 12 | 20 | 2.04 | 0.170 | 5.5 | 9% | 4.96 | 19.7% | 3.16 / 3.76 | 44% | 72.8
+Durée | Joueurs | Tours | Blinks/joueur | Blinks/tour | 1er achat (tour) | Joueurs à 0 Blink | Changements de leader | Objets dépensés | Écart avant/après bonus | Retour. bonus | Pièces restantes
+--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---:
+12 tours | 3 | 12 | 1.02 | 0.085 | 7.1 | 10% | 2.48 | 21.0% | 0.61 / 1.67 | 38% | 63.9
+12 tours | 4 | 12 | 0.94 | 0.078 | 7.3 | 16% | 2.99 | 23.0% | 0.84 / 1.74 | 50% | 66.0
+12 tours | 6 | 12 | 0.80 | 0.067 | 7.6 | 24% | 3.60 | 25.6% | 1.13 / 1.91 | 62% | 68.8
+12 tours | 8 | 12 | 0.70 | 0.059 | 7.7 | 33% | 4.12 | 27.9% | 1.25 / 2.04 | 69% | 71.1
 
-Moyenne des 12 configurations de durée | Blinks/tour : 0.164 | Dépenses objets : 13.6%
+Blinks finaux APRÈS bonus
+
+Partie | Joueurs | Tours | Meilleur : médiane | 99e centile | maximum vu | Meilleur > 3 | > 4 | > 5 | Joueurs à 0 | 1er achat (tour moyen) | 1er achat le plus tôt
+--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---:
+8 tours | 3 | 8 | 2 | 4 | 4 | 3.9% | 0.00% | 0.00% | 11% | 5.3 | 2
+8 tours | 4 | 8 | 2 | 4 | 4 | 2.3% | 0.00% | 0.00% | 16% | 5.3 | 3
+8 tours | 6 | 8 | 2 | 3 | 4 | 0.7% | 0.00% | 0.00% | 28% | 5.4 | 3
+8 tours | 8 | 8 | 2 | 3 | 4 | 0.5% | 0.00% | 0.00% | 38% | 5.4 | 3
+12 tours | 3 | 12 | 3 | 4 | 4 | 7.6% | 0.00% | 0.00% | 4% | 7.1 | 3
+12 tours | 4 | 12 | 2 | 4 | 4 | 5.1% | 0.00% | 0.00% | 8% | 7.3 | 3
+12 tours | 6 | 12 | 2 | 4 | 4 | 1.3% | 0.00% | 0.00% | 15% | 7.6 | 3
+12 tours | 8 | 12 | 2 | 4 | 4 | 1.3% | 0.00% | 0.00% | 24% | 7.7 | 3
+30 min | 3 | 5 | 2 | 4 | 4 | 2.2% | 0.00% | 0.00% | 20% | 3.9 | 2
+30 min | 4 | 4 | 2 | 3 | 4 | 0.1% | 0.00% | 0.00% | 40% | 3.4 | 2
+30 min | 6 | 4 | 2 | 3 | 3 | 0.0% | 0.00% | 0.00% | 54% | 3.4 | 2
+30 min | 8 | 4 | 2 | 3 | 4 | 0.1% | 0.00% | 0.00% | 61% | 3.4 | 2
+60 min | 3 | 11 | 3 | 4 | 4 | 12.5% | 0.00% | 0.00% | 3% | 5.9 | 2
+60 min | 4 | 10 | 2 | 4 | 4 | 6.1% | 0.00% | 0.00% | 9% | 5.9 | 2
+60 min | 6 | 9 | 2 | 4 | 4 | 1.2% | 0.00% | 0.00% | 22% | 5.8 | 2
+60 min | 8 | 8 | 2 | 3 | 4 | 0.7% | 0.00% | 0.00% | 37% | 5.4 | 3
+90 min | 3 | 18 | 3 | 4 | 5 | 22.7% | 0.33% | 0.00% | 0% | 8.0 | 3
+90 min | 4 | 16 | 3 | 4 | 4 | 11.6% | 0.00% | 0.00% | 2% | 8.1 | 3
+90 min | 6 | 14 | 2 | 4 | 4 | 3.1% | 0.00% | 0.00% | 9% | 8.3 | 3
+90 min | 8 | 12 | 2 | 3 | 4 | 0.7% | 0.00% | 0.00% | 24% | 7.7 | 3
+
+Événements du plateau : les mêmes parties avec et sans (parties jumelles)
+
+Partie | Joueurs | Événements | Blinks/joueur sans → avec | Pièces gagnées/joueur sans → avec | Écart de Blinks sans → avec | Plus de 4 Blinks sans → avec | Le plus fort aux mini-jeux gagne sans → avec | Vainqueur différent | Repère : un seul dé relancé au tour 2 | Repère : les Blinks filants
+--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---:
+8 tours | 3 | 3.0 | 0.84 → 0.83 | 96 → 100 | 1.67 → 1.64 | 0.00% → 0.00% | 52% → 51% | 31% | 29% | 38%
+8 tours | 4 | 3.0 | 0.75 → 0.74 | 97 → 100 | 1.75 → 1.73 | 0.00% → 0.00% | 45% → 41% | 43% | 37% | 51%
+8 tours | 6 | 3.0 | 0.59 → 0.59 | 97 → 99 | 1.93 → 1.91 | 0.00% → 0.00% | 33% → 35% | 53% | 45% | 66%
+8 tours | 8 | 3.0 | 0.50 → 0.49 | 99 → 101 | 1.83 → 1.84 | 0.00% → 0.00% | 29% → 27% | 56% | 46% | 72%
+12 tours | 3 | 5.0 | 0.96 → 1.01 | 144 → 149 | 1.63 → 1.66 | 0.00% → 0.00% | 56% → 55% | 35% | 33% | 38%
+12 tours | 4 | 5.0 | 0.93 → 0.94 | 146 → 150 | 1.68 → 1.71 | 0.00% → 0.00% | 48% → 47% | 48% | 40% | 48%
+12 tours | 6 | 5.0 | 0.79 → 0.80 | 146 → 150 | 1.90 → 1.92 | 0.00% → 0.00% | 33% → 34% | 56% | 48% | 64%
+12 tours | 8 | 5.0 | 0.69 → 0.70 | 148 → 152 | 2.02 → 2.03 | 0.00% → 0.00% | 31% → 30% | 63% | 52% | 68%
+
+Un seul événement, au tour 4 d’une partie de 8 tours à 6 joueurs
+
+Événement | Possible | Vainqueur différent | Pièces en plus par joueur sur la partie
+--- | ---: | ---: | ---:
+panier_garni | 100% | 61% | +0.6
+grand_depart | 100% | 3% | -0.0
+blink_brade | 100% | 28% | +0.1
+jour_bleu | 100% | 10% | +0.5
+floraison | 100% | 15% | +1.7
+colis_perdu | 100% | 15% | +1.1
+grand_arrosage | 100% | 30% | +0.8
+vent_dans_le_dos | 99% | 50% | +0.1
+citrouille_geante | 100% | 24% | +2.6
+vote_blink | 100% | 55% | +0.0
+un_de_pour_tous | 100% | 56% | +0.2
+
+Moyenne des 12 configurations de durée | Blinks/tour : 0.081 | Dépenses objets : 18.7% | Tours de joueur avec un vol : 5.8%

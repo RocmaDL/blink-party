@@ -40,7 +40,7 @@ describe("Tous prêts ?", () => {
   });
 });
 
-describe("calque « Qui joue en premier ? »", () => {
+describe("calque « Qui commence ? »", () => {
   it("visible tant qu’un joueur n’a pas lancé", () => {
     assert.equal(m.calqueOrdreVisible(etat("ordre_passage", [joueur("a", { aAgi: true }), joueur("b")])), true);
   });

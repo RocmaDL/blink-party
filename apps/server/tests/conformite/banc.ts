@@ -11,10 +11,12 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { ErreurJeu } from "../../src/moteur/erreurs.js";
 import { REGISTRE_MINI_JEUX } from "../../src/mini-jeux/index.js";
-import type { JoueurMiniJeu, ModuleMiniJeu } from "../../src/mini-jeux/contrat.js";
-import { MESSAGE_MAX_OCTETS, VUE_MAX_OCTETS, verifierDeclaration } from "../../src/mini-jeux/verification.js";
+import type { ModuleMiniJeu } from "../../src/mini-jeux/contrat.js";
+import { PiloteBots } from "../../src/mini-jeux/pilote-bots.js";
+import { chronoMiniJeu, versJoueurMiniJeu } from "../../src/moteur/mini-jeu-moteur.js";
+import { MESSAGE_MAX_OCTETS, VUE_MAX_OCTETS, verifierModule } from "../../src/mini-jeux/verification.js";
 import { avancerJusqua, type Banc } from "../aides.js";
-import { avancerJusquaSousPhase, bancMiniJeu, instanceTest, messageValide } from "../aides-mini-jeu.js";
+import { avancerJusquaSousPhase, bancMiniJeu, instanceTest } from "../aides-mini-jeu.js";
 
 export const verificationsSupplementaires: ((module: ModuleMiniJeu) => void)[] = [];
 
@@ -29,43 +31,11 @@ export interface Parcours {
   refus: ErreurJeu[];
 }
 
-function versJoueur(j: { id: string; pseudo: string; astre: string; couleur: string }): JoueurMiniJeu {
-  return { id: j.id, pseudo: j.pseudo, avatar: j.astre, couleur: j.couleur, connecte: true };
-}
-
-/** Messages que les humains enverraient : ceux de la stratégie des bots, aux mêmes délais. */
-function planDeJeu(m: ModuleMiniJeu, joueurs: JoueurMiniJeu[], graine: number): { apresMs: number; joueur: string; message: unknown }[] {
-  const plan: { apresMs: number; joueur: string; message: unknown }[] = [];
-  for (const j of joueurs) {
-    if (m.strategieBot) {
-      const alea = (() => {
-        let e = graine + Number(j.id.slice(1)) * 7919;
-        const suivant = (): number => {
-          e = (e + 0x6d2b79f5) | 0;
-          let t = Math.imul(e ^ (e >>> 15), 1 | e);
-          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-        };
-        return { suivant, entier: (a: number, b: number) => a + Math.floor(suivant() * (b - a + 1)), choisir: <T,>(l: readonly T[]): T => l[Math.floor(suivant() * l.length)] as T };
-      })();
-      let i = 0;
-      for (const e of m.strategieBot({ joueur: j, joueurs, alea, dureeJeuMs: m.declaration.dureeJeuSecondes * 1000, graine })) {
-        if (i++ >= 50) break;
-        plan.push({ apresMs: Math.max(0, e.apresMs), joueur: j.id, message: e.message });
-      }
-    } else {
-      const message = messageValide(m, j, joueurs, graine);
-      if (message !== undefined) plan.push({ apresMs: 1000, joueur: j.id, message });
-    }
-  }
-  return plan.sort((a, b) => a.apresMs - b.apresMs);
-}
-
 export type Perturbation = (banc: Banc, etape: "intro" | "jeu" | "milieu" | "resultats", humains: string[]) => void;
 
 /**
- * Joue un mini-jeu complet par le moteur avec `n` joueurs (`humains` humains, les autres bots) : les humains jouent
- * la stratégie des bots ; `perturber` peut agir à chaque étape.
+ * Joue un mini-jeu complet par le moteur avec `n` joueurs (`humains` humains, les autres bots). Les humains sont joués
+ * par le bot du jeu, montré à leur téléphone par un second pilote ; `perturber` peut agir à chaque étape.
  */
 export function jouerParcours(
   m: ModuleMiniJeu,
@@ -83,29 +53,44 @@ export function jouerParcours(
     }
     avancerJusquaSousPhase(banc, "jeu");
     options.avantJeu?.(banc);
-    const tous = banc.partie.s.joueurs.map(versJoueur);
-    const plan = options.humainsJouent === false ? [] : planDeJeu(m, humains.map(versJoueur), graine);
-    let t = 0;
-    let milieuFait = false;
-    for (const e of plan) {
-      if (banc.partie.s.phase !== "mini_jeu") break;
-      if (e.apresMs > t) {
-        banc.horloge.avancer(e.apresMs - t);
-        t = e.apresMs;
-      }
-      if (!milieuFait && options.milieu) {
-        milieuFait = true;
-        options.milieu(banc);
-      }
-      try {
-        banc.partie.envoyerMiniJeu(e.joueur, e.message);
-      } catch (err) {
-        if (!(err instanceof ErreurJeu)) throw err;
-        refus.push(err);
-      }
+    const p = banc.partie;
+    if (options.humainsJouent !== false) {
+      const ids = humains.map((j) => j.id);
+      const en = p.miniJeuEnCours;
+      const pilote = new PiloteBots({
+        bot: m.bot,
+        graine: graine + 1,
+        joueurs: () => p.s.joueurs.map(versJoueurMiniJeu),
+        vue: (id) => en?.dernieresVues.get(id),
+        reponse: () => en?.instance.bonneReponse?.(),
+        maintenant: () => banc.horloge.maintenant(),
+        finJeuA: () => (p.miniJeuEnCours === en ? (chronoMiniJeu(p)?.finJeuA ?? null) : null),
+        apres: (ms, rappel) => banc.horloge.apres(ms, rappel),
+        envoyer: (id, message) => {
+          if (p.s.phase !== "mini_jeu") return;
+          try {
+            p.envoyerMiniJeu(id, message);
+          } catch (e) {
+            if (!(e instanceof ErreurJeu)) throw e;
+            refus.push(e);
+          }
+        },
+        panne: (_id, e) => {
+          throw e;
+        },
+      });
+      const dOrigine = p.ecouteur.vueMiniJeu;
+      p.ecouteur.vueMiniJeu = (cible, id, vue) => {
+        dOrigine?.(cible, id, vue);
+        if ("joueurId" in cible && ids.includes(cible.joueurId) && p.s.sousPhase === "jeu") pilote.regarder(cible.joueurId);
+      };
+      for (const id of ids) pilote.regarder(id);
     }
-    void tous;
-    if (!milieuFait && options.milieu) options.milieu(banc);
+    if (options.milieu) {
+      // « Au milieu » : une question est ouverte et au moins un message a pu partir.
+      banc.horloge.avancer(Math.min(12_000, m.declaration.dureeJeuSecondes * 400));
+      options.milieu(banc);
+    }
     avancerJusqua(banc, () => banc.partie.s.phase !== "mini_jeu", 600_000, 50);
     const mj = banc.partie.s.miniJeu;
     return { banc, classement: mj?.classement ?? null, annule: mj?.annule ?? false, vues: banc.rec.vues.filter((v) => v.miniJeuId === m.declaration.id), refus };
@@ -181,7 +166,7 @@ export function verifierConformiteMiniJeu(m: ModuleMiniJeu): void {
     for (let n = decl.joueursMin; n <= decl.joueursMax; n++) plages.push(n);
 
     it("a une déclaration valide, déclarée dans le registre", () => {
-      expect(verifierDeclaration(decl)).toEqual([]);
+      expect(verifierModule(m)).toEqual([]);
       expect(REGISTRE_MINI_JEUX.get(decl.id)).toBe(m);
     });
 

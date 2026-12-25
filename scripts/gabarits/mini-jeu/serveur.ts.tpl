@@ -1,29 +1,76 @@
 // Créé par « npm run nouveau-mini-jeu » : module serveur du mini-jeu « __NOM__ ».
-// Contrat v1 : ./contrat.ts et ./README.md (interface complète). Guide : docs/ajouter-un-mini-jeu.md.
+// Contrat : docs/mini-jeux/README.md. Critères de qualité : docs/mini-jeux/normes.md.
 // Un mini-jeu JOUE ; le moteur décide de ce que ça rapporte. Il ne touche jamais aux pièces, Blinks, objets ni au plateau.
 //
-// Gabarit de départ : une cible secrète tirée de la graine, chacun envoie un entier, le plus proche l’emporte.
-// TODO : remplacer cette règle par la vôtre (garder la structure : intro, jeu, terminer, résultats).
+// Jeu d’exemple : la télé montre une addition, chacun envoie le total, les trois plus proches marquent des points. On
+// enchaîne les questions sur 5 minutes au moins (./manches.ts), et la dernière compte double.
+// TODO : remplacer ce jeu par le tien (garder la structure : bot, intro, jeu, terminer, résultats).
 import {
   ID___UPPER__,
   __UPPER___MAX,
   __UPPER___MIN,
+  type IssueMiniJeu,
+  type Message__PASCAL__,
+  type Tour__PASCAL__,
   type VueTele__PASCAL__,
   type VueTelephone__PASCAL__,
 } from "@blink/shared";
-import type { ContexteMiniJeu, IdJoueur, InstanceMiniJeu, ModuleMiniJeu, ResultatMiniJeu } from "./contrat.js";
+import type { BotMiniJeu, ContexteMiniJeu, IdJoueur, InstanceMiniJeu, ModuleMiniJeu, ResultatMiniJeu } from "./contrat.js";
+import { issueDuClassement } from "./classement.js";
+import { avancement, dureeJeuPour, estDerniereManche } from "./manches.js";
 import { S } from "./schema.js";
 
-// TODO : durées de la phase jeu (≤ 150 s) et totale intro et résultats compris (≤ 240 s).
-const DUREE_JEU_S = 30;
-// TODO : la règle tient en UNE phrase, le rappel (déjà joué) est plus court encore.
-const REGLE = "Devine le nombre caché : le plus proche l’emporte.";
-const RAPPEL = "Même règle : le plus proche l’emporte.";
+// TODO : durées d’une question et de sa réponse. Une question s’arrête dès que tous ont répondu : c’est leur nombre qui
+// s’adapte, pour que le jeu dure 5 minutes au moins (300 à 390 s de jeu, 420 s au plus tout compris).
+const QUESTION_MS = 20_000;
+const REVELATION_MS = 5_000;
+const DUREES = { mancheMaxMs: QUESTION_MS + REVELATION_MS, finaleMinMs: REVELATION_MS, finaleMaxMs: QUESTION_MS + REVELATION_MS };
+const DUREE_JEU_S = dureeJeuPour(DUREES);
+/** Points du plus proche, du deuxième et du troisième. Doublés à la dernière question : on peut encore repasser devant. */
+const POINTS = [3, 2, 1];
+// TODO : la règle tient en une phrase, le rappel (jeu déjà joué) est plus court encore.
+const REGLE = "Additionne les nombres de la télé\u00a0: les plus proches marquent des points.";
+const RAPPEL = "Même règle\u00a0: les totaux les plus proches marquent.";
+// TODO : ces deux phrases s’affichent à la fin, à égalité et quand personne n’a marqué.
+const DEPARTAGE = "En cas d’égalité, celui qui a le plus de totaux justes, puis un tirage au sort.";
+const PERSONNE = "Personne n’a marqué\u00a0: rangs tirés au sort.";
 
 interface Reponse {
   valeur: number;
   heure: number;
 }
+
+interface Question {
+  nombres: number[];
+  total: number;
+  derniere: boolean;
+  finA: number;
+  reponses: Map<IdJoueur, Reponse>;
+}
+
+/**
+ * Comment un bot joue à TON jeu. C’est à toi de l’écrire : le serveur ne sait pas y jouer.
+ *
+ * - `question(vue)` lit la vue du téléphone du bot et rend un repère quand il doit jouer (« manche-2 »), sinon `null`.
+ * - `repondre(ctx)` rend, pour cette question, les messages que son téléphone enverrait (même forme que les tiens) et
+ *   leur délai. `ctx.reponse` est ta `bonneReponse()` : sers-t’en pour trouver PARFOIS, selon `ctx.niveau` (0 à 1, fixe
+ *   pour la partie). Le bot ne voit pas les choix des autres. Hasard : `ctx.alea` seulement.
+ *
+ * Ici : 4 à 16 s pour calculer. Il tombe juste une fois sur trois s’il est faible, deux fois sur trois s’il est fort ;
+ * sinon il se trompe de 1 à 15. Sans la bonne réponse (simulateur), il dit un nombre au hasard.
+ * TODO : écrire le bot de ton jeu, avec des délais et des erreurs de joueur.
+ */
+const bot: BotMiniJeu<VueTelephone__PASCAL__, Message__PASCAL__, number> = {
+  question: (vue) => (vue.etape === "saisie" && vue.valeurEnvoyee === null ? `question-${vue.manche}` : null),
+  repondre({ vue, reponse, niveau, alea }) {
+    if (vue.etape !== "saisie") return [];
+    const apresMs = alea.entier(4_000, 16_000);
+    if (reponse === undefined) return [{ apresMs, message: { manche: vue.manche, valeur: alea.entier(vue.min, vue.max) } }];
+    const juste = alea.suivant() < 1 / 3 + niveau / 3;
+    const erreur = juste ? 0 : alea.entier(1, 15) * (alea.suivant() < 0.5 ? -1 : 1);
+    return [{ apresMs, message: { manche: vue.manche, valeur: Math.min(vue.max, Math.max(vue.min, reponse + erreur)) } }];
+  },
+};
 
 export const __CAMEL__: ModuleMiniJeu = {
   declaration: {
@@ -34,14 +81,13 @@ export const __CAMEL__: ModuleMiniJeu = {
     nom: { fr: "__NOM__" },
     regleEnUnePhrase: { fr: REGLE },
     rappelEnUnePhrase: { fr: RAPPEL },
-    // TODO : 3 à 8 joueurs (assumez un minimum et un maximum si votre jeu l’exige).
+    // TODO : 3 à 8 joueurs (ou un minimum et un maximum que ton jeu assume).
     joueursMin: 3,
     joueursMax: 8,
     dureeJeuSecondes: DUREE_JEU_S,
-    dureeMaxSecondes: 90,
+    dureeMaxSecondes: DUREE_JEU_S + 30, // l’explication (15 s) et les résultats (15 s)
     retourAutorise: true,
-    // TODO : le départage est écrit ici ET appliqué dans terminer().
-    regleDepartage: { fr: "En cas d’égalité, celui qui a répondu le premier." },
+    regleDepartage: { fr: DEPARTAGE },
     // TODO : « audioTele », « saisieTexte », « camera », « micro » ou « capteurs » si nécessaire.
     // Le jeu n’est tiré que si l’hôte couvre tous ses besoins (aujourd’hui : audioTele et saisieTexte).
     besoins: [],
@@ -50,40 +96,105 @@ export const __CAMEL__: ModuleMiniJeu = {
   },
 
   creer(ctx: ContexteMiniJeu): InstanceMiniJeu {
-    // Tout hasard passe par ctx.alea (dérivé de la graine du moteur), jamais Math.random().
-    const cible = ctx.alea.entier(__UPPER___MIN, __UPPER___MAX);
-    const reponses = new Map<IdJoueur, Reponse>();
     const ids = ctx.joueurs.map((j) => j.id);
-    let phaseJeu = false;
-    let finA = 0;
-    let resultat: ResultatMiniJeu | null = null;
+    const questions: Question[] = [];
+    const scores = new Map<IdJoueur, number>(); // seulement ceux qui ont marqué
+    const justes = new Map<IdJoueur, number>();
+    let etape: "attente" | "question" | "revelation" | "fini" = "attente";
+    let debutJeuA = 0;
+    let minuteur: { annuler(): void } | null = null;
+    let classement: IdJoueur[] = ids;
+    let issue: IssueMiniJeu = { gagnant: false, departage: PERSONNE };
 
-    const ecartDe = (id: IdJoueur): number | null => {
-      const r = reponses.get(id);
-      return r ? Math.abs(r.valeur - cible) : null;
+    const courante = (): Question | undefined => questions.at(-1);
+    const enTete = (q: Question): Tour__PASCAL__ => ({ manche: questions.length, derniere: q.derniere });
+
+    /** Réponses de la question, de la plus proche à la plus lointaine, puis ceux qui n’ont rien envoyé. */
+    const depouiller = (q: Question) =>
+      ids
+        .map((id) => ({ joueurId: id, reponse: q.reponses.get(id) }))
+        .map(({ joueurId, reponse }) => ({ joueurId, valeur: reponse?.valeur ?? null, ecart: reponse ? Math.abs(reponse.valeur - q.total) : null, heure: reponse?.heure ?? 0 }))
+        .sort((a, b) => (a.ecart ?? Infinity) - (b.ecart ?? Infinity) || a.heure - b.heure)
+        .map(({ joueurId, valeur, ecart }, i) => ({ joueurId, valeur, ecart, points: ecart === null ? 0 : (POINTS[i] ?? 0) * (q.derniere ? 2 : 1) }));
+
+    // On n’attend que ctx.presents() : un joueur déconnecté ne bloque jamais la question.
+    const toutLeMondeARepondu = (): boolean => [...ctx.presents()].every((id) => courante()?.reponses.has(id));
+
+    const afficher = (): void => {
+      const q = courante();
+      if (!q) return;
+      if (etape === "question") {
+        const vueTele: VueTele__PASCAL__ = {
+          etape: "jeu",
+          ...enTete(q),
+          finA: q.finA,
+          nombres: q.nombres,
+          repondus: ids.filter((id) => q.reponses.has(id)),
+          attendus: ids.filter((id) => !q.reponses.has(id)),
+        };
+        ctx.tele.afficher(vueTele);
+        for (const id of ids) {
+          const vue: VueTelephone__PASCAL__ = {
+            etape: "saisie",
+            ...enTete(q),
+            finA: q.finA,
+            min: __UPPER___MIN,
+            max: __UPPER___MAX,
+            valeurEnvoyee: q.reponses.get(id)?.valeur ?? null,
+          };
+          ctx.telephone(id).afficher(vue);
+        }
+      } else if (etape === "revelation") {
+        const reponses = depouiller(q);
+        const vueTele: VueTele__PASCAL__ = { etape: "revelation", ...enTete(q), nombres: q.nombres, total: q.total, reponses };
+        ctx.tele.afficher(vueTele);
+        for (const { joueurId, ecart, points } of reponses) {
+          const vue: VueTelephone__PASCAL__ = { etape: "revelation", ...enTete(q), total: q.total, ecart, points, score: scores.get(joueurId) ?? 0 };
+          ctx.telephone(joueurId).afficher(vue);
+        }
+      }
     };
 
-    // Un joueur déconnecté ou un bot passif ne doit jamais bloquer la phase : on n’attend que ctx.presents().
-    const toutLeMondeARepondu = (): boolean => [...ctx.presents()].every((id) => reponses.has(id));
-
-    const afficherJeu = (): void => {
-      const vueTele: VueTele__PASCAL__ = {
-        etape: "jeu",
-        finA,
-        repondus: ids.filter((id) => reponses.has(id)),
-        attendus: ids.filter((id) => !reponses.has(id)),
-      };
-      ctx.tele.afficher(vueTele);
-      for (const id of ids) {
-        const vue: VueTelephone__PASCAL__ = {
-          etape: "saisie",
-          finA,
-          min: __UPPER___MIN,
-          max: __UPPER___MAX,
-          valeurEnvoyee: reponses.get(id)?.valeur ?? null,
-        };
-        ctx.telephone(id).afficher(vue);
+    /** Question suivante, ou fin du jeu après la dernière (et tout de suite s’il n’y a plus personne à attendre). */
+    const suite = (): void => {
+      if (courante()?.derniere || ctx.presents().size === 0) {
+        etape = "fini";
+        ctx.signaler.jeuTermine();
+        return;
       }
+      // Tout hasard passe par ctx.alea (dérivé de la graine du moteur), jamais Math.random().
+      // TODO : ce qui fait monter ta partie. Ici, trois nombres à additionner au début, puis quatre, puis cinq.
+      const combien = 3 + Math.floor(avancement(ctx, debutJeuA) * 2.99);
+      const nombres = Array.from({ length: combien }, () => ctx.alea.entier(6, Math.floor(__UPPER___MAX / combien) - 2));
+      const maintenant = ctx.horloge.maintenant();
+      questions.push({
+        nombres,
+        total: nombres.reduce((somme, n) => somme + n, 0),
+        derniere: estDerniereManche(ctx, DUREES),
+        // Jamais au-delà de la fin imposée par le moteur, qui peut raccourcir la phase.
+        finA: Math.min(maintenant + QUESTION_MS, ctx.finJeuA() ?? Infinity),
+        reponses: new Map(),
+      });
+      etape = "question";
+      afficher();
+      minuteur = ctx.horloge.apres(QUESTION_MS, reveler);
+    };
+
+    const compter = (q: Question): void => {
+      for (const { joueurId, ecart, points } of depouiller(q)) {
+        if (points > 0) scores.set(joueurId, (scores.get(joueurId) ?? 0) + points);
+        if (ecart === 0) justes.set(joueurId, (justes.get(joueurId) ?? 0) + 1);
+      }
+    };
+
+    const reveler = (): void => {
+      const q = courante();
+      if (etape !== "question" || !q) return;
+      minuteur?.annuler();
+      compter(q);
+      etape = "revelation";
+      afficher();
+      minuteur = ctx.horloge.apres(REVELATION_MS, suite);
     };
 
     return {
@@ -98,99 +209,83 @@ export const __CAMEL__: ModuleMiniJeu = {
       },
 
       demarrerJeu() {
-        phaseJeu = true;
-        // Fin réelle imposée par le moteur (jamais « maintenant + durée » : le moteur peut raccourcir).
-        finA = ctx.finJeuA() ?? ctx.horloge.maintenant() + DUREE_JEU_S * 1000;
-        afficherJeu();
-        if (ctx.presents().size === 0) ctx.signaler.jeuTermine();
+        debutJeuA = ctx.horloge.maintenant();
+        suite();
       },
 
       // Le cœur a déjà vérifié la forme (schéma `messages`), la taille et le débit. Reste à valider ICI les règles du
       // jeu. Renvoyer un texte en français pour refuser (il est affiché au joueur), ou rien pour ignorer.
       recevoir(joueur, message) {
-        if (!phaseJeu) return "Le jeu n’est pas en cours.";
+        const q = courante();
         if (!ids.includes(joueur)) return undefined;
-        if (reponses.has(joueur)) return "Tu as déjà répondu.";
-        const valeur = (message as { valeur?: unknown } | null)?.valeur;
+        const { manche, valeur } = (message ?? {}) as { manche?: unknown; valeur?: unknown };
+        if (etape !== "question" || !q || manche !== questions.length) return "Trop tard\u00a0: la question est finie.";
+        if (q.reponses.has(joueur)) return "Tu as déjà répondu.";
         if (typeof valeur !== "number" || !Number.isInteger(valeur) || valeur < __UPPER___MIN || valeur > __UPPER___MAX) {
           return `Entre un nombre entier entre ${__UPPER___MIN} et ${__UPPER___MAX}.`;
         }
-        reponses.set(joueur, { valeur, heure: ctx.horloge.maintenant() });
-        afficherJeu();
-        if (toutLeMondeARepondu()) ctx.signaler.jeuTermine();
+        q.reponses.set(joueur, { valeur, heure: ctx.horloge.maintenant() });
+        afficher();
+        if (toutLeMondeARepondu()) reveler();
         return undefined;
       },
 
       joueurDeconnecte() {
         // Le moteur a déjà retiré le joueur de ctx.presents().
-        if (phaseJeu && toutLeMondeARepondu()) ctx.signaler.jeuTermine();
+        if (etape === "question" && toutLeMondeARepondu()) reveler();
       },
 
       joueurReconnecte() {
-        if (phaseJeu) afficherJeu();
+        afficher();
       },
 
-      // Fin de la phase jeu (naturelle ou forcée par le temps) : classement COMPLET, sans ex æquo.
-      // TODO : adapter le tri à votre règle, en gardant un départage total (dernier recours : l’identifiant).
+      // La réponse de la question en cours, donnée au bot et aux essais, jamais à un écran.
+      bonneReponse: () => (etape === "question" ? courante()?.total : undefined),
+
+      // Fin de la phase jeu (naturelle ou forcée par le temps) : classement complet, sans ex æquo.
+      // TODO : adapter les scores à ta règle, le départage à ce qu’annonce DEPARTAGE.
       terminer(): ResultatMiniJeu {
-        phaseJeu = false;
-        // Meilleur score = plus petit écart ; sans réponse : absent de `scores`, donc derrière tout le monde.
-        const scores = new Map<IdJoueur, number>();
-        for (const id of ids) {
-          const e = ecartDe(id);
-          if (e !== null) scores.set(id, -e);
-        }
-        const ordre = ctx.classer(scores, (a, b) => {
-          const ra = reponses.get(a);
-          const rb = reponses.get(b);
-          if (!ra || !rb) return a < b ? -1 : 1; // sans réponse : départage stable par identifiant
-          return ra.heure !== rb.heure ? ra.heure - rb.heure : a < b ? -1 : 1; // égalité : le plus rapide, puis l’identifiant
-        });
-        resultat = {
-          classement: ordre,
-          stats: Object.fromEntries(ordre.map((id) => [id, { ecart: ecartDe(id) ?? -1 }])),
-          faitsMarquants: [`Le nombre caché était ${cible}.`],
+        minuteur?.annuler();
+        // Coupé en pleine question : elle compte, avec les réponses déjà reçues.
+        const q = courante();
+        if (etape === "question" && q) compter(q);
+        etape = "fini";
+        // Qui n’a rien marqué est absent de `scores`, donc derrière. Rendre 0 laisse ctx.classer tirer au sort.
+        classement = ctx.classer(scores, (a, b) => (justes.get(b) ?? 0) - (justes.get(a) ?? 0));
+        issue = issueDuClassement(scores, ids.length, { regle: DEPARTAGE, personne: PERSONNE });
+        return {
+          classement,
+          stats: Object.fromEntries(classement.map((id) => [id, { score: scores.get(id) ?? 0, justes: justes.get(id) ?? 0 }])),
+          faitsMarquants: [`${questions.length} additions en 5 minutes.`],
         };
-        return resultat;
       },
 
       // Résultats de 15 s au plus.
       demarrerResultats() {
-        const classement = resultat?.classement ?? ids;
         const vueTele: VueTele__PASCAL__ = {
           etape: "resultats",
-          cible,
-          classement: classement.map((id) => ({ joueurId: id, valeur: reponses.get(id)?.valeur ?? null, ecart: ecartDe(id) })),
-          faitsMarquants: resultat?.faitsMarquants ?? [],
+          classement: classement.map((id) => ({ joueurId: id, score: scores.get(id) ?? 0 })),
+          issue,
         };
         ctx.tele.afficher(vueTele);
         classement.forEach((id, i) => {
-          const vue: VueTelephone__PASCAL__ = {
-            etape: "resultats",
-            rang: i + 1,
-            cible,
-            maReponse: reponses.get(id)?.valeur ?? null,
-            ecart: ecartDe(id),
-          };
+          const vue: VueTelephone__PASCAL__ = { etape: "resultats", rang: i + 1, score: scores.get(id) ?? 0, issue };
           ctx.telephone(id).afficher(vue);
         });
       },
 
       // Libère minuteurs et ressources. Appelé quoi qu’il arrive.
       detruire() {
-        phaseJeu = false;
-        reponses.clear();
+        minuteur?.annuler();
+        etape = "fini";
+        questions.length = 0;
       },
     };
   },
 
   // Schéma des messages d’un téléphone : vérifié par le cœur AVANT `recevoir` (avec 2 Ko et 10 messages par seconde au plus).
   // Objets, chaînes bornées, nombres bornés, énumérations, tableaux bornés : voir ./schema.ts.
-  messages: S.objet({ valeur: S.nombre(-1e9, 1e9) }),
+  messages: S.objet({ manche: S.entier(1, 200), valeur: S.nombre(-1e9, 1e9) }),
 
-  // Stratégie des bots : plusieurs messages possibles, délais en ms depuis le début du jeu. Sans stratégie, le bot
-  // est « passif » (il ne joue pas et ctx.presents() l’exclut). Ne renvoyer que ce qu’un vrai joueur enverrait.
-  strategieBot: ({ alea, dureeJeuMs }) => [
-    { apresMs: alea.entier(1000, Math.max(2000, Math.min(dureeJeuMs * 0.6, 20_000))), message: { valeur: alea.entier(__UPPER___MIN, __UPPER___MAX) } },
-  ],
+  bot,
 };

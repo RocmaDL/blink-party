@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-// Générateur de mini-jeu : crée le module serveur, les types partagés, les écrans web et un test,
-// puis les déclare dans les trois registres. Sans dépendance, n’écrase jamais rien.
+// Générateur de mini-jeu : crée le module serveur (avec son bot), les types partagés, les écrans web, les essais par
+// famille et la fiche de qualité, puis les déclare dans les trois registres. Sans dépendance, n’écrase jamais rien.
+// Le jeu d’exemple tourne tel quel, mais « npm run verifier-mini-jeu » le refuse tant qu’il reste un TODO ou une fiche vide.
+// Les écrans partent de la bibliothèque partagée (apps/web/src/composants), dont le registre est mis à jour.
 //
 //   npm run nouveau-mini-jeu -- <id-en-kebab> "<Nom affiché>"
 //   npm run nouveau-mini-jeu -- --supprimer <id>
@@ -8,9 +10,11 @@
 // Guide : docs/ajouter-un-mini-jeu.md. Gabarits : scripts/gabarits/mini-jeu/.
 // Variable d’environnement BLINK_RACINE : racine du dépôt à modifier (par défaut, celle de ce script).
 
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { A_REMPLIR, cheminFiche, nouvelleFiche } from "./mini-jeu/fiche.mjs";
 
 const ICI = dirname(fileURLToPath(import.meta.url));
 const RACINE = resolve(process.env.BLINK_RACINE ?? join(ICI, ".."));
@@ -64,6 +68,7 @@ function chemins(id) {
     webDossier: r("apps/web/src/mini-jeux", id),
     webEcrans: r("apps/web/src/mini-jeux", id, "index.tsx"),
     webIndex: r("apps/web/src/mini-jeux/index.ts"),
+    fiche: r(cheminFiche(id)),
   };
 }
 
@@ -76,6 +81,23 @@ const lignes = (id) => ({
 });
 
 const lire = (f) => readFileSync(f, "utf8");
+
+/** Remet à jour « quel mini-jeu utilise quel composant ». Un échec n’annule rien : on dit quoi lancer. */
+function mettreAJourRegistre() {
+  const script = join(RACINE, "apps/web/scripts/composants.mjs");
+  if (!existsSync(script)) return;
+  const r = spawnSync(process.execPath, [script], { env: { ...process.env, BLINK_RACINE: RACINE }, encoding: "utf8" });
+  if (r.status !== 0) console.error(`Registre des composants non mis à jour. Lancer « npm run composants » :\n${(r.stderr || r.stdout || "").trim()}`);
+}
+
+/** Les composants de la bibliothèque, un par ligne, pour qui commence un jeu. */
+function listerComposants() {
+  const f = join(RACINE, "apps/web/src/composants/registre.json");
+  if (!existsSync(f)) return "";
+  const { composants } = JSON.parse(lire(f));
+  const large = Math.max(...composants.map((c) => c.nom.length));
+  return composants.map((c) => `  ${c.nom.padEnd(large)}  ${c.role}`).join("\n");
+}
 
 /** Ajoute `ligne` après la dernière ligne d’import (`motif`) ; null si le fichier n’a pas la forme attendue. */
 function ajouterImport(texte, ligne) {
@@ -153,7 +175,7 @@ function creer(id, nom) {
   const c = chemins(id);
 
   // 1. Tout vérifier avant d’écrire quoi que ce soit.
-  const existants = [c.serveurModule, c.serveurTest, c.partage, c.webDossier].filter((f) => existsSync(f));
+  const existants = [c.serveurModule, c.serveurTest, c.partage, c.webDossier, c.fiche].filter((f) => existsSync(f));
   if (existants.length > 0) {
     echec(`l’identifiant « ${id} » est déjà pris, rien n’a été modifié. Déjà présent :\n  ${existants.map((f) => relative(RACINE, f)).join("\n  ")}`);
   }
@@ -179,6 +201,7 @@ function creer(id, nom) {
     [c.partage, gabarit("partage.ts.tpl")],
     [c.webEcrans, gabarit("web.tsx.tpl")],
     [c.serveurTest, gabarit("test-serveur.ts.tpl")],
+    [c.fiche, nouvelleFiche(nom)],
   ];
   const modifies = [
     [c.serveurIndex, serveurIndex],
@@ -191,6 +214,7 @@ function creer(id, nom) {
   const crees = [];
   try {
     mkdirSync(c.webDossier, { recursive: true });
+    mkdirSync(dirname(c.fiche), { recursive: true });
     for (const [f, contenu] of fichiers) {
       writeFileSync(f, contenu, { flag: "wx" });
       crees.push(f);
@@ -203,6 +227,7 @@ function creer(id, nom) {
     echec(`écriture impossible (${e.message}). Tout a été défait.`);
   }
 
+  mettreAJourRegistre();
   const rel = (f) => relative(RACINE, f);
   console.log(`Mini-jeu « ${nom} » (${id}) créé.\n`);
   console.log("Fichiers créés :");
@@ -210,11 +235,20 @@ function creer(id, nom) {
   console.log("\nDéclaré dans :");
   for (const [f] of modifies) console.log(`  ${rel(f)}`);
   console.log(`
+Interface : tous les mini-jeux partagent la bibliothèque apps/web/src/composants.
+${listerComposants()}
+
+  Chercher : npm run composants -- --chercher <mot>. Regarder : /dev/composants. Détails : apps/web/src/composants/REGISTRE.md
+  Il existe : l’importer. Il manque peu de chose : l’améliorer ou lui ajouter une variante, dans la bibliothèque.
+  Rien ne convient : npm run composants -- --nouveau <nom-en-kebab>.
+  Un composant général ne reste jamais dans le dossier du jeu : les tests web le refusent.
+
 Suite :
-  1. Cherchez les « TODO » dans les quatre fichiers créés et écrivez votre logique.
-  2. npm run typecheck -w @blink/server && npm run test -w @blink/server && npm run typecheck -w @blink/web
-     (le test généré appelle le banc de conformité commun : il vous dit précisément quoi corriger)
-  3. Guide : docs/ajouter-un-mini-jeu.md (essai avec les bots, liste de contrôle).
+  1. Lire docs/mini-jeux/normes.md : ce que ton jeu doit respecter, et comment c’est vérifié.
+  2. Remplacer chaque « TODO » : la règle, le bot, les écrans, les essais. L’essayer : /dev/mini-jeu/${id}
+  3. npm run verifier-mini-jeu -- ${id} --rapide   (pendant l’écriture : essais seulement)
+     npm run verifier-mini-jeu -- ${id}            (avant de livrer : tout, avec les captures)
+  4. Remplir ${cheminFiche(id)} : ce que seule une personne peut juger.
   Retirer ce mini-jeu : npm run nouveau-mini-jeu -- --supprimer ${id}`);
 }
 
@@ -224,6 +258,8 @@ function supprimer(id) {
   verifierId(id);
   const c = chemins(id);
   const fichiers = [c.serveurModule, c.partage, c.webEcrans, c.serveurTest];
+  // La fiche part aussi, sauf si quelqu’un y a écrit : ses constats ne se refont pas.
+  const ficheVide = existsSync(c.fiche) && !lire(c.fiche).split("\n").some((l) => /^\| `oeil-/.test(l) && !l.includes(`| ${A_REMPLIR} | ${A_REMPLIR} |`));
   const presents = fichiers.filter((f) => existsSync(f));
   if (presents.length === 0) echec(`aucun mini-jeu « ${id} » à supprimer.`);
   // Ne retirer que ce que le générateur a créé.
@@ -248,12 +284,15 @@ function supprimer(id) {
     const apres = retirer(avant, id);
     if (apres !== avant) writeFileSync(f, apres);
   }
+  if (ficheVide) presents.push(c.fiche);
   for (const f of presents) rmSync(f, { force: true });
   if (existsSync(c.webDossier)) rmSync(c.webDossier, { recursive: true, force: true });
+  mettreAJourRegistre();
 
   console.log(`Mini-jeu « ${id} » supprimé :`);
   for (const f of presents) console.log(`  - ${relative(RACINE, f)}`);
   for (const [f] of maj) console.log(`  ~ ${relative(RACINE, f)} (déclaration retirée)`);
+  if (existsSync(c.fiche)) console.log(`  Gardée, car elle est remplie : ${relative(RACINE, c.fiche)}`);
 }
 
 // ---------- Point d’entrée ----------

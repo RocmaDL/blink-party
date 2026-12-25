@@ -1,0 +1,55 @@
+/* Le plateau vu de haut. Le dessin prend la place qu’on lui donne, sans se déformer. */
+.bp-mini-carte { position: relative; display: block; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; border-radius: var(--r-carte); background: var(--c-nuit); color: var(--c-lampe); overflow: hidden; }
+button.bp-mini-carte { cursor: pointer; touch-action: manipulation; }
+button.bp-mini-carte:active .bp-mini-carte__dessin { transform: scale(0.98); }
+.bp-mini-carte__dessin { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.bp-mini-carte__loupe { position: absolute; right: 8px; bottom: 8px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--c-lampe); color: var(--c-nuit); }
+
+.bp-mini-carte__route { fill: none; stroke: var(--c-trait); stroke-width: 7; stroke-linecap: round; }
+.bp-mini-carte__navette { fill: none; stroke: var(--c-argent); stroke-width: 5; stroke-dasharray: 2 13; stroke-linecap: round; }
+.bp-mini-carte__case > path:first-child { stroke: var(--c-nuit); stroke-width: 2.5; }
+.bp-mini-carte__case--perle circle { fill: var(--c-brume); stroke: var(--c-nuit); stroke-width: 2; }
+.bp-mini-carte__case--hors { opacity: 0.25; }
+
+/* La sortie de la Clairière que le Grand Tournesol ouvre, et celle qu’il ferme. */
+.bp-mini-carte__route--ouverte { stroke: var(--c-lampe); }
+.bp-mini-carte__route--fermee { stroke-dasharray: 0.1 12; stroke-width: 5; opacity: 0.7; }
+.bp-mini-carte__case--fermee { opacity: 0; }
+
+/* Ce que contient la Citerne. */
+.bp-mini-carte__citerne rect { fill: var(--c-nuit); stroke: var(--c-citerne); stroke-width: 2.5; }
+.bp-mini-carte__citerne circle { fill: var(--c-argent); }
+.bp-mini-carte__citerne text { fill: var(--c-lampe); font: 800 21px/1 var(--police-titre); font-variant-numeric: tabular-nums; }
+
+/* Quartiers à toucher : une aire autour de leurs cases, et leur nom. */
+.bp-mini-carte__zone { fill: none; stroke: var(--c-trait); stroke-width: 50; stroke-linecap: round; stroke-linejoin: round; opacity: 0.45; }
+.bp-mini-carte__zone--choisie { stroke: var(--joueur); opacity: 0.6; }
+.bp-mini-carte__quartier { cursor: pointer; outline: none; }
+.bp-mini-carte__nom { fill: var(--c-lampe); stroke: var(--c-nuit); stroke-width: 3; }
+.bp-mini-carte__quartier text { fill: var(--c-nuit); font: 800 23px/1 var(--police-titre); }
+.bp-mini-carte__quartier--choisi .bp-mini-carte__nom { fill: var(--joueur); stroke: var(--c-lampe); }
+.bp-mini-carte__quartier:focus-visible .bp-mini-carte__nom { stroke: var(--focus); stroke-width: 6; }
+
+.bp-mini-carte__repere { fill: var(--c-lampe); stroke: var(--c-nuit); stroke-width: 3; stroke-linejoin: round; }
+.bp-mini-carte__anneau { fill: none; stroke: var(--pion); stroke-width: 4; }
+.bp-mini-carte__onde { fill: none; stroke: var(--pion); stroke-width: 4; transform-box: fill-box; transform-origin: center; animation: bp-mini-carte-onde 1.8s ease-out infinite; }
+@keyframes bp-mini-carte-onde { from { transform: scale(1); opacity: 0.9; } 70%, to { transform: scale(1.55); opacity: 0; } }
+
+/* Trajets à comparer. Le premier est plein, le deuxième creux, le troisième en points : la couleur n’est jamais seule. */
+.bp-mini-carte__trajet path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.bp-mini-carte__trajet--pale { opacity: 0.25; }
+.bp-mini-carte__bord { stroke: var(--c-nuit); stroke-width: 36; }
+.bp-mini-carte__bande { stroke: var(--trajet); stroke-width: 29; }
+.bp-mini-carte__creux { display: none; stroke: var(--c-nuit); stroke-width: 19; }
+.bp-mini-carte__trajet--2 .bp-mini-carte__creux { display: inline; }
+.bp-mini-carte__trajet--3 .bp-mini-carte__bande { stroke-dasharray: 1 30; }
+.bp-mini-carte__trajet .bp-mini-carte__suite { stroke: var(--trajet); stroke-width: 29; opacity: 0.4; }
+.bp-mini-carte__cible { cursor: pointer; }
+.bp-mini-carte__touche { fill: none; stroke: transparent; stroke-width: 44; stroke-linecap: round; stroke-linejoin: round; pointer-events: stroke; }
+.bp-mini-carte__lettre { fill: var(--trajet); stroke: var(--c-nuit); stroke-width: 4; }
+.bp-mini-carte__cible text { fill: var(--c-nuit); font: 800 20px/1 var(--police-titre); }
+
+@media (prefers-reduced-motion: reduce) {
+  .bp-mini-carte__onde { animation: none; opacity: 0; }
+  button.bp-mini-carte:active .bp-mini-carte__dessin { transform: none; }
+}

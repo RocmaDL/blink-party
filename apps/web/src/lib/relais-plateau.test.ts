@@ -13,6 +13,8 @@ function faussePont() {
     envoyerConfig: (c) => void appels.push({ type: "config", donnees: c }),
     envoyerEtat: (e) => void appels.push({ type: "etat", donnees: e }),
     envoyerEvenements: (l) => void appels.push({ type: "evenements", donnees: l }),
+    envoyerMiniJeu: () => undefined,
+    surMiniJeuPret: () => () => undefined,
     surFini: (cb) => {
       auFini = cb;
       return () => {
@@ -36,7 +38,7 @@ const evt = (id: string): Evenement => ({ id, tour: 1, type: "message", texte: i
 describe("relais du plateau", () => {
   it("masquee_puis_visible_sans_recharger : un seul pont, l’état courant est renvoyé au retour", () => {
     const m = faussePont();
-    const r = creerRelaisPlateau({ pont: m.pont, config: { qualite: "haute" }, confirmer: () => undefined });
+    const r = creerRelaisPlateau({ pont: m.pont, config: { niveau: "auto" }, confirmer: () => undefined });
     r.majVisible(true);
     r.majEtat(etat(1));
     r.majVisible(false);
@@ -50,9 +52,26 @@ describe("relais du plateau", () => {
     assert.equal(m.appels.length, 1);
   });
 
+  it("retour_visible_a_l_heure : l’état renvoyé porte l’heure du retour, figée pendant une pause", (t) => {
+    let ms = 1000;
+    t.mock.method(performance, "now", () => ms);
+    const m = faussePont();
+    const r = creerRelaisPlateau({ pont: m.pont, config: { niveau: "auto" }, confirmer: () => undefined });
+    const revenirApres = (etatRecu: EtatPublic, attente: number) => {
+      r.majVisible(false);
+      r.majEtat(etatRecu);
+      ms += attente;
+      m.appels.length = 0;
+      r.majVisible(true);
+      return (m.appels[0]!.donnees as EtatPublic).maintenantServeur;
+    };
+    assert.equal(revenirApres({ ...etat(1), maintenantServeur: 50_000 }, 9000), 59_000);
+    assert.equal(revenirApres({ ...etat(1), maintenantServeur: 70_000, pause: {} } as unknown as EtatPublic, 9000), 70_000);
+  });
+
   it("evenements_toujours_transmis_meme_masque : Godot acquitte aussi hors écran", () => {
     const m = faussePont();
-    const r = creerRelaisPlateau({ pont: m.pont, config: { qualite: "haute" }, confirmer: () => undefined });
+    const r = creerRelaisPlateau({ pont: m.pont, config: { niveau: "auto" }, confirmer: () => undefined });
     r.majVisible(false);
     r.recevoir([evt("e1")]);
     assert.equal(m.appels.filter((a) => a.type === "evenements").length, 1);
@@ -61,7 +80,7 @@ describe("relais du plateau", () => {
   it("fini_relaye_au_serveur : les ids arrivent à confirmer, une seule fois chacun", () => {
     const m = faussePont();
     const envoyes: string[][] = [];
-    creerRelaisPlateau({ pont: m.pont, config: { qualite: "haute" }, confirmer: (ids) => envoyes.push(ids) });
+    creerRelaisPlateau({ pont: m.pont, config: { niveau: "auto" }, confirmer: (ids) => envoyes.push(ids) });
     m.fini(["e1", "e2"]);
     m.fini(["e2", "e3"]);
     m.fini(["e1"]);
@@ -70,7 +89,7 @@ describe("relais du plateau", () => {
 
   it("lots_relayes_dans_l_ordre : sans doublon, sans lot vide", () => {
     const m = faussePont();
-    const r = creerRelaisPlateau({ pont: m.pont, config: { qualite: "haute" }, confirmer: () => undefined });
+    const r = creerRelaisPlateau({ pont: m.pont, config: { niveau: "auto" }, confirmer: () => undefined });
     r.recevoir([evt("e1"), evt("e2")]);
     r.recevoir([evt("e3")]);
     r.recevoir([evt("e2"), evt("e3")]);
@@ -81,7 +100,7 @@ describe("relais du plateau", () => {
 
   it("detruire_arrete_d_ecouter", () => {
     const m = faussePont();
-    const r = creerRelaisPlateau({ pont: m.pont, config: { qualite: "haute" }, confirmer: () => undefined });
+    const r = creerRelaisPlateau({ pont: m.pont, config: { niveau: "auto" }, confirmer: () => undefined });
     assert.ok(m.ecoute());
     r.detruire();
     assert.equal(m.ecoute(), false);
@@ -89,7 +108,7 @@ describe("relais du plateau", () => {
 
   it("rechargement_en_plein_lot : les lots non acquittés sont renvoyés dans l’ordre, les acquittés non", () => {
     const m = faussePont();
-    const r = creerRelaisPlateau({ pont: m.pont, config: { qualite: "haute" }, confirmer: () => undefined });
+    const r = creerRelaisPlateau({ pont: m.pont, config: { niveau: "auto" }, confirmer: () => undefined });
     r.recevoir([evt("e1"), evt("e2")]);
     r.recevoir([evt("e3")]);
     m.fini(["e1"]);

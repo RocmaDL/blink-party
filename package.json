@@ -13,6 +13,8 @@
     "dev": "bash scripts/demarrer.sh",
     "e2e": "node tests/e2e/lancer.mjs",
     "nouveau-mini-jeu": "node scripts/nouveau-mini-jeu.mjs",
+    "verifier-mini-jeu": "node scripts/mini-jeu/verifier.mjs",
+    "composants": "node apps/web/scripts/composants.mjs",
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",

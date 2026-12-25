@@ -6,6 +6,7 @@ import { ErreurJeu } from "../src/moteur/erreurs.js";
 import { selectionnerMiniJeu } from "../src/moteur/mini-jeu-moteur.js";
 import { REGISTRE_MINI_JEUX } from "../src/mini-jeux/index.js";
 import { S, validerSchema } from "../src/mini-jeux/schema.js";
+import { issueDuClassement } from "../src/mini-jeux/classement.js";
 import { creerRegistre, verifierDeclaration } from "../src/mini-jeux/verification.js";
 import type { ContexteMiniJeu, DeclarationMiniJeu, InstanceMiniJeu, ModuleMiniJeu } from "../src/mini-jeux/contrat.js";
 import { compteJuste } from "../src/mini-jeux/compte-juste.js";
@@ -24,8 +25,8 @@ const declarationBase: DeclarationMiniJeu = {
   rappelEnUnePhrase: { fr: "Un rappel." },
   joueursMin: 3,
   joueursMax: 8,
-  dureeJeuSecondes: 30,
-  dureeMaxSecondes: 120,
+  dureeJeuSecondes: 300,
+  dureeMaxSecondes: 330,
   retourAutorise: true,
   regleDepartage: { fr: "L’ordre d’arrivée." },
   besoins: [],
@@ -72,6 +73,8 @@ function moduleEssai(decl: Partial<DeclarationMiniJeu>, crochets: Crochets = {},
         detruire: () => undefined,
       };
     },
+    messages: S.objet({ v: S.nombre(0, 1000) }, { facultatifs: ["v"] }),
+    bot: { question: () => null, repondre: () => [] },
     ...extra,
   };
 }
@@ -121,9 +124,10 @@ describe("déclaration vérifiée à l’enregistrement", () => {
     expect(verifierDeclaration(compteJuste.declaration)).toEqual([]);
     expect(verifierDeclaration({ ...declarationBase, joueursMin: 2 })[0]).toMatch(/joueursMin/);
     expect(verifierDeclaration({ ...declarationBase, joueursMax: 9 })[0]).toMatch(/joueursMax/);
-    expect(verifierDeclaration({ ...declarationBase, dureeJeuSecondes: 151, dureeMaxSecondes: 240 })[0]).toMatch(/dureeJeuSecondes/);
-    expect(verifierDeclaration({ ...declarationBase, dureeMaxSecondes: 241 })[0]).toMatch(/dureeMaxSecondes/);
-    expect(verifierDeclaration({ ...declarationBase, dureeJeuSecondes: 100, dureeMaxSecondes: 120 })[0]).toMatch(/intro \+ jeu \+ résultats \(130 s\)/);
+    expect(verifierDeclaration({ ...declarationBase, dureeJeuSecondes: 299 })[0]).toMatch(/dureeJeuSecondes.*au moins 5 minutes/);
+    expect(verifierDeclaration({ ...declarationBase, dureeJeuSecondes: 391, dureeMaxSecondes: 420 })[0]).toMatch(/dureeJeuSecondes/);
+    expect(verifierDeclaration({ ...declarationBase, dureeMaxSecondes: 421 })[0]).toMatch(/dureeMaxSecondes/);
+    expect(verifierDeclaration({ ...declarationBase, dureeMaxSecondes: 320 })[0]).toMatch(/intro \+ jeu \+ résultats \(330 s\)/);
     expect(verifierDeclaration({ ...declarationBase, id: "Mauvais Id" })[0]).toMatch(/kebab/);
     expect(verifierDeclaration({ ...declarationBase, absent: "x" as never })[0]).toMatch(/absent/);
     expect(verifierDeclaration({ ...declarationBase, contrat: 2 as never })[0]).toMatch(/contrat/);
@@ -146,6 +150,27 @@ describe("sélection : besoins de l’hôte et sélection forcée", () => {
       registre.delete("texte");
       poser(moduleEssai({ id: "camera", besoins: ["camera"] }));
       expect(selectionnerMiniJeu(banc.partie, 3)).toBeNull();
+    } finally {
+      fin();
+    }
+  });
+
+  it("un jeu pas encore joué passe avant les autres, et jamais deux fois de suite le même", () => {
+    const { banc, fin } = bancMiniJeu("compte-juste", 3);
+    try {
+      registre.clear();
+      for (const id of ["un", "deux", "trois"]) poser(moduleEssai({ id }));
+      const joues: string[] = [];
+      for (let i = 0; i < 9; i++) {
+        banc.partie.s.historiqueMiniJeux = [...joues];
+        joues.push(selectionnerMiniJeu(banc.partie, 3)?.declaration.id ?? "aucun");
+      }
+      for (const debut of [0, 3, 6]) expect(new Set(joues.slice(debut, debut + 3)).size).toBe(3);
+      joues.slice(1).forEach((id, i) => expect(id).not.toBe(joues[i]));
+      // Un jeu ajouté en cours de soirée est tiré tout de suite.
+      poser(moduleEssai({ id: "nouveau" }));
+      banc.partie.s.historiqueMiniJeux = [...joues];
+      expect(selectionnerMiniJeu(banc.partie, 3)?.declaration.id).toBe("nouveau");
     } finally {
       fin();
     }
@@ -370,7 +395,7 @@ describe("fin du jeu imposée et minimum de joueurs", () => {
     try {
       avancerJusquaSousPhase(second.banc, "jeu");
       second.banc.partie.deconnecter("j3");
-      second.banc.horloge.avancer(31_000);
+      second.banc.horloge.avancer(301_000);
       expect(second.banc.partie.s.miniJeu?.annule).toBe(true);
     } finally {
       second.fin();
@@ -379,27 +404,142 @@ describe("fin du jeu imposée et minimum de joueurs", () => {
 });
 
 describe("bots", () => {
-  it("un bot passif n’est pas dans presents() ; un bot à stratégie y est et joue plusieurs messages", () => {
-    const presents: string[][] = [];
-    const recus: Record<string, number> = {};
-    poser(moduleEssai({ id: "passif" }, { demarrerJeu: (ctx) => presents.push([...ctx.presents()]) }));
-    poser(
-      moduleEssai({ id: "actif" }, { demarrerJeu: (ctx) => presents.push([...ctx.presents()]), recevoir: (j) => void (recus[j] = (recus[j] ?? 0) + 1) }, {
-        strategieBot: () => [{ apresMs: 1000, message: {} }, { apresMs: 2000, message: {} }, { apresMs: 3000, message: {} }],
-      }),
-    );
-    for (const id of ["passif", "actif"]) {
-      const { banc, fin } = bancMiniJeu(id, 3, { humains: 2, botsActifs: true });
-      try {
-        avancerJusquaSousPhase(banc, "jeu");
-        banc.horloge.avancer(5000);
-      } finally {
-        fin();
-      }
+  /** Partie à deux humains et un bot, avancée de `ms` dans la phase jeu. */
+  function jouerAvecBot(id: string, ms: number): string {
+    const { banc, fin } = bancMiniJeu(id, 3, { humains: 2, botsActifs: true });
+    try {
+      avancerJusquaSousPhase(banc, "jeu");
+      banc.horloge.avancer(ms);
+      return banc.partie.s.joueurs.find((j) => j.estBot)!.id;
+    } finally {
+      fin();
     }
-    expect(presents[0]).toHaveLength(2); // humains seulement
-    expect(presents[1]).toHaveLength(3);
-    const bot = Object.keys(recus).find((id) => !["j1", "j2"].includes(id));
-    expect(bot && recus[bot]).toBe(3);
+  }
+
+  it("un bot est dans presents(), voit la vue de son téléphone et joue plusieurs messages aux heures dites", () => {
+    const presents: string[][] = [];
+    const recus: { joueur: string; a: number }[] = [];
+    let debut = 0;
+    let heure = (): number => 0;
+    poser(
+      moduleEssai(
+        { id: "actif" },
+        {
+          demarrerJeu: (ctx) => {
+            presents.push([...ctx.presents()]);
+            heure = () => ctx.horloge.maintenant();
+            debut = heure();
+            for (const j of ctx.joueurs) ctx.telephone(j.id).afficher({ etape: "jeu", pour: j.id });
+          },
+          recevoir: (joueur) => void recus.push({ joueur, a: heure() - debut }),
+        },
+        {
+          bot: {
+            question: (vue) => (vue as { etape: string }).etape,
+            repondre: ({ vue, joueur, reponse }) => {
+              expect((vue as { pour: string }).pour).toBe(joueur.id);
+              expect(reponse).toBeUndefined();
+              return [1000, 2000, 3000].map((apresMs) => ({ apresMs, message: {} }));
+            },
+          },
+        },
+      ),
+    );
+    const bot = jouerAvecBot("actif", 5000);
+    expect(presents[0]).toHaveLength(3);
+    expect(recus).toEqual([1000, 2000, 3000].map((a) => ({ joueur: bot, a })));
+  });
+
+  it("une nouvelle question annule les messages en attente ; une question déjà vue n’est pas rejouée", () => {
+    const recus: unknown[] = [];
+    const questions: string[] = [];
+    poser(
+      moduleEssai(
+        { id: "questions" },
+        {
+          demarrerJeu: (ctx) => {
+            const montrer = (q: string | null) => ctx.joueurs.forEach((j) => ctx.telephone(j.id).afficher({ q }));
+            montrer("un");
+            ctx.horloge.apres(1000, () => montrer("un"));
+            ctx.horloge.apres(2000, () => montrer("deux"));
+            ctx.horloge.apres(6000, () => montrer("un"));
+          },
+          recevoir: (_j, message) => void recus.push(message),
+        },
+        {
+          messages: S.objet({ q: S.chaine(10) }),
+          bot: {
+            question: (vue) => (vue as { q: string | null }).q,
+            repondre: ({ vue }) => {
+              const q = (vue as { q: string }).q;
+              questions.push(q);
+              return [{ apresMs: 3000, message: { q } }];
+            },
+          },
+        },
+      ),
+    );
+    jouerAvecBot("questions", 12_000);
+    expect(questions).toEqual(["un", "deux"]);
+    expect(recus).toEqual([{ q: "deux" }]);
+  });
+
+  it("un bot en panne se tait et sort de presents() : le jeu est prévenu, le tour n’est pas annulé", () => {
+    const departs: number[] = [];
+    let presents = 0;
+    poser(
+      moduleEssai(
+        { id: "panne" },
+        { demarrerJeu: (ctx) => { ctx.joueurs.forEach((j) => ctx.telephone(j.id).afficher({ etape: "jeu" })); ctx.horloge.apres(500, () => void (presents = ctx.presents().size)); }, joueurDeconnecte: () => void departs.push(1) },
+        {
+          bot: {
+            question: () => "q",
+            repondre: () => {
+              throw new Error("bot cassé");
+            },
+          },
+        },
+      ),
+    );
+    const { banc, fin } = bancMiniJeu("panne", 3, { humains: 2, botsActifs: true });
+    try {
+      avancerJusquaSousPhase(banc, "jeu");
+      banc.horloge.avancer(1000);
+      expect(departs).toHaveLength(1);
+      expect(presents).toBe(2);
+      expect(banc.partie.s.miniJeu?.annule).toBe(false);
+      expect(erreurs.mock.calls.some((c: unknown[]) => String(c[0]).includes("le bot de « panne »"))).toBe(true);
+    } finally {
+      fin();
+    }
+  });
+
+  it("un module sans bot est refusé à l’enregistrement, avec ce qu’il faut écrire", () => {
+    const sansBot = { ...moduleEssai({ id: "sans-bot" }), bot: undefined } as unknown as ModuleMiniJeu;
+    expect(() => creerRegistre([sansBot])).toThrow(/sans-bot.*refusé[\s\S]*bot : obligatoire[\s\S]*question: \(vue\)[\s\S]*repondre:/);
+    const sansMessages = { ...moduleEssai({ id: "sans-forme" }), messages: undefined } as unknown as ModuleMiniJeu;
+    expect(() => creerRegistre([sansMessages])).toThrow(/messages : schéma obligatoire/);
+    const ancien = { ...moduleEssai({ id: "ancien" }), strategieBot: () => [] } as unknown as ModuleMiniJeu;
+    expect(() => creerRegistre([ancien])).toThrow(/strategieBot : n’existe plus/);
+  });
+});
+
+describe("issueDuClassement : ce que l’écran final dit des rangs", () => {
+  const textes = { regle: "la règle", personne: "personne" };
+  const issue = (scores: Record<string, number>, nul?: number) => issueDuClassement(new Map(Object.entries(scores)), 8, textes, nul);
+
+  it("ne montre la règle de départage que si deux joueurs ont marqué autant", () => {
+    expect(issue({ j1: 300, j2: 200, j3: 200 })).toEqual({ gagnant: true, departage: "la règle" });
+    expect(issue({ j1: 300, j2: 200, j3: 100 })).toEqual({ gagnant: true, departage: null });
+  });
+
+  it("n’explique rien pour deux joueurs à zéro, ou absents des scores", () => {
+    expect(issue({ j1: 300, j2: 0, j3: 0 })).toEqual({ gagnant: true, departage: null });
+    expect(issue({ j1: 300 })).toEqual({ gagnant: true, departage: null });
+  });
+
+  it("dit quand personne n’a marqué, et compte un zéro gagné si le jeu le demande", () => {
+    expect(issue({ j1: 0, j2: 0 })).toEqual({ gagnant: false, departage: "personne" });
+    expect(issue({ j1: 0, j2: 0 }, Number.NEGATIVE_INFINITY)).toEqual({ gagnant: true, departage: "la règle" });
   });
 });

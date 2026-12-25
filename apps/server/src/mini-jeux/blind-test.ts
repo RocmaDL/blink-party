@@ -3,38 +3,67 @@
 // arrive tôt, plus il vaut), l’artiste ou un invité (feat.) la moitié. Essais illimités pendant l’écoute ; après
 // l’artiste, on peut encore trouver le titre (les points sont remplacés, pas additionnés). Jugement :
 // blind-test-reponse.ts (accents, casse, fautes de frappe tolérés).
-// 6 manches de 20 s d’écoute et 5 s de révélation, calées sur l’horloge du serveur (jamais avancées : la musique
-// continue même quand tout le monde a trouvé, et les bots gardent leur calendrier).
+// Trois temps, sur 5 minutes au moins (./manches.ts) : une première série, une seconde série tirée d’un autre catalogue
+// (15 s d’écoute au lieu de 20, points doubles), puis un dernier extrait aux points triples. Le classement provisoire
+// s’affiche entre deux temps. Aux trois cinquièmes de l’écoute, la télé montre des lettres du titre à tout le monde.
+// L’écoute s’arrête dès que tous les présents ont le titre ; la musique, elle, continue pendant la révélation (5 s).
 // Contenu : CATALOGUES_BLIND_TEST (top France, top monde, tubes de tous les temps…), générés hors partie par
-// scripts/blind-test-catalogue.mjs (aucune connexion ici). Un catalogue est tiré au sort à chaque partie.
+// scripts/blind-test-catalogue.mjs (aucune connexion ici). Deux catalogues sont tirés au sort à chaque partie, et aucun
+// titre ne revient.
 // Les types des vues et des messages sont dans @blink/shared (mini-jeux/blind-test.ts).
 import {
   BLIND_TEST_TEXTE_MAX,
   ID_BLIND_TEST,
+  type IssueMiniJeu,
+  type MessageBlindTest,
+  type SerieBlindTest,
+  type TourBlindTest,
   type TrouveBlindTest,
   type VueTeleBlindTest,
   type VueTelephoneBlindTest,
 } from "@blink/shared";
 import { CATALOGUES_BLIND_TEST, type CatalogueBlindTest, type MorceauBlindTest } from "./blind-test-catalogues/index.js";
 import { juger, type Verdict } from "./blind-test-reponse.js";
-import type { AleaMiniJeu, ContexteMiniJeu, IdJoueur, InstanceMiniJeu, ModuleMiniJeu, ResultatMiniJeu } from "./contrat.js";
+import type { AleaMiniJeu, BotMiniJeu, ContexteMiniJeu, IdJoueur, InstanceMiniJeu, ModuleMiniJeu, ResultatMiniJeu } from "./contrat.js";
+import { issueDuClassement } from "./classement.js";
+import { avancement, dureeJeuPour, estDerniereManche } from "./manches.js";
 import { S } from "./schema.js";
 
-const MANCHES = 6;
-const ECOUTE_MS = 20_000;
 const REVELATION_MS = 5_000;
-const DUREE_MANCHE_MS = ECOUTE_MS + REVELATION_MS;
-const DUREE_JEU_S = (MANCHES * DUREE_MANCHE_MS) / 1000;
+const CLASSEMENT_MS = 6_000;
+/** Les trois temps de la partie : l’écoute raccourcit, les points montent. La finale n’a qu’un extrait. */
+const SERIES: Record<SerieBlindTest, { ecouteMs: number; fois: number }> = {
+  premiere: { ecouteMs: 20_000, fois: 1 },
+  double: { ecouteMs: 15_000, fois: 2 },
+  finale: { ecouteMs: 20_000, fois: 3 },
+};
+/** L’indice (lettres cachées) arrive à cette part de l’écoute : qui sèche garde une chance, pour moins de points. */
+const PART_INDICE = 0.6;
+/** Part des 5 minutes jouée avec la première série. */
+const PART_PREMIERE = 0.5;
+
+const DUREES = {
+  mancheMaxMs: CLASSEMENT_MS + SERIES.double.ecouteMs + REVELATION_MS,
+  finaleMinMs: CLASSEMENT_MS + REVELATION_MS,
+  finaleMaxMs: CLASSEMENT_MS + SERIES.finale.ecouteMs + REVELATION_MS,
+};
+const DUREE_JEU_S = dureeJeuPour(DUREES);
 /** Points du titre : de POINTS_MIN (à la dernière seconde) à POINTS_MIN + POINTS_VITESSE (immédiat). L’artiste : la moitié. */
 const POINTS_MIN = 500;
 const POINTS_VITESSE = 500;
 /** Essais par joueur et par manche (au-delà, on ignore : pas de réponses en rafale). */
 const ESSAIS_MAX = 25;
-/** Il faut au moins une manche par titre distinct. */
-const TITRES_MIN = MANCHES;
+/**
+ * Titres d’un catalogue jouable. Au plus vite (tout le monde trouve aussitôt), une moitié de partie enchaîne un extrait
+ * toutes les 5 s, soit 31 : il en faut un peu plus, car un titre déjà entendu dans l’autre catalogue est sauté.
+ */
+const TITRES_MIN = 40;
 
-const REGLE = "La télé joue un extrait\u00A0: tape le titre. L’artiste ne rapporte que la moitié des points.";
-const RAPPEL = "Même règle\u00A0: le titre, et vite. L’artiste vaut la moitié.";
+const REGLE = "Tape le titre de la chanson qui passe à la télé, le plus vite possible (l’artiste rapporte la moitié).";
+const RAPPEL = "Même règle\u00A0: le titre, et vite (l’artiste rapporte la moitié).";
+/** Une seule ligne à la télé, sous le classement : 80 caractères environ. */
+const DEPARTAGE = "À égalité\u00A0: le plus de titres, puis d’artistes, puis le plus rapide, puis le sort.";
+const PERSONNE = "Personne n’a rien trouvé\u00A0: rangs tirés au sort.";
 
 interface Reponse {
   trouve: TrouveBlindTest;
@@ -43,6 +72,12 @@ interface Reponse {
   delai: number;
   essais: number;
   dernier: { texte: string; verdict: Verdict } | null;
+}
+
+interface Tour {
+  morceau: MorceauBlindTest;
+  mode: SerieBlindTest;
+  reponses: Map<IdJoueur, Reponse>;
 }
 
 /** Mélange de Fisher-Yates sur une copie, avec le hasard de la graine. */
@@ -55,9 +90,20 @@ function melanger<T>(liste: readonly T[], alea: AleaMiniJeu): T[] {
   return copie;
 }
 
-/** Tire les morceaux des manches : distincts, dans un ordre dérivé de la graine. */
-export function tirerManches(catalogue: readonly MorceauBlindTest[], nombre: number, alea: AleaMiniJeu): MorceauBlindTest[] {
-  return melanger(catalogue, alea).slice(0, Math.min(nombre, catalogue.length));
+/** Le même titre, quels que soient la casse, les accents et la ponctuation : deux catalogues partagent quelques chansons. */
+const cleTitre = (m: MorceauBlindTest): string => m.titre.normalize("NFD").replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
+
+/** Deux catalogues différents, chacun mélangé, sans titre commun : de quoi jouer toute la partie sans doublon. */
+export function tirerSeries(catalogues: readonly CatalogueBlindTest[], alea: AleaMiniJeu): { nom: string; morceaux: MorceauBlindTest[] }[] {
+  const vus = new Set<string>();
+  return melanger(catalogues, alea)
+    .slice(0, 2)
+    .map((c) => ({ nom: c.nom, morceaux: melanger(c.morceaux, alea) }))
+    .map((c, i, tous) => {
+      // La seconde série perd les titres de la première : le petit catalogue en garde toujours assez (voir TITRES_MIN).
+      if (i === 1) for (const m of (tous[0] as { morceaux: MorceauBlindTest[] }).morceaux) vus.add(cleTitre(m));
+      return { nom: c.nom, morceaux: c.morceaux.filter((m) => !vus.has(cleTitre(m))) };
+    });
 }
 
 /** Catalogues jouables (assez de titres distincts), tirés au sort à chaque partie. */
@@ -65,18 +111,55 @@ export function cataloguesJouables(catalogues: readonly CatalogueBlindTest[] = C
   return catalogues.filter((c) => new Set(c.morceaux.map((m) => m.titre)).size >= TITRES_MIN);
 }
 
-/** Points du titre trouvé après `delai` ms d’écoute. */
-export function pointsTitre(delai: number): number {
-  return POINTS_MIN + Math.round((POINTS_VITESSE * Math.max(0, ECOUTE_MS - delai)) / ECOUTE_MS);
+/** Points du titre trouvé après `delai` ms d’écoute, selon la série. */
+export function pointsTitre(delai: number, mode: SerieBlindTest = "premiere"): number {
+  const { ecouteMs, fois } = SERIES[mode];
+  return fois * (POINTS_MIN + Math.round((POINTS_VITESSE * Math.max(0, ecouteMs - delai)) / ecouteMs));
 }
 
 /** Points de l’artiste trouvé après `delai` ms : la moitié de ceux du titre au même moment. */
-export function pointsArtiste(delai: number): number {
-  return Math.round(pointsTitre(delai) / 2);
+export function pointsArtiste(delai: number, mode: SerieBlindTest = "premiere"): number {
+  return Math.round(pointsTitre(delai, mode) / 2);
 }
 
-/** Tous les titres connus : un bot tape l’un d’eux, comme un joueur qui tente sa chance. */
+/**
+ * Un texte en lettres cachées : la première de chaque mot, puis des points (« Alors on danse » → « A•••• o• d•••• »).
+ * La télé le montre si l’extrait ne se lance pas : la manche reste jouable, et le titre n’est jamais écrit en entier.
+ */
+export function masquer(texte: string): string {
+  const masque = texte.replace(/[\p{L}\p{N}]+/gu, (mot) => [...mot].map((c, i) => (i === 0 ? c : "•")).join(""));
+  return masque === texte ? "•".repeat([...texte].length) : masque; // un titre d’une seule lettre
+}
+
+/** Tous les titres connus : un bot qui se trompe en tape un autre, comme un joueur qui confond deux chansons. */
 const TOUS_LES_TITRES = [...new Set(CATALOGUES_BLIND_TEST.flatMap((c) => c.morceaux.map((m) => m.titre)))];
+
+interface ReponseBlindTest {
+  titre: string;
+  artiste: string;
+}
+
+/**
+ * Un bot trouve le titre 25 à 65 fois sur 100 selon son niveau, sinon l’artiste une fois sur trois, sinon rien. Une fois
+ * sur trois il tape d’abord un mauvais titre. Il répond entre 4 et 17 s, plus tôt s’il est bon ou si l’écoute est plus
+ * courte. À travers le réseau
+ * (simulateur), il n’a pas la bonne réponse : il ne tape que des titres au hasard.
+ */
+const bot: BotMiniJeu<VueTelephoneBlindTest, MessageBlindTest, ReponseBlindTest> = {
+  question: (vue) => (vue.etape === "saisie" && vue.trouve !== "titre" ? `extrait-${vue.manche}` : null),
+  repondre({ vue, reponse, niveau, alea, maintenant }) {
+    if (vue.etape !== "saisie") return [];
+    const taper = (apresMs: number, texte: string) => ({ apresMs, message: { manche: vue.manche, texte } });
+    const quand = alea.entier(4_000, Math.max(5_000, Math.min(17_000, vue.finA - maintenant - 2_000) - Math.round(5_000 * niveau)));
+    const etapes = alea.suivant() < 1 / 3 ? [taper(Math.round(quand * 0.6), alea.choisir(TOUS_LES_TITRES))] : [];
+    const trouveTitre = alea.suivant() < 0.25 + 0.4 * niveau;
+    const trouveArtiste = alea.suivant() < 1 / 3;
+    if (!reponse) return etapes;
+    if (trouveTitre) etapes.push(taper(quand, reponse.titre));
+    else if (trouveArtiste) etapes.push(taper(quand, reponse.artiste));
+    return etapes;
+  },
+};
 
 export const blindTest: ModuleMiniJeu = {
   declaration: {
@@ -89,9 +172,9 @@ export const blindTest: ModuleMiniJeu = {
     joueursMin: 3,
     joueursMax: 8,
     dureeJeuSecondes: DUREE_JEU_S,
-    dureeMaxSecondes: 15 + DUREE_JEU_S + 15,
+    dureeMaxSecondes: DUREE_JEU_S + 30,
     retourAutorise: true,
-    regleDepartage: { fr: "En cas d’égalité, le plus de titres trouvés, puis d’artistes, puis le temps cumulé le plus court." },
+    regleDepartage: { fr: DEPARTAGE },
     besoins: ["audioTele", "saisieTexte"],
     contenuRenouvelable: true,
     sourceContenu: "apple-music:classements+wikipedia:meilleures-ventes",
@@ -100,81 +183,133 @@ export const blindTest: ModuleMiniJeu = {
 
   creer(ctx: ContexteMiniJeu): InstanceMiniJeu {
     const ids = ctx.joueurs.map((j) => j.id);
-    const jouables = cataloguesJouables();
-    const catalogue = jouables.length ? ctx.alea.choisir(jouables) : { id: "vide", nom: "Blind test", morceaux: [] };
-    const manches = tirerManches(catalogue.morceaux, MANCHES, ctx.alea);
-    const reponses: Map<IdJoueur, Reponse>[] = manches.map(() => new Map());
-    let total = manches.length;
-    let courante = -1;
-    let etape: "attente" | "ecoute" | "revelation" | "fini" = "attente";
+    const series = tirerSeries(cataloguesJouables(), ctx.alea);
+    const catalogues = series.map((c) => c.nom);
+    /** Extraits entamés, dans l’ordre. Une fin forcée par le moteur peut couper le dernier. */
+    const tours: Tour[] = [];
+    let etape: "attente" | "ecoute" | "revelation" | "classement" | "fini" = "attente";
+    /** Série de l’extrait suivant, fixée au moment où il se décide. */
+    let aVenir: SerieBlindTest = "premiere";
+    let debutJeuA = 0;
     let debutManche = 0;
+    let finRevelation = 0;
+    let minuteur: { annuler(): void } | null = null;
+    let minuteurIndice: { annuler(): void } | null = null;
     let resultat: ResultatMiniJeu | null = null;
-    /** Manches réellement entamées (une fin forcée par le moteur peut en couper). */
-    let jouees = 0;
+    let issue: IssueMiniJeu = { gagnant: false, departage: PERSONNE };
 
-    const scoreDe = (id: IdJoueur): number => reponses.reduce((s, r) => s + (r.get(id)?.points ?? 0), 0);
-    const compte = (id: IdJoueur, quoi: "titre" | "artiste"): number => reponses.filter((r) => r.get(id)?.trouve === quoi).length;
-    const delaiDe = (id: IdJoueur): number => reponses.reduce((s, r) => s + (r.get(id)?.trouve ? (r.get(id)?.delai ?? 0) : 0), 0);
-    const prochainExtrait = (): string | null => manches[courante + 1]?.extrait ?? null;
+    const courant = (): Tour | undefined => tours.at(-1);
+    const scoreDe = (id: IdJoueur): number => tours.reduce((s, t) => s + (t.reponses.get(id)?.points ?? 0), 0);
+    const compte = (id: IdJoueur, quoi: "titre" | "artiste"): number => tours.filter((t) => t.reponses.get(id)?.trouve === quoi).length;
+    const delaiDe = (id: IdJoueur): number => tours.reduce((s, t) => s + (t.reponses.get(id)?.trouve ? (t.reponses.get(id)?.delai ?? 0) : 0), 0);
+    const classer = (): IdJoueur[] => {
+      // Un joueur qui n’a jamais rien trouvé est absent de `scores` : classé derrière.
+      const scores = new Map<IdJoueur, number>();
+      for (const id of ids) if (tours.some((t) => t.reponses.get(id)?.trouve)) scores.set(id, scoreDe(id));
+      issue = issueDuClassement(scores, ids.length, { regle: DEPARTAGE, personne: PERSONNE });
+      return ctx.classer(scores, (a, b) => {
+        const titres = compte(b, "titre") - compte(a, "titre");
+        if (titres !== 0) return titres;
+        const artistes = compte(b, "artiste") - compte(a, "artiste");
+        if (artistes !== 0) return artistes;
+        return delaiDe(a) - delaiDe(b); // 0 : tirage au sort
+      });
+    };
+
+    /** La série de l’extrait qui commencerait dans `dansMs`. */
+    const serieDans = (dansMs: number): SerieBlindTest => {
+      const alors = { ...ctx, horloge: { ...ctx.horloge, maintenant: () => ctx.horloge.maintenant() + dansMs } };
+      if (estDerniereManche(alors, DUREES)) return "finale";
+      return avancement(alors, debutJeuA) < PART_PREMIERE ? "premiere" : "double";
+    };
+    /** La première série joue le premier catalogue, la suite le second ; l’autre prend le relais s’il est épuisé. */
+    const piocheDe = (mode: SerieBlindTest): MorceauBlindTest[] => {
+      const [premiere = [], seconde = []] = series.map((c) => c.morceaux);
+      const [voulue, autre] = mode === "premiere" ? [premiere, seconde] : [seconde, premiere];
+      return voulue.length > 0 ? voulue : autre;
+    };
+    const nomSerie = (mode: SerieBlindTest): string => (mode === "premiere" ? catalogues[0] : catalogues[1]) ?? "Blind test";
+    /** À précharger : l’extrait suivant, s’il commence à l’heure prévue. */
+    const prochainExtrait = (dansMs: number): string | null => (courant()?.mode === "finale" ? null : (piocheDe(serieDans(dansMs))[0]?.extrait ?? null));
+    const enTete = (t: Tour): TourBlindTest => ({ manche: tours.length, mode: t.mode, fois: SERIES[t.mode].fois });
+
+    // ---------- Vues ----------
 
     const afficherTele = (): void => {
-      const m = manches[courante];
-      if (!m) return;
-      const r = reponses[courante];
+      const t = courant();
+      if (!t) return;
+      const m = t.morceau;
+      const { ecouteMs } = SERIES[t.mode];
       if (etape === "ecoute") {
+        const finA = debutManche + ecouteMs;
         const vue: VueTeleBlindTest = {
           etape: "ecoute",
-          manche: courante + 1,
-          manches: total,
+          ...enTete(t),
           extrait: { url: m.extrait, debutA: debutManche },
-          finA: debutManche + ECOUTE_MS,
-          joueurs: ids.map((id) => ({ joueurId: id, trouve: r?.get(id)?.trouve ?? null })),
-          prochainExtrait: prochainExtrait(),
+          ecouteMs,
+          finA,
+          indiceA: debutManche + ecouteMs * PART_INDICE,
+          joueurs: ids.map((id) => ({ joueurId: id, trouve: t.reponses.get(id)?.trouve ?? null })),
+          indice: { titre: masquer(m.titre), artiste: masquer(m.artiste) },
+          prochainExtrait: prochainExtrait(finA + REVELATION_MS - ctx.horloge.maintenant()),
         };
         ctx.tele.afficher(vue);
       } else if (etape === "revelation") {
         const vue: VueTeleBlindTest = {
           etape: "revelation",
-          manche: courante + 1,
-          manches: total,
+          ...enTete(t),
           morceau: { titre: m.titre, artiste: m.artiste, pochette: m.pochette },
-          finA: debutManche + DUREE_MANCHE_MS,
+          finA: finRevelation,
           pointsManche: ids
-            .map((id) => ({ joueurId: id, points: r?.get(id)?.points ?? 0, trouve: r?.get(id)?.trouve ?? null }))
+            .map((id) => ({ joueurId: id, points: t.reponses.get(id)?.points ?? 0, trouve: t.reponses.get(id)?.trouve ?? null }))
             .sort((a, b) => b.points - a.points),
-          prochainExtrait: prochainExtrait(),
+          prochainExtrait: prochainExtrait(finRevelation - ctx.horloge.maintenant()),
+        };
+        ctx.tele.afficher(vue);
+      } else if (etape === "classement") {
+        const vue: VueTeleBlindTest = {
+          etape: "classement",
+          mode: aVenir,
+          fois: SERIES[aVenir].fois,
+          catalogue: nomSerie(aVenir),
+          classement: classer().map((id) => ({ joueurId: id, score: scoreDe(id) })),
+          prochainExtrait: piocheDe(aVenir)[0]?.extrait ?? null,
         };
         ctx.tele.afficher(vue);
       }
     };
 
     const afficherTelephone = (id: IdJoueur): void => {
-      const m = manches[courante];
-      if (!m) return;
-      const rep = reponses[courante]?.get(id);
+      const t = courant();
+      if (!t) return;
+      const rep = t.reponses.get(id);
+      const { ecouteMs } = SERIES[t.mode];
       if (etape === "ecoute") {
         const vue: VueTelephoneBlindTest = {
           etape: "saisie",
-          manche: courante + 1,
-          manches: total,
-          finA: debutManche + ECOUTE_MS,
+          ...enTete(t),
+          ecouteMs,
+          finA: debutManche + ecouteMs,
           trouve: rep?.trouve ?? null,
           points: rep?.points ?? 0,
           dernier: rep?.dernier ?? null,
           essais: rep?.essais ?? 0,
+          indice: ctx.horloge.maintenant() >= debutManche + ecouteMs * PART_INDICE ? { titre: masquer(t.morceau.titre), artiste: masquer(t.morceau.artiste) } : null,
         };
         ctx.telephone(id).afficher(vue);
       } else if (etape === "revelation") {
         const vue: VueTelephoneBlindTest = {
           etape: "revelation",
-          manche: courante + 1,
-          manches: total,
-          titre: m.titre,
-          artiste: m.artiste,
+          ...enTete(t),
+          titre: t.morceau.titre,
+          artiste: t.morceau.artiste,
           trouve: rep?.trouve ?? null,
           points: rep?.points ?? 0,
           score: scoreDe(id),
         };
+        ctx.telephone(id).afficher(vue);
+      } else if (etape === "classement") {
+        const vue: VueTelephoneBlindTest = { etape: "classement", mode: aVenir, fois: SERIES[aVenir].fois, catalogue: nomSerie(aVenir), rang: classer().indexOf(id) + 1, score: scoreDe(id) };
         ctx.telephone(id).afficher(vue);
       }
     };
@@ -184,22 +319,59 @@ export const blindTest: ModuleMiniJeu = {
       for (const id of ids) afficherTelephone(id);
     };
 
-    // Enchaînement à heure fixe : écoute → révélation → manche suivante (ou fin du jeu).
-    const lancerManche = (indice: number): void => {
-      if (indice >= total) {
+    // ---------- Déroulement ----------
+    // Écoute → révélation (à l’heure, ou dès que tous les présents ont le titre) → extrait suivant, avec le classement
+    // provisoire quand la série change. On enchaîne jusqu’aux 5 minutes (./manches.ts), puis vient l’extrait final.
+
+    const suite = (): void => {
+      const avant = courant()?.mode;
+      aVenir = serieDans(0);
+      if (avant === "finale" || ctx.presents().size === 0 || piocheDe(aVenir).length === 0) {
         etape = "fini";
         ctx.signaler.jeuTermine();
         return;
       }
-      courante = indice;
+      if (avant === undefined || avant === aVenir) return ecouter();
+      etape = "classement";
+      afficherTout();
+      minuteur = ctx.horloge.apres(CLASSEMENT_MS, ecouter);
+    };
+
+    const ecouter = (): void => {
+      const morceau = piocheDe(aVenir).shift();
+      if (!morceau) return;
+      tours.push({ morceau, mode: aVenir, reponses: new Map() });
       etape = "ecoute";
       debutManche = ctx.horloge.maintenant();
       afficherTout();
-      ctx.horloge.apres(ECOUTE_MS, () => {
-        etape = "revelation";
-        afficherTout();
-        ctx.horloge.apres(REVELATION_MS, () => lancerManche(indice + 1));
-      });
+      const { ecouteMs } = SERIES[aVenir];
+      minuteur = ctx.horloge.apres(ecouteMs, reveler);
+      // Pas avant l’heure : un téléphone ne doit pas en savoir plus que la télé.
+      minuteurIndice = ctx.horloge.apres(Math.ceil(ecouteMs * PART_INDICE), () => ids.forEach(afficherTelephone));
+    };
+
+    const reveler = (): void => {
+      if (etape !== "ecoute") return;
+      minuteur?.annuler();
+      minuteurIndice?.annuler();
+      etape = "revelation";
+      finRevelation = ctx.horloge.maintenant() + REVELATION_MS;
+      afficherTout();
+      minuteur = ctx.horloge.apres(REVELATION_MS, suite);
+    };
+
+    const toutLeMondeATrouve = (): boolean => {
+      const presents = [...ctx.presents()];
+      return presents.length > 0 && presents.every((id) => courant()?.reponses.get(id)?.trouve === "titre");
+    };
+
+    /** Le titre trouvé le plus vite de la partie. */
+    const plusRapide = (): string[] => {
+      const trouves = tours.flatMap((t) => [...t.reponses].filter(([, r]) => r.trouve === "titre").map(([id, r]) => ({ id, delai: r.delai, titre: t.morceau.titre })));
+      const mieux = trouves.sort((a, b) => a.delai - b.delai)[0];
+      if (!mieux) return [];
+      const pseudo = ctx.joueurs.find((j) => j.id === mieux.id)?.pseudo ?? mieux.id;
+      return [`${pseudo} a trouvé «\u00A0${mieux.titre}\u00A0» en ${Math.max(1, Math.round(mieux.delai / 1000))}\u00A0s.`];
     };
 
     return {
@@ -209,23 +381,19 @@ export const blindTest: ModuleMiniJeu = {
           etape: "intro",
           regle,
           rappel: ctx.dejaJoue,
-          catalogue: catalogue.nom,
-          manches: total,
-          prochainExtrait: manches[0]?.extrait ?? null,
+          catalogues,
+          prochainExtrait: piocheDe("premiere")[0]?.extrait ?? null,
         };
         ctx.tele.afficher(vueTele);
         for (const id of ids) {
-          const vue: VueTelephoneBlindTest = { etape: "intro", regle, catalogue: catalogue.nom };
+          const vue: VueTelephoneBlindTest = { etape: "intro", regle, catalogues };
           ctx.telephone(id).afficher(vue);
         }
       },
 
       demarrerJeu() {
-        // Le moteur peut raccourcir la phase : on ne joue que les manches qui tiennent avant ctx.finJeuA().
-        const maintenant = ctx.horloge.maintenant();
-        const finA = ctx.finJeuA() ?? maintenant + DUREE_JEU_S * 1000;
-        total = Math.max(1, Math.min(manches.length, Math.floor((finA - maintenant) / DUREE_MANCHE_MS)));
-        lancerManche(0);
+        debutJeuA = ctx.horloge.maintenant();
+        suite();
       },
 
       recevoir(joueur, message) {
@@ -235,13 +403,13 @@ export const blindTest: ModuleMiniJeu = {
         const manche = m?.manche;
         const texte = m?.texte;
         if (typeof manche !== "number" || typeof texte !== "string") return "Tape un titre ou un artiste.";
-        if (manche !== courante + 1) return undefined; // réponse d’une manche passée : ignorée
+        if (manche !== tours.length) return "Trop tard\u00A0: cet extrait est fini.";
         const propre = texte.trim().slice(0, BLIND_TEST_TEXTE_MAX);
         if (!propre) return "Tape un titre ou un artiste.";
-        const r = reponses[courante];
-        const morceau = manches[courante];
-        if (!r || !morceau) return undefined;
-        const rep: Reponse = r.get(joueur) ?? { trouve: null, points: 0, delai: 0, essais: 0, dernier: null };
+        const tour = courant();
+        if (!tour) return undefined;
+        const { morceau, mode, reponses } = tour;
+        const rep: Reponse = reponses.get(joueur) ?? { trouve: null, points: 0, delai: 0, essais: 0, dernier: null };
         if (rep.trouve === "titre") return "Tu as déjà trouvé le titre.";
         if (rep.essais >= ESSAIS_MAX) return "Plus d’essai pour cet extrait.";
         const delai = Math.max(0, ctx.horloge.maintenant() - debutManche);
@@ -250,47 +418,43 @@ export const blindTest: ModuleMiniJeu = {
         rep.dernier = { texte: propre, verdict };
         if (verdict === "titre") {
           rep.trouve = "titre";
-          rep.points = pointsTitre(delai);
+          rep.points = pointsTitre(delai, mode);
           rep.delai = delai;
         } else if (verdict === "artiste" && rep.trouve === null) {
           rep.trouve = "artiste";
-          rep.points = pointsArtiste(delai);
+          rep.points = pointsArtiste(delai, mode);
           rep.delai = delai;
         }
-        r.set(joueur, rep);
+        reponses.set(joueur, rep);
         afficherTele();
         afficherTelephone(joueur);
+        if (toutLeMondeATrouve()) reveler();
         return undefined;
       },
 
       joueurDeconnecte() {
-        // Rien à attendre : les manches avancent à heure fixe.
+        // Le moteur a déjà retiré le joueur de ctx.presents() : c’était peut-être le dernier à chercher.
+        if (etape === "ecoute" && toutLeMondeATrouve()) reveler();
       },
 
       joueurReconnecte(joueur) {
-        if (etape === "ecoute" || etape === "revelation") afficherTelephone(joueur);
+        afficherTelephone(joueur);
+      },
+
+      bonneReponse(): ReponseBlindTest | undefined {
+        const m = courant()?.morceau;
+        return etape === "ecoute" && m ? { titre: m.titre, artiste: m.artiste } : undefined;
       },
 
       terminer(): ResultatMiniJeu {
         etape = "fini";
-        jouees = Math.max(0, Math.min(total, courante + 1));
-        // Un joueur qui n’a jamais rien trouvé est absent de `scores` : classé derrière.
-        const scores = new Map<IdJoueur, number>();
-        for (const id of ids) if (reponses.some((r) => r.get(id)?.trouve)) scores.set(id, scoreDe(id));
-        const ordre = ctx.classer(scores, (a, b) => {
-          const titres = compte(b, "titre") - compte(a, "titre");
-          if (titres !== 0) return titres;
-          const artistes = compte(b, "artiste") - compte(a, "artiste");
-          if (artistes !== 0) return artistes;
-          const delai = delaiDe(a) - delaiDe(b);
-          if (delai !== 0) return delai;
-          return ids.indexOf(a) - ids.indexOf(b);
-        });
-        const joues = manches.slice(0, jouees);
+        minuteur?.annuler();
+        minuteurIndice?.annuler();
+        const ordre = classer();
         resultat = {
           classement: ordre,
           stats: Object.fromEntries(ordre.map((id) => [id, { score: scoreDe(id), titres: compte(id, "titre"), artistes: compte(id, "artiste") }])),
-          faitsMarquants: joues.length ? [`Titres joués\u00A0: ${joues.map((m) => `${m.titre} (${m.artiste})`).join(", ")}.`] : [],
+          faitsMarquants: plusRapide(),
         };
         return resultat;
       },
@@ -299,9 +463,9 @@ export const blindTest: ModuleMiniJeu = {
         const classement = resultat?.classement ?? ids;
         const vueTele: VueTeleBlindTest = {
           etape: "resultats",
-          catalogue: catalogue.nom,
           classement: classement.map((id) => ({ joueurId: id, score: scoreDe(id), titres: compte(id, "titre"), artistes: compte(id, "artiste") })),
-          manches: jouees,
+          manches: tours.length,
+          issue,
           faitsMarquants: resultat?.faitsMarquants ?? [],
         };
         ctx.tele.afficher(vueTele);
@@ -312,7 +476,8 @@ export const blindTest: ModuleMiniJeu = {
             score: scoreDe(id),
             titres: compte(id, "titre"),
             artistes: compte(id, "artiste"),
-            manches: jouees,
+            manches: tours.length,
+            issue,
           };
           ctx.telephone(id).afficher(vue);
         });
@@ -320,25 +485,14 @@ export const blindTest: ModuleMiniJeu = {
 
       detruire() {
         etape = "fini";
-        for (const r of reponses) r.clear();
+        minuteur?.annuler();
+        minuteurIndice?.annuler();
+        tours.length = 0;
       },
     };
   },
 
-  messages: S.objet({ manche: S.entier(1, MANCHES), texte: S.chaine(BLIND_TEST_TEXTE_MAX * 2, 1) }),
+  messages: S.objet({ manche: S.entier(1, 200), texte: S.chaine(BLIND_TEST_TEXTE_MAX * 2, 1) }),
 
-  // Un bot ne connaît pas la réponse : il tape deux titres au hasard parmi tous les catalogues, comme un joueur
-  // qui tente sa chance (il tombe juste de temps en temps).
-  strategieBot: ({ alea, dureeJeuMs }) => {
-    const etapes = [];
-    for (let i = 0; i < MANCHES && i * DUREE_MANCHE_MS < dureeJeuMs; i++) {
-      for (const [min, max] of [
-        [3_000, 9_000],
-        [10_000, 18_000],
-      ] as const) {
-        etapes.push({ apresMs: i * DUREE_MANCHE_MS + alea.entier(min, max), message: { manche: i + 1, texte: alea.choisir(TOUS_LES_TITRES) } });
-      }
-    }
-    return etapes;
-  },
+  bot,
 };

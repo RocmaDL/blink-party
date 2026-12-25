@@ -2,9 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { ASTRES, COULEURS, COULEUR_PAR_DEFAUT, type Astre, type Couleur, type EtatPrive, type EtatPublic } from "@blink/shared";
+import { Bouton, Champ } from "../composants";
 import { Pion } from "../da";
 import { NOM_ASTRE, NOM_COULEUR } from "../lib/libelles";
-import { styleJoueur } from "./commun";
+import { styleJoueur, vibrer } from "./commun";
 
 const PSEUDO_MAX_TEL = 12;
 
@@ -72,70 +73,66 @@ export function Profil({
   };
 
   return (
-    <div className="tel__corps ecran" style={styleJoueur(couleur)}>
-      <div className="tel__haut">
+    <div className="tel__corps profil" style={styleJoueur(couleur)}>
+      <div className="action__question profil__haut">
         <h1>{titre}</h1>
-        <div className="apercu-pion">
+        <div className="profil__identite">
           <Pion astre={astre} couleur={couleur} taille={72} />
-          <div className="champ" style={{ flex: 1 }}>
-            <label htmlFor="pseudo">Ton pseudo</label>
-            <input
-              id="pseudo"
-              // Un outil de navigateur peut injecter un attribut sur le champ avant l’hydratation.
-              suppressHydrationWarning
-              value={pseudo}
-              maxLength={PSEUDO_MAX_TEL}
-              autoComplete="off"
-              autoCapitalize="words"
-              enterKeyHint="done"
-              onChange={(e) => setPseudo(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && valider()}
-            />
-          </div>
+          <Champ
+            id="pseudo"
+            // Un outil de navigateur peut injecter un attribut sur le champ avant l’hydratation.
+            suppressHydrationWarning
+            etiquette="Ton pseudo"
+            etiquetteMasquee
+            placeholder="Ton pseudo"
+            valeur={pseudo}
+            surChange={setPseudo}
+            // La touche du clavier le referme : le joueur retrouve son astre, sa couleur et « Embarquer ».
+            surValide={() => (document.activeElement as HTMLElement | null)?.blur()}
+            maxLength={PSEUDO_MAX_TEL}
+            autoCapitalize="words"
+            enterKeyHint="done"
+          />
         </div>
       </div>
 
-      <div className="tel__groupes">
-        <div className="astres" role="group" aria-label="Choisis ton astre">
-          {ASTRES.map((a) => {
-            const par = pris.parAstre.get(a);
-            return (
-              <button
-                key={a}
-                type="button"
-                className="astre"
-                aria-pressed={astre === a}
-                disabled={!!par}
-                aria-label={par ? `${NOM_ASTRE[a]}, pris par ${par}` : NOM_ASTRE[a]}
-                onClick={() => setAstre(a)}
-              >
-                <Pion astre={a} couleur={couleur} taille={48} vivant={false} />
-                <small>{par ?? NOM_ASTRE[a]}</small>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="couleurs" role="group" aria-label="Choisis ta couleur">
-          {(Object.keys(COULEURS) as Couleur[]).map((c) => (
+      <div className="astres" role="group" aria-label="Choisis ton astre">
+        {ASTRES.map((a) => {
+          const par = pris.parAstre.get(a);
+          return (
             <button
-              key={c}
+              key={a}
               type="button"
-              className="pastille-c"
-              style={{ ["--teinte" as string]: `var(--j-${c})` }}
-              aria-pressed={couleur === c}
-              disabled={pris.couleurs.has(c)}
-              aria-label={pris.couleurs.has(c) ? `${NOM_COULEUR[c]}, prise` : NOM_COULEUR[c]}
-              onClick={() => setCouleur(c)}
-            />
-          ))}
-        </div>
+              className="astre"
+              aria-pressed={astre === a}
+              disabled={!!par}
+              aria-label={par ? `${NOM_ASTRE[a]}, pris par ${par}` : NOM_ASTRE[a]}
+              onClick={() => { vibrer(10); setAstre(a); }}
+            >
+              <Pion astre={a} couleur={couleur} taille={44} vivant={false} estompe={!!par} />
+              <small>{par ?? NOM_ASTRE[a]}</small>
+            </button>
+          );
+        })}
       </div>
 
-      <div className="tel__bas">
-        <button type="button" className="bp-bouton bp-bouton--large" disabled={!valide || envoye} onClick={valider}>
-          {envoye ? "Envoyé" : bouton}
-        </button>
+      <div className="couleurs" role="group" aria-label="Choisis ta couleur">
+        {(Object.keys(COULEURS) as Couleur[]).map((c) => (
+          <button
+            key={c}
+            type="button"
+            className="pastille-c"
+            style={{ ["--teinte" as string]: `var(--j-${c})` }}
+            aria-pressed={couleur === c}
+            disabled={pris.couleurs.has(c)}
+            aria-label={pris.couleurs.has(c) ? `${NOM_COULEUR[c]}, prise` : NOM_COULEUR[c]}
+            onClick={() => { vibrer(10); setCouleur(c); }}
+          />
+        ))}
+      </div>
+
+      <div className="profil__bas">
+        <Bouton large etat={envoye ? "attente" : "repos"} disabled={!valide} onClick={valider}>{bouton}</Bouton>
       </div>
     </div>
   );

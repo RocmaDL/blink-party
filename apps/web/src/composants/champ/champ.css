@@ -1,0 +1,24 @@
+/* Champ de saisie (téléphone seulement : la télé ne saisit rien). */
+.bp-champ { display: flex; flex-direction: column; gap: var(--e-2); width: 100%; text-align: left; }
+.bp-champ__etiquette { font: 700 var(--tel-label)/1.2 var(--police-texte); color: var(--texte-doux); }
+.bp-champ__rangee { display: flex; align-items: center; gap: var(--e-2); }
+.bp-champ__saisie {
+  width: 100%; min-width: 0; height: 56px; padding: 0 var(--e-4);
+  border: 3px solid var(--trait); border-radius: var(--r-champ);
+  background: var(--c-rue); color: var(--texte);
+  font: 700 22px/1.2 var(--police-texte);
+}
+.bp-champ__saisie::placeholder { color: var(--texte-doux); font-weight: 400; opacity: 1; }
+.bp-champ__saisie:focus-visible { border-color: var(--joueur); outline: none; }
+.bp-champ__saisie[disabled] { border-style: dashed; color: var(--texte-doux); cursor: not-allowed; }
+.bp-champ__note { display: flex; align-items: center; gap: var(--e-2); margin: 0; font: 400 var(--tel-label)/1.3 var(--police-texte); color: var(--texte-doux); }
+
+.bp-champ--erreur .bp-champ__saisie { border-color: var(--erreur); }
+.bp-champ--erreur .bp-champ__note { color: var(--texte); font-weight: 700; }
+.bp-champ--erreur .bp-champ__note .bp-icone { color: var(--erreur); }
+
+/* Un nombre à deviner : le chiffre est le sujet de l’écran. */
+.bp-champ--nombre { text-align: center; }
+.bp-champ--nombre .bp-champ__saisie { height: 88px; text-align: center; font: 800 48px/1 var(--police-titre); font-variant-numeric: tabular-nums; }
+.bp-champ--nombre .bp-champ__saisie::placeholder { font-weight: 800; opacity: 0.55; }
+.bp-champ--nombre .bp-champ__note { justify-content: center; }

@@ -1,6 +1,6 @@
 // Lot P2 (serveur) : phase d’introduction, dé d’ordre recalé sur le nombre de joueurs, registre des notions.
 import { describe, expect, it } from "vitest";
-import { RYTHME, dureeMs, type EtatPublic } from "@blink/shared";
+import { DUREES_MINUTES, RYTHME, dureeMs, type EtatPublic } from "@blink/shared";
 import { attendreTele } from "../src/moteur/synchro-tele.js";
 import { HorlogeSimulee } from "../src/moteur/horloge.js";
 import { dureeRevelationOrdreMs } from "../src/moteur/ordre-passage.js";
@@ -267,7 +267,7 @@ describe("budget de durée", () => {
 
   it("le nombre de tours ne dépend pas de l’introduction", () => {
     for (const n of [3, 5, 8]) {
-      for (const minutes of [30, 60, 90]) {
+      for (const minutes of DUREES_MINUTES) {
         expect(toursPour(minutes, n)).toBe(Math.max(4, Math.floor((minutes * 60 - 420) / dureeTourSecondes(n) + 0.5)));
       }
     }
@@ -283,9 +283,9 @@ describe("budget de durée", () => {
 
 describe("dé d’ordre : durées prévues selon le nombre de joueurs", () => {
   it("de + N × ordre_par_joueur + ordre_liste (ordre définitif), de + N × ordre_par_joueur + annonce_joueur (égalité)", () => {
-    expect(dureeRevelationOrdreMs(8, false)).toBe(10_100);
-    expect(dureeRevelationOrdreMs(3, false)).toBe(1500 + 3 * 700 + 3000);
-    expect(dureeRevelationOrdreMs(8, true)).toBe(1500 + 5600 + 1500);
+    expect(dureeRevelationOrdreMs(8, false)).toBe(11_600);
+    expect(dureeRevelationOrdreMs(3, false)).toBe(3000 + 3 * 700 + 3000);
+    expect(dureeRevelationOrdreMs(8, true)).toBe(3000 + 5600 + 2500);
     expect(dureeRevelationOrdreMs(8, false)).toBeLessThan(12_000);
   });
 
@@ -299,7 +299,7 @@ describe("dé d’ordre : durées prévues selon le nombre de joueurs", () => {
       const rng = banc.partie.rng;
       rng.entier = () => valeurs.shift() ?? 1;
       for (const id of [...banc.partie.s.ordreAttendus]) banc.partie.agir(id, { type: "lancer_de" });
-      const attendu = 1500 + n * 700 + 3000;
+      const attendu = 3000 + n * 700 + 3000;
       banc.horloge.avancer(attendu - 100);
       expect(banc.partie.s.phase).toBe("ordre_passage");
       banc.horloge.avancer(200);

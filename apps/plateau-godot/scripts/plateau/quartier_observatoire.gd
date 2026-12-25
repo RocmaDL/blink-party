@@ -1,67 +1,79 @@
 class_name QuartierObservatoire
 extends Quartier
-## Observatoire : coupoles d’observation, antennes, armillaires et cadrans stellaires sur
-## une terrasse plus haute, cristaux de ciel.
+## Observatoire : une coupole, des paraboles et leur pupitre, des grappes de cristaux.
+## Seul mouvement propre au quartier : une parabole qui balaie lentement le ciel.
 
 
 func _decorer() -> void:
-	var cristal: Color = Color(0.55, 0.6, 1.0)
-	# coupoles : hangars vitrés agrandis
-	for _i: int in range(3):
-		var p: Variant = point_libre(3.8, 4.4, 3.0, 2.4)
+	await _coupole()
+	for i: int in range(4):
+		await _parabole(i)
+	for i: int in range(8):
+		await _cristaux(i)
+	for i: int in range(3):
+		var p: Variant = await lieu([Vector3(0, 0, 0.8)], 0.9, 3.4, 1.4)
 		if p != null:
-			var n: Node3D = await poser(ESP + "hangar_roundGlass.glb", p, 1.5, rng.randf() * 360.0, -0.05, true, Color(0.8, 0.85, 1.0))
-			_lanterne(n, 0.0, 0.0)
-	await semer(ESP + "satelliteDish_large.glb", 6, 2.8, 4.2, 3.4, 0.2, true, Color.WHITE, 3.2)
-	await semer(ESP + "satelliteDish_detailed.glb", 4, 2.8, 4.2, 3.6, 0.2, true, Color.WHITE, 3.0)
-	await semer(ESP + "machine_wireless.glb", 6, 2.4, 4.2, 2.8, 0.2, true, Color.WHITE, 1.8)
-	await semer(ESP + "rock_crystalsLargeA.glb", 5, 2.4, 4.4, 2.0, 0.3, true, cristal)
-	await semer(ESP + "rock_crystals.glb", 4, 2.4, 4.4, 2.4, 0.3, true, cristal)
-	await semer(ESP + "rocks_smallA.glb", 6, 2.2, 4.4, 2.6, 0.25, true, cristal)
-	await semer(NAT + "statue_ring.glb", 3, 3.2, 4.2, 3.8, 0.1, true, Color(0.85, 0.85, 1.0), 3.2)
-	await semer(NAT + "statue_obelisk.glb", 4, 3.0, 4.2, 4.2, 0.1, true, Color(0.85, 0.85, 1.0), 3.4)
-	# cadrans stellaires posés au sol
-	for _i: int in range(3):
-		var c: Variant = point_libre(2.7, 3.6, 0.0, 1.8)
-		if c != null:
-			await _cadran(c)
-	for cid: String in _cases_q:
-		if donnees.type_case(cid) == "boutique":
-			await station(cid)
-	# antennes à balise
-	for _i: int in range(5):
-		var a: Variant = point_libre(2.8, 4.2, 3.0, 1.6)
-		if a != null:
-			await _antenne(a)
+			await forme(Formes.caillou(i, Color("8E87D6")), p, 0.75, 0.7, hasard(0.9, 1.3), hasard(0, 360))
+			await plantes(p, 1.3, 2, [Formes.touffe(Color("7AB4FF"))])
 
 
-func _lanterne(_n: Node3D, _x: float, _y: float) -> void:
-	pass
+func _coupole() -> void:
+	var p: Variant = await lieu([Vector3(0, 0, 1.75)], 3.3, 8.0, 2.4)
+	if p == null:
+		return
+	var m: ArrayMesh = Formes.fabriquer("coupole", func(f: RefCounted) -> void:
+		f.revolution([Vector2(1.80, 0), Vector2(1.80, 0.16), Vector2(1.62, 0.22)], Formes.TRAIT, Transform3D.IDENTITY, 28)
+		f.revolution([Vector2(1.55, 0.18), Vector2(1.50, 1.30)], Formes.LAMPE, Transform3D.IDENTITY, 28)
+		f.revolution([Vector2(1.50, 1.30), Vector2(1.68, 1.34), Vector2(1.68, 1.50), Vector2(1.52, 1.54)], Formes.AMBRE, Transform3D.IDENTITY, 28)
+		var dome: Array = []
+		for i: int in range(9):
+			var a: float = PI * 0.5 * i / 8.0
+			dome.append(Vector2(1.52 * cos(a), 1.54 + 1.48 * sin(a)))
+		f.revolution(dome, Formes.CIEL, Transform3D.IDENTITY, 28)
+		# fente ouverte vers la caméra, et la lunette qui en sort
+		for i: int in range(5):
+			var a: float = deg_to_rad(16.0 + 17.0 * i)
+			f.boite(Vector3(0.62, 0.50, 0.12), Formes.RELEVE, Transform3D(Basis(Vector3(1, 0, 0), -a), Vector3(0, 1.54 + 1.47 * sin(a), 1.50 * cos(a))), 0.02)
+		var tube: Transform3D = Formes.a(Vector3(0, 2.05, 0.75), Vector3(48, 0, 0))
+		f.revolution([Vector2(0.20, 0), Vector2(0.20, 1.05), Vector2(0.27, 1.07), Vector2(0.27, 1.32), Vector2(0.20, 1.33), Vector2(0.19, 1.26), Vector2(0, 1.26)], Formes.CORAIL, tube, 14)
+		f.boite(Vector3(0.62, 0.92, 0.14), Formes.RELEVE, Formes.a(Vector3(0, 0.62, 1.53)), 0.05)
+		for x: float in [-0.95, 0.95]:
+			f.revolution([Vector2(0.20, 0), Vector2(0.20, 0.10), Vector2(0, 0.10)], Formes.RELEVE, Formes.a(Vector3(x, 0.86, sqrt(1.52 * 1.52 - x * x) - 0.03), Vector3(90, x * 40.0, 0)), 14))
+	await forme(m, p, 1.78, 3.1, 1.0, hasard(-10, 10))
+	await modele("cristaux", (p as Vector2) + vers_plan(Vector2(2.7, 0.5)), 0.6, hasard(0, 360))
 
 
-func _cadran(p: Vector2) -> void:
-	await Tranches.ceder(self)
-	var y: float = terrain.hauteur_sol(p.x, p.y) + 0.02
-	var racine: Node3D = Node3D.new()
-	racine.position = Vector3(p.x, y, p.y)
-	add_child(racine)
-	prim(cylindre(1.6, 0.12, 36), Color("2B3A9A"), Vector3(0, 0.0, 0), racine)
-	prim(cylindre(1.25, 0.14, 36), Color("D8D4FF"), Vector3(0, 0.02, 0), racine, false)
-	for i: int in range(12):
-		var a: float = TAU * float(i) / 12.0
-		var t: MeshInstance3D = prim(boite(Vector3(0.1, 0.06, 0.34 if i % 3 == 0 else 0.2)), Color("0E1652"), Vector3(sin(a) * 1.08, 0.1, cos(a) * 1.08), racine, false)
-		t.rotation.y = a
-	var g: MeshInstance3D = prim(boite(Vector3(0.1, 0.06, 1.0)), Color("FF6B4A"), Vector3(0.0, 0.12, 0.45), racine, false)
-	g.rotation.y = rng.randf() * TAU
+func _parabole(i: int) -> void:
+	var p: Variant = await lieu([Vector3(0, 0, 1.25)], 2.9, 5.2, 2.0)
+	if p == null:
+		return
+	var pp: Vector2 = p
+	var n: Node3D = await modele("parabole", pp, hasard(0.95, 1.12), hasard(-28, 28))
+	if n == null:
+		return
+	if i == 0:
+		var depart: float = n.rotation.y
+		var t: Tween = create_tween().set_loops()
+		t.tween_property(n, "rotation:y", depart + 0.55, 7.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		t.tween_property(n, "rotation:y", depart - 0.55, 14.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		t.tween_property(n, "rotation:y", depart, 7.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	var pupitre: ArrayMesh = Formes.fabriquer("pupitre", func(f: RefCounted) -> void:
+		f.boite(Vector3(0.80, 0.62, 0.50), Formes.RELEVE, Formes.a(Vector3(0, 0.31, 0)), 0.06)
+		f.boite(Vector3(0.88, 0.10, 0.62), Formes.LAMPE, Formes.a(Vector3(0, 0.70, 0.02), Vector3(24, 0, 0)), 0.03)
+		f.boite(Vector3(0.46, 0.04, 0.26), Formes.CIEL, Formes.a(Vector3(-0.10, 0.765, 0.03), Vector3(24, 0, 0)), 0.01)
+		f.boule(0.05, Formes.CORAIL, Vector3(0.28, 0.76, 0.04), Vector3.ONE, 0.0, 0.0, 7, 4))
+	await forme(pupitre, pp + vers_plan(Vector2(1.65 if i % 2 == 0 else -1.65, 0.75)), 0.5, 0.9, 1.0, hasard(-18, 18))
+	if i % 2 == 1:
+		await modele("cristaux", pp + vers_plan(Vector2(1.8, -0.4)), 0.62, hasard(0, 360))
 
 
-func _antenne(p: Vector2) -> void:
-	await Tranches.ceder(self)
-	var y: float = terrain.hauteur_sol(p.x, p.y)
-	var racine: Node3D = Node3D.new()
-	racine.position = Vector3(p.x, y, p.y)
-	add_child(racine)
-	prim(cylindre(0.1, 3.2, 8), Color("B8BFEA"), Vector3(0, 1.6, 0), racine)
-	prim(sphere(0.26), Color("FF6FD8"), Vector3(0, 3.3, 0), racine, false)
-	var t: MeshInstance3D = prim(boite(Vector3(1.2, 0.08, 0.08)), Color("B8BFEA"), Vector3(0, 2.6, 0), racine, false)
-	t.rotation.y = rng.randf() * TAU
+func _cristaux(i: int) -> void:
+	var p: Variant = await lieu([Vector3(0, 0, 0.85)], 1.7, 3.6, 1.5)
+	if p == null:
+		return
+	var pp: Vector2 = p
+	await modele("cristaux", pp, hasard(0.95, 1.25), hasard(0, 360))
+	var s: float = 1.0 if i % 2 == 0 else -1.0
+	if i % 3 != 2:
+		await modele("cristaux", pp + vers_plan(Vector2(1.45 * s, 0.55)), hasard(0.45, 0.55), hasard(0, 360))
+	await forme(Formes.caillou(i % 3, Color("8E87D6")), pp + vers_plan(Vector2(-1.3 * s, 0.5)), 0.7, 0.6, hasard(0.55, 0.8), hasard(0, 360))

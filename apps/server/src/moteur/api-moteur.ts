@@ -2,12 +2,31 @@
 import { RYTHME, type IdJoueur, type IdObjet } from "@blink/shared";
 import { REGISTRE_OBJETS } from "../objets/index.js";
 import type { ApiObjets, EvenementSansId } from "./api.js";
+import { prixBlinkJoueur } from "./blink-moteur.js";
+import { verserCiterne, viderCiterne } from "./citerne-moteur.js";
+import { facteurDuSoir } from "./crepuscule-moteur.js";
 import { presenterNotionSiNouvelle } from "./notions.js";
 import type { Partie } from "./partie.js";
+import { empechementPousse, planterPousse } from "./pousses-moteur.js";
 import type { JoueurEtat } from "./types.js";
+
+/** Montant entier et positif : un montant négatif ou aberrant (NaN) ne touche à aucune bourse. */
+function montantValide(n: number): number {
+  return n > 0 ? Math.floor(n) : 0;
+}
 
 export function creerApi(p: Partie): ApiObjets {
   const j = (id: IdJoueur): JoueurEtat => p.joueur(id);
+
+  /** Débite sans descendre sous 0 et l’annonce ; renvoie ce qui a été pris. */
+  const debiter = (id: IdJoueur, n: number, raison: string): number => {
+    const cible = j(id);
+    const perte = Math.min(cible.pieces, montantValide(n));
+    if (perte === 0) return 0;
+    cible.pieces -= perte;
+    p.evenement({ type: "pieces", joueurId: id, delta: -perte, raison });
+    return perte;
+  };
 
   return {
     get tour() {
@@ -25,6 +44,9 @@ export function creerApi(p: Partie): ApiObjets {
     get caseBlink() {
       return p.s.caseBlink;
     },
+    get facteurDuSoir() {
+      return facteurDuSoir(p);
+    },
 
     joueur: j,
     actifs: () => p.actifs(),
@@ -34,7 +56,7 @@ export function creerApi(p: Partie): ApiObjets {
 
     gagnerPieces(id, n, raison) {
       const cible = j(id);
-      const gain = Math.max(0, Math.floor(n));
+      const gain = montantValide(n);
       if (gain === 0) return 0;
       cible.pieces += gain;
       p.evenement({ type: "pieces", joueurId: id, delta: gain, raison });
@@ -42,18 +64,29 @@ export function creerApi(p: Partie): ApiObjets {
     },
 
     perdrePieces(id, n, raison) {
-      const cible = j(id);
-      const perte = Math.min(cible.pieces, Math.max(0, Math.floor(n)));
-      if (perte === 0) return 0;
-      cible.pieces -= perte;
-      p.evenement({ type: "pieces", joueurId: id, delta: -perte, raison });
+      const perte = debiter(id, n, raison);
+      if (perte > 0) verserCiterne(p, id, perte);
       return perte;
     },
+
+    depenser(id, prix, raison) {
+      const paye = this.perdrePieces(id, prix, raison);
+      j(id).stats.piecesDepensees += paye;
+      return paye;
+    },
+
+    payer(id, prix, raison) {
+      const paye = debiter(id, prix, raison);
+      j(id).stats.piecesDepensees += paye;
+      return paye;
+    },
+
+    viderCiterne: (id) => viderCiterne(p, id),
 
     transfererPieces(de, vers, n, raison) {
       const donneur = j(de);
       const receveur = j(vers);
-      const montant = Math.min(donneur.pieces, Math.max(0, Math.floor(n)));
+      const montant = Math.min(donneur.pieces, montantValide(n));
       if (montant === 0) return 0;
       donneur.pieces -= montant;
       receveur.pieces += montant;
@@ -74,6 +107,8 @@ export function creerApi(p: Partie): ApiObjets {
       if (p.s.phase === "tour_joueur" && p.s.etape === "case") presenterNotionSiNouvelle(p, "objets");
       return objet;
     },
+
+    prixBlink: (id) => prixBlinkJoueur(p, j(id)),
 
     transfererBlink(de, vers) {
       const victime = j(de);
@@ -119,6 +154,15 @@ export function creerApi(p: Partie): ApiObjets {
     },
 
     message: (texte) => p.evenement({ type: "message", texte }),
+
+    recevoirObjet(id, objet, source) {
+      j(id).inventaire.push(objet);
+      p.evenement({ type: "objet_gagne", joueurId: id, source });
+      presenterNotionSiNouvelle(p, "objets");
+    },
+
+    empechementPousse: (caseId) => empechementPousse(p, caseId),
+    planterPousse: (id, caseId) => planterPousse(p, id, caseId),
 
     modif: (id) => j(id).tour.modif,
 

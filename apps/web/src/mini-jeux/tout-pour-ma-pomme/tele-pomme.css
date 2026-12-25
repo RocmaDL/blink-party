@@ -1,0 +1,22 @@
+/* Vue de secours de la télé : « Tout pour ma pomme » sans Godot. Canevas 1920 × 1080, zone de 1728 × 876. */
+/* L’intro : les trois fins possibles d’un coffre, une par ligne. */
+.pom-tele-intro { width: 100%; margin: 0; padding: 0; list-style: none; display: grid; gap: var(--e-4); text-align: left; font: 400 var(--tv-min)/1.15 var(--police-texte); color: var(--c-brume); }
+.pom-tele-intro li { display: grid; grid-template-columns: 128px 1fr; align-items: center; gap: var(--e-5); }
+.pom-tele-intro b { color: var(--c-lampe); }
+.pom-tele-intro__mains { display: flex; justify-content: center; }
+.pom-tele-intro__mains .pom-dessin { font-size: 96px; }
+.pom-tele-intro__mains .pom-dessin + .pom-dessin { margin-left: -56px; }
+.pom-tele-table { display: grid; gap: var(--e-5); }
+/* Le sujet de l’écran. À trois, la liste est courte : c’est lui qui remplit la hauteur, même sous un titre d’une seule ligne. */
+.pom-tele-image { display: block; font-size: 460px; line-height: 0; animation: pom-tele-arrive 360ms var(--courbe-rebond) both; }
+/* Le minuteur prend sa place dessous. */
+.pom-tele-image--minutee { font-size: 400px; }
+.pom-tele-signe { display: block; font-size: 72px; line-height: 0; }
+/* À deux : un cadre par coffre, ses joueurs à gauche, ses pièces à droite. */
+.pom-tele-coffres { display: grid; gap: var(--e-4); }
+.pom-tele-coffre { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--e-5); padding: var(--e-3) var(--e-5); border-radius: var(--r-carte); background: var(--c-nuit); }
+.pom-tele-coffre__pieces { margin: 0; display: grid; justify-items: center; }
+.pom-tele-coffre__pieces .pom-dessin { font-size: 76px; }
+.pom-tele-coffre__pieces b { font: 800 var(--tv-min)/1 var(--police-titre); font-variant-numeric: tabular-nums; }
+@keyframes pom-tele-arrive { from { opacity: 0; transform: scale(0.7); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pom-tele-image { animation: none; } }

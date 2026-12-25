@@ -1,0 +1,18 @@
+/* Retour court : une icône, une bordure et des mots disent la même chose. */
+.bp-message {
+  box-sizing: border-box; display: flex; align-items: center; gap: var(--e-3); width: 100%; margin: 0; padding: var(--e-3) var(--e-4);
+  border: 3px solid var(--trait); border-radius: var(--r-champ); background: var(--surface); color: var(--texte); text-align: left;
+  font: 700 var(--tel-texte)/1.3 var(--police-texte);
+  animation: bp-message-arrivee 240ms var(--courbe-sortie) both;
+}
+.bp-message--info > .bp-icone { color: var(--texte-doux); }
+.bp-message--succes { border-color: var(--c-lampe); }
+.bp-message--erreur { border-color: var(--erreur); }
+.bp-message--erreur > .bp-icone { color: var(--erreur); }
+
+.bp-tele .bp-message { width: auto; gap: var(--e-4); padding: var(--e-4) var(--e-5); border-radius: var(--r-carte); background: var(--c-nuit); font-size: var(--tv-texte); line-height: 1.2; }
+
+@keyframes bp-message-arrivee { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .bp-message { animation: none; }
+}

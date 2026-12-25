@@ -1,0 +1,33 @@
+/* Une rangée de liste. */
+.bp-ligne {
+  box-sizing: border-box; display: flex; align-items: center; gap: var(--e-3); width: 100%; min-width: 0; min-height: 64px;
+  padding: var(--e-1) var(--e-3);
+  border: 3px solid transparent; border-radius: var(--r-bouton);
+  background: var(--surface); color: var(--texte); text-align: left;
+  font: 700 var(--tel-texte)/1.15 var(--police-texte);
+  transition: transform var(--d-court) var(--courbe-rebond);
+}
+.bp-ligne__texte { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bp-ligne__titre { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.bp-ligne__detail { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font-size: var(--tel-label); font-weight: 400; color: var(--texte-doux); }
+.bp-ligne__fin { flex: none; display: inline-flex; align-items: center; gap: var(--e-2); color: var(--texte-doux); font-variant-numeric: tabular-nums; }
+.bp-ligne--partiel .bp-ligne__fin, .bp-ligne--fait .bp-ligne__fin { color: var(--texte); }
+.bp-ligne--fait { border-color: var(--c-lampe); }
+.bp-ligne--nue { min-height: 48px; padding: 0; border: 0; background: transparent; }
+
+button.bp-ligne { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button.bp-ligne:active { transform: scale(0.98); }
+button.bp-ligne[aria-pressed="true"] { border-color: var(--joueur); background: var(--c-rue); }
+button.bp-ligne[disabled] { border: 3px dashed var(--trait); background: transparent; color: var(--texte-doux); cursor: not-allowed; transform: none; }
+
+.bp-tele .bp-ligne { gap: 20px; min-height: 84px; padding: 0 var(--e-6) 0 var(--e-4); border-radius: var(--r-carte); background: var(--c-nuit); font-size: var(--tv-texte); line-height: 1.1; }
+.bp-tele .bp-ligne__titre { display: block; white-space: nowrap; text-overflow: ellipsis; }
+.bp-tele .bp-ligne__detail { font-size: var(--tv-min); }
+.bp-tele .bp-ligne__fin { gap: var(--e-5); font-size: var(--tv-texte); white-space: nowrap; }
+.bp-tele .bp-ligne--partiel, .bp-tele .bp-ligne--fait { background: var(--c-releve); }
+.bp-tele .bp-ligne--fait { transform: scale(1.015); }
+.bp-tele .bp-ligne--nue { gap: var(--e-4); min-height: 60px; padding: 0; background: transparent; font-size: var(--tv-texte); transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bp-ligne { transition: none; }
+}

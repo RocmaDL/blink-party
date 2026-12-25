@@ -1,0 +1,19 @@
+/* Fichier généré par « npm run composants » : ne pas modifier à la main. Chargé par src/styles/composants.css. */
+@import "./bloc-titre/bloc-titre.css";
+@import "./bouton/bouton.css";
+@import "./cadre-media/cadre-media.css";
+@import "./champ/champ.css";
+@import "./choix/choix.css";
+@import "./classement/classement.css";
+@import "./clavier/clavier.css";
+@import "./colonnes/colonnes.css";
+@import "./ecran-centre/ecran-centre.css";
+@import "./gabarit/gabarit.css";
+@import "./icone/icone.css";
+@import "./ligne/ligne.css";
+@import "./liste-joueurs/liste-joueurs.css";
+@import "./message/message.css";
+@import "./mini-carte/mini-carte.css";
+@import "./minuteur/minuteur.css";
+@import "./panneau/panneau.css";
+@import "./pion-joueur/pion-joueur.css";

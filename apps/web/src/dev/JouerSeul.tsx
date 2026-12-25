@@ -6,14 +6,15 @@
 // pour la télé, `EcranTelephone` pour chaque téléphone simulé. Rien à lancer côté serveur.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import type { EtatPrive, EtatPublic, JoueurPublic } from "@blink/shared";
+import type { EtatPrive } from "@blink/shared";
 import { HoteLocal, RefusHoteLocal, type EtatHoteLocal, type ModuleMiniJeu } from "@serveur/mini-jeux/index.js";
-import { etatBase, privePour } from "../apercu/fixtures";
+import { privePour } from "../apercu/fixtures";
 import { fixerVitesseHorloge } from "../mini-jeux/hotes/HoteIframe";
 import { HoteMiniJeu, TransitionClin } from "../tele/MiniJeuTele";
 import { EcranTelephone, type PropsEcranTelephone } from "../telephone/EcranTelephone";
 import { useCompteARebours } from "../lib/horloge";
 import { trouverModule } from "./catalogue";
+import { etatPublic } from "./etat-essai";
 
 interface Reglages {
   joueurs: number;
@@ -34,39 +35,6 @@ const CSS = `
 .dev-champ { display: grid; gap: 4px; font: 600 14px system-ui, sans-serif; color: #B9C2F0; }
 .dev-champ input, .dev-champ select { font: 16px system-ui, sans-serif; padding: 6px 8px; width: 110px; border-radius: 6px; border: 1px solid #6D78C8; background: #0E1652; color: #FFF3D6; }
 `;
-
-function joueursPublics(e: EtatHoteLocal): JoueurPublic[] {
-  return e.joueurs.map((j, i) => ({
-    id: j.id,
-    pseudo: j.pseudo,
-    astre: j.astre as JoueurPublic["astre"],
-    couleur: j.couleur as JoueurPublic["couleur"],
-    estBot: !j.humain,
-    connecte: j.connecte,
-    position: null,
-    pieces: 0,
-    blinks: 0,
-    nbObjets: 0,
-    rang: i + 1,
-    effets: [],
-    aAgi: false,
-    tourArrivee: 1,
-  }));
-}
-
-function etatPublic(module: ModuleMiniJeu, e: EtatHoteLocal, maintenant: number): EtatPublic {
-  const d = module.declaration;
-  const sous = e.sousPhase === "jeu" || e.sousPhase === "resultats" ? e.sousPhase : "intro";
-  const js = joueursPublics(e);
-  return etatBase("mini_jeu", {
-    sousPhase: sous,
-    miniJeu: { id: d.id, nom: d.nom.fr, regle: d.regleEnUnePhrase.fr, numero: 1, sousPhase: sous },
-    joueurs: js,
-    classement: js.map((j) => j.id),
-    phaseFinA: e.finA,
-    maintenantServeur: maintenant,
-  });
-}
 
 /** Zone 1920 × 1080 de la télé, mise à l’échelle dans son conteneur (la télé réelle fait la même chose plein écran). */
 function CadreTele({ largeur, children }: { largeur: number; children: React.ReactNode }) {
@@ -234,11 +202,11 @@ function Banc({ module, reglages, vitesse, onVitesse, relancer }: { module: Modu
           <h2 style={{ margin: 0, font: "700 16px system-ui, sans-serif" }}>Télé</h2>
           <CadreTele largeur={880}>
             {etat.sousPhase === "intro" ? (
-              <HoteMiniJeu etat={pub} vue={vueTele} maintenant={maintenant} secondes={null} />
+              <HoteMiniJeu etat={pub} vue={vueTele} maintenant={maintenant} />
             ) : fini ? (
               <TransitionClin etat={pub} />
             ) : (
-              <TeleJeu etat={pub} vue={vueTele} maintenant={maintenant} finA={etat.finA} />
+              <HoteMiniJeu etat={pub} vue={vueTele} maintenant={maintenant} />
             )}
           </CadreTele>
         </div>
@@ -279,11 +247,6 @@ function Banc({ module, reglages, vitesse, onVitesse, relancer }: { module: Modu
   );
 }
 
-/** Même écran que la télé pendant le jeu et les résultats (barre du haut + zone du jeu). */
-function TeleJeu({ etat, vue, maintenant, finA }: { etat: EtatPublic; vue: unknown; maintenant: () => number; finA: number | null }) {
-  const secondes = useCompteARebours(finA, maintenant);
-  return <HoteMiniJeu etat={etat} vue={vue} maintenant={maintenant} secondes={secondes} />;
-}
 
 export function JouerSeul({ id }: { id: string }) {
   const entree = useMemo(() => trouverModule(id), [id]);

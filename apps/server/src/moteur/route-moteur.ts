@@ -1,50 +1,101 @@
 // Embranchements (étape « route ») : le pion s’arrête au carrefour et le joueur choisit la prochaine case.
-import type { IdCase } from "@blink/shared";
-import { LIBELLE_QUARTIER, navetteOuverteAuTour } from "@blink/shared";
+import type { CoteTournesol, IdCase, TypeCase } from "@blink/shared";
+import { LIBELLE_QUARTIER, dureeMs, navettesOuvertesAuTour } from "@blink/shared";
+import { peutAcheterBlink } from "./blink-moteur.js";
 import { ErreurJeu } from "./erreurs.js";
+import { evenementActif } from "./evenements-effets.js";
 import type { Partie } from "./partie.js";
 import type { GraphePlateau, Sens } from "./plateau.js";
-import { continuerDeplacement } from "./tour-joueur.js";
+import { attendreTele } from "./synchro-tele.js";
+import { avancerEtape, continuerDeplacement, estAbsent } from "./tour-joueur.js";
+import { coteOuvert, payerTournesol } from "./tournesol-moteur.js";
 import type { JoueurEtat, RouteCandidate } from "./types.js";
 
-/** Navettes ouvertes pour ce joueur : celle du tour, ou les trois avec la Clé de navette. */
+/**
+ * Navettes ouvertes, dans l’ordre d’annonce : celles du tour (`navettes_ouvertes`), ou les trois avec la Clé de navette
+ * ou pendant l’événement « Grand départ ».
+ */
+export function listeNavettesOuvertes(p: Partie, j: JoueurEtat | null = null): number[] {
+  return navettesOuvertesAuTour(p.s.tour, j?.tour.modif.cleNavette || evenementActif(p, "grand_depart") ? 3 : p.reglages.navettes_ouvertes);
+}
+
 export function navettesOuvertes(p: Partie, j: JoueurEtat): Set<number> {
-  return j.tour.modif.cleNavette ? new Set([1, 2, 3]) : new Set([navetteOuverteAuTour(p.s.tour)]);
+  return new Set(listeNavettesOuvertes(p, j));
 }
 
 export function sensDe(j: JoueurEtat): Sens {
   return j.tour.modif.demiTour ? "arriere" : "avant";
 }
 
-/**
- * Libellé court d’une route, sans identifiant de case : nature, quartier d’arrivée, nombre de cases, Blink.
- * Exemple : « Détour · vers le Port · 4 cases · passe par le Blink ».
- */
-export function libelleChemin(graphe: GraphePlateau, chemin: IdCase[], caseBlink: IdCase): string {
-  const navette = chemin.map((c) => graphe.navetteDeCase(c)).find((n) => n !== null);
-  const detour = chemin.some((c) => /^B\d/.test(c));
-  const nature = navette ? `Navette ${navette}` : detour ? "Détour" : "Route principale";
-  const arrivee = graphe.plateau.cases.find((c) => c.id === chemin[chemin.length - 1])?.quartier;
-  const parties = [nature];
-  if (arrivee) parties.push(`vers ${LIBELLE_QUARTIER[arrivee]}`);
-  parties.push(`${chemin.length} case${chemin.length > 1 ? "s" : ""}`);
-  if (chemin.includes(caseBlink)) parties.push("passe par le Blink");
-  return parties.join(" · ");
+/** Une sortie de la case où se trouve le pion. `prix` : il faut payer pour tourner le Tournesol de ce côté. */
+export interface Sortie {
+  suivante: IdCase;
+  aiguillage?: CoteTournesol;
+  prix?: number;
 }
 
-function libelleRoute(p: Partie, chemin: IdCase[]): string {
-  return libelleChemin(p.graphe, chemin, p.s.caseBlink);
+/**
+ * Sorties proposées au joueur : celles qui sont ouvertes, et la sortie fermée de la Clairière s’il peut payer. Un absent
+ * n’achète rien : on ne la lui propose pas. À reculons, le Tournesol ne compte pas.
+ */
+export function sortiesPour(p: Partie, j: JoueurEtat): Sortie[] {
+  if (!j.position) return [];
+  const cote = coteOuvert(p);
+  const { prix } = p.reglages.attractions.tournesol;
+  return p.graphe.sorties(j.position, sensDe(j), navettesOuvertes(p, j)).flatMap(({ vers, aiguillage }): Sortie[] => {
+    if (aiguillage === null || cote === null) return [{ suivante: vers }];
+    if (aiguillage === cote) return [{ suivante: vers, aiguillage }];
+    return j.pieces >= prix && !estAbsent(j) ? [{ suivante: vers, aiguillage, prix }] : [];
+  });
+}
+
+/** Ce qu’une route croise d’utile, dans l’ordre où on le dit. */
+const CROISEMENTS: [TypeCase, string][] = [
+  ["serre", "la Serre"],
+  ["lunette", "la Lunette"],
+  ["vol_blink", "la Pie"],
+  ["cueillette", "la Cueillette"],
+  ["boutique", "la Station"],
+];
+
+/** Nom d’une route sur un plateau sans table de noms (`nomsRoutes`). */
+function natureRoute(graphe: GraphePlateau, chemin: IdCase[], depuis: IdCase | null): string {
+  const etapes = depuis === null ? chemin : [depuis, ...chemin];
+  const navette = etapes.some((c, i) => (i === 0 ? graphe.navetteDeCase(c) : graphe.navetteDuPas(etapes[i - 1] as IdCase, c)) !== null);
+  return navette ? "Navette" : chemin.some((c) => /^B\d/.test(c)) ? "Détour" : "Route principale";
+}
+
+/**
+ * Libellé court d’une route, sans identifiant de case : son nom (celui de la flèche à la télé), où elle mène si le nom ne le
+ * dit pas, le nombre de cases, ce qu’elle croise. Exemples : « Route principale · vers le Port · 4 cases · passe par le
+ * Blink », « Vers la Serre · 3 cases · passe par la Serre », « Tourner le Tournesol · vers le Verger · 4 cases ».
+ */
+export function libelleChemin(graphe: GraphePlateau, chemin: IdCase[], caseBlink: IdCase, depuis: IdCase | null = null, prix?: number): string {
+  const nom = (depuis === null ? undefined : graphe.plateau.nomsRoutes?.[`${depuis}>${chemin[0]}`]) ?? natureRoute(graphe, chemin, depuis);
+  const derniere = chemin[chemin.length - 1] as IdCase;
+  const arrivee = graphe.plateau.cases.find((c) => c.id === derniere)?.quartier;
+  const parties: string[] = [];
+  if (prix !== undefined) parties.push("Tourner le Tournesol", nom.charAt(0).toLowerCase() + nom.slice(1));
+  else {
+    parties.push(nom);
+    if (arrivee && !/(^| )vers /i.test(nom)) parties.push(`vers ${LIBELLE_QUARTIER[arrivee]}`);
+  }
+  parties.push(`${chemin.length} case${chemin.length > 1 ? "s" : ""}`);
+  if (chemin.includes(caseBlink)) parties.push("passe par le Blink");
+  for (const [type, lieu] of CROISEMENTS) if (chemin.some((c) => graphe.type(c) === type)) parties.push(`passe par ${lieu}`);
+  if (graphe.type(derniere) === "citerne") parties.push("finit sur la Citerne");
+  return parties.join(" · ");
 }
 
 /**
  * Clé de classement d’une suite de cases (plus petit = meilleur) : celle qui passe par le Blink si le joueur peut
- * l’acheter, sinon celle qui finit au plus près du Blink, sinon la plus courte en cases de navette.
+ * l’acheter, sinon celle qui finit au plus près du Blink, sinon celle qui prend le moins de navettes.
  */
 function cleChemin(p: Partie, j: JoueurEtat, chemin: IdCase[]): number[] {
   const blink = p.s.caseBlink;
-  const achetable = j.pieces >= p.s.prixBlink && j.tour.reponseBlink === null;
-  const casesNavette = chemin.filter((c) => p.graphe.navetteDeCase(c) !== null).length;
-  return [achetable && chemin.includes(blink) ? 0 : 1, p.graphe.distance(chemin[chemin.length - 1] ?? "", blink), casesNavette];
+  const achetable = peutAcheterBlink(p, j);
+  const navettes = chemin.filter((c, i) => p.graphe.navetteDuPas(i === 0 ? (j.position ?? c) : (chemin[i - 1] as IdCase), c) !== null).length;
+  return [achetable && chemin.includes(blink) ? 0 : 1, p.graphe.distance(chemin[chemin.length - 1] ?? "", blink), navettes];
 }
 
 function comparerCles(a: number[], b: number[]): number {
@@ -61,22 +112,33 @@ function comparerCles(a: number[], b: number[]): number {
  */
 export function calculerChoixRoute(p: Partie, j: JoueurEtat): RouteCandidate[] {
   if (!j.position) return [];
+  const depuis = j.position;
   const restants = p.s.pasRestants ?? 0;
+  if (restants <= 0) return [];
   const sens = sensDe(j);
   const ouvertes = navettesOuvertes(p, j);
-  const options = p.graphe.suivantsOuverts(j.position, sens, ouvertes);
-  const brutes = p.graphe.routes(j.position, restants, sens, ouvertes);
   const choix: RouteCandidate[] = [];
-  for (const suivante of options) {
-    const meilleur = brutes.filter((c) => c[0] === suivante).sort((a, b) => comparerCles(cleChemin(p, j, a), cleChemin(p, j, b)))[0];
-    if (meilleur) choix.push({ suivante, chemin: meilleur, libelle: libelleRoute(p, meilleur) });
+  for (const { suivante, aiguillage, prix } of sortiesPour(p, j)) {
+    // Après un paiement, le Tournesol regarde de ce côté-là : la suite de la route en tient compte.
+    const cote = prix === undefined ? coteOuvert(p) : (aiguillage ?? null);
+    const suites = p.graphe.routes(suivante, restants - 1, sens, ouvertes, cote).map((c) => [suivante, ...c]);
+    const chemin = suites.sort((a, b) => comparerCles(cleChemin(p, j, a), cleChemin(p, j, b)))[0];
+    if (!chemin) continue;
+    choix.push({
+      suivante,
+      chemin,
+      libelle: libelleChemin(p.graphe, chemin, p.s.caseBlink, depuis, prix),
+      ...(aiguillage ? { aiguillage } : {}),
+      ...(prix === undefined ? {} : { prix }),
+    });
   }
   return choix;
 }
 
-/** Prochaine case par défaut parmi les choix en cours (voir `cleChemin`). */
+/** Prochaine case par défaut parmi les choix en cours (voir `cleChemin`). Le serveur ne dépense jamais à la place du joueur. */
 export function routeParDefaut(p: Partie, j: JoueurEtat): IdCase {
-  const routes = j.tour.routes;
+  const gratuites = j.tour.routes.filter((x) => x.prix === undefined);
+  const routes = gratuites.length > 0 ? gratuites : j.tour.routes;
   const premiere = routes[0];
   if (!premiere) return j.position ?? "";
   const classees = [...routes].sort((a, b) => comparerCles(cleChemin(p, j, a.chemin), cleChemin(p, j, b.chemin)));
@@ -86,9 +148,21 @@ export function routeParDefaut(p: Partie, j: JoueurEtat): IdCase {
 export function choisirRoute(p: Partie, j: JoueurEtat, direction: IdCase): void {
   if (p.s.phase !== "tour_joueur" || p.s.joueurActifId !== j.id) throw new ErreurJeu("pas_ton_tour", "Ce n’est pas ton tour.");
   if (p.s.etape !== "route") throw new ErreurJeu("hors_phase", "Ce n’est pas le moment de choisir ta route.");
-  if (!j.tour.routes.some((r) => r.suivante === direction)) throw new ErreurJeu("route_invalide", "Cette route n’existe pas.");
+  const route = j.tour.routes.find((r) => r.suivante === direction);
+  if (!route) throw new ErreurJeu("route_invalide", "Cette route n’existe pas.");
+  if (route.prix !== undefined && j.pieces < route.prix) throw new ErreurJeu("route_invalide", "Tu n’as plus assez de pièces pour tourner le Tournesol.");
   j.tour.routeChoisie = direction;
   j.tour.routes = [];
   p.signaler();
-  continuerDeplacement(p);
+  if (route.prix === undefined || !route.aiguillage) {
+    continuerDeplacement(p);
+    return;
+  }
+  // Il paie : la télé montre le Tournesol qui tourne, puis le pion s’engage.
+  p.annulerMinuteurs();
+  p.echeanceEtapeA = null;
+  p.s.phaseFinA = null;
+  const avant = p.s.compteurEvenements;
+  payerTournesol(p, j.id, route.aiguillage);
+  attendreTele(p, p.idsDepuis(avant), dureeMs("tournesol_tourne"), () => avancerEtape(p));
 }

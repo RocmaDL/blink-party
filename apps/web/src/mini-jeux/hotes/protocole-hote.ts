@@ -40,6 +40,8 @@ export type MessageHote =
       vitesseHorloge: number;
       /** Fin de la sous-phase en cours (heure serveur) ou null. */
       finA: number | null;
+      /** Jetons de design du site (`tokens.css`), sans les deux tirets : { "c-nuit": "#0E1652", "r-carte": "22px", … }. */
+      jetons: Record<string, string>;
     }
   | { protocole: typeof PROTOCOLE; type: "vue"; seq: number; vue: unknown }
   | { protocole: typeof PROTOCOLE; type: "phase"; nom: "intro" | "jeu" | "resultats"; finA: number | null }

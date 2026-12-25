@@ -28,7 +28,7 @@ export interface ReglesIllustrees {
 /** Règles de la télé : lisibles en 20 s (testé). Espaces insécables avant « : ». */
 export const TITRE_REGLES_TELE = "Comment on joue";
 export const REGLES_TELE: readonly ReglesIllustrees[] = [
-  { icone: "de", texte: "À ton tour, lance le dé et avance." },
+  { icone: "de", texte: "Lance le dé, choisis ta route, visite les attractions." },
   { icone: "piece", texte: "Case bleue\u00A0: des pièces. Case rouge\u00A0: tu en perds." },
   { icone: "mira", texte: "Entre les tours, un mini-jeu pour tous." },
   { icone: "blink", texte: "Le plus de Blinks gagne. Le Blink s’achète en pièces." },
@@ -38,8 +38,8 @@ export const REGLES_TELE: readonly ReglesIllustrees[] = [
 /** Résumé pour le téléphone : trois lignes, pas plus. */
 export const TITRE_REGLES_TEL = "Comment on joue";
 export const REGLES_TEL: readonly string[] = [
-  "À ton tour, tu lances le dé et ton pion avance.",
-  "Pièces, mini-jeux et objets t’aident à acheter le Blink.",
+  "À ton tour, lance le dé. Aux croisements, choisis ta route.",
+  "Gagne des pièces pour acheter des Blinks, de plus en plus chers.",
   "Le plus de Blinks gagne. Des Blinks filants tombent à la fin.",
 ];
 
@@ -71,7 +71,7 @@ export function suisPret(etat: EtatPublic, joueurId: string): boolean {
 }
 
 /**
- * Le calque « Qui joue en premier ? » de la télé est visible pendant l’attente des dés : phase
+ * Le calque « Qui commence ? » de la télé est visible pendant l’attente des dés : phase
  * `ordre_passage`, ordre pas encore fixé, et au moins un joueur qui n’a pas encore lancé (`aAgi` faux).
  * Dès que tous ont lancé (`aAgi` partout vrai : le serveur vide `ordreAttendus`), la révélation Godot
  * prend le relais ; à une égalité, seuls les ex æquo repassent à `aAgi` faux et le calque revient.

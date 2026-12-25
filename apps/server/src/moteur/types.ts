@@ -3,14 +3,22 @@
 import type {
   Astre,
   EtapeTourJoueur,
+  IdAttraction,
+  CoteTournesol,
   Couleur,
   DureeMinutes,
   IdCase,
+  IdEvenement,
   IdJoueur,
   IdObjet,
+  MonPari,
+  OptionAttraction,
+  OptionEvenement,
   Phase,
   PresetPartie,
+  QuartierPlateau,
   ResultatFinal,
+  ResultatPari,
   SousPhaseMiniJeu,
 } from "@blink/shared";
 
@@ -53,6 +61,10 @@ export interface RouteCandidate {
   /** Suite de cases la plus probable à partir de ce choix (pour la mini-carte), `suivante` comprise. */
   chemin: IdCase[];
   libelle: string;
+  /** Prix pour tourner le Grand Tournesol vers cette sortie ; absent : route gratuite. */
+  prix?: number;
+  /** Côté du Tournesol, si ce choix est une sortie de la Clairière. */
+  aiguillage?: CoteTournesol;
 }
 
 export interface TourJoueur {
@@ -68,23 +80,30 @@ export interface TourJoueur {
   routes: RouteCandidate[];
   /** Prochaine case choisie à l’embranchement, consommée par le déplacement. */
   routeChoisie: IdCase | null;
-  /** Le Blink a été proposé à ce joueur ce tour (il l’a acheté ou refusé). */
+  /** Ce joueur a pris un Blink ce tour-ci (un seul par tour). */
   acheteurBlink: boolean;
-  /** Pause prévue à la fin de la course en cours : embranchement, ou proposition du Blink. */
-  pause: "route" | "blink" | null;
+  /** Pause prévue à la fin de la course en cours : embranchement, Blink, Station ou attraction. */
+  pause: "route" | "blink" | "station" | "attraction" | null;
   /** Événements du choix (objets utilisés) à faire jouer à la télé avant le dé. */
   evenementsChoix: string[];
   /** Le pion s’est arrêté, à l’arrivée, sur la case du Blink (l’effet bleu est alors suspendu). */
   arriveSurBlink: boolean;
-  reponseBlink: boolean | null;
-  /** Arrêté sur une case Boutique ce tour. */
+  /** A visité une Station ce tour-ci, à l’arrêt ou en passant. */
   presentStation: boolean;
   stationDemandes: IdObjet[];
   stationFerme: boolean;
+  /** Attractions déjà visitées ce tour-ci : une halte de chaque sorte au plus. */
+  attractions: IdAttraction[];
+  /** Case du Blink acheté où une Pousse attend son péage : l’achat passe avant. */
+  peageDu: IdCase | null;
+  /** L’effet de sa case l’a emmené ailleurs (téléportation, recul, échange de places) : pas de duel. */
+  deplaceForce: boolean;
   /** Valeur de rattrapage déjà consommée ce tour (plafond). */
   valeurRattrapage: number;
   /** A bougé ce tour (donc subit les effets de case). */
   adeplace: boolean;
+  /** A frappé son dé, qui attend la fin des paris (paris-moteur.ts). */
+  lancerDemande?: boolean;
 }
 
 export interface JoueurEtat {
@@ -120,6 +139,13 @@ export interface JoueurEtat {
   profilPropose: { pseudo: string; astre: Astre; couleur: Couleur } | null;
   stats: StatsJoueur;
   tour: TourJoueur;
+  /** Paris : bonnes réponses d’affilée. Absent d’un ancien instantané : 0. */
+  serieParis?: number;
+  /**
+   * Un bot joue à sa place le temps d’un dépannage (outil de secours) : `estBot` est vrai, l’appareil garde la place.
+   * `connecte` retient si le téléphone est là, pour le lui rendre. Absent : le joueur joue lui-même.
+   */
+  confie?: { connecte: boolean } | null;
   /** Joueur qui a rejoint comme simple spectateur après le tour 3 : jamais créé, donc absent ici. */
 }
 
@@ -135,6 +161,53 @@ export interface StationEtat {
   fenetreFinA: number | null;
   /** Vrai tant que la fenêtre d’achat accepte des demandes. */
   ouverte: boolean;
+}
+
+/** Pousse plantée par un joueur (pousses-moteur.ts). */
+export interface PousseEtat {
+  caseId: IdCase;
+  joueurId: IdJoueur;
+}
+
+/** Halte en cours à une attraction (attraction-moteur.ts), pendant l’étape `attraction` du joueur actif. */
+export interface AttractionEtat {
+  id: IdAttraction;
+  /** Vrai tant qu’une question attend sa réponse. */
+  ouverte: boolean;
+  /** La question se repose après l’effet en cours (Cueillette). */
+  encore: boolean;
+  /** Temps de réflexion qu’il reste pour toute la halte. */
+  resteMs: number;
+  /** Ce qui était proposé, gardé à l’écran pendant que l’effet se joue. */
+  options: OptionAttraction[];
+  /** Cueillette : pièces du panier et bonnes pommes. */
+  panier?: number;
+  cueillies?: number;
+}
+
+/** Duel de dés en cours (duel-moteur.ts), pendant l’étape `duel`. */
+export interface DuelEtat {
+  attaquantId: IdJoueur;
+  defenseurId: IdJoueur;
+  mise: number;
+  /** Vrai tant que les dés sont attendus. */
+  ouvert: boolean;
+  valeurs: Record<IdJoueur, number>;
+}
+
+/** Paris sur le dé du joueur actif (paris-moteur.ts), de l’ouverture au joueur suivant. */
+export interface ParisEtat {
+  /** Heure d’ouverture : le dé attend `paris_min` au plus à partir de là. */
+  ouvertsA: number;
+  /** Le dé est parti. */
+  ferme: boolean;
+  /** Dé choisi : mises rendues. */
+  rendu: boolean;
+  mises: Record<IdJoueur, MonPari>;
+  /** Ont dit « Je passe ». */
+  passes: IdJoueur[];
+  /** Null tant que le dé n’est pas arrêté à la télé. */
+  resultats: Record<IdJoueur, ResultatPari> | null;
 }
 
 export interface MiniJeuEtat {
@@ -159,6 +232,24 @@ export interface RecompensesEtat {
   inventairePlein?: boolean;
 }
 
+/** Événement du plateau en cours ou annoncé (evenements-moteur.ts). Un seul à la fois. */
+export interface EvenementEtat {
+  id: IdEvenement;
+  nom: string;
+  texte: string;
+  rappel: string;
+  /** `annonce` : danger qui frappe au début du tour `tourFin` ; `actif` : effet qui compte jusqu’à la fin de `tourFin`. */
+  etape: "annonce" | "choix" | "actif";
+  tourFin: number;
+  quartier?: QuartierPlateau;
+  cases?: IdCase[];
+  joueurs?: IdJoueur[];
+  valeur?: number;
+  options?: OptionEvenement[];
+  /** Étape `choix` : réponses reçues, secrètes jusqu’au résultat. */
+  reponses?: Record<IdJoueur, string>;
+}
+
 export interface EtatMoteur {
   code: string;
   partieId: string;
@@ -173,6 +264,7 @@ export interface EtatMoteur {
   toursTotal: number;
   dureeMinutes: DureeMinutes;
   modeTest: boolean;
+  /** Prix de base du Blink dans cette partie ; le prix de chaque joueur : `prixBlinkJoueur` (blink-moteur.ts). */
   prixBlink: number;
   rattrapageActif: boolean;
   /** Préréglage de la partie (absent d’un ancien instantané = « fete »). */
@@ -191,12 +283,24 @@ export interface EtatMoteur {
   /** Notion en cours d’affichage, remise à null à l’étape suivante. */
   notionEnCours?: { notion: string; texte: string; premiere: boolean } | null;
   capitaineId: IdJoueur | null;
+  /** Joueur à qui un Capitaine a donné son rang : il passe avant le premier arrivé. Absent tant que personne ne l’a fait. */
+  capitaineChoisi?: IdJoueur | null;
   joueurs: JoueurEtat[];
   compteurJoueurs: number;
   caseBlink: IdCase;
   blinkAchete: boolean;
   blinkEnvole: boolean;
   pieges: PiegeEtat[];
+  /** Sortie de la Clairière ouverte par le Grand Tournesol. */
+  tournesol: CoteTournesol;
+  /** Pièces dans la Citerne. */
+  citerne: number;
+  /** Pousses des joueurs, de la plus ancienne à la plus récente. */
+  pousses: PousseEtat[];
+  attraction: AttractionEtat | null;
+  duel: DuelEtat | null;
+  /** Absent d’un ancien instantané, ou null : pas de pari sur ce dé. */
+  paris?: ParisEtat | null;
   station: StationEtat | null;
   /** Ordre de passage fixé au début de la partie (dé d’ordre) ; un arrivant en retard s’ajoute à la fin. */
   ordre: IdJoueur[];
@@ -236,10 +340,22 @@ export interface EtatMoteur {
   miniJeu: MiniJeuEtat | null;
   historiqueMiniJeux: string[];
   recompenses: RecompensesEtat | null;
+  /** Événement du plateau en cours ou annoncé (absent d’un ancien instantané = aucun). */
+  evenement?: EvenementEtat | null;
+  /** Événements déjà tirés dans cette partie, dans l’ordre (absent d’un ancien instantané = aucun). */
+  evenementsVus?: IdEvenement[];
   maintenantServeur: number;
   phaseFinA: number | null;
   debutPartieA: number | null;
   fin: ResultatFinal | null;
   /** Dernière phase atteinte par la partie : sert à terminer proprement. */
   termineLe: number | null;
+  /**
+   * Pause (moteur/secours.ts), ou null. Enregistrée avec le point de reprise : une partie en pause le reste après un
+   * redémarrage du serveur. `depuis` est à l’heure de la montre. `par` : posée par le Capitaine, qui peut la lever ;
+   * absent, c’est l’outil de secours.
+   */
+  pause?: { depuis: number; message: string | null; par?: "capitaine" } | null;
+  /** Numéro de la dernière sauvegarde (`snapshot`) : ne recule jamais, même après un retour en arrière. */
+  numeroSauvegarde?: number;
 }

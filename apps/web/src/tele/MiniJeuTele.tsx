@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import type { EtatPublic } from "@blink/shared";
 import { Mira, Pion } from "../da";
+import { useDepart } from "../lib/horloge";
 import { jouerSon } from "../lib/sons";
 import { trouverMiniJeu } from "../mini-jeux";
 
@@ -16,9 +17,14 @@ export function TransitionClin({ etat }: { etat: EtatPublic }) {
     <div className="tele-ecran tele-ecran--releve">
       <div className="clin">
         <div>
-          <p className="clin__num">Clin d’œil n°{" "}{mj?.numero ?? 1}</p>
-          <h1 className="clin__nom">{mj?.nom ?? "Un mini-jeu arrive"}</h1>
-          {mj?.regle && <p className="clin__regle">{mj.regle}</p>}
+          <p className="clin__num">Clin d’œil n°{" "}{mj?.numero ?? etat.numeroClin ?? 1}</p>
+          <h1 className="clin__nom">{mj?.nom ?? <>Un <span style={{ whiteSpace: "nowrap" }}>mini-jeu</span> arrive</>}</h1>
+          <p className="clin__regle">{mj?.regle ?? "Tout le monde joue. Garde ton téléphone en main."}</p>
+        </div>
+        <div className="clin__equipe">
+          {etat.joueurs.map((j, i) => (
+            <Pion key={j.id} astre={j.astre} couleur={j.couleur} taille={168} delai={(i * 0.27) % 1} estompe={!j.connecte} />
+          ))}
         </div>
       </div>
     </div>
@@ -35,21 +41,31 @@ function Joueurs({ etat }: { etat: EtatPublic }) {
   );
 }
 
+/** Godot joue ce mini-jeu, seul à l’écran : il ne reste ici que le texte pour lecteurs d’écran. */
+export function MiniJeuParLePlateau({ etat, vue }: { etat: EtatPublic; vue: unknown }) {
+  const phrase = (vue as { phrase?: unknown } | null)?.phrase;
+  return (
+    <div className="sr-only">
+      <h1>{etat.miniJeu?.nom}</h1>
+      <p role="status">{typeof phrase === "string" ? phrase : etat.miniJeu?.regle}</p>
+    </div>
+  );
+}
+
 /** Hôte du mini-jeu : intro (règle), jeu et résultats sont dessinés par le module du mini-jeu. */
 export function HoteMiniJeu({
   etat,
   vue,
   maintenant,
-  secondes,
 }: {
   etat: EtatPublic;
   vue: unknown;
   maintenant: () => number;
-  secondes: number | null;
 }) {
   const mj = etat.miniJeu;
   const mod = mj ? trouverMiniJeu(mj.id) : null;
   const sous = mj?.sousPhase ?? etat.sousPhase ?? "intro";
+  const depart = useDepart({ sousPhase: sous, phaseFinA: etat.phaseFinA, pause: etat.pause }, maintenant);
 
   if (!mj) return <div className="tele-ecran tele-ecran--releve" />;
 
@@ -81,22 +97,25 @@ export function HoteMiniJeu({
         </div>
         <div className="clin__bas">
           <Mira taille={120} />
-          <span>Sur ton téléphone</span>
-          <Joueurs etat={etat} />
+          {depart === null ? (
+            <><span>Garde ton téléphone en main</span><Joueurs etat={etat} /></>
+          ) : (
+            <><span>{mod.departAuTelephone ? "Ça commence sur ton téléphone" : "Ça commence ici, à la télé"}</span><b key={depart} className="clin__depart">{depart}</b></>
+          )}
         </div>
       </div>
     );
   }
 
+  const entiere = mod.teleEntiere?.(vue) === true;
   return (
     <div className="hote-jeu tele-ecran--releve" style={{ background: "var(--c-releve)" }}>
-      <div className="hote-jeu__barre">
+      {!entiere && <div className="hote-jeu__barre">
         <span className="clin__num" style={{ color: "var(--c-lampe)" }}>
           Clin d’œil n°{" "}{mj.numero}{" "}: {mj.nom}
         </span>
-        {secondes !== null && sous === "jeu" && <span className={`jeu__compte ${secondes <= 5 ? "jeu__compte--urgent" : ""}`}>{secondes}</span>}
-      </div>
-      <div className="hote-jeu__zone">
+      </div>}
+      <div className={entiere ? "hote-jeu__zone hote-jeu__zone--entiere" : "hote-jeu__zone"}>
         <mod.Tele vue={vue} etat={etat} maintenant={maintenant} envoyer={() => undefined} />
       </div>
     </div>

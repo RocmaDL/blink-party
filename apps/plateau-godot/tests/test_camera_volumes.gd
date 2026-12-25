@@ -1,6 +1,6 @@
 extends GutTest
-## La caméra de suivi ne doit jamais entrer dans une case suspendue (navettes) : c’était le « pan vert opaque »
-## (grand aplat vert qui cachait l’écran dans le Port, par ex. en passant de P22 à B3a).
+## La caméra de suivi ne doit jamais entrer dans un volume haut. Les cases suspendues des navettes, causes du « pan vert
+## opaque » du Port, ont disparu le 22/12/2026 ; restent les quais et leurs vaisseaux, au bord du chemin.
 
 const DIST_SUIVI: float = 14.5
 const ELEV_DEG: float = 50.0
@@ -42,29 +42,31 @@ func _collisions(p: Plateau, volumes: Array[AABB], avec_bras: bool, marge: float
 	return res
 
 
-func test_sans_bras_la_camera_traverse_des_volumes() -> void:
+func test_les_quais_et_les_vaisseaux_sont_connus() -> void:
 	var p: Plateau = await _plateau()
-	var volumes: Array[AABB] = p.volumes_camera()
-	assert_gt(volumes.size(), 20, "les cases suspendues, supports et arcs sont connus")
-	assert_gt(_collisions(p, volumes, false, 0.0).size(), 0, "sans dégagement, au moins une case met la caméra dans un volume (le défaut d’origine)")
+	var volumes: Array[AABB] = p.camera.volumes
+	assert_gte(volumes.size(), 7, "quatre quais et trois vaisseaux")
+	for v: AABB in volumes:
+		assert_lt(v.end.y - p.donnees.centre().y, 6.0, "plus rien de suspendu au-dessus du plateau")
+
+
+func test_a_sa_distance_normale_la_camera_est_dans_le_vide() -> void:
+	var p: Plateau = await _plateau()
+	var fautes: Array[String] = _collisions(p, p.camera.volumes, false, 0.3)
+	assert_eq(fautes.size(), 0, "caméra dans un quai ou un vaisseau : %s" % str(fautes))
 
 
 func test_avec_bras_la_camera_ne_touche_aucun_volume() -> void:
 	var p: Plateau = await _plateau()
-	var volumes: Array[AABB] = p.volumes_camera()
+	var volumes: Array[AABB] = p.camera.volumes
 	var fautes: Array[String] = _collisions(p, volumes, true, 0.3)
 	assert_eq(fautes.size(), 0, "caméra dans un volume : %s" % str(fautes))
 
 
-func test_le_pan_vert_du_port_est_evite() -> void:
+func test_un_seul_angle_par_quartier() -> void:
 	var p: Plateau = await _plateau()
-	var volumes: Array[AABB] = p.volumes_camera()
-	# P18 vu du côté de l’Observatoire : la caméra naissait dans la case suspendue N3a
-	var reg: Vector3 = _regard(p, "P18", -90.0)
-	var dir: Vector3 = _direction(-90.0)
-	var d: float = CameraSuivi.distance_degagee(reg, dir, DIST_SUIVI, volumes)
-	assert_lt(d, DIST_SUIVI, "le bras est raccourci")
-	assert_gte(d, CameraSuivi.DISTANCE_MIN)
+	for cid: String in p.donnees.ordre_ids:
+		assert_eq(p.yaw_pour_case(cid), float(Plateau.YAW_QUARTIER[p.donnees.quartier(cid)]), cid)
 
 
 func test_distance_degagee_sans_obstacle() -> void:
@@ -72,3 +74,24 @@ func test_distance_degagee_sans_obstacle() -> void:
 	assert_eq(CameraSuivi.distance_degagee(Vector3.ZERO, Vector3.UP, 14.5, vide), 14.5)
 	var un: Array[AABB] = [AABB(Vector3(-1, 8, -1), Vector3(2, 1, 2))]
 	assert_almost_eq(CameraSuivi.distance_degagee(Vector3.ZERO, Vector3.UP, 14.5, un), 8.0 - CameraSuivi.MARGE_VOLUME, 0.01)
+
+
+## La caméra libre (nouveau Blink, vol) ne finit ni ne reste dans une case suspendue : l’écran devenait noir.
+func test_camera_libre_hors_des_volumes() -> void:
+	var vue: SubViewport = SubViewport.new()
+	vue.own_world_3d = true
+	add_child_autofree(vue)
+	var p: Plateau = Plateau.new()
+	vue.add_child(p)
+	if not p.complet:
+		await wait_for_signal(p.construit, 120.0)
+	var noires: PackedStringArray = PackedStringArray()
+	for cid: String in p.donnees.ordre_ids:
+		for distance: float in [13.0, 20.0]:
+			p.camera.regler_yaw(p.yaw_pour_case(cid))
+			p.camera.regarder(p.donnees.position_case(cid) + Vector3(0, 0.3, 0), distance)
+			p.camera.snap()
+			for v: AABB in p.camera.volumes:
+				if v.has_point(p.camera.global_position):
+					noires.append("%s à %d m" % [cid, int(distance)])
+	assert_eq(noires.size(), 0, ", ".join(noires))

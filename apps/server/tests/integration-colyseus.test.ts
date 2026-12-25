@@ -65,7 +65,6 @@ function repondre(room: Room, prive: EtatPrive): void {
   if (!a) return;
   if (a.type === "de_ordre" || (a.type === "mon_tour" && !a.deJaLance)) room.send("action", { type: "lancer_de" });
   else if (a.type === "route") room.send("action", { type: "choisir_route", direction: a.parDefaut });
-  else if (a.type === "blink") room.send("action", { type: "acheter_blink", accepte: true });
   else if (a.type === "station") room.send("action", { type: "station_fermer" });
 }
 
@@ -221,7 +220,7 @@ describe("serveur Colyseus : une Télé et trois joueurs", () => {
 
     // --- Mini-jeu : la Télé et les téléphones ont reçu leurs vues.
     await attendre(() => j1.vues.length > 0 && tele.vues.length > 0, "vues du mini-jeu");
-    expect((tele.vues.at(-1)?.vue as { etape: string }).etape).toBe("jeu");
+    expect(["montre", "saisie"]).toContain((tele.vues.at(-1)?.vue as { etape: string }).etape);
 
     // --- Coupure d’un joueur (sans quitter volontairement), puis retour avec le même appareilId.
     const avant = j3.prive as EtatPrive;
@@ -238,11 +237,21 @@ describe("serveur Colyseus : une Télé et trois joueurs", () => {
     await attendre(() => retour.vues.length > 0, "vue du mini-jeu à la reconnexion");
     expect(retour.etat?.joueurs.find((j) => j.id === idJ3)?.pieces).toBe(tele.etat?.joueurs.find((j) => j.id === idJ3)?.pieces);
 
-    // --- Tout le monde répond : le mini-jeu se termine, puis le tour 2 commence.
-    j1.room.send("miniJeu", { message: { valeur: 100 } });
-    j2.room.send("miniJeu", { message: { valeur: 120 } });
-    retour.room.send("miniJeu", { message: { valeur: 90 } });
-    await attendre(() => tele.etat?.phase === "recompenses", "récompenses", 8000);
+    // --- Tout le monde répond à chaque pot : le mini-jeu dure ses cinq minutes (12 s ici), puis le tour 2 commence.
+    const repondus = new Set<unknown>();
+    const repondreAuPot = (s: Suivi, valeur: number): void => {
+      const vue = s.vues.at(-1)?.vue as { etape: string; valeurEnvoyee?: number | null } | undefined;
+      if (vue?.etape !== "saisie" || vue.valeurEnvoyee !== null || repondus.has(vue)) return;
+      repondus.add(vue);
+      s.room.send("miniJeu", { message: { valeur } });
+    };
+    await attendre(() => {
+      repondreAuPot(j1, 100);
+      repondreAuPot(j2, 120);
+      repondreAuPot(retour, 90);
+      return tele.etat?.phase === "recompenses";
+    }, "récompenses", 25_000);
+    expect(repondus.size).toBeGreaterThan(30); // trois joueurs, plus de dix pots
     await attendre(() => tele.etat?.tour === 2 && tele.etat.phase !== "recompenses", "tour 2", 8000);
     const total = tele.etat?.joueurs.reduce((s, j) => s + j.pieces, 0) ?? 0;
     expect(total).toBeGreaterThan(24);
@@ -252,7 +261,7 @@ describe("serveur Colyseus : une Télé et trois joueurs", () => {
     expect(persistance.nbInstantanes).toBeGreaterThan(5);
     await roomTele.leave();
     for (const s of [j1, j2, retour]) await s.room.leave();
-  });
+  }, 60_000);
 
   it("télé muette : aucune réponse `tele:fini`, la partie avance au délai de secours (durée prévue + 3 s)", async () => {
     const roomTele = await client.create("partie", { role: "tele" });
@@ -298,8 +307,8 @@ describe("serveur Colyseus : une Télé et trois joueurs", () => {
 
     cap.room.send("reglages", { preset: "competition" });
     await attendre(() => tele.etat?.reglages.preset === "competition", "préréglage Compétition diffusé");
-    cap.room.send("reglages", { dureeMinutes: 30, preset: "fete" });
-    await attendre(() => tele.etat?.reglages.dureeMinutes === 30 && tele.etat.reglages.preset === "fete", "durée et préréglage");
+    cap.room.send("reglages", { dureeMinutes: 60, preset: "fete" });
+    await attendre(() => tele.etat?.reglages.dureeMinutes === 60 && tele.etat.reglages.preset === "fete", "durée et préréglage");
 
     cap.room.send("reglages", { preset: "tournoi" });
     await attendre(() => cap.erreurs.some((e) => e.code === "preset_invalide"), "préréglage invalide");

@@ -33,9 +33,12 @@ export interface DeclarationMiniJeu {
   joueursMin: number;
   /** ≤ 8 */
   joueursMax: number;
-  /** Durée de la phase jeu, ≤ 150 s nominale. */
+  /**
+   * Fin de la phase jeu imposée par le moteur, de 300 à 390 s : la plus longue durée possible. Un mini-jeu dure au moins
+   * 5 minutes : il peut finir de lui-même (`signaler.jeuTermine`) avant cette heure, jamais avant `finAuPlusTotA()`.
+   */
   dureeJeuSecondes: number;
-  /** Intro et résultats compris, ≤ 240 s. */
+  /** Intro (15 s) et résultats (15 s) compris, ≤ 420 s. */
   dureeMaxSecondes: number;
   retourAutorise: boolean;
   regleDepartage: Traductions;
@@ -53,6 +56,8 @@ export interface JoueurMiniJeu {
   /** Identifiant de couleur. */
   couleur: string;
   connecte: boolean;
+  /** `true` : un bot tient ce téléphone au lancement. De quoi lui proposer un contenu qu’il sait jouer ; jamais pour le noter autrement. */
+  bot?: boolean;
 }
 
 /** Minuteur annulable. */
@@ -78,6 +83,8 @@ export interface ContexteMiniJeu {
   nombreJoueurs: number;
   /** Entier de 32 bits : tout hasard du mini-jeu en dérive. */
   graine: number;
+  /** Entier de 32 bits, le même à tous les tours d’une partie : de quoi ne pas ressortir un contenu déjà vu dans la soirée. */
+  graineSoiree?: number;
   /** `sonTele` : réglage réel de la partie (la télé joue-t-elle les sons ?). */
   reglages: { sonTele: boolean; difficulte?: "facile" | "normal" };
   langue: "fr" | "en";
@@ -100,20 +107,30 @@ export interface ContexteMiniJeu {
    */
   finJeuA(): number | null;
   /**
-   * Ids des joueurs dont on peut attendre un message : humains connectés (et non partis) + bots qui ont une
-   * stratégie. Les bots « passifs » (ni `strategieBot` ni `messageBot`) en sont exclus : à utiliser pour décider si
-   * « tout le monde a joué ». Recalculé à chaque appel.
+   * Heure avant laquelle le jeu ne doit pas se terminer (5 minutes après son début), ou `null` avant le jeu. Tant
+   * qu’elle n’est pas atteinte, on enchaîne une manche de plus : jamais de temps mort pour remplir. `./manches.ts` en
+   * tire les deux questions utiles : « cette manche est-elle la dernière ? » et « où en est la partie ? ». Phase
+   * raccourcie par un essai : elle est avancée dans la même proportion.
+   */
+  finAuPlusTotA(): number | null;
+  /**
+   * Ids des joueurs dont on peut attendre un message : humains connectés (et non partis) et bots. Un bot en panne (son
+   * code a levé une exception) en sort. À utiliser pour décider si « tout le monde a joué ». Recalculé à chaque appel.
    */
   presents(): ReadonlySet<IdJoueur>;
   /**
    * Classement complet sans ex æquo (meilleur score d’abord). `departage` renvoie < 0 si `a` passe devant `b` ;
-   * à défaut, l’ordre d’arrivée des joueurs dans `joueurs`. Un joueur absent de `scores` est classé derrière.
+   * à défaut (ou à 0), un tirage au sort dérivé de la graine du tour. Un joueur absent de `scores` est classé derrière.
    */
   classer(scores: ReadonlyMap<IdJoueur, number>, departage?: (a: IdJoueur, b: IdJoueur) => number): IdJoueur[];
   /** Vue envoyée à la télé : sérialisable en JSON, ≤ 16 Ko, sinon journalisée et NON envoyée (le jeu continue). */
   tele: { afficher(vue: unknown): void };
   /** Vue d’un téléphone (mêmes règles que pour la télé). */
   telephone: (id: IdJoueur) => { afficher(vue: unknown): void };
+  /**
+   * `jeuTermine` : le jeu est fini, place aux résultats. Pas avant `finAuPlusTotA()`, sauf s’il n’y a plus personne à
+   * attendre (`presents()` vide) : le moteur le journalise et l’essai `duree-minimale` échoue.
+   */
   signaler: { introTerminee(): void; jeuTermine(): void };
 }
 
@@ -138,6 +155,12 @@ export interface InstanceMiniJeu {
   recevoir(joueur: IdJoueur, message: unknown): void | string;
   joueurDeconnecte(joueur: IdJoueur): void;
   joueurReconnecte(joueur: IdJoueur): void;
+  /**
+   * La bonne réponse de la question en cours, ou `undefined` s’il n’y en a pas (jeu d’adresse, vote…). Elle sert à deux
+   * choses : au bot, pour SIMULER un joueur qui trouve parfois ; aux essais, pour jouer le joueur parfait. Elle ne
+   * dépend jamais de ce que les joueurs ont envoyé, et ne part dans aucune vue avant la révélation.
+   */
+  bonneReponse?(): unknown;
   /** Fin de la phase jeu (naturelle ou forcée) : rend le résultat. */
   terminer(): ResultatMiniJeu;
   demarrerResultats(): void;
@@ -149,34 +172,60 @@ export interface ModuleMiniJeu {
   declaration: DeclarationMiniJeu;
   creer(contexte: ContexteMiniJeu): InstanceMiniJeu;
   /**
-   * Facultatif (mode test) : message qu’un bot envoie pendant la phase jeu. `alea` renvoie un réel dans [0, 1[.
-   * Ne renvoyer que ce qu’un vrai joueur pourrait envoyer.
+   * OBLIGATOIRE. Comment un bot joue à ce mini-jeu : c’est l’auteur du jeu qui l’écrit, le serveur ne devine rien.
+   * Un module sans `bot` est refusé à l’enregistrement (`verifierModule`).
    */
-  messageBot?(alea: () => number, joueur: JoueurMiniJeu): unknown;
+  bot: BotMiniJeu;
   /**
-   * Facultatif : stratégie d’un bot, plusieurs messages possibles. Chaque élément donne le délai en ms DEPUIS LE DÉBUT
-   * de la phase jeu et le message (celui qu’un vrai joueur enverrait). Les délais au-delà de la fin du jeu sont
-   * ignorés ; 50 messages au plus. Prioritaire sur `messageBot`. Un module sans `strategieBot` ni `messageBot` rend
-   * ses bots « passifs » : ils ne jouent pas et ne sont pas comptés dans `ctx.presents()`.
+   * OBLIGATOIRE. Forme exacte du message d’un téléphone (texte, nombre, position…), donc aussi de celui d’un bot : le
+   * cœur la vérifie (avec taille et débit) AVANT `recevoir`.
    */
-  strategieBot?(ctx: ContexteBot): Iterable<EtapeBot>;
-  /** Schéma des messages des téléphones : le cœur le vérifie (avec taille et débit) AVANT `recevoir`. */
-  messages?: Schema;
+  messages: Schema;
   /** Schémas facultatifs des vues sortantes (la sérialisation JSON et la taille sont toujours vérifiées). */
   vues?: { tele?: Schema; telephone?: Schema };
 }
 
-export interface EtapeBot {
-  apresMs: number;
-  message: unknown;
+/**
+ * Le bot d’un mini-jeu. Il joue comme un téléphone : le cœur lui montre la dernière vue de SON téléphone, il répond par
+ * les messages qu’un joueur enverrait. Il ne garde aucun état : tout ce qu’il sait est dans `ContexteBot`.
+ *
+ * Le même bot sert dans la partie, dans « jouer seul », dans les essais et dans le simulateur (outils/simulateur).
+ */
+export interface BotMiniJeu<Vue = unknown, Message = unknown, Reponse = unknown> {
+  /**
+   * Repère de la question que pose cette vue (« manche-2 »), ou `null` s’il n’y a rien à faire (intro, attente,
+   * révélation, déjà répondu). Le cœur appelle `repondre` une seule fois par repère, et annule les messages pas encore
+   * partis dès que le repère change.
+   */
+  question(vue: Vue): string | null;
+  /** Les messages à envoyer pour cette question (50 au plus). Aucun message : le joueur qui sèche. */
+  repondre(ctx: ContexteBot<Vue, Reponse>): Iterable<EtapeBot<Message>>;
 }
 
-export interface ContexteBot {
+export interface EtapeBot<Message = unknown> {
+  /** Délai en ms depuis l’apparition de la question sur le téléphone du bot. Au-delà de la fin du jeu : ignoré. */
+  apresMs: number;
+  /** Exactement ce qu’enverrait un téléphone. */
+  message: Message;
+}
+
+export interface ContexteBot<Vue = unknown, Reponse = unknown> {
+  /** Dernière vue du téléphone de ce bot : ce que verrait un joueur à sa place, rien de plus. */
+  vue: Vue;
+  /**
+   * Ce que rend `bonneReponse()` de l’instance, ou `undefined` : le jeu n’en a pas, ou le bot joue à travers le réseau
+   * (simulateur) et ne peut pas la connaître. Sert à simuler un taux de réussite humain, jamais à répondre juste à
+   * chaque fois : la conformité le mesure (docs/mini-jeux/normes.md, critère `bots-credibles`).
+   */
+  reponse: Reponse | undefined;
+  /** Force de ce bot, de 0 à 1, tirée une fois pour tout le mini-jeu : un bon joueur le reste d’une manche à l’autre. */
+  niveau: number;
   joueur: JoueurMiniJeu;
   joueurs: JoueurMiniJeu[];
-  /** Hasard propre à ce bot, dérivé de la graine du tour (reproductible). */
+  /** Hasard propre à ce bot, reproductible. La graine du tour n’est pas donnée : elle permettrait de tout deviner. */
   alea: AleaMiniJeu;
-  /** Durée réelle de la phase jeu en ms. */
-  dureeJeuMs: number;
-  graine: number;
+  /** Heure du jeu quand la question apparaît (même repère que les `finA` des vues). */
+  maintenant: number;
+  /** Fin de la phase jeu imposée par le moteur. */
+  finJeuA: number;
 }

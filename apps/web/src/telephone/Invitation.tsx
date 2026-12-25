@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { construireInvitation, type Invitation } from "../lib/invitation";
-import { Dialogue } from "./Ecrans";
+import { Dialogue } from "./Lobby";
 
 function useQrSvg(texte: string): string {
   const [svg, setSvg] = useState("");

@@ -1,33 +1,33 @@
 class_name VisitePlateau
 extends RefCounted
-## Visite guidée du plateau pendant l’introduction (événement `scene` « visite_plateau », trois parties).
-## Chaque partie présente deux sortes de cases : la caméra s’approche d’une case, une légende (titre de
-## scène, textes ≥ 36 px) l’explique, puis une pause. La visite s’interrompt dès que la phase n’est plus
-## « introduction » (le Capitaine a passé l’introduction).
+## Visite guidée du plateau pendant l’introduction (événement `scene` « visite_plateau », trois parties de `visite_partie`
+## secondes). La Clairière d’abord, au centre, puis une attraction par quartier : ce sont les raisons de choisir une route.
+## Les cases ordinaires disent déjà ce qu’elles font (« +4 », « −2 ») ; la Station, le Chaos et les navettes s’expliquent à la
+## première rencontre. À chaque arrêt, la caméra s’approche et une légende (titre de scène, textes ≥ 36 px) l’explique. La visite
+## s’interrompt dès que la phase n’est plus « introduction » (le Capitaine a passé l’introduction).
 
-const BLEU: Color = Color("5FB8FF")
-const ROUGE: Color = Color("FF6B4A")
-const OR: Color = Color("FFD23F")
-const ROSE: Color = Color("FF6FD8")
 const TURQUOISE: Color = Color("7BFFE8")
-## Distance de la caméra pendant un arrêt (m) : une case occupe une bonne part de l’écran.
-const DISTANCE_ARRET: float = 11.0
+## Distance de la caméra pendant un arrêt (m) : l’attraction et sa case tiennent ensemble dans l’image.
+const DISTANCE_ARRET: float = 12.5
+const ELEVATION: float = 40.0
 
-## Les arrêts de chaque partie (1 à 3) : `cible` est un type de case, « blink » ou « navette ».
+## Les arrêts de chaque partie (1 à 3) : `cible` est une ancre de `Plateau.ancre_attraction`.
 const ARRETS: Array = [
 	[
-		{"cible": "bleue", "titre": "Case bleue", "texte": "Tu gagnes des pièces", "couleur": BLEU},
-		{"cible": "rouge", "titre": "Case rouge", "texte": "Tu perds des pièces", "couleur": ROUGE},
+		{"cible": "tournesol", "titre": "Le Grand Tournesol", "texte": "Il n’ouvre qu’une route sur deux"},
+		{"cible": "citerne", "titre": "La Citerne", "texte": "Pile dessus, tout est pour toi"},
 	],
 	[
-		{"cible": "boutique", "titre": "La Station", "texte": "Des objets à acheter avec tes pièces", "couleur": TURQUOISE},
-		{"cible": "blink", "titre": "Le Blink", "texte": "Arrive jusqu’à lui et achète-le", "couleur": OR},
+		{"cible": "serre", "titre": "La Serre", "texte": "Plante une Graine, les autres te paient"},
+		{"cible": "lunette", "titre": "La Lunette", "texte": "Choisis où le Blink s’envole"},
 	],
 	[
-		{"cible": "chaos", "titre": "Case Chaos", "texte": "Tout peut arriver", "couleur": ROSE},
-		{"cible": "navette", "titre": "Les navettes", "texte": "Des raccourcis, ouverts certains tours", "couleur": TURQUOISE},
+		{"cible": "pie", "titre": "La Pie", "texte": "Elle chipe pièces et Blinks pour toi"},
+		{"cible": "cueillette", "titre": "La Cueillette", "texte": "Remplis ton panier, gare à la véreuse"},
 	],
 ]
+## Type de la case de chaque attraction.
+const TYPES: Dictionary = {"tournesol": "citerne", "citerne": "citerne", "serre": "serre", "lunette": "lunette", "pie": "vol_blink", "cueillette": "cueillette"}
 
 
 ## Arrêts d’une partie (1-indexée), bornée aux parties connues.
@@ -35,29 +35,9 @@ static func arrets(partie: int) -> Array:
 	return ARRETS[clampi(partie, 1, ARRETS.size()) - 1]
 
 
-## Case montrée pour une cible : la case du type voulu (hors départ et hors navette) la plus proche de
-## `reference`, pour que la caméra voyage peu d’un arrêt à l’autre ; la case du Blink pour « blink » ; la case
-## de navette la plus proche pour « navette ». `reference` nulle : la case de départ. "" si le plateau n’en a pas.
-static func case_pour(d: DonneesPlateau, cible: String, case_blink: String, reference: Variant = null) -> String:
-	if cible == "blink":
-		return case_blink if d.a_case(case_blink) else ""
-	if d.ordre_ids.is_empty():
-		return ""
-	var depart: String = d.ordre_ids[0]
-	var ref: Vector3 = reference if reference is Vector3 else d.position_case(depart)
-	var meilleure: String = ""
-	var meilleure_d: float = INF
-	for cid: String in d.ordre_ids:
-		if cid == depart:
-			continue    # la case de départ, où sont tous les pions, n’illustre rien
-		var convient: bool = d.navette_de_case(cid) != 0 if cible == "navette" else (d.navette_de_case(cid) == 0 and d.type_case(cid) == cible)
-		if not convient:
-			continue
-		var dist: float = d.position_case(cid).distance_to(ref)
-		if dist < meilleure_d:
-			meilleure_d = dist
-			meilleure = cid
-	return meilleure
+## Case où l’on profite de cette attraction, "" si le plateau n’en a pas.
+static func case_pour(d: DonneesPlateau, cible: String) -> String:
+	return d.case_de_type(str(TYPES.get(cible, "")))
 
 
 ## Joue une partie de la visite en `duree` secondes au plus. `continuer` dit si la visite doit se poursuivre.
@@ -68,18 +48,36 @@ static func jouer(plateau: Plateau, partie: int, duree: float, continuer: Callab
 		if not continuer.call():
 			break
 		var arret: Dictionary = a
-		var cid: String = case_pour(plateau.donnees, str(arret["cible"]), plateau.case_blink, plateau.camera.regard_voulu())
+		var cible: String = arret["cible"]
+		var cid: String = case_pour(plateau.donnees, cible)
 		if cid == "":
 			continue
-		plateau.camera.regler_yaw(plateau.yaw_pour_case(cid))
-		plateau.camera.regarder(plateau.donnees.position_case(cid), DISTANCE_ARRET)
-		plateau.camera.zoom(DISTANCE_ARRET, 50.0)
-		plateau.interface.titre_scene(str(arret["titre"]), str(arret["texte"]), arret["couleur"], par_arret - 0.2)
+		_viser(plateau, cible, cid)
+		plateau.interface.titre_scene(str(arret["titre"]), str(arret["texte"]), TURQUOISE, par_arret - 0.2)
 		var case_noeud: CasePlateau = plateau.cases.get(cid) as CasePlateau
-		if case_noeud != null:
+		if case_noeud != null and cible != "tournesol":
 			case_noeud.arret()
-		await _attendre_ou_arreter(plateau, par_arret, continuer)
+		if cible != "tournesol":
+			await _attendre_ou_arreter(plateau, par_arret, continuer)
+			continue
+		# la fleur montre ce qu’elle fait : elle ouvre l’autre route, puis revient
+		var fleur: Tournesol = plateau.ancre_attraction("tournesol") as Tournesol
+		var cote: String = fleur.cote if fleur != null and fleur.cote != "" else "est"
+		await _attendre_ou_arreter(plateau, par_arret * 0.3, continuer)
+		plateau.tourner_tournesol("ouest" if cote == "est" else "est", 0.9)
+		await _attendre_ou_arreter(plateau, par_arret * 0.4, continuer)
+		plateau.tourner_tournesol(cote, 0.9)
+		await _attendre_ou_arreter(plateau, par_arret * 0.3, continuer)
 	plateau.cacher_titre_si_besoin()
+
+
+## L’attraction et sa case, sous le titre.
+static func _viser(plateau: Plateau, cible: String, cid: String) -> void:
+	var point: Vector3 = plateau.donnees.position_case(cid)
+	var ancre: Node3D = plateau.ancre_attraction(cible)
+	if ancre != null and ancre.is_inside_tree():
+		point = (point + ancre.global_position + Vector3(0, float(SceneAttraction.HAUTEURS.get(cible, 1.6)), 0)) * 0.5
+	Cadrage.viser(plateau, point, Cadrage.centre(true, false, plateau.get_viewport().get_visible_rect().size), plateau.yaw_pour_case(cid), DISTANCE_ARRET, ELEVATION)
 
 
 static func _attendre_ou_arreter(noeud: Node, duree: float, continuer: Callable) -> void:

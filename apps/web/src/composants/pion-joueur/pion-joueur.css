@@ -1,0 +1,29 @@
+/* Un joueur : astre et couleur ensemble, jamais la couleur seule. */
+.bp-pion-joueur { --cote: var(--pion, 40px); display: inline-flex; align-items: center; gap: var(--e-2); min-width: 0; }
+.bp-tele .bp-pion-joueur { --cote: var(--pion, 64px); gap: var(--e-3); }
+.bp-pion-joueur__pion { position: relative; flex: none; display: block; width: var(--cote); height: var(--cote); transition: transform var(--d-court) var(--courbe-rebond); }
+/* La boîte du pion fixe sa taille en ligne : ici, c’est la surface (télé ou téléphone) qui décide. */
+.bp-pion-joueur__pion > .pion-boite { width: 100% !important; height: 100% !important; }
+.bp-pion-joueur--coche .bp-pion-joueur__pion { transform: translateY(-6%); }
+.bp-pion-joueur__coche {
+  position: absolute; right: -12%; bottom: -10%; width: 50%; height: 50%; display: grid; place-items: center;
+  border-radius: 50%; background: var(--c-lampe); color: var(--c-nuit); outline: 3px solid var(--c-nuit);
+  animation: bp-pion-joueur-coche 260ms var(--courbe-rebond) both;
+}
+.bp-pion-joueur__coche .bp-icone { width: 76%; height: 76%; stroke-width: 4; }
+@keyframes bp-pion-joueur-coche { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: none; } }
+
+.bp-pion-joueur__nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 var(--tel-texte)/1.2 var(--police-texte); }
+.bp-tele .bp-pion-joueur__nom { font-size: var(--tv-texte); }
+
+/* Pseudo dans une pastille à la couleur du joueur, texte nuit. */
+.bp-pion-joueur--pastille .bp-pion-joueur__nom { padding: var(--e-1) var(--e-3); border-radius: var(--r-pastille); background: var(--joueur); color: var(--c-nuit); }
+.bp-tele .bp-pion-joueur--pastille .bp-pion-joueur__nom { padding: var(--e-1) 18px; font-size: var(--tv-min); }
+
+.bp-pion-joueur--colonne { flex-direction: column; text-align: center; }
+.bp-pion-joueur--colonne .bp-pion-joueur__nom { max-width: 100%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bp-pion-joueur__pion { transition: none; }
+  .bp-pion-joueur__coche { animation: none; }
+}

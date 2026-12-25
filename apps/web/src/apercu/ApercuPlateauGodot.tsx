@@ -2,13 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { EtatPublic, Evenement } from "@blink/shared";
+import { lireNiveau } from "../lib/appareil-plateau";
 import { creerPontPlateau } from "../lib/pont-plateau";
 
 // Aperçu du plateau Godot : la page joue le rôle de la page télé et envoie à l’iframe un tour
-// de 3 joueurs sur le plateau `potager-saturne` (64 cases), un lot après l’autre, en attendant
-// le `fini` de Godot, comme le fera le serveur. Le tour passe par un embranchement (P02), le
-// Blink (achat puis déplacement), la Station (B1a) et la case Vol de Blink (P13).
-// Développement uniquement. Variante : ?qualite=basse coupe ombres et contours.
+// de 3 joueurs sur le plateau `potager-saturne` (78 cases et la place de départ), un lot après l’autre, en attendant
+// le `fini` de Godot, comme le fera le serveur. Mêmes règles d’argent que le vrai jeu : tout le monde
+// commence à 0 pièce et 0 Blink. Le tour 1 passe par un embranchement (P02) et la Serre (B1a), sans rien
+// pouvoir acheter ; trois mini-jeux (gains du barème) remplissent les bourses ; au tour 4, achat du Blink
+// (P11) à son vrai prix, puis la Pie (B3c), qui prend un Blink.
+// Développement uniquement. Variante : ?qualite=haute, moyenne ou basse.
 
 interface JoueurScenario {
   id: string;
@@ -21,13 +24,20 @@ interface JoueurScenario {
 }
 
 const JOUEURS: JoueurScenario[] = [
-  { id: "j1", pseudo: "Léa", astre: "anneau", couleur: "tomate", position: "P00", pieces: 24, blinks: 1 },
-  { id: "j2", pseudo: "Samir", astre: "croissant", couleur: "ciel", position: "P00", pieces: 19, blinks: 0 },
-  { id: "j3", pseudo: "Jo", astre: "comete", couleur: "pomme", position: "P10", pieces: 21, blinks: 0 },
+  { id: "j1", pseudo: "Léa", astre: "anneau", couleur: "tomate", position: "D0", pieces: 0, blinks: 0 },
+  { id: "j2", pseudo: "Samir", astre: "croissant", couleur: "ciel", position: "D0", pieces: 0, blinks: 0 },
+  { id: "j3", pseudo: "Jo", astre: "comete", couleur: "pomme", position: "D0", pieces: 0, blinks: 0 },
 ];
 
+/** Prix de base du Blink pour 8 tours et gains de mini-jeu à trois joueurs (`apps/server/src/moteur/reglages.json`). */
+const PRIX_BLINK = 20;
+const GAINS_MINI_JEU = [15, 9, 4];
+
+/** Prix du prochain Blink d’un joueur : il monte avec les Blinks possédés (20, 40, 60…). */
+const prixBlink = (j: JoueurScenario): number => PRIX_BLINK * (j.blinks + 1);
+
 /** Étape du tour de jeu, telle que le serveur la publie dans `etat.etape`. */
-type Etape = "annonce" | "choix" | "de" | "deplacement" | "route" | "blink" | "station" | "case" | "fin";
+type Etape = "annonce" | "choix" | "de" | "deplacement" | "route" | "blink" | "attraction" | "case" | "fin";
 
 interface ContexteEtat {
   tour: number;
@@ -50,8 +60,8 @@ function etatPublic(c: ContexteEtat, joueurs: JoueurScenario[]): EtatPublic {
     joueurActifId: c.actif,
     etape: c.etape,
     pasRestants: c.pasRestants,
-    joueurs: joueurs.map((j) => ({ ...j, estBot: false, connecte: true })),
-    plateau: { id: "potager-saturne", navetteOuverte: 1, caseBlink: c.caseBlink, prixBlink: 15 },
+    joueurs: joueurs.map((j) => ({ ...j, prixBlink: prixBlink(j), estBot: false, connecte: true })),
+    plateau: { id: "potager-saturne", navetteOuverte: 1, navettesOuvertes: [1, 2], caseBlink: c.caseBlink, prixBlink: PRIX_BLINK, tournesol: { cote: "est", prix: 5 }, citerne: 10, pousses: [], peage: 5, crepuscule: false },
   } as unknown as EtatPublic;
 }
 
@@ -89,10 +99,9 @@ export function ApercuPlateauGodot() {
       setErreur(m);
     });
 
-    const qualite = new URLSearchParams(location.search).get("qualite") === "basse" ? "basse" : "haute";
-    pont.envoyerConfig({ qualite });
+    pont.envoyerConfig({ niveau: lireNiveau(new URLSearchParams(location.search).get("qualite")) });
     const joueurs = JOUEURS.map((j) => ({ ...j }));
-    const ctx: ContexteEtat = { tour: 1, phase: "ordre_passage", actif: null, etape: null, pasRestants: null, caseBlink: "P02" };
+    const ctx: ContexteEtat = { tour: 1, phase: "ordre_passage", actif: null, etape: null, pasRestants: null, caseBlink: "P11" };
     const publier = (m: Partial<ContexteEtat> = {}) => {
       Object.assign(ctx, m);
       pont.envoyerEtat(etatPublic(ctx, joueurs));
@@ -153,66 +162,87 @@ export function ApercuPlateauGodot() {
       // Début de partie : dé d’ordre, annonce du tour, survol du plateau.
       await jouer(lot([{ type: "ordre_passage", valeurs: { j1: 6, j2: 4, j3: 2 }, ordre: ["j1", "j2", "j3"] }]));
       publier({ phase: "annonce_tour" });
-      await jouer(lot([{ type: "message", texte: "Tour 1 sur 8 : la navette 1 est ouverte." }]));
+      await jouer(lot([{ type: "message", texte: "Tour 1 sur 8 : la navette 1 est ouverte, la navette 2 aussi." }]));
       publier({ phase: "tour_joueur" });
       if (annule) return;
 
-      // 1. Léa (dé 3) : passe sur le Blink en P02, l’achète, puis choisit la route du Potager (P03).
-      await ouvrirTour("j1", 3);
-      await avancer("j1", ["P01", "P02"], 3);
-      publier({ etape: "blink" });
-      await pause(1600);
-      publier({ etape: "case", caseBlink: "P21" });
-      const lea = joueur("j1");
-      lea.pieces -= 15;
-      lea.blinks += 1;
-      await jouer(
-        lot([
-          { type: "blink_achete", joueurId: "j1", prix: 15 },
-          { type: "pieces", joueurId: "j1", delta: -15, raison: "Blink" },
-          { type: "blink_deplace", de: "P02", vers: "P21" },
-        ]),
-      );
+      // Tour 1, bourses vides. 1. Léa (dé 4) : route principale, case rouge P03, rien à perdre.
+      await ouvrirTour("j1", 4);
+      await avancer("j1", ["P00", "P01", "P02"], 4);
       publier({ etape: "route" });
       await pause(2400);
       await avancer("j1", ["P03"], 1);
-      await gainPieces("j1", -3, "case rouge");
+      publier({ etape: "case" });
       await finTour();
       if (annule) return;
 
-      // 2. Samir (dé 3) : à l’embranchement P02, il prend le détour B1a, qui est la Station.
-      await ouvrirTour("j2", 3);
-      await avancer("j2", ["P01", "P02"], 3);
+      // 2. Samir (dé 4) : à l’embranchement P02, il prend le détour vers la Serre (B1a). Sans argent, il n’y fait pas halte.
+      await ouvrirTour("j2", 4);
+      await avancer("j2", ["P00", "P01", "P02"], 4);
       publier({ etape: "route" });
       await pause(2400);
       await avancer("j2", ["B1a"], 1);
-      publier({ etape: "station" });
-      await pause(3600);
       publier({ etape: "case" });
-      joueur("j2").pieces -= 6;
-      await jouer(
-        lot([
-          { type: "pieces", joueurId: "j2", delta: -6, raison: "Station" },
-          { type: "objet_gagne", joueurId: "j2", source: "station" },
-        ]),
-      );
       await finTour();
       if (annule) return;
 
-      // 3. Jo (dé 3, parti de P10) : tombe sur P13, Vol de Blink : prend un Blink à Léa.
-      await ouvrirTour("j3", 3);
-      await avancer("j3", ["P11", "P12", "P13"], 3);
-      publier({ etape: "case" });
+      // Trois mini-jeux, toujours le même classement : Léa 45 pièces, Samir 27, Jo 12.
+      for (let manche = 1; manche <= 3; manche++) {
+        publier({ tour: manche, actif: null, etape: null });
+        const gains = joueurs.map((j, rang) => {
+          const delta = GAINS_MINI_JEU[rang] ?? 0;
+          j.pieces += delta;
+          return { type: "pieces", joueurId: j.id, delta, raison: `mini-jeu, rang ${rang + 1}` };
+        });
+        await jouer(lot(gains));
+        if (annule) return;
+      }
+      joueur("j1").position = "P10";
+      joueur("j3").position = "B3a";
+      publier({ phase: "annonce_tour", tour: 4 });
+      await jouer(lot([{ type: "message", texte: "Tour 4 sur 8 : la navette 1 est ouverte, la navette 2 aussi." }]));
+      publier({ phase: "tour_joueur" });
+
+      // 3. Léa (dé 2, partie de P10) : s’arrête au Blink en P11, le paie, puis finit en P12.
+      const lea = joueur("j1");
+      await ouvrirTour("j1", 2);
+      await avancer("j1", ["P11"], 2);
+      publier({ etape: "blink" });
+      await pause(2400);
+      const prix = prixBlink(lea);
+      if (lea.pieces >= prix) {
+        lea.pieces -= prix;
+        lea.blinks += 1;
+        publier({ etape: "case", caseBlink: "P31" });
+        await jouer(
+          lot([
+            { type: "blink_achete", joueurId: "j1", prix },
+            { type: "pieces", joueurId: "j1", delta: -prix, raison: "Blink" },
+            { type: "blink_deplace", de: "P11", vers: "P31" },
+          ]),
+        );
+      }
+      await avancer("j1", ["P12"], 1);
+      await gainPieces("j1", 4, "case bleue");
+      await finTour();
+      if (annule) return;
+
+      // 4. Jo (dé 2, parti de B3a) : s’arrête à la Pie, qui prend le Blink de Léa.
+      await ouvrirTour("j3", 2);
+      await avancer("j3", ["B3b", "B3c"], 2);
+      publier({ etape: "attraction" });
+      await jouer(lot([{ type: "attraction", joueurId: "j3", attraction: "pie", caseId: "B3c" }]));
+      await pause(2400);
       lea.blinks -= 1;
       joueur("j3").blinks += 1;
+      publier({ etape: "case" });
       await jouer(
         lot([
           { type: "blink_vole", voleurId: "j3", victimeId: "j1" },
-          { type: "scene", nom: "vol_blink", dureeMs: 8000, donnees: { voleurId: "j3", victimeId: "j1" } },
+          { type: "scene", nom: "vol_blink", dureeMs: 12000, donnees: { voleurId: "j3", victimeId: "j1" } },
         ]),
       );
       await finTour();
-
       publier({ actif: null, etape: null });
       journal.termine = true;
     })();

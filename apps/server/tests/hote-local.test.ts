@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { HoteLocal, RefusHoteLocal, type EtatHoteLocal } from "../src/mini-jeux/hote-local.js";
 import { compteJuste } from "../src/mini-jeux/compte-juste.js";
 import { cibles } from "../src/mini-jeux/exemples/cibles.js";
+import type { VueTeleCompteJuste } from "@blink/shared";
 import type { ModuleMiniJeu } from "../src/mini-jeux/contrat.js";
 
 function jouer(module: ModuleMiniJeu, joueurs: number, humains: number, graine = 5) {
@@ -25,12 +26,23 @@ function jouer(module: ModuleMiniJeu, joueurs: number, humains: number, graine =
   return { hote, vuesTele, vuesTel, journal, etat: () => dernier ?? hote.etat() };
 }
 
+/** Avance jusqu’à la fin du mini-jeu : cinq minutes de jeu au moins, sept en tout au plus. */
+function jusquauBout(m: ReturnType<typeof jouer>): void {
+  for (let i = 0; i < 450 && m.etat().sousPhase !== "termine"; i++) m.hote.avancer(1000);
+}
+
+/** Compte juste : avance jusqu’à cette étape du pot. */
+function jusquA(m: ReturnType<typeof jouer>, etape: VueTeleCompteJuste["etape"]): void {
+  for (let i = 0; i < 200 && (m.vuesTele.at(-1) as VueTeleCompteJuste).etape !== etape; i++) m.hote.avancer(200);
+  expect(m.vuesTele.at(-1)).toMatchObject({ etape });
+}
+
 describe("hôte local", () => {
   it("joue compte-juste jusqu’au bout avec des bots seulement et rend un classement complet", () => {
     const m = jouer(compteJuste, 5, 0);
     m.hote.demarrer();
     expect(m.etat().sousPhase).toBe("intro");
-    for (let i = 0; i < 400 && m.etat().sousPhase !== "termine"; i++) m.hote.avancer(500);
+    jusquauBout(m);
     const e = m.etat();
     expect(e.sousPhase).toBe("termine");
     expect(e.classement).toHaveLength(5);
@@ -43,7 +55,8 @@ describe("hôte local", () => {
     const classer = (graine: number) => {
       const m = jouer(cibles, 6, 0, graine);
       m.hote.demarrer();
-      for (let i = 0; i < 400 && m.etat().sousPhase !== "termine"; i++) m.hote.avancer(500);
+      jusquauBout(m);
+      expect(m.etat().sousPhase).toBe("termine");
       return m.etat().classement;
     };
     expect(classer(11)).toEqual(classer(11));
@@ -55,6 +68,7 @@ describe("hôte local", () => {
     expect(() => m.hote.envoyer("j1", { valeur: 5 })).toThrow(RefusHoteLocal); // en intro
     m.hote.forcerFin();
     expect(m.etat().sousPhase).toBe("jeu");
+    jusquA(m, "saisie");
     expect(() => m.hote.envoyer("j1", { valeur: "x" })).toThrow("Message invalide.");
     expect(() => m.hote.envoyer("j1", { valeur: 12, intrus: 1 })).toThrow("Message invalide.");
     m.hote.envoyer("j1", { valeur: 120 });
@@ -65,11 +79,15 @@ describe("hôte local", () => {
     const m = jouer(compteJuste, 4, 2);
     m.hote.demarrer();
     m.hote.forcerFin();
+    jusquA(m, "saisie");
+    const { finA } = m.vuesTele.at(-1) as Extract<VueTeleCompteJuste, { etape: "saisie" }>;
     m.hote.envoyer("j1", { valeur: 100 });
     m.hote.deconnecter("j2");
     expect(m.etat().joueurs.find((j) => j.id === "j2")?.connecte).toBe(false);
-    for (let i = 0; i < 200 && m.etat().sousPhase === "jeu"; i++) m.hote.avancer(500);
-    expect(m.etat().sousPhase).toBe("resultats"); // tous les présents ont répondu : le jeu s’arrête sans attendre j2
+    jusquA(m, "revelation"); // tous les présents ont répondu : le pot suivant arrive sans attendre j2
+    expect(m.hote.maintenant()).toBeLessThan(finA);
+    for (let i = 0; i < 400 && m.etat().sousPhase === "jeu"; i++) m.hote.avancer(1000);
+    expect(m.etat().sousPhase).toBe("resultats");
     expect(m.etat().classement?.at(-1)).toBe("j2"); // le parti est classé dernier
     const avant = m.vuesTel.get("j2")?.length ?? 0;
     m.hote.reconnecter("j2");

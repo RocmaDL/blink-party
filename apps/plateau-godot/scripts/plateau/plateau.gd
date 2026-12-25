@@ -1,6 +1,6 @@
 class_name Plateau
 extends Node3D
-## Scène principale : le plateau de 64 cases (quatre quartiers, trois navettes), les pions,
+## Scène principale : le plateau (place de départ, 78 cases en cinq quartiers, trois navettes), les pions,
 ## le dé, la caméra et l’interface. Cette classe construit et expose la vue ; les animations
 ## d’événements sont dans `AnimateurPlateau`, l’état dans `EtatPlateau`.
 
@@ -13,20 +13,32 @@ const SCENE_DE: PackedScene = preload("res://scenes/de/De3D.tscn")
 const SCENE_INTERFACE: PackedScene = preload("res://scenes/interface/Interface.tscn")
 const SCENE_QUAI: PackedScene = preload("res://scenes/lobby/Quai.tscn")
 const QuaiSceneScript = preload("res://scripts/lobby/quai.gd")
+const Lumiere = preload("res://scripts/outils/lumiere.gd")
+const Occupation = preload("res://scripts/plateau/occupation.gd")
 const QUARTIERS: Dictionary = {
 	"potager": preload("res://scenes/quartiers/Potager.tscn"),
 	"observatoire": preload("res://scenes/quartiers/Observatoire.tscn"),
 	"port": preload("res://scenes/quartiers/Port.tscn"),
 	"verger": preload("res://scenes/quartiers/Verger.tscn"),
+	"clairiere": preload("res://scenes/quartiers/Clairiere.tscn"),
 }
-## Angle de caméra par quartier (la caméra est à l’intérieur de la boucle).
-const YAW_QUARTIER: Dictionary = {"potager": 0.0, "observatoire": -90.0, "port": 180.0, "verger": 90.0}
-## Angles propres à certaines cases : au coin de départ, la pente du Verger (P39 est 4 m plus haut)
-## cacherait la case et le pion si la caméra regardait depuis l’intérieur de la boucle.
-const YAW_CASE: Dictionary = {"P00": 48.0, "P01": 24.0}
+## Angle de caméra par quartier (la caméra est à l’intérieur de la boucle). La Clairière se regarde comme le Potager,
+## d’où l’on vient par la Serre : l’Observatoire est à droite, le Verger à gauche, le Tournesol et la Citerne au fond.
+const YAW_QUARTIER: Dictionary = {"potager": 0.0, "observatoire": -90.0, "port": 180.0, "verger": 90.0, "clairiere": 0.0}
 const HAUT_CASE: float = 0.25
-## Largeur de l’œil du Blink en mètres (un pion fait environ 1 m).
-const LARGEUR_OEIL: float = 1.35
+## Cadrage du départ : distance pour huit joueurs, largeur (m) qu’on voit alors dans la zone d’action, largeur
+## minimale à cadrer (l’arche), élévation, point regardé par rapport au milieu de la rangée.
+const DISTANCE_DEPART: float = 16.5
+const LARGEUR_DEPART_MAX: float = 14.6
+const LARGEUR_DEPART_MIN: float = 12.5
+const LARGEUR_PION: float = 2.0
+const ELEVATION_DEPART: float = 38.0
+const REGARD_DEPART: Vector3 = Vector3(-0.6, 1.0, 0.0)
+## Cadrage d’un quai : distance, et place du point cadré entre la case (0) et le vaisseau (1), selon que le quai est du
+## côté de la caméra ou de l’autre côté du chemin. Le vaisseau, le pion et son compteur tiennent dans la zone d’action.
+const DISTANCE_QUAI: float = 17.0
+const PART_QUAI_DEVANT: float = 0.36
+const PART_QUAI_DERRIERE: float = 0.74
 const COULEURS_JOUEUR: Dictionary = {
 	"tomate": Color("FF3D2E"), "ciel": Color("7AB4FF"), "pomme": Color("C8F290"), "lilas": Color("9670FF"),
 	"mandarine": Color("FFA114"), "lagon": Color("3FE6E6"), "rose": Color("F7699F"), "lune": Color("F4F1E4"),
@@ -36,32 +48,42 @@ var donnees: DonneesPlateau
 var terrain: Terrain
 var chemins: Chemins
 var navettes: Navettes
+var place_depart: PlaceDepart
 var fleches: FlechesEmbranchement
+var pousses: Pousses
 var quartiers: Dictionary = {}      # nom -> Quartier
 var cases: Dictionary = {}          # id -> CasePlateau
 var camera: CameraSuivi
 var soleil: DirectionalLight3D
 var interface: Interface
 var de: De3D
-var qualite_haute: bool = true
 ## Vrai : le quai d’abord, le plateau construit ensuite en tâche de fond (mode du pont ; les tests le fixent).
 var progressif: bool = false
 ## Vrai quand le plateau (terrain, cases, quartiers…) est entièrement construit.
 var complet: bool = false
 var navette_ouverte: int = 0
+## Nombre de vaisseaux à quai à chaque tour (réglage `navettes_ouvertes` du serveur).
+var navettes_par_tour: int = 2
 var case_blink: String = ""
 var joueurs: Array = []             # [{id, pseudo, astre, couleur_nom, couleur, blinks, pieces}]
 var pions: Dictionary = {}          # id -> Pion
 var actif_id: String = ""
+## Point que la caméra suit quand elle ne suit pas un pion : place de départ, quai d’une navette.
+var oeil: Node3D
 
 var _racine_pions: Node3D
 var quai: QuaiSceneScript
 var _environnement_plateau: Environment
+var _lumiere_du_soir: Crepuscule
 var _sur_case: Dictionary = {}      # case_id -> Array[String]
-var _marqueur_blink: Node3D
-var _anneaux_blink: Dictionary = {}
+var _case_ouverte: String = ""      # case où les pions se sont écartés pour un joueur de passage
+var _marqueur_blink: MarqueurBlink
 var _yaw_derniere_case: float = 0.0
 var _racine_decor: Node3D
+## Demandés avant la fin de la construction : appliqués dès que le plateau existe.
+var _cote_tournesol: String = "est"
+var _total_citerne: int = 10
+var _liste_pousses: Array = []
 var _chrono: bool = false
 var _t_chrono: int = 0
 
@@ -82,13 +104,11 @@ func _ready() -> void:
 	_t_chrono = t0
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	_chrono = args.has("--chrono")
-	if args.has("--basse"):
-		qualite_haute = false
-	OutilsMesh.contours_actifs = qualite_haute
 	progressif = progressif or _mode_pont(args)
 	Tranches.synchrone = not progressif
 	Tranches.commencer()
 	donnees = DonneesPlateau.charger(CHEMIN_PLATEAU)
+	Pont.etat_recu.connect(_lire_navettes_par_tour)    # avant `Partie`, qui applique le même état
 	_tc("donnees")
 	_environnement()
 	_tc("environnement")
@@ -104,6 +124,9 @@ func _ready() -> void:
 	_racine_pions = Node3D.new()
 	_racine_pions.name = "Pions"
 	add_child(_racine_pions)
+	oeil = Node3D.new()
+	oeil.name = "Oeil"
+	add_child(oeil)
 	camera = CameraSuivi.new()
 	camera.name = "Camera"
 	add_child(camera)
@@ -146,20 +169,44 @@ func _construire_plateau() -> void:
 	chemins = Chemins.new()
 	chemins.name = "Chemins"
 	_racine_decor.add_child(chemins)
-	await chemins.construire(donnees)
+	await chemins.construire(donnees, terrain)
 	_tc("chemins")
 	navettes = Navettes.new()
 	navettes.name = "Navettes"
 	_racine_decor.add_child(navettes)
-	await navettes.construire(donnees)
+	await navettes.construire(donnees, terrain)
+	afficher_navette_ouverte(navette_ouverte)
+	place_depart = PlaceDepart.new()
+	place_depart.name = "PlaceDepart"
+	_racine_decor.add_child(place_depart)
+	place_depart.construire(donnees, terrain)
+	_colorer_depart()
 	_tc("navettes")
+	var occupation: Occupation = Occupation.new()
+	await occupation.preparer(donnees, terrain, _angle_quartier, camera.distance_suivi, camera.elevation_suivi_deg, camera.decalage_regard)
+	_reserver_places(occupation)
+	var coeur: String = donnees.case_de_type("citerne")
+	if coeur != "":
+		var c: Vector3 = donnees.position_case(coeur)
+		occupation.attribuer(donnees.quartier(coeur), Vector2(c.x, c.z), QuartierClairiere.RAYON_RESERVE)
+	_tc("occupation")
 	for q: String in QUARTIERS.keys():
 		var inst: Quartier = (QUARTIERS[q] as PackedScene).instantiate() as Quartier
 		inst.name = q.capitalize()
 		_racine_decor.add_child(inst)
-		await inst.construire(q, donnees, terrain)
+		await inst.preparer(q, donnees, terrain, occupation, float(YAW_QUARTIER[q]))
 		quartiers[q] = inst
+	_tc("attractions et Stations")
+	for q: String in quartiers:
+		await (quartiers[q] as Quartier).decorer()
 		_tc("quartier " + q)
+	pousses = Pousses.new()
+	pousses.name = "Pousses"
+	_racine_decor.add_child(pousses)
+	pousses.construire(donnees, terrain, _angle_quartier)
+	tourner_tournesol(_cote_tournesol, 0.0)
+	afficher_citerne(_total_citerne, false)
+	poser_pousses(_liste_pousses)
 	var lointain: DecorLointain = DecorLointain.new()
 	lointain.name = "Lointain"
 	_racine_decor.add_child(lointain)
@@ -177,6 +224,26 @@ func _construire_plateau() -> void:
 		print("[chrono] plateau complet en %d ms, tranche la plus longue %.1f ms, %d noeuds" % [
 				Time.get_ticks_msec() - t0, float(Tranches.plus_longue_us) / 1000.0, get_tree().get_node_count()])
 	construit.emit()
+
+
+## Angle de la caméra de suivi sur une case posée au sol (sans toucher à l’angle courant, voir `yaw_pour_case`).
+func _angle_quartier(case_id: String) -> float:
+	return float(YAW_QUARTIER.get(donnees.quartier(case_id), 0.0))
+
+
+## Places que le décor doit laisser vides (centre dans le plan, rayon en mètres) : l’estrade de départ, avec l’arche
+## derrière et le premier pas devant, et chaque quai avec sa rampe et sa passerelle.
+func _reserver_places(occupation: Occupation) -> void:
+	for p: Vector3 in donnees.places_depart:
+		for recul: float in [-2.4, -0.8, 0.8, 2.4]:
+			occupation.reserver(Vector2(p.x, p.z + recul), 1.3)
+	for q: Dictionary in donnees.quais:
+		var c: Vector2 = Vector2(float(q["x"]), float(q["y"]))
+		occupation.reserver(c, 2.0)
+		for role: String in ["depart", "arrivee"]:
+			if q.has(role):
+				var arret: Vector3 = donnees.position_case(str((q[role] as Dictionary)["case"]))
+				occupation.reserver(c.lerp(Vector2(arret.x, arret.z), 0.55), 1.2)
 
 
 ## Laisse le quai se dessiner (et le message `pret` partir), puis construit le plateau par tranches.
@@ -222,7 +289,8 @@ func _demarrer_partie() -> void:
 		return
 	if progressif or args.has("--pont") or (OS.has_feature("web") and Pont.actif):
 		partie.brancher_pont()
-		if not args.has("--pont"):
+		# jamais de démo dans la page télé : une page lente à répondre y verrait une fausse partie
+		if not args.has("--pont") and not Pont.dans_une_page:
 			get_tree().create_timer(2.5).timeout.connect(_secours_demo)
 		return
 	_lancer_demo(args)
@@ -240,7 +308,6 @@ func _secours_demo() -> void:
 func _construire_quai() -> void:
 	quai = SCENE_QUAI.instantiate() as QuaiSceneScript
 	quai.name = "Quai"
-	quai.qualite_haute = qualite_haute
 	quai.visible = false
 	add_child(quai)
 	quai.afficher_plateau.connect(_sur_affichage_quai)
@@ -267,20 +334,12 @@ func _montrer_plateau(montrer_plateau: bool) -> void:
 		_environnement_plateau.background_color = Color("14206E")
 
 
-func appliquer_qualite_basse() -> void:
-	qualite_haute = false
-	OutilsMesh.contours_actifs = false
-	if quai != null:
-		quai.qualite_haute = false
-	for noeud: Node in find_children("*", "MeshInstance3D", true, false):
-		var mesh: MeshInstance3D = noeud as MeshInstance3D
-		OutilsMesh.retirer_contour(mesh)
-		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for noeud: Node in find_children("*", "Light3D", true, false):
-		(noeud as Light3D).shadow_enabled = false
-
-
 func _lancer_demo(args: PackedStringArray) -> void:
+	if DemoRoulette.demandee():    # `--demo-roulette=8`
+		var essai: DemoRoulette = DemoRoulette.new()
+		add_child(essai)
+		essai.lancer(self)
+		return
 	demo = DemoPartie.new()
 	demo.name = "Demo"
 	add_child(demo)
@@ -296,8 +355,12 @@ func _lancer_demo(args: PackedStringArray) -> void:
 			if sur != "":
 				demo.joueur(act)["position"] = sur
 		demo.publier_etat()
+		if _a_arg("--moment"):
+			demo.moment(_arg_valeur("--moment", "achat"))    # captures : --moment=achat ou --moment=vol
 		if _a_arg("--navette"):
 			demo.navette = int(_arg_valeur("--navette", "1"))
+		if _a_arg("--apercu"):
+			_apercu(_arg_valeur("--apercu", "").split(","))
 		if _a_arg("--surveille"):
 			var m2: PackedStringArray = _arg_valeur("--surveille", "").split(":")
 			var sv: BalayageCamera = BalayageCamera.new()
@@ -328,6 +391,25 @@ func _lancer_demo(args: PackedStringArray) -> void:
 		demo.boucle()
 
 
+## Captures du décor vivant (option `--fixe --apercu=ouest,citerne40,pousses,soir`) : route du Tournesol, total de la
+## Citerne, seize Pousses de huit couleurs, crépuscule.
+func _apercu(quoi: PackedStringArray) -> void:
+	for mot: String in quoi:
+		if mot in Tournesol.ANGLES:
+			tourner_tournesol(mot, 0.0)
+		elif mot.begins_with("citerne"):
+			afficher_citerne(int(mot.trim_prefix("citerne")), false)
+		elif mot == "soir":
+			crepuscule(true, 0.0)
+		elif mot == "pousses":
+			var teintes: Array = COULEURS_JOUEUR.values()
+			var liste: Array = []
+			for cid: String in donnees.ordre_ids:
+				if donnees.type_case(cid) in ["bleue", "rouge"] and liste.size() < 16 and hash(cid) % 5 < 2:
+					liste.append({"caseId": cid, "couleur": teintes[liste.size() % teintes.size()]})
+			poser_pousses(liste)
+
+
 ## Démonstration du cadrage du dé (option `--fixe --actif=<id> --de`, avec `--video`) : un lancer toutes les 4 s.
 func _boucle_de(act: String) -> void:
 	demo.actif = act if act != "" else "j1"
@@ -348,25 +430,20 @@ func _boucle_de(act: String) -> void:
 func _boucle_marche(act: String, pas: int) -> void:
 	await demo.attendre(2.0)
 	while true:
-		await demo.tour_de(act, pas, _arg_valeur("--routes", "P03").split(","), false)
+		await demo.tour_de(act, pas, _arg_valeur("--routes", "P03").split(","))
 
 
-## Volumes suspendus (cases des navettes, supports, arcs) que la caméra de suivi doit éviter.
+## Volumes hauts (quais, vaisseaux) que la caméra de suivi doit éviter, présents ou non : un vaisseau peut arriver.
 func volumes_camera() -> Array[AABB]:
 	var res: Array[AABB] = []
-	var racines: Array[Node] = [navettes]
-	for cid: String in cases.keys():
-		if donnees.navette_de_case(cid) != 0:
-			racines.append(cases[cid])
-	for racine: Node in racines:
-		for n: Node in racine.find_children("*", "MeshInstance3D", true, false):
-			var m: MeshInstance3D = n as MeshInstance3D
-			if m.mesh == null or m.get_aabb().size.y > 6.0:
-				continue
-			var boite: AABB = m.global_transform * m.get_aabb()
-			if boite.size.x + boite.size.z < 0.5:
-				continue
-			res.append(boite)
+	for n: Node in navettes.find_children("*", "MeshInstance3D", true, false):
+		var m: MeshInstance3D = n as MeshInstance3D
+		if m.mesh == null:
+			continue
+		var boite: AABB = m.global_transform * m.get_aabb()
+		if boite.size.y < 0.5:
+			continue    # planches et anneaux au ras du sol
+		res.append(boite)
 	return res
 
 
@@ -377,7 +454,7 @@ func _rng_decor() -> RandomNumberGenerator:
 
 
 func _environnement() -> void:
-	var env: Environment = Environment.new()
+	var env: Environment = Lumiere.environnement(Color("14206E"))
 	_environnement_plateau = env
 	var ciel: Sky = Sky.new()
 	var mat: ShaderMaterial = ShaderMaterial.new()
@@ -385,24 +462,16 @@ func _environnement() -> void:
 	ciel.sky_material = mat
 	env.background_mode = Environment.BG_SKY
 	env.sky = ciel
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("7C86E0")
-	env.ambient_light_energy = 0.42
-	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	var we: WorldEnvironment = WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
-	soleil = DirectionalLight3D.new()
+	soleil = Lumiere.soleil(true)
 	soleil.name = "Soleil"
-	soleil.light_color = Color("FFD9A0")
-	soleil.light_energy = 0.5
-	soleil.rotation_degrees = Vector3(-46.0, -38.0, 0.0)
-	soleil.shadow_enabled = qualite_haute
-	soleil.shadow_bias = 0.07
-	soleil.shadow_normal_bias = 1.0
-	soleil.directional_shadow_max_distance = 48.0
-	soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	add_child(soleil)
+	_lumiere_du_soir = Crepuscule.new()
+	_lumiere_du_soir.name = "Crepuscule"
+	add_child(_lumiere_du_soir)
+	_lumiere_du_soir.preparer(soleil, mat)
 
 
 func _demo_lobby() -> void:
@@ -487,63 +556,18 @@ func _construire_cases() -> void:
 		var c: CasePlateau = SCENE_CASE.instantiate() as CasePlateau
 		c.name = cid
 		racine.add_child(c)
-		var suspendue: bool = donnees.navette_de_case(cid) != 0
-		c.configurer(donnees.type_case(cid), 0.35 if suspendue else 1.2)
+		if cid != donnees.depart:    # l’estrade (`PlaceDepart`) tient lieu de case de départ
+			c.configurer(donnees.type_case(cid), float(YAW_QUARTIER.get(donnees.quartier(cid), 0.0)))
 		c.position = donnees.position_case(cid)
 		cases[cid] = c
 
 
 func _construire_blink() -> void:
-	for cid: String in donnees.emplacements_blink:
-		var tor: TorusMesh = TorusMesh.new()
-		tor.inner_radius = 1.2
-		tor.outer_radius = 1.3
-		tor.rings = 40
-		tor.ring_segments = 6
-		var a: MeshInstance3D = MeshInstance3D.new()
-		a.mesh = tor
-		var m: StandardMaterial3D = StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color = Color("FFD23F")
-		a.material_override = m
-		a.scale = Vector3(1, 0.3, 1)
-		a.position = donnees.position_case(cid) + Vector3(0, 0.27, 0)
-		a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_racine_decor.add_child(a)
-		_anneaux_blink[cid] = a
-	_marqueur_blink = Node3D.new()
+	_marqueur_blink = MarqueurBlink.new()
 	_marqueur_blink.name = "Blink"
 	_marqueur_blink.visible = false
+	_marqueur_blink.occupee = func() -> bool: return case_blink != "" and not ids_sur_case(case_blink).is_empty()
 	_racine_decor.add_child(_marqueur_blink)
-	var oeil: Sprite3D = Sprite3D.new()
-	oeil.texture = load("res://assets/pictos/blink-ouvert.svg")
-	oeil.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	oeil.pixel_size = LARGEUR_OEIL / maxf(float(oeil.texture.get_width()), 1.0)
-	oeil.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	oeil.shaded = false
-	oeil.no_depth_test = true
-	oeil.render_priority = 3
-	oeil.position = Vector3(0, 2.2, 0)
-	oeil.name = "Oeil"
-	_marqueur_blink.add_child(oeil)
-	var faisceau: CylinderMesh = CylinderMesh.new()
-	faisceau.top_radius = 0.18
-	faisceau.bottom_radius = 0.95
-	faisceau.height = 2.0
-	faisceau.radial_segments = 24
-	var f: MeshInstance3D = MeshInstance3D.new()
-	f.mesh = faisceau
-	var mf: StandardMaterial3D = StandardMaterial3D.new()
-	mf.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mf.albedo_color = Color(1.0, 0.82, 0.25, 0.28)
-	mf.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	f.material_override = mf
-	f.position = Vector3(0, 1.3, 0)
-	f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_marqueur_blink.add_child(f)
-	var t: Tween = create_tween().set_loops()
-	t.tween_property(oeil, "position:y", 2.4, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	t.tween_property(oeil, "position:y", 2.05, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 func _vue_initiale() -> void:
@@ -570,6 +594,11 @@ func _vue_initiale() -> void:
 	camera.snap()
 	if _a_arg("--mesure"):
 		call_deferred("_mesurer_cases")
+
+
+## Capture d’image avec une vue demandée (`--vue=`, `--cible=`) : la partie ne recadre pas la place de départ.
+func vue_imposee() -> bool:
+	return _a_arg("--vue") or _a_arg("--cible")
 
 
 func _a_arg(prefixe: String) -> bool:
@@ -612,24 +641,103 @@ func yaw_pour_case(case_id: String) -> float:
 	if donnees.navette_de_case(case_id) != 0:
 		return _yaw_derniere_case      # sur une navette : on garde l’angle du départ
 	var q: String = donnees.quartier(case_id)
-	_yaw_derniere_case = float(YAW_CASE.get(case_id, YAW_QUARTIER.get(q, 0.0)))
+	_yaw_derniere_case = float(YAW_QUARTIER.get(q, 0.0))
 	return _yaw_derniere_case
 
 
+## Vaisseaux à quai : la navette `numero` et les suivantes, autant que le serveur en ouvre (`navettes_par_tour`).
+## 0 : aucun.
 func afficher_navette_ouverte(numero: int) -> void:
 	navette_ouverte = numero
-	navettes.afficher_ouverte(numero)
+	donnees.navettes_ouvertes.clear()
+	if numero > 0:
+		for i: int in range(mini(navettes_par_tour, donnees.navettes.size())):
+			donnees.navettes_ouvertes.append((numero - 1 + i) % donnees.navettes.size() + 1)
+	if navettes != null:
+		navettes.afficher_ouvertes(donnees.navettes_ouvertes, complet)
+
+
+## Le serveur dit combien de navettes sont ouvertes (`plateau.navettesOuvertes` ; les trois pendant le tour d’un
+## joueur qui a joué la Clé de navette).
+func _lire_navettes_par_tour(etat: Dictionary) -> void:
+	var pl: Variant = etat.get("plateau")
+	var liste: Variant = (pl as Dictionary).get("navettesOuvertes") if typeof(pl) == TYPE_DICTIONARY else null
+	if typeof(liste) == TYPE_ARRAY:
+		navettes_par_tour = (liste as Array).size()
+
+
+## Attraction posée près de sa case : « serre », « lunette », « pie », « cueillette », « citerne », « tournesol ». Le nœud
+## est au pied du modèle, son avant (+Z) vers la caméra ; ce qui bouge dedans a un nom (voir CLAUDE.md, « Attractions »).
+## null si le plateau n’est pas construit ou si l’attraction n’existe pas.
+func ancre_attraction(id: String) -> Node3D:
+	for q: Quartier in quartiers.values():
+		if q.attractions.has(id):
+			return q.attractions[id]
+	return null
+
+
+## Le Grand Tournesol pivote vers « est » ou « ouest » : cette route s’allume, l’autre se ferme. `duree` 0 : tout de suite.
+func tourner_tournesol(cote: String, duree: float) -> void:
+	if not Tournesol.ANGLES.has(cote):
+		return
+	_cote_tournesol = cote
+	var t: Tournesol = ancre_attraction("tournesol") as Tournesol
+	if t != null:
+		t.tourner(cote, duree)
+		chemins.eclairer_route(cote, duree)
+
+
+## Niveau d’eau et nombre de pièces de la Citerne.
+func afficher_citerne(total: int, anime: bool) -> void:
+	_total_citerne = total
+	var c: Citerne = ancre_attraction("citerne") as Citerne
+	if c != null:
+		c.afficher(total, anime)
+
+
+## Une Pousse à la couleur de son propriétaire, au bord de la case.
+func planter_pousse(case_id: String, couleur: Color, anime: bool) -> void:
+	if pousses != null:
+		pousses.planter(case_id, couleur, anime)
+	else:
+		_liste_pousses.append({"caseId": case_id, "couleur": couleur})
+
+
+func faner_pousse(case_id: String, anime: bool) -> void:
+	if pousses != null:
+		pousses.faner(case_id, anime)
+	else:
+		_liste_pousses = _liste_pousses.filter(func(p: Dictionary) -> bool: return str(p.get("caseId", "")) != case_id)
+
+
+## Toutes les Pousses d’un coup, sans animation. Chaque élément : `caseId`, et `couleur` (Color) ou `joueurId`, comme dans
+## `EtatPublic.plateau.pousses`.
+func poser_pousses(liste: Array) -> void:
+	var completes: Array = []
+	for p: Dictionary in liste:
+		var teinte: Variant = p.get("couleur", joueur(str(p.get("joueurId", ""))).get("couleur"))
+		completes.append({"caseId": str(p.get("caseId", "")), "couleur": teinte if teinte is Color else Color.WHITE})
+	_liste_pousses = completes
+	if pousses != null:
+		pousses.poser(completes)
+
+
+## Le soir tombe (dernier quart de la partie), ou le jour revient. `duree` 0 : tout de suite.
+func crepuscule(oui: bool, duree: float) -> void:
+	_lumiere_du_soir.basculer(oui, duree)
 
 
 func placer_blink(case_id: String) -> void:
+	if case_blink != case_id and cases.has(case_blink):
+		(cases[case_blink] as CasePlateau).montrer_blink(false)
+	if cases.has(case_id):
+		(cases[case_id] as CasePlateau).montrer_blink(true)
 	case_blink = case_id
 	if not donnees.a_case(case_id):
 		_marqueur_blink.visible = false
 		return
 	_marqueur_blink.visible = true
 	_marqueur_blink.position = donnees.position_case(case_id) + Vector3(0, HAUT_CASE, 0)
-	for cid: String in _anneaux_blink.keys():
-		(_anneaux_blink[cid] as MeshInstance3D).visible = cid != case_id
 
 
 func position_blink() -> Vector3:
@@ -641,13 +749,23 @@ func marqueur_blink() -> Node3D:
 
 
 func montrer_choix_route(case_id: String, directions: PackedStringArray) -> void:
-	var pts: Array[Vector3] = []
+	var pion: Pion = pions.get(actif_id) as Pion
+	if not donnees.a_case(case_id) or pion == null:
+		fleches.cacher()
+		return
+	var arrivees: Array[Vector3] = []
+	var noms: PackedStringArray = PackedStringArray()
 	for d: String in directions:
 		if donnees.a_case(d):
-			pts.append(donnees.position_case(d) + Vector3(0, HAUT_CASE, 0))
-	fleches.montrer(pts)
-	if not donnees.a_case(case_id):
-		return
+			# une navette : la flèche montre son quai, à côté, et non l’arrivée de l’autre côté du plateau
+			var num: int = donnees.navette_du_lien(case_id, d)
+			if num != 0:
+				arrivees.append(navettes.poste(navettes.quai_depart(num)))
+				cadrer_quai(case_id, navettes.quai_depart(num))
+			else:
+				arrivees.append(donnees.position_case(d) + Vector3(0, HAUT_CASE, 0))
+			noms.append(Recit.route(donnees, case_id, d))
+	fleches.montrer(pion, donnees.position_case(case_id) + Vector3(0, HAUT_CASE, 0), arrivees, noms)
 
 
 func cacher_choix_route() -> void:
@@ -677,8 +795,17 @@ func creer_joueurs(liste: Array) -> void:
 		p.identifiant = c["id"]
 		p.hauteur = 1.5
 		pions[c["id"]] = p
+	_colorer_depart()
 	interface.cartes.vider()
 	interface.cartes.afficher(joueurs, "")
+
+
+func _colorer_depart() -> void:
+	if place_depart != null:
+		var couleurs: Array[Color] = []
+		for j: Dictionary in joueurs:
+			couleurs.append(j["couleur"])
+		place_depart.colorer(couleurs)
 
 
 func joueur(id: String) -> Dictionary:
@@ -711,7 +838,7 @@ func position_pion_sur_case(id: String) -> Vector3:
 	var p: Pion = pions[id]
 	var liste: Array = _sur_case.get(p.case_id, [])
 	var ordre: Array = _ordre_slots(liste)
-	return _slot(p.case_id, ordre.size(), maxi(ordre.find(id), 0))["pos"]
+	return _slot(p.case_id, ordre.size(), maxi(ordre.find(id), 0), id)["pos"]
 
 
 func _ordre_slots(liste: Array) -> Array:
@@ -722,8 +849,12 @@ func _ordre_slots(liste: Array) -> Array:
 	return ordre
 
 
-## Rosace : le pion actif devant et plus grand, les autres en arc derrière lui.
-func _slot(case_id: String, n: int, index: int) -> Dictionary:
+## Rosace : le pion actif devant et plus grand, les autres en arc derrière lui. Au départ, pas de rosace : chacun
+## son socle, le même jusqu’à ce qu’il parte.
+func _slot(case_id: String, n: int, index: int, id: String) -> Dictionary:
+	if case_id == donnees.depart and not donnees.places_depart.is_empty():
+		var place: int = PlaceDepart.place(donnees, _rang(id), joueurs.size())
+		return {"pos": donnees.places_depart[place] + Vector3(0, HAUT_CASE, 0), "echelle": 1.0}
 	var centre: Vector3 = donnees.position_case(case_id) + Vector3(0, HAUT_CASE, 0)
 	if n <= 1:
 		return {"pos": centre, "echelle": 1.25}
@@ -744,12 +875,19 @@ func _slot(case_id: String, n: int, index: int) -> Dictionary:
 	return {"pos": centre + dec, "echelle": echelle}
 
 
+func _rang(id: String) -> int:
+	for i: int in range(joueurs.size()):
+		if str(joueurs[i]["id"]) == id:
+			return i
+	return 0
+
+
 func replacer_toutes(animer: bool) -> void:
 	for case_id: String in _sur_case.keys():
 		var liste: Array = _sur_case[case_id]
 		var ordre: Array = _ordre_slots(liste)
 		for i: int in range(ordre.size()):
-			var s: Dictionary = _slot(case_id, ordre.size(), i)
+			var s: Dictionary = _slot(case_id, ordre.size(), i, ordre[i])
 			var p: Pion = pions[ordre[i]]
 			p.decalage_etiquette = 0.55 if ordre.size() >= 3 else 0.0
 			if animer:
@@ -759,25 +897,106 @@ func replacer_toutes(animer: bool) -> void:
 				p.regler_echelle(s["echelle"])
 
 
-## Désigne le joueur actif : caméra, angle selon le quartier, carte mise en avant.
-func suivre_joueur(id: String) -> void:
+## Un pion fait halte ici sans y rester (Blink, Station, embranchement) : ceux qui s’y trouvent passent derrière lui, en
+## plus petit, pour qu’on voie qui joue. `refermer_place` les remet au milieu quand il repart.
+func faire_place(case_id: String) -> void:
+	refermer_place()
+	var ids: Array = ids_sur_case(case_id)
+	if ids.is_empty() or case_id == donnees.depart:
+		return
+	_case_ouverte = case_id
+	var yaw: float = deg_to_rad(camera.yaw_courant_deg()) if camera != null else 0.0
+	var droite: Vector3 = Vector3(cos(yaw), 0, -sin(yaw))
+	var vers_cam: Vector3 = Vector3(sin(yaw), 0, cos(yaw))
+	var centre: Vector3 = donnees.position_case(case_id) + Vector3(0, HAUT_CASE, 0)
+	var ecart: float = deg_to_rad(62.0)
+	for i: int in range(ids.size()):
+		var a: float = ecart if ids.size() == 1 else lerpf(-ecart, ecart, float(i) / float(ids.size() - 1))
+		(pions[ids[i]] as Pion).glisser_vers(centre + droite * sin(a) * 1.35 - vers_cam * cos(a) * 1.1, 0.72)
+
+
+func refermer_place() -> void:
+	if _case_ouverte == "":
+		return
+	_case_ouverte = ""
+	replacer_toutes(true)
+
+
+## Désigne le joueur actif : caméra, angle selon le quartier, carte mise en avant. Sur la place de départ, la caméra
+## cadre toute la rangée, sauf s’il est déjà `en_route`.
+func suivre_joueur(id: String, en_route: bool = false) -> void:
 	actif_id = id
 	if not pions.has(id):
 		return
 	var p: Pion = pions[id]
+	for autre: Pion in pions.values():
+		autre.regarder(p)
+	if p.case_id == donnees.depart and not en_route and cadrer_depart():
+		return
 	camera.regler_yaw(yaw_pour_case(p.case_id))
 	camera.suivre(p)
 
 
-## Survol de début de manche : la caméra traverse les quatre quartiers puis le Blink.
+## Cadre la rangée de départ : tous les socles occupés, l’arche derrière, dans la zone d’action (à droite de la
+## colonne des scores). Faux si le plateau n’a pas de place de départ.
+func cadrer_depart() -> bool:
+	if donnees.places_depart.is_empty():
+		return false
+	var n: int = maxi(joueurs.size(), 1)
+	var a: Vector3 = donnees.places_depart[PlaceDepart.place(donnees, 0, n)]
+	var b: Vector3 = donnees.places_depart[PlaceDepart.place(donnees, n - 1, n)]
+	var largeur: float = maxf(absf(b.x - a.x) + LARGEUR_PION, LARGEUR_DEPART_MIN)
+	var distance: float = largeur / LARGEUR_DEPART_MAX * DISTANCE_DEPART
+	var yaw: float = yaw_pour_case(donnees.depart)
+	oeil.position = _oeil_pour((a + b) * 0.5 + REGARD_DEPART, yaw, distance, ELEVATION_DEPART)
+	camera.regler_yaw(yaw)
+	camera.suivre(oeil)
+	camera.zoom(distance, ELEVATION_DEPART)
+	return true
+
+
+## Cadre un quai depuis la case qu’il dessert : on voit le vaisseau, le pion et le bout du chemin.
+func cadrer_quai(case_id: String, quai_id: String) -> void:
+	oeil.position = _regard_quai(case_id, quai_id)
+	camera.regler_yaw(yaw_pour_case(case_id))
+	camera.suivre(oeil)
+	camera.zoom(DISTANCE_QUAI)
+
+
+## Même cadre, rejoint en glissant au ras du plateau depuis le cadre en cours.
+func glisser_vers_quai(t: Tween, case_id: String, quai_id: String, duree: float) -> void:
+	camera.regler_yaw(yaw_pour_case(case_id))
+	t.tween_property(oeil, "position", _regard_quai(case_id, quai_id), duree).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func _regard_quai(case_id: String, quai_id: String) -> Vector3:
+	var c: Vector3 = donnees.position_case(case_id)
+	var q: Vector3 = navettes.poste(quai_id)
+	var yaw: float = yaw_pour_case(case_id)
+	var vers_camera: Vector3 = Vector3(sin(deg_to_rad(yaw)), 0.0, cos(deg_to_rad(yaw)))
+	var part: float = PART_QUAI_DEVANT if (q - c).dot(vers_camera) > 0.0 else PART_QUAI_DERRIERE
+	return _oeil_pour(c.lerp(q, part), yaw, DISTANCE_QUAI, camera.elevation_suivi_deg)
+
+
+## Où poser l’œil pour que `point` tombe au milieu de la zone d’action, à droite des scores et au-dessus de la carte
+## du joueur, et non au milieu de l’image.
+func _oeil_pour(point: Vector3, yaw: float, distance: float, elevation: float) -> Vector3:
+	var ecran: Vector2 = get_viewport().get_visible_rect().size
+	var m_par_px: float = 2.0 * tan(deg_to_rad(camera.fov * 0.5)) * distance / ecran.y
+	var ecart: Vector2 = (ZoneEcran.action(ecran).get_center() - ecran * 0.5) * m_par_px
+	var plat: Vector3 = Vector3(-ecart.x, 0.0, -ecart.y / sin(deg_to_rad(elevation)))
+	return point + (plat - camera.decalage_regard).rotated(Vector3.UP, deg_to_rad(yaw))
+
+
+## Survol de début de manche : la caméra traverse les cinq quartiers puis le Blink.
 func survoler_quartiers(duree: float) -> void:
 	var pts: Array[Vector3] = []
 	var yaws: Array[float] = []
-	for q: String in ["potager", "observatoire", "port", "verger"]:
+	for q: String in ["potager", "observatoire", "port", "verger", "clairiere"]:
 		var somme: Vector3 = Vector3.ZERO
 		var n: int = 0
 		for cid: String in donnees.ordre_ids:
-			if donnees.quartier(cid) == q and donnees.navette_de_case(cid) == 0:
+			if donnees.quartier(cid) == q and donnees.navette_de_case(cid) == 0 and cid != donnees.depart:
 				somme += donnees.position_case(cid)
 				n += 1
 		pts.append(somme / maxf(n, 1))

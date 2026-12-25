@@ -3,8 +3,8 @@ extends Node
 ## File d’attente des lots d’événements du serveur. Un lot reçu pendant qu’un autre se joue
 ## est mis en file et joué ensuite, dans l’ordre ; `lot_joue(ids)` est émis une fois par lot,
 ## quand tous ses événements ont été joués (un type inconnu est acquitté sans animation).
-## L’animateur (`jouer(evenements: Array)`, coroutine) reçoit les événements un par un, sauf
-## les `pas` consécutifs d’un même joueur, remis d’un seul bloc pour un enchaînement fluide.
+## L’animateur (`jouer(evenements: Array)`, coroutine) reçoit des groupes préparés par `Regroupement` : la cause
+## avant l’effet, et d’un seul bloc ce qui est une seule action (les `pas` d’un trajet, un transfert de pièces…).
 
 signal lot_joue(ids: PackedStringArray)
 signal file_vide
@@ -13,10 +13,20 @@ signal anomalie(message: String)
 
 const TYPES_CONNUS: PackedStringArray = [
 	"ordre_passage", "tour_joueur", "de", "pas", "deplacement", "pieces", "blink_achete", "blink_vole",
-	"blink_deplace", "objet_utilise", "objet_gagne", "chaos", "rattrapage", "scene", "message",
+	"blink_deplace", "objet_utilise", "objet_gagne", "chaos", "rattrapage", "scene", "message", "notion",
+	"tournesol", "citerne", "citerne_videe", "attraction", "cueillette", "pie", "pousse", "peage", "duel", "duel_resultat", "crepuscule", "paris",
 ]
-## Un événement qui dure plus que cela est abandonné : le serveur a sa propre marge de secours.
-const DELAI_MAX_S: float = 12.0
+## Les moments de la Clairière et des attractions ont une durée fixe (`rythme.json`) : s’ils n’ont pas fini `MARGE_MOMENT_S`
+## après elle, ils sont abandonnés et le serveur reçoit tout de même son acquittement.
+const DUREES: Dictionary = {
+	"tournesol": "tournesol_tourne", "citerne": "effet_case", "citerne_videe": "citerne_videe", "attraction": "attraction_arrivee",
+	"cueillette": "cueillette_fin", "pie": "pie_vol", "pousse": "pousse_plantee", "peage": "pousse_peage", "duel": "duel_annonce",
+	"duel_resultat": "duel_des", "crepuscule": "crepuscule",
+}
+const MARGE_MOMENT_S: float = 3.0
+## Un événement qui dure plus que cela est abandonné : le serveur a sa propre marge de secours. Les plus longs
+## prévus : une navette puis 11 sauts (14,2 s avec l’arrêt), le dé d’ordre à huit joueurs (10,1 s), l’annonce de manche (10 s).
+const DELAI_MAX_S: float = 18.0
 ## Marge ajoutée à la durée annoncée d’une scène avant de l’abandonner.
 const MARGE_SCENE_S: float = 2.0
 ## Nombre d’identifiants déjà joués gardés en mémoire (un doublon est acquitté sans être rejoué).
@@ -63,35 +73,21 @@ func _jouer_file() -> void:
 		var lot: Array = _file.pop_front()
 		var ids: PackedStringArray = PackedStringArray()
 		lot = _filtrer_doublons(lot, ids)
-		var i: int = 0
-		while i < lot.size():
-			var e: Variant = lot[i]
-			if typeof(e) != TYPE_DICTIONARY:
+		for groupe: Array in Regroupement.regrouper(lot):
+			if typeof(groupe[0]) != TYPE_DICTIONARY:
 				_signaler("événement ignoré : ce n’est pas un objet")
-				i += 1
 				continue
-			var ev: Dictionary = e
-			if str(ev.get("type", "")) == "" or str(ev.get("id", "")) == "":
-				_signaler("événement sans id ou sans type : %s" % JSON.stringify(ev).left(120))
-			var groupe: Array = [ev]
-			var type: String = str(ev.get("type", ""))
-			if type == "pas":
-				var j: int = i + 1
-				while j < lot.size() and typeof(lot[j]) == TYPE_DICTIONARY \
-						and str((lot[j] as Dictionary).get("type", "")) == "pas" \
-						and str((lot[j] as Dictionary).get("joueurId", "")) == str(ev.get("joueurId", "")):
-					groupe.append(lot[j])
-					j += 1
-				i = j - 1
-			if TYPES_CONNUS.has(type) and animateur != null:
-				await _jouer_groupe(groupe)
-			elif animateur == null:
+			for g: Variant in groupe:
+				if str((g as Dictionary).get("type", "")) == "" or str((g as Dictionary).get("id", "")) == "":
+					_signaler("événement sans id ou sans type : %s" % JSON.stringify(g).left(120))
+			if animateur == null:
 				await get_tree().process_frame
+			elif TYPES_CONNUS.has(Regroupement.type_de(groupe[0])):
+				await _jouer_groupe(groupe)
 			for g: Variant in groupe:
 				var gid: String = str((g as Dictionary).get("id", ""))
 				if gid != "":
 					ids.append(gid)
-			i += 1
 		nb_lots_joues += 1
 		lot_joue.emit(ids)
 	_en_cours = false
@@ -139,11 +135,14 @@ func _jouer_groupe(groupe: Array) -> void:
 	_delai_depasse = false
 	var minuteur: Timer = Timer.new()
 	minuteur.one_shot = true
-	# Une scène annonce sa propre durée (Blinks filants : 15 s par catégorie) : le plafond suit cette durée.
+	# Une scène ou une notion annonce sa propre durée (Blinks filants : 15 s par catégorie) : le plafond la suit.
 	var plafond: float = delai_max_s
-	var premier: Dictionary = groupe[0] as Dictionary
-	if str(premier.get("type", "")) == "scene":
-		plafond = maxf(plafond, float(premier.get("dureeMs", 0)) / 1000.0 + MARGE_SCENE_S)
+	var type: String = Regroupement.type_de(groupe[0])
+	if DUREES.has(type):
+		plafond = minf(plafond, Rythme.duree(DUREES[type]) + MARGE_MOMENT_S)
+	for g: Variant in groupe:
+		if (g as Dictionary).has("dureeMs"):
+			plafond = maxf(plafond, float((g as Dictionary)["dureeMs"]) / 1000.0 + MARGE_SCENE_S)
 	minuteur.wait_time = plafond
 	minuteur.timeout.connect(_sur_delai_depasse.bind(mien))
 	add_child(minuteur)

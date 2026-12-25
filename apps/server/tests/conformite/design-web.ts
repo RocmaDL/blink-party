@@ -17,8 +17,12 @@ export function brancherDesignWeb(): void {
       // Jeux de production : src/mini-jeux/<id>/ ; exemples de la documentation : exemples/<id sans « exemple- »>/.
       // La télé Godot (exemple-cibles-godot, dossier exemples/godot-cibles) n’est volontairement pas contrôlée : c’est un export
       // Godot (wasm), sans DOM écrit à la main ; le nom du dossier ne correspond d’ailleurs pas à l’id, donc il est ignoré.
-      const dossiers = [join(WEB, "src/mini-jeux", id), join(WEB, "exemples", id.replace(/^exemple-/, ""))].filter((d) => existsSync(d));
-      const problemes = dossiers.flatMap((d) => verifierDossier(d, WEB));
+      const exemple = join(WEB, "exemples", id.replace(/^exemple-/, ""));
+      // Tout le dossier des mini-jeux est lu, pour voir le code repris d’un autre jeu ; on ne garde que ce qui touche celui-ci.
+      const problemes = [
+        ...verifierDossier(join(WEB, "src/mini-jeux"), WEB).filter((p) => `${p.fichier} ${p.message}`.includes(`${id}/`)),
+        ...(existsSync(exemple) ? verifierDossier(exemple, WEB) : []),
+      ];
       expect(problemes, `\n${formater(problemes)}`).toEqual([]);
     });
   });

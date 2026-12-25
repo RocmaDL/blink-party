@@ -13,8 +13,10 @@ export const JOUEURS_MIN = 3;
 export const JOUEURS_MAX = 8;
 export const PSEUDO_MAX = 12;
 
-export const DUREES_MINUTES = [30, 60, 90] as const;
+/** Durées proposées au lobby. Pas moins de 60 : un mini-jeu dure au moins 5 minutes, et une partie a au moins 4 tours. */
+export const DUREES_MINUTES = [60, 90, 120] as const;
 export type DureeMinutes = (typeof DUREES_MINUTES)[number];
+export const DUREE_MINUTES_DEFAUT: DureeMinutes = 90;
 
 export const ASTRES = ["anneau", "croissant", "comete", "caillou", "soleil", "nuage", "satellite", "fusee"] as const;
 export type Astre = (typeof ASTRES)[number];
@@ -43,7 +45,7 @@ export const COULEUR_PAR_DEFAUT: Record<Astre, Couleur> = {
   fusee: "lune",
 };
 
-/** Identifiants des 9 objets du 31 (game-design/04-objets-et-boutique.md). */
+/** Objets du jeu : les 9 de la Station (game-design/04-objets-et-boutique.md), puis la Graine, vendue à la Serre seulement. */
 export const OBJETS = [
   "de_double",
   "de_choisi",
@@ -54,8 +56,10 @@ export const OBJETS = [
   "peau_de_banane",
   "echangeur",
   "bouclier",
+  "graine",
 ] as const;
 export type IdObjet = (typeof OBJETS)[number];
 
-export const TYPES_CASE = ["bleue", "rouge", "blink", "boutique", "chaos", "cadeau", "vol_blink"] as const;
+/** `vol_blink` : la Pie. Les quatre derniers : attractions de quartier (`serre`, `lunette`, `cueillette`) et centre (`citerne`). */
+export const TYPES_CASE = ["bleue", "rouge", "blink", "boutique", "chaos", "cadeau", "vol_blink", "depart", "serre", "lunette", "cueillette", "citerne"] as const;
 export type TypeCase = (typeof TYPES_CASE)[number];

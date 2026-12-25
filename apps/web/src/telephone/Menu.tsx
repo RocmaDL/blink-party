@@ -11,6 +11,10 @@ export interface PropsMenuBandeau {
   surPleinEcran: () => void;
   surProfil: () => void;
   surQuitter: () => void;
+  /** Capitaine seulement, pendant la partie : arrête tous les chronos. */
+  surPause?: () => void;
+  /** Capitaine seulement, s’il y a quelqu’un d’autre à qui donner le rang. */
+  surDonnerRang?: () => void;
   /** Capitaine seulement : état du son de la télé et bascule (absent = pas d’entrée dans le menu). */
   sonTele?: { actif: boolean; basculer: () => void };
   /** Prévient le parent que le menu s’ouvre ou se ferme. */
@@ -26,7 +30,7 @@ function Entree({ onClick, children, danger = false }: { onClick: () => void; ch
 }
 
 /** Menu du bandeau : bouton rond de 48 × 48 px (trois points) qui ouvre une liste accessible. */
-export function MenuBandeau({ lobby, pleinEcranPossible, surInviter, surPleinEcran, surProfil, surQuitter, sonTele, surChangement }: PropsMenuBandeau) {
+export function MenuBandeau({ lobby, pleinEcranPossible, surInviter, surPleinEcran, surProfil, surQuitter, surPause, surDonnerRang, sonTele, surChangement }: PropsMenuBandeau) {
   const [ouvert, setOuvert] = useState(false);
   const bouton = useRef<HTMLButtonElement>(null);
   const liste = useRef<HTMLDivElement>(null);
@@ -105,6 +109,7 @@ export function MenuBandeau({ lobby, pleinEcranPossible, surInviter, surPleinEcr
       </button>
       {ouvert && (
         <div ref={liste} id={id} role="menu" aria-label="Menu de la partie" className="menu-tel__liste">
+          {surPause && <Entree onClick={choisir(surPause)}>Mettre en pause</Entree>}
           {lobby && <Entree onClick={choisir(surInviter)}>Inviter quelqu’un</Entree>}
           {sonTele && (
             <button type="button" role="menuitemcheckbox" aria-checked={sonTele.actif} className="menu-tel__entree menu-tel__entree--bascule" onClick={sonTele.basculer}>
@@ -114,6 +119,7 @@ export function MenuBandeau({ lobby, pleinEcranPossible, surInviter, surPleinEcr
           )}
           {pleinEcranPossible && <Entree onClick={choisir(surPleinEcran)}>Plein écran</Entree>}
           {lobby && <Entree onClick={choisir(surProfil)}>Changer mon profil</Entree>}
+          {surDonnerRang && <Entree onClick={choisir(surDonnerRang)}>Changer de Capitaine</Entree>}
           <Entree danger onClick={choisir(surQuitter)}>Quitter la partie</Entree>
         </div>
       )}

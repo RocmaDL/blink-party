@@ -1,0 +1,49 @@
+/* Mème pas peur, écran de la télé : 1728 × 876 px de zone de jeu, 972 px quand un mème prend tout l’écran. */
+.mpp-tele-intro, .mpp-tele-ecriture, .mpp-tele-scene { --mpp-min: var(--tv-min); }
+.mpp-tele-intro { width: 100%; height: 100%; }
+/* Titre, mème, légende, temps, source : le mème prend ce que les autres laissent. */
+.mpp-tele-ecriture { height: 868px; display: flex; flex-direction: column; justify-content: center; gap: var(--e-4); }
+.mpp-tele-ecriture p { margin: 0; }
+
+/* Un mème montré à la table : 1728 × 972 px, sans la ligne du haut. L’état tout contre un mème haut ou carré, l’ensemble
+   au milieu. Un mème très étroit s’écarte un peu : à eux deux, ils tiennent 1300 px. */
+.mpp-tele-scene {
+  --cote: min(1232px, 972px * var(--rapport));
+  height: 972px; display: grid; justify-content: center; gap: var(--e-5) max(var(--e-7), 1300px - 448px - var(--cote));
+  grid-template: "meme etat" minmax(0, 1fr) "meme source" auto / var(--cote) 448px;
+}
+.mpp-tele-scene > .mpp-place { grid-area: meme; }
+.mpp-tele-etat { grid-area: etat; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: var(--e-5); }
+.mpp-tele-scene > .mpp-tele-source { grid-area: source; }
+.mpp-tele-scene p { margin: 0; }
+/* …et dessous quand il est large : une ligne de 120 px, la source dans la marge de droite. */
+.mpp-tele-scene--large { gap: var(--e-5); grid-template: "meme source" minmax(0, 1fr) "etat etat" 120px / minmax(0, 1fr) 200px; }
+.mpp-tele-scene--large > .mpp-place { place-items: center start; }
+.mpp-tele-scene--large > .mpp-tele-source { align-self: end; }
+.mpp-tele-scene--large .mpp-tele-etat { flex-direction: row; align-items: center; justify-content: flex-start; gap: var(--e-7); }
+.mpp-tele-scene--large .mpp-tele-temps { flex: 1 1 0; }
+.mpp-tele-scene--large .mpp-tele-manche { order: 1; margin-left: auto; text-align: right; }
+
+.mpp-tele-manche { font: 700 var(--tv-texte)/1.15 var(--police-texte); color: var(--texte-doux); text-wrap: balance; }
+.mpp-tele-compte { font: 700 var(--tv-texte)/1.2 var(--police-texte); color: var(--texte-doux); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mpp-tele-legende { font: 400 var(--tv-texte)/1.2 var(--police-texte); color: var(--texte-doux); text-wrap: balance; }
+.mpp-tele-legende b { font-weight: 700; color: var(--texte); }
+.mpp-tele-aucun { color: var(--texte-doux); }
+.mpp-tele-source { font: 400 var(--tv-min)/1.2 var(--police-texte); color: var(--texte-doux); }
+
+.mpp-tele-verdict { display: flex; flex-direction: column; align-items: flex-start; gap: var(--e-3); animation: mpp-tele-arrivee var(--d-moyen) var(--courbe-rebond) both; }
+.mpp-tele-auteur { font: 700 var(--tv-chiffre)/1.1 var(--police-texte); overflow-wrap: anywhere; }
+.mpp-tele-points { font: 800 calc(var(--tv-affiche) * 0.76)/1 var(--police-titre); white-space: nowrap; letter-spacing: var(--approche-titre); font-variant-numeric: tabular-nums; }
+.mpp-tele-votes { list-style: none; margin: var(--e-4) 0 0; padding: 0; display: grid; gap: var(--e-4); }
+.mpp-tele-votes > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-2); }
+.mpp-tele-votes .mpp-dessin { width: 60px; height: 60px; margin-right: var(--e-2); }
+
+.mpp-tele-scene--large .mpp-tele-verdict { width: 100%; flex-direction: row; align-items: center; gap: var(--e-5); }
+.mpp-tele-scene--large .mpp-tele-auteur { font-size: var(--tv-texte); }
+.mpp-tele-scene--large .mpp-tele-points { font-size: var(--tv-titre); }
+.mpp-tele-scene--large .mpp-tele-votes { margin: 0 0 0 auto; display: flex; gap: var(--e-6); }
+
+@keyframes mpp-tele-arrivee { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .mpp-tele-verdict { animation: none; }
+}

@@ -2,15 +2,13 @@
 import type { IdJoueur } from "@blink/shared";
 import { REGISTRE_MINI_JEUX } from "../mini-jeux/index.js";
 import type { ContexteMiniJeu, JoueurMiniJeu, ModuleMiniJeu, ResultatMiniJeu } from "../mini-jeux/contrat.js";
-import { classerParScores } from "../mini-jeux/classement.js";
+import { classerParScores, tirageAuSort } from "../mini-jeux/classement.js";
 import { tailleJson, validerSchema, type Schema } from "../mini-jeux/schema.js";
-import { besoinsCouverts, CAPACITES_HOTE, DEBIT_MAX_MESSAGES_PAR_SECONDE, MESSAGE_MAX_OCTETS, VUE_MAX_OCTETS } from "../mini-jeux/verification.js";
+import { besoinsCouverts, CAPACITES_HOTE, DEBIT_MAX_MESSAGES_PAR_SECONDE, dureeJeuMs, dureeMinimaleMs, finTropTot, MESSAGE_MAX_OCTETS, VUE_MAX_OCTETS } from "../mini-jeux/verification.js";
 import { Alea, deriverGraine } from "./alea.js";
 import { ErreurJeu } from "./erreurs.js";
 import type { Partie } from "./partie.js";
 import type { JoueurEtat } from "./types.js";
-
-const PLAFOND_MINI_JEU_MS = 240_000;
 
 const avertis = new Set<string>();
 function avertirUneFois(cle: string, texte: string): void {
@@ -46,7 +44,11 @@ export function selectionnerMiniJeu(p: Partie, nombreJoueurs: number): ModuleMin
   if (possibles.length === 0) return null;
   const dernier = p.s.historiqueMiniJeux[p.s.historiqueMiniJeux.length - 1];
   const autres = possibles.filter((m) => m.declaration.id !== dernier);
-  return p.rng.choisir(autres.length > 0 ? autres : possibles);
+  const candidats = autres.length > 0 ? autres : possibles;
+  // Un jeu pas encore joué passe avant les autres : une soirée montre tout le catalogue avant de se répéter.
+  const fois = (m: ModuleMiniJeu): number => p.s.historiqueMiniJeux.filter((id) => id === m.declaration.id).length;
+  const moins = Math.min(...candidats.map(fois));
+  return p.rng.choisir(candidats.filter((m) => fois(m) === moins));
 }
 
 interface Verrou {
@@ -55,6 +57,8 @@ interface Verrou {
   jeuDemande: boolean;
   /** Fin réelle de la phase jeu, imposée par le moteur (null avant le jeu). */
   finJeuA: number | null;
+  /** Heure avant laquelle le jeu ne doit pas se terminer : 5 minutes après son début (null avant le jeu). */
+  finAuPlusTotA: number | null;
   dureeJeuMs: number;
   /** Débit des messages par joueur : début de la fenêtre d’une seconde, compte, et journal déjà écrit. */
   debit: Map<IdJoueur, { debut: number; n: number; journalise: boolean }>;
@@ -66,18 +70,16 @@ export function chronoMiniJeu(p: Partie): { dureeJeuMs: number; finJeuA: number 
   return v && v.finJeuA !== null ? { dureeJeuMs: v.dureeJeuMs, finJeuA: v.finJeuA } : null;
 }
 
-/** Joueurs dont on peut attendre un message : humains connectés non partis + bots actifs qui ont une stratégie. */
+/** Joueurs dont on peut attendre un message : humains connectés non partis + bots actifs (sauf ceux en panne). */
 function idsPresents(p: Partie): Set<IdJoueur> {
   const mj = p.s.miniJeu;
-  const module = p.miniJeuEnCours?.module;
   const resultat = new Set<IdJoueur>();
   if (!mj) return resultat;
-  const bouge = !!(module?.strategieBot ?? module?.messageBot);
   for (const id of mj.participants) {
     const j = p.trouver(id);
     if (!j) continue;
     if (j.estBot) {
-      if (p.botsActifs && bouge) resultat.add(id);
+      if (p.botsActifs && !p.bots.enPanne(id)) resultat.add(id);
     } else if (j.connecte && !mj.departs.includes(id)) {
       resultat.add(id);
     }
@@ -97,8 +99,8 @@ function nombrePresentsPourMinimum(p: Partie): number {
 
 const verrous = new WeakMap<Partie, Verrou>();
 
-function versJoueurMiniJeu(j: JoueurEtat): JoueurMiniJeu {
-  return { id: j.id, pseudo: j.pseudo, avatar: j.astre, couleur: j.couleur, connecte: j.connecte || j.estBot };
+export function versJoueurMiniJeu(j: JoueurEtat): JoueurMiniJeu {
+  return { id: j.id, pseudo: j.pseudo, avatar: j.astre, couleur: j.couleur, connecte: j.connecte || j.estBot, bot: j.estBot };
 }
 
 export function entrerMiniJeu(p: Partie): void {
@@ -128,7 +130,7 @@ export function entrerMiniJeu(p: Partie): void {
   };
   s.historiqueMiniJeux.push(decl.id);
   s.sousPhase = "intro";
-  const verrou: Verrou = { enDemarrage: false, introDemandee: false, jeuDemande: false, finJeuA: null, dureeJeuMs: 0, debit: new Map() };
+  const verrou: Verrou = { enDemarrage: false, introDemandee: false, jeuDemande: false, finJeuA: null, finAuPlusTotA: null, dureeJeuMs: 0, debit: new Map() };
   verrous.set(p, verrou);
   const alea = new Alea(graine);
   const participants = joueurs.map((j) => j.id);
@@ -153,6 +155,7 @@ export function entrerMiniJeu(p: Partie): void {
     classementActuel: p.classement().filter((j) => p.estActif(j)).map((j) => j.id),
     nombreJoueurs: joueurs.length,
     graine,
+    graineSoiree: deriverGraine(s.graine, 4242),
     reglages: { sonTele: p.s.sonTele ?? true },
     langue: "fr",
     numeroTour: s.tour,
@@ -176,8 +179,9 @@ export function entrerMiniJeu(p: Partie): void {
       choisir: (liste) => alea.choisir(liste),
     },
     finJeuA: () => verrou.finJeuA,
+    finAuPlusTotA: () => verrou.finAuPlusTotA,
     presents: () => idsPresents(p),
-    classer: (scores, departage) => classerParScores(participants, scores, departage),
+    classer: (scores, departage) => classerParScores(tirageAuSort(participants, graine), scores, departage),
     tele: {
       afficher: (vue) => {
         try {
@@ -197,6 +201,7 @@ export function entrerMiniJeu(p: Partie): void {
           const en = p.miniJeuEnCours;
           if (en) en.dernieresVues.set(id, vue);
           p.ecouteur.vueMiniJeu?.({ joueurId: id }, decl.id, vue);
+          p.bots.vueMiniJeu(id);
         } catch (e) {
           console.error(`[mini-jeu] erreur à l’envoi d’une vue au téléphone ${id} (${decl.id}, salle ${s.code}) :`, e);
         }
@@ -210,6 +215,8 @@ export function entrerMiniJeu(p: Partie): void {
       },
       jeuTermine: () => {
         if (s.miniJeu?.sousPhase !== "jeu") return;
+        const tropTot = finTropTot(decl, { jeuMs: verrou.dureeJeuMs, finAuPlusTotA: verrou.finAuPlusTotA, maintenant: p.horloge.maintenant(), presents: idsPresents(p).size });
+        if (tropTot) avertirUneFois(`trop-tot:${decl.id}`, `[mini-jeu] ${tropTot}`);
         if (verrou.enDemarrage) verrou.jeuDemande = true;
         else finJeu(p);
       },
@@ -222,7 +229,7 @@ export function entrerMiniJeu(p: Partie): void {
     erreurMiniJeu(p, e);
     return;
   }
-  const introMs = dejaJoue ? 5000 : p.durees.introMiniJeuMs;
+  const introMs = dureeIntroMs(p, dejaJoue);
   verrou.enDemarrage = true;
   try {
     p.miniJeuEnCours.instance.demarrerIntro();
@@ -260,7 +267,7 @@ function annulerTour(p: Partie, texte: string): void {
 function erreurMiniJeu(p: Partie, e: unknown): void {
   console.error(`[mini-jeu] erreur (salle ${p.s.code}, phase ${p.s.phase}, mini-jeu ${p.s.miniJeu?.id ?? "?"}) : tour annulé.`, e);
   if (p.s.phase !== "mini_jeu" || !p.s.miniJeu || p.s.miniJeu.annule) return;
-  annulerTour(p, "Le mini-jeu a rencontré un problème : le tour continue.");
+  annulerTour(p, "Le mini-jeu a rencontré un problème : le tour continue.");
 }
 
 /** Chemin d’annulation pour le cœur (exception d’un minuteur du moteur pendant un mini-jeu). */
@@ -279,9 +286,11 @@ export function verifierMinimumMiniJeu(p: Partie, aLaFin = false): boolean {
   if (p.s.phase !== "mini_jeu" || !mj || !en || mj.sousPhase !== "jeu" || mj.annule) return false;
   if (nombrePresentsPourMinimum(p) >= en.module.declaration.joueursMin) return false;
   if (!aLaFin && en.module.declaration.retourAutorise) return false;
-  annulerTour(p, "Trop de joueurs ont quitté : le mini-jeu est annulé, le tour continue.");
+  annulerTour(p, "Trop de joueurs ont quitté : le mini-jeu est annulé, le tour continue.");
   return true;
 }
+
+const dureeIntroMs = (p: Partie, dejaJoue: boolean): number => (dejaJoue ? Math.min(p.durees.introMiniJeuConnuMs, p.durees.introMiniJeuMs) : p.durees.introMiniJeuMs);
 
 function finIntro(p: Partie): void {
   const mj = p.s.miniJeu;
@@ -293,12 +302,12 @@ function finIntro(p: Partie): void {
   p.s.sousPhase = "jeu";
   const decl = en.module.declaration;
   const dejaJoue = p.s.historiqueMiniJeux.filter((id) => id === decl.id).length > 1;
-  const introMs = dejaJoue ? 5000 : p.durees.introMiniJeuMs;
-  const plafond = Math.min(decl.dureeMaxSecondes * 1000, PLAFOND_MINI_JEU_MS);
-  const jeuMs = Math.max(5000, Math.min(decl.dureeJeuSecondes * 1000, plafond - introMs - p.durees.resultatsMiniJeuMs));
+  const introMs = dureeIntroMs(p, dejaJoue);
+  const jeuMs = dureeJeuMs(decl, introMs, p.durees.resultatsMiniJeuMs);
   // Fin réelle, connue du jeu dès demarrerJeu (ctx.finJeuA()) : la même que le minuteur et `phaseFinA`.
   verrou.dureeJeuMs = jeuMs;
   verrou.finJeuA = p.horloge.maintenant() + jeuMs;
+  verrou.finAuPlusTotA = p.horloge.maintenant() + dureeMinimaleMs(decl, jeuMs);
   verrou.enDemarrage = true;
   try {
     en.instance.demarrerJeu();
@@ -312,8 +321,13 @@ function finIntro(p: Partie): void {
     return;
   }
   p.minuterPhase(jeuMs, () => finJeu(p));
+  p.bots.planifierMiniJeu();
+}
+
+/** Un bot en panne est déjà sorti de `ctx.presents()` : on prévient le jeu, comme pour un départ, qu’il n’attende plus. */
+export function prevenirBotEnPanne(p: Partie, id: IdJoueur): void {
   try {
-    p.bots.planifierMiniJeu();
+    p.miniJeuEnCours?.instance.joueurDeconnecte(id);
   } catch (e) {
     erreurMiniJeu(p, e);
   }
@@ -371,11 +385,24 @@ function finResultats(p: Partie): void {
   p.aller("recompenses");
 }
 
+/** Outil de secours : fait comme si le temps de l’étape en cours (annonce, jeu, résultats) était écoulé. */
+export function avancerMiniJeu(p: Partie): void {
+  const sousPhase = p.s.miniJeu?.sousPhase;
+  if (sousPhase === "intro") finIntro(p);
+  else if (sousPhase === "jeu") finJeu(p);
+  else finResultats(p);
+}
+
+/** Outil de secours : annule le mini-jeu en cours, tout le monde reçoit le même gain. */
+export function annulerMiniJeu(p: Partie): void {
+  annulerTour(p, "Le mini-jeu est annulé : tout le monde reçoit les mêmes pièces.");
+}
+
 export function messageMiniJeu(p: Partie, j: JoueurEtat, message: unknown): void {
   const mj = p.s.miniJeu;
   const en = p.miniJeuEnCours;
   if (p.s.phase !== "mini_jeu" || !mj || !en) throw new ErreurJeu("hors_phase", "Aucun mini-jeu n’est en cours.");
-  if (!mj.participants.includes(j.id)) throw new ErreurJeu("spectateur", "Tu regardes ce mini-jeu : tu joueras au prochain.");
+  if (!mj.participants.includes(j.id)) throw new ErreurJeu("spectateur", "Tu regardes ce mini-jeu : tu joueras au prochain.");
   if (mj.departs.includes(j.id) && !en.module.declaration.retourAutorise) {
     throw new ErreurJeu("hors_jeu", "Tu as quitté ce mini-jeu.");
   }

@@ -1,0 +1,1971 @@
+{
+  "genere": "Fichier généré par « npm run composants » : ne pas modifier à la main.",
+  "composants": [
+    {
+      "nom": "BlocTitre",
+      "dossier": "src/composants/bloc-titre",
+      "classe": "bp-bloc-titre",
+      "famille": "message",
+      "role": "Le texte principal d’un écran de télé : la question posée, puis la réponse révélée.",
+      "surfaces": [
+        "tele"
+      ],
+      "variantes": {
+        "question": "Ce qu’on demande aux joueurs. Il est là dès le début, sans animation.",
+        "reponse": "Ce qu’il fallait trouver, en mots : un titre, une ville. Il arrive avec un rebond.",
+        "chiffre": "Ce qu’il fallait trouver, en un nombre."
+      },
+      "etats": [
+        "repos",
+        "arrivée"
+      ],
+      "pasPour": "Le nom du mini-jeu et sa règle : l’hôte les affiche. Le téléphone (EcranCentre).",
+      "motsCles": [
+        "titre",
+        "question",
+        "revelation",
+        "reponse"
+      ],
+      "props": [
+        {
+          "nom": "titre",
+          "type": "ReactNode",
+          "requis": true,
+          "role": "La question, la réponse ou le nombre."
+        },
+        {
+          "nom": "surtitre",
+          "type": "ReactNode",
+          "requis": false,
+          "role": "Petite ligne au-dessus : « Extrait 7 », « Le bon nombre »."
+        },
+        {
+          "nom": "sousTitre",
+          "type": "ReactNode",
+          "requis": false,
+          "role": "Ligne sous le titre : l’artiste, le pays."
+        },
+        {
+          "nom": "media",
+          "type": "ReactNode",
+          "requis": false,
+          "role": "Un CadreMedia entre le surtitre et le titre."
+        },
+        {
+          "nom": "variante",
+          "type": "\"question\" | \"reponse\" | \"chiffre\"",
+          "requis": false,
+          "defaut": "\"question\"",
+          "role": "",
+          "valeurs": [
+            "question",
+            "reponse",
+            "chiffre"
+          ]
+        },
+        {
+          "nom": "centre",
+          "type": "boolean",
+          "requis": false,
+          "defaut": "false",
+          "role": "Centre le texte : quand l’écran ne montre rien d’autre."
+        }
+      ],
+      "herite": null,
+      "exemples": [
+        {
+          "nom": "La question",
+          "surface": "tele",
+          "variante": "question",
+          "code": "<BlocTitre titre={\"Combien de pièces dans le pot\\u00a0?\"} />"
+        },
+        {
+          "nom": "Centré, sur un écran d’introduction",
+          "surface": "tele",
+          "variante": "question",
+          "code": "<BlocTitre centre titre=\"Films cultes\" sousTitre=\"6 extraits. Le titre vaut tous les points, l’artiste la moitié.\" />"
+        },
+        {
+          "nom": "La réponse, avec une image",
+          "surface": "tele",
+          "variante": "reponse",
+          "code": "<BlocTitre variante=\"reponse\" surtitre=\"Extrait 7\" media={<CadreMedia src=\"/da/mira.svg\" taille={240} />} titre=\"Here Comes Santa Claus\" sousTitre=\"Doris Day\" />"
+        },
+        {
+          "nom": "La réponse est un nombre",
+          "surface": "tele",
+          "variante": "chiffre",
+          "code": "<BlocTitre variante=\"chiffre\" surtitre=\"Le bon nombre\" titre={107} />"
+        }
+      ],
+      "miniJeux": [
+        "balade-mystere",
+        "blind-test",
+        "ca-va-sauter",
+        "compte-juste",
+        "meme-pas-peur",
+        "roulette-a-tartes",
+        "tout-pour-ma-pomme"
+      ]
+    },
+    {
+      "nom": "Bouton",
+      "dossier": "src/composants/bouton",
+      "classe": "bp-bouton",
+      "famille": "action",
+      "role": "Le bouton d’action : envoyer, valider, continuer. Il prend la couleur du joueur sur son téléphone.",
+      "surfaces": [
+        "telephone",
+        "tele"
+      ],
+      "variantes": {
+        "principal": "L’action de l’écran. Un seul par écran.",
+        "secondaire": "Une action possible mais pas attendue : annuler, passer.",
+        "blink": "Acheter un Blink, et rien d’autre : c’est le seul bouton jaune. Interdit dans un mini-jeu."
+      },
+      "etats": [
+        "repos",
+        "appui",
+        "désactivé",
+        "attente",
+        "fait"
+      ],
+      "pasPour": "Choisir une réponse parmi plusieurs (Choix). Lancer le dé (disque du téléphone).",
+      "motsCles": [
+        "bouton",
+        "button",
+        "envoyer",
+        "valider"
+      ],
+      "props": [
+        {
+          "nom": "children",
+          "type": "ReactNode",
+          "requis": true,
+          "role": "Le verbe de l’action : « Envoyer », « Valider mon épingle »."
+        },
+        {
+          "nom": "variante",
+          "type": "\"principal\" | \"secondaire\" | \"blink\"",
+          "requis": false,
+          "defaut": "\"principal\"",
+          "role": "",
+          "valeurs": [
+            "principal",
+            "secondaire",
+            "blink"
+          ]
+        },
+        {
+          "nom": "taille",
+          "type": "\"grand\" | \"moyen\" | \"compact\" | \"carre\"",
+          "requis": false,
+          "defaut": "\"grand\"",
+          "role": "`grand` : 64 px. `moyen` : 52 px. `compact` : 48 px, dans une ligne. `carre` : 52 × 52 px, un seul signe.",
+          "valeurs": [
+            "grand",
+            "moyen",
+            "compact",
+            "carre"
+          ]
+        },
+        {
+          "nom": "large",
+          "type": "boolean",
+          "requis": false,
+          "defaut": "false",
+          "role": "Prend toute la largeur."
+        },
+        {
+          "nom": "etat",
+          "type": "\"repos\" | \"attente\" | \"fait\"",
+          "requis": false,
+          "defaut": "\"repos\"",
+          "role": "`attente` : la réponse du serveur n’est pas arrivée. `fait` : c’est envoyé. Les deux bloquent l’appui.",
+          "valeurs": [
+            "repos",
+            "attente",
+            "fait"
+          ]
+        },
+        {
+          "nom": "icone",
+          "type": "ReactNode",
+          "requis": false,
+          "role": "Icône avant le texte."
+        }
+      ],
+      "herite": "button",
+      "exemples": [
+        {
+          "nom": "Action de l’écran",
+          "surface": "telephone",
+          "variante": "principal",
+          "code": "<Bouton large>Envoyer</Bouton>"
+        },
+        {
+          "nom": "Désactivé",
+          "surface": "telephone",
+          "variante": "principal",
+          "code": "<Bouton large disabled>Envoyer</Bouton>"
+        },
+        {
+          "nom": "En attente du serveur",
+          "surface": "telephone",
+          "variante": "principal",
+          "code": "<Bouton large etat=\"attente\">Envoi</Bouton>"
+        },
+        {
+          "nom": "Réponse partie",
+          "surface": "telephone",
+          "variante": "principal",
+          "code": "<Bouton large etat=\"fait\">Envoyé</Bouton>"
+        },
+        {
+          "nom": "Action secondaire",
+          "surface": "telephone",
+          "variante": "secondaire",
+          "code": "<Bouton variante=\"secondaire\" taille=\"moyen\">Passer</Bouton>"
+        },
+        {
+          "nom": "Dans une ligne",
+          "surface": "telephone",
+          "variante": "principal",
+          "code": "<Bouton taille=\"compact\">Choisir</Bouton>"
+        },
+        {
+          "nom": "Un seul signe",
+          "surface": "telephone",
+          "variante": "principal",
+          "code": "<Bouton taille=\"carre\" aria-label=\"Zoomer\">\n  <Icone nom=\"plus\" />\n</Bouton>"
+        },
+        {
+          "nom": "Acheter un Blink",
+          "surface": "telephone",
+          "variante": "blink",
+          "code": "<Bouton variante=\"blink\" large>Acheter un Blink</Bouton>"
+        },
+        {
+          "nom": "Sur la télé",
+          "surface": "tele",
+          "variante": "principal",
+          "code": "<Bouton>Toucher pour lancer le son</Bouton>"
+        }
+      ],
+      "miniJeux": [
+        "balade-mystere",
+        "blind-test",
+        "compte-juste",
+        "meme-pas-peur",
+        "roulette-a-tartes",
+        "tout-pour-ma-pomme"
+      ]
+    },
+    {
+      "nom": "CadreMedia",
+      "dossier": "src/composants/cadre-media",
+      "classe": "bp-cadre-media",
+      "famille": "media",
+      "role": "Le cadre d’une image, d’une carte ou d’une vidéo, avec son crédit et un texte de repli.",
+      "surfaces": [
+        "tele",
+        "telephone"
+      ],
+      "variantes": {
+        "image": "Une image carrée : pochette, photo. Un texte la remplace si elle ne se charge pas.",
+        "libre": "Un contenu dessiné par le jeu : carte, vidéo, SVG. Il prend la largeur disponible."
+      },
+      "etats": [
+        "repos",
+        "erreur"
+      ],
+      "pasPour": "Regrouper du texte ou des boutons (Panneau). Une vidéo plein écran, sans cadre.",
+      "motsCles": [
+        "cadre",
+        "image",
+        "photo",
+        "pochette",
+        "media"
+      ],
+      "props": [
+        {
+          "nom": "variante",
+          "type": "\"image\" | \"libre\"",
+          "requis": false,
+          "defaut": "\"image\"",
+          "role": "",
+          "valeurs": [
+            "image",
+            "libre"
+          ]
+        },
+        {
+          "nom": "src",
+          "type": "string",
+          "requis": false,
+          "role": "Adresse de l’image (variante `image`)."
+        },
+        {
+          "nom": "alt",
+          "type": "string",
+          "requis": false,
+          "defaut": "\"\"",
+          "role": "Ce que montre l’image. Vide si le texte à côté le dit déjà."
+        },
+        {
+          "nom": "taille",
+          "type": "number",
+          "requis": false,
+          "defaut": "360",
+          "role": "Côté de l’image carrée, en pixels (variante `image`)."
+        },
+        {
+          "nom": "repli",
+          "type": "string",
+          "requis": false,
+          "defaut": "\"Image indisponible\"",
+          "role": "Texte affiché si l’image ne se charge pas."
+        },
+        {
+          "nom": "legende",
+          "type": "ReactNode",
+          "requis": false,
+          "role": "Crédit ou légende, sous le cadre."
+        },
+        {
+          "nom": "children",
+          "type": "ReactNode",
+          "requis": false,
+          "role": "Une carte, une vidéo, un dessin (variante `libre`)."
+        }
+      ],
+      "herite": null,
+      "exemples": [
+        {
+          "nom": "Une image",
+          "surface": "tele",
+          "variante": "image",
+          "code": "<CadreMedia src=\"/da/mira.svg\" alt=\"Mira, la lune qui anime la partie\" taille={360} />"
+        },
+        {
+          "nom": "Image introuvable",
+          "surface": "tele",
+          "variante": "image",
+          "code": "<CadreMedia src=\"/introuvable.png\" alt=\"\" taille={360} repli=\"Pochette indisponible\" />"
+        },
+        {
+          "nom": "Un dessin du jeu",
+          "surface": "telephone",
+          "variante": "libre",
+          "code": "<CadreMedia variante=\"libre\" legende=\"Vidéo : Fragile Rovers sur YouTube\">\n  <svg viewBox=\"0 0 300 140\" role=\"img\" aria-label=\"Un chemin entre deux points\">\n    <path d=\"M40 100 Q150 10 260 70\" fill=\"none\" stroke=\"var(--c-lampe)\" strokeWidth={4} strokeDasharray=\"10 9\" />\n  </svg>\n</CadreMedia>"
+        }
+      ],
+      "miniJeux": [
+        "balade-mystere",
+        "blind-test"
+      ]
+    },
+    {
+      "nom": "Champ",
+      "dossier": "src/composants/champ",
+      "classe": "bp-champ",
+      "famille": "saisie",
+      "role": "Un champ à remplir au clavier du téléphone, avec son étiquette, son aide et son message d’erreur.",
+      "surfaces": [
+        "telephone"
+      ],
+      "variantes": {
+        "texte": "Un mot, un titre, un pseudo.",
+        "nombre": "Un nombre à deviner : clavier numérique, chiffres géants, tout le reste est filtré."
+      },
+      "etats": [
+        "repos",
+        "saisie",
+        "désactivé",
+        "erreur"
+      ],
+      "pasPour": "Une réponse à choisir dans une liste (Choix). Rien à saisir sur la télé.",
+      "motsCles": [
+        "champ",
+        "saisie",
+        "input",
+        "formulaire"
+      ],
+      "props": [
+        {
+          "nom": "etiquette",
+          "type": "string",
+          "requis": true,
+          "role": "Ce qu’on demande : « Ton estimation (0 à 999) ». Toujours là, même masquée."
+        },
+        {
+          "nom": "etiquetteMasquee",
+          "type": "boolean",
+          "requis": false,
+          "defaut": "false",
+          "role": "Cache l’étiquette à l’écran ; elle reste lue par les lecteurs d’écran."
+        },
+        {
+          "nom": "valeur",
+          "type": "string",
+          "requis": true,
+          "role": ""
+        },
+        {
+          "nom": "surChange",
+          "type": "(valeur: string) => void",
+          "requis": true,
+          "role": "Reçoit la nouvelle valeur (déjà réduite aux chiffres pour la variante `nombre`)."
+        },
+        {
+          "nom": "surValide",
+          "type": "() => void",
+          "requis": false,
+          "role": "Touche « Entrée » du clavier."
+        },
+        {
+          "nom": "variante",
+          "type": "\"texte\" | \"nombre\"",
+          "requis": false,
+          "defaut": "\"texte\"",
+          "role": "",
+          "valeurs": [
+            "texte",
+            "nombre"
+          ]
+        },
+        {
+          "nom": "action",
+          "type": "ReactNode",
+          "requis": false,
+          "role": "Un bouton sur la même ligne que le champ : avec le clavier ouvert, il reste visible."
+        },
+        {
+          "nom": "aide",
+          "type": "ReactNode",
+          "requis": false,
+          "role": "Une ligne d’aide sous le champ."
+        },
+        {
+          "nom": "erreur",
+          "type": "string | null",
+          "requis": false,
+          "role": "Message d’erreur : remplace l’aide et marque le champ."
+        }
+      ],
+      "herite": "input",
+      "exemples": [
+        {
+          "nom": "Un texte",
+          "surface": "telephone",
+          "variante": "texte",
+          "code": "const [texte, setTexte] = useState(\"\");\nreturn <Champ etiquette=\"Titre (ou artiste, pour la moitié)\" valeur={texte} surChange={setTexte} placeholder=\"Tape ta réponse\" maxLength={60} />;"
+        },
+        {
+          "nom": "Avec son bouton d’envoi",
+          "surface": "telephone",
+          "variante": "texte",
+          "code": "const [texte, setTexte] = useState(\"Get Lucky\");\nreturn <Champ etiquette=\"Titre\" valeur={texte} surChange={setTexte} action={<Bouton taille=\"carre\" aria-label=\"Envoyer\"><Icone nom=\"droite\" /></Bouton>} />;"
+        },
+        {
+          "nom": "Un nombre à deviner",
+          "surface": "telephone",
+          "variante": "nombre",
+          "code": "const [saisie, setSaisie] = useState(\"87\");\nreturn <Champ variante=\"nombre\" etiquette=\"Ton estimation (0 à 999)\" valeur={saisie} surChange={setSaisie} maxLength={3} />;"
+        },
+        {
+          "nom": "Avec une erreur",
+          "surface": "telephone",
+          "variante": "texte",
+          "code": "const [pseudo, setPseudo] = useState(\"Tom\");\nreturn <Champ etiquette=\"Ton pseudo\" valeur={pseudo} surChange={setPseudo} erreur=\"Ce pseudo est déjà pris.\" />;"
+        },
+        {
+          "nom": "Désactivé",
+          "surface": "telephone",
+          "variante": "texte",
+          "code": "<Champ etiquette=\"Ta réponse\" valeur=\"Déjà envoyée\" surChange={() => undefined} disabled aide=\"Une seule réponse par manche.\" />"
+        }
+      ],
+      "miniJeux": [
+        "blind-test",
+        "compte-juste",
+        "meme-pas-peur"
+      ]
+    },
+    {
+      "nom": "Choix",
+      "dossier": "src/composants/choix",
+      "classe": "bp-choix",
+      "famille": "saisie",
+      "role": "Une réponse à prendre parmi quelques-unes : une durée, un mode, une réponse de quiz.",
+      "surfaces": [
+        "telephone"
+      ],
+      "variantes": {
+        "rangee": "Des options très courtes côte à côte : 15, 30, 45 min.",
+        "cartes": "Deux colonnes, avec une précision sous chaque option.",
+        "reponses": "Des réponses de quiz, une par ligne, avec leur lettre."
+      },
+      "etats": [
+        "repos",
+        "appui",
+        "choisie",
+        "désactivée",
+        "verrouillée"
+      ],
+      "pasPour": "Plus de six options (liste de Ligne). Une action immédiate (Bouton).",
+      "motsCles": [
+        "choix",
+        "option",
+        "qcm",
+        "quiz",
+        "segment"
+      ],
+      "props": [
+        {
+          "nom": "etiquette",
+          "type": "string",
+          "requis": true,
+          "role": "Ce qu’on choisit, pour les lecteurs d’écran : « Durée »."
+        },
+        {
+          "nom": "options",
+          "type": "readonly OptionChoix<T>[]",
+          "requis": true,
+          "role": "Deux à six options."
+        },
+        {
+          "nom": "valeur",
+          "type": "T | null",
+          "requis": true,
+          "role": "L’option choisie, ou `null`."
+        },
+        {
+          "nom": "surChoix",
+          "type": "(valeur: T) => void",
+          "requis": true,
+          "role": "Reçoit la valeur touchée."
+        },
+        {
+          "nom": "variante",
+          "type": "\"rangee\" | \"cartes\" | \"reponses\"",
+          "requis": false,
+          "defaut": "\"rangee\"",
+          "role": "",
+          "valeurs": [
+            "rangee",
+            "cartes",
+            "reponses"
+          ]
+        },
+        {
+          "nom": "colonnes",
+          "type": "number",
+          "requis": false,
+          "role": "Nombre de colonnes. Par défaut : toutes sur une rangée, deux pour les cartes, une pour les réponses."
+        },
+        {
+          "nom": "verrouille",
+          "type": "boolean",
+          "requis": false,
+          "defaut": "false",
+          "role": "La réponse est partie : le choix reste visible, on ne peut plus en changer."
+        }
+      ],
+      "herite": null,
+      "exemples": [
+        {
+          "nom": "Options courtes",
+          "surface": "telephone",
+          "variante": "rangee",
+          "code": "const [duree, setDuree] = useState<number | null>(30);\nreturn <Choix etiquette=\"Durée\" options={[15, 30, 45].map((d) => ({ valeur: d, libelle: `${d}\\u00a0min` }))} valeur={duree} surChoix={setDuree} />;"
+        },
+        {
+          "nom": "Avec une précision",
+          "surface": "telephone",
+          "variante": "cartes",
+          "code": "const [mode, setMode] = useState<string | null>(\"fete\");\nreturn (\n  <Choix\n    variante=\"cartes\"\n    etiquette=\"Esprit de la partie\"\n    options={[\n      { valeur: \"fete\", libelle: \"Fête\", detail: \"Avec rattrapage\" },\n      { valeur: \"competition\", libelle: \"Compétition\", detail: \"Sans rattrapage\" },\n    ]}\n    valeur={mode}\n    surChoix={setMode}\n  />\n);"
+        },
+        {
+          "nom": "Réponses de quiz",
+          "surface": "telephone",
+          "variante": "reponses",
+          "code": "const [reponse, setReponse] = useState<string | null>(\"b\");\nreturn (\n  <Choix\n    variante=\"reponses\"\n    etiquette=\"Quelle est la capitale de l’Australie ?\"\n    options={[\n      { valeur: \"a\", libelle: \"Sydney\" },\n      { valeur: \"b\", libelle: \"Canberra\" },\n      { valeur: \"c\", libelle: \"Melbourne\" },\n    ]}\n    valeur={reponse}\n    surChoix={setReponse}\n  />\n);"
+        },
+        {
+          "nom": "Réponse envoyée",
+          "surface": "telephone",
+          "variante": "reponses",
+          "code": "<Choix variante=\"reponses\" etiquette=\"Vrai ou faux\" options={[{ valeur: \"vrai\", libelle: \"Vrai\" }, { valeur: \"faux\", libelle: \"Faux\" }]} valeur=\"faux\" surChoix={() => undefined} verrouille />"
+        }
+      ],
+      "miniJeux": [
+        "meme-pas-peur",
+        "tout-pour-ma-pomme",
+        "trait-pour-trait"
+      ]
+    },
+    {
+      "nom": "Classement",
+      "dossier": "src/composants/classement",
+      "classe": "bp-classement",
+      "famille": "joueurs",
+      "role": "Le résultat d’un mini-jeu, du premier au dernier : rang, joueur, explication et score.",
+      "surfaces": [
+        "tele",
+        "telephone"
+      ],
+      "variantes": {
+        "insere": "La liste seule, à poser dans Colonnes ou au téléphone.",
+        "ecran": "Tout l’écran final de la télé : la liste au centre, une ligne au-dessus et une au-dessous si besoin."
+      },
+      "etats": [
+        "arrivée",
+        "premier",
+        "le mien"
+      ],
+      "pasPour": "L’état des joueurs pendant une manche (ListeJoueurs). Le classement général du plateau, dessiné par Godot.",
+      "motsCles": [
+        "classement",
+        "podium",
+        "resultats",
+        "scores"
+      ],
+      "props": [
+        {
+          "nom": "lignes",
+          "type": "LigneClassement[]",
+          "requis": true,
+          "role": "Du premier au dernier, dans l’ordre donné par le serveur."
+        },
+        {
+          "nom": "etiquette",
+          "type": "string",
+          "requis": false,
+          "defaut": "\"Classement du clin d’œil\"",
+          "role": "Nom de la liste pour les lecteurs d’écran."
+        },
+        {
+          "nom": "unite",
+          "type": "string",
+          "requis": false,
+          "role": "Écrit après chaque score : « pts »."
+        },
+        {
+          "nom": "moi",
+          "type": "string",
+          "requis": false,
+          "role": "Identifiant du joueur à encadrer : le sien, sur son téléphone."
+        },
+        {
+          "nom": "variante",
+          "type": "\"insere\" | \"ecran\"",
+          "requis": false,
+          "defaut": "\"insere\"",
+          "role": "",
+          "valeurs": [
+            "insere",
+            "ecran"
+          ]
+        },
+        {
+          "nom": "issue",
+          "type": "IssueMiniJeu",
+          "requis": false,
+          "role": "`issue` de la vue des résultats : personne en avant si personne n’a marqué, et ce qui départage une égalité."
+        },
+        {
+          "nom": "surtitre",
+          "type": "ReactNode",
+          "requis": false,
+          "role": "Ligne au-dessus du classement (variante `ecran`) : le thème, le catalogue."
+        },
+        {
+          "nom": "note",
+          "type": "ReactNode",
+          "requis": false,
+          "role": "Ligne sous le classement (variante `ecran`)."
+        }
+      ],
+      "herite": null,
+      "exemples": [
+        {
+          "nom": "L’écran final d’un jeu",
+          "surface": "tele",
+          "variante": "ecran",
+          "code": "<Classement variante=\"ecran\" surtitre=\"Films cultes\" note=\"6 extraits joués\" unite=\"pts\" lignes={joueurs.map((joueur, i) => ({ joueur, detail: `${6 - i} titres`, valeur: 400 - i * 85 }))} />"
+        },
+        {
+          "nom": "Avec une explication seulement",
+          "surface": "tele",
+          "variante": "insere",
+          "code": "<Classement lignes={joueurs.map((joueur, i) => ({ joueur, detail: i ? `${107 + i * 11} (écart ${i * 11})` : \"107 (pile)\" }))} />"
+        },
+        {
+          "nom": "Personne n’a marqué",
+          "surface": "tele",
+          "variante": "ecran",
+          "code": "<Classement variante=\"ecran\" surtitre=\"Films cultes\" issue={{ gagnant: false, departage: \"Personne n’a rien trouvé\\u00a0: rangs tirés au sort.\" }} lignes={joueurs.map((joueur) => ({ joueur, detail: \"0 titre\", valeur: 0 }))} />"
+        },
+        {
+          "nom": "Au téléphone, sa ligne encadrée",
+          "surface": "telephone",
+          "variante": "insere",
+          "code": "<Classement moi={joueur.id} unite=\"pts\" lignes={[...joueurs].reverse().map((j, i) => ({ joueur: j, valeur: 400 - i * 85 }))} />"
+        }
+      ],
+      "miniJeux": [
+        "balade-mystere",
+        "blind-test",
+        "ca-va-sauter",
+        "compte-juste",
+        "meme-pas-peur",
+        "roulette-a-tartes",
+        "tout-pour-ma-pomme",
+        "trait-pour-trait"
+      ]
+    },
+    {
+      "nom": "Clavier",
+      "dossier": "src/composants/clavier",
+      "classe": "bp-clavier",
+      "famille": "saisie",
+      "role": "Un clavier AZERTY dessiné par le jeu, pour écrire un mot sans ouvrir celui du téléphone : ni correcteur ni suggestions.",
+      "surfaces": [
+        "telephone"
+      ],
+      "variantes": {},
+      "etats": [
+        "repos",
+        "appui",
+        "désactivé (Envoyer)"
+      ],
+      "pasPour": "Une réponse libre où l’orthographe ne compte pas, un nombre ou un pseudo (Champ).",
+      "motsCles": [
+        "clavier",
+        "azerty",
+        "touches",
+        "lettres"
+      ],
+      "props": [
+        {
+          "nom": "peutEnvoyer",
+          "type": "boolean",
+          "requis": true,
+          "role": "Le mot peut partir. Sinon la touche se grise, mais prévient quand même `surEnvoyer`, au jeu de décider."
+        },
+        {
+          "nom": "surLettre",
+          "type": "(lettre: string) => void",
+          "requis": true,
+          "role": "Une lettre de A à Z, sans accent, dès que le doigt se pose. Garder la même fonction d’un rendu à l’autre."
+        },
+        {
+          "nom": "surEffacer",
+          "type": "() => void",
+          "requis": true,
+          "role": "Retire la dernière lettre. Se répète tant que la touche est tenue."
+        },
+        {
+          "nom": "surEnvoyer",
+          "type": "() => void",
+          "requis": true,
+          "role": "Le joueur envoie son mot."
+        },
+        {
+          "nom": "reperes",
+          "type": "ReperesClavier",
+          "requis": false,
+          "role": "Des lettres à faire remarquer : celles qui manquent au joueur, par exemple."
+        }
+      ],
+      "herite": null,
+      "exemples": [
+        {
+          "nom": "Un mot en cours",
+          "surface": "telephone",
+          "code": "<Clavier peutEnvoyer={false} surLettre={rien} surEffacer={rien} surEnvoyer={rien} />"
+        },
+        {
+          "nom": "Des lettres à repérer, le mot peut partir",
+          "surface": "telephone",
+          "code": "<Clavier peutEnvoyer surLettre={rien} surEffacer={rien} surEnvoyer={rien} reperes={{ lettres: [\"E\", \"K\"], signe: <Icone nom=\"plus\" />, dit: \"à placer\" }} />"
+        }
+      ],
+      "miniJeux": [
+        "ca-va-sauter",
+        "trait-pour-trait"
+      ]
+    },
+    {
+      "nom": "Colonnes",
+      "dossier": "src/composants/colonnes",
+      "classe": "bp-colonnes",
+      "famille": "structure",
+      "role": "L’écran de jeu de la télé en deux colonnes : le sujet à gauche, les joueurs à droite.",
+      "surfaces": [
+        "tele"
+      ],
+      "variantes": {
+        "moities": "Deux moitiés. Le choix par défaut : une question et une liste de joueurs.",
+        "etroite": "Petite colonne à gauche : un nombre, un dessin. Le classement prend le reste.",
+        "large": "Grande colonne à gauche : une carte, une image. La liste compacte à côté.",
+        "classement": "Une image à gauche, le Classement final à droite, pseudos et scores entiers."
+      },
+      "etats": [
+        "repos"
+      ],
+      "pasPour": "Le téléphone (Gabarit). Une image plein écran, avec une bande en bas.",
+      "motsCles": [
+        "colonnes",
+        "deux colonnes",
+        "page tele",
+        "mise en page"
+      ],
+      "props": [
+        {
+          "nom": "gauche",
+          "type": "ReactNode",
+          "requis": true,
+          "role": "Ce qu’on regarde d’abord : la question, la réponse, une carte."
+        },
+        {
+          "nom": "droite",
+          "type": "ReactNode",
+          "requis": true,
+          "role": "Les joueurs : ListeJoueurs ou Classement."
+        },
+        {
+          "nom": "variante",
+          "type": "\"moities\" | \"etroite\" | \"large\" | \"classement\"",
+          "requis": false,
+          "defaut": "\"moities\"",
+          "role": "",
+          "valeurs": [
+            "moities",
+            "etroite",
+            "large",
+            "classement"
+          ]
+        }
+      ],
+      "herite": null,
+      "exemples": [
+        {
+          "nom": "Une question et les réponses",
+          "surface": "tele",
+          "variante": "moities",
+          "code": "<Colonnes\n  gauche={<BlocTitre titre={\"Combien de pièces dans le pot\\u00a0?\"} />}\n  droite={<ListeJoueurs etiquette=\"Réponses\" lignes={joueurs.map((joueur) => ({ joueur, statut: \"réfléchit\" }))} />}\n/>"
+        },
+        {
+          "nom": "Un nombre et le classement",
+          "surface": "tele",
+          "variante": "etroite",
+          "code": "<Colonnes\n  variante=\"etroite\"\n  gauche={<BlocTitre variante=\"chiffre\" surtitre=\"Le bon nombre\" titre={107} />}\n  droite={<Classement lignes={joueurs.map((joueur, i) => ({ joueur, detail: `écart ${i * 11}` }))} />}\n/>"
+        },
+        {
+          "nom": "Une grande image et les points",
+          "surface": "tele",
+          "variante": "large",
+          "code": "<Colonnes\n  variante=\"large\"\n  gauche={<CadreMedia variante=\"libre\" legende=\"Une carte, un dessin, une vidéo\"><div style={{ height: 420, background: \"var(--d-allee)\" }} /></CadreMedia>}\n  droite={<ListeJoueurs variante=\"compacte\" etiquette=\"Points\" lignes={joueurs.map((joueur, i) => ({ joueur, valeur: `+${240 - i * 50}` }))} />}\n/>"
+        },
+        {
+          "nom": "Le gagnant en image et le classement final",
+          "surface": "tele",
+          "variante": "classement",
+          "code": "<Colonnes\n  variante=\"classement\"\n  gauche={<CadreMedia variante=\"libre\" legende=\"Le meilleur de la partie\"><div style={{ height: 420, background: \"var(--d-allee)\" }} /></CadreMedia>}\n  droite={<Classement lignes={joueurs.map((joueur, i) => ({ joueur, valeur: 10_250 - i * 1_300 }))} />}\n/>"
+        }
+      ],
+      "miniJeux": [
+        "balade-mystere",
+        "blind-test",
+        "ca-va-sauter",
+        "compte-juste",
+        "meme-pas-peur",
+        "roulette-a-tartes",
+        "tout-pour-ma-pomme",
+        "trait-pour-trait"
+      ]
+    },
+    {
+      "nom": "EcranCentre",
+      "dossier": "src/composants/ecran-centre",
+      "classe": "bp-ecran-centre",
+      "famille": "message",
+      "role": "Un écran entier sans rien à faire : l’introduction du jeu, « Réponse envoyée », le rang final, une panne.",
+      "surfaces": [
+        "telephone",
+        "tele"
+      ],
+      "variantes": {
+        "intro": "Avant de jouer : le grand pion, le nom du jeu, la règle en une phrase.",
+        "envoye": "La réponse est partie : le pion saute, on relit ce qu’on a envoyé. Se pose aussi au milieu d’un Gabarit.",
+        "resultat": "Un verdict ou un rang, en géant."
+      },
+      "etats": [
+        "repos",
+        "perte"
+      ],
+      "pasPour": "Un écran avec une action (Gabarit). Un message court au-dessus d’un champ (Message).",
+      "motsCles": [
+        "reponse envoyee",
+        "intro",
+        "attente",
+        "rang",
+        "verdict"
+      ],
+      "props": [
+        {
+          "nom": "variante",
+          "type": "\"intro\" | \"envoye\" | \"resultat\"",
+          "requis": false,
+          "defaut": "\"resultat\"",
+          "role": "",
+          "valeurs": [
+            "intro",
+            "envoye",
+            "resultat"
+          ]
+        },
+        {
+          "nom": "joueur",
+          "type": "JoueurAffiche",
+          "requis": false,
+          "role": "Montre l’astre du joueur au-dessus du texte."
+        },
+        {
+          "nom": "surtitre",
+          "type": "ReactNode",
+          "requis": false,
+          "role": "Petite ligne au-dessus : « Ton rang », « Extrait 7 »."
+        },
+        {
+          "nom": "titre",
+          "type": "ReactNode",
+          "requis": false,
+          "role": "Le titre de l’écran : le nom du mini-jeu."
+        },
+        {
+          "nom": "geant",
+          "type": "ReactNode",
+          "requis": false,
+          "role": "Le mot ou le nombre géant : le rang, la réponse envoyée, « Raté »."
+        },
+        {
+          "nom": "ton",
+          "type": "\"neutre\" | \"perte\"",
+          "requis": false,
+          "defaut": "\"neutre\"",
+          "role": "`perte` : le géant prend la couleur des pertes. Le mot doit le dire aussi.",
+          "valeurs": [
+            "neutre",
+            "perte"
+          ]
+        },
+        {
+          "nom": "children",
+          "type": "ReactNode",
+          "requis": false,
+          "role": "Une ou deux phrases."
+        },
+        {
+          "nom": "note",
+          "type": "ReactNode",
+          "requis": false,
+          "role": "Dernière ligne, plus discrète : « Regarde la télé »."
+        }
+      ],
+      "herite": null,
+      "exemples": [
+        {
+          "nom": "Avant de jouer",
+          "surface": "telephone",
+          "variante": "intro",
+          "code": "<EcranCentre variante=\"intro\" joueur={joueur} titre=\"Compte juste\" note=\"Regarde la télé\">\n  Devine le nombre de pièces dans le pot{\"\\u00a0\"}: le plus proche gagne.\n</EcranCentre>"
+        },
+        {
+          "nom": "Réponse envoyée",
+          "surface": "telephone",
+          "variante": "envoye",
+          "code": "<EcranCentre variante=\"envoye\" joueur={joueur} geant={42}>\n  Réponse envoyée. Regarde la télé.\n</EcranCentre>"
+        },
+        {
+          "nom": "Rang final",
+          "surface": "telephone",
+          "variante": "resultat",
+          "code": "<EcranCentre surtitre=\"Ton rang\" geant={3} note=\"Tu as dit 42, écart 65.\">\n  Le bon nombre était <b>107</b>\n</EcranCentre>"
+        },
+        {
+          "nom": "Manche perdue",
+          "surface": "telephone",
+          "variante": "resultat",
+          "code": "<EcranCentre surtitre=\"Extrait 7\" geant=\"Raté\" ton=\"perte\" note=\"Doris Day\">\n  <b>Here Comes Santa Claus</b>\n</EcranCentre>"
+        },
+        {
+          "nom": "Une panne, sur la télé",
+          "surface": "tele",
+          "variante": "resultat",
+          "code": "<EcranCentre titre=\"Le mini-jeu ne se charge pas\">La partie continue.</EcranCentre>"
+        }
+      ],
+      "miniJeux": [
+        "balade-mystere",
+        "blind-test",
+        "ca-va-sauter",
+        "compte-juste",
+        "meme-pas-peur",
+        "roulette-a-tartes",
+        "tout-pour-ma-pomme",
+        "trait-pour-trait"
+      ]
+    },
+    {
+      "nom": "Gabarit",
+      "dossier": "src/composants/gabarit",
+      "classe": "bp-gabarit",
+      "famille": "structure",
+      "role": "L’écran de jeu du téléphone, en trois bandes : la consigne et le temps en haut, le jeu au milieu, l’action sous le pouce.",
+      "surfaces": [
+        "telephone"
+      ],
+      "variantes": {
+        "centre": "Le jeu est petit et centré : un nombre, quelques boutons.",
+        "plein": "Le jeu prend toute la place qui reste : une carte, un dessin.",
+        "clavier": "On tape du texte : le champ reste en haut, le clavier couvre le bas."
+      },
+      "etats": [
+        "repos"
+      ],
+      "pasPour": "Un écran sans action (EcranCentre). La télé : chaque jeu y compose sa page.",
+      "motsCles": [
+        "gabarit",
+        "mise en page",
+        "trois bandes",
+        "layout"
+      ],
+      "props": [
+        {
+          "nom": "consigne",
+          "type": "ReactNode",
+          "requis": true,
+          "role": "La consigne, en une phrase, tout en haut."
+        },
+        {
+          "nom": "minuteur",
+          "type": "ReactNode",
+          "requis": false,
+          "role": "Un Minuteur, sous la consigne."
+        },
+        {
+          "nom": "children",
+          "type": "ReactNode",
+          "requis": true,
+          "role": "La zone du jeu."
+        },
+        {
+          "nom": "bas",
+          "type": "ReactNode",
+          "requis": false,
+          "role": "L’action, sous le pouce : un Bouton `large`, ou une note."
+        },
+        {
+          "nom": "variante",
+          "type": "\"centre\" | \"plein\" | \"clavier\"",
+          "requis": false,
+          "defaut": "\"centre\"",
+          "role": "",
+          "valeurs": [
+            "centre",
+            "plein",
+            "clavier"
+          ]
+        }
+      ],
+      "herite": null,
+      "exemples": [
+        {
+          "nom": "Un nombre à envoyer",
+          "surface": "telephone",
+          "variante": "centre",
+          "code": "const [saisie, setSaisie] = useState(\"\");\nreturn (\n  <Gabarit\n    consigne={<><b>Combien de pièces dans le pot{\"\\u00a0\"}?</b> Le plus proche gagne.</>}\n    minuteur={<Minuteur finA={finA} maintenant={maintenant} />}\n    bas={<Bouton large disabled={saisie === \"\"}>Envoyer</Bouton>}\n  >\n    <Champ variante=\"nombre\" etiquette=\"Ton estimation (0 à 999)\" valeur={saisie} surChange={setSaisie} maxLength={3} />\n  </Gabarit>\n);"
+        },
+        {
+          "nom": "Un dessin qui prend la place",
+          "surface": "telephone",
+          "variante": "plein",
+          "code": "<Gabarit variante=\"plein\" consigne={<b>Où se passe la balade{\"\\u00a0\"}?</b>} minuteur={<Minuteur finA={finA} maintenant={maintenant} />} bas={<Bouton large disabled>Valider mon épingle</Bouton>}>\n  <div style={{ flex: 1, borderRadius: \"var(--r-carte)\", background: \"var(--d-allee)\" }} />\n</Gabarit>"
+        },
+        {
+          "nom": "Un texte à taper",
+          "surface": "telephone",
+          "variante": "clavier",
+          "code": "const [texte, setTexte] = useState(\"\");\nreturn (\n  <Gabarit variante=\"clavier\" consigne={<b>Quel est ce titre{\"\\u00a0\"}?</b>} minuteur={<Minuteur finA={finA} maintenant={maintenant} />} bas={<p>Aucune pénalité pour une erreur</p>}>\n    <Champ etiquette=\"Titre (ou artiste, pour la moitié)\" valeur={texte} surChange={setTexte} placeholder=\"Tape ta réponse\" />\n    <Bouton large disabled={texte === \"\"}>Envoyer</Bouton>\n  </Gabarit>\n);"
+        }
+      ],
+      "miniJeux": [
+        "balade-mystere",
+        "blind-test",
+        "compte-juste",
+        "meme-pas-peur",
+        "tout-pour-ma-pomme",
+        "trait-pour-trait"
+      ]
+    },
+    {
+      "nom": "Icone",
+      "dossier": "src/composants/icone",
+      "classe": "bp-icone",
+      "famille": "structure",
+      "role": "Une petite icône au trait, dans la couleur du texte : coche, croix, plus, moins, alerte, info, quatre chevrons.",
+      "surfaces": [
+        "tele",
+        "telephone"
+      ],
+      "variantes": {},
+      "etats": [
+        "repos"
+      ],
+      "pasPour": "Un astre de joueur (PionJoueur), une pièce ou un Blink (src/da), un dessin propre à un jeu. Jamais un émoji.",
+      "motsCles": [
+        "icone",
+        "coche",
+        "chevron",
+        "pictogramme"
+      ],
+      "props": [
+        {
+          "nom": "nom",
+          "type": "NomIcone",
+          "requis": true,
+          "role": "`coche`, `croix`, `plus`, `moins`, `alerte`, `info`, `carte`, `autre`, `bas`, `haut`, `gauche`, `droite`."
+        },
+        {
+          "nom": "taille",
+          "type": "number",
+          "requis": false,
+          "role": "Côté en pixels. Par défaut, la taille du texte autour (1,2 em)."
+        },
+        {
+          "nom": "etiquette",
+          "type": "string",
+          "requis": false,
+          "role": "Texte lu par les lecteurs d’écran. Sans lui, l’icône est décorative."
+        }
+      ],
+      "herite": null,
+      "exemples": [
+        {
+          "nom": "Une icône",
+          "surface": "telephone",
+          "code": "<Icone nom=\"coche\" taille={32} etiquette=\"Fait\" />"
+        },
+        {
+          "nom": "Toutes les icônes",
+          "surface": "tele",
+          "code": "<div style={{ display: \"flex\", gap: \"var(--e-6)\" }}>\n  {NOMS_ICONES.map((nom) => (\n    <Icone key={nom} nom={nom} taille={64} etiquette={nom} />\n  ))}\n</div>"
+        }
+      ],
+      "miniJeux": [
+        "balade-mystere",
+        "blind-test",
+        "meme-pas-peur",
+        "roulette-a-tartes",
+        "tout-pour-ma-pomme",
+        "trait-pour-trait"
+      ]
+    },
+    {
+      "nom": "Ligne",
+      "dossier": "src/composants/ligne",
+      "classe": "bp-ligne",
+      "famille": "structure",
+      "role": "Une rangée d’une liste : un signe à gauche, un titre et son détail, un état ou une action à droite.",
+      "surfaces": [
+        "telephone",
+        "tele"
+      ],
+      "variantes": {
+        "pleine": "Avec un fond. Pour des rangées qui se choisissent ou se comparent.",
+        "nue": "Sans fond. Pour une liste secondaire, à côté d’une image."
+      },
+      "etats": [
+        "repos",
+        "appui",
+        "choisie",
+        "désactivée",
+        "partiel",
+        "fait"
+      ],
+      "pasPour": "Une liste de joueurs (ListeJoueurs). Un classement (Classement). Un bouton seul (Bouton).",
+      "motsCles": [
+        "ligne",
+        "rangee",
+        "item"
+      ],
+      "props": [
+        {
+          "nom": "titre",
+          "type": "ReactNode",
+          "requis": true,
+          "role": "Le nom de la rangée, sur deux lignes au plus."
+        },
+        {
+          "nom": "detail",
+          "type": "ReactNode",
+          "requis": false,
+          "role": "Seconde ligne, plus discrète."
+        },
+        {
+          "nom": "debut",
+          "type": "ReactNode",
+          "requis": false,
+          "role": "À gauche : un PionJoueur, une icône d’objet."
+        },
+        {
+          "nom": "fin",
+          "type": "ReactNode",
+          "requis": false,
+          "role": "À droite : un état, un prix, un Bouton `compact`."
+        },
+        {
+          "nom": "variante",
+          "type": "\"pleine\" | \"nue\"",
+          "requis": false,
+          "defaut": "\"pleine\"",
+          "role": "",
+          "valeurs": [
+            "pleine",
+            "nue"
+          ]
+        },
+        {
+          "nom": "accent",
+          "type": "\"aucun\" | \"partiel\" | \"fait\"",
+          "requis": false,
+          "defaut": "\"aucun\"",
+          "role": "`fait` : bordure claire. `partiel` : fond relevé. Toujours avec un mot dans la ligne qui dit la même chose.",
+          "valeurs": [
+            "aucun",
+            "partiel",
+            "fait"
+          ]
+        },
+        {
+          "nom": "surAppui",
+          "type": "() => void",
+          "requis": false,
+          "role": "Rend toute la ligne tactile."
+        },
+        {
+          "nom": "choisie",
+          "type": "boolean",
+          "requis": false,
+          "role": "Ligne choisie (avec `surAppui`)."
+        },
+        {
+          "nom": "desactivee",
+          "type": "boolean",
+          "requis": false,
+          "role": "Bloque l’appui (avec `surAppui`)."
+        }
+      ],
+      "herite": null,
+      "exemples": [
+        {
+          "nom": "Avec une action",
+          "surface": "telephone",
+          "variante": "pleine",
+          "code": "<Ligne debut={<PionJoueur joueur={joueur} />} titre={joueur.pseudo} detail=\"À 4 cases de toi\" fin={<Bouton taille=\"compact\">Choisir</Bouton>} />"
+        },
+        {
+          "nom": "Toute la ligne se touche",
+          "surface": "telephone",
+          "variante": "pleine",
+          "code": "const [choisie, setChoisie] = useState(true);\nreturn <Ligne titre=\"Par le Verger\" detail=\"6 cases avant le Blink\" surAppui={() => setChoisie(!choisie)} choisie={choisie} />;"
+        },
+        {
+          "nom": "Désactivée",
+          "surface": "telephone",
+          "variante": "pleine",
+          "code": "<Ligne titre=\"Par le Port\" detail=\"Route coupée\" surAppui={() => undefined} desactivee />"
+        },
+        {
+          "nom": "Sans fond",
+          "surface": "telephone",
+          "variante": "nue",
+          "code": "<Ligne variante=\"nue\" titre=\"Extraits trouvés\" fin=\"4 sur 6\" />"
+        },
+        {
+          "nom": "Sur la télé",
+          "surface": "tele",
+          "variante": "pleine",
+          "code": "<Ligne titre=\"Le plus rapide\" fin=\"3,2 s\" />"
+        }
+      ],
+      "miniJeux": [
+        "roulette-a-tartes"
+      ]
+    },
+    {
+      "nom": "ListeJoueurs",
+      "dossier": "src/composants/liste-joueurs",
+      "classe": "bp-liste-joueurs",
+      "famille": "joueurs",
+      "role": "Où en est chaque joueur pendant une manche : qui a répondu, qui cherche, ce que chacun vient de gagner.",
+      "surfaces": [
+        "tele",
+        "telephone"
+      ],
+      "variantes": {
+        "cartes": "Une rangée par joueur, bien lisible. Le choix par défaut, jusqu’à huit joueurs en hauteur sur la télé.",
+        "compacte": "Sans fond, plus serrée. À côté d’une grande image ou d’une carte.",
+        "rangee": "Les pions seuls, côte à côte, avec une coche. Quand l’image doit garder toute la place."
+      },
+      "etats": [
+        "repos",
+        "partiel",
+        "fait",
+        "déconnecté"
+      ],
+      "pasPour": "Le résultat final avec les rangs (Classement).",
+      "motsCles": [
+        "liste de joueurs",
+        "joueurs",
+        "reponses",
+        "repondus"
+      ],
+      "props": [
+        {
+          "nom": "lignes",
+          "type": "LigneListe[]",
+          "requis": true,
+          "role": "Une entrée par joueur, dans l’ordre d’affichage."
+        },
+        {
+          "nom": "etiquette",
+          "type": "string",
+          "requis": true,
+          "role": "Nom de la liste pour les lecteurs d’écran : « Réponses »."
+        },
+        {
+          "nom": "variante",
+          "type": "\"cartes\" | \"compacte\" | \"rangee\"",
+          "requis": false,
+          "defaut": "\"cartes\"",
+          "role": "",
+          "valeurs": [
+            "cartes",
+            "compacte",
+            "rangee"
+          ]
+        }
+      ],
+      "herite": null,
+      "exemples": [
+        {
+          "nom": "Qui a répondu",
+          "surface": "tele",
+          "variante": "cartes",
+          "code": "const repondus = [joueurs[1]?.id, joueurs[2]?.id];\nreturn (\n  <ListeJoueurs\n    etiquette=\"Réponses\"\n    lignes={joueurs.map((joueur) => {\n      const fait = repondus.includes(joueur.id);\n      return { joueur, statut: fait ? \"a répondu\" : \"réfléchit\", accent: fait ? \"fait\" : \"aucun\" };\n    })}\n  />\n);"
+        },
+        {
+          "nom": "Points de la manche",
+          "surface": "tele",
+          "variante": "compacte",
+          "code": "<ListeJoueurs variante=\"compacte\" etiquette=\"Points de la manche\" lignes={joueurs.map((joueur, i) => ({ joueur, statut: `${3 + i * 2} km`, valeur: `+${240 - i * 50}` }))} />"
+        },
+        {
+          "nom": "Pions seuls",
+          "surface": "tele",
+          "variante": "rangee",
+          "code": "<ListeJoueurs\n  variante=\"rangee\"\n  etiquette=\"Épingles posées\"\n  lignes={joueurs.map((joueur, i) => ({ joueur, accent: i % 2 ? \"fait\" : \"aucun\", statut: i % 2 ? \"a posé son épingle\" : \"cherche\" }))}\n/>"
+        },
+        {
+          "nom": "Au téléphone",
+          "surface": "telephone",
+          "variante": "cartes",
+          "code": "<ListeJoueurs etiquette=\"Prêts\" lignes={joueurs.slice(0, 3).map((joueur, i) => ({ joueur, statut: i ? \"pas encore\" : \"prêt\", accent: i ? \"aucun\" : \"fait\" }))} />"
+        }
+      ],
+      "miniJeux": [
+        "balade-mystere",
+        "blind-test",
+        "ca-va-sauter",
+        "compte-juste",
+        "meme-pas-peur",
+        "tout-pour-ma-pomme",
+        "trait-pour-trait"
+      ]
+    },
+    {
+      "nom": "Message",
+      "dossier": "src/composants/message",
+      "classe": "bp-message",
+      "famille": "message",
+      "role": "Un retour court juste après une action : trouvé, raté, problème de son.",
+      "surfaces": [
+        "telephone",
+        "tele"
+      ],
+      "variantes": {
+        "info": "Une information, ou une réussite partielle.",
+        "succes": "C’est bon.",
+        "erreur": "Ça n’a pas marché, et quoi faire. Lu tout de suite par les lecteurs d’écran."
+      },
+      "etats": [
+        "arrivée"
+      ],
+      "pasPour": "L’erreur d’un champ (prop `erreur` de Champ). Un écran entier (EcranCentre).",
+      "motsCles": [
+        "message",
+        "retour",
+        "toast",
+        "notification"
+      ],
+      "props": [
+        {
+          "nom": "variante",
+          "type": "\"info\" | \"succes\" | \"erreur\"",
+          "requis": false,
+          "defaut": "\"info\"",
+          "role": "",
+          "valeurs": [
+            "info",
+            "succes",
+            "erreur"
+          ]
+        },
+        {
+          "nom": "children",
+          "type": "ReactNode",
+          "requis": true,
+          "role": "Une phrase, deux au plus."
+        }
+      ],
+      "herite": null,
+      "exemples": [
+        {
+          "nom": "Trouvé",
+          "surface": "telephone",
+          "variante": "succes",
+          "code": "<Message variante=\"succes\">Titre trouvé{\"\\u00a0\"}! +100</Message>"
+        },
+        {
+          "nom": "À moitié",
+          "surface": "telephone",
+          "variante": "info",
+          "code": "<Message>C’est l’artiste{\"\\u00a0\"}: +50, la moitié. Et le titre{\"\\u00a0\"}?</Message>"
+        },
+        {
+          "nom": "Raté",
+          "surface": "telephone",
+          "variante": "erreur",
+          "code": "<Message variante=\"erreur\">«{\"\\u00a0\"}presque{\"\\u00a0\"}»{\"\\u00a0\"}: non, essaie encore.</Message>"
+        },
+        {
+          "nom": "Sur la télé",
+          "surface": "tele",
+          "variante": "erreur",
+          "code": "<Message variante=\"erreur\">Touche l’écran de la télé pour lancer le son.</Message>"
+        }
+      ],
+      "miniJeux": [
+        "blind-test",
+        "ca-va-sauter",
+        "meme-pas-peur",
+        "tout-pour-ma-pomme"
+      ]
+    },
+    {
+      "nom": "MiniCarte",
+      "dossier": "src/composants/mini-carte",
+      "classe": "bp-mini-carte",
+      "famille": "media",
+      "role": "Le plateau vu de haut : où sont les pions, le Blink, les attractions et les Pousses, quelles routes sont ouvertes, et où mène chaque trajet.",
+      "surfaces": [
+        "telephone"
+      ],
+      "variantes": {
+        "petite": "Les lieux et les pions en grand, le reste du chemin en perles : l’essentiel en un regard. Le choix par défaut.",
+        "grande": "Chaque case garde sa forme et son signe. Quand la carte prend l’écran."
+      },
+      "etats": [
+        "repos",
+        "joueur dont c’est le tour",
+        "trajets à comparer",
+        "trajet choisi",
+        "quartiers à toucher",
+        "quartier choisi",
+        "appui"
+      ],
+      "pasPour": "Une carte du monde ou une image (CadreMedia) ; l’ordre des joueurs (Classement, ListeJoueurs).",
+      "motsCles": [
+        "mini-carte",
+        "minicarte",
+        "bifurcation",
+        "trajet",
+        "quartier",
+        "attraction",
+        "pousse"
+      ],
+      "props": [
+        {
+          "nom": "plateau",
+          "type": "Pick<Plateau, \"cases\" | \"liens\">",
+          "requis": true,
+          "role": "Les cases et les liens du plateau, tels que `@blink/shared` les publie."
+        },
+        {
+          "nom": "joueurs",
+          "type": "readonly JoueurSurCarte[]",
+          "requis": true,
+          "role": "Les joueurs et leur case. Plusieurs sur la même case se rangent autour."
+        },
+        {
+          "nom": "moiId",
+          "type": "string",
+          "requis": false,
+          "role": "Le joueur de ce téléphone : son pion est plus grand, dans un repère clair."
+        },
+        {
+          "nom": "actifId",
+          "type": "string | null",
+          "requis": false,
+          "defaut": "null",
+          "role": "Le joueur dont c’est le tour : un anneau bat autour de son pion."
+        },
+        {
+          "nom": "caseBlink",
+          "type": "string",
+          "requis": true,
+          "role": "Case où attend le Blink."
+        },
+        {
+          "nom": "navettes",
+          "type": "readonly number[]",
+          "requis": false,
+          "defaut": "[]",
+          "role": "Navettes à quai ce tour-ci. Les autres ne sont pas dessinées."
+        },
+        {
+          "nom": "tournesol",
+          "type": "CoteTournesol | null",
+          "requis": false,
+          "defaut": "null",
+          "role": "Route ouverte à la sortie de la Clairière ; l’autre est barrée. Absent : les deux se ressemblent."
+        },
+        {
+          "nom": "citerne",
+          "type": "number | null",
+          "requis": false,
+          "defaut": "null",
+          "role": "Pièces dans la Citerne, écrites à côté d’elle. 0 ou absent : rien."
+        },
+        {
+          "nom": "pousses",
+          "type": "readonly PousseSurCarte[]",
+          "requis": false,
+          "defaut": "[]",
+          "role": "Pousses plantées par les joueurs."
+        },
+        {
+          "nom": "variante",
+          "type": "\"petite\" | \"grande\"",
+          "requis": false,
+          "defaut": "\"petite\"",
+          "role": "",
+          "valeurs": [
+            "petite",
+            "grande"
+          ]
+        },
+        {
+          "nom": "quartiers",
+          "type": "readonly QuartierSurCarte[]",
+          "requis": false,
+          "defaut": "[]",
+          "role": "Quartiers à toucher : la carte n’en montre plus que les noms, les pions et le Blink."
+        },
+        {
+          "nom": "quartierChoisi",
+          "type": "string | null",
+          "requis": false,
+          "defaut": "null",
+          "role": "Quartier retenu."
+        },
+        {
+          "nom": "surQuartier",
+          "type": "(id: string) => void",
+          "requis": false,
+          "role": "On touche un quartier, au doigt ou au clavier."
+        },
+        {
+          "nom": "trajets",
+          "type": "readonly TrajetCarte[]",
+          "requis": false,
+          "defaut": "[]",
+          "role": "Trajets à comparer : la carte se cadre sur eux."
+        },
+        {
+          "nom": "trajetChoisi",
+          "type": "string | null",
+          "requis": false,
+          "defaut": "null",
+          "role": "Trajet retenu : les autres pâlissent."
+        },
+        {
+          "nom": "surTrajet",
+          "type": "(id: string) => void",
+          "requis": false,
+          "role": "On touche un trajet. Prévoir aussi un bouton par trajet : la carte seule ne se lit pas au clavier."
+        },
+        {
+          "nom": "surAppui",
+          "type": "() => void",
+          "requis": false,
+          "role": "La carte devient un bouton, par exemple pour ouvrir la grande."
+        },
+        {
+          "nom": "etiquette",
+          "type": "string",
+          "requis": false,
+          "defaut": "\"Carte du plateau\"",
+          "role": "Ce que la carte montre, pour les lecteurs d’écran."
+        }
+      ],
+      "herite": null,
+      "exemples": [
+        {
+          "nom": "Au repos",
+          "surface": "telephone",
+          "variante": "petite",
+          "code": "<div style={boite(240)}><MiniCarte plateau={plateau} joueurs={placer(joueurs)} moiId={joueur.id} actifId={joueurs[1]?.id} caseBlink={cases[20]!} navettes={[1]} tournesol=\"est\" citerne={17} pousses={[{ caseId: cases[9]!, couleur: joueur.couleur }]} surAppui={() => {}} etiquette=\"Agrandir la carte\" /></div>"
+        },
+        {
+          "nom": "Plein écran",
+          "surface": "telephone",
+          "variante": "grande",
+          "code": "<div style={boite(340)}><MiniCarte variante=\"grande\" plateau={plateau} joueurs={placer(joueurs)} moiId={joueur.id} actifId={joueur.id} caseBlink={cases[20]!} navettes={[1, 2]} tournesol=\"ouest\" citerne={32} pousses={[{ caseId: cases[9]!, couleur: joueur.couleur }]} /></div>"
+        },
+        {
+          "nom": "Deux trajets",
+          "surface": "telephone",
+          "variante": "petite",
+          "code": "<div style={boite(240)}>\n  <MiniCarte\n    plateau={plateau}\n    joueurs={[{ ...joueur, position: fourche }]}\n    moiId={joueur.id}\n    actifId={joueur.id}\n    caseBlink={a[3]!}\n    trajets={[{ id: \"a\", repere: \"A\", cases: a, certaines: a.length }, { id: \"b\", repere: \"B\", cases: b, certaines: 3 }]}\n    surTrajet={() => {}}\n  />\n</div>"
+        }
+      ],
+      "miniJeux": []
+    },
+    {
+      "nom": "Minuteur",
+      "dossier": "src/composants/minuteur",
+      "classe": "bp-minuteur",
+      "famille": "temps",
+      "role": "Le temps qui reste avant la fin d’une manche, à l’heure du serveur.",
+      "surfaces": [
+        "telephone",
+        "tele"
+      ],
+      "variantes": {
+        "barre": "Une barre qui se vide. Le choix par défaut : elle se lit sans quitter le jeu des yeux.",
+        "chiffre": "Les secondes en chiffres. Pour une manche dont la durée compte dans la stratégie."
+      },
+      "etats": [
+        "repos",
+        "fin proche"
+      ],
+      "pasPour": "Le compte à rebours du haut de la télé : l’hôte du mini-jeu l’affiche déjà.",
+      "motsCles": [
+        "minuteur",
+        "chrono",
+        "timer",
+        "rebours"
+      ],
+      "props": [
+        {
+          "nom": "finA",
+          "type": "number | null",
+          "requis": true,
+          "role": "Fin, à l’heure du serveur (la valeur `finA` de la vue). `null` : rien ne s’affiche."
+        },
+        {
+          "nom": "maintenant",
+          "type": "() => number",
+          "requis": true,
+          "role": "L’heure du serveur, reçue dans les props du mini-jeu. Jamais `Date.now`."
+        },
+        {
+          "nom": "dureeMs",
+          "type": "number",
+          "requis": false,
+          "role": "Durée totale, pour la barre. Par défaut : le temps qui reste quand le minuteur apparaît."
+        },
+        {
+          "nom": "variante",
+          "type": "\"barre\" | \"chiffre\"",
+          "requis": false,
+          "defaut": "\"barre\"",
+          "role": "",
+          "valeurs": [
+            "barre",
+            "chiffre"
+          ]
+        },
+        {
+          "nom": "urgentMs",
+          "type": "number",
+          "requis": false,
+          "role": "Seuil de la fin proche. Par défaut 3 s pour la barre, 5 s pour le chiffre."
+        },
+        {
+          "nom": "etiquette",
+          "type": "string",
+          "requis": false,
+          "role": "Texte lu par les lecteurs d’écran."
+        }
+      ],
+      "herite": null,
+      "exemples": [
+        {
+          "nom": "Barre du téléphone",
+          "surface": "telephone",
+          "variante": "barre",
+          "code": "<Minuteur finA={finA} maintenant={maintenant} />"
+        },
+        {
+          "nom": "Fin proche",
+          "surface": "telephone",
+          "variante": "barre",
+          "code": "<Minuteur finA={finA} maintenant={maintenant} urgentMs={600_000} />"
+        },
+        {
+          "nom": "Secondes",
+          "surface": "telephone",
+          "variante": "chiffre",
+          "code": "<Minuteur variante=\"chiffre\" finA={finA} maintenant={maintenant} />"
+        },
+        {
+          "nom": "Barre de la télé",
+          "surface": "tele",
+          "variante": "barre",
+          "code": "<Minuteur finA={finA} dureeMs={20_000} maintenant={maintenant} />"
+        },
+        {
+          "nom": "Secondes sur la télé",
+          "surface": "tele",
+          "variante": "chiffre",
+          "code": "<Minuteur variante=\"chiffre\" finA={finA} maintenant={maintenant} />"
+        }
+      ],
+      "miniJeux": [
+        "balade-mystere",
+        "blind-test",
+        "compte-juste",
+        "meme-pas-peur",
+        "roulette-a-tartes",
+        "tout-pour-ma-pomme",
+        "trait-pour-trait"
+      ]
+    },
+    {
+      "nom": "Panneau",
+      "dossier": "src/composants/panneau",
+      "classe": "bp-panneau",
+      "famille": "structure",
+      "role": "Un cadre qui regroupe des éléments d’un même sujet, avec un titre si besoin.",
+      "surfaces": [
+        "tele",
+        "telephone"
+      ],
+      "variantes": {
+        "releve": "Aplat clair. Sur le fond outremer de la télé ou nuit du téléphone.",
+        "nuit": "Aplat sombre. Pendant un mini-jeu, le fond de la télé est déjà relevé : prendre celui-ci.",
+        "contour": "Bordure seule. Pour un groupe secondaire."
+      },
+      "etats": [
+        "repos"
+      ],
+      "pasPour": "Une image, une carte ou une vidéo (CadreMedia). Une rangée d’une liste (Ligne). Un message (Message). Pas de panneau dans un panneau.",
+      "motsCles": [
+        "panneau",
+        "encadre",
+        "boite"
+      ],
+      "props": [
+        {
+          "nom": "titre",
+          "type": "string",
+          "requis": false,
+          "role": "Titre affiché en haut ; il nomme aussi le panneau pour les lecteurs d’écran."
+        },
+        {
+          "nom": "variante",
+          "type": "\"releve\" | \"nuit\" | \"contour\"",
+          "requis": false,
+          "defaut": "\"releve\"",
+          "role": "",
+          "valeurs": [
+            "releve",
+            "nuit",
+            "contour"
+          ]
+        },
+        {
+          "nom": "serre",
+          "type": "boolean",
+          "requis": false,
+          "defaut": "false",
+          "role": "Marges intérieures réduites."
+        },
+        {
+          "nom": "children",
+          "type": "ReactNode",
+          "requis": true,
+          "role": ""
+        }
+      ],
+      "herite": "section",
+      "exemples": [
+        {
+          "nom": "Au téléphone",
+          "surface": "telephone",
+          "variante": "releve",
+          "code": "<Panneau titre=\"Réglages\">\n  <p>12 tours, fin vers 23{\"\\u00a0\"}h{\"\\u00a0\"}40</p>\n</Panneau>"
+        },
+        {
+          "nom": "Groupe secondaire",
+          "surface": "telephone",
+          "variante": "contour",
+          "code": "<Panneau variante=\"contour\" serre>Tu peux encore changer d’avis.</Panneau>"
+        },
+        {
+          "nom": "Pendant un mini-jeu",
+          "surface": "tele",
+          "variante": "nuit",
+          "code": "<Panneau variante=\"nuit\" titre=\"Les indices\">\n  <p>Ce pays a trois langues officielles.</p>\n</Panneau>"
+        }
+      ],
+      "miniJeux": []
+    },
+    {
+      "nom": "PionJoueur",
+      "dossier": "src/composants/pion-joueur",
+      "classe": "bp-pion-joueur",
+      "famille": "joueurs",
+      "role": "Un joueur reconnaissable d’un coup d’œil : son astre à sa couleur, avec son pseudo et une coche quand il a joué.",
+      "surfaces": [
+        "tele",
+        "telephone"
+      ],
+      "variantes": {
+        "seul": "L’astre seul ; le pseudo est lu par les lecteurs d’écran. Pour une rangée « qui a joué ».",
+        "pastille": "Astre et pseudo dans une pastille de sa couleur. Pour montrer du doigt un joueur.",
+        "colonne": "Astre au-dessus du pseudo. Pour une grille ou un podium."
+      },
+      "etats": [
+        "repos",
+        "coché",
+        "déconnecté"
+      ],
+      "pasPour": "Une liste de joueurs avec un état ou un score (ListeJoueurs, Classement).",
+      "motsCles": [
+        "pion",
+        "astre",
+        "avatar",
+        "pseudo"
+      ],
+      "props": [
+        {
+          "nom": "joueur",
+          "type": "JoueurAffiche",
+          "requis": true,
+          "role": ""
+        },
+        {
+          "nom": "variante",
+          "type": "\"seul\" | \"pastille\" | \"colonne\"",
+          "requis": false,
+          "defaut": "\"seul\"",
+          "role": "",
+          "valeurs": [
+            "seul",
+            "pastille",
+            "colonne"
+          ]
+        },
+        {
+          "nom": "taille",
+          "type": "number",
+          "requis": false,
+          "role": "Côté du pion en pixels. Par défaut : 40 au téléphone, 64 sur la télé."
+        },
+        {
+          "nom": "coche",
+          "type": "boolean",
+          "requis": false,
+          "defaut": "false",
+          "role": "Une coche sur le pion : il a joué, il est prêt."
+        },
+        {
+          "nom": "statut",
+          "type": "string",
+          "requis": false,
+          "role": "Ce que la coche ou son absence veut dire, pour les lecteurs d’écran : « a répondu »."
+        },
+        {
+          "nom": "delai",
+          "type": "number",
+          "requis": false,
+          "defaut": "0",
+          "role": "Décalage du clignement, de 0 à 1, pour que les pions ne clignent pas ensemble."
+        }
+      ],
+      "herite": null,
+      "exemples": [
+        {
+          "nom": "Qui a joué",
+          "surface": "tele",
+          "variante": "seul",
+          "code": "<div style={{ display: \"flex\", gap: \"var(--e-5)\" }}>\n  {joueurs.map((j, i) => (\n    <PionJoueur key={j.id} joueur={j} coche={i < 2} statut={i < 2 ? \"a répondu\" : \"réfléchit\"} delai={(i * 0.3) % 1} />\n  ))}\n</div>"
+        },
+        {
+          "nom": "En pastille",
+          "surface": "tele",
+          "variante": "pastille",
+          "code": "<PionJoueur variante=\"pastille\" joueur={joueur} taille={88} />"
+        },
+        {
+          "nom": "En colonne",
+          "surface": "tele",
+          "variante": "colonne",
+          "code": "<PionJoueur variante=\"colonne\" joueur={joueur} taille={120} />"
+        },
+        {
+          "nom": "Au téléphone",
+          "surface": "telephone",
+          "variante": "seul",
+          "code": "<PionJoueur joueur={joueur} coche statut=\"a répondu\" taille={96} />"
+        },
+        {
+          "nom": "En pastille au téléphone",
+          "surface": "telephone",
+          "variante": "pastille",
+          "code": "<PionJoueur variante=\"pastille\" joueur={joueur} />"
+        },
+        {
+          "nom": "Déconnecté",
+          "surface": "telephone",
+          "variante": "colonne",
+          "code": "<PionJoueur variante=\"colonne\" joueur={{ ...joueur, connecte: false }} taille={64} />"
+        }
+      ],
+      "miniJeux": [
+        "ca-va-sauter",
+        "meme-pas-peur",
+        "roulette-a-tartes",
+        "tout-pour-ma-pomme",
+        "trait-pour-trait"
+      ]
+    }
+  ]
+}

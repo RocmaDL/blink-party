@@ -6,7 +6,12 @@ const ipLocale = process.env.HOST_LAN_IP;
 
 const production = process.env.NODE_ENV === "production";
 
+// Version du site, la même dans les pages et dans /api/config (voir src/lib/version-site.ts). Gardée dans l’environnement :
+// les processus lancés par la compilation relisent ce fichier et doivent trouver la même.
+if (production) process.env.BLINK_VERSION_SITE ??= String(Date.now());
+
 const config: NextConfig = {
+  env: { NEXT_PUBLIC_VERSION_SITE: production ? (process.env.BLINK_VERSION_SITE ?? "") : "" },
   // Répertoire de sortie : `.next` par défaut ; une vérification de build peut en utiliser un autre sans gêner le serveur de développement.
   distDir: process.env.BLINK_DIST_DIR ?? ".next",
   transpilePackages: ["@blink/shared"],
@@ -36,6 +41,8 @@ const config: NextConfig = {
     ];
   },
   allowedDevOrigins: ipLocale ? [ipLocale] : [],
+  // Pastille « N » de Next en développement : elle se posait sur l’image de la télé et sur le bouton du bas du téléphone.
+  devIndicators: false,
   reactStrictMode: true,
   poweredByHeader: false,
   // Pas de fichiers AGENTS.md générés dans le dépôt.

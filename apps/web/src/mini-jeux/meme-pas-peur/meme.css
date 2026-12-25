@@ -1,0 +1,31 @@
+/* Mème pas peur : un mème et ses textes, à la télé comme dans l’aperçu du téléphone. */
+
+/* La place donnée par l’écran. Le mème y prend toute la largeur ou toute la hauteur, selon sa forme. */
+.mpp-place { container-type: size; flex: 1 1 0; width: 100%; height: 100%; min-height: 0; display: grid; place-items: center; }
+.mpp-meme {
+  container-type: inline-size; position: relative; overflow: hidden;
+  width: min(100cqw, 100cqh * var(--rapport)); border-radius: var(--r-bouton); background: var(--c-nuit);
+}
+.mpp-media { position: absolute; inset: 0 auto auto 0; width: 100%; height: 100%; object-fit: cover; }
+/* L’image de secours n’a pas la forme du modèle : elle se recadre, les textes ne bougent pas. */
+.mpp-media--secours { object-position: 50% 30%; }
+/* Safari pose un gros bouton de lecture quand il refuse la lecture automatique : un appui suffit, sans lui. */
+.mpp-media::-webkit-media-controls-start-playback-button { display: none; }
+
+.mpp-zone {
+  position: absolute; box-sizing: border-box; margin: 0; display: flex; justify-content: center; align-items: center;
+  font: 800 max(var(--mpp-min, var(--tel-min)), var(--taille))/1.08 var(--police-texte); text-align: center; overflow-wrap: anywhere; pointer-events: none;
+}
+.mpp-zone--haut { align-items: flex-start; }
+.mpp-zone--bas { align-items: flex-end; }
+.mpp-zone > span { max-width: 100%; text-wrap: balance; }
+/* Le contour passe sous la lettre : elle garde son dessin, et se lit sur une image claire comme sur une sombre. */
+.mpp-zone--clair { color: var(--c-lampe); -webkit-text-stroke: 0.2em var(--c-rue); paint-order: stroke fill; stroke-linejoin: round; }
+.mpp-zone--sombre { color: var(--c-rue); }
+
+/* À la télé : l’image d’abord, puis chaque texte à son tour. */
+.mpp-zone--arrive > span { animation: mpp-texte var(--d-moyen) var(--courbe-rebond) calc(700ms + var(--rang) * 750ms) both; }
+@keyframes mpp-texte { from { opacity: 0; transform: scale(1.12); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .mpp-zone--arrive > span { animation: none; }
+}

@@ -1,12 +1,25 @@
 class_name Pion
 extends Node3D
 ## Pion d’un joueur : un astre à deux yeux qui clignent, qui saute case par case.
-## Les pieds sont à l’origine du nœud ; il regarde toujours vers la caméra (+Z).
+## Les pieds sont à l’origine du nœud. Il tourne sur lui-même pour regarder la caméra : on voit toujours son visage.
 
 signal pas_fini(index: int, position_arrivee: Vector3)
 signal parcours_fini
 
 const HAUTEUR_SAUT: float = 0.95
+## Vitesse (par seconde) à laquelle le pion se tourne vers la caméra.
+const VITESSE_REGARD: float = 7.0
+## Caméra d’un lieu hors du plateau (Station, podium) : pions et cases du plateau ne se tournent pas vers elle.
+const CAMERA_A_PART: StringName = &"camera_hors_plateau"
+## La vie au repos : chaque pion respire (à peine), celui dont c’est le tour respire plus fort et se balance.
+const SOUFFLE_S: float = 2.7
+const SOUFFLE_REPOS: float = 0.016
+const SOUFFLE_ATTENTE: float = 0.034
+const BALANCEMENT_ATTENTE_DEG: float = 4.5
+## Course des pupilles dans le blanc de l’œil (m) et distance à laquelle le regard est à mi-course.
+const COURSE_REGARD: Vector2 = Vector2(0.046, 0.058)
+const DEMI_COURSE_M: float = 1.6
+const VITESSE_PUPILLES: float = 9.0
 const TOON_FONDU: Shader = preload("res://shaders/toon_fondu.gdshader")
 const CONTOUR_FONDU: Shader = preload("res://shaders/contour_fondu.gdshader")
 
@@ -17,9 +30,37 @@ var identifiant: String = ""
 var case_id: String = ""
 var opacite: float = 1.0
 var en_orbite: bool = false
+## Vrai dans les lieux à part : il garde l’angle qu’on lui a donné. Sans cela, le temps que leur caméra prenne la main,
+## il se tournerait vers celle du plateau, et montrerait son dos.
+var fige: bool = false
+
+## Vrai quand `EtiquettesPions` dessine le pseudo et le compteur à l’écran : les Label3D restent alors cachés
+## (ils servent encore au quai du lobby). Les quatre champs suivants disent ce qu’il faut dessiner.
+var etiquette_externe: bool = false:
+	set(v):
+		if v == etiquette_externe:
+			return
+		etiquette_externe = v
+		if _etiquette != null:
+			_etiquette.visible = pseudo_visible and not v
+		if _compteur != null:
+			_compteur.visible = compteur_visible and not v
+var pseudo_visible: bool = false
+var pseudo_discret: bool = false
+var compteur_visible: bool = false
+var compteur_valeur: int = 0
 
 var _corps: Node3D            # porte l’écrasement et le rebond
+var _souffle: Node3D          # dans le corps : respiration et balancement, sans gêner les bonds
 var _yeux: Array[Node3D] = []
+var _pupilles: Array[Node3D] = []
+var _temps: float = randf() * 20.0    # chacun son souffle : jamais tous ensemble
+var _attend: float = 0.0              # 0 au repos, 1 quand c’est à lui de jouer
+var _attend_voulu: float = 0.0
+var _attend_jusqu_a: float = INF
+var _cible_regard: Node3D = null
+var _marche: Vector3 = Vector3.ZERO   # direction du saut en cours : il regarde où il va
+var _regard: Vector2 = Vector2.ZERO
 var _etiquette: Label3D
 var _compteur: Label3D
 var _tween: Tween
@@ -67,10 +108,13 @@ func _construire_corps(nom_astre: String, couleur_joueur: Color) -> void:
 	_corps.name = "Corps"
 	add_child(_corps)
 	move_child(_corps, 0)
+	_souffle = Node3D.new()
+	_souffle.name = "Souffle"
+	_corps.add_child(_souffle)
 	var res: Dictionary = Astres.construire(astre, couleur)
 	var noeud: Node3D = res["noeud"]
-	_corps.add_child(noeud)
-	_ajouter_yeux(float(res["oeil_x"]), float(res["oeil_y"]), float(res["oeil_z"]))
+	_souffle.add_child(noeud)
+	_ajouter_yeux(res["yeux"], float(res["inclinaison"]))
 
 
 ## Change d’astre ou de couleur en cours de route : reconstruit le corps, garde pseudo, ombre et position.
@@ -79,6 +123,7 @@ func reconfigurer(nom_astre: String, couleur_joueur: Color) -> void:
 		remove_child(_corps)
 		_corps.queue_free()
 	_yeux.clear()
+	_pupilles.clear()
 	_materiaux_opaques.clear()
 	_construire_corps(nom_astre, couleur_joueur)
 	if _etiquette != null:
@@ -86,18 +131,77 @@ func reconfigurer(nom_astre: String, couleur_joueur: Color) -> void:
 	regler_opacite(opacite)
 
 
-func _ajouter_yeux(ox: float, oy: float, oz: float) -> void:
-	for cote: float in [-1.0, 1.0]:
+func _process(delta: float) -> void:
+	if _corps == null:
+		return
+	_respirer(delta)
+	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+	if camera == null:
+		return
+	_suivre_du_regard(camera, delta)
+	if fige or camera.is_in_group(CAMERA_A_PART):
+		return
+	var vers: Vector3 = camera.global_basis.z    # l’arrière de la caméra : du plateau vers le spectateur
+	if Vector2(vers.x, vers.z).length() < 0.05:
+		return
+	var parent: Node3D = get_parent() as Node3D
+	var voulu: float = atan2(vers.x, vers.z) - (parent.global_rotation.y if parent != null else 0.0)
+	rotation.y = lerp_angle(rotation.y, voulu, 1.0 - exp(-VITESSE_REGARD * delta))
+
+
+## Il gonfle et se tasse à volume constant, les pieds au sol. Aucun maillage recalculé : une échelle et un angle.
+func _respirer(delta: float) -> void:
+	_temps += delta
+	if _temps > _attend_jusqu_a:
+		_attend_voulu = 0.0
+	_attend = move_toward(_attend, _attend_voulu, delta * 2.5)
+	var s: float = 1.0 + lerpf(SOUFFLE_REPOS, SOUFFLE_ATTENTE, _attend) * sin(_temps * TAU / SOUFFLE_S)
+	var large: float = 1.0 / sqrt(s)
+	_souffle.scale = Vector3(large, s, large)
+	_souffle.rotation.z = deg_to_rad(BALANCEMENT_ATTENTE_DEG) * _attend * sin(_temps * TAU / 1.9)
+
+
+## Les pupilles glissent vers ce qui compte : la case où il saute, sinon la cible donnée par `regarder`,
+## sinon la caméra. Tous les pions tournés vers celui qui joue disent au salon où regarder.
+func _suivre_du_regard(camera: Camera3D, delta: float) -> void:
+	var vers: Vector3 = _marche
+	if vers == Vector3.ZERO and _cible_regard != null and is_instance_valid(_cible_regard) and _cible_regard.is_inside_tree():
+		vers = _cible_regard.global_position - global_position
+	var voulu: Vector2 = Vector2.ZERO
+	if vers != Vector3.ZERO:
+		var a_l_ecran: Vector2 = Vector2(vers.dot(camera.global_basis.x), vers.dot(camera.global_basis.y))
+		voulu = a_l_ecran / (a_l_ecran.length() + DEMI_COURSE_M)
+	_regard = _regard.lerp(voulu, 1.0 - exp(-VITESSE_PUPILLES * delta))
+	for pupille: Node3D in _pupilles:
+		pupille.position = Vector3(_regard.x * COURSE_REGARD.x, _regard.y * COURSE_REGARD.y, 0.0)
+
+
+## Donne quelque chose à regarder (le pion qui joue, le dé) ; `null` : la caméra.
+func regarder(cible: Node3D) -> void:
+	_cible_regard = cible if cible != self else null
+
+
+## Deux yeux sur les ancres du modèle : blanc cerné de nuit, pupille et reflet. Séparés du corps pour cligner.
+func _ajouter_yeux(places: Array[Vector3], inclinaison: float) -> void:
+	for place: Vector3 in places:
 		var oeil: Node3D = Node3D.new()
-		oeil.position = Vector3(cote * ox, oy, oz)
-		var blanc: MeshInstance3D = OutilsMesh.primitive(_ellipsoide(0.145), Astres.LAMPE, false)
-		blanc.scale = Vector3(1.0, 1.15, 0.55)
+		oeil.position = place
+		oeil.rotation_degrees.x = -inclinaison
+		var blanc: MeshInstance3D = OutilsMesh.primitive(_ellipsoide(0.160), Astres.LAMPE, true, 3.0)
+		blanc.scale = Vector3(1.0, 1.24, 0.55)
 		oeil.add_child(blanc)
-		var pupille: MeshInstance3D = OutilsMesh.primitive(_ellipsoide(0.075), Astres.NUIT, false)
-		pupille.position = Vector3(0.035, -0.04, 0.07)
-		pupille.scale = Vector3(1.0, 1.1, 0.5)
-		oeil.add_child(pupille)
-		_corps.add_child(oeil)
+		var regard: Node3D = Node3D.new()
+		oeil.add_child(regard)
+		_pupilles.append(regard)
+		var pupille: MeshInstance3D = OutilsMesh.primitive(_ellipsoide(0.092), Astres.NUIT, false)
+		pupille.position = Vector3(0.022, -0.022, 0.062)
+		pupille.scale = Vector3(1.0, 1.14, 0.5)
+		regard.add_child(pupille)
+		var reflet: MeshInstance3D = OutilsMesh.primitive(_ellipsoide(0.032), Astres.LAMPE, false)
+		reflet.position = Vector3(-0.012, 0.028, 0.104)
+		reflet.scale = Vector3(1.0, 1.0, 0.5)
+		regard.add_child(reflet)
+		_souffle.add_child(oeil)
 		_yeux.append(oeil)
 
 
@@ -127,6 +231,12 @@ func regler_echelle(e: float) -> void:
 ## Pseudo en pastille au-dessus de la tête. `discret` : pastille réduite (pions qui ne jouent pas),
 ## pour que le pseudo de chaque pion reste lisible sans voler la vedette au joueur actif.
 func afficher_pseudo(visible_: bool, discret: bool = false) -> void:
+	pseudo_visible = visible_
+	pseudo_discret = discret
+	if etiquette_externe:
+		if _etiquette != null:
+			_etiquette.visible = false
+		return
 	if _etiquette == null:
 		_etiquette = Label3D.new()
 		_etiquette.font = Polices.texte(700)
@@ -196,6 +306,12 @@ func _regler_fondu_corps() -> void:
 
 ## Compteur de pas restants au-dessus de la tête.
 func afficher_compteur(valeur: int, visible_: bool = true) -> void:
+	compteur_valeur = valeur
+	compteur_visible = visible_
+	if etiquette_externe:
+		if _compteur != null:
+			_compteur.visible = false
+		return
 	if _compteur == null:
 		_compteur = Label3D.new()
 		_compteur.font = Polices.titre(800)
@@ -214,12 +330,16 @@ func afficher_compteur(valeur: int, visible_: bool = true) -> void:
 
 
 func masquer_compteur() -> void:
+	compteur_visible = false
 	if _compteur != null:
 		_compteur.visible = false
 
 
 ## Saute d’une case à l’autre : 0,45 s par case, arc amorti, écrasement à l’atterrissage.
 func parcourir(positions: Array[Vector3], levees: Array = []) -> void:
+	if _tween_decalage != null and _tween_decalage.is_valid():    # il revenait à sa place : la marche part de là où il est
+		_tween_decalage.kill()
+		scale = Vector3.ONE * _echelle_base
 	if _tween != null and _tween.is_valid():
 		# Un parcours encore en cours est remplacé : on le termine pour que son attente reprenne.
 		_tween.kill()
@@ -227,6 +347,7 @@ func parcourir(positions: Array[Vector3], levees: Array = []) -> void:
 	if positions.is_empty():
 		parcours_fini.emit()
 		return
+	attente(false)
 	var duree: float = Rythme.duree("saut_case")
 	_tween = create_tween()
 	var depart: Vector3 = position
@@ -244,11 +365,13 @@ func arreter_parcours() -> void:
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
 	_tween = null
+	_marche = Vector3.ZERO
 	if _corps != null:
 		_corps.scale = Vector3.ONE
 
 
 func _saut(t: float, a: Vector3, b: Vector3, levee: float = 0.0) -> void:
+	_marche = b - a
 	if levee > 0.0:
 		position = Navettes.point_courbe(a, b, levee, t)    # arc de navette
 	else:
@@ -262,6 +385,7 @@ func _saut(t: float, a: Vector3, b: Vector3, levee: float = 0.0) -> void:
 
 func _atterrir(index: int, arrivee: Vector3) -> void:
 	position = arrivee
+	_marche = Vector3.ZERO
 	var t: Tween = create_tween()
 	t.tween_property(_corps, "scale", Vector3(1.14, 0.84, 1.14), 0.07)
 	t.tween_property(_corps, "scale", Vector3.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -275,6 +399,29 @@ func rebondir() -> void:
 	t.tween_property(_corps, "position:y", 0.0, 0.2).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 
 
+## Grande joie (Blink gagné, victoire) : deux bonds en tournoyant, écrasé au départ et à l’arrivée.
+func feter(bonds: int = 2) -> void:
+	var t: Tween = create_tween()
+	for i: int in range(bonds):
+		t.tween_property(_corps, "scale", Vector3(1.14, 0.8, 1.14), 0.1).set_trans(Tween.TRANS_SINE)
+		t.tween_property(_corps, "scale", Vector3(0.94, 1.1, 0.94), 0.1)
+		t.parallel().tween_property(_corps, "position:y", 1.05, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		t.parallel().tween_property(_corps, "rotation:y", TAU * float(i + 1), 0.46).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		t.parallel().tween_property(_corps, "position:y", 0.0, 0.22).set_delay(0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.tween_property(_corps, "scale", Vector3(1.12, 0.84, 1.12), 0.08)
+	t.tween_property(_corps, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_callback(func() -> void: _corps.rotation.y = 0.0)
+
+
+## Mauvaise surprise (pièces perdues, Blink chipé) : il se tasse et secoue la tête.
+func encaisser() -> void:
+	var t: Tween = create_tween()
+	t.tween_property(_corps, "scale", Vector3(1.1, 0.86, 1.1), 0.1).set_trans(Tween.TRANS_SINE)
+	for a: float in [14.0, -14.0, 9.0, -5.0, 0.0]:
+		t.tween_property(_corps, "rotation:y", deg_to_rad(a), 0.09).set_trans(Tween.TRANS_SINE)
+	t.tween_property(_corps, "scale", Vector3.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
 ## Glisse vers une nouvelle place sur la case (partage de case), 0,36 s.
 func glisser_vers(cible: Vector3, nouvelle_echelle: float) -> void:
 	if _tween_decalage != null and _tween_decalage.is_valid():
@@ -286,15 +433,9 @@ func glisser_vers(cible: Vector3, nouvelle_echelle: float) -> void:
 	_echelle_base = nouvelle_echelle
 
 
-## Attente du joueur actif : petit balancement lent.
-func attente(active: bool) -> void:
-	if _tween != null and _tween.is_valid() and active:
+## C’est à lui de jouer : il respire plus fort et se balance, jusqu’à `attente(false)`, son départ ou `duree` secondes.
+func attente(active: bool, duree: float = INF) -> void:
+	if active and _tween != null and _tween.is_valid():
 		return
-	var t: Tween = create_tween()
-	if active:
-		t.set_loops(3)
-		t.tween_property(_corps, "rotation:z", deg_to_rad(5), 0.45).set_trans(Tween.TRANS_SINE)
-		t.tween_property(_corps, "rotation:z", deg_to_rad(-5), 0.9).set_trans(Tween.TRANS_SINE)
-		t.tween_property(_corps, "rotation:z", 0.0, 0.45).set_trans(Tween.TRANS_SINE)
-	else:
-		t.tween_property(_corps, "rotation:z", 0.0, 0.2)
+	_attend_voulu = 1.0 if active else 0.0
+	_attend_jusqu_a = _temps + duree if active else INF

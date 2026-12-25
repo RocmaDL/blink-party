@@ -3,7 +3,7 @@ import type { ModuleObjet } from "./contrat.js";
 export const mainBaladeuse: ModuleObjet = {
   id: "main_baladeuse",
   nom: "Main baladeuse",
-  description: "Vole 6 pièces au joueur choisi (ou ce qu’il a s’il en a moins).",
+  description: "Chipe 6 pièces au joueur choisi (ou ce qu’il a s’il en a moins).",
   couche: 2,
   cible: "joueur",
   appliquer: ({ api, utilisateur, cible }) => {

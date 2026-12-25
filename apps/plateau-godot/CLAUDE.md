@@ -17,17 +17,17 @@ Recherche : `docs/recherche-claude-godot.md`. Style : `DESIGN.md` à la racine f
 - Compatibility (WebGL 2) : pas d’effet plein écran basé sur les normales ou la profondeur, pas de glow ni de
   brouillard volumétrique. Ombrage toon = `shaders/toon.gdshader` (`light()`), contour = coque inversée
   `shaders/contour.gdshader` avec normales lissées dans `CUSTOM0` (`OutilsMesh`).
-- Réglage « basse » (argument `--basse`, ou `config.qualite = "basse"`) : sans ombres ni contours.
+- Qualité d’image : autoload `Qualite` (`scripts/outils/qualite.gd`), trois niveaux, voir « Qualité d’image et budget ».
 - Les modèles Kenney (CC0, `assets/tiers/kenney/`) stockent leurs couleurs en sRGB dans un champ linéaire :
   `OutilsMesh.habiller` corrige avec `srgb_to_linear()`.
 
 ## Vérifier (obligatoire après chaque modification visible)
-1. Logique : `godot --headless --path apps/plateau-godot -s addons/gut/gut_cmdln.gd -gdir=res://tests -gexit`
+1. Logique : `godot --headless --audio-driver Dummy --path apps/plateau-godot -s addons/gut/gut_cmdln.gd -gdir=res://tests -gexit`
    (`--headless` convient aux tests, jamais aux captures : rendu factice).
-2. Visuel : `bash apps/plateau-godot/outils/capturer.sh res://scenes/maquette/Maquette.tscn /tmp/x.png 4`
+2. Visuel : `bash apps/plateau-godot/outils/capturer.sh res://scenes/plateau/Plateau.tscn /tmp/x.png 4`
    (xvfb, 1920 × 1080 depuis la caméra du jeu) puis **regarder l’image**. Séries : `--serie <base> t1,t2` ;
    vidéo : `--video <sortie.avi> <secondes>`. Arguments de scène via `ARGS_SCENE` :
-   `--vue=ensemble`, `--cible=P5`, `--mesure` (diamètre des cases en px), `--fixe`, `--sans-demo`, `--pont`, `--basse`,
+   `--vue=ensemble`, `--cible=P5`, `--mesure` (diamètre des cases en px), `--fixe`, `--sans-demo`, `--pont`, `--niveau=basse`,
    `--demo-lobby` (six joueurs qui arrivent, partent, puis passage au plateau), `--demo-lobby-8` (lobby à huit joueurs) et
    `--chrono` (durée de chaque étape de la construction du plateau et tranche la plus longue, sur la sortie standard).
 3. Export web : `npm run plateau:exporter` (écrit `apps/web/public/plateau/`, ignoré par git).
@@ -36,8 +36,79 @@ Recherche : `docs/recherche-claude-godot.md`. Style : `DESIGN.md` à la racine f
 
 ## Structure
 `scripts/plateau` (données, case, décor) · `scripts/pion` · `scripts/de` · `scripts/camera` · `scripts/interface` ·
-`scripts/lobby` (quai d’embarquement du lobby : `quai.gd`, `places_quai.gd`) · `scripts/maquette` (assemblage, démo, mode piloté) · `scripts/pont` (autoload `Pont`) · `scripts/rythme.gd`
+`scripts/lobby` (lobby : `quai.gd` pour les joueurs, `decor_quai.gd` pour le lieu, `noms_quai.gd`, `places_quai.gd`) · `scripts/maquette` (assemblage, démo, mode piloté) · `scripts/pont` (autoload `Pont`) · `scripts/rythme.gd`
 (durées de `packages/shared/src/rythme.json`, copiées dans `donnees/` par l’export) · `tests/` (GUT).
+
+## Carte, Clairière et attractions
+Conception : `docs/superpowers/specs/2026-12-22-plateau-carrefours-et-attractions.md`. Carte : `donnees/potager-saturne.json` (78 cases et D0).
+- Cinq quartiers. La Clairière est au centre, au sol, vue de face (angle 0). Chaque quartier se construit en deux temps :
+  `preparer()` pose l’attraction et les Stations de tous les quartiers, puis `decorer()` remplit ce qui reste.
+- Les attractions (`attractions.gd`, une par quartier, près de leur case) partagent l’estrade crème et le matériau du décor.
+  Les scènes les trouvent par `Plateau.ancre_attraction(id)` et leurs pièces mobiles par leur nom, qui est aussi celui de l’ancre dans
+  `outils/blender/attractions.py` : `Tube` ; `Oiseau`, `Aile_G`, `Aile_D`, `Bec` ; `Pomme_0` à `Pomme_5`, `Panier` ; `Plante`, `Tete` ;
+  `Eau`, `Goulot`, `Nombre`. Tout ce qui bouge est dans le groupe `anime`. `tests/test_attractions.gd` vérifie les noms.
+- Le Grand Tournesol (`tournesol.gd`) ouvre la route « est » ou « ouest » : `Chemins.eclairer_route` allume toute la route ouverte, éteint
+  toute la route fermée, et lève ou baisse les portillons. Il est corail et mandarine : le jaune #FFD23F reste au Blink.
+- La pelouse, les dalles et les cercles de tonte sont peints par l’ombrage du sol (`Terrain.dessiner_pelouse`), pas par des objets.
+  Les quartiers voisins ne posent rien à moins de 10,5 m de C0 (`QuartierClairiere.RAYON_RESERVE`).
+- Le Crépuscule (`crepuscule.gd`) change seulement la couleur du soleil et celles du ciel. La lueur du couchant se place d’après le bas de
+  l’image (`ciel.gdshader`) : la caméra regarde toujours vers le bas, un dégradé selon la direction ne se verrait pas.
+- **Rien ne cache une case ni un pion.** `Regards` pose la caméra de suivi sur chaque case, sous chaque angle qu’elle prend en jeu, et
+  lance des rayons contre les vrais triangles du décor. `tests/test_regards.gd` refuse la moindre gêne sur la case suivie, ses voisines
+  et le pion, et plus de 34 % d’une case lointaine. À relancer dès qu’un objet haut change de place.
+- Captures : `--fixe --apercu=ouest,citerne40,pousses,soir` règle le Tournesol, la Citerne, seize Pousses et le crépuscule.
+
+## Lieux à part et grands moments (`scripts/scenes_speciales`)
+- `scene_station.gd` et `scene_podium.gd` sont des lieux loin au-dessus du plateau, avec leur propre caméra (groupe
+  `Pion.CAMERA_A_PART` : pions et cases du plateau ne se tournent pas vers elle). Les ancres du modèle placent pions et
+  textes ; un test vérifie qu’ils tiennent dans la zone sûre. `StationVolet` cache le changement de lieu.
+- Un pion posé dans un lieu à part prend `fige = true`, sinon il se tourne vers la caméra du plateau le temps du volet.
+- La vie des pions est dans `pion.gd` : souffle, `attente()`, `regarder(cible)`. Le souffle ne compte pas dans « une seule
+  chose en mouvement » : il reste assez faible pour ne jamais attirer l’œil.
+- `Projecteur` (assombrit autour d’un sujet, rayons dorés réservés au Blink), `EffetEtincelles`, `Pion.feter()` et
+  `Pion.encaisser()` servent à toutes les cérémonies : les réutiliser plutôt qu’en écrire d’autres.
+- Captures : `--fixe --actif=j2 --case=P11 --moment=achat` (ou `vol`, `blink`, `halte`, `station`, `navette`, `des`, `podium`, `evenement:<id>`), et
+  `--etape=station` pour l’étal ; `--avance=N` joue N tours d’avance pour avoir des bourses pleines.
+
+## Le dé et les paris
+- Le déroulé du dé est écrit en parts de sa durée dans `scripts/de/de_3d.gd` : il roule, montre une autre face, hésite sur l’arête, tombe
+  sur la bonne à 58 % (1,75 s sur 3) et ne bouge plus. **Tout est posé avant 65 %** : le téléphone du lanceur montre son chiffre à 75 %.
+  À plusieurs dés, seul le premier hésite, les autres sont déjà posés. Les sons partent des signaux `roule` et `frappe`, jamais d’un délai.
+- Événement `paris` (`scripts/partie/moments_paris.gd`) : ne retient jamais la file. Il pose les nouveaux totaux du serveur, il n’ajoute pas
+  `delta` : l’état public porte les mêmes pièces. Les pastilles claires sont dans `ColonneJoueurs.montrer_paris`.
+- Captures : `--fixe --joueurs=3 --actif=j2 --case=P10 --moment=paris` (ou `paris_tous` avec `--joueurs=8`, `paris_double` pour deux dés).
+
+## Modèles 3D : l’atelier Blender
+- Les modèles de `assets/modeles/*.glb` sont fabriqués par des scripts versionnés, `outils/blender/modeles/<nom>.py`. On ne
+  retouche jamais un `.glb` à la main : on change le script, puis `bash outils/blender/modeler.sh <nom>` (sans nom : tous).
+  Blender est le Flatpak `org.blender.Blender`, installé pour l’utilisateur ; il ne voit pas `/tmp`.
+- `outils/blender/atelier.py` : formes, palette de DESIGN.md, dégradé et ombres de creux peints par sommet. `cases.py` : gabarit
+  commun des cases (`socle` : d’un seul tenant, sans face cachée, car il y a près de quatre-vingts cases). `attractions.py` : Clairière et
+  attractions. `pions.py` : les huit pions ; leurs pièces blanches prennent la couleur du joueur dans Godot
+  (`Astres.peindre`). À chaque fabrication, un contrôle signale les pièces flottantes, les trous et les faces confondues ;
+  l’anneau de la planète de l’arche flotte exprès.
+- `allegement.py` allège chaque modèle à la fabrication : il retire les facettes que personne ne peut voir (enfouies dans une autre pièce,
+  plaquées au sol) et soude les points de même place, même normale et même teinte. Dans le doute, une facette reste.
+  Il compare ensuite le résultat au modèle complet, rayon par rayon, sous treize à vingt vues : silhouette, surface, teinte. Une facette
+  manquante est remise et le contrôle reprend sous d’autres vues ; s’il reste un écart, rien n’est écrit et la fabrication s’arrête
+  (« ABÎMÉ par l’allègement »). Le 22/12/2026, un premier tri sans ce contrôle avait effacé les bras de l’Ancre et troué le rocher.
+  Une pièce qu’un script déplacera doit être un modèle à part : sous elle, il n’y a plus rien. Un objet posé ne se filme pas de plus
+  bas que 20° sous l’horizon. Les modèles de la liste `ENTIERS` gardent toutes leurs facettes : une facette enfouie près de la surface y
+  porte encore une ombre ou un trait. Un modèle nouveau y entre si l’image change avec le tri.
+- Repère : échelle réelle en mètres, pied à l’origine, avant vers la caméra (−Y dans Blender, +Z dans Godot).
+- Regarder les modèles : `godot --audio-driver Dummy --path apps/plateau-godot res://scenes/outils/Vitrine.tscn -- --modeles=arche,quai --duree=8`.
+  `--modeles=pions` montre les huit joueurs ensemble. Pas de son pendant le travail : `--audio-driver Dummy` à chaque lancement.
+- Dans un modèle, les traits fins se bouchent sous le contour à la distance du jeu : juger sur une capture de `Plateau.tscn`.
+- `objets.py` : les dix objets (neuf de la Station, et la Graine de la Serre), le paquet et l’étal. Leurs images pour les téléphones se refont avec
+  `res://scenes/outils/IconesObjets.tscn -- --sortie=<dossier>` (PNG transparents, à convertir en WebP dans `apps/web/public/objets/`).
+- La scène `scenes/maquette/Maquette.tscn` est périmée (son fichier de données n’existe plus).
+
+## Lobby
+- Le lieu entier (îlot, quai à deux étages, jardin, ciel) est un seul maillage, `lobby.glb`, assemblé par `outils/blender/modeles/lobby.py` avec
+  ses contours, ses creux et son vent. Seuls la fusée, le Blink et la casquette du Capitaine sont à part. Rien n’est calculé au démarrage.
+- Les places des pions (`POSITIONS` dans `quai.gd`) doivent rester sur les ancres `Place_n` du modèle : `tests/test_quai.gd` le vérifie.
+- Les noms, dessinés à l’écran, et le HUD (QR code, réglages, « Encore 2 joueurs ») vivent à deux endroits : `noms_quai.gd` et `apps/web/src/tele/Lobby.tsx`.
+- Pendant l’ordre de passage, la colonne des scores est cachée : tout le monde est à zéro, et à huit elle couvrait un pion.
 
 ## Démarrage, chargement et construction progressive
 - `pret` part une fois la scène principale prête, le quai du lobby construit et une image dessinée (`scripts/pont/pont.gd`).
@@ -49,6 +120,82 @@ Recherche : `docs/recherche-claude-godot.md`. Style : `DESIGN.md` à la racine f
   affiche le sien ; le shell envoie seulement le message `chargement` avec `{ progression }` (0 à 1, au plus un message par 0,5 %).
 - Pictos des pions des cartes joueurs : `scripts/interface/pictos_pions.gd` recolore à l’exécution un dessin par astre, pour
   les 8 × 8 combinaisons astre et couleur. Il n’y a plus un fichier SVG par combinaison.
+
+## Qualité d’image et budget
+Le jeu tourne dans le navigateur d’une télé : la carte graphique et le processeur y sont bien plus lents que sur un PC.
+
+### Trois niveaux, choisis tout seuls
+| Niveau | Ombres | Contours | Bords | Finesse de la 3D |
+|---|---|---|---|---|
+| haute | en direct | partout | lissés 4 fois | 100 puis 85 % |
+| moyenne | décor : peintes une fois ; Station et podium : en direct | partout | lissés 2 fois | 100, 85, 70 % |
+| basse | peintes | cases, pions, dé, Blink, quais, Stations | lissés 2 fois | 75 puis 50 %, puis 30 images par seconde |
+
+- L’interface reste à 1920 × 1080 à tous les niveaux.
+- `web/shell.html` mesure la carte graphique et le rythme de l’écran pendant le téléchargement ; `Qualite` en tire un échelon,
+  puis le corrige d’après la durée réelle des images. L’échelon trouvé est retenu sur l’appareil pour la fois suivante.
+- Remonter d’un échelon se tente après 12 s de calme. Un essai raté n’est refait qu’au prochain retour du plateau à l’écran, et les
+  3 premières secondes de ce retour ne comptent pas.
+- La finesse change tout de suite. Un changement de niveau attend que le plateau soit caché, sauf sous 17 images par seconde.
+- À la main : touche Q sur la page télé, `?qualite=auto|haute|moyenne|basse`, ou `--niveau=` en local.
+- Un nouvel effet demande son niveau à `Qualite.niveau()` ; il écoute `Qualite.change` s’il vit longtemps.
+- Plateau caché (mini-jeu à l’écran) : plus rien n’est dessiné, le jeu tourne au ralenti (message `visible`).
+
+### Ce qui rend le plateau léger
+- `Regroupeur` fond le décor immobile en un maillage par carré de 15 m, tous quartiers ensemble, juste après la construction. Ce qui bouge déjà (pales du
+  moulin, soucoupe) est reconnu et laissé à part. Un objet qu’un script fera bouger, cachera ou recolorera plus tard doit être
+  dans le groupe `anime`, posé avant la fin de la construction.
+- `OmbresPeintes` photographie les ombres du décor du dessus, une fois. Un objet immobile ajouté après n’y figure pas.
+- La passe de profondeur préalable est coupée (`driver/depth_prepass/enable`) : elle dessinait tout deux fois. Godot la coupe
+  de lui-même sur les puces des télés, sauf dans un navigateur, qui cache le nom de la puce.
+- Aucun reflet du ciel (`Lumiere.environnement`) : sinon, 48 images de reflet recalculées à chaque image.
+- `web/shell.html` répond à la place de la carte graphique à trois questions du moteur. L’une revenait à chaque image et
+  prenait 69 % du temps de calcul.
+
+### Budget, vérifié par `tests/test_budget.gd`
+Les limites sont dans `scripts/outils/budget.gd`. Relevé du 22/12/2026 :
+
+| | Relevé | Limite |
+|---|---|---|
+| Triangles, plateau entier, contours compris | 396 610 | 400 000 |
+| Appels de dessin, plateau entier, sans les ombres | 355 | 420 |
+| Matériaux différents | 119 | 125 |
+| Triangles d’un pion | 1 351 à 2 672 | 4 500 |
+| Triangles d’une case | 568 à 2 198 | 3 000 |
+| Podium | 8 115 | 10 000 |
+| Particules par effet | 70 | 80 |
+| Lumières qui portent une ombre | 1 | 1 |
+| Lobby à huit joueurs : triangles | 87 761 | 110 000 |
+| Lobby à huit joueurs : appels de dessin | 109 | 130 |
+| Modèles (`assets/modeles`) | 4,6 Mo | 6,5 Mo |
+| Sons (`assets/son`) | 3,5 Mo | 4,5 Mo |
+
+En jeu, viser moins de 120 appels de dessin et 150 000 triangles dans la vue de suivi, en moyenne sur toutes les cases, pour la 3D seule.
+Relever une limite demande une mesure qui le justifie, écrite ici. Objets 3D dans le champ de la caméra, qualité moyenne, six pions,
+mesurés hors navigateur avec le même outil avant et après le passage à 78 cases (seize Pousses posées) :
+| Vue de suivi | 55 cases | 78 cases |
+|---|---|---|
+| Appels de dessin, moyenne | 77 | 96 |
+| Appels de dessin, pire case (B1a, tous les pions au départ) | 179 | 188 |
+| Triangles, moyenne | 116 112 | 132 816 |
+
+L’interface s’y ajoute : 137 appels en moyenne pour l’image entière (117 avant). La vue d’ensemble en demande 499 (389 avant).
+
+Avant et après les réglages de qualité, sur l’ancienne carte de 55 cases, dans Chrome, page de 1920 × 1080 (vue de suivi / vue d’ensemble) :
+| | Avant | Haute | Moyenne | Basse |
+|---|---|---|---|---|
+| Appels de dessin | 411 / 854 | 209 / 274 | 78 / 274 | 77 / 261 |
+| Triangles | 350 457 / 686 811 | 274 029 / 353 203 | 103 975 / 353 203 | 95 568 / 313 374 |
+| Textures, vue de suivi | 131 Mo | 133 Mo | 81 Mo | 68 Mo |
+
+Ces comptes ne dépendent pas de la charge du PC. Les images par seconde n’ont pas encore été mesurées au calme.
+Limites connues : l’ombre peinte d’un objet animé (pales du moulin) reste fixe ; les ombres sont peintes d’un coup, une fois,
+pendant le lobby.
+
+### Appareils
+Il faut WebGL 2 et un WebAssembly avec SIMD et exceptions (moteur de Chrome 95 ou plus). La page le vérifie avant de télécharger
+(`apps/web/src/lib/appareil-plateau.ts`). D’après les fiches des fabricants, cela correspond aux télés Samsung à partir de 2024,
+LG à partir de webOS 24 et Titan OS à partir de 2023. Aucune n’a été essayée : le confirmer sur la télé de la soirée.
 
 ## Poids de l’export et temps de chargement
 Poids mesuré le 18/12/2026 (export release, sans threads) : `index.wasm` 32 Mo (9,6 Mo servi en gzip par Next),

@@ -123,8 +123,7 @@ func _construire_cases() -> void:
 		var c: CasePlateau = SCENE_CASE.instantiate() as CasePlateau
 		c.name = cid
 		racine.add_child(c)
-		var pont: bool = bool((donnees.cases[cid] as Dictionary).get("pont", false))
-		c.configurer(donnees.type_case(cid), 0.35 if pont else 1.2)
+		c.configurer(donnees.type_case(cid))
 		c.position = donnees.position_case(cid)
 		cases[cid] = c
 

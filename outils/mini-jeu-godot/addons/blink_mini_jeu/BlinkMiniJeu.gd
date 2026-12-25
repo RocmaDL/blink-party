@@ -132,6 +132,17 @@ func maintenant_ms() -> float:
 	return _serveur_a_l_init_ms + float(Time.get_ticks_msec() - _ticks_a_l_init) * _vitesse
 
 
+## Valeur d’un jeton de design du site (apps/web/src/styles/tokens.css) : jeton("r-carte") -> "22px". Vide si inconnu.
+func jeton(nom: String) -> String:
+	var jetons: Variant = init.get("jetons", {})
+	return str(jetons.get(nom, "")) if typeof(jetons) == TYPE_DICTIONARY else ""
+
+
+## Couleur d’un jeton : couleur("c-nuit"), couleur("j-ciel"). « repli » sert avant « init » et dans l’éditeur.
+func couleur(nom: String, repli: Color = Color.WHITE) -> Color:
+	return Color.from_string(jeton(nom), repli)
+
+
 func _envoyer_pret() -> void:
 	if _pret_envoye:
 		return

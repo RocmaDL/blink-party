@@ -2,6 +2,7 @@
 // demandés par l’effet, réapparition du Blink s’il s’est envolé.
 import { REGISTRE_CASES } from "../cases/index.js";
 import { replacerBlink } from "./blink-moteur.js";
+import { caseRougeEnTreve, primeFloraison } from "./evenements-effets.js";
 import { presenterNotionSiNouvelle } from "./notions.js";
 import type { Partie } from "./partie.js";
 import type { JoueurEtat } from "./types.js";
@@ -24,10 +25,13 @@ export function resoudreCaseJoueur(p: Partie, j: JoueurEtat): void {
     // 2. Effet de case. L’effet bleu est suspendu sur la case du Blink ; la Station a déjà été jouée à son étape.
     const type = j.tour.arriveSurBlink ? "blink" : p.graphe.type(j.position);
     if (type === "chaos") presenterNotionSiNouvelle(p, "chaos"); // avant la scène du Chaos
-    if (type !== "boutique") REGISTRE_CASES.get(type)?.resoudre({ api: p.api, joueur: j, caseId: j.position });
+    const treve = type === "rouge" && caseRougeEnTreve(p, j); // événement « Jour de trêve »
+    if (type !== "boutique" && !treve) REGISTRE_CASES.get(type)?.resoudre({ api: p.api, joueur: j, caseId: j.position });
+    primeFloraison(p, j); // événement « Floraison » : toute case du quartier fleuri
   }
 
-  // 3. Déplacements forcés : ils n’activent pas la case d’arrivée.
+  // 3. Déplacements forcés : ils n’activent pas la case d’arrivée, et n’engagent pas de duel.
+  if (p.deplacementsForces.some((f) => f.id === j.id) || p.echangesDifferes.some((e) => e.a === j.id || e.b === j.id)) j.tour.deplaceForce = true;
   for (const f of p.deplacementsForces) {
     const x = p.joueur(f.id);
     if (!x.position) continue;

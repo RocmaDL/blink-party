@@ -6,7 +6,7 @@ import { avancerJusquaPhase, creerBanc } from "./aides.js";
 describe("partie complète jouée par des bots", () => {
   it("3 joueurs (graine 1) jusqu’au podium sur l’Anneau", () => {
     const banc = creerBanc({ humains: 0, bots: 2, graine: 1 });
-    banc.partie.definirDuree(banc.capitaine, 30);
+    banc.partie.definirDuree(banc.capitaine, 60);
     banc.partie.lancer(banc.capitaine);
     avancerJusquaPhase(banc, "podium");
     expect(banc.partie.s.fin?.classement).toHaveLength(3);
@@ -23,7 +23,7 @@ describe("partie complète jouée par des bots", () => {
       partie: { plateau: new GraphePlateau(PLATEAU_POTAGER_SATURNE) },
     });
     expect(banc.partie.graphe.plateau.id).toBe("potager-saturne");
-    banc.partie.definirDuree(banc.capitaine, 30);
+    banc.partie.definirDuree(banc.capitaine, 60);
     // Le Capitaine humain compte : il faut que lui aussi joue, donc on le laisse en mode automatique (dé auto).
     banc.partie.lancer(banc.capitaine);
     avancerJusquaPhase(banc, "podium");

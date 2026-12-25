@@ -40,6 +40,8 @@ let manifeste: Manifeste = {};
 let chargement: Promise<void> | null = null;
 const tampons = new Map<string, AudioBuffer>();
 const boucles = new Map<string, { source: AudioBufferSourceNode; gain: GainNode }>();
+/** Boucles demandées et pas encore arrêtées : le navigateur peut n’autoriser le son que bien après la demande. */
+const voulues = new Set<string>();
 const contexte = contexteAudio;
 
 /** Charge le manifeste (une fois). Absent ou invalide : manifeste vide, repli sur la synthèse. */
@@ -86,6 +88,7 @@ export function jouerSon(nom: NomSon): void {
     source.buffer = pret;
     source.connect(gain).connect(c.destination);
     source.start();
+    baisserMusique(c, manifeste[nom]?.baisseDb ?? 0, pret.duration);
     return;
   }
   // Pas encore décodé : on lance le chargement pour la prochaine fois, et on joue le repli maintenant.
@@ -93,21 +96,39 @@ export function jouerSon(nom: NomSon): void {
   jouerSynthese(REPLI[nom]);
 }
 
-/** Boucle de fond (musique du lobby) : silencieuse sans manifeste. Un seul démarrage par clé. */
+/** La musique s’efface sous un son important, puis remonte : la même règle que sur le plateau (`baisse_db` du manifeste). */
+function baisserMusique(c: AudioContext, db: number, dureeS: number): void {
+  if (db <= 0) return;
+  const t = c.currentTime;
+  for (const [cle, { gain }] of boucles) {
+    const plein = volumeBoucle(cle);
+    gain.gain.cancelScheduledValues(t);
+    gain.gain.setTargetAtTime(plein * 10 ** (-db / 20), t, 0.05);
+    gain.gain.setTargetAtTime(plein, t + dureeS, 0.25);
+  }
+}
+
+const volumeBoucle = (cle: string): number => (manifeste[cle]?.volume ?? 1) * 0.6;
+
+/**
+ * Boucle de fond (musique du lobby, d’un mini-jeu) : silencieuse sans manifeste. Un seul démarrage par clé. Si le navigateur attend un
+ * premier appui, la boucle part à ce moment-là, sauf si elle a été arrêtée entre-temps.
+ */
 export function demarrerBoucle(cle: string): void {
   if (lireSonCoupe() || boucles.has(cle)) return;
+  voulues.add(cle);
   void chargerSons().then(async () => {
     const c = contexte();
     if (!c || boucles.has(cle) || !manifeste[cle]) return;
     if (c.state !== "running") await c.resume().catch(() => undefined);
     if (c.state !== "running") return;
     const buf = await tampon(cle);
-    if (!buf || boucles.has(cle) || lireSonCoupe()) return;
+    if (!buf || boucles.has(cle) || !voulues.has(cle) || lireSonCoupe()) return;
     const source = c.createBufferSource();
     const gain = c.createGain();
     source.buffer = buf;
     source.loop = true;
-    gain.gain.value = (manifeste[cle]?.volume ?? 1) * 0.6;
+    gain.gain.value = volumeBoucle(cle);
     source.connect(gain).connect(c.destination);
     source.start();
     boucles.set(cle, { source, gain });
@@ -116,6 +137,7 @@ export function demarrerBoucle(cle: string): void {
 
 /** Arrête une boucle avec un fondu court. */
 export function arreterBoucle(cle: string): void {
+  voulues.delete(cle);
   const b = boucles.get(cle);
   const ctx = contexte();
   if (!b || !ctx) return;
@@ -125,4 +147,6 @@ export function arreterBoucle(cle: string): void {
   b.gain.gain.setValueAtTime(b.gain.gain.value, t);
   b.gain.gain.linearRampToValueAtTime(0, t + 0.6);
   b.source.stop(t + 0.7);
+  // Une musique décodée pèse des dizaines de Mo : on la rend, le navigateur garde le fichier pour la prochaine fois.
+  if (cle.startsWith("musique_")) tampons.delete(cle);
 }

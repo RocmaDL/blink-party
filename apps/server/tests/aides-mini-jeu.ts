@@ -12,6 +12,8 @@ export interface OptionsContexte {
   deconnectes?: string[];
   /** Fin de jeu imposée (heure absolue) ; par défaut `null` (avant le jeu). */
   finJeuA?: number | null;
+  /** Fin au plus tôt (heure absolue) ; par défaut, `null` avant le jeu puis dans la même proportion que `finJeuA`. */
+  finAuPlusTotA?: number | null;
   dejaJoue?: boolean;
 }
 
@@ -23,8 +25,8 @@ export interface ContexteTest {
   joueurs: JoueurMiniJeu[];
   /** Modifiable : ids que `ctx.presents()` renvoie (par défaut les joueurs connectés). */
   presents: Set<string>;
-  /** Fixe la fin du jeu comme le ferait le moteur au début du jeu (`ctx.finJeuA()`). */
-  fixerFinJeuA(v: number | null): void;
+  /** Fixe la fin du jeu, et la fin au plus tôt (par défaut la même), comme le moteur au début du jeu. */
+  fixerFinJeuA(v: number | null, auPlusTot?: number | null): void;
 }
 
 export function contexteTest(n: number, options: OptionsContexte = {}): ContexteTest {
@@ -42,6 +44,7 @@ export function contexteTest(n: number, options: OptionsContexte = {}): Contexte
   const graine = options.graine ?? 7;
   const alea = new Alea(graine);
   let finJeuA = options.finJeuA ?? null;
+  let finAuPlusTotA = options.finAuPlusTotA ?? null;
   const ctx: ContexteMiniJeu = {
     joueurs,
     classementActuel: [],
@@ -55,24 +58,14 @@ export function contexteTest(n: number, options: OptionsContexte = {}): Contexte
     horloge: { maintenant: () => h.maintenant(), apres: (ms, rappel) => h.apres(ms, rappel) },
     alea: { suivant: () => alea.suivant(), entier: (a, b) => alea.entier(a, b), choisir: (l) => alea.choisir(l) },
     finJeuA: () => finJeuA,
+    finAuPlusTotA: () => finAuPlusTotA,
     presents: () => presents,
     classer: (scores, departage) => classerParScores(joueurs.map((j) => j.id), scores, departage),
     tele: { afficher: (vue) => vues.push({ cible: "tele", vue }) },
     telephone: (id) => ({ afficher: (vue) => vues.push({ cible: id, vue }) }),
     signaler: { introTerminee: () => void signaux.intro++, jeuTermine: () => void signaux.jeu++ },
   };
-  return { ctx, h, vues, signaux, joueurs, presents, fixerFinJeuA: (v) => void (finJeuA = v) };
-}
-
-/** Un message valide pour ce joueur (celui que jouerait son bot), ou `undefined` si le jeu n’a pas de stratégie. */
-export function messageValide(module: ModuleMiniJeu, joueur: JoueurMiniJeu, joueurs: JoueurMiniJeu[], graine = 3): unknown {
-  const alea = new Alea(graine + joueur.id.length * 17 + Number(joueur.id.slice(1)));
-  const jeu = { suivant: () => alea.suivant(), entier: (a: number, b: number) => alea.entier(a, b), choisir: <T,>(l: readonly T[]) => alea.choisir(l) };
-  if (module.strategieBot) {
-    for (const e of module.strategieBot({ joueur, joueurs, alea: jeu, dureeJeuMs: module.declaration.dureeJeuSecondes * 1000, graine })) return e.message;
-    return undefined;
-  }
-  return module.messageBot?.(() => alea.suivant(), joueur);
+  return { ctx, h, vues, signaux, joueurs, presents, fixerFinJeuA: (v, auPlusTot = v) => void ([finJeuA, finAuPlusTotA] = [v, auPlusTot]) };
 }
 
 /** Crée l’instance dans un contexte de test, sans le moteur. */

@@ -2,11 +2,13 @@
   "_commentaire": "Valeurs de départ, à valider à la partie de test. Toutes les valeurs d’économie vivent ici.",
   "tours_par_defaut": 12,
   "pieces_depart": 0,
-  "prix_blink": 20,
+  "prix_blink": 30,
+  "prix_blink_hausse": 1,
   "des": {
     "faces": 6
   },
   "inventaire_max": 3,
+  "navettes_ouvertes": 2,
   "cases": {
     "bleue": 4,
     "rouge": 2,
@@ -38,7 +40,14 @@
   },
   "bonus_fin": {
     "blinks_par_categorie": 1,
-    "categories_tirees": 2
+    "categories_tirees": {
+      "3": 2,
+      "4": 3,
+      "5": 3,
+      "6": 4,
+      "7": 4,
+      "8": 5
+    }
   },
   "objets": {
     "de_double": {
@@ -79,6 +88,11 @@
     "echangeur": {
       "prix": 22,
       "actif": true
+    },
+    "graine": {
+      "prix": 5,
+      "actif": true,
+      "hors_station": true
     }
   },
   "objets_gratuits": [
@@ -177,19 +191,33 @@
     }
   ],
   "blink": {
-    "reapparition": "proche_des_non_acheteurs",
+    "reapparition": "proche_des_moins_dotes",
     "parmi": 1,
     "bruit": 0,
+    "distance_min": 5,
     "initial": "P11"
   },
   "duree": {
-    "plateau_base_s": 8,
-    "plateau_par_joueur_s": 25,
-    "mini_jeu_nominal_s": 200,
+    "plateau_base_s": 18,
+    "plateau_par_joueur_s": 29,
+    "mini_jeu_nominal_s": 360,
     "ouverture_et_fin_s": 420,
-    "mini_jeu_plafond_s": 240
+    "mini_jeu_plafond_s": 420
   },
-  "prix_blink_par_tours": [],
+  "prix_blink_par_tours": [
+    {
+      "tours_max": 8,
+      "prix": 20
+    },
+    {
+      "tours_max": 11,
+      "prix": 30
+    },
+    {
+      "tours_max": 99,
+      "prix": 40
+    }
+  ],
   "gains_mini_jeu_par_rang": {
     "3": [
       15,
@@ -236,5 +264,113 @@
       6,
       4
     ]
+  },
+  "evenements": {
+    "actif": true,
+    "premier_tour": 2,
+    "tous_les": 2,
+    "dernier_tour": false,
+    "choix_max_s": 15,
+    "blinks_max_pour_aide": 3,
+    "liste": {
+      "panier_garni": {
+        "actif": true,
+        "poids": 10,
+        "pieces_si_plein": 3
+      },
+      "grand_depart": {
+        "actif": true,
+        "poids": 10
+      },
+      "blink_brade": {
+        "actif": true,
+        "poids": 8,
+        "remise": 8
+      },
+      "jour_bleu": {
+        "actif": true,
+        "poids": 8
+      },
+      "floraison": {
+        "actif": true,
+        "poids": 10,
+        "pieces": 4
+      },
+      "colis_perdu": {
+        "actif": true,
+        "poids": 10,
+        "pieces": 8,
+        "distance_min": 3
+      },
+      "grand_arrosage": {
+        "actif": true,
+        "poids": 10,
+        "perte": 5,
+        "gain": 2
+      },
+      "vent_dans_le_dos": {
+        "actif": true,
+        "poids": 10,
+        "part_des_joueurs": 0.34,
+        "ecart_pieces_min": 10
+      },
+      "citrouille_geante": {
+        "actif": true,
+        "poids": 10,
+        "part": 3,
+        "tout": 8
+      },
+      "vote_blink": {
+        "actif": true,
+        "poids": 8
+      },
+      "un_de_pour_tous": {
+        "actif": true,
+        "poids": 8,
+        "valeur_min": 2
+      }
+    }
+  },
+  "paris": {
+    "actif": true,
+    "sur_tranche": 5,
+    "moitie_fois": 1,
+    "chiffre_fois": 5,
+    "serie_des": 3,
+    "serie_bonus": 3
+  },
+  "attractions": {
+    "actif": true,
+    "tournesol": {
+      "prix": 5
+    },
+    "citerne": {
+      "depart": 10,
+      "reste": 5,
+      "max": 40
+    },
+    "pousses": {
+      "peage": 5,
+      "par_joueur": 2
+    },
+    "lunette": {
+      "prix": 10
+    },
+    "pie": {
+      "vol": 5,
+      "supplement_blink": 10
+    },
+    "cueillette": {
+      "pommes": 6,
+      "par_pomme": 3
+    },
+    "duel": {
+      "mise": 5
+    },
+    "crepuscule": {
+      "part": 0.25,
+      "tours_min": 2,
+      "facteur": 2
+    }
   }
 }

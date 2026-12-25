@@ -52,6 +52,13 @@ export class HorlogeSimulee implements Horloge {
     return this.taches.filter((t) => !t.annulee).length;
   }
 
+  /** Échéance du prochain minuteur, ou null s’il n’y en a plus : de quoi sauter les temps morts (outils/equilibre.ts). */
+  get prochaine(): number | null {
+    let min: number | null = null;
+    for (const t of this.taches) if (!t.annulee && (min === null || t.echeance < min)) min = t.echeance;
+    return min;
+  }
+
   /** Avance le temps de `ms`, en exécutant dans l’ordre les minuteurs échus (ceux créés en route aussi). */
   avancer(ms: number): void {
     const cible = this.heure + ms;

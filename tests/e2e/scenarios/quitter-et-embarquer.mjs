@@ -70,7 +70,7 @@ export async function executer(browser) {
     // 5. Quitter en partie : un bot prend la place et la partie continue.
     await capitaine.page.getByRole("button", { name: "Lancer la partie" }).click();
     await passerIntroduction(capitaine.page);
-    await capitaine.page.getByRole("heading", { name: "Dé d’ordre" }).waitFor({ timeout: 30_000 });
+    await capitaine.page.getByRole("heading", { name: "Qui commence\u00A0?" }).waitFor({ timeout: 30_000 });
     const avant = (await joueursTele(tele)).find((j) => j.pseudo === "Partant");
     await quitterParLeMenu(partant.page);
     await partant.page.getByRole("heading", { name: "Tu as quitté la partie" }).waitFor();
@@ -80,7 +80,7 @@ export async function executer(browser) {
     await tele.waitForFunction(() => window.__plateauTele?.etat?.joueurs.some((j) => j.pseudo === "Partant" && j.estBot), { timeout: 10_000 });
     const apres = (await joueursTele(tele)).find((j) => j.pseudo === "Partant");
     if (avant && (apres.astre !== avant.astre || apres.couleur !== avant.couleur)) throw new Error("Le bot n’a pas gardé le pion de Partant.");
-    await tardif.getByRole("heading", { name: "Dé d’ordre" }).waitFor({ timeout: 30_000 }).catch(() => {});
+    await tardif.getByRole("heading", { name: "Qui commence\u00A0?" }).waitFor({ timeout: 30_000 }).catch(() => {});
     await piloterTour(s, tele, [capitaine, { page: tardif, pseudo: "Tardif" }], async () =>
       tele.evaluate(() => (window.__plateauTele?.etat?.tour ?? 0) >= 2),
     { delai: 10 * 60 * 1000 });

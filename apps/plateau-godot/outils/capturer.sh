@@ -13,7 +13,7 @@ MODE="${2:?sortie requise}"
 EXTRA="${ARGS_SCENE:-}"
 
 XV=(xvfb-run -a -s "-screen 0 1920x1080x24")
-COMMUN=(--path "$PROJET" --rendering-driver opengl3 --resolution 1920x1080)
+COMMUN=(--audio-driver Dummy --path "$PROJET" --rendering-driver opengl3 --resolution 1920x1080)
 
 case "$MODE" in
   --video)

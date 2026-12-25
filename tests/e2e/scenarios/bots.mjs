@@ -13,12 +13,12 @@ export async function executer(browser) {
     await s.capture(tele, "lobby-avec-bots");
     await capitaine.page.getByRole("button", { name: "Lancer la partie" }).click();
     await passerIntroduction(capitaine.page);
-    await capitaine.page.getByRole("heading", { name: "Dé d’ordre" }).waitFor({ timeout: 30_000 });
+    await capitaine.page.getByRole("heading", { name: "Qui commence\u00A0?" }).waitFor({ timeout: 30_000 });
     // Un tour complet de déplacements s’achève sur le mini-jeu. Le pilote remplit et envoie l’estimation dans la même
     // boucle : le champ a souvent disparu avant le contrôle, d’où le second repère, les gains affichés par la télé.
     const tour = await piloterTour(s, tele, [capitaine], async (texte) =>
-      (await capitaine.page.getByLabel("Ton estimation").count()) > 0 || texte.includes("Les gains du clin d’œil"),
-    { delai: 8 * 60 * 1000, capturePhases: true });
+      (await capitaine.page.getByLabel("Ton compte").count()) > 0 || texte.includes("Les gains du clin d’œil"),
+    { delai: 12 * 60 * 1000, capturePhases: true });
     await s.capture(tele, "tour-termine");
     return `2 bots ; tour complet en ${Math.round(tour.dureeMs / 1000)} s`;
   });

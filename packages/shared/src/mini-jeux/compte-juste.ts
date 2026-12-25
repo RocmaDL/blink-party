@@ -1,54 +1,115 @@
-// Types du mini-jeu de démonstration « Compte juste » (voir game-design/08-contrat-mini-jeu.md, section 7).
+// Types du mini-jeu « Compte juste » (voir game-design/08-contrat-mini-jeu.md, section 7).
 // Le serveur envoie ces vues dans le message « miniJeu:vue » ({ miniJeuId, vue }) et reçoit
 // les messages du téléphone dans « miniJeu » ({ message }).
 
 import type { IdJoueur } from "../protocole.js";
+import type { IssueMiniJeu } from "./issue.js";
 
 export const ID_COMPTE_JUSTE = "compte-juste";
 
-/** Bornes de la saisie côté téléphone (le serveur refuse tout ce qui sort de ces bornes). */
+/** Bornes de la saisie (le serveur refuse le reste). Les mêmes pour tous les pots : elles ne trahissent rien. */
 export const COMPTE_JUSTE_MIN = 0;
-export const COMPTE_JUSTE_MAX = 999;
+export const COMPTE_JUSTE_MAX = 400;
 
-/** Message envoyé par un téléphone : le nombre de pièces estimé dans le pot (entier). */
+/** Message envoyé par un téléphone : le nombre de pièces compté (entier). */
 export interface MessageCompteJuste {
   valeur: number;
+}
+
+/**
+ * Ce qu’on fait devant le pot.
+ * - `coup-d-oeil` : le pot plein s’ouvre quelques secondes ;
+ * - `une-par-une` : les pièces tombent dans le pot fermé ;
+ * - `tri` : des dés sont mêlés aux pièces, qu’il ne faut pas compter ;
+ * - `perce` : le nombre de départ est affiché, puis le pot perd des pièces (et parfois en reçoit).
+ */
+export type EpreuveCompteJuste = "coup-d-oeil" | "une-par-une" | "tri" | "perce";
+
+/** Une pièce qui entre dans le pot (1) ou qui en sort (-1), `a` ms après `debutA`. */
+export interface MouvementPiece {
+  a: number;
+  sens: 1 | -1;
+}
+
+/** Le pot en cours : ce que montrent tous les écrans de la manche. */
+export interface PotCompteJuste {
+  /** Numéro du pot, à partir de 1. Le nombre de pots dépend de la vitesse des joueurs : il n’est pas annoncé. */
+  pot: number;
+  /** Le dernier pot de la partie, le plus gros. */
+  dernier: boolean;
+  /** Points du joueur le plus proche ; la moitié au deuxième, le quart au troisième. Un compte juste vaut double. */
+  points: number;
+  /** L’épreuve (`mode` : chaque épreuve est un écran à relire, voir scripts/mini-jeu/navigateur.mjs). */
+  mode: EpreuveCompteJuste;
+}
+
+export interface ReponsePot {
+  joueurId: IdJoueur;
+  valeur: number | null;
+  ecart: number | null;
+  gain: number;
 }
 
 /** Vue de la Télé. */
 export type VueTeleCompteJuste =
   | { etape: "intro"; regle: string; rappel: boolean }
-  | {
-      etape: "jeu";
-      /** Fin de la phase de jeu (ms, horloge du serveur). */
+  | (PotCompteJuste & {
+      etape: "montre";
+      /** Début de l’épreuve (ms, horloge du serveur) : tout ce qui bouge part de là. */
+      debutA: number;
+      /** Le pot s’ouvre et se referme (épreuves `coup-d-oeil` et `tri`), en ms après `debutA`. */
+      ouvre: number;
+      ferme: number;
+      /** Pièces et dés visibles dans le pot ouvert ; 0 pour les épreuves à pot fermé. */
+      pieces: number;
+      des: number;
+      /** Pièces du pot percé au départ, sinon `null`. */
+      depart: number | null;
+      mouvements: MouvementPiece[];
+    })
+  | (PotCompteJuste & {
+      etape: "saisie";
+      /** Fin de la saisie (ms, horloge du serveur). */
       finA: number;
+      depart: number | null;
       /** Joueurs qui ont déjà répondu (sans révéler leur valeur). */
       repondus: IdJoueur[];
       attendus: IdJoueur[];
+    })
+  | (PotCompteJuste & {
+      etape: "revelation";
+      bonNombre: number;
+      des: number;
+      /** Du plus proche au plus loin, puis ceux qui n’ont pas répondu. */
+      reponses: ReponsePot[];
+    })
+  | {
+      etape: "classement";
+      /** Points du pot suivant, et s’il est le dernier : ce qui attend les joueurs. */
+      points: number;
+      dernier: boolean;
+      classement: { joueurId: IdJoueur; points: number }[];
     }
   | {
       etape: "resultats";
-      bonNombre: number;
-      /** Du 1er au dernier. `valeur` et `ecart` valent null pour qui n’a pas répondu. */
-      classement: { joueurId: IdJoueur; valeur: number | null; ecart: number | null }[];
-      faitsMarquants: string[];
+      /** Du 1er au dernier. */
+      classement: { joueurId: IdJoueur; points: number; justes: number }[];
+      issue: IssueMiniJeu;
     };
 
 /** Vue d’un téléphone. */
 export type VueTelephoneCompteJuste =
   | { etape: "intro"; regle: string }
-  | {
+  | (PotCompteJuste & { etape: "montre"; depart: number | null })
+  | (PotCompteJuste & {
       etape: "saisie";
       finA: number;
+      depart: number | null;
       min: number;
       max: number;
-      /** Valeur déjà envoyée par ce joueur, ou null. Une seule réponse par joueur. */
+      /** Valeur déjà envoyée par ce joueur, ou null. Une seule réponse par pot. */
       valeurEnvoyee: number | null;
-    }
-  | {
-      etape: "resultats";
-      rang: number;
-      bonNombre: number;
-      maReponse: number | null;
-      ecart: number | null;
-    };
+    })
+  | (PotCompteJuste & { etape: "revelation"; bonNombre: number; maReponse: number | null; ecart: number | null; gain: number; total: number })
+  | { etape: "classement"; rang: number; total: number; points: number; dernier: boolean }
+  | { etape: "resultats"; rang: number; total: number; justes: number; issue: IssueMiniJeu };

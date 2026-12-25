@@ -31,33 +31,267 @@ body {
 	<body>
 		<canvas id="canvas"></canvas>
 
+		<script>
+// ---- 1. Attentes inutiles de la carte graphique ------------------------------------------------------------------
+// Trois questions du moteur bloquent le jeu jusqu’à ce que la carte ait tout fini. On y répond ici, sans la déranger.
+// Mesures : apps/plateau-godot/CLAUDE.md, « Budget et vitesse ».
+let copies = new WeakMap();
+(function () {
+	if (typeof WebGL2RenderingContext === 'undefined') {
+		return;
+	}
+	const p = WebGL2RenderingContext.prototype;
+	const { enable, disable, getParameter, getShaderParameter, bufferData, bufferSubData, getBufferSubData } = p;
+
+	// À chaque image : « SCISSOR_TEST est-il actif ? »
+	const CISEAUX = p.SCISSOR_TEST;
+	const actifs = new WeakSet();
+	p.enable = function (c) {
+		if (c === CISEAUX) {
+			actifs.add(this);
+		}
+		enable.call(this, c);
+	};
+	p.disable = function (c) {
+		if (c === CISEAUX) {
+			actifs.delete(this);
+		}
+		disable.call(this, c);
+	};
+	p.getParameter = function (n) {
+		return n === CISEAUX ? actifs.has(this) : getParameter.call(this, n);
+	};
+
+	// À chaque shader : « est-il compilé ? » S’il ne l’est pas, l’édition de liens, contrôlée juste après, échoue.
+	p.getShaderParameter = function (s, n) {
+		return n === p.COMPILE_STATUS ? true : getShaderParameter.call(this, s, n);
+	};
+
+	// Pendant la construction : relecture des maillages qu’on vient d’envoyer. Une copie reste ici jusqu’à la fin.
+	const LIAISON = { [p.ARRAY_BUFFER]: p.ARRAY_BUFFER_BINDING, [p.ELEMENT_ARRAY_BUFFER]: p.ELEMENT_ARRAY_BUFFER_BINDING };
+	const COPIE_MAX = 8388608;
+	p.bufferData = function (cible, donnees, usage, debut, taille) {
+		if (debut === undefined) {
+			bufferData.call(this, cible, donnees, usage);
+		} else {
+			bufferData.call(this, cible, donnees, usage, debut, taille);
+		}
+		if (copies === null || usage !== p.STATIC_DRAW || !LIAISON[cible] || !ArrayBuffer.isView(donnees)) {
+			return;
+		}
+		const tampon = getParameter.call(this, LIAISON[cible]);
+		const o = donnees.BYTES_PER_ELEMENT;
+		const depart = donnees.byteOffset + (debut || 0) * o;
+		const octets = (taille || donnees.length - (debut || 0)) * o;
+		if (tampon && octets <= COPIE_MAX) {
+			copies.set(tampon, new Uint8Array(donnees.buffer.slice(depart, depart + octets)));
+		}
+	};
+	p.bufferSubData = function (cible, ...reste) {
+		if (copies !== null && LIAISON[cible]) {
+			copies.delete(getParameter.call(this, LIAISON[cible]));
+		}
+		bufferSubData.call(this, cible, ...reste);
+	};
+	p.getBufferSubData = function (cible, depart, sortie, debut, taille) {
+		const copie = copies !== null && LIAISON[cible] ? copies.get(getParameter.call(this, LIAISON[cible])) : undefined;
+		if (copie === undefined) {
+			getBufferSubData.call(this, cible, depart, sortie, debut || 0, taille || 0);
+			return;
+		}
+		const o = sortie.BYTES_PER_ELEMENT;
+		const octets = (taille || sortie.length - (debut || 0)) * o;
+		new Uint8Array(sortie.buffer, sortie.byteOffset + (debut || 0) * o, octets).set(copie.subarray(depart, depart + octets));
+	};
+}());
+
+// ---- 2. Messages vers la page parente, même enveloppe que le pont de Godot ----------------------------------------
+function envoyer(type, donnees) {
+	if (window.parent !== window) {
+		window.parent.postMessage({ type: type, version: 1, donnees: donnees }, window.location.origin);
+	}
+}
+
+// ---- 3. Qualité d’image (scripts/outils/qualite.gd) -----------------------------------------------------------------
+// `cadence` : une image sur N est calculée. Le compte se fait ici, sur l’horloge de l’écran, pour rester régulier.
+const memoire = {
+	lire(cle) {
+		try {
+			return window.localStorage.getItem(cle);
+		} catch (e) {
+			return null;
+		}
+	},
+	ecrire(cle, v) {
+		try {
+			window.localStorage.setItem(cle, v);
+		} catch (e) { /* stockage refusé : on mesurera à nouveau */ }
+	},
+};
+const CLE_ECHELON = 'blink.qualite.echelon.v1';
+window.blinkQualite = {
+	choix: new URLSearchParams(window.location.search).get('qualite') || 'auto',
+	echelon: Number(memoire.lire(CLE_ECHELON) ?? -1),
+	epreuve: 0,
+	ecranMs: 16.7,
+	cadence: 1,
+	visible: true,
+	surVisible: null,
+	retenir(e) {
+		memoire.ecrire(CLE_ECHELON, String(e));
+	},
+	constructionFinie() {
+		copies = null;
+	},
+};
+let moteurArrete = false;
+(function () {
+	const suivante = window.requestAnimationFrame.bind(window);
+	// Rythme de l’écran (60, 50 ou 30 images par seconde) : le quart le plus court de soixante intervalles.
+	const intervalles = [];
+	let avant = 0;
+	suivante(function battre(t) {
+		if (avant > 0) {
+			intervalles.push(t - avant);
+			window.blinkQualite.ecranMs = intervalles.slice().sort((a, b) => a - b)[intervalles.length >> 2];
+		}
+		avant = t;
+		if (intervalles.length < 60) {
+			suivante(battre);
+		}
+	});
+	let reste = 0;
+	window.requestAnimationFrame = function (f) {
+		return suivante(function passer(t) {
+			if (moteurArrete) {
+				return;
+			}
+			reste -= 1;
+			if (reste > 0) {
+				suivante(passer);
+				return;
+			}
+			reste = window.blinkQualite.cadence;
+			f(t);
+		});
+	};
+	window.addEventListener('message', function (e) {
+		if (e.origin !== window.location.origin || !e.data || e.data.type !== 'visible' || e.data.version !== 1) {
+			return;
+		}
+		window.blinkQualite.visible = Boolean(e.data.donnees && e.data.donnees.visible);
+		if (window.blinkQualite.surVisible) {
+			window.blinkQualite.surVisible(window.blinkQualite.visible);
+		}
+	});
+}());
+
+// ---- 4. Pendant le téléchargement : épreuve de la carte graphique (moins d’un dixième de seconde sur un ordinateur) --
+(function () {
+	const toile = document.createElement('canvas');
+	const gl = toile.getContext('webgl2', { alpha: false, depth: false, antialias: false });
+	if (!gl) {
+		return;
+	}
+	const programme = function (sommets, pixels) {
+		const g = gl.createProgram();
+		[[gl.VERTEX_SHADER, sommets], [gl.FRAGMENT_SHADER, pixels]].forEach(function ([type, texte]) {
+			const s = gl.createShader(type);
+			gl.shaderSource(s, texte);
+			gl.compileShader(s);
+			gl.attachShader(g, s);
+		});
+		gl.linkProgram(g);
+		return g;
+	};
+
+	// Épreuve : douze couches plein écran en 1280 × 720, d’un calcul proche de l’ombrage du jeu.
+	const texture = gl.createTexture();
+	gl.bindTexture(gl.TEXTURE_2D, texture);
+	gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, 1280, 720);
+	gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer());
+	gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+	gl.viewport(0, 0, 1280, 720);
+	gl.useProgram(programme(
+		'#version 300 es\nout vec2 p;void main(){p=vec2(float(gl_VertexID==1)*4.-1.,float(gl_VertexID==2)*4.-1.);gl_Position=vec4(p,0.,1.);}',
+		'#version 300 es\nprecision highp float;in vec2 p;out vec4 c;void main(){vec3 n=normalize(vec3(p,1.));float l=dot(n,normalize(vec3(.4,.7,.6)));'
+			+ 'vec3 t=mix(vec3(.34,.36,.64),vec3(.64,.66,.84),smoothstep(.05,.15,l));t=mix(t,vec3(1.),smoothstep(.45,.55,l));'
+			+ 'float s=sin(p.x*.62+1.7*sin(p.y*.41))+sin(p.y*.71+1.5*sin(p.x*.37+.8));c=vec4(pow(t*(1.-.045*smoothstep(.48,.64,s)),vec3(1./2.4)),.5);}'
+	));
+	gl.enable(gl.BLEND);
+	gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+	const pixel = new Uint8Array(4);
+	const passer = function (couches) {
+		const debut = performance.now();
+		for (let i = 0; i < couches; i += 1) {
+			gl.drawArrays(gl.TRIANGLES, 0, 3);
+		}
+		gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+		return performance.now() - debut;
+	};
+	passer(1);
+	let meilleure = passer(12);
+	for (let i = 0; i < 4 && meilleure < 80; i += 1) {
+		meilleure = Math.min(meilleure, passer(12));
+	}
+	window.blinkQualite.epreuve = Math.max(meilleure, 0.1);
+
+	gl.getExtension('WEBGL_lose_context')?.loseContext(); // la place est rendue au jeu
+}());
+		</script>
 		<script src="$GODOT_URL"></script>
 		<script>
 const GODOT_CONFIG = $GODOT_CONFIG;
+GODOT_CONFIG.focusCanvas = false; // le plateau n’écoute aucune touche : le clavier reste à la page parente
 const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 const engine = new Engine(GODOT_CONFIG);
 
 (function () {
-	// Messages versionnés vers la page parente, même enveloppe que le pont de Godot.
-	function envoyer(type, donnees) {
-		if (window.parent === window) {
-			return;
-		}
-		window.parent.postMessage({ type: type, version: 1, donnees: donnees }, window.location.origin);
-	}
-
-	function echec(err) {
+	function echec(err, code) {
 		console.error(err);
 		const message = err instanceof Error ? err.message : (typeof err === 'string' ? err : 'Erreur inconnue');
-		envoyer('erreur', { message: message });
+		envoyer('erreur', { message: message, code: code || (/memory|allocation/i.test(message) ? 'memoire' : 'moteur') });
 	}
+
+	// ---- 5. La carte graphique a lâché (mise en veille, mémoire pleine) : on relance le plateau, un peu plus léger.
+	// La page parente renvoie l’état et les événements en attente au prochain « pret ». Trois pannes en cinq minutes : on arrête.
+	const CLE_PANNES = 'blink.plateau.pannes';
+	const lirePannes = function () {
+		try {
+			return JSON.parse(window.sessionStorage.getItem(CLE_PANNES) || '[]').filter((t) => Date.now() - t < 300000);
+		} catch (e) {
+			return [];
+		}
+	};
+	document.getElementById('canvas').addEventListener('webglcontextlost', function (e) {
+		e.preventDefault();
+		e.stopImmediatePropagation(); // Godot ouvrirait une boîte de dialogue
+		if (moteurArrete) {
+			return;
+		}
+		moteurArrete = true;
+		const pannes = lirePannes().concat(Date.now());
+		try {
+			window.sessionStorage.setItem(CLE_PANNES, JSON.stringify(pannes));
+		} catch (x) { /* sans stockage, on relance quand même */ }
+		if (pannes.length > 2) {
+			echec('Contexte graphique perdu trois fois', 'contexte-perdu');
+			return;
+		}
+		const e0 = window.blinkQualite.echelon;
+		window.blinkQualite.retenir(Math.min(9, Math.max(2, e0 + 2)));
+		envoyer('reprise', { essai: pannes.length });
+		const relancer = () => window.location.reload();
+		this.addEventListener('webglcontextrestored', relancer, { once: true });
+		window.setTimeout(relancer, 2500);
+	}, true);
 
 	const manquants = Engine.getMissingFeatures({
 		threads: GODOT_THREADS_ENABLED,
 	});
 
 	if (manquants.length !== 0) {
-		echec('Fonctions du navigateur manquantes : ' + manquants.join(', '));
+		echec('Fonctions du navigateur manquantes : ' + manquants.join(', '), 'webgl2');
 		return;
 	}
 
@@ -75,7 +309,7 @@ const engine = new Engine(GODOT_CONFIG);
 			derniere = progression;
 			envoyer('chargement', { progression: progression });
 		},
-	}).catch(echec);
+	}).catch((e) => echec(e));
 }());
 		</script>
 	</body>

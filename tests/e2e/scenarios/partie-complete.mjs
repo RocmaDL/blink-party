@@ -1,6 +1,9 @@
 import { jouerAvecSession, ouvrirTele, ouvrirTelephone, piloterTour, passerIntroduction } from "../outils.mjs";
 
-export async function executer(browser) {
+export async function executer(browser, serveur) {
+  // E2E_SAUTER_MINI_JEUX=1, avec un serveur privé : ses mini-jeux sont passés, pour vérifier le plateau et la fin en quelques minutes.
+  const sauter = process.env.E2E_SAUTER_MINI_JEUX === "1";
+  if (sauter && !serveur) throw new Error("E2E_SAUTER_MINI_JEUX demande un serveur privé : ajoute E2E_SERVEUR_PRIVE=3.");
   await jouerAvecSession("partie-complete", browser, async (s) => {
     const { page: tele, code } = await ouvrirTele(s);
     const telephones = [];
@@ -12,26 +15,33 @@ export async function executer(browser) {
     // Tour par tour : la Télé n’affiche plus « Tour n / N » ; le serveur est lancé avec BLINK_TOURS_MAX=2.
     const total = Number(process.env.E2E_TOURS ?? 2);
     await passerIntroduction(telephones[0].page);
-    await telephones[0].page.getByRole("heading", { name: "Dé d’ordre" }).waitFor({ timeout: 30_000 });
+    await telephones[0].page.getByRole("heading", { name: "Qui commence\u00A0?" }).waitFor({ timeout: 30_000 });
 
     const categoriesFilantes = new Set();
     // Les Blinks filants ne durent que quelques secondes : un observateur dans la page les relève en continu
     // (un sondage toutes les quelques secondes les ratait sur une machine chargée).
-    await tele.evaluate(() => {
-      window.__filants = [];
+    // Il revient après un rechargement de la page (le site de développement recharge quand un fichier change) et garde ce
+    // qu’il a déjà vu.
+    const observer = () => {
+      window.__filants = JSON.parse(sessionStorage.getItem("e2e.filants") ?? "[]");
       const relever = () => {
         const t = document.querySelector(".filant__titre")?.textContent?.trim();
-        if (t && !window.__filants.includes(t)) window.__filants.push(t);
+        if (!t || window.__filants.includes(t)) return;
+        window.__filants.push(t);
+        sessionStorage.setItem("e2e.filants", JSON.stringify(window.__filants));
       };
-      new MutationObserver(relever).observe(document.body, { childList: true, subtree: true, characterData: true });
+      new MutationObserver(relever).observe(document, { childList: true, subtree: true, characterData: true });
       relever();
-    });
+    };
+    await tele.addInitScript(observer);
+    await tele.evaluate(observer);
     const fin = await piloterTour(s, tele, telephones, async (texte) => {
+      if (sauter && (await serveur.secours("voir")).miniJeu) await serveur.secours("passer", { facon: "sauter" }).catch(() => undefined);
       for (const categorie of await tele.evaluate(() => window.__filants ?? []).catch(() => [])) {
         if (!/^Les Blinks filants/.test(categorie)) categoriesFilantes.add(categorie);
       }
       return /L’Étoile de la soirée/.test(texte);
-    }, { delai: Math.max(12 * 60 * 1000, total * 3 * 60 * 1000), capturePhases: true });
+    }, { delai: Math.max(12 * 60 * 1000, total * 11 * 60 * 1000), capturePhases: true });
     await s.capture(tele, "podium");
     await s.capture(telephones[0].page, "rang-final");
     const texte = await tele.locator("body").textContent();
@@ -55,6 +65,6 @@ export async function executer(browser) {
     }
     // Sur une partie courte, une seule catégorie peut être éligible (« Roi des mini-jeux » exige deux victoires).
     if (categoriesFilantes.size < 1) throw new Error(`Aucune catégorie de Blinks filants observée (${[...categoriesFilantes].join(", ") || "aucun"}).`);
-    return `partie complète (${total} tours) en ${Math.round(fin.dureeMs / 1000)} s ; classement vérifié ; catégories filantes : ${[...categoriesFilantes].join(" / ")}`;
+    return `partie complète (${total} tours${sauter ? ", mini-jeux sautés" : ""}) en ${Math.round(fin.dureeMs / 1000)} s ; classement vérifié ; catégories filantes : ${[...categoriesFilantes].join(" / ")}`;
   });
 }

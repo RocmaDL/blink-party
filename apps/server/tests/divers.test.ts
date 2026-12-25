@@ -36,16 +36,18 @@ describe("profil joueur", () => {
 });
 
 describe("Compte juste", () => {
-  it("classe le plus proche en premier, départage par la rapidité, absents derniers", () => {
+  it("attend que le pot se ferme, refuse un nombre hors bornes, classe le plus proche en premier et les absents derniers", () => {
     const { inst, h } = instanceTest(compteJuste, 3);
     inst.demarrerIntro(); inst.demarrerJeu();
+    const attends = "Attends que le pot se ferme.";
+    expect(inst.recevoir("j1", { valeur: 100 })).toBe(attends);
+    for (let i = 0; i < 100 && inst.recevoir("j1", { valeur: 5000 }) === attends; i++) h.avancer(200);
     expect(inst.recevoir("j1", { valeur: 5000 })).toMatch(/entier/);
-    inst.recevoir("j1", { valeur: 100 });
-    h.avancer(10);
-    inst.recevoir("j2", { valeur: 100 });
+    const bon = inst.bonneReponse?.() as number;
+    inst.recevoir("j1", { valeur: bon + 3 });
+    inst.recevoir("j2", { valeur: bon + 1 });
     const r = inst.terminer();
-    expect(r.classement).toEqual(["j1", "j2", "j3"]);
-    expect(new Set(r.classement).size).toBe(3);
+    expect(r.classement).toEqual(["j2", "j1", "j3"]);
   });
 });
 

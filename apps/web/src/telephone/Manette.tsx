@@ -14,9 +14,11 @@ function Connecte({ code, appareilId }: { code: string; appareilId: string }) {
   const salle = useSalle({ role: "joueur", code, appareilId });
   useEcranAllume(true);
   const integre = useSyncExternalStore(sansAbonnement, () => estNavigateurIntegre(navigator.userAgent), () => false);
+  const aBord = salle.etat?.joueurs.some((j) => j.id === salle.prive?.joueurId) ?? false;
+  const inscription = !!salle.prive && !aBord;
   return (
-    <>
-      {integre && <BandeauNavigateur />}
+    <div className={integre && inscription ? "tel-pile" : undefined}>
+      {integre && inscription && <BandeauNavigateur />}
       <EcranTelephone
         etat={salle.etat}
         prive={salle.prive}
@@ -27,7 +29,7 @@ function Connecte({ code, appareilId }: { code: string; appareilId: string }) {
         rejoindre={salle.rejoindre}
         maintenant={salle.maintenant}
       />
-    </>
+    </div>
   );
 }
 

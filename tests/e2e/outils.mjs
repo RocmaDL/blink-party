@@ -56,15 +56,27 @@ export async function creerSession(nom, browser) {
     if (erreurs.length) throw new Error(`Erreurs navigateur (${erreurs.length}) :\n${[...new Set(erreurs)].join("\n")}`);
   }
 
-  return { nom, browser, dossier, erreurs, contextes, contexte, suivre, capture, fermer, verifierErreurs };
+  // E2E_PORT_SERVEUR : posé par lancer.mjs quand les scénarios jouent sur leur propre serveur (E2E_SERVEUR_PRIVE).
+  return { portServeur: Number(process.env.E2E_PORT_SERVEUR) || null, nom, browser, dossier, erreurs, contextes, contexte, suivre, capture, fermer, verifierErreurs };
 }
 
-export async function ouvrirTele(session) {
+/** Un scénario qui a son propre serveur de jeu (`session.portServeur`) y envoie ses pages ; les autres gardent celui du site. */
+async function viserServeur(session, ctx) {
+  if (!session.portServeur) return;
+  await ctx.route("**/api/config", async (route) => {
+    const reponse = await route.fetch();
+    await route.fulfill({ response: reponse, json: { ...await reponse.json(), portServeur: session.portServeur } });
+  });
+}
+
+/** `telephone` : montre dans le coin de la télé le téléphone du joueur dont c’est le tour (touche T). */
+export async function ouvrirTele(session, { telephone = false } = {}) {
   const ctx = await session.contexte({ viewport: { width: 1920, height: 1080 } });
+  await viserServeur(session, ctx);
   const page = session.suivre(await ctx.newPage(), "Télé");
-  await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
-  await page.waitForURL(/\/tele\/[A-Z0-9]{4}$/, { timeout: 30_000 });
-  const code = page.url().split("/").at(-1);
+  await page.goto(`${BASE}/${telephone ? "?telephone=1" : ""}`, { waitUntil: "domcontentloaded" });
+  await page.waitForURL(/\/tele\/[A-Z0-9]{4}(\?|$)/, { timeout: 30_000 });
+  const code = new URL(page.url()).pathname.split("/").at(-1);
   try {
     await page.locator(".lobby").waitFor({ timeout: 15_000 });
   } catch {
@@ -80,6 +92,7 @@ export async function ouvrirTelephone(session, code, pseudo, ctxExistant) {
     isMobile: true,
     hasTouch: true,
   });
+  await viserServeur(session, ctx);
   const page = session.suivre(await ctx.newPage(), pseudo);
   await page.goto(`${BASE}/j/${code}`, { waitUntil: "domcontentloaded" });
   await page.locator("#pseudo").waitFor({ timeout: 30_000 });
@@ -127,10 +140,10 @@ export async function cliquerDisponible(page, nom) {
   return false;
 }
 
-/** Une action disponible par téléphone à chaque passage, avec gestion du mini-jeu. */
-export async function jouerAction(page, index = 0) {
+/** Une action disponible par téléphone à chaque passage, avec gestion du mini-jeu. `sansDe` : ne lance pas le dé du tour. */
+export async function jouerAction(page, index = 0, { sansDe = false } = {}) {
   if (page.isClosed()) return false;
-  const champ = page.getByLabel("Ton estimation");
+  const champ = page.getByLabel("Ton compte");
   if (await champ.count()) {
     const n = Math.min(90, 30 + index * 17);
     try {
@@ -141,9 +154,32 @@ export async function jouerAction(page, index = 0) {
     return cliquerDisponible(page, "Envoyer");
   }
 
+  // La Lunette : un quartier sur la carte, puis « Envoyer le Blink ». Le bouton reste grisé tant que rien n’est choisi.
+  const envoyerBlink = page.getByRole("button", { name: /^Envoyer le Blink/ }).first();
+  if (await envoyerBlink.count()) {
+    if (!await envoyerBlink.isEnabled().catch(() => false)) {
+      await page.locator(".bp-mini-carte [role=button]").first().click({ timeout: 1000 }).catch(() => undefined);
+    }
+    if (await envoyerBlink.isEnabled().catch(() => false)) {
+      return envoyerBlink.click({ timeout: 1000 }).then(() => true, () => false);
+    }
+    return cliquerDisponible(page, "Passer");
+  }
+
+  // Les paris sur le dé d’un autre : un téléphone sur deux parie, l’autre passe, pour que le dé n’attende pas cinq secondes.
+  if (await page.locator(".pari").count()) {
+    if (index % 2 === 0) return cliquerDisponible(page, "Je passe");
+    try {
+      await page.locator(".pari__choix button:not([disabled])").nth(1).click({ timeout: 1000 });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   const selecteurs = [
     "button.cible",
-    "button.offre",
+    ".offres button",
   ];
   for (const selecteur of selecteurs) {
     const bouton = page.locator(selecteur).first();
@@ -158,12 +194,16 @@ export async function jouerAction(page, index = 0) {
   }
 
   for (const nom of [
-    "Lancer le dé",
+    ...(sansDe ? [] : ["Lancer le dé"]),
+    "Lancer le dé d’ordre",
+    "Lancer le dé du duel",
     "Lancer",
+    // La Cueillette : une pomme, puis on garde.
+    "Je garde",
+    "Cueillir",
     "Je suis prêt",
-    "Garder mes pièces",
     "Rien pour moi",
-    "Acheter le Blink",
+    "Continuer",
     "Prendre",
   ]) {
     if (await cliquerDisponible(page, nom)) return true;
@@ -180,7 +220,7 @@ export async function jouerAction(page, index = 0) {
     }
   }
 
-  const acheter = page.getByRole("button", { name: "Acheter", exact: true }).first();
+  const acheter = page.getByRole("button", { name: /^Acheter( une Graine,.*)?$/ }).first();
   if (await acheter.count() && await acheter.isEnabled().catch(() => false)) {
     try {
       await acheter.click({ timeout: 1000 });
@@ -189,7 +229,8 @@ export async function jouerAction(page, index = 0) {
       return false;
     }
   }
-  return false;
+  // Rien d’utile à faire à cette attraction (trop cher, personne à qui prendre) : on repart.
+  return cliquerDisponible(page, "Passer");
 }
 
 async function textePage(page) {
@@ -247,10 +288,9 @@ export async function piloterTour(session, tele, telephones, conditionFin, { del
       throw await echecPilotage(session, tele, telephones,
         `Aucun progrès observable depuis ${Math.round((Date.now() - dernierProgres) / 1000)} s (seuil : ${Math.round(delaiSansProgres / 1000)} s).`);
     }
-    const phase = (await tele.locator(".jeu__tour").textContent().catch(() => "")) + "|" +
-      (await tele.locator(".jeu__consigne").textContent().catch(() => "")) + "|" +
-      (await tele.locator(".tele-ecran--releve h1").first().textContent().catch(() => "")) + "|" +
-      texte.slice(0, 60);
+    // Lecture immédiate : un `locator.textContent()` attendrait 30 s un titre que l’écran du moment n’a pas.
+    const titre = await tele.evaluate(() => document.querySelector("h1")?.textContent ?? "").catch(() => "");
+    const phase = `${titre}|${texte.slice(0, 60)}`;
     if (capturePhases && phase !== dernierePhase) {
       dernierePhase = phase;
       const cle = phase.replace(/[^a-zA-Z0-9-]+/g, "-").slice(0, 60) || `phase-${prises.size}`;
@@ -294,8 +334,8 @@ export async function passerIntroduction(page) {
   await page.getByRole("button", { name: "Passer l’introduction" }).click({ timeout: 20_000 });
 }
 
-/** Vérifie que le site et le serveur de jeu répondent ; renvoie la liste des problèmes (vide si tout va bien). */
-export async function verifierPile() {
+/** Vérifie que le site et le serveur de jeu répondent ; renvoie la liste des problèmes (vide si tout va bien). `serveurPrive` : le scénario a son serveur, celui de développement peut dormir. */
+export async function verifierPile({ serveurPrive = false } = {}) {
   const problemes = [];
   const lire = async (url) => {
     const reponse = await fetch(url, { signal: AbortSignal.timeout(8000) });
@@ -314,6 +354,7 @@ export async function verifierPile() {
   } catch (e) {
     problemes.push(`Le site ne répond pas sur ${BASE} (${e.message}). Démarrez la pile : npm run dev ou npm run soiree.`);
   }
+  if (serveurPrive) return problemes;
   const urlServeur = `${new URL(BASE).protocol}//${new URL(BASE).hostname}:${portServeur}/sante`;
   try {
     await lire(urlServeur);

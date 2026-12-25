@@ -6,8 +6,13 @@ import { MODULES_EXEMPLES } from "./exemples/index.js";
 import { creerRegistre } from "./verification.js";
 import { baladeMystere } from "./balade-mystere.js";
 import { blindTest } from "./blind-test.js";
+import { caVaSauter } from "./ca-va-sauter.js";
+import { memePasPeur } from "./meme-pas-peur.js";
+import { rouletteATartes } from "./roulette-a-tartes.js";
+import { toutPourMaPomme } from "./tout-pour-ma-pomme.js";
+import { traitPourTrait } from "./trait-pour-trait.js";
 
-const MODULES: ModuleMiniJeu[] = [compteJuste, baladeMystere, blindTest];
+const MODULES: ModuleMiniJeu[] = [compteJuste, baladeMystere, blindTest, memePasPeur, caVaSauter, rouletteATartes, toutPourMaPomme, traitPourTrait];
 
 // Exemples de la documentation : jamais en production. `BLINK_MINI_JEUX_EXEMPLES=1` les ajoute au registre (essais en
 // partie réelle, avec `BLINK_MINI_JEU=exemple-cibles`) ; la page /dev/mini-jeu du site les propose de toute façon.
@@ -20,4 +25,4 @@ export { S, validerSchema } from "./schema.js";
 export { MODULES_EXEMPLES } from "./exemples/index.js";
 export { HoteLocal, RefusHoteLocal } from "./hote-local.js";
 export type { EcouteurHoteLocal, EtatHoteLocal, JoueurLocal, OptionsHoteLocal, SousPhaseLocale } from "./hote-local.js";
-export { CAPACITES_HOTE, creerRegistre, verifierDeclaration } from "./verification.js";
+export { CAPACITES_HOTE, creerRegistre, verifierDeclaration, verifierModule } from "./verification.js";

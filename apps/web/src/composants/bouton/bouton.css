@@ -1,0 +1,47 @@
+/* Bouton : couleur du joueur, texte nuit (4,75:1 au moins pour les huit couleurs), relief plein. */
+.bp-bouton {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--e-3);
+  min-height: var(--tel-bouton-h); min-width: var(--tel-cible-min);
+  padding: 0 var(--e-6);
+  border: 3px solid var(--c-nuit); border-radius: var(--r-bouton);
+  background: var(--joueur); color: var(--joueur-texte);
+  font: 800 var(--tel-bouton)/1.1 var(--police-titre);
+  text-align: center; text-decoration: none;
+  box-shadow: var(--ombre-relief);
+  transition: transform var(--d-instant) var(--courbe-sortie);
+  cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.bp-bouton:active { transform: translateY(4px); box-shadow: var(--ombre-relief-presse); }
+.bp-bouton[disabled] { background: var(--surface); color: var(--texte-doux); box-shadow: none; transform: none; cursor: not-allowed; }
+.bp-bouton--large { width: 100%; padding: 0 var(--e-3); }
+.bp-bouton--secondaire { background: transparent; color: var(--texte); border-color: var(--trait); box-shadow: none; }
+.bp-bouton--secondaire:active { transform: translateY(2px); box-shadow: none; }
+.bp-bouton--secondaire[disabled] { background: transparent; border-style: dashed; }
+.bp-bouton--blink { background: var(--c-blink); color: var(--c-nuit); }
+
+.bp-bouton--moyen { min-height: 52px; padding: 0 var(--e-4); font-size: var(--tel-texte); }
+.bp-bouton--compact { min-height: var(--tel-cible-min); padding: 0 var(--e-3); font-size: var(--tel-texte); box-shadow: none; }
+.bp-bouton--compact:active { transform: translateY(2px); box-shadow: none; }
+.bp-bouton--carre { width: 52px; min-height: 52px; padding: 0; font-size: var(--tel-titre); }
+
+/* Envoyé : fond plus sombre, coche, texte plein (ce n’est pas un refus). */
+.bp-bouton--fait[disabled] { color: var(--texte); cursor: default; }
+
+/* En attente du serveur : trois points qui respirent, opacité seulement. */
+.bp-bouton__points { display: inline-flex; gap: var(--e-1); }
+.bp-bouton__points i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: bp-bouton-point 900ms var(--courbe-paupiere) infinite alternate; }
+.bp-bouton__points i:nth-child(2) { animation-delay: 170ms; }
+.bp-bouton__points i:nth-child(3) { animation-delay: 310ms; }
+@keyframes bp-bouton-point { from { opacity: 0.25; } to { opacity: 1; } }
+
+/* Télé : pas de joueur, donc couleur lampe. */
+.bp-tele .bp-bouton { min-height: 84px; padding: 0 44px; background: var(--c-lampe); color: var(--c-nuit); font-size: var(--tv-texte); }
+.bp-tele .bp-bouton--secondaire { background: transparent; color: var(--texte); }
+.bp-tele .bp-bouton--blink { background: var(--c-blink); }
+.bp-tele .bp-bouton--carre { width: 84px; padding: 0; }
+.bp-tele .bp-bouton[disabled] { background: var(--surface); color: var(--texte-doux); }
+
+@media (prefers-reduced-motion: reduce) {
+  .bp-bouton { transition: none; }
+  .bp-bouton__points i { animation: none; }
+}

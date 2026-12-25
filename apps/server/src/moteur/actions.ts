@@ -1,13 +1,17 @@
 // Validation et aiguillage des actions des joueurs (message « action »).
 import { OBJETS, type ActionJoueur, type IdObjet } from "@blink/shared";
+import { repondreAttraction } from "./attraction-moteur.js";
+import { lancerDeDuel, participeAuDuel } from "./duel-moteur.js";
 import { ErreurJeu } from "./erreurs.js";
+import { repondreEvenement } from "./evenements-moteur.js";
 import { utiliserObjet } from "./objets-moteur.js";
 import { lancerDeOrdre } from "./ordre-passage.js";
+import { estChoixPari, parier, passerPari } from "./paris-moteur.js";
 import type { Partie } from "./partie.js";
 import { choisirObjetGratuit, jeterObjet, refuserObjetGratuit } from "./recompenses.js";
 import { choisirRoute } from "./route-moteur.js";
 import { acheterStation, fermerStationJoueur } from "./station-moteur.js";
-import { lancerDeTour, repondreBlink } from "./tour-joueur.js";
+import { lancerDeTour, verifierAttenteParis } from "./tour-joueur.js";
 import type { JoueurEtat } from "./types.js";
 
 const INVALIDE = "Action non reconnue.";
@@ -23,7 +27,11 @@ export function parserAction(brut: unknown): ActionJoueur {
   switch (a["type"]) {
     case "lancer_de":
     case "station_fermer":
+    case "passer_pari":
       return { type: a["type"] };
+    case "parier":
+      if (!estChoixPari(a["choix"]) || typeof a["mise"] !== "number" || !Number.isFinite(a["mise"])) throw new ErreurJeu("message_invalide", INVALIDE);
+      return { type: "parier", choix: a["choix"], mise: a["mise"] };
     case "utiliser_objet": {
       if (!estObjet(a["objet"])) throw new ErreurJeu("message_invalide", "Cet objet n’existe pas.");
       if (a["cible"] !== undefined && typeof a["cible"] !== "string") throw new ErreurJeu("message_invalide", INVALIDE);
@@ -40,11 +48,14 @@ export function parserAction(brut: unknown): ActionJoueur {
     case "choisir_route":
       if (typeof a["direction"] !== "string") throw new ErreurJeu("message_invalide", INVALIDE);
       return { type: "choisir_route", direction: a["direction"] };
-    case "acheter_blink":
-      if (typeof a["accepte"] !== "boolean") throw new ErreurJeu("message_invalide", INVALIDE);
-      return { type: "acheter_blink", accepte: a["accepte"] };
     case "refuser_objet_gratuit":
       return { type: "refuser_objet_gratuit" };
+    case "repondre_evenement":
+      if (typeof a["option"] !== "string" || a["option"].length > 40) throw new ErreurJeu("message_invalide", INVALIDE);
+      return { type: "repondre_evenement", option: a["option"] };
+    case "choisir_attraction":
+      if (typeof a["option"] !== "string" || a["option"].length > 80) throw new ErreurJeu("message_invalide", INVALIDE);
+      return { type: "choisir_attraction", option: a["option"] };
     case "station_acheter":
     case "jeter_objet": {
       if (!estObjet(a["objet"])) throw new ErreurJeu("message_invalide", "Cet objet n’existe pas.");
@@ -63,17 +74,18 @@ export function parserAction(brut: unknown): ActionJoueur {
 export function executerAction(p: Partie, j: JoueurEtat, action: ActionJoueur): void {
   if (p.s.phase === "lobby") throw new ErreurJeu("hors_phase", "La partie n’a pas encore commencé.");
   if (j.retire || !p.estActif(j)) {
-    throw new ErreurJeu("spectateur", "Tu regardes ce tour : tu pourras jouer au tour suivant.");
+    throw new ErreurJeu("spectateur", "Tu regardes ce tour : tu pourras jouer au tour suivant.");
   }
   switch (action.type) {
     case "lancer_de":
-      return p.s.phase === "ordre_passage" ? lancerDeOrdre(p, j) : lancerDeTour(p, j);
+      if (p.s.phase === "ordre_passage") return lancerDeOrdre(p, j);
+      return participeAuDuel(p, j.id) ? lancerDeDuel(p, j) : lancerDeTour(p, j);
     case "utiliser_objet":
       return utiliserObjet(p, j, action);
     case "choisir_route":
       return choisirRoute(p, j, action.direction);
-    case "acheter_blink":
-      return repondreBlink(p, j, action.accepte);
+    case "choisir_attraction":
+      return repondreAttraction(p, j, action.option);
     case "station_acheter":
       return acheterStation(p, j, action.objet);
     case "station_fermer":
@@ -84,5 +96,13 @@ export function executerAction(p: Partie, j: JoueurEtat, action: ActionJoueur): 
       return jeterObjet(p, j, action.objet);
     case "refuser_objet_gratuit":
       return refuserObjetGratuit(p, j);
+    case "repondre_evenement":
+      return repondreEvenement(p, j, action.option);
+    case "parier":
+      parier(p, j, action.choix, action.mise);
+      return verifierAttenteParis(p);
+    case "passer_pari":
+      passerPari(p, j);
+      return verifierAttenteParis(p);
   }
 }

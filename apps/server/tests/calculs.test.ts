@@ -5,13 +5,13 @@ import { HorlogeSimulee } from "../src/moteur/horloge.js";
 import { GraphePlateau } from "../src/moteur/plateau.js";
 import { dureeTourSecondes, plafonnerTours, prixBlinkPour, toursPour } from "../src/moteur/reglages.js";
 
-describe("nombre de tours et prix du Blink (tour par tour : 8 s + N × 25 s + mini-jeu de 200 s)", () => {
-  // Spec de la refonte, section 7 : environ 8 tours en 60 minutes à 8 joueurs, 10 à 4. Le tableau de
-  // 07-regles-generales.md (ancien rythme simultané) est remplacé ; reglages.json n’est pas touché ici.
+describe("nombre de tours et prix du Blink (tour par tour : 18 s + N × 29 s + mini-jeu de 360 s)", () => {
+  // Un mini-jeu dure au moins 5 minutes (Rocma, 22/12/2026) : à durée égale, moins de tours qu’avant. Même tableau dans
+  // game-design/07-regles-generales.md.
   const attendu: Record<number, number[]> = {
-    30: [5, 4, 4, 4, 4, 4],
-    60: [11, 10, 10, 9, 8, 8],
-    90: [18, 16, 15, 14, 13, 12],
+    60: [7, 6, 6, 6, 5, 5],
+    90: [11, 10, 10, 9, 9, 8],
+    120: [15, 14, 13, 12, 12, 11],
   };
   for (const [duree, tours] of Object.entries(attendu)) {
     it(`${duree} minutes, de 3 à 8 joueurs`, () => {
@@ -19,16 +19,15 @@ describe("nombre de tours et prix du Blink (tour par tour : 8 s + N × 25 s + mi
     });
   }
 
-  it("durée d’une manche : 8 s + 25 s par joueur + 200 s de mini-jeu", () => {
-    expect([3, 4, 5, 6, 7, 8].map((n) => dureeTourSecondes(n))).toEqual([283, 308, 333, 358, 383, 408]);
-    expect(dureeTourSecondes(4)).toBe(5 * 60 + 8); // « ≈ 5 min 20 à 4 joueurs »
-    expect(dureeTourSecondes(8)).toBe(6 * 60 + 48); // « 7 min à 8 joueurs »
+  it("durée d’une manche : 18 s + 29 s par joueur + 360 s de mini-jeu", () => {
+    expect([3, 4, 5, 6, 7, 8].map((n) => dureeTourSecondes(n))).toEqual([465, 494, 523, 552, 581, 610]);
+    expect(dureeTourSecondes(4)).toBe(8 * 60 + 14); // « ≈ 8 min à 4 joueurs »
+    expect(dureeTourSecondes(8)).toBe(10 * 60 + 10); // « ≈ 10 min à 8 joueurs »
   });
 
-  it("le prix du Blink reste fixe à 20 pièces quel que soit le nombre de tours", () => {
-    const prix = [4, 6, 7, 10, 11, 13, 14, 16, 17, 19].map((t) => prixBlinkPour(t));
-    expect(prix).toEqual(Array(10).fill(20));
-    expect(prixBlinkPour(toursPour(90, 8))).toBe(20);
+  it("prix de base du Blink : 20 pièces jusqu’à 8 tours, 30 jusqu’à 11, 40 au-delà", () => {
+    const prix = [4, 5, 8, 9, 11, 12, 14, 18, 20].map((t) => prixBlinkPour(t));
+    expect(prix).toEqual([20, 20, 20, 30, 30, 40, 40, 40, 40]);
   });
 
   it("applique uniquement un plafond entier positif valide", () => {

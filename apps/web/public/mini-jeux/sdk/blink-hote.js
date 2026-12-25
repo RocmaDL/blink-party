@@ -14,7 +14,12 @@
  *     hote.pret();
  *     hote.envoyer({ cible: 3 });         // téléphone seulement : message vers le module serveur
  *     hote.jouerSon("piece_gain");        // télé seulement : son du cœur déclaré dans le manifeste
+ *     ctx.fillStyle = hote.jeton("c-lampe"); // canvas : une valeur du système de design
  *   </script>
+ *
+ * Design : lier <link rel="stylesheet" href="/mini-jeux/sdk/blink.css"> pour les polices, les jetons (var(--c-nuit)) et
+ * les classes de la bibliothèque (bp-bouton, bp-panneau…). À l’init, le SDK pose les jetons sur la page, la classe
+ * `bp-tele` ou `bp-tel` sur <body> et la couleur du joueur dans var(--joueur).
  *
  * Le jeu ne reçoit que sa vue : jamais le serveur, ni l’état de la partie, ni un jeton. Il tourne sans origine
  * (sandbox) : pas de cookies, pas de localStorage, pas de fetch vers le site.
@@ -70,6 +75,17 @@
       else if (d.type === "reprise") appeler("surReprise");
     }
 
+    /** Pose les jetons de design, la classe de la surface et la couleur du joueur, avant le premier dessin. */
+    function habiller(d) {
+      var racine = global.document.documentElement;
+      var jetons = d.jetons && typeof d.jetons === "object" ? d.jetons : {};
+      Object.keys(jetons).forEach(function (nom) {
+        racine.style.setProperty("--" + nom, String(jetons[nom]));
+      });
+      if (d.joueur && jetons["j-" + d.joueur.couleur]) racine.style.setProperty("--joueur", jetons["j-" + d.joueur.couleur]);
+      if (global.document.body) global.document.body.classList.add(d.surface === "tele" ? "bp-tele" : "bp-tel");
+    }
+
     global.addEventListener("message", function (evenement) {
       if (port) return; // une seule init par chargement
       var d = evenement.data;
@@ -82,6 +98,7 @@
       vitesse = typeof d.vitesseHorloge === "number" && d.vitesseHorloge > 0 ? d.vitesseHorloge : 1;
       heureLocaleAInit = Date.now();
       heureServeurAInit = heureLocaleAInit + (typeof d.decalageHorloge === "number" ? d.decalageHorloge : 0);
+      habiller(d);
       appeler("surInit", d);
       if (pretDemande) envoyerPret();
     });
@@ -107,6 +124,10 @@
       /** Heure du serveur, en ms : la même horloge que `finA` dans les vues. */
       maintenant: function () {
         return heureServeurAInit + (Date.now() - heureLocaleAInit) * vitesse;
+      },
+      /** Valeur d’un jeton de design, pour un canvas : jeton("c-nuit") → "#0E1652". Vide avant `init` ou si inconnu. */
+      jeton: function (nom) {
+        return (init && init.jetons && init.jetons[nom]) || "";
       },
       /** Message `init` reçu, ou null avant. */
       init: function () {

@@ -1,0 +1,27 @@
+/* Écran du téléphone sans action : une seule chose à lire, au centre. */
+.bp-ecran-centre {
+  box-sizing: border-box; flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: var(--e-3);
+  padding: var(--e-5) var(--tel-marge); overflow-y: auto; text-align: center;
+  font: 400 var(--tel-texte)/var(--interligne-texte) var(--police-texte); color: var(--texte);
+}
+.bp-ecran-centre p { margin: 0; }
+.bp-ecran-centre__texte { max-width: 34ch; text-wrap: pretty; }
+.bp-ecran-centre .bp-ecran-centre__texte > p + p { margin-top: var(--e-2); }
+.bp-ecran-centre .bp-ecran-centre__doux { max-width: 34ch; color: var(--texte-doux); }
+.bp-ecran-centre .bp-ecran-centre__titre { margin: 0; font: 800 var(--tel-titre)/var(--interligne-titre) var(--police-titre); letter-spacing: var(--approche-titre); text-wrap: balance; }
+.bp-ecran-centre__geant { max-width: 100%; font: 800 var(--tel-geant)/1 var(--police-titre); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.bp-ecran-centre__geant--perte { color: var(--perte); }
+
+.bp-tele .bp-ecran-centre { height: 100%; gap: var(--e-5); font-size: var(--tv-texte); }
+.bp-tele .bp-ecran-centre .bp-ecran-centre__titre { font-size: var(--tv-titre); }
+.bp-tele .bp-ecran-centre__geant { font-size: var(--tv-affiche); }
+
+/* La réponse est partie : le pion saute une fois, le nombre arrive juste après. */
+.bp-ecran-centre--envoye .bp-ecran-centre__pion { animation: bp-ecran-centre-saut 520ms var(--courbe-rebond) both; }
+.bp-ecran-centre--envoye .bp-ecran-centre__geant, .bp-ecran-centre--resultat .bp-ecran-centre__geant { animation: bp-ecran-centre-arrivee var(--d-moyen) var(--courbe-rebond) both; }
+@keyframes bp-ecran-centre-saut { 0% { transform: scale(0.8); } 45% { transform: translateY(-14px) scale(1.06, 0.98); } 100% { transform: none; } }
+@keyframes bp-ecran-centre-arrivee { from { opacity: 0; transform: scale(0.7); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .bp-ecran-centre__pion, .bp-ecran-centre .bp-ecran-centre__geant { animation: none; }
+}

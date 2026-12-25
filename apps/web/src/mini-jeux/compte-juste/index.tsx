@@ -2,218 +2,265 @@
 
 // Mini-jeu « Compte juste » : modèle à copier pour un nouveau mini-jeu (voir ../README.md).
 // Types de la vue et des messages : @blink/shared (mini-jeux/compte-juste.ts), écrits par le module serveur.
+// Interface : composants de la bibliothèque (src/composants, REGISTRE.md). Seuls le pot et son établi sont dessinés, dans ./bocal.tsx.
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import {
   COMPTE_JUSTE_MAX,
   COMPTE_JUSTE_MIN,
+  type EpreuveCompteJuste,
   type MessageCompteJuste,
+  type PotCompteJuste,
   type VueTeleCompteJuste,
   type VueTelephoneCompteJuste,
 } from "@blink/shared";
-import { Piece, Pion } from "../../da";
-import { useCompteARebours, useFractionRestante } from "../../lib/horloge";
+import { BlocTitre, Bouton, Champ, Classement, Colonnes, EcranCentre, Gabarit, ListeJoueurs, Minuteur } from "../../composants";
 import type { ModuleMiniJeu, PropsMiniJeuTele, PropsMiniJeuTelephone } from "../types";
+import { nombre } from "../../lib/format";
+import { useApresLaTele } from "../apres-la-tele";
+import { useEnvoi } from "../envoi";
+import { useSonFin } from "../notes";
+import { lireVue } from "../vue";
+import { Bocal, CHUTE, COMPTE_DEPART_MS, COMPTE_MS, Compteur, Contenu, Decor, GRAND, Objet, QUESTION as BOCAL_QUESTION, REPONSE } from "./bocal";
+import { useSonCompte, useSonReponses } from "./son-compte";
+import "./tele-compte-juste.css";
 
-// ---------- Lecture défensive de la vue (forme libre côté serveur : on ne fait pas confiance au type) ----------
+// ---------- Le pot, à chaque instant (dessin : ./bocal.tsx) ----------
 
-function lireVueTele(vue: unknown): VueTeleCompteJuste | null {
-  if (!vue || typeof vue !== "object" || !("etape" in vue)) return null;
-  const e = (vue as { etape: unknown }).etape;
-  return e === "intro" || e === "jeu" || e === "resultats" ? (vue as VueTeleCompteJuste) : null;
-}
+const auDepart = (n: number) => `${n}\u00a0pièces au départ`;
 
-function lireVueTelephone(vue: unknown): VueTelephoneCompteJuste | null {
-  if (!vue || typeof vue !== "object" || !("etape" in vue)) return null;
-  const e = (vue as { etape: unknown }).etape;
-  return e === "intro" || e === "saisie" || e === "resultats" ? (vue as VueTelephoneCompteJuste) : null;
-}
+/** Le pot percé rappelle ce qu’il contenait au départ : sans ce nombre, le compte est impossible. */
+const texteFerme = (depart: number | null) => (depart === null ? "Pot fermé" : <>{depart}{"\u00a0"}pièces<br />au départ</>);
 
-// ---------- Dessin du pot : un bocal et des pièces (aplats, pas de flou) ----------
+type Montre = Extract<VueTeleCompteJuste, { etape: "montre" }>;
 
-function Pot({ pieces }: { pieces: number }) {
-  const n = Math.min(56, Math.max(0, pieces));
+/** Quatre couloirs pour ce qui entre et quatre pour ce qui sort : deux pièces qui se suivent ne se cachent jamais. */
+const ENTREES = [-0.75, 0.25, -0.25, 0.75] as const;
+const SORTIES = [-620, 330, -330, 620] as const;
+
+/** Le pot qui s’ouvre puis se referme, ou les pièces qui y entrent et en sortent. Tout part de l’heure du serveur. */
+function Epreuve({ v, maintenant }: { v: Montre; maintenant: () => number }) {
+  // Une télé qui arrive en route reprend l’animation là où elle en est : le retard devient un délai négatif.
+  const [avance] = useState(() => v.debutA - maintenant());
+  const apres = (ms: number) => `${Math.round(avance + ms)}ms`;
+
+  if (v.mouvements.length === 0) {
+    return (
+      <Bocal forme={GRAND} toile="bouge" delais={`${apres(v.ouvre)}, ${apres(v.ferme)}`} etiquette={"Prêt\u00a0?"}>
+        <Contenu pieces={v.pieces} des={v.des} graine={v.pot} forme={GRAND} />
+      </Bocal>
+    );
+  }
+  const piece = (sens: 1 | -1) =>
+    v.mouvements.flatMap((m, i) => {
+      if (m.sens !== sens) return [];
+      const entre = sens > 0;
+      const x = entre ? (ENTREES[i % 4] ?? 0) * (CHUTE.col - 56) : 0;
+      const style = { left: `calc(50% + ${Math.round(x)}px)`, animationDelay: apres(m.a), "--cj-x": `${SORTIES[i % 4]}px` } as CSSProperties;
+      return [<span key={i} className={entre ? "cj-piece cj-piece--entre" : "cj-piece cj-piece--sort"} style={style}><Objet pose={i} taille={112} /></span>];
+    });
   return (
-    <div className="cj-pot" aria-hidden="true">
-      <div className="cj-pot__bocal">
-        {Array.from({ length: n }, (_, i) => (
-          <span key={i} style={{ left: `${3 + (i % 7) * 13 + ((i * 7) % 4)}%`, bottom: `${2 + Math.floor(i / 7) * 11 + ((i * 5) % 4)}%` }}>
-            <Piece taille={40} />
-          </span>
-        ))}
-        {pieces <= 0 && <div className="cj-pot__point">Le nombre est caché</div>}
-      </div>
+    <div className="cj-chute">
+      <Bocal forme={CHUTE} toile="posee" troue={v.mode === "perce"} etiquette={texteFerme(v.depart)}>{piece(1)}</Bocal>
+      {piece(-1)}
     </div>
   );
 }
+
+// ---------- Textes ----------
+
+const points = (n: number) => `${nombre(n)}\u00a0${n >= 2 ? "points" : "point"}`;
+const nomDuPot = (v: PotCompteJuste) => `${v.dernier ? "Dernier pot" : `Pot\u00a0${v.pot}`}, ${points(v.points)}`;
+
+const CONSIGNE: Record<EpreuveCompteJuste, string> = {
+  "coup-d-oeil": "Compte les pièces du pot",
+  "une-par-une": "Compte les pièces qui tombent",
+  tri: "Compte les pièces, pas les dés",
+  perce: "Combien de pièces à la fin\u00a0?",
+};
+const QUESTION: Record<EpreuveCompteJuste, string> = {
+  "coup-d-oeil": "Combien de pièces dans le pot\u00a0?",
+  "une-par-une": "Combien de pièces sont tombées\u00a0?",
+  tri: "Combien de pièces, sans les dés\u00a0?",
+  perce: "Combien de pièces à la fin\u00a0?",
+};
+const ecartEnClair = (valeur: number | null, ecart: number | null) => (valeur === null ? "pas de réponse" : ecart ? `${valeur} (écart ${ecart})` : `${valeur}, compte juste`);
+const annonce = (dernier: boolean, n: number) => (dernier ? `Le dernier pot vaut ${points(n)}, le double pour un compte juste.` : `Les pots valent maintenant ${points(n)}.`);
+const comptesJustes = (n: number) => (n === 0 ? null : `${n}\u00a0${n >= 2 ? "comptes justes" : "compte juste"}`);
 
 // ---------- Télé ----------
 
 function Tele({ vue, etat, maintenant }: PropsMiniJeuTele) {
-  const v = lireVueTele(vue);
-  const secondes = useCompteARebours(v?.etape === "jeu" ? v.finA : null, maintenant);
-  const joueur = (id: string) => etat.joueurs.find((j) => j.id === id);
+  const v = lireVue<VueTeleCompteJuste>(vue, ["intro", "montre", "saisie", "revelation", "classement", "resultats"]);
+  const [saisie, revele] = [v?.etape === "saisie" ? v : null, v?.etape === "revelation" ? v : null];
+  useSonReponses(saisie?.repondus.length ?? 0);
+  useSonFin(saisie?.finA ?? null, maintenant);
+  useSonCompte(revele?.pot ?? null, revele?.reponses.filter((r) => r.ecart === 0).length ?? 0);
+  const lignes = (classement: { joueurId: string; points: number; justes?: number }[]) => {
+    /** « 0 pt », « 825 pts » : l’unité suit chaque score, et les scores restent alignés d’une ligne à l’autre. */
+    const chiffres = Math.max(...classement.map((c) => nombre(c.points).length));
+    return classement.flatMap((c) => {
+      const joueur = etat.joueurs.find((j) => j.id === c.joueurId);
+      const valeur = <><span className="cj-score" style={{ minWidth: `${chiffres}ch` }}>{nombre(c.points)}</span><small className="cj-unite">{`\u00a0${c.points >= 2 ? "pts" : "pt"}`}</small></>;
+      return joueur ? [{ joueur, detail: comptesJustes(c.justes ?? 0), valeur }] : [];
+    });
+  };
 
   if (!v || v.etape === "intro") {
     return (
-      <div className="cj-tele-intro">
-        <Pot pieces={28} />
+      <div className="cj-intro">
+        <Decor><Bocal forme={REPONSE}><Contenu pieces={28} graine={1} forme={REPONSE} /></Bocal></Decor>
       </div>
     );
   }
 
-  if (v.etape === "jeu") {
+  if (v.etape === "montre") {
     return (
-      <div className="cj-tele">
-        <div className="cj-tele__pot">
-          <p className="t-titre" style={{ fontSize: 80 }}>Combien de pièces dans le pot{" "}?</p>
-          <Pot pieces={0} />
-        </div>
-        <ul className="cj-tele__liste" aria-label="Réponses">
-          {etat.joueurs.map((j, i) => {
-            const repondu = v.repondus.includes(j.id);
-            return (
-              <li key={j.id} className={repondu ? "cj-ok" : ""}>
-                <Pion astre={j.astre} couleur={j.couleur} taille={64} delai={(i * 0.3) % 1} />
-                <span className="cj-nom">{j.pseudo}</span>
-                <span className="cj-etat">{repondu ? "a répondu" : "réfléchit"}</span>
-              </li>
-            );
-          })}
-        </ul>
-        {secondes !== null && <span className="sr-only" aria-live="off">{secondes} secondes</span>}
+      <div className="cj-montre">
+        <Decor />
+        <BlocTitre centre surtitre={nomDuPot(v)} titre={CONSIGNE[v.mode]} />
+        <Epreuve key={v.pot} v={v} maintenant={maintenant} />
       </div>
     );
   }
 
-  return (
-    <div className="cj-tele cj-tele--resultats">
-      <div className="cj-tele__pot">
-        <p className="clin__num">Le bon nombre</p>
-        <p className="t-chiffre" style={{ fontSize: 136, lineHeight: 1 }}>{v.bonNombre}</p>
-        <Pot pieces={v.bonNombre} />
-      </div>
-      <div>
-        <ol className="cj-tele__liste" aria-label="Classement du clin d’œil">
-          {v.classement.map((c, i) => {
-            const j = joueur(c.joueurId);
-            if (!j) return null;
-            return (
-              <li key={c.joueurId} className={i === 0 ? "cj-premier" : ""} style={{ animationDelay: `${(v.classement.length - 1 - i) * 170}ms` }}>
-                <span className="cj-rang">{i + 1}</span>
-                <Pion astre={j.astre} couleur={j.couleur} taille={i === 0 ? 84 : 64} />
-                <span className="cj-nom">{j.pseudo}</span>
-                <span className="cj-etat">
-                  {c.valeur === null ? "pas de réponse" : `${c.valeur}${c.ecart ? ` (écart ${c.ecart})` : " (pile)"}`}
-                </span>
-              </li>
-            );
-          })}
-        </ol>
-        {v.faitsMarquants.slice(0, 2).map((f) => (
-          <p key={f} className="t-consigne t-doux" style={{ marginTop: 12 }}>{f}</p>
-        ))}
-      </div>
-    </div>
-  );
+  if (v.etape === "saisie") {
+    return (
+      <><Decor voile="question" /><Colonnes
+        gauche={<div className="cj-cote"><BlocTitre surtitre={nomDuPot(v)} titre={QUESTION[v.mode]} /><Bocal forme={BOCAL_QUESTION} toile="posee" troue={v.mode === "perce"} etiquette={texteFerme(v.depart)} /><div className="cj-minuteur"><Minuteur finA={v.finA} maintenant={maintenant} /></div></div>}
+        droite={
+          <ListeJoueurs
+            etiquette="Réponses"
+            lignes={etat.joueurs.filter((j) => v.repondus.includes(j.id) || v.attendus.includes(j.id)).map((joueur) => {
+              const repondu = v.repondus.includes(joueur.id);
+              return { joueur, statut: repondu ? "a répondu" : "réfléchit", accent: repondu ? "fait" : "aucun" };
+            })}
+          />
+        }
+      /></>
+    );
+  }
+
+  if (v.etape === "revelation") {
+    return (
+      <><Decor voile="question" /><Colonnes
+        variante="etroite"
+        gauche={<div className="cj-cote"><BlocTitre variante="chiffre" surtitre="Le bon compte" titre={<Compteur key={v.pot} total={v.bonNombre} />} /><Bocal forme={REPONSE} toile="leve"><Contenu pieces={v.bonNombre} des={v.des} graine={v.pot} forme={REPONSE} compte /></Bocal></div>}
+        droite={
+          <div className="cj-apres"><ListeJoueurs
+            etiquette="Réponses, de la plus proche à la plus lointaine"
+            lignes={v.reponses.flatMap((r) => {
+              const joueur = etat.joueurs.find((j) => j.id === r.joueurId);
+              return joueur ? [{ joueur, statut: ecartEnClair(r.valeur, r.ecart), valeur: r.gain > 0 ? `+${nombre(r.gain)}` : null, accent: r.ecart === 0 ? ("fait" as const) : r.gain > 0 ? ("partiel" as const) : ("aucun" as const) }] : [];
+            })}
+          /></div>
+        }
+      /></>
+    );
+  }
+
+  if (v.etape === "classement") {
+    return <><Decor voile="classement" /><Classement variante="ecran" etiquette="Classement provisoire" surtitre={v.dernier ? "Avant le dernier pot" : "À mi-partie"} lignes={lignes(v.classement)} note={annonce(v.dernier, v.points)} /></>;
+  }
+
+  return <><Decor voile="classement" /><Classement variante="ecran" issue={v.issue} lignes={lignes(v.classement)} /></>;
 }
 
-// ---------- Téléphone : gabarit en trois bandes (haut, milieu, bas) ----------
+// ---------- Téléphone ----------
 
 function Telephone({ vue, maintenant, envoyer, joueur }: PropsMiniJeuTelephone) {
-  const v = lireVueTelephone(vue);
+  const v = lireVue<VueTelephoneCompteJuste>(vue, ["intro", "montre", "saisie", "revelation", "classement", "resultats"]);
 
   if (!v || v.etape === "intro") {
     return (
-      <div className="tel__corps">
-        <div className="mj-gabarit__milieu" style={{ flex: 1 }}>
-          <Pion astre={joueur.astre} couleur={joueur.couleur} taille={120} />
-          <h1>Compte juste</h1>
-          <p>{v?.etape === "intro" ? v.regle : "Devine le nombre de pièces dans le pot : le plus proche gagne."}</p>
-          <p className="doux">Regarde la télé</p>
-        </div>
-      </div>
+      <EcranCentre variante="intro" joueur={joueur} titre="Compte juste" note="Regarde la télé">
+        {v?.etape === "intro" ? v.regle : "Compte les pièces du pot avant qu’il se ferme\u00a0: le plus proche emporte les points."}
+      </EcranCentre>
+    );
+  }
+
+  if (v.etape === "montre") {
+    return (
+      <EcranCentre variante="intro" joueur={joueur} surtitre={nomDuPot(v)} titre="Regarde la télé">
+        {CONSIGNE[v.mode]}{v.depart !== null && ` ${auDepart(v.depart)}.`}
+        <span className="cj-mini"><Bocal forme={BOCAL_QUESTION} toile="posee" troue={v.mode === "perce"} /></span>
+      </EcranCentre>
+    );
+  }
+
+  if (v.etape === "revelation") return <TelephoneCompte key={v.pot} v={v} />;
+
+  if (v.etape === "classement") {
+    return (
+      <EcranCentre surtitre="Ton rang pour l’instant" geant={v.rang} note={annonce(v.dernier, v.points)}>
+        {points(v.total)}
+      </EcranCentre>
     );
   }
 
   if (v.etape === "resultats") {
+    const justes = comptesJustes(v.justes);
     return (
-      <div className="tel__corps">
-        <div className="mj-gabarit__milieu" style={{ flex: 1 }}>
-          <p className="doux">Ton rang</p>
-          <span className="tel__geant">{v.rang}</span>
-          <p>Le bon nombre était <b>{v.bonNombre}</b></p>
-          <p className="doux">
-            {v.maReponse === null ? "Tu n’as pas répondu." : `Tu as dit ${v.maReponse}${v.ecart ? `, écart ${v.ecart}` : ", pile"}.`}
-          </p>
-        </div>
-      </div>
+      <EcranCentre surtitre="Ton rang" geant={v.rang} note={v.issue.gagnant ? null : v.issue.departage}>
+        {points(v.total)}{justes && `, ${justes}`}
+      </EcranCentre>
     );
   }
 
-  return <Saisie v={v} maintenant={maintenant} envoyer={envoyer} joueur={joueur} />;
+  return <TelephoneSaisie key={v.pot} v={v} maintenant={maintenant} envoyer={envoyer} joueur={joueur} />;
 }
 
-function Saisie({ v, maintenant, envoyer, joueur }: { v: Extract<VueTelephoneCompteJuste, { etape: "saisie" }> } & Pick<PropsMiniJeuTelephone, "maintenant" | "envoyer" | "joueur">) {
-  const [saisie, setSaisie] = useState("");
-  const [envoyeLocal, setEnvoyeLocal] = useState<number | null>(null);
-  // Durée totale connue à l’arrivée sur l’écran de saisie, pour dessiner la barre qui se vide.
-  const [duree] = useState(() => Math.max(1000, v.finA - maintenant()));
-  const fraction = useFractionRestante(v.finA, duree, maintenant);
+/** Le compte grimpe d’abord à la télé : le téléphone ne donne le résultat qu’une fois le bon nombre atteint. */
+function TelephoneCompte({ v }: { v: Extract<VueTelephoneCompteJuste, { etape: "revelation" }> }) {
+  const compte = useApresLaTele(COMPTE_DEPART_MS + COMPTE_MS);
+  if (!compte) return <EcranCentre titre="Regarde la télé" surtitre={v.maReponse === null ? "Tu n’as pas répondu" : `Tu as dit ${v.maReponse}`} />;
+  return (
+    <EcranCentre
+      surtitre={v.ecart === 0 ? "Compte juste\u00a0!" : `Le bon compte\u00a0: ${v.bonNombre}`}
+      geant={`+${nombre(v.gain)}`}
+      note={`Total\u00a0: ${points(v.total)}`}
+    >
+      {v.maReponse === null ? "Tu n’as pas répondu." : v.ecart === 0 ? `Il y avait bien ${v.bonNombre}\u00a0pièces.` : `Tu as dit ${v.maReponse}, écart ${v.ecart}.`}
+    </EcranCentre>
+  );
+}
 
-  const valeurEnvoyee = v.valeurEnvoyee ?? envoyeLocal;
-  const nombre = Number(saisie);
+function TelephoneSaisie({ v, maintenant, envoyer, joueur }: { v: Extract<VueTelephoneCompteJuste, { etape: "saisie" }> } & Pick<PropsMiniJeuTelephone, "maintenant" | "envoyer" | "joueur">) {
+  const [saisie, setSaisie] = useState("");
+  const [valeurEnvoyee, noterEnvoi] = useEnvoi(v.valeurEnvoyee);
+
+  const envoye = valeurEnvoyee !== null;
+  const compte = Number(saisie);
   const min = Math.max(v.min, COMPTE_JUSTE_MIN);
   const max = Math.min(v.max, COMPTE_JUSTE_MAX);
-  const valide = saisie !== "" && Number.isInteger(nombre) && nombre >= min && nombre <= max;
+  const trop = saisie !== "" && compte > max;
+  const valide = saisie !== "" && Number.isInteger(compte) && compte >= min && !trop;
 
   const valider = () => {
-    if (!valide || valeurEnvoyee !== null) return;
-    const message: MessageCompteJuste = { valeur: nombre };
+    if (!valide || envoye) return;
+    const message: MessageCompteJuste = { valeur: compte };
     envoyer(message);
-    setEnvoyeLocal(nombre);
+    noterEnvoi(compte);
   };
 
   return (
-    <div className="tel__corps">
-      <div className="mj-gabarit">
-        <div className="mj-gabarit__haut">
-          <p><b>Combien de pièces dans le pot{"\u00A0"}?</b> Le nombre est caché, le plus proche gagne.</p>
-          <div className={`bp-chrono chrono ${fraction * duree <= 3000 ? "chrono--urgent" : ""}`} role="progressbar" aria-label="Temps restant" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(fraction * 100)}>
-            <i style={{ transform: `scaleX(${fraction})` }} />
-          </div>
-        </div>
-        <div className="mj-gabarit__milieu">
-          {valeurEnvoyee !== null ? (
-            <>
-              <Pion astre={joueur.astre} couleur={joueur.couleur} taille={96} />
-              <span className="tel__geant">{valeurEnvoyee}</span>
-              <p>Réponse envoyée. Regarde la télé</p>
-            </>
-          ) : (
-            <label className="champ" style={{ width: "100%" }}>
-              <span className="etiquette">Ton estimation ({min} à {max})</span>
-              <input
-                inputMode="numeric"
-                pattern="[0-9]*"
-                autoComplete="off"
-                value={saisie}
-                placeholder="?"
-                aria-label="Ton estimation"
-                style={{ height: 88, fontSize: 48, textAlign: "center", fontFamily: "var(--police-titre)" }}
-                onChange={(e) => setSaisie(e.target.value.replace(/\D/g, "").slice(0, 3))}
-                onKeyDown={(e) => e.key === "Enter" && valider()}
-              />
-            </label>
-          )}
-        </div>
-        <div className="mj-gabarit__bas">
-          <button type="button" className="bp-bouton bp-bouton--large" disabled={!valide || valeurEnvoyee !== null} onClick={valider}>
-            {valeurEnvoyee !== null ? "Envoyé" : "Envoyer"}
-          </button>
-        </div>
-      </div>
-    </div>
+    <Gabarit
+      consigne={<><b>{QUESTION[v.mode]}</b>{v.depart !== null && ` ${auDepart(v.depart)}.`}</>}
+      minuteur={<Minuteur finA={v.finA} maintenant={maintenant} />}
+      bas={
+        <Bouton large etat={envoye ? "fait" : "repos"} disabled={!valide && !envoye} onClick={valider}>
+          {envoye ? "Envoyé" : "Envoyer"}
+        </Bouton>
+      }
+    >
+      {envoye ? (
+        <EcranCentre variante="envoye" joueur={joueur} geant={valeurEnvoyee}>
+          Réponse envoyée. Regarde la télé.
+        </EcranCentre>
+      ) : (
+        <Champ variante="nombre" etiquette="Ton compte" valeur={saisie} surChange={setSaisie} surValide={valider} maxLength={3} erreur={trop ? `${max} au plus.` : null} />
+      )}
+    </Gabarit>
   );
 }
 

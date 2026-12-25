@@ -105,12 +105,33 @@ describe("libellés de route", () => {
 
   it("détour : distingué de l’anneau principal, avec la mention du Blink", () => {
     const l = libelleChemin(g, ["B1a", "B1b", "B1c", "B1d"], "B1c");
-    expect(l.startsWith("Détour · vers ")).toBe(true);
-    expect(l.endsWith("4 cases · passe par le Blink")).toBe(true);
+    expect(l).toBe("Détour · vers le Potager · 4 cases · passe par le Blink · passe par la Serre");
   });
 
-  it("navette numérotée, singulier pour une case", () => {
-    expect(libelleChemin(g, ["N2a", "N2b"], "P30").startsWith("Navette 2 · vers ")).toBe(true);
+  it("à un embranchement, le nom de la route est celui de la flèche à la télé, et rien ne se répète", () => {
+    expect(libelleChemin(g, ["B1a", "B1b"], "P30", "P02")).toBe("Vers la Serre · 2 cases · passe par la Serre");
+    expect(libelleChemin(g, ["P03", "P04"], "P30", "P02")).toBe("Route principale · vers le Potager · 2 cases");
+    expect(libelleChemin(g, ["CE1", "CE2"], "P30", "C0")).toBe("Vers l’Observatoire · 2 cases");
+    expect(libelleChemin(g, ["CO1"], "P30", "C0", 5)).toBe("Tourner le Tournesol · vers le Verger · 1 case");
+    expect(libelleChemin(g, ["CV1", "CV2", "C0"], "P30", "P25")).toMatch(/ · finit sur la Citerne$/);
+  });
+
+  it("chaque sortie d’embranchement du plateau a un nom, dans les deux sens, et tient sur un téléphone", () => {
+    const toutes = new Set([1, 2, 3]);
+    const noms = PLATEAU_POTAGER_SATURNE.nomsRoutes ?? {};
+    const attendues = new Set<string>();
+    for (const id of g.ids) for (const sens of ["avant", "arriere"] as const) {
+      const sorties = g.suivantsOuverts(id, sens, toutes);
+      if (sorties.length > 1) for (const s of sorties) attendues.add(`${id}>${s}`);
+    }
+    expect([...attendues].filter((c) => !noms[c])).toEqual([]);
+    for (const nom of Object.values(noms)) expect(nom.length).toBeLessThanOrEqual(24);
+  });
+
+  it("navette, singulier pour une case", () => {
+    expect(libelleChemin(g, ["P24", "P25"], "P11", "P03")).toBe("Navette vers le Port · 2 cases");
+    // La même suite de cases, prise à pied depuis P23, n’est pas un vol.
+    expect(libelleChemin(g, ["P24", "P25"], "P11", "P23")).toBe("Route principale · vers le Port · 2 cases");
     expect(libelleChemin(g, ["P04"], "P30")).toMatch(/ · 1 case$/);
   });
 });

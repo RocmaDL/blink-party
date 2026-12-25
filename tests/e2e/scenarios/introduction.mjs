@@ -64,20 +64,20 @@ export async function executer(browser) {
       throw new Error("Le plateau Godot n’est pas visible pendant la visite guidée.");
     }
 
-    // 4. Fin de la visite (≈ 27 s) : dé d’ordre, calque « Qui joue en premier ? », dé neutre « ? ».
-    await joueur.page.getByRole("heading", { name: "Dé d’ordre" }).waitFor({ timeout: 60_000 });
-    await tele.getByRole("heading", { name: `Qui joue en premier${NBSP}?` }).waitFor({ timeout: 10_000 });
+    // 4. Fin de la visite (≈ 27 s) : dé d’ordre, calque « Qui commence ? », dé neutre « ? ».
+    await joueur.page.getByRole("heading", { name: "Qui commence\u00A0?" }).waitFor({ timeout: 60_000 });
+    await tele.getByRole("heading", { name: `Qui commence${NBSP}?` }).waitFor({ timeout: 10_000 });
     await joueur.page.getByText("?", { exact: true }).waitFor({ timeout: 5_000 });
     await s.capture(tele, "4-ordre-tele-0");
     await s.capture(joueur.page, "4-de-neutre");
-    await verifierSansDefilement(joueur.page, "Dé d’ordre (joueur)");
+    await verifierSansDefilement(joueur.page, "Qui commence ? (joueur)");
     await joueur.page.getByRole("button", { name: "Lancer" }).click();
-    await joueur.page.getByLabel(/Ton dé : \d/).waitFor({ timeout: 10_000 });
+    await joueur.page.getByLabel(/Ton dé\s: \d/).waitFor({ timeout: 10_000 });
     await s.capture(joueur.page, "4-de-obtenu");
     await tele.locator(".intro__carte--pret").first().waitFor({ timeout: 10_000 });
     await s.capture(tele, "4-ordre-tele-1");
     await capitaine.page.getByRole("button", { name: "Lancer" }).click();
-    await joueur.page.getByText(/Tu joues en position \d/).waitFor({ timeout: 30_000 });
+    await joueur.page.getByText(/Tu joues en (premier|\de position)/).waitFor({ timeout: 30_000 });
     await s.capture(joueur.page, "4-position");
     return "règles, prêts, visite et dé d’ordre vérifiés";
   });
@@ -87,8 +87,8 @@ export async function executer(browser) {
     const { tele, capitaine, joueur } = await lancer(s);
     await tele.getByRole("heading", { name: "Comment on joue" }).waitFor({ timeout: 30_000 });
     await capitaine.page.getByRole("button", { name: "Passer l’introduction" }).click();
-    await joueur.page.getByRole("heading", { name: "Dé d’ordre" }).waitFor({ timeout: 15_000 });
-    await tele.getByRole("heading", { name: `Qui joue en premier${NBSP}?` }).waitFor({ timeout: 15_000 });
+    await joueur.page.getByRole("heading", { name: "Qui commence\u00A0?" }).waitFor({ timeout: 15_000 });
+    await tele.getByRole("heading", { name: `Qui commence${NBSP}?` }).waitFor({ timeout: 15_000 });
     await s.capture(tele, "passer-ordre-tele");
     await s.capture(joueur.page, "passer-ordre-joueur");
     return "« Passer l’introduction » mène droit au dé d’ordre";

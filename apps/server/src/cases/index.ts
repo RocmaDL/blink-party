@@ -5,11 +5,12 @@ import { caseBlink } from "./blink.js";
 import { caseBoutique } from "./boutique.js";
 import { caseCadeau } from "./cadeau.js";
 import { caseChaos } from "./chaos-case.js";
+import { caseCiterne } from "./citerne.js";
 import type { ModuleCase } from "./contrat.js";
 import { caseRouge } from "./rouge.js";
 import { caseVolBlink } from "./vol-blink.js";
 
-const MODULES: ModuleCase[] = [caseBleue, caseRouge, caseBlink, caseBoutique, caseChaos, caseCadeau, caseVolBlink];
+const MODULES: ModuleCase[] = [caseBleue, caseRouge, caseBlink, caseBoutique, caseChaos, caseCadeau, caseVolBlink, caseCiterne];
 
 export const REGISTRE_CASES: ReadonlyMap<TypeCase, ModuleCase> = new Map(MODULES.map((m) => [m.id, m]));
 

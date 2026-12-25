@@ -149,7 +149,7 @@ describe("retour au lobby", () => {
   it("depuis le podium : mêmes joueurs et bots, réglages conservés, relance possible", () => {
     const banc = creerBanc({ humains: 1, bots: 2, graine: 7 });
     const p = banc.partie;
-    p.definirDuree(banc.capitaine, 30);
+    p.definirDuree(banc.capitaine, 60);
     p.definirPreset(banc.capitaine, "competition");
     p.lancer(banc.capitaine);
     expect(() => p.retourLobby(banc.capitaine)).toThrow(/pas terminée/);
@@ -162,7 +162,7 @@ describe("retour au lobby", () => {
     expect(p.s.partieId).not.toBe(ancienneId);
     expect(p.s.joueurs.map((j) => j.id)).toEqual(ids);
     expect(p.s.preset).toBe("competition");
-    expect(p.s.dureeMinutes).toBe(30);
+    expect(p.s.dureeMinutes).toBe(60);
     // Changement de réglages puis relance.
     p.definirDuree(banc.capitaine, 90);
     p.definirPreset(banc.capitaine, "fete");
@@ -175,6 +175,19 @@ describe("retour au lobby", () => {
   });
 });
 
+describe("durée de la partie", () => {
+  it("90 minutes par défaut ; 60, 90 et 120 au choix, 30 refusé", () => {
+    const { partie: p, capitaine } = creerBanc({ humains: 3 });
+    expect(p.s.dureeMinutes).toBe(90);
+    for (const minutes of [60, 90, 120]) {
+      p.definirDuree(capitaine, minutes);
+      expect(p.s.dureeMinutes).toBe(minutes);
+    }
+    expect(() => p.definirDuree(capitaine, 30)).toThrow("Choisis 60, 90 ou 120 minutes.");
+    expect(p.s.dureeMinutes).toBe(120);
+  });
+});
+
 describe("Compte juste : le pot reste secret", () => {
   it("aucune vue pendant le jeu ne contient le bon nombre", async () => {
     const avant = process.env["BLINK_MINI_JEU"];
@@ -183,10 +196,10 @@ describe("Compte juste : le pot reste secret", () => {
     avancerJusqua(banc, () => banc.partie.s.phase === "mini_jeu" && banc.partie.s.sousPhase === "jeu");
     if (avant === undefined) delete process.env["BLINK_MINI_JEU"];
     else process.env["BLINK_MINI_JEU"] = avant;
-    const vuesJeu = banc.rec.vues.filter((v) => (v.vue as { etape: string }).etape === "jeu" || (v.vue as { etape: string }).etape === "saisie");
+    const vuesJeu = banc.rec.vues.filter((v) => ["montre", "saisie"].includes((v.vue as { etape: string }).etape));
     expect(vuesJeu.length).toBeGreaterThan(0);
     for (const v of vuesJeu) expect(Object.keys(v.vue as object)).not.toContain("bonNombre");
-    avancerJusqua(banc, () => banc.rec.vues.some((v) => (v.vue as { etape: string }).etape === "resultats"));
+    avancerJusqua(banc, () => banc.rec.vues.some((v) => (v.vue as { etape: string }).etape === "revelation"));
     expect(banc.rec.vues.some((v) => "bonNombre" in (v.vue as object))).toBe(true);
   });
 });

@@ -57,7 +57,13 @@ export function recevoirFiniTele(p: Partie, ids: string[]): void {
   const a = p.attenteTele;
   if (!a || a.ids.length === 0) return;
   for (const id of ids) if (a.ids.includes(id)) a.recus.add(id);
-  if (a.ids.every((id) => a.recus.has(id))) terminer(p, a);
+  verifierAttenteTele(p);
+}
+
+/** Termine l’attente si la télé a tout joué. Pendant la pause de secours, elle attend la reprise. */
+export function verifierAttenteTele(p: Partie): void {
+  const a = p.attenteTele;
+  if (a && !p.enPause && a.ids.length > 0 && a.ids.every((id) => a.recus.has(id))) terminer(p, a);
 }
 
 /** La présence d’une télé a changé : l’attente en cours recalcule son délai de secours. */

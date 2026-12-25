@@ -240,3 +240,19 @@ func test_second_parcours_emet_parcours_fini() -> void:
 	assert_signal_not_emitted(pion, "parcours_fini")
 	pion.parcourir(cibles)
 	assert_signal_emit_count(pion, "parcours_fini", 1, "le premier parcours, remplacé, est conclu")
+
+
+## Les moments de la Clairière et des attractions : acquittés à leur durée, même si l’animation ne rend jamais la main.
+func test_un_moment_bloque_est_acquitte_dans_sa_duree() -> void:
+	for type: String in LecteurEvenements.DUREES.keys():
+		assert_true(LecteurEvenements.TYPES_CONNUS.has(type), type)
+		assert_gt(Rythme.duree(LecteurEvenements.DUREES[type]), 0.0, "durée absente du rythme : %s" % type)
+	Engine.time_scale = 10.0
+	_anim.duree = 60.0
+	var debut: int = Time.get_ticks_msec()
+	_lecteur.recevoir_lot([_ev("p", "peage")])
+	await wait_for_signal(_lecteur.lot_joue, 5.0)
+	Engine.time_scale = 1.0
+	assert_signal_emitted_with_parameters(_lecteur, "lot_joue", [PackedStringArray(["p"])])
+	assert_lt((Time.get_ticks_msec() - debut) / 100.0, Rythme.duree("pousse_peage") + LecteurEvenements.MARGE_MOMENT_S + 1.0)
+	assert_eq(_anim.nb_interruptions, 1)

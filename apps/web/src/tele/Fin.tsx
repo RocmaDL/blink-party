@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Evenement, EtatPublic, JoueurPublic } from "@blink/shared";
 import { Blink, Mira, Piece, Pion } from "../da";
-import { signe } from "../lib/format";
+import { nombre, signe } from "../lib/format";
 import { dureeFilantsMs, etapeFilants, marchesVisibles } from "../lib/filants";
 import { jouerSon } from "../lib/sons";
 
@@ -26,6 +26,7 @@ export function Recompenses({ etat, journal }: { etat: EtatPublic; journal: Even
       .sort((a, b) => b.gain - a.gain || (a.objet === b.objet ? 0 : a.objet ? -1 : 1));
   }, [etat.joueurs, etat.tour, journal]);
 
+  const choisit = etat.joueurs.find((j) => j.id === etat.objetAChoisir);
   return (
     <div className="tele-ecran tele-ecran--releve">
       <div className="recomp">
@@ -37,6 +38,8 @@ export function Recompenses({ etat, journal }: { etat: EtatPublic; journal: Even
             <span className="recomp__nom">{j.pseudo}</span>
             {objet ? (
               <span className="recomp__objet">objet offert</span>
+            ) : choisit?.id === j.id ? (
+              <span className="recomp__objet">choisit un objet</span>
             ) : (
               <span />
             )}
@@ -55,9 +58,10 @@ export function Recompenses({ etat, journal }: { etat: EtatPublic; journal: Even
 // Séquence calée sur l’horloge du serveur (`lib/filants.ts`) : introduction de 4 s, puis pour chaque catégorie sa
 // phrase de règle, le podium des trois premiers et le gagnant (+1 Blink, ajouté au même instant par le serveur).
 
-export function BlinksFilants({ etat, maintenant }: { etat: EtatPublic; maintenant: () => number }) {
+/** Comme le podium : jouée en 3D par Godot (`parLePlateau`), la page n’en garde que le texte, sans un son. */
+export function BlinksFilants({ etat, maintenant, parLePlateau = false }: { etat: EtatPublic; maintenant: () => number; parLePlateau?: boolean }) {
   const liste = etat.fin?.blinksFilants ?? [];
-  return <SceneFilants key={liste.map((b) => b.categorie).join("|")} etat={etat} maintenant={maintenant} />;
+  return <SceneFilants key={liste.map((b) => b.categorie).join("|")} etat={etat} maintenant={maintenant} parLePlateau={parLePlateau} />;
 }
 
 function useEcoule(debutMs: number | null, maintenant: () => number): number {
@@ -70,7 +74,7 @@ function useEcoule(debutMs: number | null, maintenant: () => number): number {
   return ecoule;
 }
 
-function SceneFilants({ etat, maintenant }: { etat: EtatPublic; maintenant: () => number }) {
+function SceneFilants({ etat, maintenant, parLePlateau }: { etat: EtatPublic; maintenant: () => number; parLePlateau: boolean }) {
   const liste = etat.fin?.blinksFilants ?? [];
   const total = dureeFilantsMs(liste.length, etat.fin?.tirage ?? false);
   const debut = etat.phaseFinA === null ? null : etat.phaseFinA - total;
@@ -79,9 +83,10 @@ function SceneFilants({ etat, maintenant }: { etat: EtatPublic; maintenant: () =
   const cle = `${etape.moment}-${etape.index}`;
 
   useEffect(() => {
+    if (parLePlateau) return;
     if (etape.moment === "gagnant") jouerSon("blink_filant");
     else if (etape.moment === "regle" || etape.moment === "intro") jouerSon("transition");
-  }, [cle, etape.moment]);
+  }, [cle, etape.moment, parLePlateau]);
 
   const joueur = (id: string) => etat.joueurs.find((j) => j.id === id);
   const gagnants = (courante?.gagnants ?? []).map(joueur).filter((j): j is JoueurPublic => !!j);
@@ -92,7 +97,7 @@ function SceneFilants({ etat, maintenant }: { etat: EtatPublic; maintenant: () =
   const visibles = etape.moment === "podium" ? marchesVisibles(etape.dansMoment, top.length) : top.length;
 
   return (
-    <div className="tele-ecran tele-ecran--releve">
+    <div className={parLePlateau ? "sr-only" : "tele-ecran tele-ecran--releve"}>
       <div className="filant" key={cle}>
         {etape.moment === "intro" || !courante ? (
           <>
@@ -114,7 +119,7 @@ function SceneFilants({ etat, maintenant }: { etat: EtatPublic; maintenant: () =
                   <li key={j.id} className={`filant__marche ${top.length - k <= visibles ? "filant__marche--vue" : ""}`} style={{ order: [1, 0, 2][k] ?? k }}>
                     <Pion astre={j.astre} couleur={j.couleur} taille={k === 0 ? 150 : 110} />
                     <span className="recomp__nom">{j.pseudo}</span>
-                    <span className="t-chiffre">{valeur}</span>
+                    <span className="t-chiffre">{nombre(valeur)}</span>
                     <span className="filant__rang">{k + 1}</span>
                   </li>
                 ))}
@@ -144,11 +149,13 @@ function SceneFilants({ etat, maintenant }: { etat: EtatPublic; maintenant: () =
 
 // ---------- Podium ----------
 
-export function Podium({ etat }: { etat: EtatPublic }) {
+/** Le podium est joué en 3D par Godot (`scene_podium.gd`), avec sa fanfare : la page n’en garde alors que le texte, pour
+ * les lecteurs d’écran. Sans Godot, elle l’affiche elle-même. */
+export function Podium({ etat, plateauPret = false }: { etat: EtatPublic; plateauPret?: boolean }) {
   const fin = etat.fin;
   useEffect(() => {
-    jouerSon("podium_fanfare");
-  }, []);
+    if (!plateauPret) jouerSon("podium_fanfare");
+  }, [plateauPret]);
   const classement = fin?.classement ?? etat.classement.map((id, k) => {
     const j = etat.joueurs.find((x) => x.id === id);
     return { joueurId: id, rang: k + 1, blinks: j?.blinks ?? 0, pieces: j?.pieces ?? 0 };
@@ -160,7 +167,7 @@ export function Podium({ etat }: { etat: EtatPublic }) {
   const hauteurs = [200, 280, 150];
 
   return (
-    <div className="tele-ecran tele-ecran--releve">
+    <div className={plateauPret ? "sr-only" : "tele-ecran tele-ecran--releve"}>
       <div className="podium">
         <h1 className="t-titre podium__titre">
           {premier ? <>L’Étoile de la soirée, c’est {premier.j.pseudo}</> : "Fin de la partie"}
@@ -191,7 +198,7 @@ export function Podium({ etat }: { etat: EtatPublic }) {
                 <b>{c.rang}</b>
                 <Pion astre={j.astre} couleur={j.couleur} taille={56} />
                 {j.pseudo}
-                <span style={{ color: "var(--c-brume)" }}>{c.blinks}{" "}B · {c.pieces}{" "}p</span>
+                <span className="autre__score" role="img" aria-label={`Blinks\u00A0: ${c.blinks}, pièces\u00A0: ${c.pieces}`}><Blink largeur={44} />{c.blinks}<Piece taille={34} />{c.pieces}</span>
               </div>
             ))}
           </div>

@@ -79,7 +79,7 @@ export function contenuTuto(p: Plateforme): Tuto {
         titre: "Sur l’écran d’accueil",
         etapes: [
           { icone: "partager", texte: "Touche Partager, ou le menu en bas" },
-          { icone: "ecran-accueil", texte: "Choisis « Sur l’écran d’accueil »" },
+          { icone: "ecran-accueil", texte: "Choisis «\u00A0Sur l’écran d’accueil\u00A0»" },
           { icone: "ajouter", texte: "Touche Ajouter, puis ouvre Blink Party depuis ton écran d’accueil" },
         ],
       };
@@ -88,7 +88,7 @@ export function contenuTuto(p: Plateforme): Tuto {
         titre: "Sur l’écran d’accueil",
         etapes: [
           { icone: "partager", texte: "Touche Partager dans ton navigateur" },
-          { icone: "ecran-accueil", texte: "Choisis « Sur l’écran d’accueil »" },
+          { icone: "ecran-accueil", texte: "Choisis «\u00A0Sur l’écran d’accueil\u00A0»" },
           { icone: "ajouter", texte: "Touche Ajouter, puis ouvre Blink Party depuis ton écran d’accueil" },
         ],
         note: "Ou ouvre cette page dans Safari.",
@@ -98,7 +98,7 @@ export function contenuTuto(p: Plateforme): Tuto {
         titre: "Sur l’écran d’accueil",
         etapes: [
           { icone: "menu-barres", texte: "Touche le menu (trois barres) du navigateur" },
-          { icone: "ecran-accueil", texte: "Choisis « Ajouter la page à », puis « Écran d’accueil »" },
+          { icone: "ecran-accueil", texte: "Choisis «\u00A0Ajouter la page à\u00A0», puis «\u00A0Écran d’accueil\u00A0»" },
           { icone: "ajouter", texte: "Confirme, puis ouvre Blink Party depuis ton écran d’accueil" },
         ],
       };
@@ -107,7 +107,7 @@ export function contenuTuto(p: Plateforme): Tuto {
         titre: "Sur l’écran d’accueil",
         etapes: [
           { icone: "menu-points", texte: "Touche le menu (trois points) du navigateur" },
-          { icone: "installer", texte: "Choisis « Installer »" },
+          { icone: "installer", texte: "Choisis «\u00A0Installer\u00A0»" },
           { icone: "ajouter", texte: "Confirme, puis ouvre Blink Party depuis ton écran d’accueil" },
         ],
       };
@@ -121,7 +121,7 @@ export function contenuTuto(p: Plateforme): Tuto {
         titre: "Sur l’écran d’accueil",
         etapes: [
           { icone: "menu-points", texte: "Touche le menu (trois points) du navigateur" },
-          { icone: "installer", texte: "Choisis « Ajouter à l’écran d’accueil » ou « Installer l’application »" },
+          { icone: "installer", texte: "Choisis «\u00A0Ajouter à l’écran d’accueil\u00A0» ou «\u00A0Installer l’application\u00A0»" },
           { icone: "ajouter", texte: "Confirme, puis ouvre Blink Party depuis ton écran d’accueil" },
         ],
       };

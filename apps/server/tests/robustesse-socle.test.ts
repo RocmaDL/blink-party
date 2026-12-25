@@ -195,7 +195,7 @@ describe("fin de partie avec un arrivant en retard resté sans profil (diagnosti
     p.s.toursTotal = 1;
     p.rejoindre("appareil-tardif");
     for (const j of p.s.joueurs) if (j.profilValide) j.pieces = 30; // Tirelire
-    for (const id of ["j1", "j2"]) p.joueur(id).stats.victoiresMiniJeu = 2; // Roi des mini-jeux
+    for (const id of ["j1", "j2"]) p.joueur(id).stats.victoiresMiniJeu = 2; // As des mini-jeux
     avancerJusquaPhase(banc, "bonus_fin");
     const categories = p.s.fin?.blinksFilants.map((b) => b.categorie) ?? [];
     expect(categories.length).toBe(2);
@@ -231,7 +231,7 @@ describe("remise à zéro des restes de la partie précédente", () => {
   it("rejouer depuis le podium remet à zéro les champs de fin et de rattrapage", () => {
     const banc = creerBanc({ humains: 1, bots: 2, graine: 7 });
     const p = banc.partie;
-    p.definirDuree(banc.capitaine, 30);
+    p.definirDuree(banc.capitaine, 60);
     p.lancer(banc.capitaine);
     p.s.toursTotal = 1;
     avancerJusquaPhase(banc, "podium");
@@ -308,11 +308,11 @@ describe("minuteur du Capitaine protégé", () => {
 });
 
 describe("durée d’une manche lue dans reglages.json", () => {
-  it("garde le comportement actuel (8 + 25 × N + 200) et suit les réglages", () => {
-    expect(REGLAGES.duree.plateau_base_s).toBe(8);
-    expect(REGLAGES.duree.plateau_par_joueur_s).toBe(25);
-    expect(REGLAGES.duree.mini_jeu_nominal_s).toBe(200);
-    expect(dureeTourSecondes(4)).toBe(8 + 4 * 25 + 200);
+  it("vaut 18 + 29 × N + 360 et suit les réglages", () => {
+    expect(REGLAGES.duree.plateau_base_s).toBe(18);
+    expect(REGLAGES.duree.plateau_par_joueur_s).toBe(29);
+    expect(REGLAGES.duree.mini_jeu_nominal_s).toBe(360);
+    expect(dureeTourSecondes(4)).toBe(18 + 4 * 29 + 360);
     const autres: Reglages = { ...REGLAGES, duree: { ...REGLAGES.duree, plateau_base_s: 10, plateau_par_joueur_s: 20, mini_jeu_nominal_s: 100 } };
     expect(dureeTourSecondes(4, autres)).toBe(10 + 80 + 100);
   });

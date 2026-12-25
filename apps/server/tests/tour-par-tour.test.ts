@@ -1,9 +1,11 @@
 // Moteur tour par tour (chantier B2) : ordre de passage, tour d’un joueur, absents, pauses du déplacement.
-import type { EtatPrive, IdCase } from "@blink/shared";
+import { dureeMs, type EtatPrive, type IdCase } from "@blink/shared";
 import { describe, expect, it } from "vitest";
 import { HorlogeSimulee } from "../src/moteur/horloge.js";
+import { dureeRevelationOrdreMs } from "../src/moteur/ordre-passage.js";
 import { Partie } from "../src/moteur/partie.js";
 import type { EtatMoteur } from "../src/moteur/types.js";
+import { construireEtatPublic } from "../src/moteur/vues.js";
 import { avancerJusqua, avancerJusquaEtape, avancerJusquaTour, banc3, creerBanc, evenementsDe, installer, jouerOrdrePassage, lancerDeImpose, type Banc } from "./aides.js";
 
 function prive(banc: Banc, id: string): EtatPrive {
@@ -39,7 +41,7 @@ describe("ordre de passage", () => {
     banc.partie.agir("j2", { type: "lancer_de" });
     banc.partie.agir("j3", { type: "lancer_de" });
     expect(evenementsDe(banc, "ordre_passage")[0]?.ordre).toEqual([]); // égalité : pas d’ordre encore
-    banc.horloge.avancer(5200);
+    banc.horloge.avancer(dureeRevelationOrdreMs(3, true) + 100);
     expect(banc.partie.s.phase).toBe("ordre_passage");
     expect(banc.partie.s.ordreAttendus).toEqual(["j1", "j2"]);
     expect(prive(banc, "j3").actionAttendue?.type).toBe("attente");
@@ -49,7 +51,7 @@ describe("ordre de passage", () => {
     rng.entier = origine;
     expect(banc.partie.s.ordre).toEqual(["j3", "j2", "j1"]);
     expect(evenementsDe(banc, "ordre_passage")).toHaveLength(2);
-    banc.horloge.avancer(6700);
+    banc.horloge.avancer(dureeRevelationOrdreMs(3, false) + 100);
     expect(banc.partie.s.phase).toBe("annonce_tour");
   });
 
@@ -121,7 +123,7 @@ describe("tour d’un joueur", () => {
     const banc = banc3();
     banc.partie.deconnecter("j2");
     avancerJusquaEtape(banc, "annonce", "j2");
-    banc.horloge.avancer(1500); // annonce
+    banc.horloge.avancer(dureeMs("annonce_joueur")); // annonce
     expect(banc.partie.s.etape).toBe("choix");
     banc.horloge.avancer(1400);
     expect(banc.partie.s.etape).toBe("choix");
@@ -159,9 +161,9 @@ describe("tour d’un joueur", () => {
       if (p.s.etape === "route" && p.joueur("j1").tour.routes.length > 0) {
         expect(prive(banc, "j1").actionAttendue).toMatchObject({ type: "route" });
         p.agir("j1", { type: "choisir_route", direction: "A4" });
-      } else if (p.s.etape === "blink" && p.joueur("j1").tour.reponseBlink === null) {
+      } else if (p.s.etape === "blink" && blinkApresAchat === null) {
         expect(p.joueur("j1").position).toBe("A5");
-        p.agir("j1", { type: "acheter_blink", accepte: true });
+        expect(prive(banc, "j1").actionAttendue).toEqual({ type: "attente" }); // rien à décider
         blinkApresAchat = p.s.caseBlink;
       } else if (p.s.etape === "station" && p.s.station?.ouverte) {
         expect(p.joueur("j1").position).toBe("A8");
@@ -182,7 +184,7 @@ describe("tour d’un joueur", () => {
     expect(pas.map((e) => e.de)).toEqual(["A2", "A3", "A4", "A5", "A6", "A7"]);
   });
 
-  it("sans réponse, la route par défaut est prise à 8 s ; le Blink est refusé à 8 s", () => {
+  it("sans réponse, la route par défaut est prise à la fin du délai, et le Blink croisé est acheté d’office", () => {
     const banc = banc3();
     const p = banc.partie;
     p.s.caseBlink = "A5";
@@ -190,18 +192,17 @@ describe("tour d’un joueur", () => {
     installer(banc, { j1: { position: "A2", pieces: 50 } });
     lancerDeImpose(banc, 3);
     avancerJusquaEtape(banc, "route", "j1");
-    expect(p.s.phaseFinA).toBe(banc.horloge.maintenant() + 8000);
-    banc.horloge.avancer(7900);
+    expect(p.s.phaseFinA).toBe(banc.horloge.maintenant() + dureeMs("route_max"));
+    banc.horloge.avancer(dureeMs("route_max") - 100);
     expect(p.s.etape).toBe("route");
     banc.horloge.avancer(200);
     // Joueur qui peut acheter : la route par défaut passe par le Blink (A4 puis A5).
     avancerJusquaEtape(banc, "blink", "j1");
     expect(p.joueur("j1").position).toBe("A5");
-    banc.horloge.avancer(8100);
-    expect(p.joueur("j1").blinks).toBe(0);
+    expect(p.joueur("j1")).toMatchObject({ blinks: 1, pieces: 40 });
   });
 
-  it("le Blink n’est pas proposé sans assez de pièces ; l’arrêt sur la case ne rapporte rien", () => {
+  it("le Blink n’est pas pris sans assez de pièces ; l’arrêt sur la case ne rapporte rien", () => {
     const banc = banc3();
     const p = banc.partie;
     p.s.caseBlink = "A5";
@@ -233,6 +234,17 @@ describe("tour d’un joueur", () => {
       50,
     );
     expect(suite).toEqual(["tour_joueur:j1", "tour_joueur:j2", "tour_joueur:j3", "transition_mini_jeu", "mini_jeu", "recompenses"]);
+  });
+
+  it("numero_du_clin : la transition annonce le numéro du mini-jeu qui vient, le même que pendant le jeu", () => {
+    const banc = banc3();
+    for (const attendu of [1, 2]) {
+      avancerJusqua(banc, () => banc.partie.s.phase === "transition_mini_jeu", undefined, 50);
+      expect(construireEtatPublic(banc.partie).numeroClin).toBe(attendu);
+      avancerJusqua(banc, () => banc.partie.s.phase === "mini_jeu", undefined, 50);
+      expect(construireEtatPublic(banc.partie).miniJeu?.numero).toBe(attendu);
+      expect(construireEtatPublic(banc.partie).numeroClin).toBeNull();
+    }
   });
 
   it("objet_au_debut_du_tour : un objet n’est utilisable que pendant l’étape choix, par le joueur actif", () => {

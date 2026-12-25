@@ -8,9 +8,14 @@ var id: String = ""
 var nom: String = ""
 var cases: Dictionary = {}        # id -> Dictionary (type, x, y, z, quartier, emplacementBlink)
 var ordre_ids: PackedStringArray = PackedStringArray()
-var liens: Array = []             # [{de, vers, navette?, navetteRetour?}]
+var liens: Array = []             # [{de, vers, navette?, sensUnique?, aiguillage?}]
 var emplacements_blink: PackedStringArray = PackedStringArray()
-var navettes: Array = []          # [{id, de, vers, cases: [..]}]
+var navettes: Array = []          # [{id, de, vers, quaiDepart, quaiArrivee}] (ancien format : cases: [..])
+var quais: Array = []             # [{id, x, y, z, cap, depart?: {navette, case}, arrivee?: {navette, case}}]
+var depart: String = ""           # place de départ (hors anneau, on n’y revient jamais) ; "" si le plateau n’en a pas
+var places_depart: Array[Vector3] = []   # une place par joueur, de gauche à droite
+var navettes_ouvertes: Array[int] = []   # vaisseaux à quai en ce moment (voir `Plateau.afficher_navette_ouverte`)
+var noms_routes: Dictionary = {}         # "de>vers" -> nom de la route au carrefour (« Vers la Serre ») ; vide si absent
 var _suivants: Dictionary = {}    # id -> PackedStringArray
 var _navette_du_lien: Dictionary = {}   # "de>vers" -> numéro de navette (entrée seulement)
 var _case_navette: Dictionary = {}      # id de case suspendue -> numéro de navette
@@ -49,6 +54,14 @@ static func depuis_dictionnaire(d: Dictionary) -> DonneesPlateau:
 			p._navette_du_lien["%s>%s" % [de, str(l["vers"])]] = int(l["navette"])
 	for e: Variant in d.get("emplacementsBlink", []):
 		p.emplacements_blink.append(str(e))
+	for q: Dictionary in d.get("quais", []):
+		p.quais.append(q)
+	var routes: Variant = d.get("nomsRoutes", {})
+	p.noms_routes = routes if routes is Dictionary else {}
+	var dep: Dictionary = d.get("depart", {})
+	p.depart = str(dep.get("case", ""))
+	for pl: Dictionary in dep.get("places", []):
+		p.places_depart.append(Vector3(float(pl["x"]), float(pl["z"]), float(pl["y"])))
 	for n: Dictionary in d.get("navettes", []):
 		p.navettes.append(n)
 		for cid: Variant in n.get("cases", []):
@@ -64,8 +77,8 @@ func type_case(case_id: String) -> String:
 	return str((cases[case_id] as Dictionary).get("type", "bleue"))
 
 
-## Vrai si le pas de `de` vers `vers` doit réorienter la caméra : frontière de quartier, ou sortie
-## d’une navette. Arriver sur une case de navette ne change rien (la caméra garde l’angle du
+## Vrai si le pas de `de` vers `vers` doit réorienter la caméra : frontière de quartier (à pied ou en
+## vaisseau), ou sortie d’une case de navette. Arriver sur une case de navette ne change rien (la caméra garde l’angle du
 ## départ, voir `Plateau.yaw_pour_case`).
 func quartier_change(de: String, vers: String) -> bool:
 	if not a_case(de) or not a_case(vers):
@@ -96,18 +109,95 @@ func navette_du_lien(de: String, vers: String) -> int:
 	return int(_navette_du_lien.get("%s>%s" % [de, vers], 0))
 
 
+## Côté du Tournesol qui ouvre ce lien (« est » ou « ouest ») ; "" si le lien est toujours ouvert.
+func aiguillage_du_lien(de: String, vers: String) -> String:
+	for l: Dictionary in liens:
+		if str(l["de"]) == de and str(l["vers"]) == vers:
+			return str(l.get("aiguillage", ""))
+	return ""
+
+
+## Route ouverte par le Tournesol tourné vers `cote` : les cases, du carrefour jusqu’à la sortie du quartier comprise.
+func route_du_tournesol(cote: String) -> PackedStringArray:
+	var res: PackedStringArray = PackedStringArray()
+	for l: Dictionary in liens:
+		if str(l.get("aiguillage", "")) != cote:
+			continue
+		res.append(str(l["de"]))
+		var cid: String = str(l["vers"])
+		while cid != "" and not res.has(cid):
+			res.append(cid)
+			var suite: PackedStringArray = suivants(cid)
+			cid = suite[0] if quartier(cid) == quartier(res[0]) and not suite.is_empty() else ""
+	return res
+
+
+## Noms des quartiers, dans l’ordre où le parcours les rencontre.
+func noms_quartiers() -> PackedStringArray:
+	var res: PackedStringArray = PackedStringArray()
+	for cid: String in ordre_ids:
+		if not res.has(quartier(cid)):
+			res.append(quartier(cid))
+	return res
+
+
+## Première case d’un type ; "" si aucune.
+func case_de_type(type: String) -> String:
+	for cid: String in ordre_ids:
+		if type_case(cid) == type:
+			return cid
+	return ""
+
+
+## Quartier du quai d’une navette (« potager »…) ; `bout` : « quaiDepart » ou « quaiArrivee ». "" si inconnu.
+func quai(navette: int, bout: String) -> String:
+	for n: Dictionary in navettes:
+		if int(n["id"]) == navette:
+			return str(n.get(bout, ""))
+	return ""
+
+
+## Numéro de la navette dont le vaisseau part de cette case (0 si aucun).
+func navette_au_quai(case_id: String) -> int:
+	for n: Dictionary in navettes:
+		if str(n["de"]) == case_id:
+			return int(n["id"])
+	return 0
+
+
 func suivants(case_id: String) -> PackedStringArray:
 	if _suivants.has(case_id):
 		return _suivants[case_id]
 	return PackedStringArray()
 
 
-## Suites possibles quand la navette `navette_ouverte` est la seule utilisable.
+## Nombre de cases de `de` à `vers` en avançant, tous les vaisseaux à quai ; 99 si on n’y arrive pas.
+func distance(de: String, vers: String) -> int:
+	if de == vers:
+		return 0
+	var vues: Dictionary = {de: true}
+	var front: Array[String] = [de]
+	var pas: int = 0
+	while not front.is_empty():
+		pas += 1
+		var suite: Array[String] = []
+		for cid: String in front:
+			for s: String in suivants(cid):
+				if s == vers:
+					return pas
+				if not vues.has(s):
+					vues[s] = true
+					suite.append(s)
+		front = suite
+	return 99
+
+
+## Suites possibles à pied, avec la navette `navette_ouverte` et avec tous les vaisseaux à quai (`navettes_ouvertes`).
 func suivants_ouverts(case_id: String, navette_ouverte: int) -> PackedStringArray:
 	var res: PackedStringArray = PackedStringArray()
 	for s: String in suivants(case_id):
 		var n: int = navette_du_lien(case_id, s)
-		if n == 0 or n == navette_ouverte:
+		if n == 0 or n == navette_ouverte or navettes_ouvertes.has(n):
 			res.append(s)
 	return res
 
@@ -138,12 +228,12 @@ func chemin(depart: String, pas: int, choix: Dictionary = {}) -> PackedStringArr
 	return res
 
 
-## Point central du plateau (plan), utile à la caméra d’ensemble.
+## Point central de l’anneau (plan), utile à la caméra d’ensemble.
 func centre() -> Vector3:
 	var s: Vector3 = Vector3.ZERO
 	var n: int = 0
 	for cid: String in ordre_ids:
-		if navette_de_case(cid) == 0:
+		if navette_de_case(cid) == 0 and cid != depart:
 			s += position_case(cid)
 			n += 1
 	return s / maxf(n, 1)

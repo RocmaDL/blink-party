@@ -1,0 +1,19 @@
+/* Minuteur : barre qui se vide (transform) ou secondes en chiffres. */
+.bp-minuteur { flex: none; width: 100%; height: 12px; border-radius: var(--r-pastille); background: var(--surface); overflow: hidden; transition: transform var(--d-court) var(--courbe-sortie); }
+.bp-minuteur > i { display: block; height: 100%; background: var(--joueur); transform-origin: left; transition: transform 100ms linear; }
+/* Fin proche : la barre change de couleur et s’épaissit, la couleur ne parle pas seule. */
+.bp-minuteur--urgent { transform: scaleY(1.5); }
+.bp-minuteur--urgent > i { background: var(--c-store); }
+
+.bp-minuteur-chiffre { display: inline-block; min-width: 2ch; font: 800 var(--tel-chiffre)/1 var(--police-titre); font-variant-numeric: tabular-nums; text-align: right; }
+.bp-minuteur-chiffre--urgent { color: var(--c-store); animation: bp-minuteur-battement 1s var(--courbe-sortie) infinite; }
+@keyframes bp-minuteur-battement { from { transform: scale(1.14); } 40%, to { transform: none; } }
+
+.bp-tele .bp-minuteur { height: 20px; background: var(--c-nuit); }
+.bp-tele .bp-minuteur:not(.bp-minuteur--urgent) > i { background: var(--c-lampe); }
+.bp-tele .bp-minuteur-chiffre { font-size: var(--tv-chiffre); }
+
+@media (prefers-reduced-motion: reduce) {
+  .bp-minuteur, .bp-minuteur > i { transition: none; }
+  .bp-minuteur-chiffre--urgent { animation: none; }
+}

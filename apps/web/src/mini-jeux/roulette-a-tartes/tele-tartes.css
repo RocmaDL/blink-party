@@ -1,0 +1,22 @@
+/* Vue de secours de la télé : la roulette à tartes sans Godot. Canevas 1920 × 1080, zone de 1728 × 876. */
+.rlt-tele-intro { display: flex; align-items: center; justify-content: center; gap: var(--e-5); }
+.rlt-tele-intro .rlt-dessin { font-size: 170px; }
+.rlt-tele-intro .rlt-dessin:nth-child(2) { font-size: 270px; }
+.rlt-tele-table { display: grid; gap: var(--e-5); }
+.rlt-tele-image { display: block; font-size: 330px; line-height: 0; animation: rlt-tele-arrive 420ms var(--courbe-rebond) both; }
+.rlt-tele-charge { display: flex; flex-wrap: wrap; gap: var(--e-4); max-width: 860px; }
+.rlt-tele-charge .rlt-dessin { font-size: 156px; }
+.rlt-vies--tele { font-size: 46px; }
+/* Les joueurs : à huit, 96 px par ligne, avec ou sans état, pour que rien ne bouge d’un écran à l’autre. À quatre ou moins, tout grandit. */
+/* biblio-ok: ListeJoueurs met l’état sur la ligne du pseudo ; ici il passe dessous, avec trois vies à droite. La rangée reste une Ligne. */
+.rlt-tele-liste { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.rlt-tele-liste > li { display: flex; min-height: 96px; }
+.rlt-tele-etat { display: block; line-height: 40px; }
+.rlt-tele-uni { white-space: nowrap; }
+.rlt-tele-points { color: var(--texte); font-size: var(--tv-chiffre); font-weight: 800; }
+.rlt-tele-liste--grande { gap: var(--e-4); }
+.rlt-tele-liste--grande > li { min-height: 190px; }
+.rlt-tele-liste--grande .rlt-vies--tele { font-size: 54px; }
+.rlt-tele-reste { margin: 0; font: 700 var(--tv-min)/1.2 var(--police-texte); color: var(--texte-doux); }
+@keyframes rlt-tele-arrive { from { opacity: 0; transform: scale(0.7); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .rlt-tele-image { animation: none; } }

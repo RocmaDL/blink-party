@@ -1,79 +1,103 @@
 class_name QuartierPotager
 extends Quartier
-## Potager : serres en dôme, rangées de légumes géants, arbres au large.
+## Potager de Saturne : la Serre et ses semis, carrés de légumes géants en rangs sur leurs buttes, bosquets au fond, un moulin de jardin.
+## Seul mouvement propre au quartier : le moulin, qui tourne lentement.
+
+const LEGUMES: Array[String] = ["citrouille", "carotte", "navet", "chou"]
 
 
 func _decorer() -> void:
-	# légumes géants le long de l’allée (bas : devant la caméra aussi)
-	await semer(NAT + "crop_pumpkin.glb", 6, 2.1, 4.2, 4.8, 0.25, true, Color.WHITE, 1.9)
-	await semer(NAT + "crop_carrot.glb", 7, 2.1, 4.2, 4.6, 0.25, true, Color.WHITE, 2.0)
-	await semer(NAT + "crop_melon.glb", 5, 2.1, 4.3, 4.4, 0.25, true, Color.WHITE, 1.8)
-	await semer(NAT + "crop_turnip.glb", 6, 2.1, 4.3, 4.6, 0.25, true, Color.WHITE, 2.0)
-	var vert: Color = Color(0.8, 0.92, 0.88)
-	await semer(NAT + "plant_bushDetailed.glb", 14, 2.4, 4.4, 3.2, 0.25, false, vert)
-	await semer(NAT + "plant_bush.glb", 8, 2.6, 4.4, 3.0, 0.25, false, vert)
-	await semer(NAT + "flower_purpleA.glb", 12, 1.9, 4.0, 4.0, 0.3, false)
-	await semer(NAT + "flower_redA.glb", 12, 1.9, 4.0, 4.0, 0.3, false)
-	await semer(NAT + "flower_yellowA.glb", 12, 1.9, 4.0, 4.0, 0.3, false)
-	await semer(NAT + "mushroom_redGroup.glb", 5, 2.8, 4.4, 4.0)
-	await semer(NAT + "mushroom_tanGroup.glb", 4, 2.8, 4.4, 3.8)
-	await semer(NAT + "rock_largeA.glb", 4, 2.6, 4.4, 2.6)
-	await semer(PLA + "hedge.glb", 8, 2.6, 4.2, 2.2)
-	# arbres en retrait, derrière le chemin
-	var arbre: Color = Color(0.72, 0.86, 0.8)
-	await semer(NAT + "tree_fat.glb", 4, 3.4, 4.4, 3.4, 0.2, true, arbre, 4.5)
-	await semer(NAT + "tree_oak.glb", 4, 3.4, 4.4, 3.3, 0.2, true, arbre, 4.5)
-	await semer(NAT + "tree_detailed.glb", 4, 3.4, 4.4, 3.1, 0.2, true, arbre, 4.5)
-	# rangs de culture
-	for _i: int in range(5):
-		var c: Variant = point_libre(3.4, 4.2, 0.0, 1.8)
-		if c != null:
-			await _rangs(c)
-	# serres
-	for _i: int in range(4):
-		var c: Variant = point_libre(3.3, 4.1, 3.2, 2.2)
-		if c != null:
-			await _serre(c, rng.randf_range(-20.0, 20.0), rng.randf_range(1.6, 2.0))
-	for cid: String in _cases_q:
-		if donnees.type_case(cid) == "boutique":
-			await station(cid)
-	# fanion de départ
-	var p0: Vector3 = donnees.position_case("P00")
-	await poser(PLA + "flag.glb", Vector2(p0.x - 1.9, p0.z + 0.2), 3.4)
-
-
-func _rangs(centre: Vector2) -> void:
-	await Tranches.ceder(self)
-	var legumes: Array = ["crops_leafsStageB.glb", "crops_cornStageD.glb", "crops_wheatStageB.glb", "crop_carrot.glb"]
-	for rang: int in range(3):
-		await Tranches.ceder(self)
-		var legume: String = legumes[rang % legumes.size()]
-		for i: int in range(4):
-			var p: Vector2 = centre + Vector2(float(i) * 1.4 - 2.0, float(rang) * 1.6 - 1.6)
-			if terrain.sdf(p) > -1.6 or terrain.distance_chemin(p) < 2.3 or terrain.quartier_au_point(p) != nom:
-				continue
-			var s: Node3D = OutilsMesh.modele(NAT + "crops_dirtRow.glb", false, 2.0, Color(0.62, 0.38, 0.3))
-			s.scale = Vector3.ONE * 1.5
-			s.position = Vector3(p.x, terrain.hauteur_sol(p.x, p.y), p.y)
-			add_child(s)
-			var plant: Node3D = OutilsMesh.modele(NAT + legume, false, 2.0, Color(0.8, 0.92, 0.88))
-			plant.scale = Vector3.ONE * 2.4
-			plant.position = Vector3(p.x, terrain.hauteur_sol(p.x, p.y) + 0.07, p.y)
-			plant.rotation.y = rng.randf() * TAU
-			add_child(plant)
-
-
-func _serre(p: Vector2, rot: float, echelle: float) -> void:
-	await Tranches.ceder(self)
-	var racine: Node3D = Node3D.new()
-	racine.position = Vector3(p.x, terrain.hauteur_sol(p.x, p.y) - 0.1, p.y)
-	racine.rotation_degrees.y = rot
-	racine.scale = Vector3.ONE * echelle * 0.4
-	add_child(racine)
-	var verre: Color = Color("6FCDAA")
-	prim(boite(Vector3(5.0, 2.0, 3.6)), verre, Vector3(0, 1.0, 0), racine)
-	for cote: float in [-1.0, 1.0]:
-		var pan: MeshInstance3D = prim(boite(Vector3(5.2, 0.16, 2.3)), Color("33D69F"), Vector3(0, 2.75, cote * 0.95), racine)
-		pan.rotation_degrees.x = -cote * 32.0
+	var fleurs: Array = [Formes.fleurs(Formes.LAMPE, Formes.AMBRE), Formes.touffe(), Formes.fleurs(Formes.LILAS, Formes.LAMPE)]
+	for i: int in range(3):
+		await _carre(i)
+	await _moulin()
 	for i: int in range(5):
-		prim(boite(Vector3(0.12, 2.0, 0.12)), Color("0E1652"), Vector3(-2.0 + i, 1.0, 1.84), racine, false)
+		await _bosquet(i)
+	for i: int in range(7):
+		await _geants(i)
+	for i: int in range(6):
+		var p: Variant = await lieu([Vector3(0, 0, 0.8)], 0.6, 2.6, 1.3, 4.0)
+		if p != null:
+			await plantes(p, 0.9, 3, [fleurs[i % 3], fleurs[(i + 1) % 3]])
+
+
+## Carré de culture : deux ou trois rangs, une seule sorte de légume par rang.
+func _carre(i: int) -> void:
+	var emprise: Array = [Vector3(-1.1, -0.6, 1.0), Vector3(1.1, -0.6, 1.0), Vector3(-1.1, 0.6, 1.0), Vector3(1.1, 0.6, 1.0)]
+	var p: Variant = await lieu(emprise, 1.1, 6.5, 1.8)
+	if p == null:
+		return
+	var pp: Vector2 = p
+	for rang: int in range(2):
+		var sorte: String = LEGUMES[(i + rang * 2 + 1) % 4]
+		var z: float = -0.70 + 1.40 * rang
+		var centre: Vector2 = pp + vers_plan(Vector2(0, z))
+		var b: MeshInstance3D = piece(Formes.butte(), true)
+		b.position = Vector3(centre.x, altitude(centre, 1.6), centre.y)
+		b.rotation_degrees.y = yaw_camera
+		add_child(b)
+		for k: int in range(3):
+			var e: float = hasard(0.60, 0.70) * (1.15 if sorte == "chou" else 1.0)
+			var q: Vector2 = pp + vers_plan(Vector2(-1.32 + 1.32 * k, z))
+			var n: Node3D = OutilsMesh.modele(MODELES + sorte + ".glb", true, EPAISSEUR_TRAIT, Color.WHITE, float(VENT.get(sorte, 0.0)))
+			n.scale = Vector3.ONE * e
+			n.position = Vector3(q.x, terrain.hauteur_maillage(q.x, q.y) + 0.06, q.y)
+			n.rotation_degrees.y = hasard(0, 360)
+			add_child(n)
+	for c: Vector3 in emprise:
+		occupation.occuper(pp + vers_plan(Vector2(c.x, c.y)), c.z)
+
+
+## Un légume géant et sa petite suite : le héros, un second plus petit, une touffe.
+func _geants(i: int) -> void:
+	var sorte: String = LEGUMES[i % 4]
+	var p: Variant = await lieu([Vector3(0, 0, 0.95)], 1.7, 3.4, 1.6)
+	if p == null:
+		return
+	var pp: Vector2 = p
+	await modele(sorte, pp, hasard(0.95, 1.12), hasard(0, 360))
+	var ang: float = hasard(-0.6, 0.6) + (0.0 if i % 2 == 0 else PI)
+	await modele(LEGUMES[(i + 1) % 4] if i % 3 == 0 else sorte, pp + vers_plan(Vector2(cos(ang) * 1.72, sin(ang) * 1.2 + 0.35)), hasard(0.55, 0.66), hasard(0, 360))
+	await plantes(pp, 1.5, 2, [Formes.touffe()])
+
+
+func _bosquet(i: int) -> void:
+	var p: Variant = await lieu([Vector3(0, 0, 1.3)], 4.0, 4.4, 2.2)
+	if p == null:
+		return
+	var pp: Vector2 = p
+	await modele("arbre", pp, hasard(0.90, 1.08), hasard(0, 360))
+	var s: float = 1.0 if i % 2 == 0 else -1.0
+	await modele("arbre", pp + vers_plan(Vector2(2.35 * s, hasard(-0.3, 0.4))), hasard(0.58, 0.68), hasard(0, 360))
+	await forme(Formes.buisson(i % 2), pp + vers_plan(Vector2(-1.9 * s, 0.7)), 0.85, 0.95, hasard(0.85, 1.05), hasard(-30, 30), true, 0.04)
+
+
+## Moulin de jardin : quatre pales crème et corail sur un mât. Une rotation toutes les 9 s.
+func _moulin() -> void:
+	var p: Variant = await lieu([Vector3(0, 0, 0.7)], 3.0, 4.0, 1.8)
+	if p == null:
+		return
+	var mat: ArrayMesh = Formes.fabriquer("moulin_mat", func(f: RefCounted) -> void:
+		f.revolution([Vector2(0, 0), Vector2(0.62, 0), Vector2(0.60, 0.20), Vector2(0.44, 0.30), Vector2(0.30, 1.75), Vector2(0.36, 1.80), Vector2(0.36, 1.92)], Formes.LAMPE, Transform3D.IDENTITY, 12)
+		f.revolution([Vector2(0.44, 1.90), Vector2(0.30, 2.18), Vector2(0, 2.46)], Formes.CORAIL, Transform3D.IDENTITY, 12)
+		f.boite(Vector3(0.34, 0.60, 0.10), Formes.RELEVE, Formes.a(Vector3(0, 0.52, 0.42), Vector3(-6, 0, 0)), 0.04)
+		f.revolution([Vector2(0.09, 0), Vector2(0.09, 0.50)], Formes.RELEVE, Formes.a(Vector3(0, 1.90, 0.10), Vector3(62, 0, 0)), 8))
+	var n: MeshInstance3D = await forme(mat, p, 0.65, 2.9, 1.1)
+	if n == null:
+		return
+	var pales: ArrayMesh = Formes.fabriquer("moulin_pales", func(f: RefCounted) -> void:
+		f.boule(0.15, Formes.CORAIL, Vector3(0, 0, 0.05), Vector3(1, 1, 0.8), 0.0, 0.0, 10, 6)
+		for i: int in range(4):
+			var r: Basis = Basis(Vector3(0, 0, 1), TAU * i / 4.0)
+			f.boite(Vector3(0.36, 0.92, 0.06), Formes.LAMPE if i % 2 == 0 else Formes.CORAIL, Transform3D(r, r * Vector3(0.14, 0.64, 0)) , 0.03)
+			f.boite(Vector3(0.07, 1.10, 0.09), Formes.RELEVE, Transform3D(r, r * Vector3(-0.02, 0.60, 0.02)), 0.02), 1.0)
+	var roue: MeshInstance3D = piece(pales, true)
+	# l’axe se lève vers la caméra : les pales se voient de face
+	var axe: Node3D = Node3D.new()
+	axe.position = Vector3(0, 2.02, 0.56)
+	axe.rotation_degrees.x = -28.0
+	axe.scale = Vector3.ONE * 1.2
+	n.add_child(axe)
+	axe.add_child(roue)
+	var t: Tween = create_tween().set_loops()
+	t.tween_property(roue, "rotation:z", -TAU, 9.0).from(0.0)

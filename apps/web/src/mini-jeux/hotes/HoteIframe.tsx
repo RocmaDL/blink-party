@@ -9,6 +9,8 @@
 // La télé n’envoie rien au serveur (comme pour un jeu React) : `envoyer` y est désactivé.
 
 import { useEffect, useRef, useState } from "react";
+import { EcranCentre } from "../../composants";
+import JETONS from "../../composants/jetons.json";
 import { jouerSon, type NomSon } from "../../lib/sons";
 import type { PropsMiniJeuTele, PropsMiniJeuTelephone } from "../types";
 import { DEBIT_MAX_PAR_SECONDE, DELAI_PRET_MS, PROTOCOLE, limiteurDebit, lireMessageJeu, type MessageHote, type SansProtocole, type Surface } from "./protocole-hote";
@@ -49,16 +51,13 @@ function sousPhase(etat: Commun["etat"]): "intro" | "jeu" | "resultats" {
 }
 
 function Repli({ surface }: { surface: Surface }) {
-  return surface === "tele" ? (
-    <div role="alert" style={{ display: "grid", placeItems: "center", height: "100%", textAlign: "center", padding: 48 }}>
-      <p className="t-consigne t-doux">L’écran de ce mini-jeu ne répond pas. La partie continue.</p>
-    </div>
-  ) : (
-    <div className="tel__corps">
-      <div className="mj-gabarit__milieu" role="alert" style={{ flex: 1 }}>
-        <h1>Ce mini-jeu ne se charge pas</h1>
-        <p className="doux">Regarde la télé : la partie continue.</p>
-      </div>
+  return (
+    <div role="alert" style={{ display: "flex", flexDirection: "column", flex: 1, width: "100%", height: "100%", minHeight: 0 }}>
+      {surface === "tele" ? (
+        <EcranCentre>L’écran de ce mini-jeu ne répond pas. La partie continue.</EcranCentre>
+      ) : (
+        <EcranCentre titre="Ce mini-jeu ne se charge pas">Regarde la télé{"\u00a0"}: la partie continue.</EcranCentre>
+      )}
     </div>
   );
 }
@@ -175,6 +174,7 @@ export function HoteIframe({ surface, config, vue, etat, maintenant, envoyer, jo
       decalageHorloge: maintenant() - Date.now(),
       vitesseHorloge: vitesseHorloge,
       finA,
+      jetons: JETONS,
     };
     // Origine « * » : l’iframe sandbox n’a pas d’origine. Ce message ne contient rien de secret ; le port le reste.
     iframe.contentWindow.postMessage(init, "*", [canal.port2]);
@@ -194,9 +194,9 @@ export function HoteIframe({ surface, config, vue, etat, maintenant, envoyer, jo
         style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0, background: "transparent", visibility: statut === "actif" ? "visible" : "hidden" }}
       />
       {statut === "chargement" && (
-        <p className={surface === "tele" ? "t-consigne t-doux" : "doux"} role="status" style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", margin: 0 }}>
-          Chargement du mini-jeu…
-        </p>
+        <div role="status" style={{ position: "absolute", inset: 0, display: "flex" }}>
+          <EcranCentre note="Chargement du mini-jeu…" />
+        </div>
       )}
     </div>
   );

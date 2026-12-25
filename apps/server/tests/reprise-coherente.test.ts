@@ -29,7 +29,6 @@ function jouerJusquaStation(banc: Banc): void {
   avancerJusquaEtape(banc, "route", "j2");
   p.agir("j2", { type: "choisir_route", direction: "A4" });
   avancerJusquaEtape(banc, "blink", "j2");
-  p.agir("j2", { type: "acheter_blink", accepte: true });
   avancerJusquaEtape(banc, "station", "j2");
 }
 
@@ -65,7 +64,7 @@ describe("points de reprise cohérents", () => {
     expect(j2.position).toBe("A2");
     expect(j2.pieces).toBe(50);
     expect(j2.blinks).toBe(0);
-    expect(j2.tour.reponseBlink).toBeNull();
+    expect(j2.tour.acheteurBlink).toBe(false);
     // Il rejoue : un seul achat du Blink, payé une seule fois.
     p.s.joueurs.forEach((j) => (j.connecte = true));
     for (let t = 0; t < 4000 && p.s.etape !== "choix"; t++) h.avancer(50);
@@ -74,7 +73,6 @@ describe("points de reprise cohérents", () => {
     for (let t = 0; t < 4000 && p.s.joueurActifId === "j2"; t++) {
       h.avancer(50);
       if (p.s.etape === "route" && j2.tour.routes.length > 0) p.agir("j2", { type: "choisir_route", direction: "A4" });
-      else if (p.s.etape === "blink" && j2.tour.reponseBlink === null) p.agir("j2", { type: "acheter_blink", accepte: true });
     }
     expect(j2.blinks).toBe(1);
     expect(j2.stats.piecesDepensees).toBe(10);
@@ -111,11 +109,10 @@ describe("points de reprise cohérents", () => {
   it("reprise_joueurs_deja_passes : seuls les joueurs restants jouent dans la manche", () => {
     const banc = jusquaTourDeJ2();
     avancerJusquaEtape(banc, "choix", "j2");
-    const { p } = restaurer(banc.partie.instantaneArret());
+    const { p, h } = restaurer(banc.partie.instantaneArret());
     expect(p.s.indexJoueurActif).toBe(1);
     expect(p.s.joueurActifId).toBe("j2");
     const vus: string[] = [];
-    const h = p.horloge as HorlogeSimulee;
     for (let t = 0; t < 20000 && p.s.phase === "tour_joueur"; t++) {
       h.avancer(50);
       if (p.s.joueurActifId && vus.at(-1) !== p.s.joueurActifId) vus.push(p.s.joueurActifId);

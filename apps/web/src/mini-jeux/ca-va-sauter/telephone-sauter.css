@@ -1,0 +1,76 @@
+/* Ça va sauter, écrans du téléphone. Référence : 375 × 547 (iPhone SE, barres de Safari dépliées), environ 490 px sous le
+   bandeau du joueur. La hauteur vient de `.tel` (100svh) : elle ne change pas quand les barres se replient. */
+.cvs-tel-long { overflow-wrap: anywhere; }
+.cvs-tel-vies { flex: none; display: inline-flex; gap: 2px; font-size: 26px; }
+
+/* ---------- La mèche et la chaleur, pour tous ---------- */
+.cvs-tel-jeu { position: relative; isolation: isolate; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.cvs-tel-chaleur { position: absolute; inset: 0; z-index: -1; opacity: 0; background: linear-gradient(var(--d-braise), var(--c-nuit)); }
+/* Flamme dedans : le fond bat doucement, une fois toutes les 880 ms, sans jamais s’éteindre. */
+.cvs-tel-jeu[data-temps="dedans"] .cvs-tel-chaleur { background: linear-gradient(var(--j-tomate), var(--d-braise)); animation: cvs-tel-bat 880ms ease-in-out infinite; }
+/* Sur fond chaud, le texte doux ne se lit plus : tout passe en clair. */
+.cvs-tel-jeu[data-temps="panique"], .cvs-tel-jeu[data-temps="dedans"] { --texte-doux: var(--c-lampe); }
+.cvs-tel-meche__bombe { transform-origin: 17px 19px; }
+.cvs-tel-jeu[data-temps="dedans"] .cvs-tel-meche__bombe { animation: cvs-tel-gonfle 440ms ease-in-out infinite alternate; }
+.cvs-tel-meche { flex: none; display: block; width: 100%; height: 34px; margin-top: var(--e-1); overflow: visible; }
+
+/* ---------- Mon tour ---------- */
+.cvs-tel-tour {
+  flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: stretch; padding-top: var(--e-3); overflow: hidden;
+  text-align: center; outline: none; -webkit-touch-callout: none; animation: cvs-tel-monte 220ms var(--courbe-sortie) both;
+}
+/* « À toi ! » claque sur tout l’écran et s’efface : le clavier, dessous, prend déjà les lettres. */
+.cvs-tel-jeu .cvs-tel-claque { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; pointer-events: none; background: var(--c-store); color: var(--c-nuit); font: 800 68px/1 var(--police-titre); letter-spacing: var(--approche-titre); animation: cvs-tel-claque 560ms var(--courbe-sortie) both; }
+.cvs-tel-tour:focus-visible { outline: none; }
+/* Chez moi, elle vient de sauter : trois dixièmes de silence, comme à la télé. */
+.cvs-tel-jeu .cvs-tel-claque--boum { background: var(--c-lampe); animation: cvs-tel-claque 900ms 300ms var(--courbe-sortie) both; }
+.cvs-tel-tour__haut { display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); min-height: 28px; padding: 0 var(--tel-marge); }
+.cvs-tel-tour__consigne { font: 400 var(--tel-bouton)/1.2 var(--police-texte); }
+.cvs-tel-tour__consigne b { font-family: var(--police-titre); font-weight: 800; }
+.cvs-tel-tour > .cvs-tel-lettres {
+  align-self: center; margin: var(--e-3) 0 0; min-width: 150px; padding: 10px var(--e-5) 12px; box-sizing: border-box;
+  border: 3px solid var(--c-nuit); border-radius: var(--r-carte); background: var(--c-lampe); color: var(--c-nuit);
+  font: 800 54px/1 var(--police-titre); letter-spacing: 0.02em;
+}
+.cvs-tel-frappe { flex: 1 1 56px; min-height: 52px; max-height: 84px; display: flex; align-items: center; justify-content: center; padding: 0 var(--e-3); font: 700 var(--taille)/1.25 var(--police-texte); }
+/* iPhone SE, barres de Safari dépliées : la pancarte se serre, le mot garde de l’air. */
+@media (max-height: 600px) { .cvs-tel-tour > .cvs-tel-lettres { margin-top: var(--e-1); padding-block: 6px 8px; font-size: 44px; } }
+.cvs-tel-frappe__vide { font-size: var(--tel-bouton); font-weight: 400; color: var(--texte-doux); }
+.cvs-tel-retour { flex: none; min-height: 28px; display: grid; place-items: center; padding: 0 var(--e-3); margin-bottom: var(--e-2); }
+.cvs-tel-legende { display: inline-flex; align-items: center; gap: 6px; font: 400 var(--tel-min)/1.2 var(--police-texte); color: var(--texte-doux); }
+.cvs-tel-legende .cvs-coeur { stroke: none; }
+/* Le petit cœur des touches qui manquent pour une vie. */
+.cvs-tel-manque .cvs-coeur { fill: var(--c-brume); stroke: none; }
+
+/* ---------- Pas mon tour ---------- */
+.cvs-tel-attente { flex: 1; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-evenly; gap: var(--e-3); padding: var(--e-3) var(--tel-marge) calc(var(--e-4) + var(--bas-sur, 0px)); overflow-y: auto; }
+.cvs-tel-double { font: 400 var(--tel-texte)/1.3 var(--police-texte); color: var(--texte); text-align: center; }
+.cvs-tel-double b { display: block; font-size: var(--tel-bouton); }
+.cvs-tel-chez { display: flex; align-items: center; gap: var(--e-3); }
+.cvs-tel-chez__texte { flex: 1; min-width: 0; display: grid; font: 400 var(--tel-texte)/1.25 var(--police-texte); color: var(--texte-doux); }
+.cvs-tel-chez__texte b { font: 700 var(--tel-bouton)/1.2 var(--police-texte); color: var(--texte); overflow-wrap: anywhere; }
+.cvs-tel-chez__lettres { flex: none; padding: 7px var(--e-3) 8px; border-radius: var(--r-champ); background: var(--c-lampe); color: var(--c-nuit); font: 800 24px/1 var(--police-titre); }
+.cvs-tel-avant { display: grid; gap: var(--e-1); justify-items: center; text-align: center; }
+.cvs-tel-avant b { font: 800 52px/1 var(--police-titre); letter-spacing: var(--approche-titre); font-variant-numeric: tabular-nums; }
+.cvs-tel-avant span { font: 400 var(--tel-texte)/1.35 var(--police-texte); color: var(--texte-doux); text-wrap: balance; }
+.cvs-tel-avant--moi { gap: var(--e-3); }
+.cvs-tel-avant--moi > .cvs-tel-lettres { padding: 14px var(--e-5) 16px; border: 3px solid var(--c-rue); border-radius: var(--r-carte); background: var(--c-lampe); color: var(--c-nuit); font: 800 72px/1 var(--police-titre); letter-spacing: 0.02em; }
+.cvs-tel-avant.cvs-tel-avant--moi b { font-size: 30px; line-height: 1.1; }
+.cvs-tel-vie { display: grid; gap: var(--e-2); }
+.cvs-tel-vie__titre { display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); font: 400 var(--tel-texte)/1.25 var(--police-texte); }
+.cvs-tel-alphabet { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+/* Employée : creusée et barrée. Encore à employer : pleine et claire. */
+.cvs-tel-alphabet li { display: grid; place-items: center; height: 40px; border-radius: var(--r-champ); font: 700 var(--tel-texte)/1 var(--police-texte); }
+.cvs-tel-alphabet__faite { box-sizing: border-box; border: 2px solid var(--c-releve); color: var(--texte-doux); text-decoration: line-through; }
+.cvs-tel-alphabet__reste { background: var(--c-lampe); color: var(--c-nuit); }
+
+@keyframes cvs-tel-monte { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+@keyframes cvs-tel-gonfle { from { transform: scale(1.1) rotate(-5deg); } to { transform: scale(1.34) rotate(5deg); } }
+@keyframes cvs-tel-bat { 0%, 100% { opacity: 0.74; } 22% { opacity: 0.88; } }
+@keyframes cvs-tel-claque { 0% { opacity: 0; transform: scale(1.5); } 22% { opacity: 1; transform: none; } 62% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(0.96); } }
+@media (prefers-reduced-motion: reduce) {
+  .cvs-tel-tour { animation: none; }
+  .cvs-tel-jeu[data-temps="dedans"] .cvs-tel-chaleur { animation: none; opacity: 0.85; }
+  .cvs-tel-jeu .cvs-tel-claque { display: none; }
+  .cvs-tel-jeu[data-temps="dedans"] .cvs-tel-meche__bombe { animation: none; transform: scale(1.3); }
+}

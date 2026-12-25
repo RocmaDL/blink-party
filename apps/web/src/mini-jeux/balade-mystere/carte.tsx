@@ -1,6 +1,6 @@
 "use client";
 
-// Carte du monde du mini-jeu « Balade mystère » : contours des pays (world-atlas, données Natural Earth du domaine
+// Carte du monde du mini-jeu « Balade ministère » : contours des pays (world-atlas, données Natural Earth du domaine
 // public) en projection Natural Earth. Un seul canevas de 1000 × 520 unités ; le zoom est une transformation du groupe.
 // Le téléphone s’en sert pour poser l’épingle, la télé pour révéler le lieu et les épingles de chacun.
 
@@ -139,7 +139,7 @@ export function Drapeau({ x, y, echelle, taille = 34 }: { x: number; y: number; 
  * Épingle d’un joueur sur la carte de révélation : son astre, à sa couleur, au bout d’une courte tige. La forme et
  * la couleur ensemble disent à qui elle est, comme le pion de la liste à côté.
  */
-export function PionCarte({ x, y, astre, couleur, echelle, taille = 40 }: { x: number; y: number; astre: string; couleur: string; echelle: number; taille?: number }) {
+export function PionCarte({ x, y, astre, couleur, echelle, taille = 40 }: { x: number; y: number; astre: string; couleur: string; echelle: number; taille?: number }) { // biblio-ok: dessiné dans le SVG de la carte, à l’échelle du zoom
   const s = (taille / 120) * echelle;
   const tige = 10 * echelle;
   return (

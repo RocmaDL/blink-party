@@ -1,0 +1,359 @@
+import { useLayoutEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent } from "react";
+import type { Couleur, CoteTournesol, Plateau, TypeCase } from "@blink/shared";
+import { Blink } from "../../da";
+import { FORMES_CASE, Pousse, SymboleCase } from "../../da/cases";
+import { PIONS_SVG } from "../../da/svg.generated";
+import { classes } from "../classes";
+import { Icone } from "../icone/Icone";
+import type { JoueurAffiche } from "../types";
+
+export interface JoueurSurCarte extends JoueurAffiche {
+  id: string;
+  /** Case où le montrer, `null` pour ne pas le montrer. */
+  position: string | null;
+}
+
+export interface TrajetCarte {
+  id: string;
+  /** Lettre écrite au bout du trajet, la même que sur son bouton : « A ». */
+  repere: string;
+  /** Cases du trajet, départ compris. */
+  cases: readonly string[];
+  /** Nombre de cases certaines, départ compris. Au-delà, un autre choix attend : le ruban pâlit. */
+  certaines: number;
+}
+
+export interface PousseSurCarte {
+  caseId: string;
+  /** Couleur du joueur qui l’a plantée. */
+  couleur: Couleur;
+}
+
+export interface QuartierSurCarte {
+  /** Quartier du plateau : « port ». */
+  id: string;
+  /** Nom écrit sur la carte : « Port ». */
+  nom: string;
+}
+
+export interface PropsMiniCarte {
+  /** Les cases et les liens du plateau, tels que `@blink/shared` les publie. */
+  plateau: Pick<Plateau, "cases" | "liens">;
+  /** Les joueurs et leur case. Plusieurs sur la même case se rangent autour. */
+  joueurs: readonly JoueurSurCarte[];
+  /** Le joueur de ce téléphone : son pion est plus grand, dans un repère clair. */
+  moiId?: string;
+  /** Le joueur dont c’est le tour : un anneau bat autour de son pion. */
+  actifId?: string | null;
+  /** Case où attend le Blink. */
+  caseBlink: string;
+  /** Navettes à quai ce tour-ci. Les autres ne sont pas dessinées. */
+  navettes?: readonly number[];
+  /** Route ouverte à la sortie de la Clairière ; l’autre est barrée. Absent : les deux se ressemblent. */
+  tournesol?: CoteTournesol | null;
+  /** Pièces dans la Citerne, écrites à côté d’elle. 0 ou absent : rien. */
+  citerne?: number | null;
+  /** Pousses plantées par les joueurs. */
+  pousses?: readonly PousseSurCarte[];
+  variante?: "petite" | "grande";
+  /** Quartiers à toucher : la carte n’en montre plus que les noms, les pions et le Blink. */
+  quartiers?: readonly QuartierSurCarte[];
+  /** Quartier retenu. */
+  quartierChoisi?: string | null;
+  /** On touche un quartier, au doigt ou au clavier. */
+  surQuartier?: (id: string) => void;
+  /** Trajets à comparer : la carte se cadre sur eux. */
+  trajets?: readonly TrajetCarte[];
+  /** Trajet retenu : les autres pâlissent. */
+  trajetChoisi?: string | null;
+  /** On touche un trajet. Prévoir aussi un bouton par trajet : la carte seule ne se lit pas au clavier. */
+  surTrajet?: (id: string) => void;
+  /** La carte devient un bouton, par exemple pour ouvrir la grande. */
+  surAppui?: () => void;
+  /** Ce que la carte montre, pour les lecteurs d’écran. */
+  etiquette?: string;
+}
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+/** Unités du dessin par unité du plateau. */
+const E = 10;
+const RAYON = 11;
+const COULEURS = ["var(--joueur)", "var(--c-lampe)", "var(--c-brume)"];
+/** Les lieux où il se passe quelque chose : grands, avec leur symbole. Les autres cases ne sont que le chemin. */
+const LIEUX: ReadonlySet<TypeCase> = new Set(["boutique", "serre", "lunette", "vol_blink", "cueillette", "citerne"]);
+
+interface NomPose { id: string; x: number; y: number; l: number }
+/** Les noms des quartiers, au milieu de leur zone : ramenés dans le cadre, puis écartés quand le doigt pourrait en toucher deux. */
+const placerNoms = (noms: readonly NomPose[], cadre: { x: number; l: number }): Map<string, NomPose> => {
+  const ECART = 62;
+  const poses = noms
+    .map((n) => ({ ...n, x: Math.min(Math.max(n.x, cadre.x + n.l / 2 + 4), cadre.x + cadre.l - n.l / 2 - 4) }))
+    .sort((a, b) => a.y - b.y);
+  poses.forEach((a, i) => {
+    for (const b of poses.slice(i + 1)) {
+      const manque = ECART - (b.y - a.y);
+      if (manque <= 0 || Math.abs(a.x - b.x) >= (a.l + b.l) / 2) continue;
+      a.y -= manque / 2;
+      b.y += manque / 2;
+    }
+  });
+  return new Map(poses.map((n) => [n.id, n]));
+};
+
+const reduit = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const ligne = (points: readonly Point[]) => points.map((p, i) => `${i ? "L" : "M"}${p.x} ${p.y}`).join("");
+/** `haut` : place gardée au-dessus de la case la plus haute, car un pion se dresse au-dessus de sa case. */
+const boite = (points: readonly Point[], marge: number, haut = marge, cote = 0) => {
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  const l = Math.max(cote, Math.max(...xs) - x + 2 * marge);
+  const h = Math.max(cote * 0.6, Math.max(...ys) - y + marge + haut);
+  return { x: (Math.max(...xs) + x) / 2 - l / 2, y: (Math.max(...ys) + y + marge - haut) / 2 - h / 2, l, h };
+};
+
+/** La route derrière une sortie de la Clairière, jusqu’à la case où une autre la rejoint, comprise. */
+function bras(liens: Plateau["liens"], de: string): string[] {
+  const suites = liens.filter((l) => l.de === de);
+  const rejointe = liens.filter((l) => l.vers === de).length > 1;
+  return rejointe || suites.length !== 1 ? [de] : [de, ...bras(liens, suites[0]!.vers)];
+}
+
+/** Les cases d’un pion entre deux positions, vers l’avant. Vide si c’est loin ou à reculons : il glisse tout droit. */
+function parcours(liens: Plateau["liens"], de: string, vers: string): string[] {
+  let bord = [[de]];
+  const vus = new Set([de]);
+  for (let n = 0; n < 14 && bord.length > 0; n++) {
+    const fin = bord.find((c) => c.at(-1) === vers);
+    if (fin) return fin;
+    bord = bord.flatMap((c) => liens.filter((l) => l.de === c.at(-1) && !vus.has(l.vers)).map((l) => (vus.add(l.vers), [...c, l.vers])));
+  }
+  return [];
+}
+
+/** Au bout du trajet, le côté le plus dégagé : la lettre ne cache ni une case, ni un pion, ni l’autre lettre. */
+function placerRepere(bout: Point, evites: readonly Point[]): Point {
+  let mieux = bout;
+  let note = -Infinity;
+  for (let k = 0; k < 16; k++) {
+    const a = (k * Math.PI) / 8;
+    const p = { x: bout.x + 36 * Math.cos(a), y: bout.y + 36 * Math.sin(a) };
+    const n = Math.min(60, ...evites.map((e) => Math.hypot(e.x - p.x, e.y - p.y)));
+    if (n > note + 0.01) {
+      mieux = p;
+      note = n;
+    }
+  }
+  return mieux;
+}
+
+interface PropsPion {
+  joueur: JoueurSurCarte;
+  x: number;
+  y: number;
+  points: ReadonlyMap<string, Point>;
+  liens: Plateau["liens"];
+  cote: number;
+  moi: boolean;
+  actif: boolean;
+  /** Loin des trajets à comparer : en retrait. */
+  hors: boolean;
+}
+
+function PionSurCarte({ joueur, x, y, points, liens, cote, moi, actif, hors }: PropsPion) {
+  const ref = useRef<SVGGElement>(null);
+  const avant = useRef({ x, y, position: joueur.position });
+  // Quand sa case change, le pion passe par les cases du chemin. L’état final reste celui du style.
+  useLayoutEffect(() => {
+    const de = avant.current;
+    avant.current = { x, y, position: joueur.position };
+    if ((de.x === x && de.y === y) || reduit() || !ref.current?.animate) return;
+    const route = de.position && joueur.position ? parcours(liens, de.position, joueur.position) : [];
+    const milieu = route.slice(1, -1).map((id) => points.get(id)).filter((p): p is Point => !!p);
+    const pas = [de, ...milieu, { x, y }];
+    ref.current.animate(pas.map((p) => ({ transform: `translate(${p.x}px, ${p.y}px)` })), { duration: Math.min(1400, 260 + 130 * pas.length), easing: "ease-in-out" });
+  }, [x, y, joueur.position, points, liens]);
+  const r = cote / 2;
+  return (
+    <g ref={ref} className="bp-mini-carte__pion" style={{ transform: `translate(${x}px, ${y}px)`, ["--pion" as string]: `var(--j-${joueur.couleur})`, opacity: joueur.connecte === false || hors ? 0.45 : 1 } as CSSProperties}>
+      {actif && <circle className="bp-mini-carte__onde" cy={-r * 0.7} r={r * 1.15} />}
+      {actif && <circle className="bp-mini-carte__anneau" cy={-r * 0.7} r={r * 1.15} />}
+      {moi && <path className="bp-mini-carte__repere" d={`M0 ${r * 0.72}L${-r * 0.62} ${-r * 0.02}A${r} ${r} 0 1 1 ${r * 0.62} ${-r * 0.02}Z`} />}
+      <svg x={-r} y={-r * 1.7} width={cote} height={cote} viewBox="0 0 120 120" aria-hidden="true" style={{ color: "var(--pion)" }} dangerouslySetInnerHTML={{ __html: PIONS_SVG[joueur.astre] ?? "" }} />
+    </g>
+  );
+}
+
+/** Le plateau vu de haut : où sont les pions, le Blink et les navettes à quai, et où mène chaque trajet. */
+export function MiniCarte({ plateau, joueurs, moiId, actifId = null, caseBlink, navettes = [], variante = "petite", trajets = [], trajetChoisi = null, surTrajet, tournesol = null, citerne = null, pousses = [], quartiers = [], quartierChoisi = null, surQuartier, surAppui, etiquette = "Carte du plateau" }: PropsMiniCarte) {
+  const { points, chemins, zones, sorties } = useMemo(() => {
+    const pts = new Map(plateau.cases.map((c) => [c.id, { x: c.x * E, y: c.y * E }]));
+    const entre = (l: { de: string; vers: string }) => ligne([pts.get(l.de), pts.get(l.vers)].filter((p): p is Point => !!p));
+    const sols = plateau.liens.filter((l) => l.navette === undefined);
+    const quartier = new Map(plateau.cases.map((c) => [c.id, c.quartier]));
+    const parQuartier = new Map<string, { d: string; x: number; y: number }>();
+    for (const id of new Set(quartier.values())) {
+      if (!id) continue;
+      const siennes = plateau.cases.filter((c) => c.quartier === id && c.type !== "depart").map((c) => pts.get(c.id)!);
+      const d = sols.filter((l) => !l.sensUnique && quartier.get(l.de) === id && quartier.get(l.vers) === id).map(entre).join("");
+      const moyenne = (lire: (p: Point) => number) => siennes.reduce((n, p) => n + lire(p), 0) / Math.max(1, siennes.length);
+      parQuartier.set(id, { d, x: moyenne((p) => p.x), y: moyenne((p) => p.y) });
+    }
+    const dansUnBras = new Set(sols.filter((l) => l.aiguillage !== undefined).flatMap((l) => bras(sols, l.vers).slice(0, -1)));
+    return {
+      points: pts,
+      chemins: sols.filter((l) => l.aiguillage === undefined && !dansUnBras.has(l.de)).map(entre).join(""),
+      sorties: sols.filter((l) => l.aiguillage !== undefined).map((l) => ({ cote: l.aiguillage!, cases: bras(sols, l.vers), points: [l.de, ...bras(sols, l.vers)].map((id) => pts.get(id)!) })),
+      zones: parQuartier,
+    };
+  }, [plateau]);
+  const lire = (ids: readonly string[]) => ids.map((id) => points.get(id)).filter((p): p is Point => !!p);
+
+  const compare = trajets.length > 0;
+  const viser = quartiers.length > 0;
+  const surTrajets = new Set(trajets.flatMap((t) => t.cases));
+  const cotes = compare ? { moi: 46, autre: 34 } : viser ? { moi: 58, autre: 44 } : variante === "petite" ? { moi: 72, autre: 54 } : { moi: 64, autre: 46 };
+  const blink = points.get(caseBlink);
+  const largeurBlink = compare ? 46 : viser ? 60 : variante === "petite" ? 70 : 56;
+
+  const surCase = new Map<string, JoueurSurCarte[]>();
+  for (const j of joueurs) if (j.position && points.has(j.position)) surCase.set(j.position, [...(surCase.get(j.position) ?? []), j]);
+  // Le sien par-dessus tous les autres, puis celui qui joue.
+  const rang = (j: JoueurSurCarte) => (j.id === moiId ? 2 : j.id === actifId ? 1 : 0);
+  const visibles = [...surCase.values()].flat().sort((a, b) => rang(a) - rang(b));
+
+  const evites = [...lire([...surTrajets]), ...(blink && surTrajets.has(caseBlink) ? [{ x: blink.x, y: blink.y - 24 }] : [])];
+  const depart = trajets[0] && points.get(trajets[0].cases[0] ?? "");
+  if (depart) evites.push({ x: depart.x, y: depart.y - 34 });
+  const traces = trajets.map((t, i) => {
+    const sures = lire(t.cases.slice(0, t.certaines));
+    const suite = lire(t.cases.slice(Math.max(0, t.certaines - 1)));
+    const bout = suite.at(-1) ?? { x: 0, y: 0 };
+    const lettre = placerRepere(bout, evites);
+    evites.push(lettre);
+    return { ...t, i, sures, suite, lettre, arrivee: t.cases.at(-1) ?? "" };
+  });
+  const arrivees = new Set(traces.map((t) => t.arrivee));
+  const cadre = compare ? boite([...lire([...surTrajets]), ...traces.map((t) => t.lettre), ...evites], 24, 24, 230) : boite([...points.values()], cotes.moi * 0.58, cotes.moi * 0.95);
+  const noms = viser ? placerNoms(quartiers.flatMap((q) => (zones.has(q.id) ? [{ id: q.id, l: q.nom.length * 15 + 30, x: zones.get(q.id)!.x, y: zones.get(q.id)!.y }] : [])), cadre) : null;
+
+  const reservoir = plateau.cases.find((c) => c.type === "citerne");
+  const larg = String(citerne ?? "").length * 15 + 36;
+
+  const dessin = (
+    <svg className="bp-mini-carte__dessin" viewBox={`${cadre.x} ${cadre.y} ${cadre.l} ${cadre.h}`} {...(viser ? { role: "group", "aria-label": etiquette } : surAppui || compare ? { "aria-hidden": true } : { role: "img", "aria-label": etiquette })}>
+      {quartiers.map((q) => {
+        const zone = zones.get(q.id);
+        return zone && <path key={q.id} className={classes("bp-mini-carte__zone", quartierChoisi === q.id && "bp-mini-carte__zone--choisie")} d={zone.d} />;
+      })}
+      <path className="bp-mini-carte__route" d={chemins} />
+      {sorties.map((s) => {
+        const etat = tournesol === null || viser || compare ? null : tournesol === s.cote ? "ouverte" : "fermee";
+        return <path key={s.cote} className={classes("bp-mini-carte__route", etat && `bp-mini-carte__route--${etat}`)} d={ligne(s.points)} />;
+      })}
+      {plateau.liens.map((l) =>
+        l.navette !== undefined && navettes.includes(l.navette) ? <path key={`${l.de}-${l.vers}`} className="bp-mini-carte__navette" d={ligne(lire([l.de, l.vers]))} /> : null,
+      )}
+      {traces.map((t) => (
+        <g key={t.id} className={classes("bp-mini-carte__trajet", `bp-mini-carte__trajet--${t.i + 1}`, trajetChoisi !== null && trajetChoisi !== t.id && "bp-mini-carte__trajet--pale")} style={{ ["--trajet" as string]: COULEURS[t.i % COULEURS.length] } as CSSProperties}>
+          {t.suite.length > 1 && <path className="bp-mini-carte__suite" d={ligne(t.suite)} />}
+          <path className="bp-mini-carte__bord" d={ligne(t.sures)} />
+          <path className="bp-mini-carte__bande" d={ligne(t.sures)} />
+          <path className="bp-mini-carte__creux" d={ligne(t.sures)} />
+        </g>
+      ))}
+      {plateau.cases.map((c) => {
+        const p = points.get(c.id)!;
+        const forme = FORMES_CASE[c.type] ?? FORMES_CASE.cadeau;
+        const lieu = LIEUX.has(c.type) && !viser;
+        const fermee = tournesol !== null && !viser && !compare && sorties.some((s) => s.cote !== tournesol && s.cases.slice(0, -1).includes(c.id));
+        // La petite carte ne garde que les lieux : le reste du chemin se réduit à des perles.
+        const perle = !lieu && !compare && variante === "petite";
+        const echelle = lieu ? (compare ? 1.25 : variante === "petite" ? 1.8 : 1.6) : 1;
+        return (
+          <g key={c.id} transform={`translate(${p.x} ${p.y}) scale(${arrivees.has(c.id) ? Math.max(1.35, echelle) : echelle})`} className={classes("bp-mini-carte__case", perle && "bp-mini-carte__case--perle", fermee && "bp-mini-carte__case--fermee", compare && !surTrajets.has(c.id) && "bp-mini-carte__case--hors")}>
+            {perle ? <circle r={6.5} /> : <path d={forme.d} fill={forme.fond} />}
+            {!perle && <SymboleCase type={c.type} />}
+          </g>
+        );
+      })}
+      {pousses.map((q) => {
+        const p = points.get(q.caseId);
+        return p && <g key={q.caseId} className={classes("bp-mini-carte__pousse", compare && !surTrajets.has(q.caseId) && "bp-mini-carte__case--hors")} transform={`translate(${p.x} ${p.y - 3}) scale(${compare ? 1.15 : 1.5})`}><Pousse couleur={`var(--j-${q.couleur})`} /></g>;
+      })}
+      {blink && (
+        <g transform={`translate(${blink.x - largeurBlink / 2} ${blink.y - largeurBlink * 0.35 - (surCase.has(caseBlink) ? RAYON * 2.2 : 0)})`}>
+          <Blink largeur={largeurBlink} />
+        </g>
+      )}
+      {visibles.map((j) => {
+        // Mon repère reste pile sur ma case ; les autres se rangent autour, sans passer au-dessus du cadre.
+        const ici = surCase.get(j.position!)!;
+        const moiIci = ici.some((v) => v.id === moiId);
+        const autres = ici.filter((v) => v.id !== moiId);
+        const base = points.get(j.position!)!;
+        const a = (2 * Math.PI * autres.indexOf(j)) / Math.max(1, autres.length);
+        const ecart = j.id === moiId || ici.length === 1 ? 0 : (moiIci ? 32 : 12) + autres.length * 1.5;
+        const x = Math.round(base.x + ecart * Math.cos(a));
+        const y = Math.round(base.y + ecart * Math.sin(a) * 0.55);
+        return <PionSurCarte key={j.id} joueur={j} x={x} y={y} points={points} liens={plateau.liens} cote={j.id === moiId ? cotes.moi : cotes.autre} moi={j.id === moiId} actif={!compare && j.id === actifId} hors={compare && !surTrajets.has(j.position!)} />;
+      })}
+      {traces.map((t) => (
+        <g key={t.id} className={classes("bp-mini-carte__cible", trajetChoisi !== null && trajetChoisi !== t.id && "bp-mini-carte__trajet--pale")} style={{ ["--trajet" as string]: COULEURS[t.i % COULEURS.length] } as CSSProperties} onClick={surTrajet ? () => surTrajet(t.id) : undefined}>
+          <path className="bp-mini-carte__touche" d={ligne(lire(t.cases.slice(1)))} />
+          <circle cx={t.lettre.x} cy={t.lettre.y} r={23} fill="transparent" />
+          <circle className="bp-mini-carte__lettre" cx={t.lettre.x} cy={t.lettre.y} r={17} />
+          <text x={t.lettre.x} y={t.lettre.y} dy="0.36em" textAnchor="middle">{t.repere}</text>
+        </g>
+      ))}
+      {citerne !== null && citerne > 0 && !viser && reservoir && (!compare || surTrajets.has(reservoir.id)) && (
+        <g className="bp-mini-carte__citerne" transform={`translate(${reservoir.x * E} ${reservoir.y * E + (compare ? 25 : 37)})`}>
+          <rect x={-larg / 2} y={-13} width={larg} height={26} rx={13} />
+          <circle cx={-larg / 2 + 14} r={7.5} />
+          <text x={larg / 2 - 9} dy="0.36em" textAnchor="end">{citerne}</text>
+        </g>
+      )}
+      {quartiers.map((q) => {
+        const zone = zones.get(q.id);
+        const nom = noms?.get(q.id);
+        if (!zone || !nom) return null;
+        const { x, y, l } = nom;
+        const viserIci = () => surQuartier?.(q.id);
+        return (
+          <g
+            key={q.id}
+            className={classes("bp-mini-carte__quartier", quartierChoisi === q.id && "bp-mini-carte__quartier--choisi")}
+            role="button"
+            tabIndex={0}
+            aria-label={q.nom}
+            aria-pressed={quartierChoisi === q.id}
+            onClick={viserIci}
+            onKeyDown={(e: KeyboardEvent) => {
+              if (e.key !== "Enter" && e.key !== " ") return;
+              e.preventDefault();
+              viserIci();
+            }}
+          >
+            <path className="bp-mini-carte__touche" d={zone.d} />
+            <rect x={x - l / 2} y={y - 36} width={l} height={72} fill="transparent" />
+            <rect className="bp-mini-carte__nom" x={x - l / 2} y={y - 21} width={l} height={42} rx={21} />
+            <text x={x} y={y} dy="0.36em" textAnchor="middle">{q.nom}</text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+  const nom = classes("bp-mini-carte", viser && "bp-mini-carte--quartiers", `bp-mini-carte--${variante}`, compare && "bp-mini-carte--trajets");
+  if (!surAppui) return <div className={nom}>{dessin}</div>;
+  return (
+    <button type="button" className={nom} aria-label={etiquette} onClick={surAppui}>
+      {dessin}
+      <span className="bp-mini-carte__loupe" aria-hidden="true"><Icone nom="plus" taille={18} /></span>
+    </button>
+  );
+}

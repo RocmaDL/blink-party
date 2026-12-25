@@ -1,0 +1,3 @@
+/* Dessins de « Tout pour ma pomme » : ils prennent la taille du texte autour. */
+.pom-dessin { display: block; flex: none; }
+.pom-dessin--trait { fill: none; stroke: currentColor; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }

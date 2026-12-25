@@ -1,0 +1,17 @@
+/* Mème pas peur, écran du téléphone. */
+
+/* L’aperçu : toucher une zone la choisit et ouvre le clavier. Le trait double se voit sur toutes les images. */
+.mpp-telephone-zone { pointer-events: auto; cursor: text; border: 2px dashed var(--c-lampe); border-radius: var(--r-champ); outline: 1px solid var(--c-rue); touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.mpp-telephone-zone--active { border-style: solid; border-color: var(--joueur); }
+
+.mpp-telephone-saisie { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-flow: column; align-items: center; gap: var(--e-2); }
+.mpp-telephone-saisie:has(> :nth-child(2)) { grid-template-columns: auto minmax(0, 1fr); }
+.mpp-telephone-bas { display: grid; grid-template-columns: max-content minmax(0, auto); place-content: center space-between; gap: var(--e-3); min-height: var(--tel-cible-min); white-space: nowrap; }
+.mpp-telephone-relance { display: grid; justify-items: start; line-height: 1.1; }
+.mpp-telephone-relance > small { font: 400 var(--tel-min)/1.2 var(--police-texte); }
+.mpp-telephone-credit { min-width: 0; white-space: normal; display: inline-flex; align-items: center; min-height: var(--tel-cible-min); font: 400 var(--tel-min)/1.2 var(--police-texte); color: var(--texte-doux); text-underline-offset: 3px; }
+
+/* Quatre grandes touches : on vote sans quitter la télé des yeux. */
+.mpp-telephone-votes { flex: 1 1 auto; max-height: 480px; display: grid; }
+.mpp-telephone-vote { display: grid; justify-items: center; gap: var(--e-2); padding: var(--e-3) 0; }
+.mpp-telephone-vote .mpp-dessin { width: 56px; height: 56px; }

@@ -15,23 +15,21 @@ func test_partie_hors_bornes_ramenee() -> void:
 	assert_eq(VisitePlateau.arrets(9), VisitePlateau.arrets(3))
 
 
-func test_chaque_arret_trouve_une_case_sur_le_vrai_plateau() -> void:
+func test_chaque_arret_trouve_sa_case() -> void:
 	var d: DonneesPlateau = _plateau_reel()
-	var blink: String = d.ordre_ids[10]
+	var quartiers: Array = []
 	for partie: int in [1, 2, 3]:
 		for a: Variant in VisitePlateau.arrets(partie):
-			var cible: String = str((a as Dictionary)["cible"])
-			var cid: String = VisitePlateau.case_pour(d, cible, blink)
-			assert_ne(cid, "", "aucune case pour « %s »" % cible)
-			if cible != "blink" and cible != "navette":
-				assert_eq(d.type_case(cid), cible)
-				assert_eq(d.navette_de_case(cid), 0, "une case de navette n’illustre pas « %s »" % cible)
-			if cible == "navette":
-				assert_ne(d.navette_de_case(cid), 0)
+			var cid: String = VisitePlateau.case_pour(d, str((a as Dictionary)["cible"]))
+			assert_ne(cid, "", str((a as Dictionary)["cible"]))
+			if not quartiers.has(d.quartier(cid)):
+				quartiers.append(d.quartier(cid))
+	assert_eq(quartiers[0], "clairiere", "la Clairière d’abord")
+	assert_eq(quartiers.size(), 5, "puis une attraction par quartier")
 
 
-func test_blink_absent() -> void:
-	assert_eq(VisitePlateau.case_pour(_plateau_reel(), "blink", ""), "")
+func test_cible_inconnue() -> void:
+	assert_eq(VisitePlateau.case_pour(_plateau_reel(), "licorne"), "")
 
 
 func test_legendes_courtes() -> void:
@@ -40,3 +38,12 @@ func test_legendes_courtes() -> void:
 		for a: Variant in VisitePlateau.arrets(partie):
 			var mots: int = str((a as Dictionary)["texte"]).split(" ", false).size()
 			assert_true(2.0 + 0.35 * mots <= 4.5, "légende trop longue : %s" % (a as Dictionary)["texte"])
+
+
+## Retour de la première partie : la présentation était muette. L’étape se lit dans l’état ; la visite a la musique du plateau.
+func test_l_etape_de_l_introduction_se_lit_dans_l_etat() -> void:
+	var etat: EtatPlateau = EtatPlateau.new()
+	etat.appliquer({"phase": "introduction", "introduction": {"etape": "visite", "prets": []}})
+	assert_eq(etat.introduction_etape, "visite")
+	etat.appliquer({"phase": "ordre_passage", "introduction": null})
+	assert_eq(etat.introduction_etape, "")

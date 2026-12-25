@@ -24,9 +24,10 @@ Il ne touche jamais aux pièces, Blinks, objets ni au plateau. Modèle complet :
 5. **Minimum de joueurs** : si les joueurs présents (humains connectés non partis + tous les bots) tombent sous
    `joueursMin`, le tour est annulé : tout de suite si `retourAutorise` est faux, sinon à la fin du jeu (le joueur a pu
    revenir).
-6. **Déclaration vérifiée à l’enregistrement** (`verifierDeclaration`) : id en kebab-case unique, 3 ≤ joueursMin ≤
-   joueursMax ≤ 8, `dureeJeuSecondes` ≤ 150, `dureeMaxSecondes` ≤ 240 et ≥ intro (15 s) + jeu + résultats (15 s), textes
-   français obligatoires. Le serveur refuse de démarrer avec une déclaration invalide, message à l’appui.
+6. **Module vérifié à l’enregistrement** (`verifierModule`) : `bot` et `messages` obligatoires, déclaration valide (`verifierDeclaration`) : id en kebab-case unique, 3 ≤ joueursMin ≤
+   joueursMax ≤ 8, `dureeJeuSecondes` de 300 à 390, `dureeMaxSecondes` ≤ 420 et ≥ intro (15 s) + jeu + résultats (15 s), textes
+   français obligatoires. Sinon le serveur refuse de démarrer, et son
+   message dit quoi écrire.
 
 ## Déclaration (`DeclarationMiniJeu`)
 
@@ -50,8 +51,9 @@ Champs d’origine inchangés (`joueurs`, `classementActuel`, `nombreJoueurs`, `
 | `alea` | `suivant()`, `entier(min, max)` inclus, `choisir(liste)` : dérivé de `graine`. Seule source de hasard autorisée |
 | `horloge.apres(ms, rappel)` | Renvoie `{ annuler() }` (l’ignorer reste permis). Rappel protégé par le cœur |
 | `finJeuA()` | Heure de fin **réelle** du jeu (repère de `horloge.maintenant()`), `null` avant le jeu. À afficher dans la vue (`finA`), jamais « maintenant + durée » : le moteur peut raccourcir la durée déclarée |
-| `presents()` | Ids dont on peut attendre un message : humains connectés non partis + bots actifs **qui ont une stratégie**. Recalculé à chaque appel |
-| `classer(scores, departage?)` | Classement complet sans ex æquo : plus grand score d’abord ; `departage(a, b) < 0` met `a` devant ; sinon ordre de `joueurs`. Un joueur absent de `scores` est derrière |
+| `finAuPlusTotA()` | Heure à laquelle le jeu a duré ses 5 minutes, `null` avant le jeu. Avant elle, une manche de plus ; après, on finit celle en cours. `manches.ts` s’en sert (`estDerniereManche`, `avancement`, `dureeJeuPour`). Un `jeuTermine()` plus tôt est journalisé et refusé par l’essai `duree-minimale`, sauf si plus personne n’est présent ou si la phase est raccourcie |
+| `presents()` | Ids dont on peut attendre un message : humains connectés non partis + bots actifs, sauf un bot en panne. Recalculé à chaque appel |
+| `classer(scores, departage?)` | Classement complet sans ex æquo : plus grand score d’abord ; `departage(a, b) < 0` met `a` devant ; à 0, tirage au sort dérivé de la graine du tour. Un joueur absent de `scores` est derrière |
 
 ### Minuteurs : ce qui se passe au changement de sous-phase
 
@@ -61,14 +63,13 @@ d’annuler soi-même un minuteur précis avant. `detruire()` est toujours appel
 
 ## Bots
 
-- `messageBot(alea, joueur)` : un seul message entre 1 s et min(durée × 0,6 ; 20 s) après le début du jeu.
-- `strategieBot(ctx): Iterable<{ apresMs, message }>` (prioritaire) : plusieurs messages ; `apresMs` est un délai **depuis
-  le début du jeu**, ignoré s’il dépasse la durée du jeu ; 50 messages au plus par bot. `ctx` = `{ joueur, joueurs, alea
-  (propre au bot, reproductible), dureeJeuMs, graine }`. Les messages passent par le même chemin qu’un humain (taille,
-  débit, schéma).
-- **Bot passif** : sans `strategieBot` ni `messageBot`, le bot ne joue pas et `ctx.presents()` l’exclut. Un jeu qui
-  attend « tous les présents » (`[...ctx.presents()].every(...)`) ne dépend donc jamais d’un bot muet. En revanche
-  `ctx.joueurs` contient tous les bots : classer un bot muet est normal (il n’a rien joué).
+`bot.question(vue)` et `bot.repondre(ctx)` sont écrits par l’auteur du jeu : ce que le bot reçoit, renvoie et n’a pas le
+droit de savoir est dans [normes.md](../../../../docs/mini-jeux/normes.md#le-bot). Types : `BotMiniJeu` dans `contrat.ts`.
+
+`pilote-bots.ts` fait le reste, avec une seule logique pour la vraie partie, « jouer seul », les essais et le simulateur :
+il montre à chaque bot la vue de son téléphone, appelle `repondre` une fois par question, annule les messages en attente
+quand la question change et envoie les autres par le même chemin qu’un humain (taille, débit, schéma), 50 au plus par
+question. Un bot dont le code lève une exception se tait jusqu’à la fin et sort de `ctx.presents()` ; la partie continue.
 
 ## Schémas (`schema.ts`)
 
@@ -83,18 +84,15 @@ jeu (« déjà répondu », bornes fines, texte d’erreur affiché au joueur) r
 
 - `BLINK_MINI_JEU=<id>` (variable d’environnement du serveur) force ce mini-jeu à chaque tour. Identifiant inconnu, ou
   nombre de joueurs hors de ses bornes : ignoré avec un avertissement au journal (sélection normale).
-- Banc de conformité : `apps/server/tests/conformite/banc.ts` (`verifierConformiteMiniJeu(module)`), exécuté pour chaque
-  jeu du registre par `tests/conformite-mini-jeux.test.ts`. Point d’accroche : `verificationsSupplementaires`, branché par `tests/conformite/design-web.ts` (règles de
-  `DESIGN.md` vérifiables dans le code web du jeu). Aides : `tests/aides-mini-jeu.ts` (`bancMiniJeu`, `instanceTest`,
-  `contexteTest`), `jouerParcours` dans `tests/conformite/banc.ts`, `HorlogeSimulee` (exécute vraiment les minuteurs)
-  dans `src/moteur/horloge.ts`. Documentation complète du contrat : [docs/mini-jeux/README.md](../../../../docs/mini-jeux/README.md).
+- Vérifier un jeu : `npm run verifier-mini-jeu -- <id>`. Critères : [normes.md](../../../../docs/mini-jeux/normes.md).
+  Banc, aides de test, erreurs fréquentes : [docs/mini-jeux/README.md](../../../../docs/mini-jeux/README.md).
 - Convention : le fichier du jeu s’appelle `<id>.ts` dans ce dossier (le banc y cherche `Math.random`, `Date.now`,
   `setTimeout`).
 
 ## Règles du jeu à respecter
 
 Hasard par `ctx.alea` seulement ; ni `Math.random`, `Date.now`, `setTimeout`, ni accès réseau ou fichier ; classement
-complet sans ex æquo ; un absent ou un bot passif ne bloque jamais la phase (`ctx.presents()`) ; textes visibles en
+complet sans ex æquo ; un absent ne bloque jamais la phase (`ctx.presents()`) ; textes visibles en
 français avec espace insécable avant « : ; ! ? » et apostrophe ’ ; l’état de l’instance reste dans la fermeture. Une
 instance n’est pas sérialisée : après un redémarrage du serveur, la phase recommence à son début (d’après l’analyse du
 code, non vérifié par un essai).

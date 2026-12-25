@@ -21,6 +21,11 @@ export function introuvableDefinitif(premierEchecMs: number | null, maintenantMs
   return premierEchecMs !== null && maintenantMs - premierEchecMs >= delaiMs;
 }
 
+/** La salle s’est fermée d’elle-même après le podium : la partie est finie, pas perdue. Le résultat reste à l’écran. */
+export function fermeeApresLePodium(statut: string, phase: string | undefined): boolean {
+  return statut === "introuvable" && phase === "podium";
+}
+
 /** Faut-il lancer une reconnexion au retour de veille ou du réseau ? */
 export function doitRelancerAuRetour(e: {
   actif: boolean;
@@ -28,12 +33,11 @@ export function doitRelancerAuRetour(e: {
   enCours: boolean;
   salleOuverte: boolean;
   salleExiste: boolean;
-  minuteurArme: boolean;
 }): "rien" | "joindre" | "quitter-puis-joindre" {
   if (!e.actif || e.definitif || e.enCours) return "rien";
   if (e.salleExiste) return e.salleOuverte ? "rien" : "quitter-puis-joindre";
-  // Pas de salle : un minuteur de reconnexion déjà armé suffit, sinon on relance tout de suite.
-  return e.minuteurArme ? "rien" : "joindre";
+  // Pas de salle : on relance tout de suite, sans attendre les 6 s que peut durer un minuteur de reconnexion déjà armé.
+  return "joindre";
 }
 
 /** Filtre anti-doublon : renvoie les éléments jamais vus et les enregistre. */
@@ -41,6 +45,30 @@ export function garderNeufs<T extends { id: string }>(vus: Set<string>, lot: rea
   const neufs = lot.filter((e) => !vus.has(e.id));
   neufs.forEach((e) => vus.add(e.id));
   return neufs;
+}
+
+/** Refus d’entrée d’un 9e joueur au lobby (`ServerError` 409). Un joueur qui a déjà sa place ne le reçoit jamais. */
+export function estPartiePleine(e: unknown): boolean {
+  return (e as { code?: number } | null)?.code === 409;
+}
+
+/** Ce téléphone n’a pas de place : partie complète, déjà trop avancée, ou quittée. Tout autre code est passager. */
+export function sansPlace(code: string | undefined): boolean {
+  return code === "partie_pleine" || code === "spectateur";
+}
+
+/** La vue reçue, si elle est bien celle du mini-jeu en cours : au retour d’une coupure, l’état arrive avant sa vue. */
+export function vueDuMiniJeu(recue: { miniJeuId: string; vue: unknown } | null, miniJeuId: string | undefined): unknown {
+  return !recue || (miniJeuId !== undefined && recue.miniJeuId !== miniJeuId) ? null : recue.vue;
+}
+
+/**
+ * Coupe la reconnexion du SDK : le serveur ne garde pas les places de Colyseus, ses essais échouent donc toujours. La page
+ * se croyait connectée pendant ce temps, puis recevait 4003, le code du SDK pour cet échec et aussi le nôtre pour « tu as
+ * quitté la partie » : une coupure d’un instant sortait le joueur. Notre reconnexion part aussitôt.
+ */
+export function reconnecterSoiMeme(room: { reconnection: { enabled: boolean } }): void {
+  room.reconnection.enabled = false;
 }
 
 /** Code d’erreur du serveur quand une télé rejoint sans le bon jeton (littéral : copie de CODE_REFUS_JETON_TELE de @blink/shared, comparée dans les tests). */

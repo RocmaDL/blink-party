@@ -1,21 +1,79 @@
 "use client";
 
-import { createContext, useContext, type CSSProperties, type ReactNode } from "react";
-import type { EtatPublic, JoueurPublic } from "@blink/shared";
+import { createContext, useCallback, useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import type { ActionJoueur, EtatPublic, JoueurPublic, MessagesClient } from "@blink/shared";
+import { Minuteur } from "../composants";
 import { Blink, Casquette, Piece, Pion } from "../da";
-import { rangOrdinal } from "../lib/format";
+
+export type Envoyer = <K extends keyof MessagesClient>(type: K, message?: MessagesClient[K]) => void;
 
 export function styleJoueur(couleur: JoueurPublic["couleur"] | null): CSSProperties {
   return { ["--joueur" as string]: couleur ? `var(--j-${couleur})` : "var(--j-ciel)" } as CSSProperties;
 }
 
-export function Entete({ joueur, capitaine, actions, compteurs }: { joueur: JoueurPublic; etat?: EtatPublic; capitaine: boolean; actions?: ReactNode; compteurs?: ReactNode }) {
+// ---------- Vibration ----------
+
+/** Petite vibration au toucher. Rien si l’appareil ne sait pas vibrer (iPhone) ou si le mouvement est réduit. */
+export function vibrer(motif: number | number[]): void {
+  try {
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    navigator.vibrate?.(motif);
+  } catch {
+    /* pas de vibration sur cet appareil */
+  }
+}
+
+// ---------- Lien avec le serveur ----------
+
+export interface Lien {
+  /** Faux pendant une coupure : aucun appui ne part, les réponses sont neutralisées à l’écran. */
+  enLigne: boolean;
+  /** Change à chaque coupure et à chaque refus du serveur : tout envoi en attente est alors réarmé. */
+  jeton: string;
+  envoyer: Envoyer;
+  maintenant: () => number;
+}
+
+export const LienContexte = createContext<Lien>({ enLigne: true, jeton: "", envoyer: () => undefined, maintenant: () => 0 });
+
+/** Au-delà, on considère que l’appui s’est perdu : le bouton redevient actif. */
+const DELAI_REARMEMENT_MS = 4000;
+
+/**
+ * Un seul envoi à la fois : l’appui se voit tout de suite et un second appui ne part pas. L’attente tombe quand `cle`
+ * change (le serveur a répondu), après un refus, après une coupure ou au bout de 4 s.
+ */
+export function useEnvoi(cle: string): { enCours: string | null; envoyer: (quoi: string, action: ActionJoueur) => void } {
+  const { enLigne, jeton, envoyer: partir } = useContext(LienContexte);
+  const reference = `${cle}|${jeton}`;
+  const [envoi, setEnvoi] = useState<{ quoi: string; reference: string } | null>(null);
+  const enCours = envoi && envoi.reference === reference ? envoi.quoi : null;
+  useEffect(() => {
+    if (!envoi) return;
+    const id = setTimeout(() => setEnvoi(null), DELAI_REARMEMENT_MS);
+    return () => clearTimeout(id);
+  }, [envoi]);
+  const envoyer = useCallback(
+    (quoi: string, action: ActionJoueur) => {
+      if (!enLigne || enCours !== null) return;
+      setEnvoi({ quoi, reference });
+      partir("action", action);
+    },
+    [enLigne, enCours, partir, reference],
+  );
+  return { enCours, envoyer };
+}
+
+// ---------- Bandeau ----------
+
+/** Au lobby : l’astre, le pseudo et la casquette. En partie : l’astre, les Blinks et les pièces, rien d’autre. */
+export function Entete({ joueur, capitaine, actions, compteurs }: { joueur: JoueurPublic; capitaine: boolean; actions?: ReactNode; compteurs?: ReactNode }) {
   return (
     <header className={`bp-entete bp-entete--menu ${compteurs ? "bp-entete--jeu" : ""}`}>
-      <Pion astre={joueur.astre} couleur={joueur.couleur} taille={40} vivant={false} />
+      <Pion astre={joueur.astre} couleur={joueur.couleur} taille={compteurs ? 48 : 40} vivant={false} />
       <span className="bp-entete__identite">
         <span className="bp-entete__pseudo">{joueur.pseudo}</span>
-        {capitaine && <Casquette taille={26} />}
+        {capitaine && !compteurs && <Casquette taille={26} />}
       </span>
       <span className="bp-entete__droite">
         {compteurs}
@@ -25,45 +83,87 @@ export function Entete({ joueur, capitaine, actions, compteurs }: { joueur: Joue
   );
 }
 
-/** Compteurs sans étiquettes visibles : Blink, pièce, rang. Les noms restent dans les étiquettes accessibles. */
-export function Compteurs({ joueur }: { joueur: JoueurPublic }) {
+/** Blinks et pièces du joueur. Les noms sont dans les étiquettes accessibles ; le rang est sur la télé. */
+export function Compteurs({ joueur, pieces = joueur.pieces }: { joueur: JoueurPublic; pieces?: number }) {
   return (
     <span className="tel__compteurs" role="group" aria-label="Tes compteurs">
-      <span className="bp-compteur" role="img" aria-label={`Blinks : ${joueur.blinks}`}>
-        <Blink largeur={26} />{joueur.blinks}
+      <span className="bp-compteur" role="img" aria-label={`Blinks\u00A0: ${joueur.blinks}`}>
+        <Blink largeur={30} />{joueur.blinks}
       </span>
-      <span className="bp-compteur" role="img" aria-label={`Pièces : ${joueur.pieces}`}>
-        <Piece taille={22} />{joueur.pieces}
-      </span>
-      <span className="bp-compteur" role="img" aria-label={joueur.rang ? `Rang : ${joueur.rang}` : "Rang : aucun"}>
-        {joueur.rang ? rangOrdinal(joueur.rang) : "–"}
+      <span className="bp-compteur" role="img" aria-label={`Pièces\u00A0: ${pieces}`}>
+        <Piece taille={24} />
+        <span key={pieces} className="compteur-bouge">{pieces}</span>
       </span>
     </span>
   );
 }
 
-export function MessageErreur({ children }: { children: ReactNode }) {
+// ---------- Mise en page d’une action ----------
+
+/**
+ * Écran d’action : la question dans la couleur du joueur, en haut ; le temps qui reste ; les réponses, ancrées en bas,
+ * sous le pouce. Une seule question par écran.
+ */
+export function EcranAction({ titre, sousTitre, finA = null, dureeMs, centre = false, children }: { titre: ReactNode; sousTitre?: ReactNode; finA?: number | null; dureeMs?: number; centre?: boolean; children: ReactNode }) {
+  const { enLigne, maintenant } = useContext(LienContexte);
   return (
-    <p className="erreur-tel" role="alert">
-      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-        <path d="M12 3 2.5 20h19Z" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" />
-        <path d="M12 10v5M12 17.5v.5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
-      </svg>
-      <span>{children}</span>
-    </p>
+    <div className="tel__corps action">
+      <div className="action__question">
+        <h1>{titre}</h1>
+        {sousTitre && <p>{sousTitre}</p>}
+      </div>
+      <div className="action__temps">{finA !== null && <Minuteur finA={finA} dureeMs={dureeMs} maintenant={maintenant} />}</div>
+      <div className={`action__reponses ${centre ? "action__reponses--centre" : ""}`} inert={!enLigne}>
+        {children}
+      </div>
+    </div>
   );
 }
 
-/** Notion en cours d’affichage sur la télé, fournie seulement au joueur concerné (le joueur actif). */
-export const NotionContexte = createContext<{ texte: string; premiere: boolean } | null>(null);
+/** L’image d’un objet : le même modèle que sur l’étal de la télé. Le nom est toujours écrit à côté ou dit par le bouton. */
+export { ImageObjet } from "../da/objet";
 
-/** Phrase de la notion, sous le titre de l’étape : trois niveaux de lecture, sans défilement. */
-export function NotionTel() {
-  const notion = useContext(NotionContexte);
-  if (!notion) return null;
+/** Une tuile : un dessin, un nom, un détail. Objets, étal de la Station et joueurs à viser ont la même. */
+export function Tuile({ visuel, nom, detail, choisie, eteinte = false, attente = false, desactivee, classe = "", etiquette, surAppui }: { visuel: ReactNode; nom?: ReactNode; detail?: ReactNode; choisie?: boolean; eteinte?: boolean; attente?: boolean; desactivee?: boolean; classe?: string; etiquette?: string; surAppui: () => void }) {
   return (
-    <p className={`notion-tel ${notion.premiere ? "" : "notion-tel--rappel"}`} role="status">
-      {notion.texte}
-    </p>
+    <button
+      type="button"
+      className={`tuile ${eteinte ? "tuile--eteinte" : ""} ${classe}`}
+      aria-pressed={choisie}
+      aria-label={etiquette}
+      aria-busy={attente || undefined}
+      disabled={desactivee}
+      onClick={() => {
+        vibrer(10);
+        surAppui();
+      }}
+    >
+      <span className="tuile__visuel" aria-hidden="true">{visuel}</span>
+      {nom && <span className="tuile__nom">{nom}</span>}
+      {detail && <span className="tuile__detail">{detail}</span>}
+    </button>
   );
+}
+
+/** Ce qu’il faut réunir pour le prochain Blink : une barre d’argent qui avance vers l’œil. Le prix monte avec les Blinks. */
+export function JaugeBlink({ joueur }: { joueur: JoueurPublic }) {
+  const prix = joueur.prixBlink;
+  if (!prix) return null;
+  const part = Math.min(1, joueur.pieces / prix);
+  const manque = prix - joueur.pieces;
+  return (
+    <div className="jauge-blink" role="img" aria-label={manque <= 0 ? `Tu as assez de pièces pour un Blink\u00A0: il coûte ${prix}` : `Ton prochain Blink coûte ${prix} pièces, il t’en manque ${manque}`}>
+      <span className="jauge-blink__barre"><i style={{ transform: `scaleX(${part})` }} /></span>
+      <span className="jauge-blink__prix"><Piece taille={22} />{prix}</span>
+      <Blink largeur={44} />
+    </div>
+  );
+}
+
+/** Ce qui change la règle en ce moment : l’événement du plateau (« +4 pièces au Port »), et le Crépuscule. */
+export function rappelEvenement(etat: EtatPublic): string | null {
+  const e = etat.evenement;
+  // Le serveur écrit ses rappels sans majuscule : la télé les met après un titre. Une virgule, elle, n’ouvre jamais une ligne.
+  const mots = [e && e.etape !== "choix" ? e.rappel : null, etat.plateau.crepuscule ? "tout compte double" : null].filter(Boolean).join(", ");
+  return mots ? mots.charAt(0).toUpperCase() + mots.slice(1) : null;
 }

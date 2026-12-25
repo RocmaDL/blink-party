@@ -4,9 +4,10 @@ import { NOM_SALLE } from "@blink/shared";
 import { Server, WebSocketTransport, matchMaker } from "colyseus";
 import { HorlogeReelle, type Horloge } from "./moteur/horloge.js";
 import { graphePourPlateauId } from "./moteur/plateau.js";
-import type { OptionsPartie } from "./moteur/partie.js";
+import type { OptionsPartie, Partie } from "./moteur/partie.js";
 import type { Persistance } from "./persistance/interface.js";
 import { creerClasseSalle } from "./salle/PartieRoom.js";
+import { ouvrirPortSecours, type OptionsSecours, type PortSecours } from "./secours/port.js";
 
 /** Le strict nécessaire d’Express (les types complets ne sont pas installés) : middleware et route GET. */
 interface RequeteMinimale {
@@ -29,6 +30,8 @@ export interface OptionsServeur {
   persistance: Persistance;
   horloge?: Horloge;
   optionsPartie?: Partial<OptionsPartie>;
+  /** Port privé de l’outil de secours (src/secours/port.ts) ; absent : éteint. */
+  secours?: OptionsSecours;
   /** Faux dans les tests : pas de gestion des signaux d’arrêt du processus. */
   arretPropre?: boolean;
 }
@@ -38,12 +41,18 @@ export interface ServeurJeu {
   port: number;
   /** Nombre de parties reprises depuis la base au démarrage. */
   reprises: number;
+  /** Port de l’outil de secours, ou null s’il est éteint. */
+  portSecours: number | null;
+  /** Parties ouvertes, par code. */
+  parties: ReadonlyMap<string, Partie>;
   arreter(): Promise<void>;
 }
 
 export async function demarrerServeur(options: OptionsServeur): Promise<ServeurJeu> {
   const horloge = options.horloge ?? new HorlogeReelle();
   const demarre = Date.now();
+  const parties = new Map<string, Partie>();
+  let secours: PortSecours | null = null;
   const server = new Server({
     transport: new WebSocketTransport(),
     gracefullyShutdown: options.arretPropre ?? true,
@@ -74,10 +83,11 @@ export async function demarrerServeur(options: OptionsServeur): Promise<ServeurJ
       });
     },
   });
-  server.define(NOM_SALLE, creerClasseSalle({ persistance: options.persistance, horloge, ...(options.optionsPartie ? { optionsPartie: options.optionsPartie } : {}) }));
+  server.define(NOM_SALLE, creerClasseSalle({ persistance: options.persistance, horloge, parties, ...(options.optionsPartie ? { optionsPartie: options.optionsPartie } : {}) }));
   // Arrêt propre (SIGTERM, SIGINT, ou `arreter`) : Colyseus enregistre les instantanés (onBeforeShutdown des salles),
   // ferme les salles (onDispose attend leurs écritures), puis la persistance est fermée en dernier.
   server.onShutdown(async () => {
+    await secours?.arreter().catch((e) => console.error("[secours] fermeture :", e));
     await options.persistance.fermer().catch((e) => console.error("[persistance] fermeture :", e));
   });
 
@@ -87,11 +97,14 @@ export async function demarrerServeur(options: OptionsServeur): Promise<ServeurJ
   await matchMaker.onReady;
   const reprises = await reprendreParties(options.persistance);
   await server.listen(options.port, options.hote);
+  if (options.secours) secours = await ouvrirPortSecours(options.secours, parties);
 
   return {
     server,
     port: options.port,
     reprises,
+    portSecours: secours?.port ?? null,
+    parties,
     arreter: async () => {
       await server.gracefullyShutdown(false);
     },

@@ -16,13 +16,40 @@ var tours_total: int = 8
 var phase: String = ""
 ## Phase du dernier état reçu, à jour même quand l’application de l’état attend la fin de la file d’événements.
 var phase_recue: String = ""
+## Étape de l’introduction (« regles », « prets », « visite »), vide hors de cette phase.
+var introduction_etape: String = ""
 var etape: String = ""
 var actif_id: String = ""
 var capitaine_id: String = ""
 var pas_restants: int = -1
 var navette_ouverte: int = 0
 var case_blink: String = ""
+var prix_blink: int = 0
 var pieges: Array = []
+## Offre de la Station (`EtatPublic.station`) pendant l’étape « station », sinon vide ; heure du serveur (ms) à l’envoi.
+var station: Dictionary = {}
+var maintenant: float = 0.0
+## Fin de la phase minutée (heure du serveur, ms), négative si elle n’a pas de fin. `en_pause` : l’heure du jeu est arrêtée.
+var phase_fin_a: float = -1.0
+var en_pause: bool = false
+## Événement du plateau en cours ou annoncé (`EtatPublic.evenement`), vide sinon.
+var evenement: Dictionary = {}
+## Grand Tournesol : route ouverte à la sortie de la Clairière (« est » ou « ouest », vide si le serveur est plus ancien) et
+## prix pour le tourner.
+var tournesol: String = ""
+var tournesol_prix: int = 0
+## Pièces dans la Citerne ; −1 : le serveur n’en parle pas.
+var citerne: int = -1
+## Pousses plantées : [{ caseId, joueurId }], et ce que coûte un passage.
+var pousses: Array = []
+var peage: int = 0
+## Derniers tours : tout compte double.
+var crepuscule: bool = false
+## Halte à une attraction (`EtatPublic.attraction`) et duel de dés (`EtatPublic.duel`) en cours, vides sinon.
+var attraction: Dictionary = {}
+var duel: Dictionary = {}
+## Classement final (`EtatPublic.fin`) aux phases « bonus_fin » et « podium », sinon vide.
+var fin: Dictionary = {}
 var recu: bool = false
 var nb_appliques: int = 0
 
@@ -31,6 +58,7 @@ func appliquer(etat: Dictionary) -> void:
 	recu = true
 	nb_appliques += 1
 	phase = str(etat.get("phase", phase))
+	introduction_etape = str(_dictionnaire(etat.get("introduction")).get("etape", ""))
 	tour = int(etat.get("tour", tour))
 	var regl: Variant = etat.get("reglages", {})
 	if typeof(regl) == TYPE_DICTIONARY:
@@ -43,17 +71,27 @@ func appliquer(etat: Dictionary) -> void:
 	etape = str(e) if e != null else ""
 	var pr: Variant = etat.get("pasRestants", null)
 	pas_restants = int(pr) if pr != null else -1
-	var o: Variant = etat.get("ordre", [])
-	ordre_ids = PackedStringArray()
-	if typeof(o) == TYPE_ARRAY:
-		for x: Variant in o:
-			ordre_ids.append(str(x))
+	lire_ordre(etat)
 	var pl: Variant = etat.get("plateau", {})
 	if typeof(pl) == TYPE_DICTIONARY:
 		navette_ouverte = int((pl as Dictionary).get("navetteOuverte", navette_ouverte))
 		case_blink = str((pl as Dictionary).get("caseBlink", case_blink))
+		prix_blink = int((pl as Dictionary).get("prixBlink", prix_blink))
+		_lire_clairiere(pl as Dictionary)
+	attraction = _dictionnaire(etat.get("attraction"))
+	duel = _dictionnaire(etat.get("duel"))
 	var pg: Variant = etat.get("pieges", [])
 	pieges = pg if typeof(pg) == TYPE_ARRAY else []
+	var st: Variant = etat.get("station", null)
+	station = st if typeof(st) == TYPE_DICTIONARY else {}
+	maintenant = float(etat.get("maintenantServeur", 0.0))
+	var fin_a: Variant = etat.get("phaseFinA", null)
+	phase_fin_a = float(fin_a) if fin_a != null else -1.0
+	en_pause = etat.get("pause", null) != null
+	var evt: Variant = etat.get("evenement", null)
+	evenement = evt if typeof(evt) == TYPE_DICTIONARY else {}
+	var f: Variant = etat.get("fin", null)
+	fin = f if typeof(f) == TYPE_DICTIONARY else {}
 	var liste: Variant = etat.get("joueurs", [])
 	if typeof(liste) == TYPE_ARRAY:
 		var nouveaux: Dictionary = {}
@@ -70,6 +108,7 @@ func appliquer(etat: Dictionary) -> void:
 				"couleur": str(jd.get("couleur", "tomate")), "pieces": int(jd.get("pieces", 0)),
 				"blinks": int(jd.get("blinks", 0)), "position": str(pos) if pos != null else "",
 				"connecte": bool(jd.get("connecte", true)),
+				"prix_blink": int(jd.get("prixBlink", prix_blink)),
 			}
 		var change: bool = nouveaux_ids != ids
 		joueurs = nouveaux
@@ -79,8 +118,52 @@ func appliquer(etat: Dictionary) -> void:
 	recale.emit()
 
 
+## Tournesol, Citerne, Pousses et Crépuscule. Un serveur plus ancien n’envoie rien : rien ne s’affiche.
+func _lire_clairiere(pl: Dictionary) -> void:
+	var t: Dictionary = _dictionnaire(pl.get("tournesol"))
+	tournesol = str(t.get("cote", ""))
+	tournesol_prix = int(t.get("prix", 0))
+	citerne = int(pl.get("citerne", -1)) if pl.get("citerne") != null else -1
+	var liste: Variant = pl.get("pousses")
+	pousses = liste if typeof(liste) == TYPE_ARRAY else []
+	peage = int(pl.get("peage", 0)) if pl.get("peage") != null else 0
+	crepuscule = pl.get("crepuscule") == true
+
+
+static func _dictionnaire(v: Variant) -> Dictionary:
+	return v if typeof(v) == TYPE_DICTIONARY else {}
+
+
+## Ordre de passage. Lu dès la réception de l’état, avant son application : l’annonce du joueur en a besoin.
+func lire_ordre(etat: Dictionary) -> void:
+	var o: Variant = etat.get("ordre", [])
+	if typeof(o) != TYPE_ARRAY:
+		return
+	ordre_ids = PackedStringArray()
+	for x: Variant in o:
+		ordre_ids.append(str(x))
+
+
 func position_de(id: String) -> String:
 	return str((joueurs.get(id, {}) as Dictionary).get("position", ""))
+
+
+## Prix du prochain Blink pour ce joueur (il monte avec les Blinks possédés), 0 si le serveur ne l’a pas dit.
+func prix_blink_de(id: String) -> int:
+	return int((joueurs.get(id, {}) as Dictionary).get("prix_blink", prix_blink))
+
+
+## Pseudo du joueur qui passe après `id`, vide si c’est le dernier de la manche.
+func suivant_de(id: String) -> String:
+	var i: int = ordre_ids.find(id)
+	if i < 0 or i + 1 >= ordre_ids.size():
+		return ""
+	return str((joueurs.get(ordre_ids[i + 1], {}) as Dictionary).get("pseudo", ""))
+
+
+## Vrai pendant les écrans Next qui couvrent le plateau : rien n’y est animé, seuls les compteurs suivent.
+func plateau_cache() -> bool:
+	return phase_recue in ["transition_mini_jeu", "mini_jeu", "recompenses", "bonus_fin", "podium"]
 
 
 func liste_joueurs() -> Array:

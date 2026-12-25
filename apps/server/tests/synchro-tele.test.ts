@@ -1,4 +1,5 @@
 // Synchronisation avec la télé (chantier B3) : attente de `tele:fini`, délai de secours, absence de télé.
+import { dureeMs } from "@blink/shared";
 import { describe, expect, it } from "vitest";
 import { avancerJusquaEtape, avancerJusquaTour, banc3, evenementsDe, installer, lancerDeImpose, type Banc } from "./aides.js";
 
@@ -9,26 +10,44 @@ function bancAvecTele(): Banc {
   return banc;
 }
 
+/** Durée prévue du lancer et marge de secours (ms), lues dans `rythme.json`. */
+const PREVUE = dureeMs("de");
+const SECOURS = dureeMs("secours_marge");
+
 function idsEvenements(banc: Banc, type: "de" | "pas"): string[] {
   return evenementsDe(banc, type).map((e) => e.id);
 }
+
+describe("marge de secours", () => {
+  // La télé joue plus longtemps que prévu quand un effet a une cause à montrer : le secours ne doit pas couper.
+  it("couvre le lot le plus long d’une case : événement Chaos lu, puis transfert de pièces lu", () => {
+    const pause = dureeMs("pause_action");
+    const phraseTransfert = 1000 + 9 * 350; // « Taxe du premier : Maximilienne donne 4 pièces à Marie-Hélène. »
+    expect(dureeMs("chaos") + pause + phraseTransfert + pause).toBeLessThan(dureeMs("effet_case") + SECOURS);
+  });
+
+  it("couvre l’achat du Blink puis son envol", () => {
+    const pause = dureeMs("pause_action");
+    expect(dureeMs("achat_blink") + pause + dureeMs("blink_deplace") + pause).toBeLessThan(dureeMs("effet_case") + SECOURS);
+  });
+});
 
 describe("synchro avec la télé", () => {
   it("attend_fini_de_la_tele : l’étape suivante ne démarre qu’après `fini`", () => {
     const banc = bancAvecTele();
     banc.partie.agir("j1", { type: "lancer_de" });
     expect(banc.partie.s.etape).toBe("de");
-    banc.horloge.avancer(2000); // plus que la durée prévue (1,5 s), moins que le secours (4,5 s)
+    banc.horloge.avancer(PREVUE + 500); // plus que la durée prévue, moins que le secours
     expect(banc.partie.s.etape).toBe("de");
     banc.partie.teleFini(idsEvenements(banc, "de"));
     expect(banc.partie.s.etape).not.toBe("de");
     expect(["deplacement", "route"]).toContain(banc.partie.s.etape);
   });
 
-  it("secours_si_tele_muette : passage à durée prévue + 3 s", () => {
+  it("secours_si_tele_muette : passage à durée prévue + marge de secours", () => {
     const banc = bancAvecTele();
     banc.partie.agir("j1", { type: "lancer_de" });
-    banc.horloge.avancer(4400);
+    banc.horloge.avancer(PREVUE + SECOURS - 100);
     expect(banc.partie.s.etape).toBe("de");
     banc.horloge.avancer(200);
     expect(banc.partie.s.etape).not.toBe("de");
@@ -38,7 +57,7 @@ describe("synchro avec la télé", () => {
     const banc = banc3();
     expect(banc.partie.nbTeles).toBe(0);
     banc.partie.agir("j1", { type: "lancer_de" });
-    banc.horloge.avancer(1400);
+    banc.horloge.avancer(PREVUE - 100);
     expect(banc.partie.s.etape).toBe("de");
     banc.horloge.avancer(200);
     expect(banc.partie.s.etape).not.toBe("de");
@@ -65,7 +84,7 @@ describe("synchro avec la télé", () => {
     const banc = bancAvecTele();
     banc.partie.agir("j1", { type: "lancer_de" });
     const de = idsEvenements(banc, "de");
-    banc.horloge.avancer(5000);
+    banc.horloge.avancer(PREVUE + SECOURS + 100);
     const etape = banc.partie.s.etape;
     banc.partie.teleFini(de);
     banc.partie.teleFini([]);
@@ -96,7 +115,7 @@ describe("synchro avec la télé", () => {
     banc.horloge.avancer(1000);
     expect(banc.partie.s.etape).toBe("de");
     banc.partie.teleDepart();
-    banc.horloge.avancer(400);
+    banc.horloge.avancer(PREVUE - 1100);
     expect(banc.partie.s.etape).toBe("de");
     banc.horloge.avancer(200);
     expect(banc.partie.s.etape).not.toBe("de");
@@ -110,7 +129,6 @@ describe("synchro avec la télé", () => {
       const dejaVus = new Set(banc.rec.evenements.map((e) => e.id));
       banc.partie.teleFini([...dejaVus]);
       if (banc.partie.s.etape === "route") banc.partie.agir("j1", { type: "choisir_route", direction: banc.partie.joueur("j1").tour.routes[0]?.suivante ?? "" });
-      if (banc.partie.s.etape === "blink") banc.partie.agir("j1", { type: "acheter_blink", accepte: false });
       if (banc.partie.s.etape === "station") banc.partie.agir("j1", { type: "station_fermer" });
       banc.horloge.avancer(10);
     }

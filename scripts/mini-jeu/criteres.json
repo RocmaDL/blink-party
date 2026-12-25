@@ -1,0 +1,523 @@
+{
+  "criteres": [
+    {
+      "id": "module-complet",
+      "groupe": "Contrat",
+      "par": "tests",
+      "titre": "Module accepté à l’enregistrement",
+      "regle": "Déclaration valide, `bot` écrit, `messages` décrit. Sinon le serveur refuse de démarrer.",
+      "comment": "`verifierModule`, au démarrage du serveur et dans les tests.",
+      "corriger": "Écrire ce que réclame le message d’erreur : il donne la forme attendue."
+    },
+    {
+      "id": "contrat",
+      "groupe": "Contrat",
+      "par": "tests",
+      "titre": "Conforme au contrat",
+      "regle": "Le jeu va au bout de 3 à 8 joueurs, avec des départs et des retours à chaque moment, des messages hostiles et une exception dans un minuteur ; même graine, même partie.",
+      "comment": "Banc de conformité, par le vrai moteur.",
+      "corriger": "Lire le test en échec, puis docs/mini-jeux/README.md, § 5 « Erreurs fréquentes »."
+    },
+    {
+      "id": "design",
+      "groupe": "Contrat",
+      "par": "tests",
+      "titre": "Règles de DESIGN.md dans le code",
+      "regle": "Jetons de couleur et de police, composants de la bibliothèque, mouvement en `transform` et `opacity`.",
+      "comment": "Lecture du code web du jeu (`design.ts`).",
+      "corriger": "Le message donne le fichier, la ligne et le composant ou le jeton à prendre."
+    },
+    {
+      "id": "types",
+      "groupe": "Contrat",
+      "par": "commande",
+      "titre": "Types et lint",
+      "regle": "Aucune erreur de TypeScript ni d’ESLint.",
+      "comment": "`tsc` sur le serveur et le web, `eslint` sur le dossier du jeu.",
+      "corriger": "Corriger les erreurs listées."
+    },
+    {
+      "id": "bibliotheque",
+      "groupe": "Contrat",
+      "par": "commande",
+      "titre": "Registre des composants à jour",
+      "regle": "Le registre dit quels composants le jeu utilise.",
+      "comment": "`npm run composants -- --verifier`.",
+      "corriger": "Lancer `npm run composants`."
+    },
+    {
+      "id": "squelette-rempli",
+      "groupe": "Contrat",
+      "par": "commande",
+      "titre": "Plus rien du squelette",
+      "regle": "Aucun « TODO » dans les fichiers du jeu.",
+      "comment": "Recherche dans les fichiers du jeu.",
+      "corriger": "Remplacer chaque TODO par la règle, les textes et les essais de ton jeu."
+    },
+    {
+      "id": "bots-gestes",
+      "groupe": "Bot",
+      "par": "tests",
+      "titre": "Des délais et des messages de joueur",
+      "regle": "Un bot attend au moins 1 s après la question, n’envoie que des messages acceptés, joue dans au moins 95 % des parties, et moins de 20 % des bots répondent dans les mêmes 50 ms.",
+      "comment": "200 parties simulées.",
+      "corriger": "Dans `bot.repondre`, tirer `apresMs` avec `alea.entier(min, max)`, sur plusieurs secondes."
+    },
+    {
+      "id": "bots-credibles",
+      "groupe": "Bot",
+      "par": "tests",
+      "titre": "Ni imbattable, ni inutile",
+      "regle": "Un joueur parfait gagne au moins 90 % des parties (jeu sans bonne réponse, bluff ou dilemme, raison écrite dans `sansBonneReponse` : qui lit la table gagne au moins 1,5 fois sa part et bat un joueur au hasard dans 55 % des duels) ; un joueur muet finit dernier au moins 90 % des fois ; contre un joueur moyen, un bot passe devant dans 10 % à 90 % des cas ; aucune place ne gagne moins de la moitié ni plus du double de sa part.",
+      "comment": "200 parties simulées contre un joueur parfait, un moyen et un muet.",
+      "corriger": "Bots trop forts : baisser la chance de trouver (`niveau`) ou les ralentir. Trop faibles : se servir de `reponse` pour trouver parfois."
+    },
+    {
+      "id": "regle-une-phrase",
+      "groupe": "Jeu",
+      "par": "tests",
+      "titre": "Règle en une phrase",
+      "regle": "Une seule phrase, 110 caractères au plus ; le rappel, 80 au plus.",
+      "comment": "Longueur et ponctuation de la déclaration.",
+      "corriger": "Dire ce qu’on fait et ce qui fait gagner. Le reste s’apprend en jouant."
+    },
+    {
+      "id": "retour-immediat",
+      "groupe": "Jeu",
+      "par": "tests",
+      "titre": "Réponse à chaque appui",
+      "regle": "Tout message accepté change aussitôt l’écran de celui qui l’envoie.",
+      "comment": "Un joueur parfait joue une partie ; chaque envoi doit donner une nouvelle vue.",
+      "corriger": "Appeler `ctx.telephone(joueur).afficher(…)` dans `recevoir`, avec ce qui vient d’être reçu."
+    },
+    {
+      "id": "rythme",
+      "groupe": "Jeu",
+      "par": "tests",
+      "titre": "Pas de temps mort",
+      "regle": "Personne n’attend plus de 15 s sans rien pouvoir faire, même s’il répond aussitôt.",
+      "comment": "Plus longue attente d’un joueur qui répond dès qu’il le peut.",
+      "corriger": "Raccourcir la révélation, ou finir la manche quand tous ont répondu."
+    },
+    {
+      "id": "duree-minimale",
+      "groupe": "Jeu",
+      "par": "tests",
+      "titre": "Cinq minutes au moins",
+      "regle": "La phase de jeu dure 300 s au moins, sans l’explication ni les résultats, même si tout le monde répond aussitôt ; 390 s au plus.",
+      "comment": "Parties simulées au minimum et au maximum de joueurs, qui répondent tous dès qu’ils le peuvent, puis qui ne répondent jamais. Le serveur refuse aussi un module qui déclare moins de 300 s.",
+      "corriger": "Enchaîner des manches tant que `ctx.finAuPlusTotA()` n’est pas atteinte (`src/mini-jeux/manches.ts`). Jamais de temps mort pour remplir : le critère `rythme` reste valable."
+    },
+    {
+      "id": "fin-expliquee",
+      "groupe": "Jeu",
+      "par": "tests",
+      "titre": "Une fin qui s’explique",
+      "regle": "Si personne n’a marqué, l’écran final ne couronne personne et le dit. Quand deux joueurs ont marqué autant, et seulement là, il montre la règle de départage.",
+      "comment": "Une partie sans aucun geste, une partie à égalité, lues sur le vrai écran.",
+      "corriger": "Mettre `issueDuClassement(…)` dans la vue des résultats et passer `issue` au composant `Classement`."
+    },
+    {
+      "id": "contenu-renouvele",
+      "groupe": "Jeu",
+      "par": "tests",
+      "titre": "Contenu renouvelé",
+      "regle": "Deux parties commencent par la même question dans 2 % des cas au plus, soit 50 contenus au moins.",
+      "comment": "200 parties à graines différentes.",
+      "corriger": "Ajouter du contenu, ou en tirer davantage de `ctx.alea`."
+    },
+    {
+      "id": "sans-fuite",
+      "groupe": "Jeu",
+      "par": "tests",
+      "titre": "Le secret reste secret",
+      "regle": "Ni la bonne réponse ni le choix d’un joueur ne se voient avant la fin de la question, dans les vues comme sur la télé.",
+      "comment": "On cherche `bonneReponse()` et chaque choix dans toutes les vues envoyées et sur l’écran de la télé.",
+      "corriger": "N’envoyer que « a répondu ». La réponse part avec la révélation."
+    },
+    {
+      "id": "vues-legeres",
+      "groupe": "Jeu",
+      "par": "tests",
+      "titre": "Peu de messages",
+      "regle": "10 vues par seconde au plus vers un même appareil, à nombre maximal de joueurs.",
+      "comment": "Comptage sur des parties de bots.",
+      "corriger": "Regrouper les envois : une vue par changement, pas par image."
+    },
+    {
+      "id": "son-coupe",
+      "groupe": "Jeu",
+      "par": "tests",
+      "titre": "Jouable sans le son",
+      "regle": "Le jeu se joue télé muette, ou déclare `audioTele` et n’est alors pas tiré.",
+      "comment": "Une partie avec `sonTele: false`.",
+      "corriger": "Doubler le son par un signe à l’écran, ou déclarer `audioTele`."
+    },
+    {
+      "id": "ecrans-justes",
+      "groupe": "Écrans",
+      "par": "tests",
+      "titre": "Rien de cassé à l’écran",
+      "regle": "Ni « undefined », ni « NaN », ni écran vide ; typographie française.",
+      "comment": "Vrais écrans React, de la première à la dernière étape.",
+      "corriger": "Traiter la valeur absente dans le composant : « pas de réponse », pas `null`."
+    },
+    {
+      "id": "un-seul-chrono",
+      "groupe": "Écrans",
+      "par": "tests",
+      "titre": "Un seul compte à rebours",
+      "regle": "Pendant une question, la télé montre le temps restant de la question, et lui seul. Un jeu dont l’heure de fin est secrète n’en montre aucun, et sa fiche dit pourquoi.",
+      "comment": "Comptage des minuteurs sur chaque écran de la télé ; aucun n’est accepté que si la fiche a une ligne « Sans chrono : » suivie de la raison.",
+      "corriger": "Un seul `Minuteur`, avec le `finA` de la question."
+    },
+    {
+      "id": "arrivee-tardive",
+      "groupe": "Écrans",
+      "par": "tests",
+      "titre": "Arrivée en cours de jeu",
+      "regle": "Un joueur arrivé pendant le mini-jeu n’est pas attendu à l’écran : il jouera au suivant.",
+      "comment": "Un nouveau venu dans `etat.joueurs`, absent du mini-jeu.",
+      "corriger": "Construire les listes avec les joueurs de la vue, pas avec `etat.joueurs`."
+    },
+    {
+      "id": "texte-tele",
+      "groupe": "Écrans",
+      "par": "navigateur",
+      "titre": "Texte lisible à la télé",
+      "regle": "36 px au moins, mesuré à l’écran.",
+      "comment": "Taille réelle de chaque texte, à 3 et à 8 joueurs.",
+      "corriger": "Prendre `--tv-min` ou plus. Raccourcir le texte plutôt que le réduire."
+    },
+    {
+      "id": "texte-telephone",
+      "groupe": "Écrans",
+      "par": "navigateur",
+      "titre": "Texte lisible au téléphone",
+      "regle": "15 px au moins, mesuré à l’écran.",
+      "comment": "Taille réelle de chaque texte sur iPhone SE et Android étroit.",
+      "corriger": "Prendre `--tel-label` ou plus."
+    },
+    {
+      "id": "zone-sure",
+      "groupe": "Écrans",
+      "par": "navigateur",
+      "titre": "Zone sûre de la télé",
+      "regle": "Aucun texte à moins de 96 px des côtés ni de 54 px du haut et du bas. À huit joueurs, les résultats tiennent sous le titre, règle de départage comprise.",
+      "comment": "Position de chaque texte. L’écran final est mesuré deux fois : tel que joué, puis comme si deux scores étaient égaux.",
+      "corriger": "Rester dans la zone de l’hôte, sans marge négative. Pour les résultats, prendre `Classement` (variante `ecran`) et une règle de départage courte."
+    },
+    {
+      "id": "rien-coupe",
+      "groupe": "Écrans",
+      "par": "navigateur",
+      "titre": "Rien de coupé ni de caché",
+      "regle": "Aucun texte ni bouton coupé, recouvert ou fini par « … », même avec des pseudos de 12 caractères.",
+      "comment": "Rectangle visible de chaque texte et de chaque bouton.",
+      "corriger": "Donner de la place au plus long pseudo, ou passer à la ligne."
+    },
+    {
+      "id": "ecran-rempli",
+      "groupe": "Écrans",
+      "par": "navigateur",
+      "titre": "Une télé bien remplie",
+      "regle": "Le contenu occupe au moins les deux tiers de la hauteur et de la largeur de sa zone.",
+      "comment": "Encombrement du contenu, à 3 et à 8 joueurs.",
+      "corriger": "Agrandir le sujet de l’écran (question, image). Ne rien ajouter pour meubler."
+    },
+    {
+      "id": "cibles-48",
+      "groupe": "Écrans",
+      "par": "navigateur",
+      "titre": "Des boutons pour le pouce",
+      "regle": "48 × 48 px au moins, 8 px entre deux.<br>Seule exception, un clavier dessiné par le jeu (`data-clavier-maison`) : ses touches de lettre peuvent faire 36 px de large, à deux conditions : 60 px de haut au moins, et aucun trou entre deux touches, pour que l’appui aille toujours à la plus proche.",
+      "comment": "Taille et écart de chaque cible tactile.",
+      "corriger": "Prendre `Bouton` et l’espacement de `Gabarit`."
+    },
+    {
+      "id": "telephone-sans-defilement",
+      "groupe": "Écrans",
+      "par": "navigateur",
+      "titre": "Rien à faire défiler pour jouer",
+      "regle": "Tout tient sur un iPhone SE avec les barres de Safari, et sur un Android de 360 × 640 px.",
+      "comment": "Hauteur du contenu à ces deux tailles.",
+      "corriger": "Garder une question et une action par écran."
+    },
+    {
+      "id": "clavier-ouvert",
+      "groupe": "Écrans",
+      "par": "navigateur",
+      "titre": "Utilisable clavier ouvert",
+      "regle": "Le champ et son bouton restent visibles quand le clavier prend 260 px.",
+      "comment": "Clavier simulé sous le champ actif.",
+      "corriger": "Mettre le bouton sur la ligne du champ : prop `action` de `Champ`."
+    },
+    {
+      "id": "animations-legeres",
+      "groupe": "Écrans",
+      "par": "navigateur",
+      "titre": "Animations fluides",
+      "regle": "`transform` et `opacity` seulement, 40 animations à la fois au plus.",
+      "comment": "Animations en cours sur chaque écran.",
+      "corriger": "Remplacer une largeur ou une couleur animée par `transform` ou `opacity`."
+    },
+    {
+      "id": "animations-reduites",
+      "groupe": "Écrans",
+      "par": "navigateur",
+      "titre": "Animations réduites respectées",
+      "regle": "Rien ne bouge sans fin quand l’appareil demande moins de mouvement.",
+      "comment": "Parcours avec `prefers-reduced-motion`.",
+      "corriger": "Couper l’animation dans `@media (prefers-reduced-motion: reduce)`."
+    },
+    {
+      "id": "contenu-externe",
+      "groupe": "Écrans",
+      "par": "navigateur",
+      "titre": "Un repli quand Internet manque",
+      "regle": "Un son, une vidéo ou une image qui ne se charge pas ne bloque ni la manche ni la compréhension : la télé le dit et donne de quoi jouer.",
+      "comment": "La partie se joue réseau coupé ; un élément `data-repli` avec une phrase doit apparaître pendant la question.",
+      "corriger": "Surveiller le chargement et afficher un indice à la place, dans un élément `data-repli`."
+    },
+    {
+      "id": "console-propre",
+      "groupe": "Écrans",
+      "par": "navigateur",
+      "titre": "Console sans erreur",
+      "regle": "Aucune erreur dans la console du navigateur.",
+      "comment": "Écoute de la console pendant tout le parcours.",
+      "corriger": "Corriger l’erreur citée."
+    },
+    {
+      "id": "essais-regle",
+      "groupe": "Essais",
+      "par": "tests",
+      "titre": "La règle",
+      "regle": "3 essais au moins : le cas normal, le cas limite et le cas où personne ne réussit.",
+      "comment": "Chaque essai est rejoué sur des copies cassées du jeu : il doit échouer.",
+      "corriger": "Écrire l’essai dans la famille `regle` de `tests/mini-jeu-<id>.test.ts`.",
+      "famille": "regle",
+      "minimum": 3,
+      "pourquoi": "le cas normal, le cas limite et le cas où personne ne réussit"
+    },
+    {
+      "id": "essais-score",
+      "groupe": "Essais",
+      "par": "tests",
+      "titre": "Le score",
+      "regle": "2 essais au moins : un ordre, et un score exact affiché à la fin.",
+      "comment": "Chaque essai est rejoué sur des copies cassées du jeu : il doit échouer.",
+      "corriger": "Écrire l’essai dans la famille `score` de `tests/mini-jeu-<id>.test.ts`, et comparer les nombres de la vue des résultats.",
+      "famille": "score",
+      "minimum": 2,
+      "pourquoi": "un ordre, et un score exact affiché à la fin"
+    },
+    {
+      "id": "essais-departage",
+      "groupe": "Essais",
+      "par": "tests",
+      "titre": "Le départage",
+      "regle": "1 essai au moins : une égalité parfaite, tranchée comme l’écrit regleDepartage.",
+      "comment": "Chaque essai est rejoué sur des copies cassées du jeu : il doit échouer.",
+      "corriger": "Écrire l’essai dans la famille `departage` de `tests/mini-jeu-<id>.test.ts`, et classer avec `ctx.classer(scores, departage)`.",
+      "famille": "departage",
+      "minimum": 1,
+      "pourquoi": "une égalité parfaite, tranchée comme l’écrit regleDepartage"
+    },
+    {
+      "id": "essais-messages",
+      "groupe": "Essais",
+      "par": "tests",
+      "titre": "Les messages invalides",
+      "regle": "3 essais au moins : mal formé, hors bornes, et hors moment (en double ou trop tard).",
+      "comment": "Chaque essai est rejoué sur des copies cassées du jeu : il doit échouer.",
+      "corriger": "Écrire l’essai dans la famille `messages` de `tests/mini-jeu-<id>.test.ts`, et vérifier le texte du refus.",
+      "famille": "messages",
+      "minimum": 3,
+      "pourquoi": "mal formé, hors bornes, et hors moment (en double ou trop tard)"
+    },
+    {
+      "id": "essais-bots",
+      "groupe": "Essais",
+      "par": "tests",
+      "titre": "Les bots",
+      "regle": "2 essais au moins : ce que contient leur message, et leur variété.",
+      "comment": "Chaque essai est rejoué sur des copies cassées du jeu : il doit échouer.",
+      "corriger": "Écrire l’essai dans la famille `bots` de `tests/mini-jeu-<id>.test.ts`, avec `t.partie(n, { humains: 0 })`.",
+      "famille": "bots",
+      "minimum": 2,
+      "pourquoi": "ce que contient leur message, et leur variété"
+    },
+    {
+      "id": "essais-absences",
+      "groupe": "Essais",
+      "par": "tests",
+      "titre": "Les absences",
+      "regle": "2 essais au moins : un joueur part, et le dernier attendu part.",
+      "comment": "Chaque essai est rejoué sur des copies cassées du jeu : il doit échouer.",
+      "corriger": "Écrire l’essai dans la famille `absences` de `tests/mini-jeu-<id>.test.ts`, avec `p.deconnecter(id)`.",
+      "famille": "absences",
+      "minimum": 2,
+      "pourquoi": "un joueur part, et le dernier attendu part"
+    },
+    {
+      "id": "essais-reconnexion",
+      "groupe": "Essais",
+      "par": "tests",
+      "titre": "La reconnexion",
+      "regle": "2 essais au moins : revenir pendant la question, et revenir après avoir répondu.",
+      "comment": "Chaque essai est rejoué sur des copies cassées du jeu : il doit échouer.",
+      "corriger": "Écrire l’essai dans la famille `reconnexion` de `tests/mini-jeu-<id>.test.ts`, avec `p.reconnecter(id)`.",
+      "famille": "reconnexion",
+      "minimum": 2,
+      "pourquoi": "revenir pendant la question, et revenir après avoir répondu"
+    },
+    {
+      "id": "essais-bornes",
+      "groupe": "Essais",
+      "par": "tests",
+      "titre": "Le nombre de joueurs",
+      "regle": "2 essais au moins : joueursMin et joueursMax.",
+      "comment": "Chaque essai est rejoué sur des copies cassées du jeu : il doit échouer.",
+      "corriger": "Écrire l’essai dans la famille `bornes` de `tests/mini-jeu-<id>.test.ts`.",
+      "famille": "bornes",
+      "minimum": 2,
+      "pourquoi": "joueursMin et joueursMax"
+    },
+    {
+      "id": "essais-temps",
+      "groupe": "Essais",
+      "par": "tests",
+      "titre": "Le temps",
+      "regle": "2 essais au moins : personne ne joue, et la phase est raccourcie par le moteur.",
+      "comment": "Chaque essai est rejoué sur des copies cassées du jeu : il doit échouer.",
+      "corriger": "Écrire l’essai dans la famille `temps` de `tests/mini-jeu-<id>.test.ts`, avec `dureeJeuMs`.",
+      "famille": "temps",
+      "minimum": 2,
+      "pourquoi": "personne ne joue, et la phase est raccourcie par le moteur"
+    },
+    {
+      "id": "essais-secret",
+      "groupe": "Essais",
+      "par": "tests",
+      "titre": "Le secret",
+      "regle": "2 essais au moins : la bonne réponse, et les choix des autres.",
+      "comment": "Chaque essai est rejoué sur des copies cassées du jeu : il doit échouer.",
+      "corriger": "Écrire l’essai dans la famille `secret` de `tests/mini-jeu-<id>.test.ts`, en lisant `p.vues`.",
+      "famille": "secret",
+      "minimum": 2,
+      "pourquoi": "la bonne réponse, et les choix des autres"
+    },
+    {
+      "id": "essais-rendu",
+      "groupe": "Essais",
+      "par": "tests",
+      "titre": "Les écrans",
+      "regle": "3 essais au moins : la télé en jeu, le téléphone en jeu, les résultats.",
+      "comment": "Chaque essai est rejoué sur des copies cassées du jeu : il doit échouer.",
+      "corriger": "Écrire l’essai dans la famille `rendu` de `tests/mini-jeu-<id>.test.ts`, avec `await p.ecran(\"tele\")`.",
+      "famille": "rendu",
+      "minimum": 3,
+      "pourquoi": "la télé en jeu, le téléphone en jeu, les résultats"
+    },
+    {
+      "id": "essais-autres",
+      "groupe": "Essais",
+      "par": "tests",
+      "titre": "Tes autres essais",
+      "regle": "Les essais écrits en dehors des familles réussissent aussi. Aucun n’est ignoré (`skip`, `todo`).",
+      "comment": "Suite de tests du jeu.",
+      "corriger": "Lire le test cité."
+    },
+    {
+      "id": "oeil-captures",
+      "groupe": "À l’œil",
+      "par": "œil",
+      "titre": "Les captures relues une par une",
+      "regle": "Un sujet par écran, du bon ordre de lecture, rien d’aligné au hasard, conforme à DESIGN.md. Un écran d’attente dit ce qui vient et quand.",
+      "comment": "Ouvrir le dossier de captures donné par la commande.",
+      "corriger": "Faire l’essai, puis écrire le constat et la date dans la fiche."
+    },
+    {
+      "id": "oeil-textes",
+      "groupe": "À l’œil",
+      "par": "œil",
+      "titre": "Les textes relus",
+      "regle": "Chaque phrase dit quoi faire, dans les mots d’un joueur. Aucun remplissage.",
+      "comment": "`/slop-check`, puis lecture à voix haute.",
+      "corriger": "Faire l’essai, puis écrire le constat et la date dans la fiche."
+    },
+    {
+      "id": "oeil-tele",
+      "groupe": "À l’œil",
+      "par": "œil",
+      "titre": "Sur une vraie télé, à 3 m",
+      "regle": "Tout se lit. Quelqu’un sans téléphone dit qui gagne et pourquoi.",
+      "comment": "Une partie sur la télé du salon, avec un spectateur.",
+      "corriger": "Faire l’essai, puis écrire le constat et la date dans la fiche."
+    },
+    {
+      "id": "oeil-telephones",
+      "groupe": "À l’œil",
+      "par": "œil",
+      "titre": "Sur un vrai iPhone et un vrai Android",
+      "regle": "Barres de Safari, clavier, écran verrouillé puis rouvert : rien ne se cache et la partie reprend.",
+      "comment": "Une partie sur chaque téléphone.",
+      "corriger": "Faire l’essai, puis écrire le constat et la date dans la fiche."
+    },
+    {
+      "id": "oeil-premiere-fois",
+      "groupe": "À l’œil",
+      "par": "œil",
+      "titre": "Compris du premier coup",
+      "regle": "Quelqu’un qui ne connaît pas le jeu joue juste dès la première question, sans aide.",
+      "comment": "Une partie avec un débutant, sans rien lui dire.",
+      "corriger": "Faire l’essai, puis écrire le constat et la date dans la fiche."
+    },
+    {
+      "id": "oeil-plaisir",
+      "groupe": "À l’œil",
+      "par": "œil",
+      "titre": "On veut recommencer",
+      "regle": "Au moins un moment fait réagir la tablée ; noter lequel.",
+      "comment": "Une partie entière à trois personnes ou plus.",
+      "corriger": "Faire l’essai, puis écrire le constat et la date dans la fiche."
+    },
+    {
+      "id": "oeil-bots",
+      "groupe": "À l’œil",
+      "par": "œil",
+      "titre": "Les bots ont l’air de joueurs",
+      "regle": "Hésitations, erreurs et réussites crédibles, sans moment où ils se trahissent.",
+      "comment": "Une partie seul contre trois bots, sur /dev/mini-jeu/<id> ou en vrai.",
+      "corriger": "Faire l’essai, puis écrire le constat et la date dans la fiche."
+    },
+    {
+      "id": "oeil-reseau",
+      "groupe": "À l’œil",
+      "par": "œil",
+      "titre": "Wi-Fi coupé en pleine manche",
+      "regle": "La manche continue avec le repli, et la suivante repart au retour du réseau.",
+      "comment": "Couper le Wi-Fi de la télé pendant une question. Sans contenu externe : « Non applicable : aucun contenu externe ».",
+      "corriger": "Faire l’essai, puis écrire le constat et la date dans la fiche."
+    },
+    {
+      "id": "oeil-son",
+      "groupe": "À l’œil",
+      "par": "œil",
+      "titre": "Avec et sans le son",
+      "regle": "Les sons marquent les moments forts sans couvrir les voix ; muet, rien ne manque.",
+      "comment": "Une partie avec le son, une partie muette.",
+      "corriger": "Faire l’essai, puis écrire le constat et la date dans la fiche."
+    },
+    {
+      "id": "oeil-contenu",
+      "groupe": "À l’œil",
+      "par": "œil",
+      "titre": "Contenu relu",
+      "regle": "Sources notées, droits vérifiés, rien de gênant en famille ; écrire combien de contenus existent.",
+      "comment": "Lecture de la liste entière, ou d’un échantillon dont on écrit la taille.",
+      "corriger": "Faire l’essai, puis écrire le constat et la date dans la fiche."
+    }
+  ]
+}

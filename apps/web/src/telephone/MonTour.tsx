@@ -1,156 +1,143 @@
 "use client";
 
-import { useState } from "react";
-import type { ActionAttendue, ActionJoueur, EtatPrive, EtatPublic, IdObjet, JoueurPublic, MessagesClient } from "@blink/shared";
-import { De } from "../da";
+import { useContext, useEffect, useState } from "react";
+import { dureeMs, type ActionAttendue, type EtatPrive, type EtatPublic, type IdObjet, type JoueurPublic } from "@blink/shared";
+import { Bouton, Choix } from "../composants";
 import { DUREE_DE_ORDRE_MS } from "../lib/introduction";
-import { NotionTel } from "./commun";
-import { Barre, ObjetsAvantDe } from "./Ecrans";
-import { rangDePassage } from "./tour";
+import { OBJET } from "../lib/libelles";
+import { BoutonsVues, type Vue } from "./AttenteTour";
+import { CartePartie, plateauDe } from "./CartePartie";
+import type { Cliche } from "./carte";
+import { EcranAction, ImageObjet, LienContexte, rappelEvenement, Tuile, useEnvoi } from "./commun";
+import { BoutonDe, Cube } from "./De3D";
+import { objetsDuTour, raisonGraine } from "./tour";
 
-type Envoyer = <K extends keyof MessagesClient>(type: K, message?: MessagesClient[K]) => void;
+const VALEURS = [1, 2, 3, 4, 5, 6].map((v) => ({ valeur: v, libelle: v }));
 
-function vibrer(ms: number): void {
-  try {
-    navigator.vibrate?.(ms);
-  } catch {
-    /* pas de vibration sur cet appareil */
-  }
+/** À la télé, le dé ralentit et s’arrête vers 58 % de `rythme.de`. À 75 %, tout le monde l’a vu : le téléphone peut le dire. */
+const RETARD_RESULTAT = 0.75;
+
+/** Le résultat attend que le dé se soit posé sur la télé. Le compte part à l’arrivée de la valeur, même si l’écran est là avant. */
+function useResultat(valeur: number | null, retardMs: number): number | null {
+  const [vu, setVu] = useState<number | null>(retardMs ? null : valeur);
+  useEffect(() => {
+    if (valeur === null) return;
+    const id = setTimeout(() => setVu(valeur), retardMs);
+    return () => clearTimeout(id);
+  }, [valeur, retardMs]);
+  return valeur === null ? null : vu;
 }
 
-/** Gros bouton dé : une seule action, `lancer_de`, pour le dé d’ordre comme pour le dé du tour.
- *  Le libellé visible tient sur une ligne ; `nomAccessible` donne le nom complet aux lecteurs d’écran. */
-function BoutonDe({ lance, valeur, libelle, nomAccessible, onClick }: { lance: boolean; valeur: number | null; libelle: string; nomAccessible: string; onClick: () => void }) {
-  const [secoue, setSecoue] = useState(false);
+function Resultat({ valeur, retardMs, nom }: { valeur: number | null; retardMs: number; nom: string }) {
+  const vu = useResultat(valeur, retardMs);
   return (
-    <button
-      type="button"
-      className={`bp-bouton-de ${secoue ? "secoue" : ""}`}
-      disabled={lance}
-      aria-label={lance ? "Dé lancé" : nomAccessible}
-      onClick={() => {
-        setSecoue(true);
-        vibrer(30);
-        onClick();
-        setTimeout(() => setSecoue(false), 900);
-      }}
-    >
-      {valeur === null ? <span className="de-neutre" aria-hidden="true">?</span> : <De valeur={valeur} taille={72} />}
-      <span>{lance ? "Lancé" : libelle}</span>
-    </button>
+    <span className="de-pose">
+      {vu === null ? (
+        <span className="de-pose__attente" role="img" aria-label="Le dé roule"><i /><i /><i /></span>
+      ) : (
+        <span className="de-pose__valeur" role="img" aria-label={`${nom}\u00A0: ${vu}`}>{vu}</span>
+      )}
+    </span>
   );
 }
 
 // ---------- Dé d’ordre de passage (début de partie) ----------
 
-export function DeOrdre({ etat, prive, moi, envoyer, maintenant }: { etat: EtatPublic; prive: EtatPrive; moi: JoueurPublic; envoyer: Envoyer; maintenant: () => number }) {
-  const [clic, setClic] = useState(false);
+export function DeOrdre({ etat, prive, ouvrir }: { etat: EtatPublic; prive: EtatPrive; ouvrir: (vue: Vue) => void }) {
   const attendu = prive.actionAttendue?.type === "de_ordre";
-  // Relance après une égalité : le serveur redemande le dé (avec ou sans passage par « attendu » faux, et parfois
-  // avec la même valeur). Toute nouvelle demande, ou tout nouveau tirage pendant qu’on attend, réarme le bouton.
-  const demande = `${attendu}:${prive.deTire}:${etat.ordre.length}`;
-  const [demandeVue, setDemandeVue] = useState(demande);
-  if (demande !== demandeVue) {
-    setDemandeVue(demande);
-    if (attendu) setClic(false);
-  }
-  const aLance = clic || !attendu;
-  const rang = rangDePassage(etat, moi.id);
+  // Relance après une égalité : toute nouvelle demande, ou tout nouveau tirage pendant qu’on attend, réarme le dé.
+  const { enCours, envoyer } = useEnvoi(`${attendu}:${prive.deTire}:${etat.ordre.length}`);
   const egalite = attendu && prive.deTire !== null;
+  if (attendu) {
+    return (
+      <EcranAction titre={"Qui commence\u00A0?"} sousTitre={egalite ? "Égalité\u00A0: relance" : "Le plus haut commence"} finA={etat.phaseFinA} dureeMs={DUREE_DE_ORDRE_MS} centre>
+        <BoutonDe neutre nom="Lancer le dé d’ordre" parti={enCours !== null} surLancer={() => envoyer("de", { type: "lancer_de" })} />
+      </EcranAction>
+    );
+  }
   return (
-    <div className="tel__corps ecran">
-      <div className="tel__haut">
-        <Barre finA={etat.phaseFinA} dureeMs={DUREE_DE_ORDRE_MS} maintenant={maintenant} />
-        <h1>Dé d’ordre</h1>
-        <p className="doux" aria-live="polite">{egalite ? "Égalité : tu relances. Le plus haut commence" : "Le plus haut commence"}</p>
-      </div>
-      <div className="tel__bas tel__bas--centre">
-        {!aLance ? (
-          <BoutonDe
-            lance={false}
-            valeur={null}
-            libelle="Lancer"
-            nomAccessible="Lancer le dé d’ordre"
-            onClick={() => {
-              setClic(true);
-              envoyer("action", { type: "lancer_de" });
-            }}
-          />
-        ) : prive.deTire !== null ? (
-          <>
-            <span className="tel__geant tel__geant--de de-resultat" aria-label={`Ton dé : ${prive.deTire}`}>{prive.deTire}</span>
-            <p aria-live="polite">{rang !== null ? `Tu joues en position ${rang}` : "Les autres lancent encore"}</p>
-          </>
-        ) : (
-          <p aria-live="polite">Regarde la télé</p>
-        )}
-      </div>
-    </div>
+    <EcranAction titre={"Qui commence\u00A0?"} sousTitre="Les autres lancent encore" centre>
+      {prive.deTire === null ? <p className="tel__statut">Regarde la télé</p> : <Resultat valeur={prive.deTire} retardMs={0} nom="Ton dé" />}
+      <BoutonsVues prive={prive} ouvrir={ouvrir} />
+    </EcranAction>
   );
 }
 
 // ---------- À toi de jouer : objet facultatif, puis le dé ----------
 
-export function MonTour({
-  etat,
-  prive,
-  action,
-  envoyer,
-  maintenant,
-}: {
-  etat: EtatPublic;
-  prive: EtatPrive;
-  action: Extract<ActionAttendue, { type: "mon_tour" }>;
-  envoyer: Envoyer;
-  maintenant: () => number;
-}) {
-  const lance = action.deJaLance;
-  const act = (a: ActionJoueur) => envoyer("action", a);
+/** Objets à montrer avant le dé, dans l’ordre du sac. La Graine y est toujours, avec sa raison quand la case ne va pas. */
+export const objetsAJouer = (etat: EtatPublic, moi: JoueurPublic, action: Extract<ActionAttendue, { type: "mon_tour" }>, prive: EtatPrive) =>
+  objetsDuTour(action, prive.inventaire, raisonGraine(plateauDe(etat), moi.position, etat.plateau.pousses ?? []));
+
+/** La carte au-dessus, là où elle est aussi quand j’attends ; dessous, mes objets et le dé. */
+export function MonTour({ etat, prive, moi, action, montre, ouvrir }: { etat: EtatPublic; prive: EtatPrive; moi: JoueurPublic; action: Extract<ActionAttendue, { type: "mon_tour" }>; montre: Cliche; ouvrir: (vue: Vue) => void }) {
+  const { enLigne } = useContext(LienContexte);
   const [choisi, setChoisi] = useState<IdObjet | null>(null);
   const [valeur, setValeur] = useState<number | null>(null);
-  const utilisables = lance ? [] : prive.inventaire.filter((id) => action.objetsUtilisables.includes(id));
-  const enChoix = choisi !== null && utilisables.includes(choisi);
-  const confirmer = () => {
-    if (!choisi) return;
-    act({ type: "utiliser_objet", objet: choisi, ...(choisi === "de_choisi" && valeur ? { valeur } : {}) });
+  const lance = action.deJaLance;
+  const objets = objetsAJouer(etat, moi, action, prive);
+  const vu = objets.find((o) => o.id === choisi) ?? null;
+  const objet = vu?.id ?? null;
+  const { enCours, envoyer } = useEnvoi(`${etat.tour}:${lance}:${prive.inventaire.join()}:${action.objetsUtilisables.join()}`);
+  const parti = enCours === "de";
+  const titre = "À toi de jouer";
+  const rappel = rappelEvenement(etat);
+
+  const carte = (
+    <div className={`tour-carte ${objets.length > 0 ? "tour-carte--si-haut" : ""}`}><CartePartie etat={etat} montre={montre} moiId={moi.id} surAppui={() => ouvrir("carte")} /></div>
+  );
+
+  if (lance) {
+    // Frappé, mais les autres parient encore : le serveur garde le dé, cinq secondes au plus.
+    if (etat.etape === "choix" && prive.deTire === null) {
+      return (
+        <EcranAction titre="Ton dé attend" sousTitre="Les autres parient" centre>
+          {carte}
+          <span className="de-pose"><Cube /></span>
+        </EcranAction>
+      );
+    }
+    return (
+      <EcranAction titre={titre} sousTitre="Regarde la télé" centre>
+        {carte}
+        <Resultat valeur={prive.deTire} retardMs={dureeMs("de") * RETARD_RESULTAT} nom="Ton dé" />
+      </EcranAction>
+    );
+  }
+
+  const poser = () => {
     setChoisi(null);
     setValeur(null);
   };
   return (
-    <div className="tel__corps ecran">
-      <div className="tel__haut">
-        <Barre finA={lance ? null : etat.phaseFinA} dureeMs={20000} maintenant={maintenant} />
-        <h1>À toi de jouer</h1>
-        <NotionTel />
-      </div>
-      <div className="tel__bas tel__bas--centre">
-        {lance ? (
-          prive.deTire ? (
-            <>
-              <span className="tel__geant tel__geant--de de-resultat" aria-live="polite">{prive.deTire}</span>
-              <p>Regarde la télé</p>
-            </>
-          ) : (
-            <p aria-live="polite">Lancé. Regarde la télé</p>
-          )
-        ) : (
-          <>
-            {utilisables.length > 0 && (
-              <ObjetsAvantDe
-                objets={utilisables}
-                choisi={enChoix ? choisi : null}
-                onChoisir={(id) => { setChoisi(id === choisi ? null : id); setValeur(null); }}
-                valeur={valeur}
-                onValeur={setValeur}
-                onConfirmer={confirmer}
-              />
-            )}
-            {!enChoix && (
-              <BoutonDe lance={false} valeur={prive.deTire ?? 6} libelle="Lancer" nomAccessible="Lancer le dé" onClick={() => act({ type: "lancer_de" })} />
-            )}
-          </>
-        )}
-      </div>
-    </div>
+    <EcranAction titre={titre} sousTitre={rappel} finA={parti ? null : etat.phaseFinA} dureeMs={dureeMs("choix_max")} centre>
+      {carte}
+      {objets.length > 0 && !parti && (
+        <div className="tuiles tuiles--objets" role="group" aria-label="Jouer un objet avant le dé">
+          {objets.map(({ id, raison }, i) => (
+            <Tuile key={`${id}-${i}`} visuel={<ImageObjet id={id} />} nom={OBJET[id].nom} eteinte={raison !== null} choisie={id === objet} desactivee={enCours !== null} surAppui={() => { if (id === objet) poser(); else { setChoisi(id); setValeur(null); } }} />
+          ))}
+        </div>
+      )}
+      {objet ? (
+        <div className="fiche fiche--bas">
+          <p className="fiche__effet" aria-live="polite">{vu?.raison ?? OBJET[objet].effet}</p>
+          {objet === "de_choisi" && <Choix etiquette="Valeur du dé" options={VALEURS} valeur={valeur} surChoix={setValeur} colonnes={3} />}
+          <div className="duo">
+            <Bouton variante="secondaire" taille="moyen" onClick={poser}>Garder</Bouton>
+            <Bouton
+              aria-label={`${objet === "graine" ? "Planter" : "Utiliser"} ${OBJET[objet].nom}`}
+              etat={enCours === objet ? "attente" : "repos"}
+              disabled={!enLigne || !!vu?.raison || (objet === "de_choisi" && !valeur)}
+              onClick={() => envoyer(objet, { type: "utiliser_objet", objet, ...(objet === "de_choisi" && valeur ? { valeur } : {}) })}
+            >
+              {objet === "graine" ? "Planter" : "Utiliser"}
+            </Bouton>
+          </div>
+        </div>
+      ) : (
+        <BoutonDe nom="Lancer le dé" parti={parti} surLancer={() => envoyer("de", { type: "lancer_de" })} />
+      )}
+    </EcranAction>
   );
 }

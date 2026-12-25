@@ -15,32 +15,68 @@ export interface TexteNotion {
 /** Table des notions. Les identifiants sont ceux du contrat commun (section 6). */
 export const NOTIONS: Record<string, TexteNotion> = {
   blink: {
-    texte: "Le Blink : avec assez de pièces, achète-le en passant dessus. Le plus de Blinks gagne la partie.",
-    rappel: "Le Blink s’achète avec assez de pièces.",
+    texte: "Le Blink s’achète en passant dessus. Plus tu en as, plus il te coûte cher. Le plus de Blinks gagne.",
+    rappel: "Plus tu as de Blinks, plus le suivant coûte cher.",
   },
   station: {
-    texte: "La Station : arrête-toi sur cette case pour acheter des objets avec tes pièces.",
-    rappel: "La Station : des objets contre des pièces.",
+    texte: "La Station : en passant devant ou en t’y arrêtant, achète des objets avec tes pièces.",
+    rappel: "La Station : des objets contre des pièces.",
   },
   navette: {
-    texte: "Une navette est un raccourci. Une seule est ouverte par manche, et la télé annonce laquelle.",
-    rappel: "Une seule navette est ouverte par manche.",
+    texte: "Une navette est un raccourci : un seul pas pour changer de quartier. Elle part si son vaisseau est à quai.",
+    rappel: "Une navette part si son vaisseau est à quai.",
   },
   chaos: {
-    texte: "La case Chaos tire un événement au hasard : bon ou mauvais, personne ne sait avant.",
-    rappel: "Chaos : un événement au hasard.",
+    texte: "La case Chaos tire un événement au hasard : bon ou mauvais, personne ne sait avant.",
+    rappel: "Chaos : un événement au hasard.",
   },
   objets: {
     texte: "Un objet se joue au début de ton tour, avant le dé. Tu peux en porter trois au plus.",
     rappel: "Un objet se joue avant le dé.",
   },
   rattrapage: {
-    texte: "Le rattrapage aide les derniers : remise à la Station et prime de pièces au mini-jeu.",
-    rappel: "Rattrapage : remise et prime pour les derniers.",
+    texte: "Le rattrapage aide les derniers : remise à la Station et prime de pièces au mini-jeu.",
+    rappel: "Rattrapage : remise et prime pour les derniers.",
+  },
+  tournesol: {
+    texte: "Le Grand Tournesol n’ouvre qu’une route à la fois. Paie pour le tourner vers l’autre.",
+    rappel: "Paie pour tourner le Tournesol.",
+  },
+  citerne: {
+    texte: "Les pièces perdues coulent dans la Citerne, au centre. Arrête-toi pile dessus : tout est pour toi.",
+    rappel: "Pile sur la Citerne : tout est pour toi.",
+  },
+  serre: {
+    texte: "La Serre vend des Graines. Plante-en une sur ta case : qui passe dessus te paie.",
+    rappel: "Une Graine plantée te rapporte des pièces.",
+  },
+  lunette: {
+    texte: "La Lunette fait partir le Blink. C’est toi qui choisis son quartier.",
+    rappel: "La Lunette envoie le Blink ailleurs.",
+  },
+  pie: {
+    texte: "La Pie chipe pour toi. Des pièces, c’est gratuit ; un Blink, c’est très cher.",
+    rappel: "La Pie chipe des pièces, ou un Blink.",
+  },
+  cueillette: {
+    texte: "Chaque pomme remplit ton panier. Une seule est véreuse : elle fait tout perdre.",
+    rappel: "Garde ton panier avant la pomme véreuse.",
+  },
+  duel: {
+    texte: "Tu finis ton lancer sur une case occupée : duel de dés. Le plus petit dé paie l’autre.",
+    rappel: "Case occupée : duel de dés.",
+  },
+  crepuscule: {
+    texte: "Le soir tombe. Cases bleues, cases rouges, péages et duels comptent double jusqu’à la fin.",
+    rappel: "Le soir, tout compte double.",
+  },
+  paris: {
+    texte: "Pendant le tour des autres, parie tes pièces sur leur dé. Dès trois bonnes réponses d’affilée, chaque nouvelle rapporte un bonus.",
+    rappel: "Parie sur le dé des autres.",
   },
   blinks_filants: {
-    texte: "Les Blinks filants : à la fin, des catégories offrent un Blink de plus au meilleur joueur.",
-    rappel: "Rappel : à la fin, les Blinks filants offrent un Blink de plus.",
+    texte: "Les Blinks filants : à la fin, des catégories offrent un Blink de plus au meilleur joueur.",
+    rappel: "Rappel : à la fin, les Blinks filants offrent un Blink de plus.",
   },
 };
 

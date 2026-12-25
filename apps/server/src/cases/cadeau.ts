@@ -7,7 +7,6 @@ export const caseCadeau: ModuleCase = {
   declencheur: "arret",
   poids: "petit",
   dureeSceneSecondes: 4,
-  texteTele: ({ joueur }) => `${joueur.pseudo} ouvre un cadeau.`,
   resoudre({ api, joueur }) {
     const objet = api.donnerObjetGratuit(joueur.id, "cadeau");
     if (objet === null) {

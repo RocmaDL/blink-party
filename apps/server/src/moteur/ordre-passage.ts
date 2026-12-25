@@ -104,6 +104,8 @@ function resoudreOrdre(p: Partie): void {
   // Ordre définitif (les égalités persistantes après 20 relances sont tranchées par l’ordre d’arrivée).
   const arrivee = new Map(p.s.joueurs.map((j) => [j.id, j.arriveeSeq]));
   s.ordre = [...ids].sort((a, b) => comparer(s.ordreJets[a] ?? [], s.ordreJets[b] ?? []) || (arrivee.get(a) ?? 0) - (arrivee.get(b) ?? 0));
-  const evt = p.evenement({ type: "ordre_passage", valeurs, ordre: [...s.ordre] });
+  // La liste montre le premier dé de chacun : avec le dé de départage, un joueur qui a fait 5 suivrait un joueur « à 2 ».
+  const premiers = Object.fromEntries(ids.map((id) => [id, s.ordreJets[id]?.[0] ?? 0]));
+  const evt = p.evenement({ type: "ordre_passage", valeurs: premiers, ordre: [...s.ordre] });
   attendreTele(p, [evt], dureeRevelationOrdreMs(ids.length, false), () => p.aller("annonce_tour"));
 }

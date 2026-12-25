@@ -5,5 +5,5 @@
     "noEmit": true,
     "allowImportingTsExtensions": false
   },
-  "include": ["src", "tests", "prisma.config.ts", "vitest.config.ts"]
+  "include": ["src", "tests", "outils", "prisma.config.ts", "vitest.config.ts"]
 }

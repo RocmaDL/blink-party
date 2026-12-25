@@ -17,7 +17,9 @@ import {
   type OptionsEntree,
 } from "@blink/shared";
 import { chargerConfig, urlServeur } from "./config";
-import { CODE_FERMETURE_AUTRE_ONGLET, CODE_REFUS_JETON, attenteReconnexion, doitRelancerAuRetour, garderNeufs, introuvableDefinitif, quatre001Definitif, type DebutConnexion, estRefusJetonTele, garderJetonTele, lireJetonTele } from "./reconnexion";
+import { HeureServeur } from "./heure-serveur";
+import { surveillerVersion } from "./version-site";
+import { CODE_FERMETURE_AUTRE_ONGLET, CODE_REFUS_JETON, attenteReconnexion, doitRelancerAuRetour, estPartiePleine, garderNeufs, introuvableDefinitif, quatre001Definitif, reconnecterSoiMeme, sansPlace, type DebutConnexion, estRefusJetonTele, garderJetonTele, lireJetonTele } from "./reconnexion";
 
 export type StatutSalle = "connexion" | "connecte" | "reconnexion" | "introuvable" | "retire" | "parti" | "ailleurs" | "refuse";
 
@@ -38,13 +40,15 @@ export interface Salle {
   etat: EtatPublic | null;
   prive: EtatPrive | null;
   vueMiniJeu: VueMiniJeu | null;
+  /** Télé : l’écran du joueur dont c’est le tour, si elle l’a demandé (`tele:telephone`). */
+  telephone: EtatPrive | null;
   erreur: ErreurServeur | null;
   /** Événements reçus et pas encore joués par le plateau Godot. */
   evenements: Evenement[];
   marquerJoues: (ids: string[]) => void;
   /** Télé : le plateau a fini de jouer ces événements. Les retire de la file et prévient le serveur (`tele:fini`). */
   confirmerJoues: (ids: string[]) => void;
-  /** Horloge du serveur estimée à partir du dernier état. */
+  /** Horloge du serveur estimée à partir du dernier état, arrêtée pendant une pause. */
   maintenant: () => number;
   /** Pour les mises en scène de l’interface : appelé à chaque lot d’événements reçu. */
   abonnerEvenements: (cb: (lot: Evenement[]) => void) => () => void;
@@ -131,6 +135,7 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
   const [etat, setEtat] = useState<EtatPublic | null>(null);
   const [prive, setPrive] = useState<EtatPrive | null>(null);
   const [vueMiniJeu, setVueMiniJeu] = useState<VueMiniJeu | null>(null);
+  const [telephone, setTelephone] = useState<EtatPrive | null>(null);
   const [erreur, setErreur] = useState<ErreurServeur | null>(null);
   const [evenements, setEvenements] = useState<Evenement[]>([]);
   const [numeroRejoindre, setNumeroRejoindre] = useState(0);
@@ -138,7 +143,7 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
   const roomRef = useRef<Room | null>(null);
   const retireRef = useRef(false);
   const demandeRejoindreRef = useRef(false);
-  const decalageRef = useRef(0);
+  const [heure] = useState(() => new HeureServeur());
   const abonnes = useRef(new Set<(lot: Evenement[]) => void>());
   // Tentatives de connexion de cet onglet (tous effets confondus) : sert à reconnaître un 4001 causé par soi-même.
   const debutsRef = useRef<DebutConnexion[]>([]);
@@ -155,20 +160,36 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
     let enCours = false;
     // Début de la série d’échecs « salle introuvable » : au redémarrage du serveur, les salles reviennent après quelques secondes.
     let premierIntrouvable: number | null = null;
+    // Après une coupure seulement : le site a pu être mis à jour en même temps que le serveur.
+    let dejaLiee = false;
+    let arreterVersion = () => {};
+
+    // Un refus d’entrée ne reste pas à l’écran une fois la place trouvée, ou quand la panne est tout autre.
+    const oublierRefus = () => setErreur((e) => (sansPlace(e?.code) ? null : e));
 
     const lier = (room: Room, idConnexion: number) => {
+      reconnecterSoiMeme(room);
+      // Le serveur envoie `prive` dès l’entrée à qui a sa place, et à lui seul.
+      let aSaPlace = false;
       roomRef.current = room;
       tentative = 0;
       premierIntrouvable = null;
       // Nouvelle liaison : les identifiants d’événements d’une salle reprise par le serveur peuvent se répéter.
       vusRef.current.clear();
       setStatut("connecte");
+      if (dejaLiee) {
+        arreterVersion();
+        arreterVersion = surveillerVersion();
+      }
+      dejaLiee = true;
       if (role === "tele") room.onMessage("tele:jeton", (m: { jeton: string }) => garderJetonTele(stockageSession(), room.roomId, m.jeton));
       room.onMessage("etat", (e: EtatPublic) => {
-        decalageRef.current = e.maintenantServeur - Date.now();
+        heure.caler(e);
         setEtat(e);
       });
       room.onMessage("prive", (p: EtatPrive) => {
+        if (!aSaPlace) oublierRefus();
+        aSaPlace = true;
         setPrive(p);
         const profil = p.profilPropose;
         if (demandeRejoindreRef.current && profil?.pseudo) {
@@ -177,6 +198,7 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
         }
       });
       room.onMessage("miniJeu:vue", (v: VueMiniJeu) => setVueMiniJeu(v));
+      room.onMessage("tele:telephone", (p: EtatPrive) => setTelephone(p));
       room.onMessage("evenements", (lot: Evenement[]) => {
         const neufs = garderNeufs(vusRef.current, lot);
         if (neufs.length === 0) return;
@@ -184,6 +206,7 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
         abonnes.current.forEach((cb) => cb(neufs));
       });
       room.onMessage("erreur", (e: { code: string; message: string }) => {
+        if (role === "joueur" && !aSaPlace && sansPlace(e.code)) setPrive(null);
         compteurErreur.current += 1;
         setErreur({ ...e, n: compteurErreur.current });
       });
@@ -245,7 +268,7 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
           const { tampon } = deja;
           tampon.detacher();
           if (tampon.etat) {
-            decalageRef.current = tampon.etat.maintenantServeur - Date.now();
+            heure.caler(tampon.etat);
             setEtat(tampon.etat);
           }
           if (tampon.prive) setPrive(tampon.prive);
@@ -263,6 +286,16 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
           setStatut("refuse");
           return;
         }
+        if (role === "joueur" && estPartiePleine(e)) {
+          // On continue d’essayer : la place d’un joueur qui s’en va s’ouvre toute seule sur ce téléphone.
+          premierIntrouvable = null;
+          const n = ++compteurErreur.current;
+          setPrive(null);
+          setErreur((avant) => (avant?.code === "partie_pleine" ? avant : { code: "partie_pleine", message: (e as Error).message, n }));
+          planifier();
+          return;
+        }
+        oublierRefus();
         if (estSalleIntrouvable(e)) {
           const maintenantMs = Date.now();
           premierIntrouvable ??= maintenantMs;
@@ -299,7 +332,6 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
         enCours,
         salleOuverte: room ? room.connection?.isOpen !== false : false,
         salleExiste: !!room,
-        minuteurArme: !!minuteur,
       });
       if (decision === "rien") return;
       tentative = 0;
@@ -318,13 +350,14 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
     return () => {
       actif = false;
       if (minuteur) clearTimeout(minuteur);
+      arreterVersion();
       document.removeEventListener("visibilitychange", auRetour);
       window.removeEventListener("online", auRetour);
       const room = roomRef.current;
       roomRef.current = null;
       if (room) void room.leave();
     };
-  }, [code, role, appareilId, numeroRejoindre]);
+  }, [code, role, appareilId, numeroRejoindre, heure]);
 
   const envoyer = useCallback(<K extends keyof MessagesClient>(type: K, message?: MessagesClient[K]) => {
     roomRef.current?.send(type, message ?? {});
@@ -345,7 +378,7 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
     [role, marquerJoues],
   );
 
-  const maintenant = useCallback(() => Date.now() + decalageRef.current, []);
+  const maintenant = useCallback(() => heure.lire(), [heure]);
 
   const abonnerEvenements = useCallback((cb: (lot: Evenement[]) => void) => {
     abonnes.current.add(cb);
@@ -363,9 +396,10 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
   const rejoindre = useCallback(() => {
     retireRef.current = false;
     demandeRejoindreRef.current = true;
+    setErreur(null);
     setStatut("connexion");
     setNumeroRejoindre((n) => n + 1);
   }, []);
 
-  return { statut, etat, prive, vueMiniJeu, erreur, evenements, marquerJoues, confirmerJoues, maintenant, abonnerEvenements, envoyer, rejoindre, quitter };
+  return { statut, etat, prive, vueMiniJeu, telephone, erreur, evenements, marquerJoues, confirmerJoues, maintenant, abonnerEvenements, envoyer, rejoindre, quitter };
 }

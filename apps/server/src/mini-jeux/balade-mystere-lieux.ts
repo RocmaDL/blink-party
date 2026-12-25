@@ -1,4 +1,4 @@
-// Lieux du mini-jeu « Balade mystère » : une balade filmée sur YouTube par lieu.
+// Lieux du mini-jeu « Balade ministère » : une balade filmée sur YouTube par lieu.
 // Chaque vidéo a été vérifiée le 21/12/2026 (les 15 dernières le 22/12/2026) : elle existe, accepte l’intégration
 // (oEmbed 200 et `playableInEmbed` du lecteur), n’est ni un direct ni restreinte par l’âge, et sa durée correspond. Titre et chaîne relevés. Les
 // coordonnées sont celles du centre-ville ou du quartier filmé quand le titre le nomme.

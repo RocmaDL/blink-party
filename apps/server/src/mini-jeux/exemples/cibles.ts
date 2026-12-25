@@ -1,20 +1,25 @@
 // EXEMPLE (rendu « iframe ») : « Cibles ». Des cibles apparaissent à des endroits et des instants tirés de la graine ;
-// chaque joueur touche celles qu’il voit, le plus vite possible (de 10 à 20 points par cible). L’écran de jeu est un
+// chaque joueur touche celles qu’il voit, le plus vite possible (de 10 à 20 points par cible, le double à la dernière
+// vague). L’écran de jeu est un
 // petit jeu HTML/canvas qui vit dans une iframe (apps/web/exemples/cibles/index.html) et parle au cœur par le SDK
 // `blink-hote.js`. Ce module serveur est identique à celui d’un jeu React : seul le dessin change.
 //
 // NON enregistré en production : il n’entre au registre que si `BLINK_MINI_JEUX_EXEMPLES=1` (voir ../index.ts), et la
 // page /dev/mini-jeu le propose toujours. Voir docs/mini-jeux/README.md.
-import type { ContexteMiniJeu, IdJoueur, InstanceMiniJeu, ModuleMiniJeu, ResultatMiniJeu } from "../contrat.js";
+import type { BotMiniJeu, ContexteMiniJeu, IdJoueur, InstanceMiniJeu, ModuleMiniJeu, ResultatMiniJeu } from "../contrat.js";
 import { S } from "../schema.js";
 
 export const ID_CIBLES = "exemple-cibles";
-const NOMBRE_CIBLES = 12;
+/** 12 vagues de 12 cibles : 5 minutes. Le téléphone ne reçoit que la vague en cours. */
+const CIBLES_PAR_VAGUE = 12;
+const VAGUES = 12;
+const NOMBRE_CIBLES = CIBLES_PAR_VAGUE * VAGUES;
+const ECART_MS = 2100;
 /** Durée pendant laquelle une cible reste touchable (ms). */
 const VISIBLE_MS = 1800;
 /** Marge accordée à la latence réseau (ms). */
 const GRACE_MS = 300;
-const DUREE_JEU_S = 30;
+const DUREE_JEU_S = 305;
 
 export interface Cible {
   id: number;
@@ -43,12 +48,27 @@ export function genererCibles(graine: number): Cible[] {
     id,
     x: Math.round((0.1 + r() * 0.8) * 1000) / 1000,
     y: Math.round((0.15 + r() * 0.7) * 1000) / 1000,
-    apparaitMs: 1500 + id * 2100 + Math.floor(r() * 400),
+    apparaitMs: 1500 + id * ECART_MS + Math.floor(r() * 400),
   }));
 }
 
 const REGLE = "Touche chaque cible dès qu’elle apparaît : plus tu es rapide, plus elle rapporte.";
 const RAPPEL = "Même règle : touche les cibles le plus vite possible.";
+
+interface VueTelephoneCibles {
+  etape: string;
+  vague: number;
+  debutA: number;
+  cibles: Cible[];
+}
+
+const bot: BotMiniJeu<VueTelephoneCibles, { cible: number }> = {
+  question: (vue) => (vue.etape === "jeu" ? `vague-${vue.vague}` : null),
+  repondre: ({ vue, niveau, alea, maintenant }) =>
+    vue.cibles
+      .filter(() => alea.suivant() < 0.6 + 0.3 * niveau)
+      .map((c) => ({ apresMs: vue.debutA - maintenant + c.apparaitMs + alea.entier(300, 1400), message: { cible: c.id } })),
+};
 
 export const cibles: ModuleMiniJeu = {
   declaration: {
@@ -61,7 +81,7 @@ export const cibles: ModuleMiniJeu = {
     joueursMin: 3,
     joueursMax: 8,
     dureeJeuSecondes: DUREE_JEU_S,
-    dureeMaxSecondes: 90,
+    dureeMaxSecondes: DUREE_JEU_S + 30,
     retourAutorise: true,
     regleDepartage: { fr: "En cas d’égalité, celui qui a touché le plus de cibles, puis le premier dans l’ordre d’arrivée." },
     besoins: [],
@@ -76,6 +96,7 @@ export const cibles: ModuleMiniJeu = {
     const touchees = new Map<IdJoueur, Set<number>>(ids.map((id) => [id, new Set()]));
     let debutA = 0;
     let finA = 0;
+    let vague = 0;
     let phaseJeu = false;
     let resultat: ResultatMiniJeu | null = null;
 
@@ -93,9 +114,22 @@ export const cibles: ModuleMiniJeu = {
         debutA,
         finA,
         visibleMs: VISIBLE_MS,
-        cibles: liste,
+        vague,
+        cibles: liste.slice(vague * CIBLES_PAR_VAGUE, (vague + 1) * CIBLES_PAR_VAGUE),
         touchees: [...(touchees.get(id) ?? [])],
         score: scores.get(id) ?? 0,
+      });
+    };
+
+    /** Vague suivante : dès que la dernière cible de celle-ci s’est éteinte. */
+    const programmer = (): void => {
+      const derniere = liste[(vague + 1) * CIBLES_PAR_VAGUE - 1];
+      if (!derniere || vague + 1 >= VAGUES) return;
+      ctx.horloge.apres(Math.max(0, debutA + derniere.apparaitMs + VISIBLE_MS - ctx.horloge.maintenant()), () => {
+        if (!phaseJeu) return;
+        vague++;
+        for (const id of ids) afficherTelephone(id);
+        programmer();
       });
     };
 
@@ -111,6 +145,7 @@ export const cibles: ModuleMiniJeu = {
         finA = ctx.finJeuA() ?? debutA + DUREE_JEU_S * 1000;
         afficherTele();
         for (const id of ids) afficherTelephone(id);
+        programmer();
       },
 
       recevoir(joueur, message) {
@@ -125,7 +160,8 @@ export const cibles: ModuleMiniJeu = {
         if (ecoule < 0 || ecoule > VISIBLE_MS + GRACE_MS) return undefined; // pas visible : ignoré
         deja.add(cible);
         const rapidite = Math.max(0, 1 - ecoule / VISIBLE_MS);
-        scores.set(joueur, (scores.get(joueur) ?? 0) + 10 + Math.round(10 * rapidite));
+        const valeur = c.id >= NOMBRE_CIBLES - CIBLES_PAR_VAGUE ? 2 : 1;
+        scores.set(joueur, (scores.get(joueur) ?? 0) + valeur * (10 + Math.round(10 * rapidite)));
         afficherTele();
         afficherTelephone(joueur);
         return undefined;
@@ -168,9 +204,7 @@ export const cibles: ModuleMiniJeu = {
     ),
   },
 
-  // Un bot touche environ trois cibles sur quatre, entre 0,3 s et 1,4 s après leur apparition.
-  strategieBot: ({ alea, graine }) =>
-    genererCibles(graine)
-      .filter(() => alea.suivant() < 0.75)
-      .map((c) => ({ apresMs: c.apparaitMs + alea.entier(300, 1400), message: { cible: c.id } })),
+  // Un bot touche 60 à 90 % des cibles selon son niveau, entre 0,3 s et 1,4 s après leur apparition. Le téléphone reçoit
+  // les cibles de la vague d’avance avec leur heure (le jeu se joue sur le réflexe) : le bot les lit au même endroit.
+  bot,
 };

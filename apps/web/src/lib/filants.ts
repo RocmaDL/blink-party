@@ -42,3 +42,17 @@ export function etapeFilants(ecouleMs: number, nbCategories: number): EtapeFilan
 export function marchesVisibles(dansPodiumMs: number, nbTop: number): number {
   return Math.min(nbTop, 1 + Math.floor(Math.max(0, dansPodiumMs) / FILANTS_PAS_PODIUM_MS));
 }
+
+/**
+ * La remise des Blinks filants se joue en 3D dans le lieu du podium. À allumer quand sa scène est dans l’export de
+ * `public/plateau` : avant, la télé montrerait un plateau sans rien raconter.
+ */
+export const FILANTS_EN_3D: boolean = true;
+
+/**
+ * Écrans de fin que Godot joue lui-même : la page n’en garde que le texte pour lecteurs d’écran, sans aucun son. Godot absent ou
+ * en erreur, elle les affiche. `filants3D` : pour les tests.
+ */
+export function finJoueeParLePlateau(ecran: string, plateauPret: boolean, filants3D: boolean = FILANTS_EN_3D): boolean {
+  return plateauPret && (ecran === "podium" || (ecran === "filants" && filants3D));
+}

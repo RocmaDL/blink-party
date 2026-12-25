@@ -1,0 +1,19 @@
+/* Texte principal d’un écran de télé. */
+.bp-bloc-titre { display: grid; gap: var(--e-4); min-width: 0; }
+.bp-bloc-titre p { margin: 0; }
+.bp-bloc-titre__corps { display: grid; gap: var(--e-3); justify-items: start; min-width: 0; }
+.bp-bloc-titre .bp-bloc-titre__titre { margin: 0; max-width: 100%; font: 800 var(--tv-titre)/var(--interligne-titre) var(--police-titre); letter-spacing: var(--approche-titre); text-wrap: balance; overflow-wrap: anywhere; }
+.bp-bloc-titre__surtitre { font: 700 var(--tv-texte)/1.1 var(--police-texte); color: var(--texte-doux); }
+.bp-bloc-titre__sous-titre { font: 700 var(--tv-texte)/1.2 var(--police-texte); color: var(--texte-doux); }
+.bp-bloc-titre__corps > .bp-cadre-media { margin-bottom: var(--e-3); }
+
+.bp-bloc-titre--reponse .bp-bloc-titre__corps, .bp-bloc-titre--chiffre .bp-bloc-titre__corps { animation: bp-bloc-titre-arrivee 420ms var(--courbe-rebond) both; }
+.bp-bloc-titre--centre, .bp-bloc-titre--centre .bp-bloc-titre__corps { justify-items: center; text-align: center; }
+.bp-bloc-titre--long .bp-bloc-titre__titre { font-size: calc(var(--tv-titre) * 0.8); }
+.bp-bloc-titre--chiffre { gap: var(--e-2); }
+.bp-bloc-titre--chiffre .bp-bloc-titre__titre { font-size: var(--tv-affiche); line-height: 1; font-variant-numeric: tabular-nums; }
+
+@keyframes bp-bloc-titre-arrivee { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .bp-bloc-titre .bp-bloc-titre__corps { animation: none; }
+}

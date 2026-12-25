@@ -25,13 +25,21 @@ export interface PropsMiniJeuTelephone {
 
 /** Type de rendu déclaré pour chaque surface (voir `rendu.tsx`). */
 export interface RenduDeclare {
-  tele: "react" | "iframe";
+  /** `godot` : une scène du plateau, déjà chargé ; `Tele` sert alors à l’intro, aux résultats et de secours. */
+  tele: "react" | "iframe" | "godot";
   telephone: "react" | "iframe";
 }
 
 export interface ModuleMiniJeu {
   Tele: ComponentType<PropsMiniJeuTele>;
   Telephone: ComponentType<PropsMiniJeuTelephone>;
+  /** Pour cette vue de la télé, la ligne « Clin d’œil n° 3 : … » s’efface et le jeu prend toute la zone sûre
+   *  (1728 × 972 px). À poser dans le registre (`index.ts`) : le module lui-même n’est chargé qu’à l’affichage. */
+  teleEntiere?: (vue: unknown) => boolean;
+  /** Musique de fond à la télé, de l’intro aux résultats : une clé du manifeste (`outils/son`). À poser dans le registre. */
+  musique?: string;
+  /** Le jeu commence sur les téléphones, pas à la télé : le « 3, 2, 1 » de l’intro le dit. À poser dans le registre. */
+  departAuTelephone?: boolean;
   /** Rendu déclaré (information : la page de développement l’affiche). Absent = `react`. */
   rendu?: RenduDeclare;
 }

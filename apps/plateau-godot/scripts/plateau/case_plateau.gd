@@ -1,101 +1,83 @@
 class_name CasePlateau
 extends Node3D
-## Une case du plateau : disque épais en relief, symbole du type sur le dessus.
-## Diamètre 2 m (case Blink 2,5 m), repris des pictos de la direction artistique.
+## Une case du plateau : modèle fabriqué dans Blender (`outils/blender/modeles/case_*.py`),
+## forme, couleur et symbole en relief propres à chaque type (DESIGN.md §7).
+## Diamètre 2 m (case Blink 2,5 m, Citerne 2,4 m). Le pied descend assez bas pour rester planté dans les pentes.
 
-const COULEURS: Dictionary = {
-	"bleue": Color("3F86FF"), "rouge": Color("FF6B4A"), "blink": Color("FFD23F"),
-	"boutique": Color("33D69F"), "chaos": Color("FF6FD8"),
-	"cadeau": Color("B9C2F0"), "vol_blink": Color("9670FF"),
-}
-const PICTOS: Dictionary = {
-	"bleue": "res://assets/pictos/case-bleue.svg", "rouge": "res://assets/pictos/case-rouge.svg",
-	"blink": "res://assets/pictos/case-blink.svg", "boutique": "res://assets/pictos/case-boutique.svg",
-	"chaos": "res://assets/pictos/case-chaos.svg", "cadeau": "res://assets/pictos/case-generique.svg",
-	"vol_blink": "res://assets/pictos/case-generique.svg",
-}
-const EPAISSEUR: float = 0.5
-
-static var _cache_corps: Dictionary = {}
+const DOSSIER: String = "res://assets/modeles/case_"
+const TYPES: Array[String] = ["bleue", "rouge", "blink", "boutique", "chaos", "cadeau", "vol_blink", "serre", "lunette", "cueillette", "citerne"]
+## Rayon des cases plus grandes que les autres (m).
+const RAYONS: Dictionary = {"blink": 1.25, "citerne": 1.2}
+## Hauteur du plateau de la case ; les symboles dépassent de 9 cm, les pions se posent à `HAUT_CASE`.
+const HAUT_PLATEAU: float = 0.2
+## Vitesse (par seconde) à laquelle la case suit la caméra.
+const VITESSE_REGARD: float = 6.0
 
 var type_case: String = "bleue"
 var rayon: float = 1.0
 var _corps: Node3D
-var _echelle_repos: Vector3 = Vector3.ONE
+var _yaw_deg: float = 0.0
+var _mouvement: Tween
 
 
-func configurer(type: String, pilier: float = 1.0) -> void:
+## Le symbole se lit toujours à l’endroit : la case tourne avec la caméra (toutes ont une forme qui le permet).
+func _process(delta: float) -> void:
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera == null or _corps == null or camera.is_in_group(Pion.CAMERA_A_PART):
+		return
+	var vers: Vector3 = camera.global_basis.z
+	if Vector2(vers.x, vers.z).length() < 0.05:
+		return
+	var voulu: float = atan2(vers.x, vers.z) - global_rotation.y
+	if absf(angle_difference(_corps.rotation.y, voulu)) < 0.004:
+		return
+	_corps.rotation.y = lerp_angle(_corps.rotation.y, voulu, 1.0 - exp(-VITESSE_REGARD * delta))
+	_yaw_deg = rad_to_deg(_corps.rotation.y)
+
+
+## `yaw_deg` : angle de départ, celui de la caméra dans ce quartier.
+func configurer(type: String, yaw_deg: float = 0.0) -> void:
 	type_case = type
-	rayon = 1.25 if type == "blink" else 1.0
-	var couleur: Color = COULEURS.get(type, COULEURS["bleue"])
-	_corps = Node3D.new()
+	_yaw_deg = yaw_deg
+	_habiller(type)
+
+
+## Le Blink se pose ici (ou s’en va) : la case prend l’aspect « case Blink », puis retrouve le sien.
+func montrer_blink(present: bool) -> void:
+	_habiller("blink" if present else type_case)
+
+
+func _habiller(type: String) -> void:
+	if _mouvement != null and _mouvement.is_valid():
+		_mouvement.kill()
+	rayon = float(RAYONS.get(type, 1.0))
+	if _corps != null:
+		remove_child(_corps)
+		_corps.queue_free()
+	_corps = OutilsMesh.modele(DOSSIER + (type if TYPES.has(type) else "bleue") + ".glb", true, 2.5)
 	_corps.name = "Corps"
+	_corps.position.y = HAUT_PLATEAU
+	_corps.rotation_degrees.y = _yaw_deg
 	add_child(_corps)
-
-	var mesh: Mesh = _mesh_corps(type, pilier)
-	var corps: MeshInstance3D = OutilsMesh.primitive(mesh, couleur.darkened(0.25), true, 4.5)
-	# le haut du corps est à +EPAISSEUR/2, le pilier s’enfonce vers le bas
-	corps.position.y = (EPAISSEUR - pilier) * 0.5 - EPAISSEUR * 0.5 + 0.0
-	corps.position.y = -(pilier * 0.5)
-	_corps.add_child(corps)
-
-	var picto: Texture2D = load(PICTOS.get(type, PICTOS["bleue"]))
-	var q: QuadMesh = QuadMesh.new()
-	var cote: float = rayon * 2.0 * 120.0 / (88.0 if type != "blink" else 96.0)
-	if type == "boutique":
-		cote = 1.78 * 120.0 / 92.0
-	q.size = Vector2(cote, cote)
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
-	mat.albedo_texture = picto
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	var qi: MeshInstance3D = MeshInstance3D.new()
-	qi.mesh = q
-	qi.material_override = mat
-	qi.rotation_degrees = Vector3(-90, 0, 0)
-	qi.position = Vector3(0, 0.262, 0)
-	qi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_corps.add_child(qi)
 
 
 ## Un pion passe dessus : la case grossit à 112 % puis revient (0,2 s).
 func passage() -> void:
-	_rebond(1.12, 0.2)
+	_rebond(1.12, 0.2, 0.05)
 
 
-## Un pion s’arrête dessus : 118 %, 0,36 s.
+## Un pion s’arrête dessus : 118 %, 0,36 s, et la case s’enfonce sous le poids.
 func arret() -> void:
-	_rebond(1.18, 0.36)
+	_rebond(1.18, 0.36, 0.14)
 
 
-func _rebond(facteur: float, duree: float) -> void:
+func _rebond(facteur: float, duree: float, enfoncement: float) -> void:
 	if _corps == null:
 		return
-	var t: Tween = create_tween()
-	t.tween_property(_corps, "scale", Vector3(facteur, 1.0, facteur), duree * 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	t.tween_property(_corps, "scale", _echelle_repos, duree * 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-
-
-## Maillage du corps, partagé entre les cases de même type et même pilier (les normales
-## lissées du contour ne sont calculées qu’une fois par maillage).
-static func _mesh_corps(type: String, pilier: float) -> Mesh:
-	var cle: String = "%s|%.2f|%s" % [type, pilier, str(OutilsMesh.contours_actifs)]
-	if _cache_corps.has(cle):
-		return _cache_corps[cle]
-	var rayon_t: float = 1.25 if type == "blink" else 1.0
-	var mesh: Mesh
-	if type == "boutique":
-		var b: BoxMesh = BoxMesh.new()
-		b.size = Vector3(1.78, EPAISSEUR + pilier, 1.78)
-		mesh = b
-	else:
-		var c: CylinderMesh = CylinderMesh.new()
-		c.top_radius = rayon_t
-		c.bottom_radius = rayon_t * 0.96
-		c.height = EPAISSEUR + pilier
-		c.radial_segments = 6 if (type == "cadeau" or type == "vol_blink") else 40
-		c.rings = 1
-		mesh = c
-	_cache_corps[cle] = mesh
-	return mesh
+	if _mouvement != null and _mouvement.is_valid():
+		_mouvement.kill()
+	_mouvement = create_tween().set_parallel(true)
+	_mouvement.tween_property(_corps, "scale", Vector3(facteur, 1.0, facteur), duree * 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_mouvement.tween_property(_corps, "position:y", HAUT_PLATEAU - enfoncement, duree * 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_mouvement.chain().tween_property(_corps, "scale", Vector3.ONE, duree * 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_mouvement.tween_property(_corps, "position:y", HAUT_PLATEAU, duree * 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

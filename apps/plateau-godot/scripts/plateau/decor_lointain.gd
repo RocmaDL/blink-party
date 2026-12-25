@@ -3,7 +3,7 @@ extends Node3D
 ## Le ciel de poche : Saturne et son anneau sous le plateau, une petite lune, des rochers
 ## qui flottent autour de la couronne.
 
-const K: String = "res://assets/tiers/kenney/"
+const Formes = preload("res://scripts/plateau/formes.gd")
 
 
 ## Coroutine (voir `Tranches`).
@@ -48,16 +48,16 @@ void fragment(){
 	anneau.material_override = ma
 	anneau.rotation_degrees = Vector3(14, 0, -16)
 	saturne.add_child(anneau)
-	# rochers qui flottent autour de la couronne et sous elle
-	var esp: String = K + "space-kit/"
-	for i: int in range(22):
+	# rochers qui flottent au large : peu nombreux, sans contour et tirés vers la nuit, pour rester au fond
+	for i: int in range(12):
 		await Tranches.ceder(self)
-		var th: float = rng.randf() * TAU
-		var r: float = rng.randf_range(34.0, 58.0)
-		var n: Node3D = OutilsMesh.modele(esp + ("meteor_detailed.glb" if i % 2 == 0 else "rock_largeA.glb"), true, 3.0)
-		n.scale = Vector3.ONE * rng.randf_range(3.0, 8.0)
-		n.position = centre + Vector3(cos(th) * r, rng.randf_range(-16.0, 6.0), sin(th) * r)
+		var th: float = TAU * (float(i) + rng.randf_range(-0.35, 0.35)) / 12.0
+		var r: float = rng.randf_range(42.0, 62.0)
+		var n: MeshInstance3D = Quartier.piece(_rocher(i % 3), false)
+		n.scale = Vector3.ONE * rng.randf_range(1.4, 3.6)
+		n.position = centre + Vector3(cos(th) * r, rng.randf_range(-16.0, 4.0), sin(th) * r)
 		n.rotation = Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU)
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(n)
 	var lune: MeshInstance3D = MeshInstance3D.new()
 	var sl: SphereMesh = SphereMesh.new()
@@ -67,3 +67,9 @@ void fragment(){
 	lune.material_override = OutilsMesh.toon(Color("7AB4FF"), false)
 	lune.position = centre + Vector3(70, -40, -70)
 	add_child(lune)
+
+
+static func _rocher(variante: int) -> ArrayMesh:
+	return Formes.fabriquer("lointain%d" % variante, func(f: RefCounted) -> void:
+		f.boule(1.0, Color("5F63B6"), Vector3.ZERO, Vector3(1.25, 0.9, 1.0), 0.16, 1.0 + variante * 2.3, 12, 8)
+		f.boule(0.5, Color("5054A4"), Vector3(0.95, -0.25, 0.35), Vector3(1.1, 0.9, 1.0), 0.16, 4.0 + variante, 9, 6), 0.9)

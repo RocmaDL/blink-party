@@ -46,7 +46,7 @@ function Icone({ type }: { type: ReglesIllustrees["icone"] }) {
 
 function ReglesTele({ etat, maintenant }: { etat: EtatPublic; maintenant: () => number }) {
   return (
-    <div className="tele-ecran intro intro--regles">
+    <div className="tele-ecran intro-tele intro--regles">
       <h1 className="t-titre">{TITRE_REGLES_TELE}</h1>
       <ol className="intro__regles">
         {REGLES_TELE.map((r, i) => (
@@ -65,7 +65,7 @@ function PretsTele({ etat, maintenant }: { etat: EtatPublic; maintenant: () => n
   const cartes = cartesPrets(etat);
   const nbPrets = cartes.filter((c) => c.pret).length;
   return (
-    <div className="tele-ecran intro intro--prets">
+    <div className="tele-ecran intro-tele intro--prets">
       <h1 className="t-titre">Tous prêts{"\u00A0"}?</h1>
       <p className="t-consigne t-doux" role="status">{nbPrets} sur {cartes.length}{"\u00A0"}: appuie sur «{"\u00A0"}Je suis prêt{"\u00A0"}» sur ton téléphone</p>
       <ul className="intro__cartes">
@@ -99,12 +99,12 @@ export function IntroductionTele({ etat, maintenant }: { etat: EtatPublic; maint
   return null;
 }
 
-/** Calque « Qui joue en premier ? » : une carte par joueur, « lancé » d’après `aAgi`, compte à rebours. */
+/** Calque « Qui commence ? » : une carte par joueur, « lancé » d’après `aAgi`, compte à rebours. */
 export function QuiJoueEnPremier({ etat, secondes, maintenant }: { etat: EtatPublic; secondes: number | null; maintenant: () => number }) {
   return (
     <div className="jeu-calque">
-      <div className="tele-ecran intro intro--ordre">
-        <h1 className="t-titre">Qui joue en premier{"\u00A0"}?</h1>
+      <div className="tele-ecran intro-tele intro--ordre">
+        <h1 className="t-titre">Qui commence{"\u00A0"}?</h1>
         <p className="t-consigne t-doux">Le plus haut commence. Lance ton dé sur ton téléphone.</p>
         <ul className="intro__cartes">
           {etat.joueurs.map((j) => (
@@ -118,7 +118,7 @@ export function QuiJoueEnPremier({ etat, secondes, maintenant }: { etat: EtatPub
                     Lancé
                   </>
                 ) : (
-                  "Dé en cours…"
+                  "En attente"
                 )}
               </span>
             </li>

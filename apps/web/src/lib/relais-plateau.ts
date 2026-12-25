@@ -1,4 +1,5 @@
 import type { EtatPublic, Evenement } from "@blink/shared";
+import { garderEtat } from "./heure-serveur.ts";
 import type { ConfigPlateau, PontPlateau } from "./pont-plateau";
 
 /**
@@ -7,7 +8,7 @@ import type { ConfigPlateau, PontPlateau } from "./pont-plateau";
  *
  * - `majEtat` : garde le dernier état et le transmet au plateau ;
  * - `recevoir` : transmet chaque lot d’événements, dans l’ordre, sans doublon d’identifiant ;
- * - `majVisible(true)` : au retour sur le plateau, renvoie l’état courant (Godot se recale) ;
+ * - `majVisible(true)` : au retour sur le plateau, renvoie l’état courant, à l’heure du moment (Godot se recale) ;
  * - un rechargement de l’iframe (nouveau `pret`) : après config et état, les lots non acquittés sont renvoyés dans l’ordre ;
  * - chaque `fini` de Godot est relayé au serveur (`confirmer`), une seule fois par identifiant.
  */
@@ -32,7 +33,7 @@ export function creerRelaisPlateau({ pont, config, confirmer }: OptionsRelais): 
   // renvoyés après l’état si l’iframe se recharge en plein lot (Godot a tout perdu).
   let enAttente: Evenement[][] = [];
   let dejaPret = pont.estPret();
-  let dernierEtat: EtatPublic | null = null;
+  let dernierEtat: (() => EtatPublic) | null = null;
   let visible = false;
 
   pont.envoyerConfig(config);
@@ -56,7 +57,7 @@ export function creerRelaisPlateau({ pont, config, confirmer }: OptionsRelais): 
 
   return {
     majEtat(etat) {
-      dernierEtat = etat;
+      dernierEtat = garderEtat(etat);
       pont.envoyerEtat(etat);
     },
     recevoir(lot) {
@@ -69,7 +70,7 @@ export function creerRelaisPlateau({ pont, config, confirmer }: OptionsRelais): 
     majVisible(v) {
       const revient = v && !visible;
       visible = v;
-      if (revient && dernierEtat) pont.envoyerEtat(dernierEtat);
+      if (revient && dernierEtat) pont.envoyerEtat(dernierEtat());
     },
     detruire() {
       arretFini();

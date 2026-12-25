@@ -3,6 +3,7 @@ import type { IdJoueur, IdObjet } from "@blink/shared";
 import { REGISTRE_OBJETS } from "../objets/index.js";
 import { ErreurJeu } from "./erreurs.js";
 import type { Partie } from "./partie.js";
+import { fanerPoussesDe } from "./pousses-moteur.js";
 import { fenetreStationOuverte } from "./station-moteur.js";
 import type { JoueurEtat } from "./types.js";
 
@@ -43,7 +44,7 @@ export function entrerRecompenses(p: Partie): void {
       if (prime <= 0) continue;
       j.tour.valeurRattrapage += prime;
       p.api.gagnerPieces(id, prime, "prime de rattrapage");
-      p.evenement({ type: "rattrapage", joueurId: id, description: `Prime de rattrapage : +${prime} pièces.` });
+      p.evenement({ type: "rattrapage", joueurId: id, description: `Prime de rattrapage : +${prime} pièces.` });
     }
   }
 
@@ -62,7 +63,13 @@ export function entrerRecompenses(p: Partie): void {
       if (j.estBot || !j.connecte) recevoirObjetGratuit(p, j, propositions[0] as IdObjet);
     }
   }
-  p.minuterPhase(p.durees.recompensesMs, () => finRecompenses(p));
+  p.minuterPhase(objetAChoisir(p) ? p.durees.objetGratuitMs : p.durees.recompensesMs, () => finRecompenses(p));
+}
+
+/** Le gagnant du mini-jeu qui n’a pas encore choisi son objet, ou null. */
+export function objetAChoisir(p: Partie): IdJoueur | null {
+  const r = p.s.recompenses;
+  return p.s.phase === "recompenses" && r?.gagnant && !r.choixFait && r.propositions.length > 0 ? r.gagnant : null;
 }
 
 function recevoirObjetGratuit(p: Partie, j: JoueurEtat, objet: IdObjet): void {
@@ -120,10 +127,10 @@ export function choisirObjetGratuit(p: Partie, j: JoueurEtat, objet: IdObjet, je
   if (jeter !== undefined) retirerDeLInventaire(j, jeter);
   if (j.inventaire.length >= p.reglages.inventaire_max) {
     if (jeter !== undefined) j.inventaire.push(jeter); // rien n’a changé : on rend l’objet
-    throw new ErreurJeu("inventaire_plein", "Ton inventaire est plein : jette un objet ou refuse.");
+    throw new ErreurJeu("inventaire_plein", "Ton inventaire est plein : jette un objet ou refuse.");
   }
   recevoirObjetGratuit(p, j, objet);
-  // Choix fait : inutile d’attendre la fin des 8 s, on laisse seulement le temps de voir la récompense.
+  // Choix fait : inutile d’attendre la fin du délai, on laisse seulement le temps de voir la récompense.
   p.annulerMinuteurs();
   p.minuterPhase(2500, () => finRecompenses(p));
 }
@@ -155,9 +162,10 @@ function finDeTour(p: Partie): void {
   p.verifierCapitaine();
 }
 
-function retirerJoueur(p: Partie, j: JoueurEtat): void {
+export function retirerJoueur(p: Partie, j: JoueurEtat): void {
   j.retire = true;
   j.ordreRetrait = p.s.joueurs.filter((x) => x.retire).length;
   j.position = null;
+  fanerPoussesDe(p, j.id);
   p.evenement({ type: "message", texte: `${j.pseudo || "Un joueur"} est retiré de la partie après 4 tours d’absence.` });
 }

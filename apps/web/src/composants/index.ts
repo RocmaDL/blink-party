@@ -1,0 +1,21 @@
+// Fichier généré par « npm run composants » : ne pas modifier à la main.
+export { BlocTitre, type PropsBlocTitre } from "./bloc-titre/BlocTitre";
+export { Bouton, type PropsBouton } from "./bouton/Bouton";
+export { CadreMedia, type PropsCadreMedia } from "./cadre-media/CadreMedia";
+export { Champ, type PropsChamp } from "./champ/Champ";
+export { Choix, type OptionChoix, type PropsChoix } from "./choix/Choix";
+export { Classement, type LigneClassement, type PropsClassement } from "./classement/Classement";
+export { Clavier, type ReperesClavier, type PropsClavier } from "./clavier/Clavier";
+export { Colonnes, type PropsColonnes } from "./colonnes/Colonnes";
+export { EcranCentre, type PropsEcranCentre } from "./ecran-centre/EcranCentre";
+export { Gabarit, type PropsGabarit } from "./gabarit/Gabarit";
+export { NOMS_ICONES, Icone, type NomIcone, type PropsIcone } from "./icone/Icone";
+export { Ligne, type PropsLigne } from "./ligne/Ligne";
+export { ListeJoueurs, type LigneListe, type PropsListeJoueurs } from "./liste-joueurs/ListeJoueurs";
+export { Message, type PropsMessage } from "./message/Message";
+export { MiniCarte, type JoueurSurCarte, type TrajetCarte, type PousseSurCarte, type QuartierSurCarte, type PropsMiniCarte } from "./mini-carte/MiniCarte";
+export { Minuteur, type PropsMinuteur } from "./minuteur/Minuteur";
+export { Panneau, type PropsPanneau } from "./panneau/Panneau";
+export { PionJoueur, type PropsPionJoueur } from "./pion-joueur/PionJoueur";
+export { classes } from "./classes";
+export type { JoueurAffiche, Surface } from "./types";

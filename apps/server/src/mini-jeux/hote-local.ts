@@ -5,13 +5,15 @@
 // pures du cœur (classement, schémas, tailles, vérification de la déclaration, graine, horloge simulée) et recopie
 // seulement le chaînage des phases. Ce qui diffère du vrai moteur est listé dans docs/mini-jeux/README.md :
 // pas de récompenses, pas de plateau, pas de reprise après redémarrage, pas de minimum de joueurs côté plateau.
-import { classerParScores } from "./classement.js";
+import type { Astre, Couleur } from "@blink/shared";
+import { classerParScores, tirageAuSort } from "./classement.js";
 import type { ContexteMiniJeu, InstanceMiniJeu, JoueurMiniJeu, ModuleMiniJeu, ResultatMiniJeu } from "./contrat.js";
 import { tailleJson, validerSchema, type Schema } from "./schema.js";
-import { DEBIT_MAX_MESSAGES_PAR_SECONDE, MESSAGE_MAX_OCTETS, VUE_MAX_OCTETS, verifierDeclaration } from "./verification.js";
+import { DEBIT_MAX_MESSAGES_PAR_SECONDE, dureeJeuMs, dureeMinimaleMs, finTropTot, MESSAGE_MAX_OCTETS, VUE_MAX_OCTETS, verifierModule } from "./verification.js";
 import { Alea, deriverGraine } from "../moteur/alea.js";
 import { HorlogeSimulee } from "../moteur/horloge.js";
 import { DUREES } from "../moteur/reglages.js";
+import { PiloteBots } from "./pilote-bots.js";
 
 export type SousPhaseLocale = "intro" | "jeu" | "resultats" | "termine" | "annule";
 
@@ -43,6 +45,10 @@ export interface EcouteurHoteLocal {
   vueTelephone?(joueurId: string, vue: unknown): void;
   /** Appelé à chaque changement d’état (phase, déconnexion, classement…). */
   changement?(etat: EtatHoteLocal): void;
+  /** Un message de bot a été refusé (la vraie partie l’ignore ; la conformité le compte comme un défaut). */
+  refusBot?(joueurId: string, message: unknown, raison: string): void;
+  /** Un message (humain ou bot) a été pris par le jeu. */
+  messageAccepte?(joueurId: string, message: unknown): void;
   /** Texte du journal (erreurs du jeu, vues refusées, débit dépassé…). */
   journal?(niveau: "info" | "avertissement" | "erreur", texte: string): void;
 }
@@ -58,20 +64,22 @@ export interface OptionsHoteLocal {
   dejaJoue?: boolean;
   /** Début de l’horloge locale (par défaut `Date.now()`). */
   depart?: number;
+  /** Son de la télé coupé par le Capitaine : `false`. Par défaut `true`. */
+  sonTele?: boolean;
+  /** Phase jeu raccourcie, comme le moteur peut le faire (`ctx.finJeuA()`). Par défaut : la durée déclarée. */
+  dureeJeuMs?: number;
   ecouteur?: EcouteurHoteLocal;
 }
 
-const PLAFOND_MINI_JEU_MS = 240_000;
-const MESSAGES_BOT_MAX = 50;
-const PROFIL: Pick<JoueurLocal, "pseudo" | "astre" | "couleur">[] = [
+const PROFIL: { pseudo: string; astre: Astre; couleur: Couleur }[] = [
   { pseudo: "Inès", astre: "comete", couleur: "pomme" },
   { pseudo: "Tom", astre: "anneau", couleur: "tomate" },
   { pseudo: "Léa", astre: "soleil", couleur: "mandarine" },
   { pseudo: "Samir", astre: "nuage", couleur: "lagon" },
   { pseudo: "Nina", astre: "croissant", couleur: "ciel" },
   { pseudo: "Bot Lune", astre: "fusee", couleur: "lune" },
-  { pseudo: "Bot Mars", astre: "etoile", couleur: "violette" },
-  { pseudo: "Bot Éclair", astre: "satellite", couleur: "citron" },
+  { pseudo: "Bot Mars", astre: "caillou", couleur: "lilas" },
+  { pseudo: "Bot Éclair", astre: "satellite", couleur: "rose" },
 ];
 
 /** Refus d’un message : texte à montrer au joueur (le vrai moteur le renvoie par une `ErreurJeu`). */
@@ -84,13 +92,17 @@ export class HoteLocal {
   private readonly joueurs: JoueurLocal[];
   private readonly graine: number;
   private readonly dejaJoue: boolean;
+  private readonly sonTele: boolean;
+  private readonly dureeImposeeMs: number | null;
+  private pilote: PiloteBots | null = null;
   private readonly minuteurs: { annuler(): void }[] = [];
   private readonly debit = new Map<string, { debut: number; n: number; journalise: boolean }>();
   private instance: InstanceMiniJeu | null = null;
   private sousPhase: SousPhaseLocale = "intro";
   private finPhaseA: number | null = null;
   private finJeuA: number | null = null;
-  private dureeJeuMs = 0;
+  private finAuPlusTotA: number | null = null;
+  private jeuMs = 0;
   private enDemarrage = false;
   private introDemandee = false;
   private jeuDemande = false;
@@ -101,8 +113,8 @@ export class HoteLocal {
   private dernieresVues = new Map<string, unknown>();
 
   constructor(options: OptionsHoteLocal) {
-    const problemes = verifierDeclaration(options.module.declaration);
-    if (problemes.length > 0) throw new Error(`Déclaration invalide : ${problemes.join(" ; ")}`);
+    const problemes = verifierModule(options.module);
+    if (problemes.length > 0) throw new Error(`Mini-jeu incomplet :\n  - ${problemes.join("\n  - ")}`);
     const decl = options.module.declaration;
     if (options.joueurs < decl.joueursMin || options.joueurs > decl.joueursMax) {
       throw new Error(`${decl.id} se joue de ${decl.joueursMin} à ${decl.joueursMax} joueurs (${options.joueurs} demandés).`);
@@ -112,6 +124,8 @@ export class HoteLocal {
     this.ecouteur = options.ecouteur ?? {};
     this.graine = options.graine | 0;
     this.dejaJoue = options.dejaJoue ?? false;
+    this.sonTele = options.sonTele ?? true;
+    this.dureeImposeeMs = options.dureeJeuMs ?? null;
     const humains = Math.max(0, Math.min(options.humains, options.joueurs));
     this.joueurs = Array.from({ length: options.joueurs }, (_, i) => ({
       id: `j${i + 1}`,
@@ -144,6 +158,21 @@ export class HoteLocal {
     return cible === "tele" ? this.derniereVueTele : (this.dernieresVues.get(cible) ?? null);
   }
 
+  /** `bonneReponse()` de l’instance : pour les bots et les essais, jamais affichée. */
+  bonneReponse(): unknown {
+    return this.instance?.bonneReponse?.();
+  }
+
+  /** Heure du prochain minuteur, ou `null` : de quoi sauter le temps où rien ne se passe, dans les essais. */
+  prochaineEcheance(): number | null {
+    return this.horloge.prochaine;
+  }
+
+  /** Fin de la phase jeu, telle que `ctx.finJeuA()` la donne au mini-jeu. */
+  finDuJeuA(): number | null {
+    return this.finJeuA;
+  }
+
   // ---------- Cycle de vie ----------
 
   /** Crée l’instance et lance l’intro (comme `entrerMiniJeu`). */
@@ -166,7 +195,8 @@ export class HoteLocal {
       classementActuel: participants,
       nombreJoueurs: participants.length,
       graine: this.graine,
-      reglages: { sonTele: true },
+      graineSoiree: this.graine,
+      reglages: { sonTele: this.sonTele },
       langue: "fr",
       numeroTour: 1,
       toursTotal: 1,
@@ -187,8 +217,9 @@ export class HoteLocal {
       },
       alea: { suivant: () => alea.suivant(), entier: (a, b) => alea.entier(a, b), choisir: (l) => alea.choisir(l) },
       finJeuA: () => this.finJeuA,
+      finAuPlusTotA: () => this.finAuPlusTotA,
       presents: () => this.idsPresents(),
-      classer: (scores, departage) => classerParScores(participants, scores, departage),
+      classer: (scores, departage) => classerParScores(tirageAuSort(participants, this.graine), scores, departage),
       tele: {
         afficher: (vue) => {
           try {
@@ -206,6 +237,7 @@ export class HoteLocal {
             if (!verifierVue(vue, this.module.vues?.telephone, `téléphone ${id}`)) return;
             this.dernieresVues.set(id, vue);
             this.ecouteur.vueTelephone?.(id, vue);
+            this.regarderBot(id);
           } catch (e) {
             this.ecouteur.journal?.("erreur", `Erreur à l’envoi d’une vue au téléphone ${id} : ${String(e)}`);
           }
@@ -219,6 +251,8 @@ export class HoteLocal {
         },
         jeuTermine: () => {
           if (this.sousPhase !== "jeu") return;
+          const tropTot = finTropTot(this.module.declaration, { jeuMs: this.jeuMs, finAuPlusTotA: this.finAuPlusTotA, maintenant: this.horloge.maintenant(), presents: this.idsPresents().size });
+          if (tropTot) this.ecouteur.journal?.("avertissement", tropTot);
           if (this.enDemarrage) this.jeuDemande = true;
           else this.finJeu();
         },
@@ -243,7 +277,7 @@ export class HoteLocal {
       this.finIntro();
       return;
     }
-    this.minuterPhase(this.dejaJoue ? 5000 : DUREES.introMiniJeuMs, () => this.finIntro());
+    this.minuterPhase(this.dureeIntroMs(), () => this.finIntro());
   }
 
   /** Avance l’horloge locale (`ms` de temps de jeu, déjà multipliés par la vitesse choisie). */
@@ -313,6 +347,7 @@ export class HoteLocal {
       throw new RefusHoteLocal("Ta réponse n’a pas pu être prise en compte.");
     }
     if (typeof reponse === "string") throw new RefusHoteLocal(reponse);
+    this.ecouteur.messageAccepte?.(j.id, message);
     this.notifier();
   }
 
@@ -362,15 +397,14 @@ export class HoteLocal {
   // ---------- Interne ----------
 
   private joueursMiniJeu(): JoueurMiniJeu[] {
-    return this.joueurs.map((j) => ({ id: j.id, pseudo: j.pseudo, avatar: j.astre, couleur: j.couleur, connecte: j.connecte || !j.humain }));
+    return this.joueurs.map((j) => ({ id: j.id, pseudo: j.pseudo, avatar: j.astre, couleur: j.couleur, connecte: j.connecte || !j.humain, bot: !j.humain }));
   }
 
   private idsPresents(): Set<string> {
-    const bouge = !!(this.module.strategieBot ?? this.module.messageBot);
     const resultat = new Set<string>();
     for (const j of this.joueurs) {
       if (!j.humain) {
-        if (bouge) resultat.add(j.id);
+        if (!this.pilote?.enPanne(j.id)) resultat.add(j.id);
       } else if (j.connecte && !j.parti) {
         resultat.add(j.id);
       }
@@ -434,16 +468,20 @@ export class HoteLocal {
     return true;
   }
 
+  private dureeIntroMs(): number {
+    return this.dejaJoue ? DUREES.introMiniJeuConnuMs : DUREES.introMiniJeuMs;
+  }
+
   private finIntro(): void {
     if (this.sousPhase !== "intro" || !this.instance) return;
     this.annulerMinuteurs();
     this.sousPhase = "jeu";
     const decl = this.module.declaration;
-    const introMs = this.dejaJoue ? 5000 : DUREES.introMiniJeuMs;
-    const plafond = Math.min(decl.dureeMaxSecondes * 1000, PLAFOND_MINI_JEU_MS);
-    const jeuMs = Math.max(5000, Math.min(decl.dureeJeuSecondes * 1000, plafond - introMs - DUREES.resultatsMiniJeuMs));
-    this.dureeJeuMs = jeuMs;
+    const introMs = this.dureeIntroMs();
+    const jeuMs = this.dureeImposeeMs ?? dureeJeuMs(decl, introMs, DUREES.resultatsMiniJeuMs);
+    this.jeuMs = jeuMs;
     this.finJeuA = this.horloge.maintenant() + jeuMs;
+    this.finAuPlusTotA = this.horloge.maintenant() + dureeMinimaleMs(decl, jeuMs);
     this.finPhaseA = this.finJeuA;
     this.enDemarrage = true;
     try {
@@ -460,46 +498,47 @@ export class HoteLocal {
     }
     this.minuterPhase(jeuMs, () => this.finJeu());
     this.finPhaseA = this.finJeuA;
-    try {
-      this.planifierBots();
-    } catch (e) {
-      this.erreurMiniJeu(e);
-    }
+    this.planifierBots();
     this.notifier();
   }
 
-  /** Mêmes règles que `BotsMiniJeu.planifierMiniJeu` : stratégie (plusieurs messages) ou message unique. */
+  /** Même pilote que la vraie partie (`bots/bots.ts`) : les bots jouent par `module.bot`. */
   private planifierBots(): void {
-    const module = this.module;
-    if (!module.strategieBot && !module.messageBot) return;
-    const joueurs = this.joueursMiniJeu();
-    const fin = Math.max(2000, Math.min(module.declaration.dureeJeuSecondes * 600, 20_000));
-    const aleaDe = (a: Alea) => ({ suivant: () => a.suivant(), entier: (x: number, y: number) => a.entier(x, y), choisir: <T,>(l: readonly T[]): T => a.choisir(l) });
-    for (const bot of this.joueurs.filter((j) => !j.humain)) {
-      const versJoueur = joueurs.find((j) => j.id === bot.id) as JoueurMiniJeu;
-      const essayer = (message: unknown): void => {
+    this.pilote = new PiloteBots({
+      bot: this.module.bot,
+      graine: this.graine,
+      joueurs: () => this.joueursMiniJeu(),
+      vue: (id) => this.dernieresVues.get(id),
+      reponse: () => this.bonneReponse(),
+      maintenant: () => this.horloge.maintenant(),
+      finJeuA: () => (this.sousPhase === "jeu" ? this.finJeuA : null),
+      apres: (ms, rappel) => {
+        const m = this.horloge.apres(ms, rappel);
+        this.minuteurs.push(m);
+        return m;
+      },
+      envoyer: (id, message) => {
         try {
-          this.envoyer(bot.id, message);
+          this.envoyer(id, message);
         } catch (e) {
           if (!(e instanceof RefusHoteLocal)) throw e;
+          this.ecouteur.refusBot?.(id, message, e.message);
         }
-      };
-      if (module.strategieBot) {
-        const alea = new Alea(deriverGraine(this.graine, 1000 + [...bot.id].reduce((somme, c) => (somme * 31 + c.charCodeAt(0)) | 0, 7)));
-        let i = 0;
-        let lus = 0;
-        for (const etape of module.strategieBot({ joueur: versJoueur, joueurs, alea: aleaDe(alea), dureeJeuMs: this.dureeJeuMs, graine: this.graine })) {
-          if (i >= MESSAGES_BOT_MAX || ++lus > 10 * MESSAGES_BOT_MAX) break;
-          if (!etape || typeof etape.apresMs !== "number" || !Number.isFinite(etape.apresMs) || etape.apresMs > this.dureeJeuMs) continue;
-          i++;
-          this.minuteurs.push(this.horloge.apres(Math.max(0, etape.apresMs), () => essayer(etape.message)));
+      },
+      panne: (id, e) => {
+        this.ecouteur.journal?.("erreur", `Le bot ${id} a levé une exception : ${String(e)}. Il ne joue plus.`);
+        try {
+          this.instance?.joueurDeconnecte(id);
+        } catch (erreur) {
+          this.erreurMiniJeu(erreur);
         }
-      } else {
-        const alea = new Alea(deriverGraine(this.graine, 2000 + Number(bot.id.slice(1))));
-        const delai = 1000 + Math.floor(alea.suivant() * (fin - 1000));
-        this.minuteurs.push(this.horloge.apres(delai, () => essayer(module.messageBot?.(() => alea.suivant(), versJoueur))));
-      }
-    }
+      },
+    });
+    for (const bot of this.joueurs.filter((j) => !j.humain)) this.pilote.regarder(bot.id);
+  }
+
+  private regarderBot(id: string): void {
+    if (this.sousPhase === "jeu" && this.joueurs.some((j) => j.id === id && !j.humain)) this.pilote?.regarder(id);
   }
 
   private finJeu(): void {

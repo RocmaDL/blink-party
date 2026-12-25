@@ -23,7 +23,7 @@ export function ListeMiniJeux() {
         ))}
       </ul>
       <p style={{ margin: 0, fontSize: 16 }}>
-        <Link href="/apercu">Aperçu des écrans</Link>
+        <Link href="/apercu">Aperçu des écrans</Link>, <Link href="/dev/composants">bibliothèque de composants</Link>
       </p>
     </main>
   );
