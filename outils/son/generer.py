@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Génère tout le sound design de Blink Party.
 
-    python3 outils/son/generer.py            # sons + manifeste + planche + copies
+    python3 outils/son/generer.py                          # sons + manifeste + planche + copies
+    python3 outils/son/generer.py --seulement musique_lobby,clic   # refait ces sons, garde les autres
     python3 outils/son/generer.py --sortie /tmp/essai --sans-copies --sans-images
 
 Tout est synthétisé (numpy), sans échantillon tiers ; la graine de chaque son
@@ -10,13 +11,12 @@ dépend de son nom, donc les PCM produits sont identiques d’une exécution à 
 from __future__ import annotations
 
 import argparse
-import html
 import json
 import shutil
 import subprocess
 import sys
-import wave
 import zlib
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -27,38 +27,51 @@ sys.path.insert(0, str(ICI))
 import effets as fx  # noqa: E402
 import musiques as mu  # noqa: E402
 import synth  # noqa: E402
-from master import ebur, energie_hf, masteriser  # noqa: E402
-from synth import SR, db  # noqa: E402
+from planche import AVANT, ecrire_planche  # noqa: E402
+from master import ebur, masteriser, masteriser_musique  # noqa: E402
+from synth import SR  # noqa: E402
 
 RACINE = ICI.parents[1]
 SORTIE = RACINE / "assets-son"
 COPIES = [RACINE / "apps/plateau-godot/assets/son", RACINE / "apps/web/public/son"]
 
-RMS_CIBLE_DB = -20.0  # (ancien réglage v1, plus utilisé)
 # réverbération : échelle de durée et de présence par catégorie (interface quasi sec)
 REVERB = {"interface": {"t60": 0.4, "wet": 0.3}, "effet": {"t60": 0.6, "wet": 0.6},
           "musique": {"t60": 0.6, "wet": 0.6}, "ambiance": {"t60": 0.8, "wet": 0.8}}
-SPECTROS = ["clic", "saut_case_1", "pret", "case_bleue", "a_toi", "blink_apparait",
-            "musique_plateau", "musique_lobby", "ambiance_plateau", "musique_podium",
-            "podium_fanfare"]
+SPECTROS = ["clic", "pret", "saut_case_1", "case_bleue", "a_toi", "blink_apparait", "blink_achat", "podium_fanfare",
+            "musique_plateau", "musique_lobby", "musique_compte_juste", "musique_podium", "ambiance_plateau",
+            "couche_potager", "couche_verger", "couche_port", "couche_observatoire", "couche_tension"]
+# un son d’au plus cette durée est encodé en mono : moitié moins lourd et moitié moins long à décoder
+MONO_MAX_S = 1.2
+# jamais jouées par le plateau Godot, et lourdes : on ne les y copie pas
+SEULEMENT_PAGE = {"musique_lobby", "musique_compte_juste"}
 
 
-def S(cle, fn, cat, usage, volume=1.0, boucle=False, rms=RMS_CIBLE_DB, variantes=None):
-    return dict(cle=cle, fn=fn, cat=cat, usage=usage, volume=volume, boucle=boucle,
-                rms=rms, variantes=variantes or [])
+def S(cle, fn, cat, usage, volume=1.0, boucle=False, variantes=None, lufs=None, q=None, baisse=0, plateau=True, **plus):
+    """Une entrée du catalogue. `baisse` : décibels retirés à la musique pendant ce son. `plateau` : le jeu Godot peut le
+    jouer (il le prépare dès le lobby). `plus` : champs ajoutés tels quels au manifeste."""
+    if baisse:
+        plus["baisse_db"] = baisse
+    if not plateau:
+        plus["plateau"] = False
+    return dict(cle=cle, fn=fn, cat=cat, usage=usage, volume=volume, boucle=boucle, variantes=variantes or [],
+                lufs=lufs, q=q, plus=plus)
+
+
+MESURE = 4 * mu.TEMPS_PLATEAU / SR  # 2,6 s, un nombre entier d’échantillons
 
 
 def catalogue():
     c = [
-        S("clic", fx.clic, "interface", "Appui sur un bouton ou une carte (téléphone et télé)."),
-        S("clic_retour", fx.clic_retour, "interface", "Retour, annulation, fermeture d’un panneau.", 0.9),
-        S("rejoindre", fx.rejoindre, "interface", "Un joueur entre dans le lobby (son générique)."),
+        S("clic", fx.clic, "interface", "Appui sur un bouton ou une carte (téléphone et télé).", plateau=False),
+        S("clic_retour", fx.clic_retour, "interface", "Retour, annulation, fermeture d’un panneau.", 0.9, plateau=False),
+        S("rejoindre", fx.rejoindre, "interface", "Un joueur entre dans le lobby (son générique).", plateau=False),
     ]
     for i in range(8):
         c.append(S(f"rejoindre_{i + 1}", fx.rejoindre_astre(i), "interface",
                    f"Embarquement de l’astre n° {i + 1} : une note de la gamme, de do à mi aigu."))
     c += [
-        S("pret", fx.pret, "interface", "Un joueur se déclare prêt : petit arpège montant."),
+        S("pret", fx.pret, "interface", "Un joueur se déclare prêt : petit arpège montant.", plateau=False),
         S("de_roule", fx.de_roule, "effet", "Le dé roule (cliquetis de bois qui ralentit), 1,1 s, dans la fenêtre du dé."),
         S("de_stop", fx.de_stop, "interface", "Le dé s’immobilise : « toc » de bois et petite cloche."),
     ]
@@ -78,36 +91,49 @@ def catalogue():
     c += [
         S("case_bleue", fx.case_bleue, "effet", "Case bleue, gain : deux notes montantes et un tintement de pièces."),
         S("case_rouge", fx.case_rouge, "effet", "Case rouge, perte : deux notes descendantes et un « bloup »."),
-        S("case_chaos", fx.case_chaos, "effet", "Case Chaos : roulement de petits tambours qui accélère, puis ressort."),
-        S("case_cadeau", fx.case_cadeau, "effet", "Case cadeau : cascade de cloches scintillantes."),
-        S("blink_apparait", fx.blink_apparait, "effet", "Le Blink apparaît : « tink » cristallin puis « pop » sourd."),
-        S("blink_achat", fx.blink_achat, "effet", "Achat d’un Blink : arpège de cloches, « tink » et « pop »."),
-        S("blink_vol", fx.blink_vol, "effet", "Vol de pièces : sifflet à coulisse puis pièces qui tombent une à une."),
-        S("blink_filant", fx.blink_filant, "effet", "Blink filant : traînée scintillante qui descend et « pop »."),
-        S("station_ouvre", fx.station_ouvre, "effet", "La Station s’ouvre : souffle de sas et accord de cloches."),
+        S("case_chaos", fx.case_chaos, "effet", "Case Chaos : roulement de petits tambours qui accélère, puis ressort.", baisse=6),
+        S("case_cadeau", fx.case_cadeau, "effet", "Case cadeau : cascade de cloches scintillantes.", baisse=4),
+        S("blink_apparait", fx.blink_apparait, "effet", "Le Blink apparaît : « tink » cristallin puis « pop » sourd.", baisse=4),
+        S("blink_achat", fx.blink_achat, "effet", "Achat d’un Blink : arpège de cloches, « tink » et « pop ».", baisse=7),
+        S("blink_vol", fx.blink_vol, "effet", "Vol de pièces : sifflet à coulisse puis pièces qui tombent une à une.", baisse=7),
+        S("blink_filant", fx.blink_filant, "effet", "Blink filant : traînée scintillante qui descend et « pop ».", baisse=6),
+        S("station_ouvre", fx.station_ouvre, "effet", "La Station s’ouvre : souffle de sas et accord de cloches.", baisse=4),
         S("achat_objet", fx.achat_objet, "effet", "Achat d’un objet à la Station : deux notes de marimba et pièces."),
-        S("objet_utilise", fx.objet_utilise, "effet", "Utilisation d’un objet : balayage magique et étincelles."),
-        S("piege", fx.piege, "effet", "Piège déclenché : notes de travers et « bwomp » grave."),
+        S("objet_utilise", fx.objet_utilise, "effet", "Utilisation d’un objet : balayage magique et étincelles.", baisse=4),
+        S("piege", fx.piege, "effet", "Piège déclenché : notes de travers et « bwomp » grave.", baisse=5),
         S("tour_joueur", fx.tour_joueur, "interface", "Début de tour d’un joueur (discret) : deux notes douces.", 0.6),
         S("a_toi", fx.a_toi, "interface", "C’est ton tour (téléphone du joueur actif, aussi sur la télé) : "
-          "signature sol – do – mi à l’octave, reconnaissable tout de suite."),
-        S("annonce_tour", fx.annonce_tour, "effet", "Annonce du tour sur la télé : souffle et accord qui s’ouvre."),
+          "signature sol – do – mi à l’octave, reconnaissable tout de suite.", baisse=5),
+        S("annonce_tour", fx.annonce_tour, "effet", "Annonce du tour sur la télé : souffle et accord qui s’ouvre.", baisse=5),
         S("transition", fx.transition, "effet", "Transition paupières : souffle qui se ferme, clic doux dans le noir."),
-        S("mini_jeu_intro", fx.mini_jeu_intro, "effet", "Entrée en mini-jeu : montée de marimba et accord sec."),
-        S("mini_jeu_fin", fx.mini_jeu_fin, "effet", "Fin d’un mini-jeu : trois notes qui retombent sur un accord de résolution."),
-        S("victoire_manche", fx.victoire_manche, "effet", "Résultat d’une manche : arpège de marimba et accord chaleureux."),
-        S("podium_fanfare", fx.podium_fanfare, "effet", "Étoile de la soirée : fanfare douce, sans trompettes.", 0.9),
-        S("erreur_douce", fx.erreur_douce, "interface", "Action refusée : deux notes voilées qui descendent.", 0.9),
+        S("mini_jeu_intro", fx.mini_jeu_intro, "effet", "Entrée en mini-jeu : montée de marimba et accord sec.", baisse=6, plateau=False),
+        S("mini_jeu_fin", fx.mini_jeu_fin, "effet", "Fin d’un mini-jeu : trois notes qui retombent sur un accord de résolution.", baisse=6, plateau=False),
+        S("victoire_manche", fx.victoire_manche, "effet", "Résultat d’une manche : arpège de marimba et accord chaleureux.", baisse=7, plateau=False),
+        S("podium_fanfare", fx.podium_fanfare, "effet", "Étoile de la soirée : fanfare douce, sans trompettes.", 0.9, baisse=9),
+        S("erreur_douce", fx.erreur_douce, "interface", "Action refusée : deux notes voilées qui descendent.", 0.9, plateau=False),
         S("notification", fx.notification, "interface", "Notification (message de Mira, événement) : deux cloches."),
         S("minuteur_fin", fx.minuteur_fin, "effet", "Trois dernières secondes d’un minuteur : tic-tac qui accélère puis « pop »."),
-        S("ambiance_plateau", mu.ambiance_plateau, "ambiance", "Nappe de nuit d’été sous le plateau (boucle de 32 s).",
-          0.3, True, -26.0),
-        S("musique_lobby", mu.musique_lobby, "musique", "Musique du lobby : marimba enjoué, 108 bpm (boucle).",
-          0.5, True),
-        S("musique_plateau", mu.musique_plateau, "musique", "Musique du plateau : piano électrique et cloches, "
-          "92 bpm, discrète (boucle). Jouer à 40 % des effets.", 0.4, True),
-        S("musique_podium", mu.musique_podium, "musique", "Musique de l’écran de fin (une seule lecture, finit sur un accord tenu).", 0.7),
+        S("ambiance_plateau", mu.ambiance_plateau, "ambiance", "Nuit d’été sous le plateau : air, grillons lointains, une quinte "
+          "à peine tenue (boucle de 32 s).", 0.3, True, lufs=-24, q=1),
+        S("musique_lobby", mu.musique_lobby, "musique", "Musique du lobby : marimba, ukulélé et sifflet, 108 battements par minute, "
+          "32 mesures (boucle).", 0.5, True, q=3),
+        S("musique_compte_juste", mu.musique_compte_juste, "musique", "Musique du mini-jeu Compte juste : basse qui marche, cordes "
+          "pincées et horloge, 115 battements par minute, 32 mesures (boucle). Aucun tintement : on compte des pièces.", 0.42, True, q=3),
+        S("musique_plateau", mu.musique_plateau, "musique", "Musique du plateau : thème au marimba, variation à la flûte, pont, reprise ; "
+          "92 battements par minute, 32 mesures (boucle). Jouer à 40 % des effets.", 0.4, True, q=3,
+          mesure_s=MESURE, departs_s=[0, 8 * MESURE, 24 * MESURE],
+          couches={"potager": "couche_potager", "verger": "couche_verger", "port": "couche_port",
+                   "observatoire": "couche_observatoire", "tension": "couche_tension"}),
     ]
+    for nom, fn, lufs, usage in (
+            ("potager", mu.couche_potager, -21.5, "Couche du Potager : kalimba, cordes pincées et petits bois."),
+            ("verger", mu.couche_verger, -21.5, "Couche du Verger : guitare nylon en arpèges et réponses de flûte."),
+            ("port", mu.couche_port, -21.5, "Couche du Port : accordéon à contretemps et cloche de bouée."),
+            ("observatoire", mu.couche_observatoire, -22.5, "Couche de l’Observatoire : célesta, verre frotté et sifflement qui glisse."),
+            ("tension", mu.couche_tension, -20.0, "Couche des deux derniers tours : horloge, cordes serrées, basse et toms.")):
+        c.append(S(f"couche_{nom}", fn, "musique", usage + " Huit mesures, à poser sur musique_plateau.", 0.4, True, lufs=lufs, q=2))
+    c.append(S("musique_podium", mu.musique_podium, "musique", "Musique de l’écran de fin : cors, cordes, timbales et carillon "
+               "(une seule lecture, finit sur un accord tenu).", 0.6, q=3))
     return c
 
 
@@ -115,110 +141,102 @@ def rendre(entree):
     rng = np.random.default_rng(zlib.crc32(entree["cle"].encode()))
     synth.REV.update(REVERB[entree["cat"]])
     brut = entree["fn"](rng)
+    if entree["cat"] in ("musique", "ambiance"):
+        couche = entree["cle"].startswith("couche_")  # une couche garde son spectre partiel, elle complète la musique
+        return masteriser_musique(brut, entree["lufs"] or -16.0, entree["boucle"], 0.0 if couche or entree["cat"] == "ambiance" else 0.55)
+    if brut.shape[1] / SR <= MONO_MAX_S:
+        brut = np.repeat(brut.mean(axis=0, keepdims=True), 2, axis=0)
     return masteriser(brut, entree["cat"], entree["boucle"])
 
 
-def encoder_ogg(x, ogg: Path):
-    """PCM flottant 48 kHz stéréo -> Vorbis qualité 6 (environ 192 kb/s)."""
+def encoder_ogg(x, ogg: Path, q=3):
+    """PCM flottant 48 kHz -> Vorbis. Deux canaux identiques donnent un fichier mono."""
+    if np.array_equal(x[0], x[1]):
+        x = x[:1]
     brut = np.ascontiguousarray(x.T.astype("<f4")).tobytes()
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2",
-                    "-i", "-", "-c:a", "libvorbis", "-q:a", "6", "-ar", str(SR), "-map_metadata", "-1",
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(SR), "-ac", str(len(x)),
+                    "-i", "-", "-c:a", "libvorbis", "-q:a", str(q), "-ar", str(SR), "-map_metadata", "-1",
                     "-fflags", "+bitexact", "-flags:a", "+bitexact", str(ogg)],
                    input=brut, check=True)
 
 
 def spectrogramme(ogg: Path, png: Path):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(ogg), "-lavfi",
-                    "showspectrumpic=s=900x260:legend=0:scale=log:color=fire", str(png)], check=True)
+                    "showspectrumpic=s=900x240:legend=0:scale=log:fscale=log:color=fire:start=80:stop=17000", str(png)], check=True)
 
 
-def planche(sortie: Path, manifeste: dict, spectros: set):
-    """Planche d’écoute A/B : version 1 (assets-son/v1) contre version 2 pour chaque son."""
-    v1 = sortie / "v1"
-    ordre = [("interface", "Sons d’interface et de déplacement"), ("effet", "Effets de jeu"),
-             ("musique", "Musiques"), ("ambiance", "Ambiance")]
-    h = ["""<!doctype html><html lang="fr"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Blink Party : comparer les sons (A/B)</title>
-<style>
-:root{color-scheme:dark}
-body{margin:0;background:#0b1233;color:#eef1ff;font:16px/1.5 system-ui,sans-serif;padding:24px;max-width:1100px;margin-inline:auto}
-h1{font-size:28px;margin:0 0 4px}h2{margin:36px 0 8px;font-size:20px;color:#ffd166}
-p.note{color:#b9c2f0;margin:0 0 12px}
-.son{display:grid;grid-template-columns:200px 1fr 1fr;gap:6px 16px;padding:12px 0;border-top:1px solid #26306b}
-.son code{font-size:15px;color:#9be7ff}.son small{color:#9aa6dd}
-.v b{display:block;color:#ffd166;font-weight:600}.v.v1 b{color:#b9c2f0}
-audio{width:100%}img{max-width:100%;border-radius:6px;margin-top:6px}
-button{background:#ffd166;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
-.sticky{position:sticky;top:0;background:#0b1233;padding:10px 0;z-index:2}
-@media(max-width:800px){.son{grid-template-columns:1fr}}
-</style></head><body>
-<div class="sticky"><h1>Blink Party : comparer les sons (A/B)</h1>
-<p class="note">Version 1 : première génération. Version 2 : même musique, même timbres, production et mixage repris
-(sans repliement, bas-médiums dégagés, réverbération plus courte, loudness mesurée en LUFS). Sons synthétisés, aucun échantillon tiers.</p>
-<button onclick="document.querySelectorAll('audio').forEach(a=>a.pause())">Tout arrêter</button></div>"""]
-    for cat, titre in ordre:
-        h.append(f"<h2>{titre}</h2>")
-        for cle, e in manifeste.items():
-            if e["categorie"] != cat:
-                continue
-            boucle = " loop" if e["boucle"] else ""
-
-            def col(etiq, dossier, classe, png):
-                img = (f'<img src="{png}/{cle}.png" alt="Spectrogramme {etiq} de {cle}">'
-                       if (cle in spectros and png) else "")
-                return (f'<div class="v {classe}"><b>{etiq}</b><audio controls preload="none"{boucle} '
-                        f'src="{dossier}{e["fichier"]}"></audio>{img}</div>')
-            a = col("Version 1", "v1/", "v1", "v1/spectrogrammes") if (v1 / e["fichier"]).exists() else "<div></div>"
-            h.append(f'<div class="son"><div><code>{cle}</code><br><small>{e["duree_s"]:.2f} s'
-                     f'{" · boucle" if e["boucle"] else ""} · volume {e["volume"]}</small><br>'
-                     f'<small>{html.escape(e["usage"])}</small></div>{a}'
-                     f'{col("Version 2", "", "v2", "spectrogrammes")}</div>')
-    h.append("</body></html>")
-    (sortie / "ecouter.html").write_text("\n".join(h), encoding="utf-8")
+def fabriquer(cle: str, ogg: Path) -> tuple[str, int, str]:
+    """Rend, encode et mesure un son (dans un processus à part)."""
+    e = next(c for c in catalogue() if c["cle"] == cle)
+    x = rendre(e)
+    encoder_ogg(x, ogg, e["q"] if e["q"] is not None else 3)
+    i, tp = ebur(x)
+    return cle, x.shape[1], f"{cle:<20} {x.shape[1] / SR:6.2f} s  {i:6.1f} LUFS  {tp:5.1f} dBTP  {ogg.stat().st_size / 1000:6.0f} ko"
 
 
-def generer(sortie: Path = SORTIE, copies=True, images=True, verbeux=True) -> dict:
+def generer(sortie: Path = SORTIE, copies=True, images=True, verbeux=True, seulement=None, processus=1) -> dict:
     sortie.mkdir(parents=True, exist_ok=True)
-    for f in sortie.glob("*.ogg"):
-        f.unlink()
+    entrees = catalogue()
+    cles = [e["cle"] for e in entrees]
+    choix = [c for c in cles if seulement is None or c in seulement]
+    longueurs = {}
+    # les plus longs d’abord ; un seul à la fois par défaut, une musique occupe environ 1 Go pendant son mixage
+    ordre = sorted(choix, key=lambda c: (not c.startswith("musique_"), not c.startswith(("couche_", "ambiance_"))))
+    chemins = [sortie / f"{c}.ogg" for c in ordre]
+    piscine = ProcessPoolExecutor(processus) if processus > 1 else None
+    for cle, n, ligne in (piscine.map if piscine else map)(fabriquer, ordre, chemins):
+        longueurs[cle] = n
+        if verbeux:
+            print(ligne, flush=True)
+    if piscine:
+        piscine.shutdown()
+    chemin = sortie / "manifeste.json"
+    ancien = json.loads(chemin.read_text(encoding="utf-8")) if chemin.exists() else {}
     manifeste = {}
-    if True:
-        for e in catalogue():
-            x = rendre(e)
-            encoder_ogg(x, sortie / f"{e['cle']}.ogg")
-            manifeste[e["cle"]] = {
-                "fichier": f"{e['cle']}.ogg", "duree_s": round(x.shape[1] / SR, 3),
-                "boucle": e["boucle"], "volume": e["volume"], "usage": e["usage"],
-                "categorie": e["cat"], **({"variantes": e["variantes"]} if e["variantes"] else {}),
-            }
-            if verbeux:
-                i, tp = ebur(x)
-                print(f"{e['cle']:<18} {x.shape[1] / SR:6.2f} s  {i:6.1f} LUFS  {tp:5.1f} dBTP  "
-                      f"HF16k {energie_hf(x):6.1f} dB", flush=True)
-    (sortie / "manifeste.json").write_text(
-        json.dumps(manifeste, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    for e in entrees:
+        cle = e["cle"]
+        d = longueurs[cle] / SR if cle in longueurs else ancien[cle]["duree_s"]
+        manifeste[cle] = {"fichier": f"{cle}.ogg", "duree_s": round(d, 4), "boucle": e["boucle"], "volume": e["volume"],
+                          "usage": e["usage"], "categorie": e["cat"],
+                          **({"variantes": e["variantes"]} if e["variantes"] else {}), **e["plus"]}
+    for f in sortie.glob("*.ogg"):
+        if f.stem not in manifeste:
+            f.unlink()
+    chemin.write_text(json.dumps(manifeste, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     if images:
-        d = sortie / "spectrogrammes"
-        d.mkdir(exist_ok=True)
-        for cle in SPECTROS:
-            spectrogramme(sortie / f"{cle}.ogg", d / f"{cle}.png")
-        planche(sortie, manifeste, set(SPECTROS))
+        for base in (sortie, sortie / AVANT):  # la version précédente aussi : les deux images se lisent à la même échelle
+            d = base / "spectrogrammes"
+            for cle in SPECTROS:
+                if (base / f"{cle}.ogg").exists():
+                    d.mkdir(exist_ok=True)
+                    spectrogramme(base / f"{cle}.ogg", d / f"{cle}.png")
+        ecrire_planche(sortie, manifeste)
     if copies:
-        for dest in COPIES:
-            dest.mkdir(parents=True, exist_ok=True)
-            for f in dest.glob("*.ogg"):
-                f.unlink()
-            for f in sortie.glob("*.ogg"):
-                shutil.copy2(f, dest / f.name)
-            shutil.copy2(sortie / "manifeste.json", dest / "manifeste.json")
+        copier(sortie)
     return manifeste
+
+
+def copier(sortie: Path):
+    """Copies servies au jeu. La page télé reçoit tout (`/son/`) ; le projet Godot, tout sauf `SEULEMENT_PAGE`."""
+    for dest in COPIES:
+        dest.mkdir(parents=True, exist_ok=True)
+        godot = "plateau-godot" in str(dest)
+        voulus = {f.name for f in sortie.glob("*.ogg") if not (godot and f.stem in SEULEMENT_PAGE)}
+        for f in dest.glob("*.ogg"):
+            if f.name not in voulus:
+                f.unlink()
+                f.with_name(f.name + ".import").unlink(missing_ok=True)
+        for nom in sorted(voulus):
+            shutil.copy2(sortie / nom, dest / nom)
+        shutil.copy2(sortie / "manifeste.json", dest / "manifeste.json")
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--sortie", type=Path, default=SORTIE)
+    ap.add_argument("--seulement", type=lambda t: set(t.split(",")))
+    ap.add_argument("--processus", type=int, default=1)
     ap.add_argument("--sans-copies", action="store_true")
     ap.add_argument("--sans-images", action="store_true")
     a = ap.parse_args()
-    generer(a.sortie, not a.sans_copies, not a.sans_images)
+    generer(a.sortie, not a.sans_copies, not a.sans_images, seulement=a.seulement, processus=a.processus)

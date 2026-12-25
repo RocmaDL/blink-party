@@ -96,88 +96,114 @@ def phase(freq, n, bend=0.0, tau_bend=0.03):
 
 
 # --------------------------------------------------------------- voix
-def marimba(f, d=0.5, vel=1.0, bend=0.0, tau=0.22, rng=None):
-    n = int(d * SR)
-    ph = phase(f, n, bend)
+def _hasard(rng, f):
+    """Générateur du son en cours, ou un générateur fixe par hauteur (deux rendus restent identiques)."""
+    return rng if rng is not None else np.random.default_rng(int(f * 100))
+
+
+def _modes(ph, f, n, modes, tau, h, battement=0.0009):
+    """Partiels amortis (rapport, amplitude, part de `tau`). Chacun est double et bat doucement, comme un vrai corps sonore."""
+    t = np.arange(n) / SR
     x = np.zeros(n)
-    for r, a, k in ((1.0, 1.0, 1.0), (3.98, 0.32, 0.30), (9.9, 0.10, 0.10)):
+    for r, a, k in modes:
         if f * r > 15000:
             continue
-        x += a * np.sin(ph * r) * np.exp(-np.arange(n) / SR / (tau * k))
-    x *= attaque(n, 0.002)
-    if rng is not None:  # petit « toc » de mailloche
-        c = filtre(rng.standard_normal(int(0.004 * SR)), bas=1500, haut=5000)
-        x[:len(c)] += 0.25 * c * np.hanning(len(c))
+        e = np.exp(-t / (tau * k))
+        ec = 2 * np.pi * f * r * battement * h.uniform(0.6, 1.4)
+        x += a * e * (0.64 * np.sin(ph * r) + 0.36 * np.sin(ph * r + ec * t + 0.5))
+    return x
+
+
+def marimba(f, d=0.5, vel=1.0, bend=0.0, tau=0.22, rng=None):
+    n = int(d * SR)
+    h = _hasard(rng, f)
+    pos = h.uniform(0.8, 1.2)  # endroit de la frappe sur la lame
+    x = _modes(phase(f, n, bend), f, n, ((1.0, 1.0, 1.0), (3.98, 0.30 * pos, 0.30), (9.9, 0.12 / pos, 0.10), (17.8, 0.04, 0.05)), tau, h)
+    t = np.arange(n) / SR
+    x *= attaque(n, 0.0014) * (1 - 0.25 * np.exp(-t / 0.012))
+    for bas, haut, duree, g in ((1500, 5200, 0.004, 0.22), (130, 480, 0.012, 0.16)):  # maillet : le bois, puis le creux du tube
+        c = filtre(h.standard_normal(max(64, int(duree * 2 * SR))), bas=bas, haut=haut)
+        k = min(len(c), n)
+        x[:k] += g * c[:k] / (np.abs(c).max() + 1e-9) * np.exp(-np.arange(k) / SR / (duree / 2))
     return relache(x * vel, 0.02)
 
 
-def cloche(f, d=1.0, vel=1.0, tau=0.5):
+def cloche(f, d=1.0, vel=1.0, tau=0.5, rng=None):
     n = int(d * SR)
-    ph = phase(f, n)
-    x = np.zeros(n)
-    for r, a, k in ((1.0, 1.0, 1.0), (2.0, 0.42, 0.6), (2.76, 0.26, 0.4), (5.4, 0.10, 0.18)):
-        if f * r > 15000:
-            continue
-        x += a * np.sin(ph * r) * np.exp(-np.arange(n) / SR / (tau * k))
+    h = _hasard(rng, f)
+    x = _modes(phase(f, n), f, n, ((1.0, 1.0, 1.0), (2.0, 0.40, 0.6), (2.76, 0.24, 0.4), (5.4, 0.11, 0.18), (8.93, 0.05, 0.08)), tau, h, 0.0013)
+    k = min(n, int(0.005 * SR))
+    x[:k] += 0.06 * filtre(h.standard_normal(k), bas=3500, haut=9000) * np.exp(-np.arange(k) / SR / 0.0015)
     return relache(x * attaque(n, 0.001) * vel, 0.03)
 
 
 def tine(f, d=1.0, vel=1.0, tau=0.7, indice=1.6):
     """Piano électrique à dents : FM douce, calculée à 2 × SR puis filtrée et décimée
-    (les bandes latérales de la FM ne se replient plus)."""
+    (les bandes latérales de la FM ne se replient plus). Deux lames à peine désaccordées."""
     n = int(d * SR)
     t = np.arange(2 * n) / (2 * SR)
-    ph = 2 * np.pi * f * t
-    mod = indice * np.exp(-t / 0.28) * np.sin(ph)
-    x = np.sin(ph + mod) + 0.18 * np.sin(ph * 2) * np.exp(-t / 0.2)
+    x = np.zeros(2 * n)
+    for ec, g in ((-0.0011, 0.55), (0.0012, 0.45)):
+        ph = 2 * np.pi * f * (1 + ec) * t
+        mod = indice * np.exp(-t / 0.28) * np.sin(ph)
+        x += g * (np.sin(ph + mod) + 0.18 * np.sin(ph * 2) * np.exp(-t / 0.2))
     if f * 14 < 15000:
-        x += 0.12 * np.exp(-t / 0.025) * np.sin(ph * 14)
+        x += 0.12 * np.exp(-t / 0.025) * np.sin(2 * np.pi * f * 14 * t)
     X = np.fft.rfft(x)
     fq = np.fft.rfftfreq(2 * n, 1 / (2 * SR))
     X[fq > 15000] = 0
     x = np.fft.irfft(X, 2 * n)[::2]
     t = np.arange(n) / SR
-    return relache(x * attaque(n, 0.004) * np.exp(-t / tau) * vel, 0.04)
+    return relache(x * attaque(n, 0.003) * np.exp(-t / tau) * vel, 0.04)
 
 
 def basse(f, d=0.8, vel=1.0, tau=0.45):
+    """Basse ronde. Les harmoniques 2 à 6 la font exister sur les petits haut-parleurs d’une télé."""
     n = int(d * SR)
-    ph = phase(f, n)
-    x = np.sin(ph) + 0.28 * np.sin(2 * ph) + 0.08 * np.sin(3 * ph)
-    return relache(x * attaque(n, 0.008) * exp_dec(n, tau) * vel, 0.05)
+    ph = phase(f, n, 0.25, 0.02)
+    t = np.arange(n) / SR
+    x = sum(a * np.sin(k * ph) * np.exp(-t * (k - 1) / (tau * 3)) for k, a in ((1, 1.0), (2, 0.42), (3, 0.26), (4, 0.14), (5, 0.07), (6, 0.04)))
+    x = np.tanh(1.3 * x) / 1.1
+    return relache(x * attaque(n, 0.006) * exp_dec(n, tau) * vel, 0.05)
 
 
 def nappe(f, d=4.0, att=0.8, rel=0.8, vel=1.0):
-    """Nappe chaude : trois couches légèrement désaccordées."""
+    """Nappe chaude : cinq couches désaccordées, dont les hauteurs dérivent, et des aigus qui s’ouvrent avec le volume."""
     n = int(d * SR)
-    x = np.zeros(n)
-    for c in (-7, 0, 6):
-        ph = phase(demi_tons(f, c / 100), n)
-        x += np.sin(ph) + 0.30 * np.sin(2 * ph) + 0.10 * np.sin(3 * ph)
-    env = np.minimum(attaque(n, att), 1.0)
-    env = np.sin(np.minimum(env, 1) * np.pi / 2) ** 2
+    h = _hasard(None, f)
+    t = np.arange(n) / SR
+    env = np.sin(np.minimum(attaque(n, att), 1) * np.pi / 2) ** 2
     r = int(rel * SR)
     if r and r < n:
         env[-r:] *= np.cos(np.linspace(0, np.pi / 2, r)) ** 2
-    return filtre(x, bas=170) * env * vel / 3
+    x = np.zeros(n)
+    for c in (-11, -5, 0, 6, 12):
+        ph = phase(demi_tons(f, c / 100), n) + 0.25 * np.sin(2 * np.pi * h.uniform(0.3, 0.9) * t + h.random() * 6)
+        x += sum(a * env ** (0.35 * (k - 1)) * np.sin(k * ph + h.random() * 6)
+                 for k, a in ((1, 1.0), (2, 0.42), (3, 0.24), (4, 0.13), (5, 0.08), (6, 0.05)) if f * k < 9000)
+    return filtre(x, bas=170) * env * vel / 4.2
 
 
 def cor_doux(f, d=1.0, vel=1.0, att=0.07, rel=0.2):
-    """Timbre rond de fanfare (harmoniques adoucies, jamais de trompette)."""
+    """Timbre rond de fanfare, à trois musiciens : le son s’ouvre avec la force, jamais de trompette."""
     n = int(d * SR)
     t = np.arange(n) / SR
-    ph = phase(f, n) + 0.015 * np.sin(2 * np.pi * 5 * t) * np.minimum(1, t / 0.4)
-    x = sum(a * np.sin(ph * k) for k, a in enumerate((1, .55, .30, .16, .08, .04), 1) if f * k < 15000)
+    h = _hasard(None, f)
     env = np.minimum(1, t / att) * np.minimum(1, (d - t) / rel).clip(0)
-    return x * env * vel * 0.6
+    x = np.zeros(n)
+    for c in (-6, 0, 5):
+        ph = phase(demi_tons(f, c / 100), n) + 0.02 * np.sin(2 * np.pi * h.uniform(4.5, 5.5) * t + h.random()) * np.minimum(1, t / 0.4)
+        x += sum(a * env ** (0.30 * (k - 1)) * np.sin(ph * k + 0.3 * k) for k, a in enumerate((1, .60, .38, .22, .12, .07, .04), 1) if f * k < 9000)
+    return x * env * vel * 0.21
 
 
 def tic_bois(rng, f=1800.0, d=0.08, vel=1.0):
     n = int(d * SR)
     t = np.arange(n) / SR
-    b = filtre(rng.standard_normal(n), bas=900, haut=f * 2.2) * np.exp(-t / 0.006)
-    s = np.sin(2 * np.pi * f * t) * np.exp(-t / 0.014)
-    return (0.55 * b + 0.8 * s) * attaque(n, 0.0005) * vel
+    f = f * (1 + rng.normal(0, 0.006))
+    b = filtre(rng.standard_normal(n), bas=900, haut=f * 2.2) * np.exp(-t / 0.005)
+    s = np.sin(2 * np.pi * f * t) * np.exp(-t / 0.014) + 0.32 * np.sin(2 * np.pi * f * 2.43 * t) * np.exp(-t / 0.006)
+    return (0.55 * b + 0.75 * s) * attaque(n, 0.0004) * vel
 
 
 def siffle(freqs, vib=0.012, vel=1.0, harm=0.12):
@@ -196,19 +222,11 @@ def glisse(f0, f1, d, courbe=1.0):
 
 
 # --------------------------------------------------------------- mixage
-def _ir(rng, n_ir, t60, sombre=4500.0):
-    t = np.arange(n_ir) / SR
-    ir = rng.standard_normal(n_ir) * np.exp(-6.9 * t / t60)
-    ir = filtre(ir, haut=sombre)
-    ir[: int(0.012 * SR)] *= np.linspace(0, 1, int(0.012 * SR))  # pré-délai doux
-    return ir / np.sqrt(np.sum(ir ** 2))
-
-
 class Mix:
     """Table de mixage : sources mono placées dans le temps, envoi de réverbération.
     Largeur stéréo modérée, basses (`bas=True`) au centre, tout le reste passe-haut à 110 Hz."""
 
-    LARGEUR = 0.5
+    LARGEUR = 0.7
 
     def __init__(self, duree, boucle=False, graine=1):
         self.n = int(round(duree * SR))
@@ -243,15 +261,16 @@ class Mix:
 
     def rendre(self, t60=1.4, sombre=4500.0):
         t60 = max(0.15, t60 * REV["t60"])
-        r = np.random.default_rng(7)
-        n_ir = int(min(t60 * 1.3, 6.0) * SR)
-        pre = int(0.018 * SR)  # pré-délai
+        pre = int(0.012 * SR)  # pré-délai
         out = np.stack([filtre(self.g[0], bas=110), filtre(self.g[1], bas=110)])
         out += self.b * 0.9
         if np.max(np.abs(self.env)) > 0:
+            from mixage import reverberation  # ici, pour éviter un import en rond
             wet = []
+            irs = reverberation(np.random.default_rng(7), t60, 0.0, 12, 1.0 if sombre > 4000 else 0.7)
+            n_ir = irs.shape[1]
             for c in (0, 1):
-                ir = _ir(r, n_ir, t60, min(sombre, 3800))
+                ir = irs[c]
                 if self.boucle:
                     rep = np.zeros(self.n)
                     for s in range(0, n_ir, self.n):

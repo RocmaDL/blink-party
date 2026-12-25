@@ -5,7 +5,8 @@
     "boucle": false,
     "volume": 1.0,
     "usage": "Appui sur un bouton ou une carte (téléphone et télé).",
-    "categorie": "interface"
+    "categorie": "interface",
+    "plateau": false
   },
   "clic_retour": {
     "fichier": "clic_retour.ogg",
@@ -13,7 +14,8 @@
     "boucle": false,
     "volume": 0.9,
     "usage": "Retour, annulation, fermeture d’un panneau.",
-    "categorie": "interface"
+    "categorie": "interface",
+    "plateau": false
   },
   "rejoindre": {
     "fichier": "rejoindre.ogg",
@@ -21,7 +23,8 @@
     "boucle": false,
     "volume": 1.0,
     "usage": "Un joueur entre dans le lobby (son générique).",
-    "categorie": "interface"
+    "categorie": "interface",
+    "plateau": false
   },
   "rejoindre_1": {
     "fichier": "rejoindre_1.ogg",
@@ -93,7 +96,8 @@
     "boucle": false,
     "volume": 1.0,
     "usage": "Un joueur se déclare prêt : petit arpège montant.",
-    "categorie": "interface"
+    "categorie": "interface",
+    "plateau": false
   },
   "de_roule": {
     "fichier": "de_roule.ogg",
@@ -216,7 +220,8 @@
     "boucle": false,
     "volume": 1.0,
     "usage": "Case Chaos : roulement de petits tambours qui accélère, puis ressort.",
-    "categorie": "effet"
+    "categorie": "effet",
+    "baisse_db": 6
   },
   "case_cadeau": {
     "fichier": "case_cadeau.ogg",
@@ -224,7 +229,8 @@
     "boucle": false,
     "volume": 1.0,
     "usage": "Case cadeau : cascade de cloches scintillantes.",
-    "categorie": "effet"
+    "categorie": "effet",
+    "baisse_db": 4
   },
   "blink_apparait": {
     "fichier": "blink_apparait.ogg",
@@ -232,7 +238,8 @@
     "boucle": false,
     "volume": 1.0,
     "usage": "Le Blink apparaît : « tink » cristallin puis « pop » sourd.",
-    "categorie": "effet"
+    "categorie": "effet",
+    "baisse_db": 4
   },
   "blink_achat": {
     "fichier": "blink_achat.ogg",
@@ -240,7 +247,8 @@
     "boucle": false,
     "volume": 1.0,
     "usage": "Achat d’un Blink : arpège de cloches, « tink » et « pop ».",
-    "categorie": "effet"
+    "categorie": "effet",
+    "baisse_db": 7
   },
   "blink_vol": {
     "fichier": "blink_vol.ogg",
@@ -248,7 +256,8 @@
     "boucle": false,
     "volume": 1.0,
     "usage": "Vol de pièces : sifflet à coulisse puis pièces qui tombent une à une.",
-    "categorie": "effet"
+    "categorie": "effet",
+    "baisse_db": 7
   },
   "blink_filant": {
     "fichier": "blink_filant.ogg",
@@ -256,7 +265,8 @@
     "boucle": false,
     "volume": 1.0,
     "usage": "Blink filant : traînée scintillante qui descend et « pop ».",
-    "categorie": "effet"
+    "categorie": "effet",
+    "baisse_db": 6
   },
   "station_ouvre": {
     "fichier": "station_ouvre.ogg",
@@ -264,7 +274,8 @@
     "boucle": false,
     "volume": 1.0,
     "usage": "La Station s’ouvre : souffle de sas et accord de cloches.",
-    "categorie": "effet"
+    "categorie": "effet",
+    "baisse_db": 4
   },
   "achat_objet": {
     "fichier": "achat_objet.ogg",
@@ -280,7 +291,8 @@
     "boucle": false,
     "volume": 1.0,
     "usage": "Utilisation d’un objet : balayage magique et étincelles.",
-    "categorie": "effet"
+    "categorie": "effet",
+    "baisse_db": 4
   },
   "piege": {
     "fichier": "piege.ogg",
@@ -288,7 +300,8 @@
     "boucle": false,
     "volume": 1.0,
     "usage": "Piège déclenché : notes de travers et « bwomp » grave.",
-    "categorie": "effet"
+    "categorie": "effet",
+    "baisse_db": 5
   },
   "tour_joueur": {
     "fichier": "tour_joueur.ogg",
@@ -304,7 +317,8 @@
     "boucle": false,
     "volume": 1.0,
     "usage": "C’est ton tour (téléphone du joueur actif, aussi sur la télé) : signature sol – do – mi à l’octave, reconnaissable tout de suite.",
-    "categorie": "interface"
+    "categorie": "interface",
+    "baisse_db": 5
   },
   "annonce_tour": {
     "fichier": "annonce_tour.ogg",
@@ -312,7 +326,8 @@
     "boucle": false,
     "volume": 1.0,
     "usage": "Annonce du tour sur la télé : souffle et accord qui s’ouvre.",
-    "categorie": "effet"
+    "categorie": "effet",
+    "baisse_db": 5
   },
   "transition": {
     "fichier": "transition.ogg",
@@ -328,7 +343,9 @@
     "boucle": false,
     "volume": 1.0,
     "usage": "Entrée en mini-jeu : montée de marimba et accord sec.",
-    "categorie": "effet"
+    "categorie": "effet",
+    "baisse_db": 6,
+    "plateau": false
   },
   "mini_jeu_fin": {
     "fichier": "mini_jeu_fin.ogg",
@@ -336,7 +353,9 @@
     "boucle": false,
     "volume": 1.0,
     "usage": "Fin d’un mini-jeu : trois notes qui retombent sur un accord de résolution.",
-    "categorie": "effet"
+    "categorie": "effet",
+    "baisse_db": 6,
+    "plateau": false
   },
   "victoire_manche": {
     "fichier": "victoire_manche.ogg",
@@ -344,7 +363,9 @@
     "boucle": false,
     "volume": 1.0,
     "usage": "Résultat d’une manche : arpège de marimba et accord chaleureux.",
-    "categorie": "effet"
+    "categorie": "effet",
+    "baisse_db": 7,
+    "plateau": false
   },
   "podium_fanfare": {
     "fichier": "podium_fanfare.ogg",
@@ -352,7 +373,8 @@
     "boucle": false,
     "volume": 0.9,
     "usage": "Étoile de la soirée : fanfare douce, sans trompettes.",
-    "categorie": "effet"
+    "categorie": "effet",
+    "baisse_db": 9
   },
   "erreur_douce": {
     "fichier": "erreur_douce.ogg",
@@ -360,7 +382,8 @@
     "boucle": false,
     "volume": 0.9,
     "usage": "Action refusée : deux notes voilées qui descendent.",
-    "categorie": "interface"
+    "categorie": "interface",
+    "plateau": false
   },
   "notification": {
     "fichier": "notification.ogg",
@@ -383,31 +406,92 @@
     "duree_s": 32.0,
     "boucle": true,
     "volume": 0.3,
-    "usage": "Nappe de nuit d’été sous le plateau (boucle de 32 s).",
+    "usage": "Nuit d’été sous le plateau : air, grillons lointains, une quinte à peine tenue (boucle de 32 s).",
     "categorie": "ambiance"
   },
   "musique_lobby": {
     "fichier": "musique_lobby.ogg",
-    "duree_s": 35.556,
+    "duree_s": 71.28,
     "boucle": true,
     "volume": 0.5,
-    "usage": "Musique du lobby : marimba enjoué, 108 bpm (boucle).",
+    "usage": "Musique du lobby : marimba, ukulélé et sifflet, 108 battements par minute, 32 mesures (boucle).",
+    "categorie": "musique"
+  },
+  "musique_compte_juste": {
+    "fichier": "musique_compte_juste.ogg",
+    "duree_s": 66.56,
+    "boucle": true,
+    "volume": 0.42,
+    "usage": "Musique du mini-jeu Compte juste : basse qui marche, cordes pincées et horloge, 115 battements par minute, 32 mesures (boucle). Aucun tintement : on compte des pièces.",
     "categorie": "musique"
   },
   "musique_plateau": {
     "fichier": "musique_plateau.ogg",
-    "duree_s": 41.739,
+    "duree_s": 83.2,
     "boucle": true,
     "volume": 0.4,
-    "usage": "Musique du plateau : piano électrique et cloches, 92 bpm, discrète (boucle). Jouer à 40 % des effets.",
+    "usage": "Musique du plateau : thème au marimba, variation à la flûte, pont, reprise ; 92 battements par minute, 32 mesures (boucle). Jouer à 40 % des effets.",
+    "categorie": "musique",
+    "mesure_s": 2.6,
+    "departs_s": [
+      0,
+      20.8,
+      62.400000000000006
+    ],
+    "couches": {
+      "potager": "couche_potager",
+      "verger": "couche_verger",
+      "port": "couche_port",
+      "observatoire": "couche_observatoire",
+      "tension": "couche_tension"
+    }
+  },
+  "couche_potager": {
+    "fichier": "couche_potager.ogg",
+    "duree_s": 20.8,
+    "boucle": true,
+    "volume": 0.4,
+    "usage": "Couche du Potager : kalimba, cordes pincées et petits bois. Huit mesures, à poser sur musique_plateau.",
+    "categorie": "musique"
+  },
+  "couche_verger": {
+    "fichier": "couche_verger.ogg",
+    "duree_s": 20.8,
+    "boucle": true,
+    "volume": 0.4,
+    "usage": "Couche du Verger : guitare nylon en arpèges et réponses de flûte. Huit mesures, à poser sur musique_plateau.",
+    "categorie": "musique"
+  },
+  "couche_port": {
+    "fichier": "couche_port.ogg",
+    "duree_s": 20.8,
+    "boucle": true,
+    "volume": 0.4,
+    "usage": "Couche du Port : accordéon à contretemps et cloche de bouée. Huit mesures, à poser sur musique_plateau.",
+    "categorie": "musique"
+  },
+  "couche_observatoire": {
+    "fichier": "couche_observatoire.ogg",
+    "duree_s": 20.8,
+    "boucle": true,
+    "volume": 0.4,
+    "usage": "Couche de l’Observatoire : célesta, verre frotté et sifflement qui glisse. Huit mesures, à poser sur musique_plateau.",
+    "categorie": "musique"
+  },
+  "couche_tension": {
+    "fichier": "couche_tension.ogg",
+    "duree_s": 20.8,
+    "boucle": true,
+    "volume": 0.4,
+    "usage": "Couche des deux derniers tours : horloge, cordes serrées, basse et toms. Huit mesures, à poser sur musique_plateau.",
     "categorie": "musique"
   },
   "musique_podium": {
     "fichier": "musique_podium.ogg",
-    "duree_s": 21.7,
+    "duree_s": 22.8,
     "boucle": false,
-    "volume": 0.7,
-    "usage": "Musique de l’écran de fin (une seule lecture, finit sur un accord tenu).",
+    "volume": 0.6,
+    "usage": "Musique de l’écran de fin : cors, cordes, timbales et carillon (une seule lecture, finit sur un accord tenu).",
     "categorie": "musique"
   }
 }
