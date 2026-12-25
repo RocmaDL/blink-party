@@ -39,6 +39,7 @@ export async function creerSession(nom, browser) {
   async function contexte(options) {
     const ctx = await browser.newContext(options);
     contextes.push(ctx);
+    await viserServeur(session, ctx);
     return ctx;
   }
 
@@ -57,7 +58,8 @@ export async function creerSession(nom, browser) {
   }
 
   // E2E_PORT_SERVEUR : posé par lancer.mjs quand les scénarios jouent sur leur propre serveur (E2E_SERVEUR_PRIVE).
-  return { portServeur: Number(process.env.E2E_PORT_SERVEUR) || null, nom, browser, dossier, erreurs, contextes, contexte, suivre, capture, fermer, verifierErreurs };
+  const session = { portServeur: Number(process.env.E2E_PORT_SERVEUR) || null, nom, browser, dossier, erreurs, contextes, contexte, suivre, capture, fermer, verifierErreurs };
+  return session;
 }
 
 /** Un scénario qui a son propre serveur de jeu (`session.portServeur`) y envoie ses pages ; les autres gardent celui du site. */
@@ -72,7 +74,6 @@ async function viserServeur(session, ctx) {
 /** `telephone` : montre dans le coin de la télé le téléphone du joueur dont c’est le tour (touche T). */
 export async function ouvrirTele(session, { telephone = false } = {}) {
   const ctx = await session.contexte({ viewport: { width: 1920, height: 1080 } });
-  await viserServeur(session, ctx);
   const page = session.suivre(await ctx.newPage(), "Télé");
   await page.goto(`${BASE}/${telephone ? "?telephone=1" : ""}`, { waitUntil: "domcontentloaded" });
   await page.waitForURL(/\/tele\/[A-Z0-9]{4}(\?|$)/, { timeout: 30_000 });
@@ -92,7 +93,6 @@ export async function ouvrirTelephone(session, code, pseudo, ctxExistant) {
     isMobile: true,
     hasTouch: true,
   });
-  await viserServeur(session, ctx);
   const page = session.suivre(await ctx.newPage(), pseudo);
   await page.goto(`${BASE}/j/${code}`, { waitUntil: "domcontentloaded" });
   await page.locator("#pseudo").waitFor({ timeout: 30_000 });
