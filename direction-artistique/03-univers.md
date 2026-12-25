@@ -69,7 +69,7 @@ Le PRD garde ses termes pour le code et la documentation. Le jeu affiche ceux de
 | Attente | « Le Capitaine lance la partie quand tout le monde est là » |
 | Dé | « Lancer » · « Tout le monde lance en même temps » |
 | Objet | « Utiliser un objet ? » · « Rien cette fois » |
-| Achat de Blink | « Le Blink est là. 20 pièces ? » · « Acheter le Blink » · « Garder mes pièces » |
+| Achat de Blink | « Le Blink est là. 30 pièces ? » · « Acheter le Blink » · « Garder mes pièces » |
 | Déconnexion | « Samir est en orbite : son dé se lance tout seul dans 15 s » |
 | Fin | « L’Étoile de la soirée, c’est Inès » · « Rejouer » |
 

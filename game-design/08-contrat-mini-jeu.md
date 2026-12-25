@@ -1,6 +1,6 @@
 # 08. Contrat de mini-jeu
 
-Destinataire : un développeur qui crée un mini-jeu **sans toucher au plateau ni aux autres mini-jeux**. Contexte supposé (PRD) : Next.js pour les téléphones, serveur temps réel Colyseus avec état centralisé, plateau 2D sur la télé. Les types ci-dessous sont une **ébauche** ; la version du code (contrat v1) est `apps/server/src/mini-jeux/contrat.ts`, qui ajoute notamment `ctx.alea`, `ctx.finJeuA()`, `ctx.presents()`, `ctx.classer()`, les schémas de messages et les stratégies de bots.
+Destinataire : un développeur qui crée un mini-jeu **sans toucher au plateau ni aux autres mini-jeux**. Contexte supposé (PRD) : Next.js pour les téléphones, serveur temps réel Colyseus avec état centralisé, plateau 2D sur la télé. Les types ci-dessous sont une **ébauche** ; la version du code (contrat v1) est `apps/server/src/mini-jeux/contrat.ts`, qui ajoute notamment `ctx.alea`, `ctx.finJeuA()`, `ctx.presents()`, `ctx.classer()`, les schémas de messages et le bot, obligatoire et écrit par l’auteur du jeu. Ce qu’un jeu doit respecter pour être livré : `docs/mini-jeux/normes.md`.
 
 Principe : le mini-jeu **joue**, le moteur **décide de ce que ça rapporte**. Un mini-jeu rend un classement ; il ne touche jamais aux pièces, Blinks, objets ou au plateau.
 
@@ -30,9 +30,14 @@ Le moteur pilote les phases ; le mini-jeu les implémente.
 | `jeu` | `dureeJeuSecondes`, déclarée, raccourcie si besoin (voir ci-dessous) | Le mini-jeu proprement dit | Le mini-jeu quand tout est fini (appel `jeuTermine`), ou le moteur à la fin du jeu (`finJeuA`) |
 | `resultats` | 15 s au plus | Affichage du classement et de faits marquants, **sans** les récompenses (le moteur les affiche après) | Le moteur à 15 s |
 
-Durées de référence : intro + jeu + résultats ≤ 3 min nominales, 4 min au plus (PRD : 3 à 4 min tout compris). Le plafond du moteur est 240 s ; un mini-jeu qui a besoin de plus doit se justifier devant le chef de projet.
+**Un mini-jeu dure au moins 5 minutes** (règle de Rocma, 22 décembre 2026) : la phase `jeu`, sans l’explication ni les résultats, tient 300 s réelles, même quand tout le monde répond aussitôt. Une manche garde le droit de s’arrêter dès que tous ont répondu : c’est le **nombre de manches** qui s’adapte. On enchaîne jusqu’à `ctx.finAuPlusTotA()`, puis la manche en cours se termine proprement. Jamais de temps mort ajouté pour remplir.
 
-Durée réelle du jeu, fixée par le moteur au début de la phase `jeu` : `dureeJeuSecondes`, ramenée si besoin à min(`dureeMaxSecondes`, 240 s) − intro (15 s, ou 5 s si déjà joué) − résultats (15 s), et jamais moins de 5 s. Le mini-jeu la lit avec `ctx.finJeuA()`. À l’enregistrement, une déclaration dont `dureeMaxSecondes` est inférieure à 15 + `dureeJeuSecondes` + 15 est refusée.
+- Bornes à l’enregistrement : `dureeJeuSecondes` de 300 à 390, `dureeMaxSecondes` au plus 420, et au moins 15 + `dureeJeuSecondes` + 15. Hors de ces bornes, la déclaration est refusée et le message dit quoi écrire.
+- `dureeJeuSecondes` est un plafond : 300 s, plus la place de finir la dernière manche quand personne ne répond. `apps/server/src/mini-jeux/manches.ts` fait le calcul (`dureeJeuPour`), dit si la manche qui commence est la dernière (`estDerniereManche`) et où en est la partie (`avancement`).
+- Exceptions : plus aucun joueur à attendre, mini-jeu passé ou arrêté volontairement, durée raccourcie exprès par un essai.
+- Le banc mesure la durée à 3 et à 8 joueurs, avec des joueurs qui répondent aussitôt (critère « Cinq minutes au moins » de `docs/mini-jeux/normes.md`).
+
+Durée réelle du jeu, fixée par le moteur au début de la phase `jeu` : `dureeJeuSecondes`, ramenée si besoin à min(`dureeMaxSecondes`, 420 s) − intro (15 s, ou 5 s si déjà joué) − résultats (15 s), et jamais moins de 5 s. Le mini-jeu la lit avec `ctx.finJeuA()`.
 
 ### Déconnexion pendant le mini-jeu
 - Le moteur prévient avec `joueurDeconnecte(id)`.
@@ -110,8 +115,8 @@ interface DeclarationMiniJeu {
   rappelEnUnePhrase: Traductions;
   joueursMin: number;           // ≥ 3
   joueursMax: number;           // ≤ 8
-  dureeJeuSecondes: number;     // phase jeu, ≤ 150 nominale
-  dureeMaxSecondes: number;     // ≤ 240, intro et résultats inclus
+  dureeJeuSecondes: number;     // phase jeu, de 300 (cinq minutes) à 390
+  dureeMaxSecondes: number;     // ≤ 420, intro et résultats inclus
   retourAutorise: boolean;      // un joueur qui revient peut-il rejouer ?
   regleDepartage: Traductions;
   besoins: Besoin[];            // "audioTele" | "saisieTexte" | "camera" | "micro" | "capteurs"…
@@ -150,10 +155,15 @@ interface ContexteMiniJeu {
   toursTotal: number;
   dejaJoue: boolean;
   horloge: { maintenant(): number; apres(ms: number, rappel: () => void): { annuler(): void } };
+  alea: { suivant(): number; entier(min: number, max: number): number; choisir<T>(liste: readonly T[]): T }; // dérivé de la graine
+  finJeuA(): number | null;            // le moteur coupe le jeu à cette heure
+  finAuPlusTotA(): number | null;      // les 5 minutes sont atteintes : avant, on enchaîne une manche de plus
+  presents(): Set<IdJoueur>;           // ceux dont on peut attendre une réponse
+  classer(scores: ReadonlyMap<IdJoueur, number>, departage?: (a: IdJoueur, b: IdJoueur) => number): IdJoueur[];
   // Outils fournis par le moteur : envoi d’état à la télé et aux téléphones.
   tele: { afficher(vue: unknown): void };
   telephone: (id: IdJoueur) => { afficher(vue: unknown): void };
-  // Fin de phase : à appeler quand le mini-jeu a fini avant la durée max.
+  // Fin de phase : à appeler quand la dernière manche est finie, jamais avant `finAuPlusTotA()`.
   signaler: { introTerminee(): void; jeuTermine(): void };
 }
 
@@ -187,11 +197,16 @@ Les téléphones et la télé reçoivent des « vues » (données d’affichag
 
 ## 7. Exemple minimal : « Compte juste » (fictif)
 
-Règle : « Combien de pièces y a-t-il dans le pot ? Le plus proche gagne. » Chaque joueur envoie un nombre ; le plus proche l’emporte. Aucun réflexe, aucun contenu externe, 45 s de jeu.
+Règle : « Combien de pièces y a-t-il dans le pot ? Le plus proche gagne. » Chaque joueur envoie un nombre ; le plus proche l’emporte. Un point par pot gagné, deux au dernier ; les pots s’enchaînent pendant cinq minutes au moins. Aucun réflexe, aucun contenu externe.
 
 ```ts
 // Mini-jeu fictif pour illustrer le contrat. Pas du code de production.
 import type { ModuleMiniJeu, ContexteMiniJeu, ResultatMiniJeu, IdJoueur } from "./contrat";
+import { dureeJeuPour, estDerniereManche } from "./manches";
+
+const POT_MS = 20_000;       // au plus : un pot se ferme dès que tous ont répondu
+const REVELATION_MS = 5_000;
+const DUREES = { mancheMaxMs: POT_MS + REVELATION_MS, finaleMinMs: REVELATION_MS, finaleMaxMs: POT_MS + REVELATION_MS };
 
 export const compteJuste: ModuleMiniJeu = {
   declaration: {
@@ -201,78 +216,70 @@ export const compteJuste: ModuleMiniJeu = {
     rappelEnUnePhrase: { fr: "Même règle : le plus proche du bon nombre l’emporte." },
     joueursMin: 3,
     joueursMax: 8,
-    dureeJeuSecondes: 45,
-    dureeMaxSecondes: 120,
+    dureeJeuSecondes: dureeJeuPour(DUREES),       // 345 : 300 s, plus la place du dernier pot
+    dureeMaxSecondes: dureeJeuPour(DUREES) + 30,  // l’explication et les résultats
     retourAutorise: true,
-    regleDepartage: { fr: "En cas d’égalité, celui qui a répondu le premier." },
+    regleDepartage: { fr: "En cas d’égalité, un tirage au sort." },
     besoins: [],
     contenuRenouvelable: true,
     etiquettes: ["estimation"],
   },
 
   creer(ctx: ContexteMiniJeu) {
-    // Hasard dérivé de la graine du moteur, jamais Math.random().
-    const alea = mulberry32(ctx.graine);
-    const vraiNombre = 20 + Math.floor(alea() * 180);
-    const reponses = new Map<IdJoueur, { valeur: number; heure: number }>();
-    let phaseJeu = false;
+    const points = new Map<IdJoueur, number>();
+    // Le pot en cours. Hasard dérivé de la graine du moteur, jamais Math.random().
+    let pot: { nombre: number; dernier: boolean; ouvert: boolean; reponses: Map<IdJoueur, { valeur: number; heure: number }> } | null = null;
+    let minuteur: { annuler(): void } | null = null;
+
+    const ouvrir = (): void => {
+      if (pot?.dernier || ctx.presents().size === 0) return ctx.signaler.jeuTermine();
+      pot = { nombre: ctx.alea.entier(20, 200), dernier: estDerniereManche(ctx, DUREES), ouvert: true, reponses: new Map() };
+      /* envoyer la vue de saisie ; annoncer le dernier pot, qui compte double */
+      minuteur = ctx.horloge.apres(POT_MS, fermer);
+    };
+
+    const fermer = (): void => {
+      const p = pot;
+      if (!p?.ouvert) return;
+      minuteur?.annuler();
+      p.ouvert = false;
+      const [gagnant] = [...p.reponses].sort(([, a], [, b]) =>
+        Math.abs(a.valeur - p.nombre) - Math.abs(b.valeur - p.nombre) || a.heure - b.heure); // écart égal : le plus rapide
+      if (gagnant) points.set(gagnant[0], (points.get(gagnant[0]) ?? 0) + (p.dernier ? 2 : 1));
+      /* afficher le nombre, les réponses et les points */
+      minuteur = ctx.horloge.apres(REVELATION_MS, ouvrir);
+    };
 
     return {
       demarrerIntro() { /* afficher la règle ; dejaJoue → rappel de 5 s */ },
-      demarrerJeu() { phaseJeu = true; /* envoyer la vue de saisie aux téléphones */ },
+      demarrerJeu() { ouvrir(); },
 
       recevoir(joueur, message) {
-        if (!phaseJeu || reponses.has(joueur)) return;           // hors phase ou déjà répondu
+        if (!pot?.ouvert || pot.reponses.has(joueur)) return;     // hors phase ou déjà répondu
         const valeur = Number((message as { valeur: unknown }).valeur);
         if (!Number.isFinite(valeur)) return;                     // saisie invalide ignorée
-        reponses.set(joueur, { valeur, heure: ctx.horloge.maintenant() });
-        if (reponses.size === ctx.joueurs.filter(j => j.connecte).length) ctx.signaler.jeuTermine();
+        pot.reponses.set(joueur, { valeur, heure: ctx.horloge.maintenant() });
+        if ([...ctx.presents()].every(id => pot?.reponses.has(id))) fermer();
       },
 
-      joueurDeconnecte() { /* rien : il sera classé après les répondants */ },
-      joueurReconnecte() { /* peut encore répondre tant que la phase dure */ },
+      joueurDeconnecte() { /* si tous les présents ont répondu, fermer le pot */ },
+      joueurReconnecte() { /* renvoyer la vue du pot en cours */ },
 
       terminer(): ResultatMiniJeu {
-        phaseJeu = false;
-        const ordre = [...ctx.joueurs.map(j => j.id)].sort((a, b) => {
-          const ra = reponses.get(a), rb = reponses.get(b);
-          if (!ra && !rb) return a < b ? -1 : 1;                  // départage stable
-          if (!ra) return 1;                                       // pas de réponse : derrière
-          if (!rb) return -1;
-          const ecart = Math.abs(ra.valeur - vraiNombre) - Math.abs(rb.valeur - vraiNombre);
-          return ecart !== 0 ? ecart : ra.heure - rb.heure;        // égalité : le plus rapide
-        });
-        return {
-          classement: ordre,                                       // complet, sans ex æquo
-          stats: Object.fromEntries(ordre.map(id => [id, { ecart: reponses.has(id) ? Math.abs(reponses.get(id)!.valeur - vraiNombre) : -1 }])),
-          faitsMarquants: [`Le bon nombre était ${vraiNombre}.`],
-        };
+        return { classement: ctx.classer(points) };               // complet, sans ex æquo : tirage au sort en dernier recours
       },
 
-      demarrerResultats() { /* afficher classement et fait marquant */ },
-      detruire() { reponses.clear(); },
+      demarrerResultats() { /* afficher le classement */ },
+      detruire() { pot = null; },
     };
   },
 };
-
-function mulberry32(a: number) {
-  return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
 ```
 
 Remarques sur l’exemple : il n’écrit rien en dehors de son instance ; il ne touche aucune pièce ni aucun objet ; son départage est déterministe pour une graine et un ordre de réponse donnés ; son classement contient chaque joueur une fois.
 
-Le module réel, `apps/server/src/mini-jeux/compte-juste.ts`, suit le contrat v1 : il tire son hasard de `ctx.alea` et attend les joueurs de `ctx.presents()` plutôt que ceux marqués `connecte`.
+Le module réel, `apps/server/src/mini-jeux/compte-juste.ts`, déclare aussi son `bot` et la forme de ses `messages`, obligatoires et absents de l’ébauche ci-dessus.
 
-## 8. Liste de contrôle avant de livrer un mini-jeu
+## 8. Avant de livrer un mini-jeu
 
-- [ ] Déclaration complète, 3 à 8 joueurs gérés (ou un minimum et un maximum assumés).
-- [ ] Intro de 15 s au plus, résultats de 15 s au plus, durée maximale respectée.
-- [ ] Rappel court si déjà joué.
-- [ ] Classement complet, sans ex æquo, départage écrit dans la déclaration.
-- [ ] Un joueur déconnecté ne bloque jamais la phase.
-- [ ] Hasard dérivé de la graine seulement.
-- [ ] Aucune écriture sur pièces, Blinks, objets ou plateau.
-- [ ] Textes en français (accents, apostrophe ’, espace insécable avant « : », « ? » et « ! ») et anglais si déclaré.
-- [ ] Testé à 3 et à 8 joueurs, avec un joueur déconnecté en cours de jeu.
-- [ ] La règle tient en une phrase.
+La liste de contrôle est devenue une commande : `npm run verifier-mini-jeu -- <id>`. Critères et raisons : `docs/mini-jeux/normes.md`.

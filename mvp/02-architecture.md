@@ -136,7 +136,7 @@ Le projet se trouve dans `apps/plateau-godot/`, utilise Godot 4.8 et GDScript, e
 - Une machine à états par partie, phases listées dans `@blink/shared` (`Phase`), dans l’ordre de `game-design/01-boucle-de-tour.md`.
 - Trois registres de modules : **cases**, **objets**, **mini-jeux**. Ajouter un module = créer un fichier dans le dossier du registre et le déclarer dans son index, sans toucher au moteur.
 - Réglages : copie de `game-design/simulation/reglages.json` dans `apps/server`, chargée au démarrage.
-- Plateau : `packages/shared/src/plateaux/potager-saturne.json` décrit les 64 cases et leurs liens ; le serveur s’en sert pour les règles et Godot pour placer les cases.
+- Plateau : `packages/shared/src/plateaux/potager-saturne.json` décrit les 78 cases, la place de départ et leurs liens ; le serveur s’en sert pour les règles et Godot pour placer les cases.
 - Hasard : générateur à graine par partie (reproductible dans les tests).
 - Bots : joueurs serveur sans connexion, qui agissent après un court délai aléatoire.
 - Mini-jeux : contrat de `game-design/08-contrat-mini-jeu.md` ; le moteur applique les récompenses à partir du classement rendu.

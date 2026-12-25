@@ -1,23 +1,59 @@
 # 02. Économie
 
-Toutes les valeurs sont regroupées dans `apps/server/src/moteur/reglages.json` (moteur) ; `simulation/reglages.json` en est la copie utilisée par la simulation. Ce sont des **valeurs de départ à valider à la partie de test** ; la simulation sert à repérer les dérives grossières, pas à fixer un équilibre fin (joueurs simulés = heuristiques simples, pas des humains). Ce document décrit le Potager de Saturne (64 cases, `05b-plateau-potager-saturne.md`) ; l’ancienne économie du plateau « Anneau et navettes » (+3 / −3, gains de 8 à 2, prix du Blink variable) est abandonnée.
+Toutes les valeurs sont regroupées dans `apps/server/src/moteur/reglages.json` (moteur) ; `simulation/reglages.json` en est la copie. Ce sont des **valeurs de départ à valider à la partie de test**. La mesure repère les dérives grossières ; elle ne fixe pas un équilibre fin, car les bots ne jouent pas comme des gens. Ce document décrit le Potager de Saturne (78 cases et une place de départ, `05b-plateau-potager-saturne.md`), événements du plateau et attractions compris.
+
+**Deux sources de chiffres.** « Mesure dans le vrai moteur », plus bas, vaut pour le jeu d’aujourd’hui. Les tableaux de la partie « Ancienne simulation » datent d’avant la Clairière et les attractions : ils servent à comparer des leviers, pas à prévoir une partie.
 
 ## Valeurs retenues
 
 | Élément | Valeur | Remarque |
 | --- | --- | --- |
-| Pièces de départ (`pieces_depart`) | 0 | Décision du 19 décembre 2026 : tout se gagne en jouant ; le joueur à 0 pièce n’a rien à acheter à la Station (la fenêtre ne s’ouvre pas ; message « Rien à ta portée pour l’instant. »). |
-| Prix du Blink (`prix_blink`) | 20, fixe | `prix_blink_par_tours` est vide : le prix ne dépend plus du nombre de tours ni du nombre de joueurs. |
-| Premier Blink | Case P11 (`blink.initial` dans la simulation) | Décision du 21 décembre 2026 ; auparavant tiré au hasard parmi les 8 emplacements. Les achats suivants le déplacent tout de suite (`03-cases.md`). |
+| Pièces de départ (`pieces_depart`) | 0 | Décision du 19 décembre 2026 : tout se gagne en jouant ; le joueur à 0 pièce n’a rien à acheter à la Station (la fenêtre ne s’ouvre pas ; message « Rien à ta portée pour l’instant. »). |
+| Prix du Blink (`prix_blink_par_tours`, `prix_blink`, `prix_blink_hausse`) | Prix de base, **plus une fois ce prix par Blink déjà possédé** : 30, 60, 90, 120 | Règle du 22 décembre 2026 (voir « Prix du Blink »). Prix de base selon la longueur de la partie : 20 jusqu’à 8 tours, 30 jusqu’à 11, 40 au-delà. |
+| Premier Blink | Case P11 (`blink.initial` dans la simulation) | Décision du 21 décembre 2026 ; auparavant tiré au hasard. Chaque achat le déplace tout de suite sur une case Bleue, à 5 cases au moins devant chaque joueur (`03-cases.md`). |
 | Case Bleue (`cases.bleue`) | +4 pièces | |
 | Case Rouge (`cases.rouge`) | −2 pièces (jamais sous 0) | |
-| Case Cadeau | 1 objet au hasard parmi les objets gratuits ; si l’inventaire est plein, +3 pièces (`cases.cadeau_pieces_si_plein`) | |
-| Case Vol de Blink | voir `03-cases.md` (+3 pièces de consolation si le vol n’a pas lieu) | |
+| Case Cadeau | 1 objet au hasard parmi les objets gratuits ; si l’inventaire est plein, +3 pièces (`cases.cadeau_pieces_si_plein`) | |
+| Le Grand Tournesol (`attractions.tournesol.prix`) | 5 pièces pour le tourner | Coule dans la Citerne |
+| La Citerne (`attractions.citerne`) | 10 au départ, 5 après l’avoir vidée, 40 au plus | Reçoit les pièces perdues sur le plateau |
+| La Serre et les Pousses (`objets.graine.prix`, `attractions.pousses`) | Graine à 5, péage de 5, 2 Pousses par joueur | |
+| La Lunette (`attractions.lunette.prix`) | 10 | Coule dans la Citerne |
+| La Pie (`attractions.pie`) | 5 pièces volées gratuitement ; un Blink coûte le prochain prix du voleur + 10 | |
+| La Cueillette (`attractions.cueillette`) | 6 pommes dont une véreuse, 3 pièces la pomme | |
+| Le duel de dés (`attractions.duel.mise`) | 5 | |
+| Les paris sur le dé des autres (`paris`) | De 1 pièce à tout : +1 par tranche de 5, la mise, ou 5 fois la mise | Voir « Paris sur le dé ». |
+| Le Crépuscule (`attractions.crepuscule`) | Dernier quart de la partie, deux tours au moins, montants doublés | Bleues, rouges, péages, duels |
 | Événements Chaos | voir `03-cases.md` | |
-| Station | 9 objets, 2 exemplaires chacun, 3 achats par passage, prix de 11 à 22 pièces (`04-objets-et-boutique.md`) | |
+| Événements du plateau (`evenements`) | Un tous les 2 tours, à partir du 2e | Voir « Événements du plateau ». |
+| Station | 9 objets, 2 exemplaires chacun, 3 achats par passage, prix de 11 à 22 pièces (`04-objets-et-boutique.md`) | 6 Stations sur 78 cases. On y achète aussi en passant devant, une fois par tour. |
 | Inventaire (`inventaire_max`) | 3 objets | PRD. |
 | Dé (`des.faces`) | 1 à 6 | |
-| Nombre de tours | `tours_par_defaut` = 12 si aucune durée n’est choisie ; sinon selon la durée (`07-regles-generales.md`) | |
+| Nombre de tours | `tours_par_defaut` = 12 si aucune durée n’est choisie ; sinon selon la durée (`07-regles-generales.md`) | |
+
+### Paris sur le dé
+
+Règle du 25 décembre 2026, à valider en partie. Pendant le tour d’un autre, chacun peut parier ses pièces sur le premier dé.
+
+| Pari | Gain | Série |
+| --- | --- | --- |
+| « 2 ou plus », dès 5 pièces | 1 pièce par tranche de 5 misées (`sur_tranche`) | la garde |
+| « 1, 2, 3 » ou « 4, 5, 6 » | la mise (`moitie_fois`) | l’allonge |
+| Le bon chiffre | 5 fois la mise (`chiffre_fois`) | l’allonge |
+
+- Dès la troisième bonne réponse d’affilée (`serie_des`), chaque nouvelle rapporte 3 pièces de plus (`serie_bonus`). Une erreur remet la série à zéro ; ne pas parier la garde.
+- Une mise perdue coule dans la Citerne. À 0 pièce, une mise de 1 est offerte.
+- Un bot ne parie pas. `paris.actif: false` coupe les paris et l’attente du dé.
+- Conception, cas particuliers et simulations : `docs/superpowers/specs/2026-12-23-paris-sur-le-de.md`.
+
+### Prix du Blink
+
+**La règle, en une phrase : « Plus tu as de Blinks, plus le suivant coûte cher. »** Elle répond à la demande de Rocma du 22 décembre 2026 : des Blinks beaucoup plus durs à obtenir, et 4 au grand maximum en fin de partie. Les valeurs restent à valider en test.
+
+- L’achat est d’office : qui passe sur le Blink avec assez de pièces le prend, un seul par tour.
+- Chaque joueur a son prix : `prix de base × (1 + Blinks possédés)`. Le prix de base est de 20, 30 ou 40 pièces pour une partie de 60, 90 ou 120 minutes ; à 8 joueurs, moins de tours, donc 20 en 90 minutes et 30 en 120.
+- Le compte est celui des Blinks en main. Un Blink volé fait donc baisser le prix de la victime et monter celui du voleur.
+- Un joueur qui a 4 Blinks passe sur le Blink sans le prendre (`BLINKS_MAX`), et ne peut pas en voler un de plus.
+- Aucune bourse ne descend sous 0 : l’achat est refusé dès qu’il manque une pièce (`apps/server/tests/jamais-negatif.test.ts`).
 
 ### Récompenses de mini-jeu par rang
 
@@ -32,11 +68,50 @@ Pièces données par le moteur selon le classement rendu par le mini-jeu (`gains
 | 7 | 15 | 13 | 11 | 9 | 7 | 6 | 4 | | 9,3 |
 | 8 | 15 | 14 | 12 | 10 | 9 | 7 | 6 | 4 | 9,6 |
 
-Ces valeurs sont une table explicite (pas une formule) : elles sont lues telles quelles par le moteur. Moyenne par joueur et par manche : 9,3 à 9,6 pièces, soit presque la moitié d’un Blink.
+Ces valeurs sont une table explicite (pas une formule) : elles sont lues telles quelles par le moteur. Moyenne par joueur et par manche : 9,3 à 9,6 pièces, soit près d’un tiers d’un premier Blink dans une partie de 90 minutes.
 
 ### Revenu moyen
 
-Mesure de la simulation du 21 décembre 2026 (12 tours, 0 pièce au départ, 2 000 parties) : **environ 149 pièces gagnées par joueur** à 3, 4 et 6 joueurs et 151 à 8. Les gains de mini-jeu en font environ 112 à 115 (9,3 à 9,6 × 12) ; le reste vient des cases Bleues, des événements Chaos, des vols, des objets volés et du rattrapage. Répartition des dépenses : 27 à 33 % des pièces gagnées en Blinks, 15 à 20 % en objets (17,5 % à 4 joueurs, 19,7 % à 8). Reste **environ 70 pièces non dépensées par joueur en fin de partie** (voir « Lecture »).
+Mesure de la simulation du 22 décembre 2026 (1 500 parties par ligne) : **99 à 101 pièces gagnées par joueur en 8 tours**, 149 à 152 en 12 tours. Les gains de mini-jeu en font la plus grande part (9,3 à 9,6 par tour) ; le reste vient des cases Bleues, des événements Chaos, des vols, du rattrapage et des événements du plateau (2 à 4 pièces par joueur en 8 tours). En 8 tours, 15 à 26 % des pièces gagnées partent en Blinks et 17 à 25 % en objets.
+
+## Événements du plateau
+
+**La règle, en une phrase : tous les deux tours, juste avant le premier joueur, une nouvelle tombe sur le Potager et change le tour qui commence.** Elle répond à la demande de Rocma du 22 décembre 2026. Le catalogue complet, le tirage et la mise en scène sont dans `docs/superpowers/specs/2026-12-22-evenements-aleatoires.md`.
+
+| Événement | Ce qu’il change | Poids | Montant |
+| --- | --- | --- | --- |
+| Panier garni | Un objet pour chacun ; 3 pièces si l’inventaire est plein | 10 | 3 |
+| Grand départ | Les trois navettes sont à quai | 10 | |
+| Blink en promotion | Le Blink coûte moins cher pour tous | 8 | −8 |
+| Jour de trêve | Les cases rouges deviennent bleues | 8 | +4 |
+| Floraison | S’arrêter dans un quartier rapporte plus | 10 | +4 |
+| Colis perdu | Pour le premier qui passe dessus | 10 | +8 |
+| Grand arrosage | Annoncé un tour avant ; sur place on perd, ailleurs on gagne | 10 | −5 / +2 |
+| Vent dans le dos | Un second dé pour le tiers des joueurs le moins bien classés | 10 | |
+| La citrouille géante | Partager, ou tout prendre si l’on est seul à oser | 10 | 3 ou 8 |
+| Le Blink déménage | Un vote choisit son nouveau quartier | 8 | |
+| Un dé pour tous | Le même dé pour toute la table, jamais un 1 | 8 | 2 à 6 cases |
+
+- Rien au premier ni au dernier tour, jamais deux fois le même dans une partie, un seul à la fois. Une partie de 8 tours en compte 3, une partie de 12 tours en compte 5.
+- Aucun événement ne donne ni ne prend de Blink, et une perte s’arrête à 0 pièce. Dès qu’un joueur a 3 Blinks (`blinks_max_pour_aide`), la promotion et le déménagement ne sont plus tirés.
+- Chacun se coupe seul (`evenements.liste.<id>.actif`), et tous ensemble avec `evenements.actif`.
+
+**Effet mesuré**, sur les mêmes parties jouées sans puis avec événements (1 500 par ligne) :
+
+| Partie | Joueurs | Événements | Blinks par joueur | Pièces gagnées par joueur | Parties à plus de 4 Blinks | Le plus fort aux mini-jeux gagne | Vainqueur différent | Repère : un seul dé relancé au tour 2 | Repère : les Blinks filants |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 8 tours | 3 | 3 | 0,84 → 0,83 | 96 → 100 | 0 % → 0 % | 52 % → 51 % | 31 % | 29 % | 38 % |
+| 8 tours | 4 | 3 | 0,75 → 0,74 | 97 → 100 | 0 % → 0 % | 45 % → 41 % | 43 % | 37 % | 51 % |
+| 8 tours | 6 | 3 | 0,59 → 0,59 | 97 → 99 | 0 % → 0 % | 33 % → 35 % | 53 % | 45 % | 66 % |
+| 8 tours | 8 | 3 | 0,50 → 0,49 | 99 → 101 | 0 % → 0 % | 29 % → 27 % | 56 % | 46 % | 72 % |
+| 12 tours | 3 | 5 | 0,96 → 1,01 | 144 → 149 | 0 % → 0 % | 56 % → 55 % | 35 % | 33 % | 38 % |
+| 12 tours | 4 | 5 | 0,93 → 0,94 | 146 → 150 | 0 % → 0 % | 48 % → 47 % | 48 % | 40 % | 48 % |
+| 12 tours | 6 | 5 | 0,79 → 0,80 | 146 → 150 | 0 % → 0 % | 33 % → 34 % | 56 % | 48 % | 64 % |
+| 12 tours | 8 | 5 | 0,69 → 0,70 | 148 → 152 | 0 % → 0 % | 31 % → 30 % | 63 % | 52 % | 68 % |
+
+« Vainqueur différent » se lit avec ses deux repères. Relancer un seul dé au tour 2 change déjà le vainqueur dans 29 à 46 % des parties de 8 tours, parce que tout le hasard qui suit se décale. Les trois événements d’une partie de 8 tours ajoutent 2 à 10 points à ce repère, et changent moins souvent le vainqueur que les Blinks filants. Le joueur le plus fort aux mini-jeux gagne aussi souvent, à quatre points près dans un sens ou dans l’autre.
+
+Un tour à événement est plus long. Dans le vrai moteur joué par des bots (60 minutes, 20 parties par effectif), l’annonce du tour passe de 13 s à 21 à 23 s quand un événement tombe ; en moyenne sur la partie, un tour de plateau s’allonge de 4 à 7 s. Les bots répondent tout de suite : à la citrouille et au vote, de vrais joueurs peuvent ajouter jusqu’à 15 s.
 
 ## Rattrapage
 
@@ -45,80 +120,259 @@ Chaque mécanisme est **plafonné et annoncé à l’écran**. Il ne s’active 
 | Qui | Combien | Effet |
 | --- | --- | --- |
 | Les ⌈N/4⌉ derniers du classement (1 joueur à 3 ou 4, 2 à 5 ou 8) | | |
-| Station | −30 % (arrondi au supérieur, minimum 1) | Insigne « rattrapage » visible à la télé. |
+| Station | −30 % (arrondi au supérieur, minimum 1) | Insigne « rattrapage » visible à la télé. |
 | Mini-jeu | +2 pièces de prime, quel que soit le rang | Affichée avec les récompenses. |
 | Chaos | Poids des événements favorables ×1,4, défavorables ×0,6 | Annoncé dans la règle, pas à chaque tirage. |
 | Plafond | 6 pièces de valeur par manche et par joueur (`plafond_pieces_par_tour`), Station et prime cumulées | |
 
 Désactivable : préréglage « compétition » (rattrapage coupé). L’ordre de passage est tiré au dé et ne dépend plus du classement : l’ancien « ordre de priorité, le dernier servi en premier » n’existe plus pour les objets ni la Station (`01-boucle-de-tour.md`).
 
-Effet mesuré du rattrapage : la mesure du 18 décembre (écart premier-dernier réduit de 3 à 5 %) portait sur l’ancien plateau et n’a pas été refaite sur le Potager. Le levier reste modeste par construction ; à regarder en test si les derniers décrochent.
+Effet mesuré du rattrapage : la mesure du 18 décembre (écart premier-dernier réduit de 3 à 5 %) portait sur l’ancien plateau et n’a pas été refaite sur le Potager. Le levier reste modeste par construction ; à regarder en test si les derniers décrochent.
 
-## Simulation
+## Mesure dans le vrai moteur
 
-Fichiers : `simulation/simuler.py` (Python 3, aucune dépendance), `simulation/reglages.json`, résultats dans `simulation/resultats.json` et `simulation/resultats.txt` (daté, avec sa configuration).
+`apps/server/outils/equilibre.ts` fait jouer de vraies parties du moteur par ses bots, avec une horloge simulée : 300 parties par effectif le 22 décembre 2026 (900 à 8 joueurs pour la partie de 90 minutes). À relancer après tout changement de réglage : `cd apps/server ; npx tsx outils/equilibre.ts --duree 90`.
 
-Commande : `python3 -I simulation/simuler.py 2000` (environ 2 min 30 s pour 16 configurations).
+**À lire avec prudence.** Les bots répondent plus vite que des gens, ne s’allient pas et ne se vengent pas. Les durées de partie sont donc des minimums. Avec 300 parties, un écart de deux ou trois points ne veut rien dire.
 
-**Ce qui est simulé.** Le Potager de Saturne (`packages/shared/src/plateaux/potager-saturne.json`), tour par tour : chaque joueur utilise un objet avec une probabilité de 65 % à son tour, lance le dé, choisit sa route (il vise le Blink s’il a 20 pièces, préfère les cases Bleues et Cadeau), achète le Blink en le traversant, puis le Blink est déplacé tout de suite. Le mini-jeu suit le passage de tous les joueurs : le rang vient d’un tirage biaisé par une compétence individuelle (écart-type 0,5). Sont simulés : les 9 objets, les 14 événements Chaos, la case Vol de Blink et sa consolation, les pièges, le rattrapage, l’objet gratuit du gagnant (tirage au hasard, le choix parmi 3 n’est pas simulé), le premier Blink sur P11, et **3 catégories de bonus** simplifiées (victoires au mini-jeu, objets utilisés, pièces dépensées) dont 2 tirées. Les 12 catégories réelles de `06-bonus-de-fin.md` ne sont pas toutes simulées.
+### Partie de 90 minutes, celle qui est proposée par défaut
 
-### Résultats du 21 décembre 2026
+| Mesure | 3 joueurs | 4 joueurs | 6 joueurs | 8 joueurs |
+| --- | ---: | ---: | ---: | ---: |
+| Tours de table | 11,0 | 10,0 | 9,0 | 8,0 |
+| Durée de la partie, avec des bots (min) | 84,0 | 80,9 | 81,4 | 78,2 |
+| Blinks par joueur, avant bonus | 1,03 | 0,84 | 0,54 | 0,48 |
+| Joueurs sans Blink, avant bonus | 18,4 % | 26,2 % | 48,9 % | 55,7 % |
+| Blinks par joueur, à la fin | 1,70 | 1,58 | 1,18 | 1,08 |
+| Joueurs sans Blink, à la fin | 6,1 % | 5,3 % | 14,7 % | 19,5 % |
+| Le plus de Blinks vu | 3 | 3 | 3 | 3 |
+| Le premier achat de la partie, au tour | 5,0 | 4,4 | 4,4 | 3,3 |
+| Blinks filants, par partie | 2,0 | 3,0 | 3,9 | 4,8 |
+| Les Blinks filants changent le vainqueur | 24,0 % | 21,7 % | 31,7 % | 34,0 % |
+| Blinks volés, par partie | 0,4 | 0,6 | 1,0 | 1,7 |
+| Écart entre premier et dernier, en Blinks | 1,39 | 1,48 | 1,74 | 2,12 |
+| Pièces par joueur, à la fin | 85,4 | 82,9 | 79,0 | 73,9 |
+| Tours avec de quoi payer son Blink | 50,1 % | 48,2 % | 50,3 % | 62,8 % |
+| Tours avec un choix de route | 65,4 % | 64,7 % | 64,9 % | 64,7 % |
+| Tours avec une rencontre | 49,1 % | 51,3 % | 54,2 % | 57,8 % |
+| Tours avec un objet joué | 28,9 % | 26,3 % | 23,1 % | 20,7 % |
+| Tour d’un joueur, en moyenne | 23,4 s | 23,2 s | 22,9 s | 22,9 s |
+| Tour de table, plateau seul | 88,9 s | 111,3 s | 156,6 s | 202,3 s |
 
-Configuration : 0 pièce au départ, Blink à 20 sur P11 au départ, +4 / −2, gains de 15 à 4, objet gratuit actif, 9 objets à la Station, 2 catégories de bonus. 2 000 parties par ligne. Nombre de tours et durée selon `07-regles-generales.md`.
+### Ce que font les attractions, en 90 minutes
 
-| Durée | Joueurs | Tours | Blinks par joueur avant bonus | 1er achat (tour moyen) | Joueurs à 0 Blink | Changements de leader | Objets dépensés | Écart 1er-dernier avant / après bonus | Retournement par le bonus | Pièces non dépensées |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 30 min | 3 | 5 | 0,76 | 3,8 | 36 % | 1,23 | 7,5 % | 1,11 / 2,19 | 38 % | 39 |
-| 30 min | 4 | 4 | 0,54 | 3,4 | 48 % | 1,25 | 4,0 % | 0,98 / 2,07 | 50 % | 35 |
-| 30 min | 6 | 4 | 0,47 | 3,4 | 55 % | 1,55 | 3,8 % | 1,06 / 2,11 | 62 % | 36 |
-| 30 min | 8 | 4 | 0,43 | 3,4 | 59 % | 1,69 | 3,6 % | 1,09 / 2,04 | 68 % | 38 |
-| 60 min | 3 | 11 | 2,15 | 5,0 | 6 % | 2,55 | 15,3 % | 1,77 / 2,71 | 31 % | 66 |
-| 60 min | 4 | 10 | 1,85 | 4,8 | 8 % | 3,07 | 16,8 % | 1,89 / 2,74 | 42 % | 60 |
-| 60 min | 6 | 9 | 1,47 | 4,8 | 16 % | 3,48 | 17,9 % | 2,25 / 2,98 | 50 % | 57 |
-| 60 min | 8 | 8 | 1,21 | 4,6 | 23 % | 3,51 | 19,1 % | 2,29 / 2,96 | 54 % | 53 |
-| 90 min | 3 | 18 | 3,81 | 5,6 | 1 % | 3,76 | 17,1 % | 2,26 / 3,10 | 27 % | 98 |
-| 90 min | 4 | 16 | 3,17 | 5,4 | 1 % | 4,46 | 18,9 % | 2,37 / 3,12 | 39 % | 88 |
-| 90 min | 6 | 14 | 2,54 | 5,6 | 4 % | 4,96 | 19,2 % | 2,98 / 3,63 | 42 % | 81 |
-| 90 min | 8 | 12 | 2,01 | 5,6 | 10 % | 4,84 | 19,5 % | 3,11 / 3,74 | 44 % | 74 |
+| Mesure | 3 joueurs | 4 joueurs | 6 joueurs | 8 joueurs |
+| --- | ---: | ---: | ---: | ---: |
+| Attraction atteinte, part des tours | 22,2 % | 22,7 % | 22,3 % | 22,4 % |
+| Péage payé, part des tours | 3,0 % | 3,5 % | 4,9 % | 5,2 % |
+| Duel, part des tours | 5,6 % | 8,8 % | 14,6 % | 20,5 % |
+| Pousses plantées, par partie | 1,6 | 1,8 | 2,5 | 2,9 |
+| Péages, par partie | 1,0 | 1,5 | 2,8 | 3,5 |
+| Lunette, par partie | 1,6 | 2,1 | 2,9 | 3,4 |
+| Pie, par partie | 1,3 | 1,6 | 2,2 | 2,8 |
+| Cueillette, par partie | 1,0 | 1,3 | 1,4 | 1,3 |
+| Paniers perdus à la Cueillette | 49,5 % | 52,4 % | 51,2 % | 51,1 % |
+| Citerne vidée, par partie | 0,9 | 1,0 | 1,3 | 1,5 |
+| Pièces prises dans la Citerne | 21,3 | 23,1 | 23,4 | 25,0 |
 
-Avec le nombre de tours par défaut du moteur (12), mêmes réglages :
+### Avant et après, à nombre de tours presque égal
 
-| Joueurs | Blinks par joueur avant bonus | 1er achat (tour moyen) | Joueurs à 0 Blink | Changements de leader | Objets dépensés | Écart avant / après bonus | Retournement par le bonus | Vainqueur ≠ leader 3 tours avant la fin | Pièces non dépensées |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 3 | 2,43 | 5,1 | 4 % | 2,67 | 15,3 % | 1,86 / 2,77 | 30 % | 39 % | 70 |
-| 4 | 2,29 | 5,1 | 4 % | 3,58 | 17,5 % | 2,08 / 2,87 | 40 % | 49 % | 70 |
-| 6 | 2,14 | 5,4 | 7 % | 4,37 | 18,3 % | 2,76 / 3,39 | 44 % | 59 % | 72 |
-| 8 | 2,04 | 5,5 | 9 % | 4,96 | 19,7 % | 3,16 / 3,76 | 44 % | 62 % | 73 |
+Avant : carte de 55 cases, ni Clairière ni attractions, deux Blinks filants cumulables, partie de 60 minutes d’alors (11, 10, 9 et 8 tours).
+
+| Mesure | 3 joueurs | 4 joueurs | 6 joueurs | 8 joueurs |
+| --- | ---: | ---: | ---: | ---: |
+| Tours de table | 11,0 | 10,0 | 9,0 | 8,0 |
+| Blinks par joueur, avant bonus | 1,16 | 0,91 | 0,64 | 0,46 |
+| Joueurs sans Blink, avant bonus | 11,6 % | 23,3 % | 40,4 % | 55,2 % |
+| Blinks par joueur, à la fin | 1,83 | 1,41 | 0,97 | 0,71 |
+| Joueurs sans Blink, à la fin | 4,9 % | 12,0 % | 26,7 % | 41,4 % |
+| Le plus de Blinks vu | 4 | 4 | 4 | 3 |
+| Blinks volés, par partie | 0,3 | 0,4 | 0,9 | 1,0 |
+| Écart entre premier et dernier, en Blinks | 1,80 | 1,87 | 1,98 | 1,84 |
+| Pièces par joueur, à la fin | 76,1 | 74,6 | 74,2 | 71,4 |
+| Tours avec de quoi payer son Blink | 45,8 % | 46,2 % | 48,2 % | 49,4 % |
+| Tours avec un choix de route | 43,0 % | 43,0 % | 42,9 % | 42,8 % |
+| Tours avec une rencontre | 27,3 % | 26,6 % | 25,0 % | 23,4 % |
+| Tours avec un objet joué | 24,9 % | 22,3 % | 19,3 % | 16,8 % |
+| Tour d’un joueur, en moyenne | 19,6 s | 19,3 s | 18,9 s | 18,5 s |
+| Tour de table, plateau seul | 76,4 s | 94,4 s | 131,1 s | 165,3 s |
+
+Même carte et mêmes règles qu’aujourd’hui en 90 minutes, **attractions coupées** :
+
+| Mesure | 3 joueurs | 4 joueurs | 6 joueurs | 8 joueurs |
+| --- | ---: | ---: | ---: | ---: |
+| Blinks par joueur, avant bonus | 1,17 | 0,98 | 0,67 | 0,59 |
+| Joueurs sans Blink, avant bonus | 10,1 % | 15,4 % | 36,9 % | 46,6 % |
+| Blinks par joueur, à la fin | 1,84 | 1,71 | 1,30 | 1,16 |
+| Joueurs sans Blink, à la fin | 3,4 % | 3,2 % | 10,4 % | 17,7 % |
+| Blinks volés, par partie | 0,1 | 0,1 | 0,3 | 0,4 |
+| Écart entre premier et dernier, en Blinks | 1,42 | 1,48 | 1,72 | 2,22 |
+| Pièces par joueur, à la fin | 76,4 | 74,7 | 74,5 | 73,1 |
+| Tours avec de quoi payer son Blink | 45,4 % | 44,9 % | 46,6 % | 62,3 % |
+| Tours avec un choix de route | 66,0 % | 65,4 % | 66,0 % | 65,1 % |
+| Tours avec une rencontre | 24,3 % | 22,8 % | 21,3 % | 21,0 % |
+| Tours avec un objet joué | 25,2 % | 22,6 % | 19,5 % | 17,5 % |
+| Tour d’un joueur, en moyenne | 19,9 s | 19,4 s | 19,0 s | 18,7 s |
+| Tour de table, plateau seul | 77,1 s | 95,0 s | 132,0 s | 167,8 s |
+
+### Parties de 60 et de 120 minutes
+
+60 minutes :
+
+| Mesure | 3 joueurs | 4 joueurs | 6 joueurs | 8 joueurs |
+| --- | ---: | ---: | ---: | ---: |
+| Tours de table | 7,0 | 6,0 | 6,0 | 5,0 |
+| Durée de la partie, avec des bots (min) | 54,3 | 49,5 | 55,0 | 49,9 |
+| Blinks par joueur, avant bonus | 0,76 | 0,54 | 0,39 | 0,25 |
+| Joueurs sans Blink, avant bonus | 33,8 % | 48,8 % | 62,8 % | 75,8 % |
+| Blinks par joueur, à la fin | 1,43 | 1,26 | 1,02 | 0,81 |
+| Joueurs sans Blink, à la fin | 10,3 % | 12,1 % | 21,7 % | 34,8 % |
+| Le plus de Blinks vu | 3 | 3 | 3 | 3 |
+| Le premier achat de la partie, au tour | 3,7 | 3,5 | 3,3 | 3,2 |
+| Blinks filants, par partie | 2,0 | 2,9 | 3,8 | 4,5 |
+| Les Blinks filants changent le vainqueur | 22,0 % | 20,0 % | 34,0 % | 31,0 % |
+
+120 minutes :
+
+| Mesure | 3 joueurs | 4 joueurs | 6 joueurs | 8 joueurs |
+| --- | ---: | ---: | ---: | ---: |
+| Tours de table | 15,0 | 14,0 | 12,0 | 11,0 |
+| Durée de la partie, avec des bots (min) | 113,5 | 112,0 | 107,2 | 106,5 |
+| Blinks par joueur, avant bonus | 1,28 | 1,06 | 0,69 | 0,60 |
+| Joueurs sans Blink, avant bonus | 9,2 % | 16,7 % | 35,9 % | 44,8 % |
+| Blinks par joueur, à la fin | 1,95 | 1,81 | 1,34 | 1,20 |
+| Joueurs sans Blink, à la fin | 2,6 % | 2,8 % | 10,2 % | 13,8 % |
+| Le plus de Blinks vu | 4 | 3 | 3 | 3 |
+| Le premier achat de la partie, au tour | 6,3 | 5,9 | 5,6 | 4,2 |
+| Blinks filants, par partie | 2,0 | 3,0 | 3,9 | 4,8 |
+| Les Blinks filants changent le vainqueur | 29,0 % | 25,7 % | 31,7 % | 28,7 % |
 
 ### Lecture
 
-- **Blinks par joueur** : environ 2 à 2,4 en 12 tours, mais seulement 0,4 à 0,8 en 30 minutes (4 ou 5 tours) et 1,2 à 2,1 en 60 minutes selon le nombre de joueurs. Avec 0 pièce au départ et un prix de 20, le premier achat arrive en moyenne au tour 3,4 à 3,8 en 30 minutes et 4,6 à 5,6 sinon : la partie de 30 minutes est trop courte pour que la moitié des joueurs achète un Blink (36 à 59 % finissent à 0 Blink). Le prix du Blink n’étant plus indexé sur les tours, c’est un point à trancher avant de proposer le format 30 minutes.
-- **Écart premier / dernier** : 1,0 à 3,2 Blinks avant bonus, 2,0 à 3,8 après. Il croît avec le nombre de joueurs, en partie parce que le maximum et le minimum d’un échantillon plus grand sont plus éloignés.
-- **Retournements** : 2,7 à 5 changements de leader par partie de 12 tours : la course reste ouverte. Le vainqueur final diffère du leader de 3 tours avant la fin dans 49 % des parties à 4 joueurs et 62 % à 8 (bonus compris).
-- **Bonus de fin** : il renverse le premier dans 30 à 44 % des parties de 12 tours et jusqu’à 54 % à 8 joueurs en 60 minutes. Le tirage d’une seule catégorie au lieu de deux ramène cette fréquence à 34 % (4 joueurs) et 30 % (8 joueurs) en 12 tours (`09-reglages-de-test.md`). La cible de `09` est une partie sur trois au plus.
-- **Objets** : 15 à 20 % des pièces gagnées en 60 et 90 minutes et à 12 tours, dans la cible de 12 à 20 %. En 30 minutes : 3,6 à 7,5 %, faute d’occasions.
-- **Pièces non dépensées** : environ 70 par joueur en fin de partie de 12 tours (soit 3,5 Blinks), contre une cible de moins de 20. Les pièces ne sont donc pas le facteur limitant : c’est l’accès au Blink (un seul emplacement actif, un achat par joueur et par tour) qui borne le nombre de Blinks. Piste à évaluer plus tard, non décidée : un rattrapage portant sur l’accès au Blink plutôt que sur les pièces (`09-reglages-de-test.md`). Si les joueurs crouleront sous les pièces à la partie de test, les leviers sont les gains de rang, le prix des objets ou le prix du Blink.
-- **Premier Blink sur P11** : en 12 tours, 4 joueurs, le premier achat se fait au tour 5,1 et le joueur moyen obtient 2,25 Blinks, contre 1,48 Blink et un premier achat au tour 8,0 quand le premier Blink est sur P01, l’emplacement le plus proche du départ (1 500 parties, même simulation). Dans cette simulation, un premier Blink plus loin du départ n’est donc pas un handicap : le joueur gagne d’abord ses 20 pièces en chemin, puis le Blink est replacé près des joueurs qui n’ont pas acheté.
+- **Le plateau fait bien plus choisir.** Environ un tour sur deux apporte une rencontre, contre un sur quatre avant, et deux tours sur trois un choix de route, contre quatre sur dix.
+- **Moins de joueurs finissent sans Blink à partir de 4** : 12,0 → 5,3 % à 4 joueurs, 26,7 → 14,7 % à 6, 41,4 → 19,5 % à 8 (4,9 → 6,1 % à 3). Le progrès vient de la règle des Blinks filants (un par joueur, plus nombreux quand on est nombreux), pas des attractions. Personne ne dépasse 4 Blinks.
+- **Les attractions ont un coût : on achète moins.** Avant bonus, elles font passer les joueurs sans Blink de 15,4 à 26,2 % à 4 joueurs, de 36,9 à 48,9 % à 6 et de 46,6 à 55,7 % à 8. La Lunette, qui éloigne le Blink de celui qui allait le prendre, en est la principale cause ; à 15 ou 20 pièces au lieu de 10, le résultat ne bouge pas.
+- **À 8 joueurs, 20 pièces au lieu de 30.** À 30, en 8 tours, on mesurait 0,38 Blink par joueur avant bonus, 23 % de joueurs sans Blink à la fin, et un vainqueur changé par les Blinks filants dans 47 % des parties.
+- **Le péage est à 5 pièces.** Une Pousse rapporte en moyenne 4,5, 6,0, 8,4 et 8,6 pièces à 3, 4, 6 et 8 joueurs ; avec un péage de 3, elle en rapportait 2,6, 4,2, 4,9 et 5,5, donc souvent moins que les 5 pièces de la Graine.
+- **60 minutes à 8 joueurs est trop court** : 5 tours, et plus d’un tiers des joueurs sans Blink malgré les bonus.
 
-### Leviers testés (1 500 parties, 12 tours, 4 / 8 joueurs, autres valeurs inchangées)
+## Ancienne simulation
 
-| Changement | Blinks par joueur avant bonus | 1er achat (tour) | Écart avant / après bonus | Retournement par le bonus | Pièces non dépensées |
-| --- | --- | --- | --- | --- | --- |
-| Valeurs retenues (premier Blink sur P11) | 2,25 / 2,01 | 5,1 / 5,6 | 2,10 / 2,93 ; 3,14 / 3,71 | 40 % / 44 % | 71 / 73 |
-| `pieces_depart` = 10 | 2,51 / 2,21 | 4,4 / 4,9 | 2,15 / 2,96 ; 3,26 / 3,84 | 38 % / 42 % | 74 / 78 |
-| `categories_tirees` = 1 | 2,25 / 2,01 | 5,1 / 5,6 | 2,10 / 2,48 ; 3,14 / 3,41 | 34 % / 30 % | 71 / 73 |
-| Premier Blink sur P01 (le plus proche du départ) | 1,48 / 1,39 | 8,0 / 7,7 | 1,74 / 2,60 ; 2,53 / 3,18 | 41 % / 48 % | 79 / 79 |
+> **Remplacée le 22 décembre 2026 par `apps/server/outils/equilibre.ts`.** `simuler.py` réécrivait les règles à part ; il ne connaît ni la Clairière, ni les attractions, ni les duels, ni le Crépuscule. Ses résultats portent sur la carte de 55 cases, sauf mention contraire. Le relancer aujourd’hui mêlerait la nouvelle carte aux anciennes règles.
 
-Lectures :
+Fichiers : `simulation/simuler.py` (Python 3, aucune dépendance), `simulation/reglages.json`, résultats dans `simulation/resultats.json` et `simulation/resultats.txt` (daté, avec sa configuration).
 
-- 10 pièces de départ avancent le premier achat de 0,7 tour environ et ajoutent 0,2 à 0,26 Blink par joueur : l’effet est modeste.
-- Passer à 1 catégorie de bonus réduit le renversement de 6 points à 4 joueurs et de 14 points à 8 joueurs.
-- Les leviers du 18 décembre (prix du Blink à 15 ou 25, gains +1, sans Vol de Blink, Blink au hasard) portaient sur l’ancien plateau et n’ont pas été refaits.
+Commande : `python3 -I simulation/simuler.py 1500` (environ quatre minutes pour 20 configurations et la comparaison sans et avec événements).
+
+**Ce qui est simulé.** Le Potager de Saturne à 55 cases, tour par tour : chaque joueur utilise un objet avec une probabilité de 65 % à son tour, lance le dé, choisit sa route (il vise le Blink s’il a de quoi payer son prix, préfère les cases Bleues et Cadeau), achète d’office le Blink en le traversant, puis le Blink est déplacé tout de suite. Il fait halte à la première Station du tour s’il peut y acheter quelque chose. Le mini-jeu suit le passage de tous les joueurs : le rang vient d’un tirage biaisé par une compétence individuelle (écart-type 0,5). Sont simulés : les 9 objets, les 14 événements Chaos, les 11 événements du plateau, la case Vol de Blink et sa consolation, les pièges, le rattrapage, l’objet gratuit du gagnant (tirage au hasard, le choix parmi 3 n’est pas simulé), le premier Blink sur P11, et les **12 catégories de Blinks filants** de `06-bonus-de-fin.md`, dont 2 tirées.
+
+### Résultats du 22 décembre 2026 : Blinks en fin de partie, bonus compris
+
+1 500 parties par ligne. « Meilleur » désigne le joueur qui a le plus de Blinks à la fin de chaque partie.
+
+| Partie | Joueurs | Tours | Meilleur : médiane | Meilleur : 99e centile | Meilleur à 4 ou plus | Meilleur à 5 ou plus | Joueurs à 0 Blink | 1er achat (tour moyen) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 8 tours | 3 | 8 | 2 | 4 | 3,9 % | 0,00 % | 11 % | 5,3 (au plus tôt 2) |
+| 8 tours | 4 | 8 | 2 | 4 | 2,3 % | 0,00 % | 16 % | 5,3 (au plus tôt 3) |
+| 8 tours | 6 | 8 | 2 | 3 | 0,7 % | 0,00 % | 28 % | 5,4 (au plus tôt 3) |
+| 8 tours | 8 | 8 | 2 | 3 | 0,5 % | 0,00 % | 38 % | 5,4 (au plus tôt 3) |
+| 30 min | 3 | 5 | 2 | 4 | 2,2 % | 0,00 % | 20 % | 3,9 (au plus tôt 2) |
+| 30 min | 4 | 4 | 2 | 3 | 0,1 % | 0,00 % | 40 % | 3,4 (au plus tôt 2) |
+| 30 min | 6 | 4 | 2 | 3 | 0,0 % | 0,00 % | 54 % | 3,4 (au plus tôt 2) |
+| 30 min | 8 | 4 | 2 | 3 | 0,1 % | 0,00 % | 61 % | 3,4 (au plus tôt 2) |
+| 60 min | 3 | 11 | 3 | 4 | 12,5 % | 0,00 % | 3 % | 5,9 (au plus tôt 2) |
+| 60 min | 4 | 10 | 2 | 4 | 6,1 % | 0,00 % | 9 % | 5,9 (au plus tôt 2) |
+| 60 min | 6 | 9 | 2 | 4 | 1,2 % | 0,00 % | 22 % | 5,8 (au plus tôt 2) |
+| 60 min | 8 | 8 | 2 | 3 | 0,7 % | 0,00 % | 37 % | 5,4 (au plus tôt 3) |
+| 90 min | 3 | 18 | 3 | 4 | 22,7 % | 0,33 % | 0 % | 8,0 (au plus tôt 3) |
+| 90 min | 4 | 16 | 3 | 4 | 11,6 % | 0,00 % | 2 % | 8,1 (au plus tôt 3) |
+| 90 min | 6 | 14 | 2 | 4 | 3,1 % | 0,00 % | 9 % | 8,3 (au plus tôt 3) |
+| 90 min | 8 | 12 | 2 | 3 | 0,7 % | 0,00 % | 24 % | 7,7 (au plus tôt 3) |
+
+Avec l’ancienne règle (20 pièces, prix fixe), à 8 tours, sur l’ancien plateau de 64 cases et sans événements, le meilleur dépassait 4 Blinks dans 18,1 % des parties à 3 joueurs, 14,4 % à 4, 10,0 % à 6 et 5,3 % à 8 (1 000 parties par ligne).
+
+**Contrôle dans le vrai moteur**, joué par ses propres bots (8 tours, 200 parties par effectif et par réglage, sans événements → avec) :
+
+| Joueurs | Meilleur : médiane | Meilleur : 99e centile | Meilleur : maximum vu | Parties à plus de 4 Blinks | Joueurs à 0 Blink | 1er achat (tour moyen) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 3 | 2 → 2 | 4 → 4 | 4 → 4 | 0 → 0 | 11 % → 10 % | 5,3 → 5,2 |
+| 4 | 2 → 2 | 3 → 4 | 4 → 4 | 0 → 0 | 16 % → 18 % | 5,3 → 5,3 |
+| 6 | 2 → 2 | 3 → 3 | 3 → 3 | 0 → 0 | 32 % → 30 % | 5,5 → 5,4 |
+| 8 | 2 → 2 | 3 → 3 | 3 → 4 | 0 → 0 | 42 % → 42 % | 5,4 → 5,4 |
+
+Aucune bourse n’est passée sous 0 dans ces 1 600 parties.
+
+### Autres mesures (mêmes parties simulées)
+
+| Partie | Joueurs | Tours | Blinks par joueur avant bonus | Joueurs à 0 avant bonus | Changements de leader | Objets dépensés | Écart 1er-dernier avant / après bonus | Retournement par le bonus | Pièces non dépensées | Joueurs qui pourraient payer un Blink de plus |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 8 tours | 3 | 8 | 0,82 | 24 % | 1,77 | 17,4 % | 0,72 / 1,67 | 40 % | 50 | 41 % |
+| 8 tours | 4 | 8 | 0,74 | 30 % | 2,11 | 19,4 % | 0,98 / 1,76 | 52 % | 52 | 46 % |
+| 8 tours | 6 | 8 | 0,58 | 43 % | 2,63 | 22,6 % | 1,07 / 1,91 | 67 % | 53 | 54 % |
+| 8 tours | 8 | 8 | 0,50 | 51 % | 3,03 | 25,0 % | 1,08 / 1,85 | 72 % | 54 | 61 % |
+| 30 min | 3 | 5 | 0,59 | 43 % | 1,29 | 12,2 % | 0,94 / 1,78 | 42 % | 39 | 60 % |
+| 30 min | 4 | 4 | 0,35 | 65 % | 1,33 | 7,5 % | 0,95 / 1,90 | 53 % | 37 | 68 % |
+| 30 min | 6 | 4 | 0,26 | 74 % | 1,59 | 8,5 % | 0,95 / 1,76 | 66 % | 38 | 76 % |
+| 30 min | 8 | 4 | 0,22 | 78 % | 1,79 | 9,3 % | 0,97 / 1,62 | 75 % | 39 | 80 % |
+| 60 min | 3 | 11 | 1,18 | 8 % | 2,26 | 19,4 % | 0,85 / 1,76 | 39 % | 59 | 43 % |
+| 60 min | 4 | 10 | 0,96 | 17 % | 2,50 | 21,2 % | 1,04 / 1,82 | 49 % | 58 | 48 % |
+| 60 min | 6 | 9 | 0,68 | 36 % | 2,91 | 24,0 % | 1,19 / 1,95 | 64 % | 57 | 55 % |
+| 60 min | 8 | 8 | 0,50 | 51 % | 2,93 | 25,1 % | 1,08 / 1,86 | 70 % | 54 | 60 % |
+| 90 min | 3 | 18 | 1,58 | 1 % | 3,20 | 20,9 % | 0,84 / 1,67 | 42 % | 78 | 31 % |
+| 90 min | 4 | 16 | 1,32 | 5 % | 3,75 | 22,9 % | 1,05 / 1,84 | 51 % | 76 | 39 % |
+| 90 min | 6 | 14 | 0,97 | 15 % | 4,05 | 25,9 % | 1,24 / 1,88 | 59 % | 75 | 45 % |
+| 90 min | 8 | 12 | 0,70 | 33 % | 4,15 | 27,9 % | 1,23 / 2,04 | 69 % | 71 | 49 % |
+
+### Lecture
+
+- **Plafond** : en 8 tours, 4 Blinks sort dans 0,5 à 4 % des parties et 5 n’est apparu dans aucune. Le seul cas à 5 Blinks est la partie de 90 minutes à 3 joueurs, dans 0,33 % des parties.
+- **Joueurs à 0 Blink** : c’est le prix de la règle des 5 cases. En 8 tours, bonus compris, 11 % des joueurs finissent sans Blink à 3 joueurs, 16 % à 4, 28 % à 6 et 38 % à 8. Sur la même carte sans cette distance, ils seraient 7, 8, 12 et 18 % ; avec 3 cases au lieu de 5, 9, 11, 20 et 28 % (800 parties). Dans la partie la plus courte (4 tours, 8 joueurs), ils sont 61 %.
+- **Le frein est la distance, pas l’argent.** À la fin d’une partie de 8 tours, il reste 50 à 54 pièces par joueur, et 41 à 61 % des joueurs auraient de quoi payer un Blink de plus. Avec un prix de base de 20 au lieu de 30, les joueurs qui n’achètent aucun Blink passent de 53 à 50 % à 8 joueurs, et de 34 à 28 % à 4 (8 tours, 800 parties).
+- **La Station sert davantage** : 17 à 25 % des pièces partent en objets en 8 tours, contre 11 à 13 % quand il fallait s’arrêter sur la case, malgré 11 Stations au lieu de 6. Un joueur ouvre la fenêtre d’achat environ une fois tous les cinq tours.
+- **Le revers : les Blinks filants décident souvent.** Avec des Blinks rares, les scores sont serrés. En 8 tours, le bonus change le vainqueur dans 40 % des parties à 3 joueurs, 52 % à 4, 67 % à 6 et 72 % à 8. La cible d’une partie sur trois au plus (`09-reglages-de-test.md`) n’est pas tenue.
+- **Joueurs forts** (mesure faite sur l’ancien plateau de 64 cases, sans événements) : avec un écart de compétence triplé et des joueurs qui foncent toujours vers le Blink, 4 Blinks sort dans 3 à 9 % des parties de 8 tours et 5 n’apparaît pas (500 parties).
+
+### Moins de joueurs sans Blink : pistes mesurées, non appliquées
+
+Rien de ce tableau n’est dans le jeu. Il compare des pistes qui respectent les règles de Rocma : jamais plus de 4 Blinks en 8 tours, jamais de Blink juste devant un joueur. Partie de 8 tours, 800 parties par case, à 3 / 4 / 6 / 8 joueurs, en %.
+
+| Piste | Joueurs qui n’achètent aucun Blink | Joueurs à 0 Blink, bonus compris | Meilleur à 4 | Les Blinks filants changent le vainqueur |
+| --- | --- | --- | --- | --- |
+| **Aujourd’hui** | 25 / 34 / 45 / 53 | 10 / 16 / 28 / 38 | 3,4 / 2,1 / 1,2 / 0,2 | 39 / 52 / 68 / 68 |
+| A. Le Blink se pose près d’un joueur qui en a le moins | 22 / 28 / 42 / 52 | 10 / 13 / 25 / 37 | 4,2 / 1,5 / 0,6 / 0,1 | 37 / 52 / 68 / 72 |
+| B. Trois Blinks filants au lieu de deux, un par joueur au plus | 25 / 34 / 45 / 53 | 3 / 8 / 20 / 31 | 0,0 / 0,0 / 0,0 / 0,0 | 11 / 28 / 50 / 61 |
+| A et B ensemble | 22 / 28 / 42 / 52 | 3 / 7 / 18 / 29 | 0,0 / 0,0 / 0,0 / 0,0 | 10 / 25 / 51 / 65 |
+| C. Un second Blink à partir de 6 joueurs | – / – / 34 / 41 | – / – / 19 / 27 | – / – / 1,6 / 1,4 | – / – / 62 / 70 |
+
+- **A et B ensemble** sont la piste conseillée. A déplace le Blink vers les joueurs en retard au lieu du milieu du groupe. B donne un Blink filant de plus, à trois joueurs différents. À 8 joueurs, la part de joueurs sans Blink passe de 38 à 29 %, et à 4 joueurs de 16 à 7 %. Le vainqueur change aussi moins souvent au dernier moment. En échange, plus personne n’atteint 4 Blinks.
+- **C** agit sur la cause : à 8, un seul Blink pour toute la table. C’est aussi le chantier le plus lourd (moteur, télé, téléphone), à garder pour après le 31.
+
+### Leviers comparés (8 tours, 500 parties, à 3 / 4 / 6 / 8 joueurs)
+
+Mesure faite sur l’ancien plateau de 64 cases, sans événements : elle sert à comparer les leviers entre eux, pas à prévoir une partie d’aujourd’hui.
+
+| Levier | Meilleur à 4 ou plus (%) | Meilleur à 5 ou plus (%) | Joueurs à 0 Blink (%) | Retournement par le bonus (%) |
+| --- | --- | --- | --- | --- |
+| Ancienne règle : 20, prix fixe | 55 / 46 / 42 / 37 | 16,8 / 13,8 / 7,4 / 6,6 | 3 / 5 / 8 / 13 | 36 / 45 / 44 / 49 |
+| **Règle retenue : 30, puis +30 par Blink** | 5 / 7 / 2 / 1 | 0 | 10 / 12 / 13 / 16 | 31 / 43 / 60 / 66 |
+| 30, puis +15 par Blink | 12 / 8 / 5 / 3 | 0 | 8 / 10 / 12 / 16 | 29 / 47 / 58 / 65 |
+| 25, puis +25 par Blink | 15 / 9 / 7 / 3 | 0 | 6 / 5 / 9 / 13 | 32 / 48 / 55 / 63 |
+| 35, puis +35 par Blink | 2 / 1 / 0 / 0 | 0 | 16 / 16 / 19 / 20 | 37 / 43 / 61 / 69 |
+| 40, prix fixe | 7 / 6 / 3 / 3 | 0 / 0,2 / 0 / 0 | 22 / 24 / 28 / 30 | 32 / 50 / 58 / 61 |
+| 20 fixe, gains de mini-jeu −30 % | 32 / 29 / 20 / 16 | 6,6 / 5,4 / 3,6 / 2,6 | 7 / 6 / 10 / 15 | 41 / 42 / 52 / 55 |
+| 20 fixe, sans Vol de Blink | 55 / 53 / 46 / 49 | 18,2 / 12,4 / 12,4 / 12,2 | 4 / 5 / 10 / 15 | 30 / 38 / 42 / 33 |
+| Règle retenue, 1 seule catégorie de bonus | 0 | 0 | 12 / 14 / 17 / 20 | 50 / 56 / 61 / 62 |
+| Règle retenue, 1 Blink filant au plus par joueur | 0 | 0 | 8 / 10 / 12 / 15 | 22 / 36 / 54 / 62 |
+
+Deux leçons pour la suite :
+
+- Passer à une seule catégorie de bonus ne réduit plus les renversements, contrairement à ce que montrait l’ancienne règle.
+- « 1 Blink filant au plus par joueur » les réduit un peu, mais rend 4 Blinks presque impossible. Cette option n’existe que dans la simulation (`bonus_fin.un_par_joueur`), pas dans le moteur.
 
 ## Limites
 
 - Pas de joueurs humains : pas d’alliances, pas de rancune, pas de vengeance par objet. Les objets ciblés sont sous-estimés dans l’équilibre.
-- Les mini-jeux sont tirés au hasard avec une compétence fixe : un joueur très fort remporterait plus. Un classement qui se répète renforce le premier ; le bonus de rattrapage devra être regardé.
-- Le Blink est replacé près des non-acheteurs (`blink.parmi` = 1) : une règle qui rend le jeu plus serré, mais prévisible. Elle peut se remplacer par un tirage au hasard parmi les 2 meilleurs (`blink.parmi` = 2).
-- La durée d’une manche n’est pas simulée (formule `8 + 25 × N + 200`) ; le temps réel par joueur et la durée du mini-jeu sont à mesurer en test.
-- Cinq éléments du moteur ne sont pas simulés : le choix de l’objet gratuit parmi 3, la fenêtre d’achat de 8 s, les arrivées en cours de partie, les 9 catégories de bonus absentes, la déconnexion.
+- Les mini-jeux sont tirés au hasard avec une compétence fixe : un joueur très fort remporterait plus. Un classement qui se répète renforce le premier ; le bonus de rattrapage devra être regardé.
+- Le Blink est replacé près des joueurs qui en ont le moins (`blink.parmi` = 1), à 5 cases au moins devant chacun : une règle qui rend le jeu plus serré, mais prévisible. Elle peut se remplacer par un tirage au hasard parmi les 2 meilleurs (`blink.parmi` = 2).
+- La durée d’une manche n’est pas simulée (formule `18 + 25 × N + 200`) ; le temps réel par joueur et la durée du mini-jeu sont à mesurer en test.
+- Quatre éléments du moteur ne sont pas simulés : le choix de l’objet gratuit parmi 3, la durée de la fenêtre d’achat, les arrivées en cours de partie, la déconnexion.

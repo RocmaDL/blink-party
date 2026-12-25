@@ -46,13 +46,15 @@ Si ça plante :
 - **Veille.** Dans un terminal, le script reste au premier plan et bloque la mise en veille (`systemd-inhibit`) ; Ctrl+C relâche le blocage sans arrêter la soirée. `--rendre-la-main` désactive ce comportement : réglez alors l’alimentation du PC sur « ne jamais suspendre ».
 - **Contrôle réseau.** Après le démarrage, le script appelle `/sante` (port 2567) et le site (port 3000) depuis l’IP du réseau et affiche OK ou ÉCHEC.
 - **Export Godot.** Exportez le plateau la veille (`npm run plateau:exporter`). Sans Godot, `soiree.sh` réutilise l’export déjà présent dans `apps/web/public/plateau/` (avec un avertissement).
+- **Outil de secours.** Pendant la partie, Claude peut mettre en pause, corriger, débloquer ou revenir en arrière. L’activer avant la soirée : [outils/secours/README.md](outils/secours/README.md).
 - **Sauvegarde.** `npm run sauvegarder` (`scripts/sauvegarder.sh`) écrit un `pg_dump` dans `sauvegardes/AAAA-MM-JJ-HHMM.sql` (dossier ignoré par git). Il est appelé automatiquement avant le lancement de la soirée et avant `arreter.sh --tout-effacer`. Restauration : `docker exec -i <conteneur db> psql -U blink -d blink < sauvegardes/FICHIER.sql`.
+- **Internet.** Trois mini-jeux en ont besoin : Balade ministère (vidéos YouTube), Blind test (extraits hébergés par Apple) et Mème pas peur, qui affiche les modèles d’Imgflip depuis leur site, avec un lien. Rien n’est copié dans le dépôt et les droits des images restent à leurs auteurs. Sans Internet, Mème pas peur utilise ses images de secours, du domaine public ou CC0 (`docs/mini-jeux/sources-meme-pas-peur.md`).
 - **Base indisponible.** Si PostgreSQL reste injoignable, le serveur démarre quand même avec la persistance en mémoire (avertissement dans les journaux) : la partie se joue, mais rien n’est conservé. Relancez le serveur une fois la base revenue.
 - **Exposition réseau.** Le serveur et le site écoutent sur `0.0.0.0` et le serveur répond avec CORS `*`. C’est acceptable uniquement sur un réseau de confiance (Wi-Fi de la maison) : jamais sur un réseau public ni exposé sur Internet.
 
 ## Jouer depuis un téléphone
 
-Le son de la télé n’a plus de bouton à l’écran : le Capitaine le coupe ou le rétablit avec l’interrupteur « Son de la télé » (feuille des réglages du lobby, ou menu du bandeau en partie). Le **déblocage** du son reste un geste sur la télé : le navigateur interdit tout son avant un premier appui (clic, touche ou télécommande) sur la page. Pour s’en passer, lancer Chrome de la télé avec `--autoplay-policy=no-user-gesture-required` (contournement non vérifié ici). Les réglages du lobby (« 60 min · Fête · fin vers … ») restent affichés sur la télé.
+Le son de la télé n’a plus de bouton à l’écran : le Capitaine le coupe ou le rétablit avec l’interrupteur « Son de la télé » (feuille des réglages du lobby, ou menu du bandeau en partie). Le **déblocage** du son reste un geste sur la télé : le navigateur interdit tout son avant un premier appui (clic, touche ou télécommande) sur la page. Pour s’en passer, lancer Chrome de la télé avec `--autoplay-policy=no-user-gesture-required` (contournement non vérifié ici). Les réglages du lobby (« 90 min · Fête · fin vers … ») restent affichés sur la télé.
 
 Le bandeau du téléphone contient un menu en haut à droite : inviter quelqu’un (dans le lobby), plein écran, changer son profil (dans le lobby) et quitter la partie. Un joueur qui quitte en cours de partie est remplacé par un bot. Dans le lobby, le Capitaine peut retirer un joueur depuis sa pastille. Un joueur n’apparaît à bord, sur la télé comme chez les autres, qu’après avoir appuyé sur « Embarquer ».
 
@@ -69,7 +71,7 @@ Le bandeau du téléphone contient un menu en haut à droite : inviter quelqu�
 
 ## Tester une partie courte
 
-Définissez `BLINK_TOURS_MAX=4` dans `.env` pour plafonner une partie à quatre tours et atteindre le podium en quelques minutes. Le serveur ignore cette variable si elle est vide ou ne contient pas un entier positif.
+Définissez `BLINK_TOURS_MAX=4` dans `.env` pour plafonner une partie à quatre tours. Comptez tout de même une demi-heure à quatre joueurs : chaque mini-jeu dure au moins 5 minutes. Le serveur ignore cette variable si elle est vide ou ne contient pas un entier positif.
 
 ## Structure et dépannage
 

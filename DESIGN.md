@@ -67,7 +67,7 @@ Télé : canevas 1920 × 1080, télé de 55″ vue à 3 m. Pour une télé de m
 
 | Élément télé | Taille |
 | --- | --- |
-| Tout texte, sans exception | 36 px (`--tv-min`) |
+| Tout texte, sauf le téléphone incrusté (voir ci-dessous) | 36 px (`--tv-min`) |
 | Consignes, récap | 44 px |
 | Chiffres mis en avant (récap, résultats, fin) | 56 px, Unbounded 800 |
 | Chiffres du classement permanent | 40 px, Unbounded 800 |
@@ -76,10 +76,12 @@ Télé : canevas 1920 × 1080, télé de 55″ vue à 3 m. Pour une télé de m
 | QR code | 420 px de côté au moins, noir sur blanc, marge blanche de 4 modules |
 | Zone sûre | 96 px à gauche et à droite, 54 px en haut et en bas |
 
+Le téléphone incrusté en bas à droite de la télé (touche T) est la seule exception : ses textes sont sous 36 px parce que c’est le reflet du téléphone du joueur actif, qui a les mêmes informations en main ; les spectateurs n’en ont pas besoin pour suivre.
+
 | Élément téléphone | Taille |
 | --- | --- |
 | Texte courant | 17 px (15 px au plus petit) |
-| Cible tactile | 48 × 48 px au moins, 8 px entre deux cibles |
+| Cible tactile | 48 × 48 px au moins, 8 px entre deux cibles. Seule exception : les lettres d’un clavier maison, 36 px de large et 60 px de haut au moins, sans trou entre deux touches |
 | Bouton principal | 64 px de haut |
 | Bouton du dé | disque de 200 px |
 | Zone d’action | moitié basse de l’écran ; rien d’utile dans le premier quart |
@@ -95,9 +97,40 @@ Télé : canevas 1920 × 1080, télé de 55″ vue à 3 m. Pour une télé de m
 
 - Huit astres : Anneau, Croissant, Comète, Caillou, Soleil, Nuage, Satellite, Fusée (`direction-artistique/assets/pion-*.svg`, couleur par `currentColor`).
 - Couleur et astre sont uniques dans une partie : ce qui est pris est grisé dans le profil.
-- 88 px sur le plateau. Pseudo dans une pastille de sa couleur, texte nuit 36 px, au-dessus du pion ; 12 caractères au plus.
-- Plusieurs pions sur une case : 2 ou 3 en rosace avec chacun son pseudo (étiquettes décalées en hauteur) ; 4 à 8 en rosace à 70 % (62 px) et une liste de pseudos sur panneau nuit à côté de la case.
+- 88 px sur le plateau. Pseudo dans une pastille de sa couleur, texte nuit 36 px, au-dessus du pion quand personne ne joue ; 12 caractères au plus.
+- En 3D, un astre en volume sur un socle de pièce de jeu (`outils/blender/pions.py`). Le visage regarde toujours la caméra et rien ne passe devant les yeux : blanc `--c-lampe` cerné de nuit, pupille nuit, un reflet.
+- Plusieurs pions sur une case : 2 ou 3 en rosace, 4 à 8 en rosace à 70 % (62 px). Pas de liste de noms à côté : la colonne des scores la remplace.
 - Joueur déconnecté : pion à 40 % d’opacité, mention « en orbite », jamais retiré du plateau.
+
+### Affichage pendant la partie (télé)
+
+Une question du spectateur, une seule place. Le centre et la droite de l’écran restent au plateau.
+
+| Question | Place | Contenu |
+| --- | --- | --- |
+| Où en est-on ? | en haut à gauche, pastille nuit | « Tour 5 sur 8 », Unbounded 600, 36 px |
+| Qui gagne ? | colonne à gauche, sous le tour | une ligne nuit de 70 px par joueur : astre, Blinks, pièces (40 px). Du premier au dernier. La ligne du joueur actif prend sa couleur |
+| Qui est qui ? | la même colonne, dépliée | les noms, seulement quand personne ne joue |
+| Que se passe-t-il ? | carte vedette, en bas à gauche | astre sur sa couleur, nom 52 px, cause 36 px, une phrase de 44 px, deux lignes au plus |
+| Événement qui arrête tout | titre de scène, en haut | la vedette s’efface pendant ce temps |
+
+- Paris sur le dé : gains et pertes dans une pastille à côté de la ligne du joueur, « +8 » ou « −14 », avec « 3 d’affilée » quand la série paie. « Mise tout » se dit dans la carte vedette pendant que le dé roule. Le téléphone ne donne le résultat qu’après la télé.
+- Pendant un tour, au-dessus des pions : le compteur de cases et les gains, rien d’autre. Un joueur touché pendant le tour d’un autre porte son nom.
+- Le classement ne se réordonne qu’entre deux joueurs.
+- Aucune autre information permanente : ce qui manque se dit dans la vedette.
+- Le compte à rebours n’apparaît que dans les dix dernières secondes, en haut à droite. Seule exception : le « 3, 2, 1 » avant un mini-jeu, en bas à gauche, à la suite de la phrase qui dit quel écran regarder (`--tv-affiche`) ; le téléphone compte en même temps.
+
+### Les lieux et les grands moments (télé)
+
+| Moment | Ce que voit la table |
+| --- | --- |
+| La Station | un étal à part, derrière un volet turquoise : les neuf objets et leur prix payé, l’effet de l’objet encadré sur l’ardoise, une barre de temps. L’achat reste secret : un paquet fermé |
+| Blink gagné | la scène s’assombrit autour du pion : il paie, l’œil vole jusqu’à lui, se montre dans ses rayons, entre dans le pion. Rayons dorés et étincelles dorées sont réservés au Blink |
+| Blink chipé | même projecteur, sur la victime puis sur celui qui chipe |
+| Fin de partie | le podium en 3D : troisième, deuxième, lumière sur la marche vide, puis le gagnant sous l’œil doré. Un nom n’apparaît qu’une fois son pion arrivé |
+
+- Un lieu à part a sa caméra et ses textes ; le reste de l’affichage s’efface ou reste entier, jamais à moitié.
+- Les objets ont une seule image : le modèle de l’étal, rendu en 256 px pour les téléphones (`apps/web/public/objets/`).
 
 ## 7. Cases
 
@@ -105,14 +138,24 @@ Trois indices par case : forme, couleur, symbole nuit au centre. 96 px de diam�
 
 | Case | Forme | Couleur | Symbole |
 | --- | --- | --- | --- |
-| Bleue | disque | `--c-case-bleue` | + |
-| Rouge | disque | `--c-store` | − |
+| Bleue | disque | `--c-case-bleue` | « +4 », le gain exact |
+| Rouge | disque | `--c-store` | « −2 », la perte exacte |
 | Blink | grand disque à 8 rayons | `--c-blink` | le Blink |
 | La Station (boutique) | carré arrondi | `--c-boutique` | devanture à auvent |
 | Chaos | disque festonné | `--c-chaos` | spirale |
+| Cadeau | hexagone | `--c-brume` | paquet, ruban `--c-store` |
+| Pie (`vol_blink`) | losange | violet `#9670FF` | masque de voleur, yeux crème |
+| Serre | arche | `--c-serre` | pousse à deux feuilles |
+| Lunette | octogone | `--c-lunette` | télescope sur pied |
+| Cueillette | pomme | `--c-cueillette` | pomme et sa feuille verte |
+| Citerne | goutte, plus grande que les cases ordinaires | `--c-citerne` | pièce au-dessus des vagues |
 | Générique (futures cases) | hexagone | `--c-brume` par défaut | icône libre, trait nuit |
 
-Une nouvelle case reprend le gabarit générique : une forme encore libre (losange, goutte, étoile à huit rais d’Aperçu), une couleur hors jaune, un symbole lisible à 40 px.
+- Le chiffre gravé vient de `reglages.json` : après un changement, `outils/blender/modeler.sh case_bleue case_rouge` (un test le rappelle).
+- Une case se tourne vers la caméra : son symbole se lit toujours à l’endroit.
+- Choix de route : une flèche en volume par route, à la couleur du joueur, avec le nom de la route écrit contre elle. Elles s’effacent dès que le pion part.
+
+Une nouvelle case reprend le gabarit générique : une forme encore libre (l’étoile à huit rais d’Aperçu, par exemple), une couleur hors jaune, un symbole lisible à 40 px.
 
 ## 8. Mouvement
 
@@ -122,9 +165,12 @@ On n’anime que `transform` et `opacity` (et `scale`, `alpha`, `position` côt�
 | --- | --- |
 | Clin d’œil du Blink | 470 ms (fermeture 90, tenue 120, ouverture 260) |
 | Transition « paupières » | 600 ms (220 fermeture, 100 noir, 280 ouverture) |
-| Pas d’un pion d’une case à la suivante | 180 ms |
+| Pion au repos | un souffle de 2,7 s, de 1,6 % à peine, chacun à son rythme ; 3,4 % et un léger balancement pour celui qui joue |
+| Regard des pions | tous suivent des yeux celui qui joue ; lui regarde son dé, puis la case où il saute |
+| Dés lancés ensemble | alignés dans l’ordre de la phrase (« fait 2, 6 et 4 »), 200 px d’écart, chacun roule à sa façon |
+| Pas d’un pion d’une case à la suivante | 0,7 s |
 | Gain ou perte de pièces | 900 ms |
-| Achat d’un Blink | 2,4 s |
+| Achat d’un Blink | 5,2 s |
 | Vol de pièces (scène) | 12 s au plus |
 | Bonus de fin (Blinks filants), par catégorie | 15 s (introduction de 4 s) |
 | Tout gros événement | 15 s au plus (PRD) |
@@ -136,7 +182,7 @@ Courbes : sortie `cubic-bezier(0.22, 1, 0.36, 1)`, paupière `cubic-bezier(0.65
 - Le jaune ailleurs que sur le Blink ; des pièces jaunes.
 - Une étoile à cinq branches, une étoile avec un visage (trop proche de l’étoile de Mario Party), une étincelle à quatre branches (signe des fonctions d’IA).
 - Une information portée par la seule couleur.
-- Du texte télé sous 36 px, du texte blanc sur une couleur de joueur.
+- Du texte télé sous 36 px (hors téléphone incrusté, section 4), du texte blanc sur une couleur de joueur.
 - Inter, Geist, Space Grotesk ; un dégradé violet ou bleu ; du glassmorphisme ; des ombres floues ; un flou animé.
 - Des émojis en guise d’icônes ; un composant shadcn/ui laissé par défaut.
 - Toute reprise de personnage, logo, nom ou style reconnaissable d’un autre jeu (Mario, Jackbox, Fall Guys, Among Us…).

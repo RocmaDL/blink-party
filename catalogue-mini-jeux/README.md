@@ -12,6 +12,8 @@ Catalogue établi le 18 décembre 2026 à partir des huit dossiers d’analyse d
 | `04-selection-31-decembre.md` | Recommandation : 6 mini-jeux, version minimale de 3, ordre de développement |
 | `05-backlog.md` | Les 35 autres mini-jeux Blink, classés par intérêt et effort |
 
+**Durée, depuis le 22 décembre 2026.** Un mini-jeu se joue pendant au moins 5 minutes. Les minutages des fiches datent d’avant cette règle : au moment de construire un jeu, prévoir plus de manches, une progression et une finale (`docs/ajouter-un-mini-jeu.md`).
+
 ## Méthode
 
 1. Lecture du PRD et de la synthèse (`analyses/00-synthese.md`) pour fixer les contraintes : 3 à 4 minutes tout compris, aucun réflexe, 3 à 8 joueurs en individuel, classement sans ex æquo.

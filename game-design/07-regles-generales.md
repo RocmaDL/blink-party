@@ -4,23 +4,23 @@ Valeurs de départ à valider en test. La boucle courante (tour par tour) est d�
 
 ## Préréglages de durée et nombre de tours
 
-Le chef choisit 30, 60 ou 90 minutes. Le moteur calcule le nombre de tours et affiche l’heure de fin estimée dans le lobby.
+Le chef choisit 60, 90 ou 120 minutes ; 90 par défaut. Un mini-jeu dure au moins 5 minutes (décision de Rocma, 22 décembre 2026) : une partie de 30 minutes n’avait plus de sens. Le moteur calcule le nombre de tours et affiche l’heure de fin estimée dans le lobby.
 
 **Formule.**
 
-- Durée d’une manche : `8 + 25 × N + 200` secondes (N = joueurs présents au lancement ; 8 s d’annonce, 25 s de plateau par joueur, 200 s de mini-jeu nominal ; voir `01-boucle-de-tour.md`).
+- Durée d’une manche : `18 + 29 × N + 360` secondes (N = joueurs présents au lancement ; 18 s d’annonce, 29 s de plateau par joueur, 360 s de mini-jeu tout compris ; voir `01-boucle-de-tour.md`).
 - Temps réservé hors manches : 420 s (`duree.ouverture_et_fin_s` : règles, bonus et classement final).
 - Nombre de tours : `arrondi((durée × 60 − 420) / durée d’une manche)`, minimum 4.
 
 | Durée | 3 joueurs | 4 joueurs | 5 joueurs | 6 joueurs | 7 joueurs | 8 joueurs |
 | --- | --- | --- | --- | --- | --- | --- |
-| 30 min | 5 | 4 | 4 | 4 | 4 | 4 |
-| 60 min | 11 | 10 | 10 | 9 | 8 | 8 |
-| 90 min | 18 | 16 | 15 | 14 | 13 | 12 |
+| 60 min | 7 | 6 | 6 | 6 | 5 | 5 |
+| **90 min** | 11 | 10 | 10 | 9 | 9 | 8 |
+| 120 min | 15 | 14 | 13 | 12 | 12 | 11 |
 
-(Durées de manche : 283 s, 308 s, 333 s, 358 s, 383 s, 408 s de 3 à 8 joueurs. Le moteur propose aussi `tours_par_defaut` = 12 quand aucune durée n’est choisie.)
+(Durées de manche : 465 s, 494 s, 523 s, 552 s, 581 s, 610 s de 3 à 8 joueurs. Le moteur propose aussi `tours_par_defaut` = 12 quand aucune durée n’est choisie.)
 
-Le prix du Blink est fixe, 20 pièces, quel que soit le nombre de tours (`prix_blink_par_tours` est vide ; `02-economie.md`). Un mini-jeu qui dépasse son temps nominal retarde l’heure de fin ; le lobby l’indique comme « estimation ».
+Le prix de base du Blink suit la longueur de la partie : 20 pièces jusqu’à 8 tours, 30 jusqu’à 11, 40 au-delà (`prix_blink_par_tours`). Chaque joueur paie ce prix, plus une fois ce prix par Blink qu’il possède déjà (`02-economie.md`). Un mini-jeu qui dépasse son temps nominal retarde l’heure de fin ; le lobby l’indique comme « estimation ».
 
 Le chef peut aussi fixer **à la main** un nombre de tours (de 4 à 20), l’heure de fin se recalcule.
 
@@ -28,7 +28,7 @@ Le chef peut aussi fixer **à la main** un nombre de tours (de 4 à 20), l’heu
 
 | Réglage | Choix | Valeur par défaut |
 | --- | --- | --- |
-| Durée | 30, 60 ou 90 minutes | 60 |
+| Durée | 60, 90 ou 120 minutes | 90 |
 | Préréglage | « Fête » (rattrapage, ordre de priorité du dernier) ou « Compétition » (pas de rattrapage, tirage pour l’ordre) | Fête |
 | Mini-jeux exclus | Liste à cocher | Aucun |
 | Plateau | Un seul le 31 | Potager de Saturne |
@@ -62,9 +62,9 @@ Statuts d’un joueur : connecté, déconnecté, en veille.
 | --- | --- |
 | Déconnexion | La partie ne s’arrête jamais. Le joueur apparaît grisé avec une icône. |
 | Phase objets et dé | Dé lancé automatiquement après 1,5 s (`auto_absent`) pour un absent, ou à 20 s (`choix_max`) sans réponse. Aucun objet utilisé. |
-| Route | Route par défaut (8 s, `route_max`, ou 1,5 s pour un absent). |
-| Achat du Blink | Refusé : le silence vaut refus, y compris pour un absent. |
-| Boutique | Aucun achat. |
+| Route | Route par défaut (12 s, `route_max`, ou 1,5 s pour un absent). |
+| Achat du Blink | D’office, comme pour un joueur présent, s’il passe dessus avec assez de pièces. |
+| Boutique | Aucun achat, et aucune halte en passant devant une Station. |
 | Mini-jeu | Classé dernier (PRD), sauf si le mini-jeu autorise le retour (`08-contrat-mini-jeu.md`). Il reçoit les gains du dernier rang. |
 | Retour | Il reprend la main à l’étape en cours, profil, pièces, Blinks et objets intacts. Retour pendant un mini-jeu : voir le contrat. |
 | Objet utilisé contre lui | Autorisé (`01-boucle-de-tour.md`). |

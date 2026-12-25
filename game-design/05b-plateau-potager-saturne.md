@@ -1,104 +1,141 @@
 # 05b. Potager de Saturne
 
-Le plateau de la refonte Godot est un jardin orbital parcouru de près. Sa mécanique centrale est celle des **navettes** : trois ponts suspendus relient des quartiers éloignés, mais une seule navette fonctionne par tour. Le chemin principal forme une boucle ; les détours offrent des choix de trajet sans enfermer le pion.
+Le plateau de la refonte Godot est un jardin en orbite, vu de près. Une boucle traverse quatre quartiers. Au milieu, la **Clairière** permet de changer de quartier ; dehors, une **route extérieure** relie les détours entre eux. Quatre **attractions** attendent à l’écart de la boucle, et trois **navettes** plongent dans la planète pour ressortir de l’autre côté. Rien ne vole au-dessus des cases : du salon, on voit toujours où l’on va.
+
+Révisé le 22 décembre 2026, deux fois. D’abord, le plateau de 64 cases, dont 9 suspendues, est devenu une boucle de 55 cases. Ensuite, après une partie où des joueurs ont eu « l’impression de tourner en rond », il a reçu la Clairière, la route extérieure et les attractions. La conception est dans `docs/superpowers/specs/2026-12-22-plateau-carrefours-et-attractions.md`.
 
 ## Tracé et répartition
 
-Le plateau compte **64 cases** : 40 sur la boucle, 15 sur quatre embranchements et 9 sur les trois navettes. La boucle traverse les quartiers dans l’ordre Potager → Observatoire → Port → Verger → Potager. Les coordonnées `x`, `y` et `z` sont en mètres ; chaque case fait 2 m de diamètre et les centres sont séparés d’au moins 3 m. Les niveaux de `z` donnent les terrasses, les rampes et les ponts hauts.
+Le plateau compte **78 cases** (40 sur la boucle, 38 à l’écart) et **une place de départ**, D0. La boucle passe par Potager → Observatoire → Port → Verger → Potager. Les coordonnées `x`, `y` et `z` sont en mètres. Une case fait 2 m de diamètre et deux centres sont séparés d’au moins 3 m. Le relief est doux : 0,7 m au plus entre deux cases qui se suivent.
 
-La répartition reprend les proportions de l’ancien plateau de 30 cases, avec des nombres entiers pour 64 cases :
+| Type | Cases | Part | Lesquelles |
+|---|---:|---:|---|
+| Bleue | 36 | 46,2 % | P00, P01, P02, P05, P09, P11, P12, P14, P16, P20, P22, P27, P29, P30, P32, P34, P37, B1b, B2a, B2d, B3b, B3d, B4a, B4c, CS1, CN1, CN3, CE1, CE3, CO1, CO3, EA1, EA3, EB3, EC1, CV1 |
+| Rouge | 14 | 17,9 % | P03, P06, P08, P19, P21, P25, P28, P33, P39, B3a, CE2, CO2, EA2, CV2 |
+| Chaos | 11 | 14,1 % | P04, P10, P15, P18, P23, P31, P35, B1d, CS2, CN2, EB1 |
+| Station | 6 | 7,7 % | P07, P17, P26, P36, EB2, EC3 |
+| Cadeau | 6 | 7,7 % | P13, P24, P38, B1c, B2b, EC2 |
+| Serre | 1 | 1,3 % | B1a |
+| Lunette | 1 | 1,3 % | B2c |
+| Pie (`vol_blink`) | 1 | 1,3 % | B3c |
+| Cueillette | 1 | 1,3 % | B4b |
+| Citerne | 1 | 1,3 % | C0 |
+| **Total** | **78** | **100 %** | |
 
-| Type | Cases | Part |
-|---|---:|---:|
-| Bleue | 28 | 43,75 % |
-| Rouge | 11 | 17,19 % |
-| Boutique / Station | 13 | 20,31 % |
-| Chaos | 8 | 12,50 % |
-| Cadeau | 2 | 3,13 % |
-| Vol de Blink | 2 | 3,13 % |
-| **Total** | **64** | **100 %** |
+**Règle de lecture.** Sur la boucle, les Stations et les navettes ; à l’écart, les attractions. Quitter la boucle, c’est changer d’objectif.
 
-Les 8 emplacements du Blink sont des cases bleues quand le Blink est ailleurs. Ils sont répartis deux par quartier : **P01 et P02**, **P11 et P12**, **P21 et P22**, **P31 et P32**. Le plateau n’a qu’un Blink actif à la fois, **placé sur P11 au début de la partie** ; quand un joueur l’achète en passant, il est déplacé immédiatement vers un autre emplacement.
+**Stations.** Une par quartier sur la boucle (P07, P17, P26, P36) et deux sur la route extérieure (EB2, EC3). Il y a toujours au moins 8 pas de l’une à la suivante, navettes comprises ; `simulation/verifier_plateau.py` le contrôle.
 
-## Les quatre quartiers
+**Blink.** Il n’y en a qu’un à la fois, **sur P11 au début de la partie**. Un joueur qui passe dessus avec assez de pièces l’achète d’office, et le Blink part aussitôt ailleurs. Il peut se poser sur les 36 cases bleues, Clairière et route extérieure comprises, mais jamais sur la case d’un joueur ni à moins de 5 cases devant un joueur (`03-cases.md`).
 
-| Quartier | Ambiance et relief | Cases et embranchement |
-|---|---|---|
-| **Potager** | Serres en dôme, rangées de légumes géants, bassins d’irrigation et passerelles de verre. La boucle s’élève légèrement au-dessus des cultures. | Première section de la boucle, P00 à P09. À P02, choix entre la route principale et le détour B1a–B1d, qui rejoint P08. Emplacements du Blink : P01 et P02. |
-| **Observatoire** | Coupoles d’observation, antennes et cadrans stellaires sur une terrasse plus haute. Une rampe relie les coupoles aux quais. | P10 à P19. À P12, détour B2a–B2d jusqu’à P18. La navette 1 quitte P03 vers le Port ; la navette 2 part de P13 vers le Verger. Emplacements du Blink : P11 et P12. |
-| **Port spatial** | Quais de ravitaillement, balises lumineuses, plateformes d’atterrissage et bras de chargement au-dessus du vide. | P20 à P29. À P22, détour B3a–B3d jusqu’à P28. La navette 3 relie P23 à P04, près du Potager. Emplacements du Blink : P21 et P22. |
-| **Verger d’astéroïdes** | Arbres fruitiers enracinés dans des rochers flottants, ponts étroits et plateformes à différentes altitudes. | P30 à P39. À P32, détour B4a–B4c jusqu’à P38. La navette 2 arrive à P34 depuis l’Observatoire. Emplacements du Blink : P31 et P32. |
+Pour changer le type d’une case : `python3 simulation/repartir_types.py P07=boutique`, qui met à jour les trois copies du plateau.
 
-## Embranchements et navettes
+## Place de départ
 
-Les quatre embranchements sont des détours facultatifs : P02 → B1a–B1d → P08, P12 → B2a–B2d → P18, P22 → B3a–B3d → P28 et P32 → B4a–B4c → P38. La boucle principale reste praticable dans tous les cas.
+Les joueurs attendent sur D0, une estrade au bord du chemin, devant une arche. Chacun a son socle à sa couleur, à 1,8 m du voisin, et le garde jusqu’à son premier lancer.
 
-Chaque navette comporte trois cases suspendues. Les liaisons d’entrée et de sortie portent le même identifiant : la navette est utilisable seulement quand elle est ouverte. Une navette fermée ne peut pas être empruntée ; un pion qui s’y trouve déjà poursuit sa route. La règle reste celle d’Anneau et navettes :
+- Quitter la place coûte un pas : avec un 1, on arrive sur P00.
+- On n’y revient jamais, ni en faisant le tour, ni en reculant (derrière P00, il y a P39). La téléportation l’évite. L’échange de places peut y envoyer quelqu’un au premier tour, sans le bloquer.
+- D0 n’a pas d’effet et n’est pas comptée dans les 78 cases.
+- La caméra montre toute la rangée tant que le joueur n’est pas parti, puis l’accompagne.
 
-`navette ouverte = ((tour − 1) modulo 3) + 1`
+## Les quatre quartiers et la Clairière
 
-| Navette | Trajet | Quartiers reliés |
-|---|---|---|
-| 1 | P03 → N1a → N1b → N1c → P24 | Potager / Observatoire vers Port |
-| 2 | P13 → N2a → N2b → N2c → P34 | Observatoire vers Verger |
-| 3 | P23 → N3a → N3b → N3c → P04 | Port vers Potager |
+| Quartier | Décor | Cases et détour | Attraction | Quai |
+|---|---|---|---|---|
+| **Potager** | Terre labourée, serres vitrées, citrouilles, choux, moulin | P00 à P09. À P02, détour B1a–B1d jusqu’à P08 | La Serre, B1a | Départ de la navette 1, arrivée de la 3 |
+| **Observatoire** | Sol lilas, coupole, paraboles, cristaux | P10 à P19. À P12, détour B2a–B2d jusqu’à P18 | La Lunette, B2c | Départ de la navette 2 |
+| **Port spatial** | Sol bleu, kiosques, fusées, caisses et barils | P20 à P29. À P22, détour B3a–B3d jusqu’à P28 | La Pie, B3c | Départ de la navette 3, arrivée de la 1 |
+| **Verger d’astéroïdes** | Herbe, arbres fruitiers, rochers moussus | P30 à P39. À P32, détour B4a–B4c jusqu’à P38 | La Cueillette, B4b | Arrivée de la navette 2 |
+| **Clairière** | Au centre, autour de la Citerne et du Grand Tournesol | CS1, CS2, CN1, CN2, CN3, C0, CE1 à CE3, CO1 à CO3 | La Citerne, C0 | aucun |
+
+On entre dans la Clairière par le Potager (B1b → CS1) ou par le Port (P25 → CN1). On en sort vers l’Observatoire (CE3 → P16) ou vers le Verger (CO3 → P36), selon le côté que regarde le Tournesol.
+
+La route extérieure relie les détours sans repasser par la boucle :
+
+| Liaison | De | Vers | Cases |
+|---|---|---|---|
+| EA | P09, Potager | B2a, Observatoire | EA1, EA2, EA3 |
+| EB | B2d, Observatoire | B3a, Port | EB1, EB2, EB3 |
+| EC | B3d, Port | B4a, Verger | EC1, EC2, EC3 |
+| CV | P37, Verger | B1a, Potager | CV1, CV2 |
+
+Tous les détours sont facultatifs. La boucle reste praticable dans tous les cas.
+
+Il y a onze fourches : P02, P09, P12, P22, P25, P32, P37, B1b, B2d, B3d et C0, sans compter les trois quais. Le nom de chaque route, dans les deux sens de marche, est dans `nomsRoutes` ; le téléphone y ajoute ce qu’on trouve en chemin avec le dé du tour (`libelleChemin`, `apps/server/src/moteur/route-moteur.ts`).
+
+## Le Grand Tournesol et la Citerne
+
+- Le Tournesol regarde **l’Observatoire (est)** ou **le Verger (ouest)** et n’ouvre que cette route. Il change de côté au début de chaque tour, et la télé l’annonce.
+- Un joueur arrivé à C0 avec des pas à faire prend la route ouverte sans rien payer, ou paie 5 pièces (`attractions.tournesol.prix`) pour tourner la fleur. Elle reste ainsi jusqu’à la fin du tour, pour tout le monde.
+- Sans assez de pièces, aucune question : le pion suit la route ouverte. Sans réponse, le serveur ne paie jamais.
+- À reculons, avec un Demi-tour, le Tournesol ne compte pas.
+- La Citerne reçoit les pièces perdues sur le plateau, et les prix payés au Tournesol, à la Serre et à la Lunette. Elle commence à 10 pièces et ne dépasse pas 40. **S’arrêter pile sur C0 donne tout**, puis elle repart de 5. Passer dessus ne donne rien.
+- Ce qui passe d’un joueur à l’autre (vol, péage, duel), l’achat d’un Blink et les achats à la Station n’y coulent pas.
+
+Les quatre autres attractions, les Pousses et le duel sont décrits dans `03-cases.md`.
+
+## Le Crépuscule
+
+Pendant le dernier quart de la partie, et au moins les deux derniers tours, le soir tombe sur le plateau : cases bleues, cases rouges, péages et duels comptent double (`attractions.crepuscule`). Le quart est arrondi au tour supérieur : 3 tours sur 10 à 4 joueurs en 90 minutes, 2 sur 8 à 8. La télé l’annonce une fois, en plein écran.
+
+## Navettes
+
+Une navette est un lien direct entre deux cases. Son vaisseau attend sur un quai, au sol, à côté du chemin.
+
+| Navette | Vaisseau | De | Vers | Avance |
+|---|---|---|---|---:|
+| 1 | Arrosoir | P03 (Potager) | P24 (Port) | 21 cases |
+| 2 | Longue-vue | P13 (Observatoire) | P34 (Verger) | 21 cases |
+| 3 | Boîte de conserve | P23 (Port) | P04 (Potager) | 21 cases |
+
+Règles :
+
+- Le trajet coûte **un pas**. Le pion continue ensuite avec les pas qui lui restent.
+- On choisit la navette comme une route, sur son téléphone, en passant sur la case de départ. Le dé ne s’arrête jamais pendant le trajet.
+- Un pion qui finit son lancer sur la case de départ subit la case, comme d’habitude. Il pourra embarquer au tour suivant si la navette est ouverte.
+- Sens unique : le Demi-tour et le recul passent par la boucle.
+- **Deux navettes sur trois sont ouvertes à chaque tour** (`navettes_ouvertes`, dans `reglages.json`). La première est `((tour − 1) modulo 3) + 1`, la seconde est la suivante. Chaque navette est donc ouverte deux tours, puis fermée un tour.
+- La Clé de navette ouvre les trois pour le joueur qui l’utilise.
+
+Ce que voit le salon :
+
+- Navette ouverte : le vaisseau est posé, son feu est allumé, un anneau turquoise entoure la case où l’on embarque. Navette fermée : le quai est vide, son feu est éteint. Au changement de tour, les vaisseaux sortent d’une trappe ou s’y enfoncent.
+- Trajet : le pion saute à bord, la trappe s’ouvre, le vaisseau s’enfonce, la caméra glisse jusqu’au quai d’arrivée, le vaisseau ressort et le pion saute sur sa case. L’ensemble dure 5,6 s (`vol_navette` dans `rythme.json`, somme des cinq durées `navette_*`), et le serveur attend cette durée.
 
 ## Schéma de parcours
 
 ```text
-                         POTAGER — boucle P00–P09
-                  P00 → P01* → P02* → P03 → … → P09
-                         │       └── B1a–B1d ──┐    ╲ navette 1
-                         │                     P08    N1a–N1c
-       VERGER            ↓                            ↓         OBSERVATOIRE
- P39 ← … ← P30       P04 ← N3a–N3c ← P23      P24 → … → P29
-   ↑       ↑             ↑                         PORT
-   │     B4a–B4c         │
- P38 ← … P32             └── navette 3
-   ↑       └── détour
-   │
-   └── P31* → P32* → … → P39
+        ┌─ EB3 ◄─ EB2 ◄─ EB1 ◄──────────────────────────────┐        route extérieure
+        ▼                                                    │
+       B3a … B3d ─► EC1 ─► EC2 ─► EC3 ─► B4a                B2d
+        ▲                                                    ▲
+ PORT  P22 … P25 … P28 … P30 ─► VERGER P32 … P36 … P37       B2a ◄─ EA3 ◄─ EA2 ◄─ EA1 ◄─ P09
+              │                          ▲      │            ▲
+             CN1 ─ CN2 ─ CN3             │     CV1          P12
+                          ▼              │      │
+                          C0 ─► CO1 ─ CO2 ─ CO3 │
+                          │ └► CE1 ─ CE2 ─ CE3 ─┼─► P16 OBSERVATOIRE
+                          ▲                    CV2
+             CS2 ◄─ CS1 ◄─ B1b ◄─ B1a ◄─────────┘
+                                  ▲
+                          POTAGER P02
 
- OBSERVATOIRE : P10 → P11* → P12* → P13 → … → P19
-                         └── B2a–B2d ── P18
-               P13 ── navette 2 ── N2a–N2c ── P34 (VERGER)
-
- PORT : P20 → P21* → P22* → P23 → … → P29
-                         └── B3a–B3d ── P28
-
- * Emplacement possible du Blink. Les flèches représentent le sens normal.
+ Boucle : P00 → … → P39 → P00        Navettes : P03 ⇒ P24 (1)    P13 ⇒ P34 (2)    P23 ⇒ P04 (3)
 ```
 
-Les positions exactes, liens orientés, quartiers et hauteurs se trouvent dans `packages/shared/src/plateaux/potager-saturne.json`. Le type partagé `CasePlateau` expose `z` et `quartier` facultatifs afin de conserver la compatibilité avec les plateaux existants.
+Positions exactes, liens, quais et places de départ : `packages/shared/src/plateaux/potager-saturne.json`, copié dans `apps/plateau-godot/donnees/`. `python3 simulation/verifier_plateau.py` contrôle le fichier.
 
-## Tour par tour et économie simulée
+## Tour par tour
 
-Les joueurs jouent leurs tours **à la suite**, dans l’ordre établi. Chaque joueur peut utiliser ses objets au début de son tour, lance son dé, choisit ses embranchements et résout sa case d’arrivée. Le Blink est acheté en le traversant, puis déplacé tout de suite ; il n’attend plus la fin d’une fenêtre commune. Le **premier Blink de la partie est sur P11** (décision du 21 décembre 2026). Le mini-jeu est simulé après le passage de tous les joueurs. Les conflits simultanés et la fenêtre commune objets-dé n’existent plus et ne sont pas simulés.
+Les joueurs jouent **à la suite**, dans l’ordre établi. Chacun peut utiliser ses objets, lance son dé, choisit ses routes et subit sa case d’arrivée. Le Blink et la Station se jouent en passant : le premier s’achète d’office, la seconde ouvre sa fenêtre et le pion finit ensuite ses pas. Le mini-jeu vient quand tout le monde a joué.
 
-La durée d’une manche est `8 + N × 25 + 200` secondes (283 s à 3 joueurs, 308 s à 4, 333 s à 5, 358 s à 6, 383 s à 7, 408 s à 8). Le calcul conserve les 420 secondes hors manches ; les nombres de tours sont arrondis au plus proche, avec un minimum de quatre :
+Une manche dure environ `18 + N × 29 + 360` secondes (494 s à 4 joueurs, 610 s à 8), plus 420 secondes d’ouverture et de fin :
 
 | Durée | 3 joueurs | 4 joueurs | 6 joueurs | 8 joueurs |
 |---|---:|---:|---:|---:|
-| 30 min | 5 | 4 | 4 | 4 |
-| 60 min | 11 | 10 | 9 | 8 |
-| 90 min | 18 | 16 | 14 | 12 |
+| 60 min | 7 | 6 | 6 | 5 |
+| **90 min** | 11 | 10 | 9 | 8 |
+| 120 min | 15 | 14 | 12 | 11 |
 
-Les résultats de la simulation du 21 décembre 2026 (2 000 parties par ligne, 0 pièce au départ, Blink à 20, +4 / −2, gains de 15 à 4, objet gratuit actif) sont dans `02-economie.md` et, avec leur configuration, dans `simulation/resultats.txt` et `resultats.json`.
-
-### Valeurs retenues
-
-- **Blink : 20 pièces**, prix fixe dans toutes les configurations (`prix_blink_par_tours` vide dans le moteur).
-- **Revenus : 0 pièce de départ (décision du 19 décembre 2026), +4 sur une case bleue et −2 sur une rouge.** Les gains du mini-jeu sont :
-
-| Joueurs | Gains du 1er au dernier rang |
-|---:|---|
-| 3 | 15, 9, 4 |
-| 4 | 15, 11, 8, 4 |
-| 5 | 15, 12, 10, 7, 4 |
-| 6 | 15, 13, 10, 8, 6, 4 |
-| 7 | 15, 13, 11, 9, 7, 6, 4 |
-| 8 | 15, 14, 12, 10, 9, 7, 6, 4 |
-
-- **Objets :** prix de 11 (dé double, bouclier, clé navette, peau de banane), 13 (main baladeuse, ancre, demi-tour), 20 (dé choisi) et 22 (échangeur) ; la Station propose les neuf objets et autorise jusqu’à trois achats par passage. Le gagnant du mini-jeu reçoit un objet gratuit à choisir parmi 3 (actif dans le moteur et, depuis le 21 décembre 2026, dans la simulation) ; les cadeaux sur les cases restent actifs.
-
-La moyenne sur les douze configurations de durée est de **0,164 Blink par joueur et par tour** et **13,6 % des pièces gagnées dépensées en objets**. À 60 minutes : 2,55 à 3,51 changements de leader par partie, 1,21 à 2,15 Blinks par joueur avant bonus. Les parties de 30 minutes sont à 0,43 à 0,76 Blink par joueur : trop courtes avec 0 pièce au départ (voir `02-economie.md`).
+Prix, gains, objets et mesures dans le vrai moteur : `02-economie.md`.

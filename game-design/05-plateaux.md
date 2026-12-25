@@ -1,6 +1,6 @@
 # 05. Plateaux
 
-> **Document historique.** Le plateau du 31 est le Potager de Saturne, décrit dans `05b-plateau-potager-saturne.md` (64 cases, 8 emplacements du Blink, 13 Stations). La suite de ce fichier décrit l’ancien « Anneau et navettes » (30 cases, boucle simultanée, 6 emplacements du Blink, Blink déplacé en fin de tour) : ses valeurs ne sont plus celles du jeu et la simulation ne le lit plus. Il reste utile pour les pistes de plateaux suivants, en bas de page.
+> **Document historique.** Le plateau du 31 est le Potager de Saturne, décrit dans `05b-plateau-potager-saturne.md` (78 cases et une place de départ). La suite de ce fichier décrit l’ancien « Anneau et navettes » (30 cases, boucle simultanée, 6 emplacements du Blink, Blink déplacé en fin de tour) : ses valeurs ne sont plus celles du jeu et la simulation ne le lit plus. Il reste utile pour les pistes de plateaux suivants, en bas de page.
 
 Les plateaux sont décrits **mécaniquement**, avec un nom de travail. La direction artistique (piste « espace » envisagée) les habillera sans changer le graphe.
 
@@ -60,12 +60,12 @@ Vue en anneau (sens horaire, 24 cases ; `B` Bleue, `R` Rouge, `C` Chaos, `S` Bo
 
 | Type | Cases | Part |
 | --- | --- | --- |
-| Bleue | 13 | 43 % |
-| Rouge | 5 | 17 % |
-| Boutique | 6 | 20 % |
-| Chaos | 4 | 13 % |
-| Cadeau | 1 | 3 % |
-| Vol de Blink | 1 | 3 % |
+| Bleue | 13 | 43 % |
+| Rouge | 5 | 17 % |
+| Boutique | 6 | 20 % |
+| Chaos | 4 | 13 % |
+| Cadeau | 1 | 3 % |
+| Vol de Blink | 1 | 3 % |
 
 ### Embranchements
 3 fourches (A3, A11, A19), chacune avec un choix à 2 voies quand la navette est ouverte. Comme une seule navette est ouverte par tour, un déplacement a au plus 1 embranchement actif sur la plupart des tours (jusqu’à 2 avec la Clé de navette ou un grand dé). Le choix se fait **en une fois**, après le dé, sur la mini-carte du téléphone (`01-boucle-de-tour.md`, étape 4).
@@ -73,7 +73,7 @@ Vue en anneau (sens horaire, 24 cases ; `B` Bleue, `R` Rouge, `C` Chaos, `S` Bo
 ### Emplacements possibles du Blink
 6 emplacements, espacés de 3 à 5 cases sur l’anneau : **A1, A5, A9, A13, A16, A21**. Aucun sur une navette (une navette fermée rendrait le Blink inaccessible). Chacun est une case Bleue quand le Blink est ailleurs.
 
-Règle de réapparition (`blink.reapparition`) : après un achat, le Blink repart sur l’emplacement qui minimise la distance moyenne aux joueurs **qui n’ont pas acheté** ce tour. Cela garde la course serrée et donne un coup de pouce aux joueurs en retard. L’emplacement est annoncé dès la fin du tour. Si elle semble trop prévisible en test, passer `parmi` à 2 (tirage entre les 2 meilleurs).
+Règle de réapparition (`blink.reapparition`) : après un achat, le Blink repart sur l’emplacement qui minimise la distance moyenne aux joueurs **qui ont le moins de Blinks**. Cela garde la course serrée et donne un coup de pouce aux joueurs en retard. L’emplacement est annoncé dès la fin du tour. Si elle semble trop prévisible en test, passer `parmi` à 2 (tirage entre les 2 meilleurs).
 
 ### Longueur et rythme
 - Anneau : 24 cases. Un dé moyen de 3,5 donne un tour d’anneau en 7 tours environ.
@@ -82,7 +82,7 @@ Règle de réapparition (`blink.reapparition`) : après un achat, le Blink repa
 - Mesure de simulation : environ 2,2 Blinks par joueur à 4 joueurs en 12 tours (`02-economie.md`).
 
 ### Points de test
-- Les 6 Boutiques sont à l’arrêt seulement ; la simulation dit 11 à 13 % des pièces en objets. Si trop peu de joueurs passent par la boutique, ajouter une Boutique ou l’ouvrir au passage.
+- Les 6 Boutiques sont à l’arrêt seulement ; la simulation dit 11 à 13 % des pièces en objets. Si trop peu de joueurs passent par la boutique, ajouter une Boutique ou l’ouvrir au passage.
 - La navette 3 porte la case Vol : à surveiller si trop de joueurs la visent.
 
 ## Deux idées de plateaux suivants (non faits pour le 31)
