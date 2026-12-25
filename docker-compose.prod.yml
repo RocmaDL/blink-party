@@ -1,6 +1,7 @@
 # Mode production pour la soirée : images construites (next build), aucun dépôt monté, aucune surveillance de fichiers.
 # Usage : bash scripts/soiree.sh   (ou docker compose -f docker-compose.prod.yml up -d --build)
-# Variables de test (valeurs par défaut = soirée) : PORT_WEB, PORT_SERVEUR, PORT_BASE, VOLUME_BASE.
+# Variables de test (valeurs par défaut = soirée) : PORT_WEB, PORT_SERVEUR, PORT_SECOURS, DOSSIER_SECOURS, PORT_BASE,
+# VOLUME_BASE.
 # Pour tester à côté d’une autre pile : ajouter -p AUTRE_NOM et changer ces valeurs.
 # Même volume que le mode dev (blink-db) : la base est conservée d’un mode à l’autre.
 name: blinkparty-prod
@@ -35,11 +36,19 @@ services:
       PORT: "2567"
       HOST_LAN_IP: ${HOST_LAN_IP:-127.0.0.1}
       NODE_ENV: production
+      # Outil de secours (outils/secours) : port privé, publié sur ce PC seulement, et dossier où écrire son jeton.
+      SECOURS_PORT: "2568"
+      SECOURS_HOTE: 0.0.0.0
+      SECOURS_DOSSIER: /secours
+    # Créé par scripts/soiree.sh. S’il manque, Docker le crée pour root : l’outil de secours reste alors éteint.
+    volumes:
+      - ${DOSSIER_SECOURS:-./.secours}:/secours
     depends_on:
       db:
         condition: service_healthy
     ports:
       - "0.0.0.0:${PORT_SERVEUR:-2567}:2567"
+      - "127.0.0.1:${PORT_SECOURS:-2568}:2568"
     # 503 = base injoignable mais processus vivant : le jeu continue, le conteneur reste sain.
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:2567/sante').then(r=>process.exit(r.status===200||r.status===503?0:1)).catch(()=>process.exit(1))"]
@@ -59,6 +68,8 @@ services:
       NEXT_TELEMETRY_DISABLED: "1"
       # Port que les navigateurs utilisent pour joindre le serveur de jeu : le port publié ci-dessus.
       PORT_SERVEUR: "${PORT_SERVEUR:-2567}"
+      # Port du site, écrit dans le QR code de la télé.
+      PORT_WEB: "${PORT_WEB:-3000}"
     ports:
       - "0.0.0.0:${PORT_WEB:-3000}:3000"
     restart: unless-stopped

@@ -21,3 +21,11 @@ apps/web/exemples/godot-*/
 
 # Sauvegardes de la base (scripts/sauvegarder.sh)
 sauvegardes/
+
+# Outil de secours : jeton d’accès du serveur en cours, et bugs notés pendant les parties. Les bugs portent les pseudos de
+# vraies personnes et l’état complet de leur partie : une liste de travail pour ce PC, pas pour l’historique du dépôt.
+.secours/
+bugs-a-corriger/
+
+# Python
+__pycache__/

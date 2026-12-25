@@ -43,6 +43,10 @@ services:
       PORT: "2567"
       HOST_LAN_IP: ${HOST_LAN_IP:-127.0.0.1}
       NODE_ENV: development
+      # Outil de secours (outils/secours) : port privé, publié sur ce PC seulement, et dossier où écrire son jeton.
+      SECOURS_PORT: "2568"
+      SECOURS_HOTE: 0.0.0.0
+      SECOURS_DOSSIER: /repo/.secours
     volumes:
       - .:/repo
     depends_on:
@@ -52,6 +56,7 @@ services:
         condition: service_completed_successfully
     ports:
       - "0.0.0.0:2567:2567"
+      - "127.0.0.1:2568:2568"
     command: npm run dev -w @blink/server
     # 503 = base injoignable mais processus vivant : le jeu continue, le conteneur reste sain.
     healthcheck:

@@ -31,6 +31,8 @@ outils/mini-jeu-godot/.godot/
 assets-son/
 docs/
 sauvegardes/
+.secours/
+bugs-a-corriger/
 .github/
 .claude/
 .vscode/

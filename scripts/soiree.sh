@@ -108,7 +108,7 @@ if ! command -v ss >/dev/null 2>&1; then
   exit 1
 fi
 deja_lance=$(docker compose -f "$fichier_compose" ps -q web server 2>/dev/null || true)
-for port in 3000 2567; do
+for port in 3000 2567 2568; do
   if [[ -z "$deja_lance" ]] && ss -H -ltn "sport = :$port" | grep -q .; then
     printf 'Le port %s est déjà utilisé. Libérez-le avant de lancer la soirée.\n' "$port" >&2
     exit 1
@@ -147,6 +147,13 @@ fi
 # Sauvegarde de la base avant de toucher à la pile (ignorée si la base ne tourne pas).
 bash scripts/sauvegarder.sh --silencieux-si-absente || printf 'Attention : la sauvegarde a échoué (voir ci-dessus).\n' >&2
 
+# Outil de secours (outils/secours) : le serveur écrit son jeton dans ce dossier, que seul l’utilisateur peut lire.
+dossier_secours=${DOSSIER_SECOURS:-.secours}
+mkdir -p "$dossier_secours" && chmod 700 "$dossier_secours"
+if [[ ! -d outils/secours/node_modules ]]; then
+  npm ci --prefix outils/secours --no-audit --no-fund >/dev/null || printf 'Attention : l’outil de secours n’est pas installé (npm ci --prefix outils/secours). La soirée peut commencer sans lui.\n' >&2
+fi
+
 printf 'Construction des images (quelques minutes la première fois)…\n'
 # --wait : rend la main quand le serveur répond sur /sante et que la base est prête.
 docker compose -f "$fichier_compose" up -d --build --wait --wait-timeout 180
@@ -176,6 +183,11 @@ for cible in "http://$adresse_ip:2567/sante|serveur de jeu" "http://$adresse_ip:
     echec=true
   fi
 done
+if [[ -s "$dossier_secours/jeton" ]]; then
+  printf '  OK      outil de secours : Claude peut dépanner la partie (outils/secours/README.md)\n'
+else
+  printf '  ATTENTION outil de secours éteint : la partie fonctionne, mais Claude ne pourra pas la dépanner. Journaux : docker compose -f %s logs server\n' "$fichier_compose" >&2
+fi
 if [[ "$echec" == true ]]; then
   printf '\nLa pile tourne mais n’est pas joignable depuis le réseau : les téléphones ne pourront pas se connecter. Vérifiez le pare-feu.\n' >&2
 fi

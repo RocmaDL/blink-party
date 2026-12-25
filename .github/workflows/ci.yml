@@ -44,6 +44,10 @@ jobs:
           DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
       - run: npm run test -w @blink/server
       - run: npm run test -w @blink/web --if-present
+      # Outil de secours : paquet autonome, hors des espaces de travail.
+      - run: npm ci --prefix outils/secours --no-audit --no-fund
+      - run: npm run typecheck --prefix outils/secours
+      - run: npm run test --prefix outils/secours
       - run: npm run build
 
   docker:
