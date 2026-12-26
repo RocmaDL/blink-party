@@ -212,7 +212,9 @@ func _attendre_signal(signal_: Signal, plafond: float) -> void:
 	var g: int = _generation
 	_jeton_attente += 1
 	var jeton: int = _jeton_attente
-	var reveil: Callable = _reveil.emit.bind(jeton)
+	# Une fonction neuve à chaque attente : Godot tient deux `emit.bind(…)` pour la même, quels que soient leurs arguments, et
+	# refuserait de brancher celle-ci tant que l’attente d’un geste coupé tient encore le signal.
+	var reveil: Callable = func() -> void: _reveil.emit(jeton)
 	signal_.connect(reveil, CONNECT_ONE_SHOT)
 	get_tree().create_timer(plafond).timeout.connect(reveil)
 	while true:

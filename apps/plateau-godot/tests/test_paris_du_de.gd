@@ -81,12 +81,6 @@ func _lancer_ev(valeurs: Array, extra: Dictionary = {}) -> Dictionary:
 	return ev
 
 
-## Coupe le lancer en cours, et libère tout de suite l’attente de sa fin : le lancer suivant part d’un dé tout neuf.
-func _couper() -> void:
-	_p.partie.animateur.interrompre()
-	_p.de.fini.emit()
-
-
 ## La face que l’on voit le mieux, le dé vu de face.
 static func _face(q: Quaternion) -> int:
 	var meilleure: int = 1
@@ -203,11 +197,27 @@ func test_les_bruits_suivent_l_image() -> void:
 	await wait_for_signal(_p.de.frappe, 2.5)
 	assert_has(Sons.journal, "de_stop")
 	assert_eq(Sons.journal.count("de_roule"), 1)
-	_couper()
+	_p.partie.animateur.interrompre()
 	Sons.journal.clear()
 	_p.de.roule.emit()
 	_p.de.frappe.emit()
 	assert_eq(Sons.journal.size(), 0, "un lancer coupé ne laisse aucun son branché")
+
+
+## Un lancer coupé (délai dépassé, télé rattrapée) ne retient pas le suivant : son ancienne attente est encore branchée sur le dé.
+func test_un_lancer_juste_apres_une_coupure_n_attend_pas_le_secours() -> void:
+	var a: AnimateurPlateau = _p.partie.animateur
+	a.jouer([_lancer_ev([3])])
+	await wait_seconds(0.3)
+	a.interrompre()
+	var fini: Array[bool] = [false]
+	var relancer: Callable = func() -> void:
+		await a.jouer([_lancer_ev([5])])
+		fini[0] = true
+	relancer.call()
+	await wait_seconds(Rythme.duree("de") + 1.0)
+	assert_true(fini[0], "le second lancer finit avec son dé, pas %.0f s plus tard" % AnimateurPlateau.MARGE_ATTENTE_S)
+	assert_engine_error_count(0, "aucun signal branché deux fois")
 
 
 # ---------- qui mise tout ----------
@@ -245,7 +255,7 @@ func test_la_carte_annonce_puis_rend_sa_place() -> void:
 	await wait_seconds(0.5)
 	assert_eq(_p.interface.vedette.nom.text, "Samir")
 	assert_string_contains(_p.interface.vedette.phrase.text, "avance de 4 cases")
-	_couper()
+	_p.partie.animateur.interrompre()
 
 
 ## Un serveur plus ancien n’envoie pas `paris` ; un message abîmé ne doit rien changer non plus.
@@ -257,7 +267,7 @@ func test_vieux_message_sans_paris() -> void:
 		assert_eq(_p.interface.vedette.nom.text, "Samir", str(extra))
 		assert_string_contains(_p.interface.vedette.phrase.text, "lance", str(extra))
 		assert_eq(_p.de.est_distingue(), typeof(extra.get("paris")) == TYPE_DICTIONARY, str(extra))
-		_couper()
+		_p.partie.animateur.interrompre()
 
 
 func test_seul_le_de_des_paris_est_cerne() -> void:
@@ -267,11 +277,11 @@ func test_seul_le_de_des_paris_est_cerne() -> void:
 	assert_true(_p.de.est_distingue())
 	assert_eq(_p.de._liseres.size(), 2, "un liseré clair, cerné de nuit")
 	assert_false(a._des_en_plus[0].est_distingue())
-	_couper()
+	_p.partie.animateur.interrompre()
 	a.jouer([_lancer_ev([4], {"paris": {"tout": []}})])
 	await wait_seconds(0.3)
 	assert_false(_p.de.est_distingue(), "un seul dé : aucun doute possible")
-	_couper()
+	_p.partie.animateur.interrompre()
 
 
 # ---------- les pastilles ----------
