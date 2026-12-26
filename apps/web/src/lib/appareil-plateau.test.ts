@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 
 const { controlerAppareil, lireCodePanne, lireNiveau, niveauSuivant, texteDePanne } = (await import(new URL("./appareil-plateau.ts", import.meta.url).href)) as typeof import("./appareil-plateau");
 
-/** Le vrai moteur WebAssembly de Node, avec ou sans WebGL 2. */
-const node = (webgl2: boolean) => ({ webgl2: () => webgl2, wasm: (o: number[]) => WebAssembly.validate(new Uint8Array(o)) });
+/** Le vrai moteur WebAssembly de Node, avec ou sans WebGL 2, juste après une panne ou non. */
+const node = (webgl2: boolean, panne = false) => ({ webgl2: () => webgl2, wasm: (o: number[]) => WebAssembly.validate(new Uint8Array(o)), panneRecente: () => panne });
 
 describe("contrôle de l’appareil", () => {
   it("un navigateur à jour passe : les deux modules d’essai sont valides", () => {
@@ -13,9 +13,12 @@ describe("contrôle de l’appareil", () => {
   it("sans WebGL 2, le code le dit", () => {
     assert.equal(controlerAppareil(node(false)), "webgl2");
   });
+  it("sans WebGL 2 juste après une panne, l’appareil n’est pas en cause : le plateau est redemandé", () => {
+    assert.equal(controlerAppareil(node(false, true)), null);
+  });
   it("sans SIMD ou sans exceptions, le navigateur est trop ancien, même avec WebGL 2", () => {
-    assert.equal(controlerAppareil({ webgl2: () => true, wasm: () => false }), "navigateur");
-    assert.equal(controlerAppareil({ webgl2: () => true, wasm: (o) => o.includes(253) }), "navigateur");
+    assert.equal(controlerAppareil({ ...node(true, true), wasm: () => false }), "navigateur");
+    assert.equal(controlerAppareil({ ...node(true), wasm: (o) => o.includes(253) }), "navigateur");
   });
   it("un code inconnu du shell devient une panne du moteur", () => {
     assert.equal(lireCodePanne("memoire"), "memoire");

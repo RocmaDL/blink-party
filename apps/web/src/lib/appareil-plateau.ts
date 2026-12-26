@@ -10,7 +10,7 @@ export type CodePanne =
   | "webgl2" // pas de WebGL 2, ou carte graphique refusée par le navigateur
   | "navigateur" // WebAssembly absent ou trop ancien
   | "memoire" // plus de mémoire pendant le chargement
-  | "contexte-perdu" // la carte graphique a lâché trois fois en cinq minutes
+  | "contexte-perdu" // la carte graphique a lâché trois fois en cinq minutes, ou n’est pas revenue
   | "moteur"; // toute autre panne du moteur
 
 export const NIVEAUX_IMAGE = ["auto", "haute", "moyenne", "basse"] as const;
@@ -24,7 +24,13 @@ const EXCEPTIONS = [0, 97, 115, 109, 1, 0, 0, 0, 1, 4, 1, 96, 0, 0, 3, 2, 1, 0, 
 export interface Navigateur {
   webgl2(): boolean;
   wasm(octets: number[]): boolean;
+  /** La carte graphique vient de lâcher dans cet onglet. */
+  panneRecente(): boolean;
 }
+
+/** Heures des dernières pannes, notées par le shell HTML de l’export (apps/plateau-godot/web/shell.html, partie 5). */
+const CLE_PANNES = "blink.plateau.pannes";
+const PANNE_RECENTE_MS = 240_000;
 
 const NAVIGATEUR: Navigateur = {
   webgl2() {
@@ -35,11 +41,20 @@ const NAVIGATEUR: Navigateur = {
     return gl !== null;
   },
   wasm: (octets) => typeof WebAssembly === "object" && WebAssembly.validate(new Uint8Array(octets)),
+  panneRecente() {
+    try {
+      const pannes: unknown = JSON.parse(window.sessionStorage.getItem(CLE_PANNES) ?? "[]");
+      return Array.isArray(pannes) && pannes.some((t) => typeof t === "number" && Date.now() - t < PANNE_RECENTE_MS);
+    } catch {
+      return false; // stockage refusé ou illisible
+    }
+  },
 };
 
+/** Sans WebGL 2 juste après une panne, l’appareil n’est pas en cause : le shell redemande la carte jusqu’à son retour. */
 export function controlerAppareil(nav: Navigateur = NAVIGATEUR): CodePanne | null {
   if (!nav.wasm(SIMD) || !nav.wasm(EXCEPTIONS)) return "navigateur";
-  return nav.webgl2() ? null : "webgl2";
+  return nav.webgl2() || nav.panneRecente() ? null : "webgl2";
 }
 
 /** Code reçu du shell HTML de l’export (`erreur.code`) ; tout ce qui est inconnu est une panne du moteur. */
@@ -53,6 +68,9 @@ export interface TextePanne {
   conseil: string;
 }
 
+/** La carte graphique tarde à revenir ; le shell de l’export continue de la redemander. Recharger la page lève le refus de Chrome. */
+export const TEXTE_REPRISE: TextePanne = { titre: "Le plateau redémarre", conseil: "La partie continue sur les téléphones. Le plateau revient bientôt tout seul. Pour aller plus vite, recharge la page." };
+
 export function texteDePanne(code: CodePanne): TextePanne {
   switch (code) {
     case "webgl2":
@@ -61,7 +79,7 @@ export function texteDePanne(code: CodePanne): TextePanne {
     case "memoire":
       return { titre: "Cet écran manque de mémoire", conseil: "La partie continue sur les téléphones. Ferme les autres applications de la télé, puis recharge la page." };
     case "contexte-perdu":
-      return { titre: "Le plateau s’est arrêté trois fois", conseil: "La partie continue sur les téléphones. Recharge la page pour réessayer." };
+      return { titre: "Le plateau s’est arrêté", conseil: "La partie continue sur les téléphones. Recharge la page pour réessayer." };
     case "moteur":
       return { titre: "Le plateau n’a pas démarré", conseil: "La partie continue sur les téléphones. Recharge la page pour réessayer." };
   }

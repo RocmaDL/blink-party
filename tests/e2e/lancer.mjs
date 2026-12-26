@@ -1,4 +1,4 @@
-import { chromium, verifierPile } from "./outils.mjs";
+import { lancerNavigateur, verifierPile } from "./outils.mjs";
 import { demarrerServeurPrive } from "./serveur-prive.mjs";
 
 const noms = [
@@ -9,6 +9,7 @@ const noms = [
   "bots",
   "reconnexion-telephone",
   "rechargement-tele",
+  "panne-3d",
   "retirer-joueur",
   "capitaine-part",
   "capitaine-pause-et-rang",
@@ -35,12 +36,7 @@ if (inconnus.length) {
       serveur = await demarrerServeurPrive({ toursMax: Number(process.env.E2E_SERVEUR_PRIVE) });
       process.env.E2E_PORT_SERVEUR = String(serveur.port);
     }
-    browser = await chromium.launch({
-      // E2E_ANGLE=gl-egl : rendu GPU (bien plus rapide que SwiftShader, surtout pour les captures avec Godot).
-      args: process.env.E2E_ANGLE
-        ? ["--mute-audio", `--use-angle=${process.env.E2E_ANGLE}`, "--ignore-gpu-blocklist"]
-        : ["--mute-audio", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
-    });
+    browser = await lancerNavigateur();
     for (const nom of selection) {
       const module = await import(new URL(`./scenarios/${nom}.mjs`, import.meta.url));
       try {

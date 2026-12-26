@@ -9,7 +9,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { EtatPublic, Evenement } from "@blink/shared";
-import { controlerAppareil, lireCodePanne, niveauChoisi, niveauSuivant, NOM_NIVEAU, retenirNiveau, texteDePanne, type CodePanne, type NiveauImage } from "../lib/appareil-plateau";
+import { controlerAppareil, lireCodePanne, niveauChoisi, niveauSuivant, NOM_NIVEAU, retenirNiveau, TEXTE_REPRISE, texteDePanne, type CodePanne, type NiveauImage, type TextePanne } from "../lib/appareil-plateau";
 import { creerPontPlateau, VERSION_PONT, type MiniJeuPlateau, type PontPlateau } from "../lib/pont-plateau";
 import { creerRelaisPlateau, type RelaisPlateau } from "../lib/relais-plateau";
 
@@ -63,7 +63,8 @@ export function PlateauGodot({ etat, evenementsEnAttente, abonnerEvenements, con
   const [pret, setPret] = useState(false);
   const [panne, setPanne] = useState<CodePanne | null>(controlerAppareil);
   const [annonce, setAnnonce] = useState(true);
-  const [reprise, setReprise] = useState(false);
+  /** La carte graphique a lâché. `longue` : elle tarde à revenir, la version sans 3D prend le relais jusqu’au prochain `pret`. */
+  const [reprise, setReprise] = useState<"courte" | "longue" | null>(null);
   const [niveauInitial] = useState<NiveauImage>(niveauChoisi);
   const refNiveau = useRef(niveauInitial);
   const refTelephone = useRef(telephone);
@@ -82,8 +83,8 @@ export function PlateauGodot({ etat, evenementsEnAttente, abonnerEvenements, con
   }, [onSceneMiniJeu]);
 
   useEffect(() => {
-    onDisponibiliteChange(pret, panne && texteDePanne(panne).titre);
-  }, [pret, panne, onDisponibiliteChange]);
+    onDisponibiliteChange(pret, panne ? texteDePanne(panne).titre : reprise === "longue" ? TEXTE_REPRISE.titre : null);
+  }, [pret, panne, reprise, onDisponibiliteChange]);
 
   useEffect(() => {
     if (!panne) return;
@@ -110,7 +111,7 @@ export function PlateauGodot({ etat, evenementsEnAttente, abonnerEvenements, con
     const arretPret = pont.surPret(() => {
       diag.pret = true;
       setPret(true);
-      setReprise(false);
+      setReprise(null);
       signalerVisible(iframe, refVisible.current); // un plateau relancé se croit visible
     });
     const arretChargement = pont.surChargement((p) => refChargement.current?.(p));
@@ -120,11 +121,12 @@ export function PlateauGodot({ etat, evenementsEnAttente, abonnerEvenements, con
     // carte graphique. Une `erreur` sans code vient du jeu : un événement mal animé, le plateau continue.
     const surShell = (e: MessageEvent) => {
       if (e.source !== iframe.contentWindow || e.origin !== window.location.origin) return;
-      const m = e.data as { type?: unknown; version?: unknown; donnees?: { code?: unknown } | null } | null;
+      const m = e.data as { type?: unknown; version?: unknown; donnees?: { code?: unknown; longue?: unknown } | null } | null;
       if (m?.version !== VERSION_PONT) return;
       if (m.type === "erreur" && m.donnees?.code !== undefined) setPanne(lireCodePanne(m.donnees.code));
       else if (m.type === "reprise") {
-        setReprise(true);
+        diag.pret = false;
+        setReprise(m.donnees?.longue === true ? "longue" : "courte");
         refSceneMiniJeu.current?.(null); // la vue de secours prend le relais jusqu’au retour de la scène
       }
     };
@@ -213,10 +215,11 @@ export function PlateauGodot({ etat, evenementsEnAttente, abonnerEvenements, con
             className="plateau-godot__cadre"
           />
         )}
-        {visible && !pret && !panne && <p className="plateau-godot__etat">Chargement du plateau…</p>}
-        {visible && reprise && !panne && <p className="plateau-godot__etat">Le plateau redémarre…</p>}
+        {visible && !pret && !reprise && !panne && <p className="plateau-godot__etat">Chargement du plateau…</p>}
+        {visible && reprise === "courte" && !panne && <p className="plateau-godot__etat">Le plateau redémarre…</p>}
       </div>
-      {panne && (visible || annonce) && <Panne code={panne} aCote={!visible} />}
+      {panne && (visible || annonce) && <Panne texte={texteDePanne(panne)} aCote={!visible} />}
+      {visible && reprise === "longue" && !panne && <Panne texte={TEXTE_REPRISE} aCote={false} />}
       {niveauAnnonce && <p role="status" style={STYLE_NIVEAU}>Image{"\u00a0"}: {NOM_NIVEAU[niveauAnnonce]}</p>}
     </>
   );
@@ -227,8 +230,7 @@ function signalerVisible(iframe: HTMLIFrameElement | null, visible: boolean): vo
 }
 
 /** Le plateau ne peut pas s’afficher : ce qui se passe, et quoi faire. `aCote` : au lobby, à droite du QR code. */
-function Panne({ code, aCote }: { code: CodePanne; aCote: boolean }) {
-  const { titre, conseil } = texteDePanne(code);
+function Panne({ texte: { titre, conseil }, aCote }: { texte: TextePanne; aCote: boolean }) {
   return (
     <div role="alert" style={aCote ? { ...STYLE_PANNE, left: 1340, width: 968 } : STYLE_PANNE}>
       <p style={{ margin: 0, font: "800 56px/1.15 var(--police-titre)", letterSpacing: "-0.02em", color: "var(--texte)" }}>{titre}</p>

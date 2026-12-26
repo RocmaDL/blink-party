@@ -141,6 +141,15 @@ Le jeu tourne dans le navigateur d’une télé : la carte graphique et le proce
 - Un nouvel effet demande son niveau à `Qualite.niveau()` ; il écoute `Qualite.change` s’il vit longtemps.
 - Plateau caché (mini-jeu à l’écran) : plus rien n’est dessiné, le jeu tourne au ralenti (message `visible`).
 
+### Quand la carte graphique lâche
+- `web/shell.html` (partie 5) recharge le plateau, deux échelons plus bas (message `reprise`). La page parente renvoie l’état,
+  puis les événements de moins de 22 s ; les plus vieux sont acquittés sans être joués.
+- Après deux pannes rapprochées, Chrome refuse la 3D à la page pendant deux minutes. Seule une personne qui recharge la page
+  lève ce refus, un script n’y peut rien : la télé le conseille. Sinon, le shell redemande la 3D jusqu’à quatre minutes
+  après la dernière panne. Passé dix secondes (`{ longue: true }`), la télé continue sans plateau jusqu’à son retour.
+- Trois pannes en cinq minutes : on arrête (`contexte-perdu`), pour ne pas tourner en rond.
+- Essai : `npm run e2e -- panne-3d` tue le processus graphique de Chrome en pleine partie.
+
 ### Ce qui rend le plateau léger
 - `Regroupeur` fond le décor immobile en un maillage par carré de 15 m, tous quartiers ensemble, juste après la construction. Ce qui bouge déjà (pales du
   moulin, soucoupe) est reconnu et laissé à part. Un objet qu’un script fera bouger, cachera ou recolorera plus tard doit être

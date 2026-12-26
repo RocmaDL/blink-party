@@ -5,7 +5,8 @@ import type { PontPlateau } from "./pont-plateau.ts";
 
 const { creerRelaisPlateau } = (await import(new URL("./relais-plateau.ts", import.meta.url).href)) as typeof import("./relais-plateau");
 
-function faussePont() {
+function faussePont(pretAuDepart = true) {
+  let pret = pretAuDepart;
   const appels: { type: string; donnees: unknown }[] = [];
   let auFini: ((ids: string[]) => void) | null = null;
   const auxPret = new Set<() => void>();
@@ -26,10 +27,13 @@ function faussePont() {
       return () => auxPret.delete(cb);
     },
     surErreur: () => () => undefined,
-    estPret: () => true,
+    estPret: () => pret,
     detruire: () => undefined,
   };
-  return { pont, appels, recharge: () => auxPret.forEach((cb) => cb()), fini: (ids: string[]) => auFini?.(ids), ecoute: () => auFini !== null };
+  return { pont, appels, recharge: () => {
+    pret = true;
+    auxPret.forEach((cb) => cb());
+  }, fini: (ids: string[]) => auFini?.(ids), ecoute: () => auFini !== null };
 }
 
 const etat = (tour: number) => ({ phase: "tour_joueur", tour }) as unknown as EtatPublic;
@@ -121,4 +125,24 @@ describe("relais du plateau", () => {
     m.recharge();
     assert.equal(m.appels.length, 0);
   });
+
+  for (const [cas, pretAuDepart] of [["plateau revenu après une longue panne", true], ["page rechargée pendant la panne", false]] as const) {
+    it(`${cas} : les vieux lots sont acquittés sans être joués, les récents partent une fois`, (t) => {
+      let ms = 1000;
+      t.mock.method(performance, "now", () => ms);
+      const m = faussePont(pretAuDepart);
+      const confirmes: string[][] = [];
+      const r = creerRelaisPlateau({ pont: m.pont, config: { niveau: "auto" }, confirmer: (ids) => confirmes.push(ids) });
+      r.recevoir([evt("vieux1"), evt("vieux2")]);
+      ms += 118_000;
+      r.recevoir([evt("recent")]);
+      ms += 5000;
+      assert.deepEqual(confirmes, []);
+      m.appels.length = 0;
+      m.recharge();
+      assert.deepEqual(confirmes, [["vieux1", "vieux2"]]);
+      const lots = m.appels.filter((a) => a.type === "evenements").map((a) => (a.donnees as Evenement[]).map((e) => e.id));
+      assert.deepEqual(lots, [["recent"]]);
+    });
+  }
 });

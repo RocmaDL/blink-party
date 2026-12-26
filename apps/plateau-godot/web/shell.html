@@ -255,7 +255,11 @@ const engine = new Engine(GODOT_CONFIG);
 
 	// ---- 5. La carte graphique a lâché (mise en veille, mémoire pleine) : on relance le plateau, un peu plus léger.
 	// La page parente renvoie l’état et les événements en attente au prochain « pret ». Trois pannes en cinq minutes : on arrête.
-	const CLE_PANNES = 'blink.plateau.pannes';
+	// Après deux pannes rapprochées, Chrome refuse la 3D à la page pendant deux minutes (118 s mesurées) : on redemande
+	// jusqu’à quatre minutes après la dernière. Passé dix secondes, la page parente affiche sa version sans 3D en attendant.
+	const CLE_PANNES = 'blink.plateau.pannes'; // lue aussi par apps/web/src/lib/appareil-plateau.ts
+	const ESSAIS_MAX_MS = 240000;
+	const ESSAIS_RAPIDES_MS = 10000;
 	const lirePannes = function () {
 		try {
 			return JSON.parse(window.sessionStorage.getItem(CLE_PANNES) || '[]').filter((t) => Date.now() - t < 300000);
@@ -290,6 +294,32 @@ const engine = new Engine(GODOT_CONFIG);
 		threads: GODOT_THREADS_ENABLED,
 	});
 
+	const dernierePanne = Math.max(0, ...lirePannes());
+	const carteRevenue = function () {
+		const gl = document.createElement('canvas').getContext('webgl2');
+		gl?.getExtension('WEBGL_lose_context')?.loseContext(); // la place est rendue au jeu
+		return gl !== null;
+	};
+	const redemander = function () {
+		const attente = Date.now() - dernierePanne;
+		if (attente > ESSAIS_MAX_MS) {
+			echec('La carte graphique n’est pas revenue', 'contexte-perdu');
+			return;
+		}
+		const longue = attente > ESSAIS_RAPIDES_MS;
+		envoyer('reprise', { longue: longue });
+		window.setTimeout(function () {
+			if (carteRevenue()) {
+				window.location.reload(); // tout repart de zéro, épreuve de la carte comprise
+			} else {
+				redemander();
+			}
+		}, longue ? 3000 : 1000);
+	};
+	if (manquants.length !== 0 && dernierePanne > 0) {
+		redemander();
+		return;
+	}
 	if (manquants.length !== 0) {
 		echec('Fonctions du navigateur manquantes : ' + manquants.join(', '), 'webgl2');
 		return;

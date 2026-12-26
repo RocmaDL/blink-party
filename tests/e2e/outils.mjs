@@ -16,6 +16,13 @@ function chargerPlaywright() {
 }
 export const { chromium } = chargerPlaywright();
 
+/** E2E_ANGLE=gl-egl : rendu GPU (bien plus rapide que SwiftShader, surtout pour les captures avec Godot). */
+export const lancerNavigateur = () => chromium.launch({
+  args: process.env.E2E_ANGLE
+    ? ["--mute-audio", `--use-angle=${process.env.E2E_ANGLE}`, "--ignore-gpu-blocklist"]
+    : ["--mute-audio", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+});
+
 export const BASE = (process.env.BASE ?? "http://localhost:3000").replace(/\/$/, "");
 export const SORTIE = process.env.SORTIE ?? "test-results/e2e/";
 export const DELAI_SCENARIO = Number(process.env.E2E_TIMEOUT_MS ?? 12 * 60 * 1000);
