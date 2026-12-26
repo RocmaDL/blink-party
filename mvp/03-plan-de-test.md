@@ -20,7 +20,7 @@
 
 1. Confirmer l’horaire du 27 ou du 28, la disponibilité de la télé, des huit personnes et du réseau.
 2. Mettre à jour le navigateur de la télé et des téléphones ; charger les appareils et retrouver les mots de passe Wi-Fi.
-3. Vérifier la commande de démarrage, Docker, les migrations de base, l’adresse IP locale, le QR code et l’accès HTTP depuis un téléphone.
+3. Lancer `npm run soiree` (le mode du 31, pas le mode développement) et vérifier Docker, les migrations de base, l’adresse IP locale, le QR code et l’accès HTTP depuis un téléphone.
 4. Préparer une partie de test distincte des données à conserver. Vérifier qu’on sait consulter les journaux et redémarrer le seul serveur de jeu sans effacer la base.
 5. Préparer huit profils de test aux pseudos courts et distincts, sans réserver les mêmes astres ou couleurs. Prévenir les participants qu’il faudra verrouiller un écran, fermer un onglet et couper le Wi-Fi de quelques téléphones, sur demande.
 6. Imprimer les grilles ci-dessous ; attribuer les rôles et noter le modèle de chaque téléphone, le navigateur et les éventuels problèmes de vision des couleurs signalés volontairement.
@@ -48,14 +48,14 @@ Les indications de la colonne « minute par minute » correspondent à la minu
 | Temps | Minute par minute |
 |---|---|
 | 00–09 | 00 accueil et rôles ; 01 expliquer le but ; 02 rappeler qu’on observe, sans souffler les réponses ; 03 vérifier batterie ; 04 vérifier Wi-Fi ; 05 noter modèles/navigateurs ; 06 connecter la télé ; 07 contrôler l’image à 3 m ; 08 contrôler le son ; 09 démarrer le chronomètre de séance. |
-| 10–19 | 10 lancer le projet en une commande ; 11 noter l’adresse affichée ; 12 ouvrir la Télé ; 13 vérifier QR/code ; 14 faire rejoindre les quatre premiers ; 15 chronométrer le profil ; 16 vérifier couleurs/astres pris ; 17 constater l’arrivée en direct et le Capitaine ; 18 régler 30 min ; 19 relever nombre de tours et heure de fin estimée. |
+| 10–19 | 10 lancer le projet en une commande ; 11 noter l’adresse affichée ; 12 ouvrir la Télé ; 13 vérifier QR/code ; 14 faire rejoindre les quatre premiers ; 15 chronométrer le profil ; 16 vérifier couleurs/astres pris ; 17 constater l’arrivée en direct et le Capitaine ; 18 choisir 60 min (la partie s’arrête quand même au tour 4) ; 19 relever nombre de tours et heure de fin estimée. |
 | 20–29 | 20 lancer la manche à 4 ; 21 annoncer le tour 1 ; 22 observer lancer/objets ; 23 révélation ; 24 routes ; 25 déplacement ; 26 Blink/cases ; 27 boutique/récap ; 28 mini-jeu ; 29 noter récompenses et durée du tour. |
 | 30–39 | 30 observer le tour 2 ; 31 noter les questions de règles ; 32 vérifier inventaires privés ; 33 observer routes et délais ; 34 relever les achats ; 35 observer mini-jeu et classement ; 36 noter pièces/Blinks ; 37 relever les temps du tour ; 38 vérifier que l’ordre et la partie continuent ; 39 noter tout temps mort. |
 | 40–49 | 40 observer le tour suivant ; 41 relever effets de cases ; 42 vérifier l’écran de classement ; 43 observer l’usage d’objets ; 44 chronométrer une résolution ; 45 relever la réaction au rattrapage ; 46 noter le mini-jeu ; 47 vérifier récompenses ; 48 noter durée et incident éventuel ; 49 terminer la manche, ou consigner le dépassement. |
-| 50–59 | 50 capturer les résultats à 4 ; 51 demander un commentaire bref ; 52 quitter/rejouer si prévu ; 53 créer la partie à 8 ; 54 régler les places ; 55 faire rejoindre les sept premiers ; 56 confirmer le Capitaine et le nombre de participants ; 57 régler 30 min ; 58 relever l’estimation de fin ; 59 vérifier les sept profils à la télé. |
+| 50–59 | 50 capturer les résultats à 4 ; 51 demander un commentaire bref ; 52 quitter/rejouer si prévu ; 53 créer la partie à 8 ; 54 régler les places ; 55 faire rejoindre les sept premiers ; 56 confirmer le Capitaine et le nombre de participants ; 57 choisir 60 min ; 58 relever l’estimation de fin ; 59 vérifier les sept profils à la télé. |
 | 60–69 | 60 vérifier le huitième téléphone, mais le garder hors partie pour l’arrivée tardive ; 61 démarrer la manche à 7 ; 62 commencer le tour 1 ; 63 observer annonce et classement ; 64 chronométrer objets/dés ; 65 chronométrer révélation ; 66 observer choix de route ; 67 observer déplacement et cases ; 68 faire verrouiller l’écran d’un joueur ; 69 déverrouiller et relever le retour, puis faire rejoindre le huitième au tour 2 si l’état le permet. |
 | 70–79 | 70 noter l’arrivée au tour 2 et son rattrapage ; 71 observer les huit pions à 3 m ; 72 faire fermer puis rouvrir l’onglet d’un joueur ; 73 vérifier son profil et son état ; 74 faire couper le Wi-Fi d’un autre téléphone ; 75 le rétablir et vérifier la reprise ; 76 chronométrer le tour à 8 ; 77 vérifier que les dés des absents sont automatiques ; 78 observer mini-jeu/rang des absents si possible ; 79 noter les états et les questions. |
-| 80–89 | 80 observer le tour et l’inventaire ; 81 faire quitter le Capitaine volontairement ; 82 vérifier le transfert au joueur connecté depuis le plus longtemps ; 83 vérifier que le rôle ne revient pas à l’ancien Capitaine s’il revient ; 84 vérifier les actions de boutique ; 85 relever les scènes/récap ; 86 noter le temps réel ; 87 annoncer le test de redémarrage et prévenir les joueurs ; 88 redémarrer le serveur de jeu seulement ; 89 relever le retour au début de la phase en cours, ou noter l’échec sans relancer en boucle. |
+| 80–89 | 80 observer le tour et l’inventaire ; 81 faire quitter le Capitaine volontairement ; 82 vérifier que le rang passe tout de suite au premier arrivé encore présent ; 83 faire mettre en pause par le nouveau Capitaine, puis relancer ; 84 vérifier les actions de boutique ; 85 relever les scènes/récap ; 86 noter le temps réel ; 87 annoncer le test de redémarrage et prévenir les joueurs ; 88 redémarrer le serveur de jeu seulement ; 89 relever le retour au début de la phase en cours, ou noter l’échec sans relancer en boucle. |
 | 90–99 | 90 vérifier que les téléphones et la Télé se reconnectent ; 91 vérifier pièces, Blinks, objets et positions ; 92 noter toute perte ou doublon ; 93 poursuivre le tour ; 94 chronométrer le mini-jeu ; 95 relever les récompenses ; 96 observer le classement ; 97 noter le nombre de tours écoulés ; 98 finir la manche si possible ; 99 consigner la durée et les écarts. |
 | 100–109 | 100 vérifier l’historique et les réglages enregistrés ; 101 vérifier fin/classement si la manche est finie ; 102 demander aux joueurs de noter leur première impression en silence ; 103 distribuer le questionnaire ; 104 répondre sans discussion ; 105 recueillir les réponses ; 106 demander les deux irritants principaux ; 107 demander le meilleur moment ; 108 compter questions de règles et moments d’ennui ; 109 photographier ou recopier les grilles. |
 | 110–119 | 110 comparer les manches à 4 et à 8 ; 111 signaler les KO bloquants ; 112 classer les problèmes par gravité ; 113 comparer les réglages mesurés aux seuils ; 114 choisir au plus un changement de réglage ; 115 noter sa valeur actuelle et sa valeur proposée ; 116 choisir le scénario de re-test ; 117 noter propriétaire et échéance avant le 31 ; 118 sauvegarder notes et journaux utiles ; 119 clôture à 120 minutes. |
@@ -73,7 +73,7 @@ Si une panne empêche de poursuivre, noter l’heure, le symptôme et la derniè
 | 3. Mini-jeu (5 minutes de jeu au moins, présentation et résultats en plus) | 360 s | | 360 s | | |
 | **Total cible de la manche** | **494 s** | | **610 s** | | |
 
-Pour chaque joueur, relever aussi les étapes de `RYTHME` qui dépassent leur durée de référence : choix (20 s au plus), route (12 s au plus), scène de l’achat du Blink (8,2 s), Station (12 s au plus), scène (8 s au plus). La transition vers le mini-jeu (5 s) et les récompenses (8 s) ne sont pas budgétées à part : noter leur durée réelle.
+Pour chaque joueur, relever aussi les étapes de `RYTHME` qui dépassent leur durée de référence : choix (20 s au plus), route (12 s au plus), scène de l’achat du Blink (8,2 s), Station (18 s au plus), pari sur le dé d’un autre (5 s d’attente au moins avant le dé), scène (8 s au plus). La transition vers le mini-jeu (5 s) et les récompenses (8 s) ne sont pas budgétées à part : noter leur durée réelle.
 
 Noter le numéro du tour : ____  Date : ____  Nombre de joueurs : ____  
 Temps total observé : ____  Questions de règles : ____  Moments d’ennui : ____  
@@ -99,7 +99,7 @@ Pour chaque ligne, cocher une seule case de résultat et ajouter un détail util
 | 12 | Comme Capitaine, choisir 60, 90, puis 120 min ; comparer nombre de tours et heure de fin sur téléphone et Télé. | ☐ | ☐ | |
 | 13 | En mode test, ajouter puis retirer un bot ; vérifier qu’il joue seul au dé, au choix, à la Station et au mini-jeu. | ☐ | ☐ | |
 | 14 | À moins de trois participants, vérifier que le lancement est inactif ; à trois, vérifier ordre et positions fixés. | ☐ | ☐ | |
-| 15 | Provoquer le départ du Capitaine ; vérifier transfert au joueur connecté depuis le plus longtemps et maintien du rôle à son retour. | ☐ | ☐ | |
+| 15 | Faire quitter la partie au Capitaine : le rang passe au premier arrivé encore présent, sans retour. Couper le Wi-Fi d’un autre Capitaine : il garde son rang 60 s, le perd ensuite, et le retrouve en revenant. | ☐ | ☐ | |
 | 16 | En début de tour, vérifier annonce du numéro, navette ouverte, emplacement du Blink et classement. | ☐ | ☐ | |
 | 17 | Le joueur actif utilise ou non ses objets (2 au plus) avant le dé ; vérifier la limite de 20 s et le dé automatique sans action. | ☐ | ☐ | |
 | 18 | Vérifier que la Télé montre les objets utilisés, puis le dé, avant le déplacement. | ☐ | ☐ | |
@@ -110,27 +110,31 @@ Pour chaque ligne, cocher une seule case de résultat et ajouter un détail util
 | 23 | Passer devant une Station avec de quoi acheter ; vérifier la halte, les objets, le prix et la remise, la fermeture avec « Rien pour moi », puis la fin des pas. Refaire en s’arrêtant dessus. Avec 0 pièce ou l’inventaire plein, vérifier que le pion passe sans halte. | ☐ | ☐ | |
 | 24 | Quand le rattrapage s’applique, vérifier annonce à l’écran et respect du plafond configuré. | ☐ | ☐ | |
 | 25 | Vérifier inventaire de trois objets au plus sur le seul téléphone du joueur, jamais sur les autres. | ☐ | ☐ | |
-| 26 | Utiliser les neuf objets de test au fil des tours, dont le Bouclier contre un objet ciblé ; comparer chaque effet à `04-objets-et-boutique.md`. | ☐ | ☐ | |
+| 26 | Utiliser les dix objets au fil des tours (la Graine s’achète à la Serre), dont le Bouclier contre un objet ciblé ; comparer chaque effet à `04-objets-et-boutique.md`. | ☐ | ☐ | |
 | 27 | Utiliser un objet ciblé ; vérifier choix parmi les joueurs avec astre et couleur. | ☐ | ☐ | |
 | 28 | Prévol développeur : ajouter un objet puis une case de démonstration par fichier et déclaration, sans modifier le moteur ; retirer les ajouts temporaires. | ☐ | ☐ | |
 | 29 | Prévol développeur : copier le modèle de mini-jeu, fournir serveur et deux vues, sans modifier plateau ni autre mini-jeu. | ☐ | ☐ | |
-| 30 | Vérifier annonce « Clin d’œil n° X », nom, intro et résultats ≤15 s chacun, partie ≤4 min. | ☐ | ☐ | |
+| 30 | Vérifier annonce « Clin d’œil n° X », nom, règle comprise avant le 3, 2, 1, au moins 5 min de jeu et 7 min au plus tout compris. | ☐ | ☐ | |
 | 31 | Comparer les pièces par rang et l’objet gratuit du gagnant au classement rendu ; vérifier que le mini-jeu ne modifie pas directement pièces/Blinks/objets. | ☐ | ☐ | |
-| 32 | Jouer « Compte juste » sur la Télé et les téléphones ; vérifier qu’il est jouable de bout en bout. | ☐ | ☐ | |
-| 33 | Si plusieurs mini-jeux sont livrés, vérifier filtre du minimum de joueurs et absence de répétition immédiate ; sinon noter le périmètre non livré. | ☐ | ☐ | |
-| 34 | Terminer une partie ; vérifier deux catégories annoncées/tirées et un Blink par gagnant de catégorie. | ☐ | ☐ | |
+| 32 | Jouer le plus possible des huit mini-jeux ; cocher pour chacun les contrôles « à l’œil » de sa fiche (`docs/mini-jeux/fiches/`). | ☐ | ☐ | |
+| 33 | Vérifier que deux tours de suite ne donnent jamais le même mini-jeu. | ☐ | ☐ | |
+| 34 | Terminer une partie ; vérifier le nombre de catégories tirées (3 à quatre joueurs, 5 à huit) et un Blink par gagnant de catégorie. | ☐ | ☐ | |
 | 35 | Vérifier podium (Blinks, pièces, tirage en cas d’égalité), autres rangs et rang personnel sur chaque téléphone. | ☐ | ☐ | |
 | 36 | Après la fin, faire relancer par le Capitaine avec les mêmes joueurs sans rescanner. | ☐ | ☐ | |
 | 37 | Prévol et fin : comparer en base réglages, participants et résultat final à la partie affichée. | ☐ | ☐ | |
 | 38 | Provoquer verrouillage, fermeture d’onglet et reconnexion ; vérifier profil, place, pièces, Blinks et objets intacts. | ☐ | ☐ | |
-| 39 | Laisser un téléphone déconnecté : partie continue, dé automatique après 15 s ; vérifier retrait après quatre tours d’absence si le délai de séance le permet. | ☐ | ☐ | |
+| 39 | Laisser un téléphone déconnecté : partie continue, dé automatique après 1,5 s ; vérifier retrait après quatre tours d’absence si le délai de séance le permet. | ☐ | ☐ | |
 | 40 | Faire rejoindre un téléphone au tour 2 ; vérifier admission jusqu’au tour 3 et mécanisme de rattrapage. | ☐ | ☐ | |
 | 41 | Redémarrer le serveur en séance contrôlée ; vérifier reprise au début de la phase en cours et état persistant. | ☐ | ☐ | |
 | 42 | Laisser un téléphone allumé durant la manche ; vérifier Wake Lock ou repli HTTP compatible après verrouillage/absence d’interaction. | ☐ | ☐ | |
 | 43 | Observer le plateau à 3 m : composition « Ciel de poche », plateau entier, animation fluide et Blink reconnaissable. | ☐ | ☐ | |
 | 44 | Vérifier que le classement reste visible sur la Télé avec rang, astre, pseudo, Blinks et pièces. | ☐ | ☐ | |
 | 45 | Observer gains/pertes, achat/vol de Blink et transitions ; comparer le rythme aux durées de la DA. | ☐ | ☐ | |
-| 46 | Vérifier effets sonores sur la Télé, bouton couper le son et absence de son obligatoire sur les téléphones. | ☐ | ☐ | |
+| 46 | Vérifier effets sonores sur la Télé, bouton couper le son et absence de son obligatoire sur les téléphones. Volume de départ : 75 % (à 100 %, c’était trop fort le 22 décembre). | ☐ | ☐ | |
+| Paris | Parier sur le dé d’un autre : presque sûr, une chance sur deux, bon chiffre, puis « Tout miser ». Vérifier les pièces, la série et l’annonce à la télé. Demander si c’est amusant et si l’attente passe bien. | ☐ | ☐ | |
+| Pause | Le Capitaine met en pause, relance, puis donne son rang à un autre joueur. | ☐ | ☐ | |
+| Clairière | Aller à la Clairière et aux attractions ; vérifier que chacun comprend ce que son téléphone lui demande. | ☐ | ☐ | |
+| Regard | Noter chaque moment où il faut regarder la télé et le téléphone en même temps. | ☐ | ☐ | |
 
 ## Scénarios de robustesse à provoquer
 
@@ -138,14 +142,14 @@ Prévenir le joueur concerné, ne pas provoquer deux incidents simultanément, n
 
 | Incident provoqué | Procédure | Résultat attendu / à relever |
 |---|---|---|
-| Téléphone verrouillé | Pendant un tour, verrouiller l’écran d’un téléphone au moins 30 s, puis le déverrouiller. | La partie continue ; le joueur revient à sa place et retrouve profil, pièces, Blinks et inventaire. Wake Lock ou méthode de repli constaté ; l’absence ne bloque pas la phase et le dé est automatique à 15 s si nécessaire. |
+| Téléphone verrouillé | Pendant un tour, verrouiller l’écran d’un téléphone au moins 30 s, puis le déverrouiller. | La partie continue ; le joueur revient à sa place et retrouve profil, pièces, Blinks et inventaire. Wake Lock ou méthode de repli constaté ; l’absence ne bloque pas la phase et son dé part seul après 1,5 s. |
 | Onglet fermé | Fermer complètement l’onglet d’un autre téléphone puis rouvrir le lien de la partie. | Reconnexion au même joueur et à la phase courante, sans doublon ni perte d’état ; pas de retour aux étapes déjà résolues. |
 | Wi-Fi coupé | Couper le Wi-Fi sur un téléphone seulement, attendre 15 s, le réactiver et rouvrir si besoin. | Les autres continuent ; le dé absent est automatique ; le joueur récupère son état au retour. Noter délai de reconnexion et éventuelle action perdue. |
-| Capitaine qui part | Fermer l’onglet ou couper le Wi-Fi du Capitaine ; le reconnecter ensuite. | Le joueur connecté depuis le plus longtemps devient Capitaine ; le rôle lui reste même au retour de l’ancien. Aucun arrêt de partie. |
+| Capitaine qui part | Fermer l’onglet ou couper le Wi-Fi du Capitaine ; le reconnecter ensuite. | Moins de 60 s : il garde son rang. Au-delà : le premier arrivé encore connecté le remplace, et l’ancien le retrouve à son retour. Aucun arrêt de partie. |
 | Arrivée au tour 2 | Garder le huitième téléphone hors partie au lancement de la manche à 7, puis le faire rejoindre au tour 2 avec le code/QR. | Admission avant la fin du tour 3, profil utilisable et rattrapage annoncé/appliqué ; il rejoint la phase en cours sans bloquer les autres. |
 | Redémarrage du serveur | L’observateur annonce l’essai ; redémarrer uniquement le service serveur, sans toucher à la base ni au conteneur de données. | Clients reconnectés et partie reprise au début de la phase interrompue ; positions, ressources, joueurs et phase cohérents, sans double récompense ni perte. Si échec, conserver journaux et ne pas répéter au détriment de la séance. |
 
-## Les 35 réglages à observer
+## Les 37 réglages à observer
 
 Valeurs initiales reprises de `game-design/09-reglages-de-test.md`. Un seuil ci-dessous déclenche une **proposition**, pas un changement automatique : confirmer par les notes et les réponses, puis modifier une seule valeur avant le 31. Un seuil d’échantillon insuffisant est indiqué ; ne pas surinterpréter une seule manche courte.
 
@@ -162,8 +166,8 @@ Valeurs initiales reprises de `game-design/09-reglages-de-test.md`. Un seuil ci-
 | 9 | Gains du mini-jeu par rang : 15 à 4 (`gains_mini_jeu_par_rang`) | Pièces restantes, équité des rangs et prime de rattrapage. | ≥20 pièces restantes par joueur en moyenne en fin de partie complète, ou au moins 2 joueurs contestent l’équité : ajuster de 1 pièce le premier et/ou le dernier rang, pas toute la grille. |
 | 10 | Objet gratuit du gagnant : oui, 3 propositions (`mini_jeu.objet_gratuit_gagnant`) | Objet choisi et avantage du gagnant par rapport aux autres. | Au moins 2 joueurs disent que le gain décide trop souvent la partie : réduire à 2 propositions ; garder si le choix reste significatif sans renversement injuste. |
 | 11 | Prix des objets : 11 à 22 (`objets.*.prix`) | Objets choisis/refusés, prix affiché, objets jamais achetés. | Un objet offert au moins 3 fois n’est jamais choisi, ou ≥50 % des refus sont explicitement dus au prix : ajuster uniquement le prix de cet objet. |
-| 12 | Cases Station : 6 sur 78, ouvertes au passage | Visites par joueur (cible ≥1,5 par partie complète) et possibilités d’achat. | Moyenne <1,5 visite par joueur sur partie complète : passer à 8 Stations ; ne pas conclure à partir des deux manches de 30 min seules. |
-| 13 | Station : 9 objets proposés, 2 exemplaires, 3 achats par passage, fenêtre de 12 s (`boutique.objets_proposes`, `achat_max`) | Refus dus à rupture de stock et attente des joueurs. | Au moins 2 achats refusés pour rupture dans une partie : essayer 3 exemplaires. |
+| 12 | Cases Station : 6 sur 78, ouvertes au passage | Visites par joueur (cible ≥1,5 par partie complète) et possibilités d’achat. | Moyenne <1,5 visite par joueur sur partie complète : passer à 8 Stations ; ne pas conclure à partir des deux manches courtes seules. |
+| 13 | Station : 9 objets proposés, 2 exemplaires, 3 achats par passage, fenêtre de 18 s (`boutique.objets_proposes`, `achat_max`) | Refus dus à rupture de stock et attente des joueurs. | Au moins 2 achats refusés pour rupture dans une partie : essayer 3 exemplaires. |
 | 14 | Remise de rattrapage : −30 % (`rattrapage.remise_boutique`) | Le dernier profite-t-il de la remise ? Les autres comprennent-ils et protestent-ils ? | ≥2 protestations de joueurs hors rattrapage, ou remise sans effet sur aucun achat pendant partie complète : essayer −20 % ou −40 % selon le sens observé. |
 | 15 | Prime de mini-jeu de rattrapage : +2 (`rattrapage.prime_mini_jeu`) | Effet sur les rangs inférieurs et perception de l’équité. | Sur au moins 3 mini-jeux, dernier toujours dernier sans rapprocher l’écart, ou ≥2 plaintes de prime excessive : essayer +3 ou +1 respectivement. |
 | 16 | Poids Chaos de rattrapage : bon ×1,4, mauvais ×0,6 (`chaos_bon_x`, `chaos_mauvais_x`) | Effet visible sur les joueurs en retard, sans annuler leur choix. | Après ≥2 Chaos, aucun effet de rapprochement ou avantage jugé excessif par ≥2 joueurs : essayer des valeurs plus proches de 1, dans la plage ×1,2 à ×1,6. |
@@ -186,6 +190,8 @@ Valeurs initiales reprises de `game-design/09-reglages-de-test.md`. Un seuil ci-
 | 33 | Plafond mini-jeu : 420 s tout compris, 300 s de jeu au moins (`duree.mini_jeu_plafond_s`) | Temps d’intro, jeu, résultats et temps total. | Un mini-jeu est coupé avant sa fin, ou lasse ≥2 joueurs : revoir le nombre de ses manches. |
 | 34 | Annulation mini-jeu : prime au rang médian `⌈N/2⌉` | Si annulation, rang attribué et contestation des joueurs. | Si l’annulation place un joueur à un rang incohérent ou si ≥2 joueurs contestent la prime : corriger la règle ; sans annulation, conserver le réglage et marquer « non observé ». |
 | 35 | Lisibilité à 8 : huit pions décalés | À 3 m, identifier pion, pseudo, couleur et rang ; vérifier en niveaux de gris/émulations de daltonisme si possible. | Un joueur ne repère pas son pion ou son rang en 3 s, ou ≥2 demandent de l’aide : corriger taille/contraste/étiquette avec la DA ; la silhouette doit rester distincte sans couleur. |
+| 36 | Attente du dé quand on peut parier : 5 s au moins (`paris_min`) | Joueurs qui n’ont pas le temps de choisir ; joueur actif qui s’impatiente. | ≥2 joueurs ratent leur pari faute de temps : essayer 6 s ; ≥2 trouvent l’attente longue : essayer 4 s. |
+| 37 | Gains des paris (`paris.*`) | Pièces gagnées ou perdues aux paris, usage de « Tout miser », joueurs ruinés. | ≥2 joueurs ruinés qui s’ennuient, ou ≥2 qui jugent que les paris décident la partie : revoir une seule valeur. |
 
 ### Mesures de synthèse à reporter
 
@@ -222,5 +228,5 @@ Réponses individuelles avant discussion ; échelle de 1 (pas du tout) à 5 (to
 2. **Priorité immédiate** : toute perte de partie/progression, impossibilité de rejoindre ou continuer, résultat incohérent, ou problème d’identification des joueurs. Corriger avant les réglages de confort et re-tester le scénario précis.
 3. Pour un réglage, le changer seulement si son seuil de la grille est atteint **et** qu’il est confirmé par une mesure ou par au moins deux joueurs. Une seule valeur change à la fois ; écrire valeur précédente, valeur proposée, raison et responsable.
 4. Rejouer le scénario concerné sur les huit téléphones, puis contrôler que le changement ne casse pas l’autre manche. Ne pas remplacer un résultat objectif par un vote de préférence.
-5. Si un seuil n’est pas atteint, si les avis sont partagés ou si la séance n’a pas donné assez de données, garder la valeur de départ et marquer le point « à re-tester » ; une seule séance de 30 minutes ne tranche pas l’équilibrage d’une partie complète.
+5. Si un seuil n’est pas atteint, si les avis sont partagés ou si la séance n’a pas donné assez de données, garder la valeur de départ et marquer le point « à re-tester » ; une seule séance courte ne tranche pas l’équilibrage d’une partie complète.
 6. Arrêter les changements assez tôt pour stabiliser la version du 31 : toute correction non re-testée est identifiée comme risque, pas déclarée validée.

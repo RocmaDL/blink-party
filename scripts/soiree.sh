@@ -58,7 +58,13 @@ fi
 export HOST_LAN_IP="$adresse_ip"
 
 # Une IP attribuée par DHCP peut changer (redémarrage de la box, bail expiré) : les téléphones ne retrouveraient plus la Télé.
-if command -v nmcli >/dev/null 2>&1 && nmcli -t -f IP4.METHOD connection show --active 2>/dev/null | grep -q 'auto'; then
+methode_ip=""
+if command -v nmcli >/dev/null 2>&1; then
+  carte=$(ip -4 route get 1.1.1.1 2>/dev/null | grep -oP 'dev \K\S+' || true)
+  connexion=$(nmcli -g GENERAL.CONNECTION device show "$carte" 2>/dev/null || true)
+  methode_ip=$(nmcli -g ipv4.method connection show "$connexion" 2>/dev/null || true)
+fi
+if [[ "$methode_ip" == auto ]]; then
   printf 'Attention : l’IP %s est attribuée automatiquement (DHCP) et peut changer. Réservez-la sur la box (bail statique) ou fixez-la sur le PC avant la soirée.\n' "$adresse_ip"
 else
   printf 'Info : IP détectée %s. Vérifiez qu’elle est fixe (réservation DHCP sur la box) : si elle change, les téléphones ne retrouveront plus la Télé.\n' "$adresse_ip"

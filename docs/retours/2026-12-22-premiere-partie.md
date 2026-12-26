@@ -39,7 +39,7 @@ Rocma n’a pas nommé les moments. Ceux-ci viennent d’une lecture du code, pa
 
 - Le serveur n’a relevé aucune erreur.
 - La pause a été posée par l’outil de secours, faute de bouton dans le jeu.
-- Le téléphone de Rocma s’est déconnecté à 23 h 16 et à 23 h 17, l’autre à 23 h 17. Cause non cherchée : écran verrouillé ou changement d’application, peut-être.
+- Le téléphone de Rocma s’est déconnecté à 23 h 16 et à 23 h 17, l’autre à 23 h 17. Cause cherchée le 26 décembre : sans doute un changement d’application. Le téléphone de Rocma part à 23 h 16 min 22 s, et son message « Met en pause la partie » arrive à Claude à 23 h 16 min 37 s ; il revient à 23 h 17 min 16 s, repart à 23 h 17 min 27 s, puis « Stop le jeu » arrive à 23 h 18 min 24 s. Rien ne le prouve pour l’autre téléphone, parti pendant la pause. Le journal écrit maintenant pourquoi un téléphone se déconnecte.
 - Le son à 100 % était trop fort. À 75 %, plus de remarque.
 
 Traces, hors du dépôt : `~/.cache/blinkparty-session/soiree/` (`dossier-HD9U.json`, `journal-HD9U.txt`, `serveur-HD9U.txt`).
