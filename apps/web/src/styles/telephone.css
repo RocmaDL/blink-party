@@ -247,7 +247,7 @@
    grandissent. La couleur du joueur est réservée aux choix, où un appui envoie le pari ; la mise se règle en contour. */
 .tel__corps.pari { container-type: size; gap: 0; padding: 0; }
 .pari__bloc {
-  --pari-cible: var(--tel-cible-min); --pari-blocs: 10px; --pari-relief: 0 4px 0 var(--c-rue);
+  --pari-cible: var(--tel-cible-min); --pari-blocs: var(--e-2);
   flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-end; gap: var(--pari-blocs);
   padding: var(--e-2) var(--e-4) calc(var(--e-2) + var(--bas-sur)); transition: opacity var(--d-court);
 }
@@ -261,7 +261,7 @@
 .serie__points .serie__plein { background: var(--c-lampe); }
 .pari__reglage { display: grid; gap: var(--e-2); }
 .pari__mise { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--e-2); }
-.pari__nombre { display: flex; align-items: center; justify-content: center; gap: var(--e-2); font: 800 40px/1 var(--police-titre); font-variant-numeric: tabular-nums; }
+.pari__nombre { display: flex; align-items: center; justify-content: center; gap: var(--e-2); font: 800 var(--tel-chiffre)/1 var(--police-titre); font-variant-numeric: tabular-nums; }
 .pari__raccourcis { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: var(--e-2); }
 .pari__raccourcis .bp-bouton { padding: 0; font: 700 var(--tel-texte)/1 var(--police-texte); }
 .pari__raccourcis .bp-bouton[aria-pressed="true"] { border-color: var(--c-lampe); background: var(--c-lampe); color: var(--c-nuit); }
@@ -273,13 +273,12 @@
 .pari__choix--deux { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pari__choix--six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .pari__bloc .bp-bouton { min-height: var(--pari-cible); }
-.pari__choix .bp-bouton { padding: 0; border-color: var(--joueur); box-shadow: var(--pari-relief); }
-.pari__choix .bp-bouton:active, .pari__choix .bp-bouton[disabled] { box-shadow: none; }
+.pari__choix .bp-bouton { padding: 0; border-color: var(--joueur); }
 .pari__choix .bp-bouton[disabled] { border-color: var(--surface); }
 .pari__bloc .pari__passer { min-height: var(--tel-cible-min); color: var(--texte-doux); font: 700 var(--tel-texte)/1 var(--police-texte); }
 .pari__gain { display: inline-flex; align-items: center; gap: var(--e-3); }
 @container (min-height: 560px) {
-  .pari__bloc { --pari-cible: 54px; --pari-blocs: 14px; padding-bottom: calc(var(--e-4) + var(--bas-sur)); }
+  .pari__bloc { --pari-cible: 54px; --pari-blocs: var(--e-3); padding-bottom: calc(var(--e-4) + var(--bas-sur)); }
 }
 
 .offres { display: flex; flex-direction: column; gap: var(--e-2); }
@@ -480,8 +479,11 @@ button.lobby-joueur:focus-visible { outline: 3px solid var(--c-lampe); outline-o
   .invitation { padding: var(--e-3); }
   .invitation__actions .bp-bouton { font-size: 15px; padding: 0 6px; }
 }
-/* Moins de 360 px : six chiffres de 48 px ne tiennent plus sur une rangée. */
-@media (max-width: 359px) { .pari__choix--six { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* Moins de 360 px : six chiffres de 48 px ne tiennent plus de front. Quatre puis deux, et « Je passe » prend la place libre à leur droite. */
+@media (max-width: 359px) {
+  .pari__choix--six { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .pari__bloc .pari__passer { align-self: flex-end; width: calc(50% - var(--e-2) / 2); min-height: var(--pari-cible); margin-top: calc(-1 * (var(--pari-cible) + var(--pari-blocs))); }
+}
 /* Petits Android (360 px) : le pion cède la place au nom. */
 @media (max-width: 374px) {
   .cibles .tuile__visuel > * { max-width: 30px; }
@@ -499,6 +501,9 @@ button.lobby-joueur:focus-visible { outline: 3px solid var(--c-lampe); outline-o
 @media (max-width: 300px) {
   .tuiles, .astres, .couleurs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .duo, .duo--action, .cibles, .lobby-grille, .filants--deux, .lobby-presets, .lobby-confirmation__actions, .pari__choix--deux { grid-template-columns: minmax(0, 1fr); }
+  .pari__tete { flex-wrap: wrap; }
+  .pari__choix--six { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pari__bloc .pari__passer { width: 100%; margin-top: 0; }
   .profil__identite, .bandeau-nav { flex-direction: column; align-items: stretch; }
   .bp-entete--menu { gap: 2px; padding-left: var(--e-2); padding-right: var(--e-2); }
   .bp-entete--menu .bp-entete__droite { gap: var(--e-1); }

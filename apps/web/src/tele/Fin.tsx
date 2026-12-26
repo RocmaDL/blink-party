@@ -164,15 +164,19 @@ export function Podium({ etat, plateauPret = false }: { etat: EtatPublic; platea
   const [premier, second, troisieme] = rangs;
   const autres = rangs.slice(3);
   const ordreMarches = [second, premier, troisieme];
-  const hauteurs = [200, 280, 150];
+  // Au-delà de six joueurs, les suivants prennent deux ou trois rangées : les marches, moins hautes, se posent juste au-dessus.
+  const serre = autres.length > 3;
+  const hauteurs = serre ? [170, 190, 150] : [200, 280, 150];
 
   return (
     <div className={plateauPret ? "sr-only" : "tele-ecran tele-ecran--releve"}>
-      <div className="podium">
-        <h1 className="t-titre podium__titre">
-          {premier ? <>L’Étoile de la soirée, c’est {premier.j.pseudo}</> : "Fin de la partie"}
-        </h1>
-        {fin?.tirage && <p className="t-consigne t-doux podium__titre" style={{ top: 110 }}>Égalité parfaite, le ciel tranche</p>}
+      <div className={`podium ${serre ? "podium--serre" : ""}`}>
+        <div className="podium__titre">
+          <h1 className="t-titre">
+            {premier ? <>L’Étoile de la soirée, c’est {premier.j.pseudo}</> : "Fin de la partie"}
+          </h1>
+          {fin?.tirage && <p className="t-consigne t-doux">Égalité parfaite, le ciel tranche</p>}
+        </div>
         <div className="podium__marches">
           {ordreMarches.map((m, k) => {
             if (!m) return <div key={k} />;
@@ -180,7 +184,7 @@ export function Podium({ etat, plateauPret = false }: { etat: EtatPublic; platea
             const gagnant = rang === 1;
             return (
               <div key={m.j.id} className="marche">
-                <Pion astre={m.j.astre} couleur={m.j.couleur} taille={gagnant ? 240 : 160} />
+                <Pion astre={m.j.astre} couleur={m.j.couleur} taille={!gagnant ? 160 : serre ? 180 : 240} />
                 <span className="marche__nom">{m.j.pseudo}</span>
                 <span className="marche__score">
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><Blink largeur={50} />{m.c.blinks}</span>

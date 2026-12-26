@@ -132,6 +132,11 @@ const joueursLarges = () =>
     connecte: i !== 4,
   }));
 const enLarge = (e: EtatPublic): EtatPublic => ({ ...e, joueurs: joueursLarges(), classement: joueursLarges().map((j) => j.id), ordre: ["j2", "j1", "j3", "j5", "j4", "j6", "j7", "j8"] });
+/** Podium sans plateau 3D, avec une égalité : les cinq derniers tiennent sous les marches. */
+const podiumLarge = (): EtatPublic => {
+  const etat = enLarge(etatFin("podium"));
+  return { ...etat, fin: { ...etat.fin!, tirage: true, classement: etat.joueurs.map((j) => ({ joueurId: j.id, rang: j.rang, blinks: j.blinks, pieces: j.pieces })) } };
+};
 
 export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
   "tele-lobby": { type: "tele", titre: "Télé : lobby", etat: () => etatLobby() },
@@ -202,6 +207,7 @@ export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
   "tele-filants-podium": { type: "tele", titre: "Télé : Blinks filants, podium des trois premiers", etat: () => etatFin("bonus_fin", 13_000) },
   "tele-filants-gagnant": { type: "tele", titre: "Télé : Blinks filants, gagnant", etat: () => etatFin("bonus_fin", 16_000) },
   "tele-podium": { type: "tele", titre: "Télé : podium", etat: () => etatFin("podium") },
+  "tele-podium-huit": { type: "tele", titre: "Télé : podium à huit, noms de douze lettres", etat: podiumLarge },
   "tele-podium-fermee": { type: "tele", titre: "Télé : podium, salle fermée depuis", etat: () => etatFin("podium"), statut: "introuvable" },
 
   "tel-profil": { type: "tel", titre: "Téléphone : profil", etat: () => etatLobby(), prive: () => privePour({ actionAttendue: { type: "profil" }, estCapitaine: false, joueurId: "j9" }) },
