@@ -155,7 +155,9 @@ function useChargement(godotPret: boolean, godotErreur: string | null) {
 
   const actif = !termine && !expire && !godotErreur;
   const progression = progressionBrute({ connecte: true, telechargement, pret: godotPret && !godotErreur, secondesPreparation });
-  return { actif, progression, rideau, surChargement };
+  /** Le plateau ne s’est jamais montré : la page s’en passe. */
+  const jamaisVenu = expire && !termine && !godotPret;
+  return { actif, progression, rideau, surChargement, jamaisVenu };
 }
 
 export interface PropsEcranTele {
@@ -170,9 +172,11 @@ export interface PropsEcranTele {
   /** Téléphone montré dans un coin : l’écran du joueur dont c’est le tour (`undefined` : rangé). */
   telephone?: EtatPrive | null;
   statut?: StatutSalle;
+  /** Le plateau 3D manque pour de bon (panne qui dure, navigateur trop ancien, chargement sans fin), ou revient. */
+  onPlateau?: (present: boolean) => void;
 }
 
-export function EcranTele({ etat, evenements, confirmerJoues, abonnerEvenements, maintenant, urlPublique, vueMiniJeu, telephone, statut = "connecte" }: PropsEcranTele) {
+export function EcranTele({ etat, evenements, confirmerJoues, abonnerEvenements, maintenant, urlPublique, vueMiniJeu, telephone, statut = "connecte", onPlateau }: PropsEcranTele) {
   const journal = useJournal(abonnerEvenements, etat.tour);
   const secondes = useCompteARebours(etat.phaseFinA, maintenant);
   const groupe = groupeDe(etat);
@@ -185,6 +189,9 @@ export function EcranTele({ etat, evenements, confirmerJoues, abonnerEvenements,
     if (plateauPret) void prechargerMiniJeux();
   }, [plateauPret]);
   const chargement = useChargement(godotPret, godotErreur);
+  // Pas pendant une coupure de quelques secondes : le serveur attend encore, et le plateau rejoue à son retour ce qu’il a manqué.
+  const sansPlateau = godotErreur !== null || chargement.jamaisVenu;
+  useEffect(() => onPlateau?.(!sansPlateau), [sansPlateau, onPlateau]);
   const etalOuvert = useEtalOuvert(etat.etape, evenements, plateauPret);
   // Introduction : règles et « Tous prêts ? » sur le ciel (plateau masqué) ; pendant la visite, le plateau Godot seul.
   const visiteGuidee = affiche === "introduction" && etat.introduction?.etape === "visite";
@@ -285,6 +292,15 @@ export function Tele({ code }: { code: string }) {
     if (telephoneMontre || telephoneDemande.current) envoyer("tele:telephone", { affiche: telephoneMontre });
     telephoneDemande.current = telephoneMontre;
   }, [statut, telephoneMontre, envoyer]);
+  // Sans plateau 3D, personne ne dit « fini » au serveur : il le sait, et n’attend pas une réponse à chaque étape. Redit à chaque
+  // connexion.
+  const [plateau, setPlateau] = useState(true);
+  const plateauAnnonce = useRef(true);
+  useEffect(() => {
+    if (statut !== "connecte") return;
+    if (!plateau || !plateauAnnonce.current) envoyer("tele:plateau", { present: plateau });
+    plateauAnnonce.current = plateau;
+  }, [statut, plateau, envoyer]);
   const contenu = useMemo(() => {
     if (statut === "refuse") {
       return (
@@ -333,6 +349,7 @@ export function Tele({ code }: { code: string }) {
         vueMiniJeu={salle.vueMiniJeu}
         telephone={telephoneMontre ? salle.telephone : undefined}
         statut={statut}
+        onPlateau={setPlateau}
       />
     );
   }, [etat, statut, code, salle.evenements, salle.confirmerJoues, salle.abonnerEvenements, salle.maintenant, urlPublique, salle.vueMiniJeu, salle.telephone, telephoneMontre]);

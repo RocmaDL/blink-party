@@ -179,6 +179,8 @@ export class Partie {
 
   /** Télés connectées (rôle `tele`) : sans télé, le serveur n’attend pas de « fini » (synchro-tele.ts). */
   nbTeles = 0;
+  /** Parmi elles, les télés sans plateau 3D (carte graphique en panne, navigateur trop ancien) : elles ne diront pas « fini ». */
+  private nbTelesSansPlateau = 0;
   /** Attente du « fini » de la télé en cours (hors état sérialisé). */
   attenteTele: AttenteTele | null = null;
   /** Notion présentée dans le lot d’événements en cours (hors état sérialisé) : lue puis vidée par `attendreTele`. */
@@ -800,12 +802,23 @@ export class Partie {
     replanifierAttenteTele(this);
   }
 
-  /** Une télé se déconnecte : sans télé, l’attente en cours se contente de la durée prévue. */
-  teleDepart(): void {
+  /** Une télé se déconnecte : sans télé, l’attente en cours se contente de la durée prévue. `avecPlateau` : son dernier `telePlateau`. */
+  teleDepart(avecPlateau = true): void {
     this.nbTeles = Math.max(0, this.nbTeles - 1);
-    if (this.nbTeles > 0) return;
-    this.telephoneMontre = false;
+    if (!avecPlateau) this.nbTelesSansPlateau = Math.max(0, this.nbTelesSansPlateau - 1);
+    if (this.nbTeles === 0) this.telephoneMontre = false;
+    if (!this.teleRepond) replanifierAttenteTele(this);
+  }
+
+  /** Une télé perd son plateau 3D, ou le retrouve (message `tele:plateau`). */
+  telePlateau(present: boolean): void {
+    this.nbTelesSansPlateau = Math.max(0, this.nbTelesSansPlateau + (present ? -1 : 1));
     replanifierAttenteTele(this);
+  }
+
+  /** Une télé joue les animations et dira « fini » : le serveur l’attend. Sinon, il suit la durée prévue. */
+  get teleRepond(): boolean {
+    return this.nbTeles > this.nbTelesSansPlateau;
   }
 
   /** La télé a fini de jouer ces événements (message `tele:fini`). */

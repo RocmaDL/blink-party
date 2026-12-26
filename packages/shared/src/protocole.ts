@@ -563,6 +563,8 @@ export interface MessagesClient {
   "tele:fini": { ids: string[] };
   /** Ajout : la télé (rôle `tele` seulement) montre, ou ne montre plus, le téléphone du joueur dont c’est le tour. */
   "tele:telephone": { affiche: boolean };
+  /** Ajout : la télé (rôle `tele` seulement) n’a pas, ou plus, son plateau 3D ; le serveur n’attend alors aucun « fini » d’elle. */
+  "tele:plateau": { present: boolean };
 }
 
 export type TypeMessageServeur = keyof MessagesServeur;

@@ -63,6 +63,39 @@ describe("synchro avec la télé", () => {
     expect(banc.partie.s.etape).not.toBe("de");
   });
 
+  it("sans_plateau_3d : la télé en panne ne répondra pas, on suit la durée prévue, et on l’attend de nouveau à son retour", () => {
+    const banc = bancAvecTele();
+    banc.partie.telePlateau(false);
+    banc.partie.agir("j1", { type: "lancer_de" });
+    banc.horloge.avancer(PREVUE - 100);
+    expect(banc.partie.s.etape).toBe("de");
+    banc.horloge.avancer(200);
+    expect(banc.partie.s.etape).not.toBe("de");
+    banc.partie.telePlateau(true);
+    expect(banc.partie.teleRepond).toBe(true);
+  });
+
+  it("la 3D lâche pendant l’attente : le délai redescend à la durée prévue", () => {
+    const banc = bancAvecTele();
+    banc.partie.agir("j1", { type: "lancer_de" });
+    banc.horloge.avancer(PREVUE + 500);
+    expect(banc.partie.s.etape).toBe("de");
+    banc.partie.telePlateau(false);
+    banc.horloge.avancer(1);
+    expect(banc.partie.s.etape).not.toBe("de");
+  });
+
+  it("deux télés, une seule sans 3D : on attend l’autre, même si celle en panne s’en va", () => {
+    const banc = bancAvecTele();
+    banc.partie.teleArrivee();
+    banc.partie.telePlateau(false);
+    expect(banc.partie.teleRepond).toBe(true);
+    banc.partie.teleDepart(false);
+    expect(banc.partie.teleRepond).toBe(true);
+    banc.partie.teleDepart();
+    expect(banc.partie.teleRepond).toBe(false);
+  });
+
   it("fini_partiel_ne_suffit_pas : tous les identifiants attendus doivent être couverts", () => {
     const banc = bancAvecTele();
     installer(banc, { j1: { position: "A6" } }); // A6 → A7 → A8 → A9 : pas de fourche

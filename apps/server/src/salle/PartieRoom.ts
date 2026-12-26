@@ -37,6 +37,8 @@ export interface DependancesSalle {
 interface DonneesClient {
   role: "tele" | "joueur" | "spectateur";
   joueurId?: string;
+  /** Télé qui a dit ne plus avoir son plateau 3D (`tele:plateau`). */
+  sansPlateau?: boolean;
 }
 
 const INACTIVITE_LOBBY_MS = 60 * 60 * 1000;
@@ -53,6 +55,15 @@ export const INACTIVITE_MAX_AVEC_TELE_MS = 30 * 60 * 1000;
 export const REPRISE_SANS_RETOUR_MS = 30 * 60 * 1000;
 /** Débit maximal de messages d’un client (Colyseus `maxMessagesPerSecond`) : au-delà, le client est coupé. */
 export const MESSAGES_PAR_SECONDE_MAX = 30;
+
+/** Pourquoi une connexion s’est fermée, en clair pour le journal : un départ voulu, une page quittée ou une liaison perdue. */
+function causeFermeture(code: number | undefined): string {
+  if (code === 4000) return "départ demandé";
+  if (code === 1001) return "page fermée ou rechargée";
+  if (code === 1005) return "fermé par la page du jeu";
+  if (code === 1006) return "liaison perdue\u00A0: écran éteint, autre application ou Wi-Fi";
+  return `code ${code ?? "inconnu"}`;
+}
 
 function genererCode(): string {
   let code = "";
@@ -252,8 +263,20 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
           this.partie.montrerTelephone(message["affiche"]);
         }),
       );
+      this.onMessage("tele:plateau", (client: Client, message: unknown) =>
+        this.securise(client, () => {
+          const donnees = client.userData as DonneesClient | undefined;
+          if (donnees?.role !== "tele") throw new ErreurJeu("pas_tele", "Seule la télé peut envoyer ce message.");
+          if (!estObjet(message) || typeof message["present"] !== "boolean") throw new ErreurJeu("message_invalide", "Message de télé invalide.");
+          const sansPlateau = !message["present"];
+          if (sansPlateau === Boolean(donnees.sansPlateau)) return;
+          donnees.sansPlateau = sansPlateau;
+          this.journaliser("connexion", null, sansPlateau ? "plateau 3D perdu, la partie continue sans lui" : "plateau 3D revenu");
+          this.partie.telePlateau(!sansPlateau);
+        }),
+      );
       this.onMessage("*", (client, type) => {
-        const connus = ["profil", "reglages", "bot:ajouter", "bot:retirer", "joueur:retirer", "pause", "capitaine:donner", "lancer", "rejouer", "retour_lobby", "action", "miniJeu", "tele:fini", "tele:telephone", "intro:pret", "intro:passer"];
+        const connus = ["profil", "reglages", "bot:ajouter", "bot:retirer", "joueur:retirer", "pause", "capitaine:donner", "lancer", "rejouer", "retour_lobby", "action", "miniJeu", "tele:fini", "tele:telephone", "tele:plateau", "intro:pret", "intro:passer"];
         if (!connus.includes(String(type))) this.erreur(client, new ErreurJeu("message_inconnu", "Message non reconnu."));
       });
     }
@@ -383,8 +406,8 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
       this.derniereActivite = Date.now();
       const donnees = client.userData as DonneesClient | undefined;
       if (donnees?.role === "tele") {
-        this.journaliser("connexion", null, "déconnectée");
-        this.partie.teleDepart();
+        this.journaliser("connexion", null, `déconnectée (${causeFermeture(code)})`);
+        this.partie.teleDepart(!donnees.sansPlateau);
         return;
       }
       if (donnees?.role !== "joueur" || !donnees.joueurId) return;
@@ -392,7 +415,7 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
       if (this.clientsParJoueur.get(donnees.joueurId) !== client) return;
       this.clientsParJoueur.delete(donnees.joueurId);
       const volontaire = code === 4000; // CloseCode.CONSENTED
-      this.journaliser("connexion", donnees.joueurId, "téléphone déconnecté");
+      this.journaliser("connexion", donnees.joueurId, `téléphone déconnecté (${causeFermeture(code)})`);
       this.partie.deconnecter(donnees.joueurId, volontaire);
     }
 

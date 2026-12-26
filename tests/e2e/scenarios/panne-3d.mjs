@@ -5,13 +5,29 @@ import { jouerAvecSession, lancerNavigateur, ouvrirTele, ouvrirTelephone, passer
 // quelqu’un recharge la page. Chaque cas a son navigateur : le rechargement lève le refus pour toutes les pages du site.
 
 const REFUS_MAX_MS = 200_000;
+/** Un lancer de dé dure 3 s. Si le serveur attendait la réponse d’une télé sans plateau, il en durerait 11 (`secours_marge`). */
+const DE_MAX_MS = 7000;
 
 const pret = (page, delai) => page.waitForFunction(() => window.__plateauTele?.pret === true, undefined, { timeout: delai });
 const secondes = (depuis) => Math.round((Date.now() - depuis) / 1000);
 const avancee = (tele) => tele.evaluate(() => window.__plateauTele.lots);
 
+/** Note la durée de chaque étape terminée, vue de la télé. */
+const chronometrer = (tele) => tele.evaluate(() => {
+  const durees = (window.__etapes = []);
+  let etape = null;
+  let depuis = 0;
+  setInterval(() => {
+    const e = window.__plateauTele.etat.etape;
+    if (e === etape) return;
+    if (etape) durees.push([etape, Date.now() - depuis]);
+    etape = e;
+    depuis = Date.now();
+  }, 50);
+});
+
 /** Ouvre une partie, fait lâcher la carte graphique deux fois, et attend le message. `suite` reçoit la télé sans plateau. */
-async function partieSans3D(cas, suite) {
+async function partieSans3D(cas, serveur, suite) {
   const browser = await lancerNavigateur();
   try {
     await jouerAvecSession(`panne-3d-${cas}`, browser, async (s) => {
@@ -51,27 +67,45 @@ async function partieSans3D(cas, suite) {
 
       // De retour, le plateau joue ce qui arrive maintenant, pas les minutes passées.
       const depuis = Date.now();
-      await tele.waitForFunction((t) => {
-        const d = window.__plateauTele;
-        return d.finis.some((id) => d.envoyesA[id] > t);
-      }, depuis, { timeout: 60_000 });
+      let miniJeuPasse = false;
+      for (;;) {
+        const { joue, phase } = await tele.evaluate((t) => {
+          const d = window.__plateauTele;
+          return { joue: d.finis.some((id) => d.envoyesA[id] > t), phase: d.etat.phase };
+        }, depuis);
+        if (joue) break;
+        // La partie a continué pendant la panne : elle peut en être au mini-jeu, où le plateau n’a rien à jouer pendant 5 minutes.
+        if (phase === "mini_jeu" && serveur) {
+          await serveur.secours("passer", { partie: code, facon: "sauter" });
+          miniJeuPasse = true;
+        }
+        if (Date.now() - depuis > 60_000) {
+          await s.capture(tele, "retour-muet");
+          throw new Error(`Le plateau est revenu mais ne joue rien depuis 60 s (phase : ${phase}${miniJeuPasse ? ", mini-jeu passé" : ""}).`);
+        }
+        await tele.waitForTimeout(1000);
+      }
       await s.capture(tele, "retour-3d");
-      return `retour en ${retourCourt} s après une panne ; après deux, ${retour} ; un nouvel événement joué ${secondes(depuis)} s plus tard`;
+      return `retour en ${retourCourt} s après une panne ; après deux, ${retour} ; un nouvel événement joué ${secondes(depuis)} s plus tard${miniJeuPasse ? " (mini-jeu passé)" : ""}`;
     });
   } finally {
     await browser.close();
   }
 }
 
-export async function executer() {
+export async function executer(_browser, serveur) {
   const essais = await Promise.allSettled([
-    partieSans3D("attendre", async (_s, tele, seconde) => {
+    partieSans3D("attendre", serveur, async (_s, tele, seconde) => {
       const avant = await avancee(tele);
+      await chronometrer(tele);
       await pret(tele, REFUS_MAX_MS);
-      if (await avancee(tele) === avant) throw new Error("La partie n’a pas avancé pendant la panne.");
-      return `retour tout seul en ${secondes(seconde)} s`;
+      const des = (await tele.evaluate(() => window.__etapes)).filter(([etape]) => etape === "de").map(([, ms]) => ms);
+      if (await avancee(tele) === avant || des.length === 0) throw new Error("La partie n’a pas avancé pendant la panne.");
+      const plusLong = Math.max(...des);
+      if (plusLong > DE_MAX_MS) throw new Error(`Sans plateau 3D, le serveur attend une télé qui ne répond pas : un lancer de dé a duré ${plusLong} ms.`);
+      return `retour tout seul en ${secondes(seconde)} s, ${des.length} lancer(s) de ${plusLong} ms au plus pendant la panne`;
     }),
-    partieSans3D("recharger", async (_s, tele) => {
+    partieSans3D("recharger", serveur, async (_s, tele) => {
       const depuis = Date.now();
       await tele.reload({ waitUntil: "domcontentloaded" });
       await pret(tele, 45_000);

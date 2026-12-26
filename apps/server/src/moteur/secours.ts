@@ -154,7 +154,7 @@ function decrireAttente(p: Partie): string {
   const s = p.s;
   const actif = s.joueurActifId ? p.trouver(s.joueurActifId) : undefined;
   const qui = actif ? nomJoueur(actif) : "le joueur";
-  if (p.attenteTele) return p.nbTeles > 0 && p.attenteTele.ids.length > 0 ? "La fin d’une animation à la télé." : "La fin d’une animation (durée prévue).";
+  if (p.attenteTele) return p.teleRepond && p.attenteTele.ids.length > 0 ? "La fin d’une animation à la télé." : "La fin d’une animation (durée prévue).";
   switch (s.phase) {
     case "introduction":
       return s.intro?.etape === "prets" ? "Que chacun appuie sur « Je suis prêt »." : "La fin des règles.";

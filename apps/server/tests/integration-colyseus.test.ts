@@ -227,6 +227,9 @@ describe("serveur Colyseus : une Télé et trois joueurs", () => {
     const idJ3: IdJoueur = avant.joueurId;
     await j3.room.leave(false);
     await attendre(() => tele.etat?.joueurs.find((j) => j.id === idJ3)?.connecte === false, "joueur 3 déconnecté sur la Télé");
+    // Le journal dit pourquoi : l’outil de secours distingue un départ voulu d’une liaison perdue.
+    const connexions = (jeu.parties.get(code)?.journal ?? []).flatMap((e) => ("texte" in e && e.genre === "connexion" ? [e.texte] : []));
+    expect(connexions.at(-1)).toBe("Joueur 3\u00A0: téléphone déconnecté (fermé par la page du jeu)");
 
     const retour = suivre(await client.joinById(code, { role: "joueur", appareilId: "appareil-test-3" }));
     await attendre(() => retour.prive !== null && retour.etat !== null, "état à la reconnexion");
@@ -263,7 +266,7 @@ describe("serveur Colyseus : une Télé et trois joueurs", () => {
     for (const s of [j1, j2, retour]) await s.room.leave();
   }, 60_000);
 
-  it("télé muette : aucune réponse `tele:fini`, la partie avance au délai de secours (durée prévue + 3 s)", async () => {
+  it("télé muette : aucune réponse `tele:fini`, la partie avance au délai de secours (durée prévue + 8 s)", async () => {
     const roomTele = await client.create("partie", { role: "tele" });
     const tele = suivre(roomTele); // muette
     const code = roomTele.roomId;
@@ -280,6 +283,21 @@ describe("serveur Colyseus : une Télé et trois joueurs", () => {
     cap.room.send("lancer", {});
     await attendre(() => tele.etat?.phase === "mini_jeu", "mini-jeu atteint sans aucun fini de la télé", 40000);
     expect(tele.evenements.length).toBeGreaterThan(10); // la télé a bien reçu les événements, sans y répondre
+
+    // La télé dit qu’elle n’a plus son plateau 3D (redit sans effet), puis qu’il est revenu ; un joueur ne peut pas le dire.
+    const partie = jeu.parties.get(code);
+    for (const present of [false, false]) roomTele.send("tele:plateau", { present });
+    await attendre(() => partie?.teleRepond === false, "le serveur n’attend plus cette télé");
+    cap.erreurs.length = 0;
+    cap.room.send("tele:plateau", { present: true });
+    await attendre(() => cap.erreurs.some((e) => e.code === "pas_tele"), "tele:plateau refusé à un joueur");
+    expect(partie?.teleRepond).toBe(false);
+    roomTele.send("tele:plateau", { present: "oui" });
+    await attendre(() => tele.erreurs.some((e) => e.code === "message_invalide"), "tele:plateau mal formé refusé");
+    roomTele.send("tele:plateau", { present: true });
+    await attendre(() => partie?.teleRepond === true, "le serveur attend de nouveau la télé");
+    const plateau = (partie?.journal ?? []).flatMap((e) => ("texte" in e && e.texte.includes("plateau 3D") ? [e.texte] : []));
+    expect(plateau).toHaveLength(2);
     expect(new Set(tele.etat?.ordre).size).toBe(3);
     await roomTele.leave();
     for (const s of joueurs) await s.room.leave();

@@ -16,10 +16,14 @@ function chargerPlaywright() {
 }
 export const { chromium } = chargerPlaywright();
 
-/** E2E_ANGLE=gl-egl : rendu GPU (bien plus rapide que SwiftShader, surtout pour les captures avec Godot). */
+/**
+ * E2E_ANGLE=gl-egl : rendu GPU (bien plus rapide que SwiftShader, surtout pour les captures avec Godot). Sans décodage vidéo par
+ * la carte graphique : sans fenêtre, le premier mème animé y tuait le processus graphique de Chromium, et la 3D de la télé avec
+ * (constaté le 26/12/2026 ; un vrai Chrome avec fenêtre lit les mêmes vidéos sans rien perdre).
+ */
 export const lancerNavigateur = () => chromium.launch({
   args: process.env.E2E_ANGLE
-    ? ["--mute-audio", `--use-angle=${process.env.E2E_ANGLE}`, "--ignore-gpu-blocklist"]
+    ? ["--mute-audio", `--use-angle=${process.env.E2E_ANGLE}`, "--ignore-gpu-blocklist", "--disable-accelerated-video-decode"]
     : ["--mute-audio", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
 });
 
