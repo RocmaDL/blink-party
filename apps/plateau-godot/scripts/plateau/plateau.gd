@@ -51,6 +51,7 @@ var navettes: Navettes
 var place_depart: PlaceDepart
 var fleches: FlechesEmbranchement
 var pousses: Pousses
+var baches: Baches
 var quartiers: Dictionary = {}      # nom -> Quartier
 var cases: Dictionary = {}          # id -> CasePlateau
 var camera: CameraSuivi
@@ -75,6 +76,7 @@ var _racine_pions: Node3D
 var quai: QuaiSceneScript
 var _environnement_plateau: Environment
 var _lumiere_du_soir: Crepuscule
+var _soir: bool = false
 var _sur_case: Dictionary = {}      # case_id -> Array[String]
 var _case_ouverte: String = ""      # case où les pions se sont écartés pour un joueur de passage
 var _marqueur_blink: MarqueurBlink
@@ -200,6 +202,11 @@ func _construire_plateau() -> void:
 	for q: String in quartiers:
 		await (quartiers[q] as Quartier).decorer()
 		_tc("quartier " + q)
+	baches = Baches.new()
+	baches.name = "Baches"
+	_racine_decor.add_child(baches)
+	baches.preparer(quartiers.values())
+	_bacher()
 	pousses = Pousses.new()
 	pousses.name = "Pousses"
 	_racine_decor.add_child(pousses)
@@ -381,9 +388,7 @@ func _lancer_demo(args: PackedStringArray) -> void:
 		elif _a_arg("--marche"):
 			_boucle_marche(act, int(_arg_valeur("--marche", "6")))
 		return
-	if args.has("--visite"):
-		demo.scenario_visite()
-	elif args.has("--video"):
+	if args.has("--video"):
 		demo.scenario_video()
 	elif args.has("--video-station"):
 		demo.scenario_station()
@@ -401,6 +406,10 @@ func _apercu(quoi: PackedStringArray) -> void:
 			afficher_citerne(int(mot.trim_prefix("citerne")), false)
 		elif mot == "soir":
 			crepuscule(true, 0.0)
+		elif mot == "debut":    # le plateau du premier tour : tout ce qui viendra plus tard est encore fermé
+			montrer_nouveautes([])
+		elif mot == "rouge":
+			ciel_rouge(true, 0.0)
 		elif mot == "pousses":
 			var teintes: Array = COULEURS_JOUEUR.values()
 			var liste: Array = []
@@ -557,7 +566,7 @@ func _construire_cases() -> void:
 		c.name = cid
 		racine.add_child(c)
 		if cid != donnees.depart:    # l’estrade (`PlaceDepart`) tient lieu de case de départ
-			c.configurer(donnees.type_case(cid), float(YAW_QUARTIER.get(donnees.quartier(cid), 0.0)))
+			c.configurer(donnees.type_visible(cid), float(YAW_QUARTIER.get(donnees.quartier(cid), 0.0)))
 		c.position = donnees.position_case(cid)
 		cases[cid] = c
 
@@ -650,11 +659,29 @@ func yaw_pour_case(case_id: String) -> float:
 func afficher_navette_ouverte(numero: int) -> void:
 	navette_ouverte = numero
 	donnees.navettes_ouvertes.clear()
-	if numero > 0:
+	if numero > 0 and Evolution.ouverte("navettes", donnees.nouveautes):    # avant leur palier, elles restent au hangar
 		for i: int in range(mini(navettes_par_tour, donnees.navettes.size())):
 			donnees.navettes_ouvertes.append((numero - 1 + i) % donnees.navettes.size() + 1)
 	if navettes != null:
 		navettes.afficher_ouvertes(donnees.navettes_ouvertes, complet)
+
+
+## Paliers ouverts, tels que le serveur les donne : une case fermée montre son visage `petite`, les boutiques et les attractions
+## restent sous leur bâche, les navettes au hangar. D’un coup, sans animation (l’annonce, c’est `MomentsNouveaute`).
+func montrer_nouveautes(ouvertes: Variant) -> void:
+	donnees.nouveautes = ouvertes
+	for cid: String in cases:
+		if cid != donnees.depart:
+			(cases[cid] as CasePlateau).rhabiller(donnees.type_visible(cid))
+	MarquesEvenement.repeindre(self)
+	_bacher()
+	afficher_navette_ouverte(navette_ouverte)
+
+
+func _bacher() -> void:
+	if baches != null:
+		for cle: String in ["boutique", "attractions"]:
+			baches.montrer(cle, not Evolution.ouverte(cle, donnees.nouveautes))
 
 
 ## Le serveur dit combien de navettes sont ouvertes (`plateau.navettesOuvertes` ; les trois pendant le tour d’un
@@ -724,7 +751,18 @@ func poser_pousses(liste: Array) -> void:
 
 ## Le soir tombe (dernier quart de la partie), ou le jour revient. `duree` 0 : tout de suite.
 func crepuscule(oui: bool, duree: float) -> void:
+	_soir = oui
 	_lumiere_du_soir.basculer(oui, duree)
+
+
+## Vrai quand le soir est tombé, ou qu’il tombe.
+func fait_soir() -> bool:
+	return _soir
+
+
+## Le ciel rougit pour le Chaos, puis revient à son heure.
+func ciel_rouge(oui: bool, duree: float) -> void:
+	_lumiere_du_soir.rougir(oui, duree)
 
 
 func placer_blink(case_id: String) -> void:

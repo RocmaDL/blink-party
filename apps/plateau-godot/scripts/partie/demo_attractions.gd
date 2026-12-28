@@ -46,7 +46,7 @@ static func ouvrir_la_route(demo: DemoPartie, j: Dictionary, de: String, vers: S
 
 ## Sans de quoi payer, il n’y a qu’une route.
 static func routes(demo: DemoPartie, j: Dictionary, de: String, suites: PackedStringArray) -> PackedStringArray:
-	if int(j["pieces"]) >= EconomieDemo.TOURNESOL_PRIX:
+	if int(j["pieces"]) >= EconomieDemo.TOURNESOL_PRIX and demo.ouverte("attractions"):
 		return suites
 	var res: PackedStringArray = PackedStringArray()
 	for s: String in suites:
@@ -74,7 +74,7 @@ static func planter(demo: DemoPartie, j: Dictionary, cid: String) -> Array:
 
 
 static func peut_planter(demo: DemoPartie, cid: String) -> bool:
-	return demo.d.type_case(cid) in ["bleue", "rouge"] and not demo.pousses.any(func(p: Dictionary) -> bool: return p["caseId"] == cid)
+	return demo.type_case(cid) in ["bleue", "rouge"] and not demo.pousses.any(func(p: Dictionary) -> bool: return p["caseId"] == cid)
 
 
 static func peage(demo: DemoPartie, j: Dictionary, cid: String) -> Array:
@@ -91,7 +91,7 @@ static func peage(demo: DemoPartie, j: Dictionary, cid: String) -> Array:
 
 static func adversaire(demo: DemoPartie, j: Dictionary) -> Dictionary:
 	var riche: Dictionary = {}
-	if demo.d.type_case(str(j["position"])) == "depart":
+	if demo.d.type_case(str(j["position"])) == "depart" or not demo.ouverte("attractions"):
 		return riche
 	for o: Dictionary in demo.joueurs:
 		if o["id"] != j["id"] and o["position"] == j["position"] and (riche.is_empty() or int(o["pieces"]) > int(riche["pieces"])):
@@ -102,19 +102,20 @@ static func adversaire(demo: DemoPartie, j: Dictionary) -> Dictionary:
 static func duel(demo: DemoPartie, j: Dictionary, autre: Dictionary, des: Array = []) -> void:
 	var mise: int = EconomieDemo.DUEL_MISE * demo.facteur()
 	demo.etape = "duel"
-	demo.duel = {"attaquantId": j["id"], "defenseurId": autre["id"], "mise": mise, "valeurs": {}, "finA": null}
+	demo.duel = {"attaquantId": j["id"], "defenseurId": autre["id"], "mise": mise, "valeurs": {}}
 	demo.publier_etat()
 	await demo.lot([demo.ev("duel", {"attaquantId": j["id"], "defenseurId": autre["id"], "caseId": j["position"], "mise": mise})])
-	demo.duel["finA"] = Time.get_ticks_msec() + 1000.0 * Rythme.duree("duel_max")
+	demo.attendus = [j["id"], autre["id"]]
 	demo.publier_etat()
 	var a: int = int(des[0]) if des.size() == 2 else demo._rng.randi_range(1, 6)
 	var b: int = int(des[1]) if des.size() == 2 else demo._rng.randi_range(1, 6)
 	await demo.attendre(1.6)
 	(demo.duel["valeurs"] as Dictionary)[j["id"]] = a
+	demo.attendus = [autre["id"]]
 	demo.publier_etat()
 	await demo.attendre(1.2)
 	(demo.duel["valeurs"] as Dictionary)[autre["id"]] = b
-	demo.duel["finA"] = null
+	demo.attendus = []
 	demo.publier_etat()
 	var gagnant: Dictionary = {} if a == b else (j if a > b else autre)
 	var perdant: Dictionary = {} if a == b else (autre if a > b else j)
@@ -131,7 +132,7 @@ static func duel(demo: DemoPartie, j: Dictionary, autre: Dictionary, des: Array 
 
 ## L’attraction de cette case, si le joueur peut y faire quelque chose ; "" sinon.
 static func ici(demo: DemoPartie, j: Dictionary, cid: String) -> String:
-	var id: String = str(ATTRACTION_DE.get(demo.d.type_case(cid), ""))
+	var id: String = str(ATTRACTION_DE.get(demo.type_case(cid), ""))
 	return id if id != "" and options(demo, j, id).any(func(o: Dictionary) -> bool: return bool(o["disponible"])) else ""
 
 
@@ -196,10 +197,10 @@ static func places_blink(demo: DemoPartie, quartier: String) -> Array:
 
 static func _question(demo: DemoPartie, j: Dictionary, id: String, reflexion: float) -> void:
 	demo.attraction["options"] = options(demo, j, id)
-	demo.attraction["finA"] = Time.get_ticks_msec() + 1000.0 * Rythme.duree("cueillette_max" if id == "cueillette" else "attraction_max")
+	demo.attendus = [j["id"]]
 	demo.publier_etat()
 	await demo.attendre(reflexion)
-	demo.attraction["finA"] = null
+	demo.attendus = []
 
 
 ## Halte complète : arrivée, choix (au hasard, ou `choix` pour les captures), effet.
@@ -207,7 +208,7 @@ static func halte(demo: DemoPartie, j: Dictionary, id: String, choix: Array = []
 	demo.etape = "attraction"
 	var consignes: Dictionary = {"serre": "Achète une Graine à planter", "lunette": "Où envoyer le Blink\u00a0?", "pie": "Que veux-tu prendre\u00a0?",
 		"cueillette": "%d\u00a0pommes, dont une véreuse" % EconomieDemo.CUEILLETTE_POMMES}
-	demo.attraction = {"id": id, "joueurId": j["id"], "nom": NOMS[id], "consigne": consignes[id], "options": options(demo, j, id), "finA": null}
+	demo.attraction = {"id": id, "joueurId": j["id"], "nom": NOMS[id], "consigne": consignes[id], "options": options(demo, j, id)}
 	if id == "cueillette":
 		demo.attraction["cueillette"] = {"panier": 0, "cueillies": 0, "pommes": EconomieDemo.CUEILLETTE_POMMES}
 	demo.publier_etat()

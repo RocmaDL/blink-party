@@ -74,6 +74,9 @@ var _accroche: bool = false               # le regard a rejoint le pion
 var _v_regard: Vector3 = Vector3.ZERO
 var _v_yaw: float = 0.0
 var _reexamen: float = 0.0
+var _secousse: float = 0.0                # force de départ (m), éteinte en `_secousse_s`
+var _secousse_s: float = 0.0
+var _secousse_t: float = 0.0
 
 
 func _ready() -> void:
@@ -303,6 +306,40 @@ func _process(delta: float) -> void:
 	var vitesse: float = 9.0 if libre < _distance_effective or (_cible == null and libre > _distance) else 1.6
 	_distance_effective = lerpf(_distance_effective, libre, 1.0 - exp(-vitesse * delta))
 	_appliquer()
+	_trembler(delta)
+
+
+## L’image tremble de `force` mètres, de moins en moins, pendant `duree` secondes (Chaos). Une secousse plus faible que celle
+## en cours ne la calme pas.
+func secouer(force: float, duree: float) -> void:
+	if force < _force_restante():
+		return
+	_secousse = force
+	_secousse_s = duree
+	_secousse_t = 0.0
+
+
+func calmer() -> void:
+	_secousse = 0.0
+	h_offset = 0.0
+	v_offset = 0.0
+
+
+func _force_restante() -> float:
+	return _secousse * pow(1.0 - clampf(_secousse_t / maxf(_secousse_s, 0.01), 0.0, 1.0), 1.5)
+
+
+## Deux battements qui ne tombent jamais ensemble dans chaque sens : un vrai tremblement, sans tirage au sort.
+func _trembler(delta: float) -> void:
+	if _secousse <= 0.0:
+		return
+	_secousse_t += delta
+	var force: float = _force_restante()
+	if force <= 0.001:
+		calmer()
+		return
+	h_offset = force * (0.65 * sin(_secousse_t * 71.0) + 0.35 * sin(_secousse_t * 113.0 + 1.3))
+	v_offset = force * (0.65 * sin(_secousse_t * 83.0 + 0.7) + 0.35 * sin(_secousse_t * 127.0))
 
 
 ## Ressort à amortissement critique (exact, stable quel que soit le pas) : (écart, vitesse) après `dt`.

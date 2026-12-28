@@ -44,7 +44,8 @@ SPECTROS = ["clic", "pret", "saut_case_1", "case_bleue", "a_toi", "blink_apparai
 # un son d’au plus cette durée est encodé en mono : moitié moins lourd et moitié moins long à décoder
 MONO_MAX_S = 1.2
 # jamais jouées par le plateau Godot, et lourdes : on ne les y copie pas
-SEULEMENT_PAGE = {"musique_lobby", "musique_compte_juste"}
+SEULEMENT_PAGE = {"musique_lobby", "musique_compte_juste", "bombe_tic", "bombe_tac", "bombe_coeur", "bombe_geiger", "bombe_sirene",
+                  "bombe_alarme", "bombe_explosion", "bombe_souffle"}
 
 
 def S(cle, fn, cat, usage, volume=1.0, boucle=False, variantes=None, lufs=None, q=None, baisse=0, plateau=True, **plus):
@@ -113,6 +114,26 @@ def catalogue():
         S("erreur_douce", fx.erreur_douce, "interface", "Action refusée : deux notes voilées qui descendent.", 0.9, plateau=False),
         S("notification", fx.notification, "interface", "Notification (message de Mira, événement) : deux cloches."),
         S("minuteur_fin", fx.minuteur_fin, "effet", "Trois dernières secondes d’un minuteur : tic-tac qui accélère puis « pop »."),
+        S("bombe_tic", fx.bombe_tic_n(True), "effet", "Mini-jeu Ça va sauter : le tic de la bombe. La page télé règle la cadence.", 0.5, plateau=False),
+        S("bombe_tac", fx.bombe_tic_n(False), "effet", "Mini-jeu Ça va sauter : le tac de la bombe.", 0.5, plateau=False),
+        S("bombe_coeur", fx.bombe_coeur, "effet", "Mini-jeu Ça va sauter : un battement de cœur, quand la tension monte.", 0.75, plateau=False),
+        S("bombe_geiger", fx.bombe_geiger, "effet", "Mini-jeu Ça va sauter : une rafale de compteur Geiger, à partir de l’alerte.", 0.3, plateau=False),
+        S("bombe_sirene", fx.bombe_sirene, "effet", "Mini-jeu Ça va sauter : un cri de sirène, rejoué pendant l’alerte et la panique. Volume bas : "
+          "elle ne couvre ni la voix ni les gens.", 0.2, plateau=False),
+        S("bombe_alarme", fx.bombe_alarme, "effet", "Mini-jeu Ça va sauter : klaxon de l’entrée en panique.", 0.4, plateau=False),
+        S("bombe_explosion", fx.bombe_explosion, "effet", "Mini-jeu Ça va sauter : l’explosion, longue et grave, après 0,4 s de silence.", 1.0, baisse=9, plateau=False),
+        S("bombe_souffle", fx.bombe_souffle, "effet", "Mini-jeu Ça va sauter : un éliminé souffle sur la bombe.", 0.45, plateau=False),
+        S("sirene_chaos", fx.sirene_chaos, "effet", "Case Chaos : alerte rouge, deux cris de sirène sur un bourdon grave.", 0.75, baisse=9),
+        S("roulette_tic", fx.roulette_tic, "interface", "Case Chaos : cliquet de la roulette des sorts, à chaque nom qui passe.", 0.6),
+        S("crane_claque", fx.crane_claque, "effet", "Case Chaos : le crâne claque des dents."),
+        S("verdict_mauvais", fx.verdict_mauvais, "effet", "Case Chaos : mauvais sort, trois coups de cuivre, le dernier un triton plus bas.", baisse=9),
+        S("verdict_bon", fx.verdict_bon, "effet", "Case Chaos : bon sort, accord chaud et trois cloches.", baisse=8),
+        S("grondement", fx.grondement, "effet", "Les cases Chaos s’ouvrent : le ciel gronde.", baisse=7),
+        S("explosion_plateau", fx.explosion_plateau, "effet", "Sort Bombe : explosion courte et grave.", baisse=8),
+        S("prison_barreau", fx.prison_barreau, "effet", "Sort Prison : un barreau de fer tombe ; aussi la chaîne du Boulet."),
+        S("jackpot_pieces", fx.jackpot_pieces, "effet", "Sorts Jackpot et Pluie : cascade de pièces.", baisse=6),
+        S("fumee_pouf", fx.fumee_pouf, "effet", "Sort Purge : les objets partent en fumée."),
+        S("catapulte", fx.catapulte, "effet", "Sort Retour au départ : le pion est catapulté.", baisse=5),
         S("ambiance_plateau", mu.ambiance_plateau, "ambiance", "Nuit d’été sous le plateau : air, grillons lointains, une quinte "
           "à peine tenue (boucle de 32 s).", 0.3, True, lufs=-24, q=1),
         S("musique_lobby", mu.musique_lobby, "musique", "Musique du lobby : marimba, ukulélé et sifflet, 108 battements par minute, "

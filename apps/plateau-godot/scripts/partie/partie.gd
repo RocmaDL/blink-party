@@ -37,7 +37,6 @@ var _premier_recalage: bool = true
 ## Ce qui est montré dans la Clairière, pour ne refaire que ce qui change.
 var _cote: String = ""
 var _pousses: Array = []
-var _soir: bool = false
 
 
 func demarrer(p: Plateau) -> void:
@@ -54,6 +53,7 @@ func demarrer(p: Plateau) -> void:
 	lecteur.lot_joue.connect(_sur_lot_joue)
 	lecteur.file_vide.connect(_sur_file_vide)
 	lecteur.anomalie.connect(_sur_anomalie)
+	animateur.commence.connect(_sur_commence)
 	plateau.construit.connect(_sur_plateau_complet)
 	etat.joueurs_changes.connect(_creer_joueurs)
 	etat.recale.connect(_recaler_vue)
@@ -161,6 +161,12 @@ func _sur_lot_joue(ids: PackedStringArray) -> void:
 		Pont.envoyer("fini", {"ids": Array(ids)})
 
 
+## Ces événements commencent à l’écran : la page dit leur voix maintenant, pas quand elle les a reçus.
+func _sur_commence(ids: PackedStringArray) -> void:
+	if envoyer_fini and not ids.is_empty():
+		Pont.envoyer("joue", {"ids": Array(ids)})
+
+
 # ---------------------------------------------------------------- recalage de la vue
 
 func _creer_joueurs() -> void:
@@ -170,12 +176,15 @@ func _creer_joueurs() -> void:
 func _recaler_vue() -> void:
 	_podium_ui(_premier_recalage)
 	MarquesEvenement.actualiser(plateau, etat.evenement)
+	if etat.nouveautes != plateau.donnees.nouveautes:    # dès le lobby : le plateau se construit déjà avec ses cases fermées
+		plateau.montrer_nouveautes(etat.nouveautes)
 	if etat.phase == "lobby":
 		plateau.quai.actualiser(etat.liste_joueurs(), etat.capitaine_id)
 		_musique()
 		etat_applique.emit()
 		return
 	plateau.interface.afficher_tour(etat.tour, etat.tours_total)
+	plateau.interface.prix_blink.afficher(etat.prix_blink, not _premier_recalage)
 	plateau.afficher_navette_ouverte(etat.navette_ouverte)
 	plateau.placer_blink(etat.case_blink)
 	_recaler_clairiere()
@@ -193,6 +202,7 @@ func _recaler_vue() -> void:
 		if pion.en_orbite != absent:    # téléphone déconnecté : le pion s’efface à 40 %, il ne quitte jamais le plateau
 			pion.afficher_orbite(absent)
 			pion.regler_opacite(0.4 if absent else 1.0)
+		Cage.regler(pion, bool(m["prison"]), not _premier_recalage)
 		var cid: String = str(m["position"])
 		if cid != "" and not plateau.donnees.a_case(cid):
 			push_warning("Case inconnue dans l’état : %s (pion laissé à sa place)" % cid)
@@ -249,6 +259,7 @@ func _filants_ui() -> void:
 		var reste: float = maxf((etat.phase_fin_a - etat.maintenant) / 1000.0, 0.0) if etat.phase_fin_a >= 0.0 else -1.0
 		if _filants == null:
 			_filants = SceneFilants.new()
+			_filants.phrases = etat.phrases_filants
 			plateau.add_child(_filants)
 			_filants.ouvrir(plateau, etat.fin, reste, etat.en_pause)
 		else:
@@ -256,10 +267,11 @@ func _filants_ui() -> void:
 	elif _filants != null:
 		_filants.fermer(etat.phase == "podium")
 		_filants = null
+		etat.phrases_filants = {}
 
 
 ## Interface pilotée par l’étape en cours : flèches de route, Station ouverte, et ce que la table attend.
-## Ces phrases restent affichées tant que le joueur n’a pas décidé.
+## Ces phrases restent affichées tant que le joueur n’a pas décidé. Aucun compte à rebours : personne n’est pressé.
 func _etape_ui() -> void:
 	var actif: Pion = plateau.pions.get(etat.actif_id) as Pion
 	var pseudo: String = str(plateau.joueur(etat.actif_id).get("pseudo", ""))
@@ -268,10 +280,10 @@ func _etape_ui() -> void:
 	if etat.phase == "annonce_tour" and str(etat.evenement.get("etape", "")) == "choix":
 		animateur.dire(Recit.choix_evenement(etat.evenement))
 	if etat.etape == "route" and actif != null:
-		var suites: PackedStringArray = plateau.donnees.suivants_ouverts(actif.case_id, etat.navette_ouverte)
+		var suites: PackedStringArray = _suites_ouvertes(actif.case_id)
 		plateau.montrer_choix_route(actif.case_id, suites)
 		Cadrage.carrefour(plateau, actif)
-		if etat.tournesol != "" and plateau.donnees.type_case(actif.case_id) == "citerne":
+		if etat.tournesol != "" and plateau.donnees.type_case(actif.case_id) == "citerne" and suites.size() > 1:
 			_prix_du_tournesol(actif.case_id, suites)
 			animateur.dire(Recit.choix_tournesol(pseudo, etat.tournesol_prix), etat.actif_id)
 		else:
@@ -282,17 +294,51 @@ func _etape_ui() -> void:
 		if _station == null or not is_instance_valid(_station):
 			_station = SCENE_STATION.instantiate() as SceneStation
 			plateau.add_child(_station)
-			_station.ouvrir(plateau, etat.station, plateau.joueur(etat.actif_id), etat.maintenant)
-			animateur.dire(Recit.station(pseudo, etat.pas_restants), etat.actif_id)
+			_station.ouvrir(plateau, etat.station, plateau.joueur(etat.actif_id))
+			animateur.dire(Recit.choisit(pseudo), etat.actif_id)
 		else:
-			_station.actualiser(etat.station, etat.maintenant)
+			_station.actualiser(etat.station)
 	elif _station != null and is_instance_valid(_station):
 		_station.fermer()
 		_station = null
 	_attraction_ui(pseudo)
 	_duel_ui()
-	if etat.etape == "blink" and actif != null:
-		actif.masquer_compteur()    # il cacherait l’œil qu’il vient de prendre ; il revient au pas suivant
+	if etat.etape == "halte" and actif != null:    # une ligne, rien ne bouge : s’il passe, le pion repart aussitôt
+		animateur.dire(Recit.halte(pseudo, etat.halte), etat.actif_id)
+	_blink_ui(actif, pseudo)
+
+
+## Le Blink proposé : gros plan, prix, « Achète ? », tant que le joueur n’a pas répondu.
+func _blink_ui(actif: Pion, pseudo: String) -> void:
+	var scene: SceneProposition = SceneProposition.en_cours(get_tree())
+	if etat.etape != "blink" or etat.blink_propose.is_empty() or actif == null:
+		if scene != null:
+			scene.fermer()
+		if etat.etape == "blink" and actif != null:
+			actif.masquer_compteur()    # il cacherait l’œil qu’il vient de prendre ; il revient au pas suivant
+		return
+	var prix: int = int(etat.blink_propose.get("prix", etat.prix_blink_de(etat.actif_id)))
+	if scene == null or scene.joueur_id != etat.actif_id:
+		if scene != null:
+			scene.fermer()
+		scene = SceneProposition.new()
+		plateau.add_child(scene)
+		scene.ouvrir(plateau, etat.actif_id, prix, etat.prix_blink)
+	else:
+		scene.cadrer()
+	animateur.dire(Recit.blink_propose(pseudo, prix), etat.actif_id)
+
+
+## Les routes que le joueur peut prendre. Le Tournesol ne se paie pas avant le palier des attractions : seule sa route ouverte compte.
+func _suites_ouvertes(case_id: String) -> PackedStringArray:
+	var suites: PackedStringArray = plateau.donnees.suivants_ouverts(case_id, etat.navette_ouverte if etat.ouverte("navettes") else 0)
+	if etat.ouverte("attractions") or etat.tournesol == "":
+		return suites
+	var res: PackedStringArray = PackedStringArray()
+	for s: String in suites:
+		if plateau.donnees.aiguillage_du_lien(case_id, s) in ["", etat.tournesol]:
+			res.append(s)
+	return res
 
 
 ## Le choix d’une attraction, tant que l’étape dure ; il se rouvre tel quel si la télé est rechargée au milieu.
@@ -303,7 +349,7 @@ func _attraction_ui(pseudo: String) -> void:
 			scene.fermer()
 		return
 	SceneAttraction.accompagner(plateau, str(etat.attraction.get("id", "")), etat.actif_id)
-	var question: bool = etat.attraction.get("finA") != null    # sinon : arrivée, ou effet d’une réponse en cours
+	var question: bool = etat.attend(etat.actif_id, etat.attraction.get("finA"))    # sinon : arrivée, ou effet d’une réponse en cours
 	if scene != null and (scene.id != str(etat.attraction.get("id", "")) or question and not is_instance_valid(scene.panneau)):
 		scene.fermer()
 		scene = null
@@ -312,9 +358,9 @@ func _attraction_ui(pseudo: String) -> void:
 	if scene == null:
 		scene = SceneAttraction.new()
 		plateau.add_child(scene)
-		scene.ouvrir(plateau, etat.attraction, etat.maintenant)
+		scene.ouvrir(plateau, etat.attraction)
 	else:
-		scene.actualiser(etat.attraction, etat.maintenant)
+		scene.actualiser(etat.attraction, question)
 	var c: Variant = etat.attraction.get("cueillette")
 	animateur.dire(Recit.choix_attraction(pseudo, scene.id, int((c as Dictionary).get("panier", 0)) if typeof(c) == TYPE_DICTIONARY else 0), etat.actif_id)
 
@@ -359,9 +405,8 @@ func _recaler_clairiere() -> void:
 	if etat.pousses != _pousses:
 		_pousses = etat.pousses.duplicate(true)
 		plateau.poser_pousses(_pousses)
-	if etat.crepuscule != _soir:
-		_soir = etat.crepuscule
-		plateau.crepuscule(_soir, 0.0)
+	if etat.crepuscule != plateau.fait_soir():
+		plateau.crepuscule(etat.crepuscule, 0.0)
 	plateau.interface.afficher_double(etat.crepuscule)
 
 

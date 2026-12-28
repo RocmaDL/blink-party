@@ -12,23 +12,23 @@ static func phrases() -> PackedStringArray:
 	var noms: Dictionary = {"a": LONG_A, "b": LONG_B, "c": "Jean-Charles"}
 	var d: DonneesPlateau = DonneesPlateau.charger(Plateau.CHEMIN_PLATEAU)
 	var res: PackedStringArray = PackedStringArray([
-		"%s est en rattrapage : −30 %% à la Station et +2 pièces au mini-jeu." % LONG_A,
+		"%s est en rattrapage : −30 %% à la boutique et +2 pièces au mini-jeu." % LONG_A,
 		"%s n’a pas assez de pièces pour le Blink (120)." % LONG_A,
 		"Le bouclier de %s annule Échangeur de places." % LONG_B,
-		"%s prend la tarte piégée en pleine figure." % LONG_A,
-		"%s et %s échangent leurs bourses." % [LONG_A, LONG_B],
+		"%s est en prison et passe son tour." % LONG_A,
+		Recit.choisit(LONG_A), Recit.blink_propose(LONG_A, 40), Recit.halte(LONG_A, {"lieu": "boutique"}), Recit.echange(LONG_A, LONG_B),
 		"%s gagne la démonstration. Une nouvelle partie commence." % LONG_A,
 		"Démonstration : le classement du mini-jeu est tiré au sort.",
 		Recit.tour(LONG_A, LONG_B), Recit.resultat_de(LONG_A, [6, 6], 6), Recit.choix_route(LONG_A, d, "P03", d.suivants("P03")),
 		Recit.repart(LONG_A, d, "P02", "P03"), Recit.repart(LONG_A, d, "P03", "P24"), Recit.reprend(LONG_A), Recit.poursuit(LONG_A), Recit.rien_a_portee(LONG_A, "cueillette"), Recit.station(LONG_A, 12), Recit.blink_trop_cher(LONG_A, 240, 238),
 		Recit.achat_blink(LONG_A, 240), Recit.blink_chipe(LONG_A, LONG_B), Recit.blink_en_place(d, "P11", 120), Recit.rien_a_perdre(LONG_A),
-		Recit.pieces([{"type": "pieces", "joueurId": "a", "delta": -100, "raison": "taxe du premier"}, {"type": "pieces", "joueurId": "b", "delta": 100, "raison": "taxe du premier"}], noms),
-		Recit.rattrapage([{"joueurId": "a", "description": LONG_A + " est en rattrapage : −30 % à la Station et +2 pièces au mini-jeu."}, {"joueurId": "b"}, {"joueurId": "c"}], noms),
+		Recit.pieces([{"type": "pieces", "joueurId": "a", "delta": -100, "raison": "Robin des bois"}, {"type": "pieces", "joueurId": "b", "delta": 100, "raison": "Robin des bois"}], noms),
+		Recit.rattrapage([{"joueurId": "a", "description": LONG_A + " est en rattrapage : −30 % à la boutique et +2 pièces au mini-jeu."}, {"joueurId": "b"}, {"joueurId": "c"}], noms),
 	])
 	for cote: String in Recit.ROUTES_TOURNESOL.keys():
 		res.append_array([Recit.tournesol(cote), Recit.tournesol_paye(LONG_A, cote), Recit.tournesol_suivi(LONG_A, cote)])
 	for id: String in Recit.ATTRACTIONS.keys():
-		res.append_array([Recit.attraction(LONG_A, id), Recit.choix_attraction(LONG_A, id), Recit.choix_attraction(LONG_A, id, 15)])
+		res.append_array([Recit.halte(LONG_A, {"lieu": id}), Recit.attraction(LONG_A, id), Recit.choix_attraction(LONG_A, id), Recit.choix_attraction(LONG_A, id, 15)])
 	for q: String in d.noms_quartiers():
 		res.append(Recit.lunette(LONG_A, 10, q))
 	res.append_array([

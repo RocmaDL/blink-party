@@ -58,6 +58,39 @@ Conception : `docs/superpowers/specs/2026-12-22-plateau-carrefours-et-attraction
   et le pion, et plus de 34 % d’une case lointaine. À relancer dès qu’un objet haut change de place.
 - Captures : `--fixe --apercu=ouest,citerne40,pousses,soir` règle le Tournesol, la Citerne, seize Pousses et le crépuscule.
 
+## Le plateau évolue pendant la partie
+Spec : `docs/superpowers/specs/2026-12-28-retours-soiree.md` §2 à §5.
+- `plateau.nouveautes` (état) : paliers ouverts, null = tout est ouvert. `Evolution` recopie la petite table de
+  `packages/shared/src/evolution.ts` ; `tests/test_evolution.gd` compare les deux. Ne jamais lire `type_case` pour savoir ce qu’une case
+  fait maintenant : c’est `DonneesPlateau.type_visible`. Une case fermée est une `petite` (+2).
+- `Plateau.montrer_nouveautes(liste)` met cases, bâches (`Baches`), navettes et Tournesol d’accord, sans animation. L’annonce
+  (`nouveaute`) est dans `MomentsNouveaute` : trois arrêts de caméra au plus, puis une vue large ; `dureeMs` fixe la durée.
+- `final` et `crepuscule` tombent le même tour : la nuit n’est annoncée qu’une fois (`AnimateurPlateau.nuit_annoncee_au`).
+- **Aucun compte à rebours sur le plateau.** Quand la table attend quelqu’un (`attente`, `EtatPlateau.attend`), une ligne calme :
+  `Recit.choisit`, `Recit.halte`. L’étape `halte` ne bouge jamais la caméra. L’étape `blink` ouvre `SceneProposition` ; la cérémonie
+  ne part que sur `blink_achete`.
+- `station.regarde` : l’objet que l’acheteur regarde passe au premier plan (`SceneStation.regarde`). Ses phrases sont celles de
+  `apps/web/src/lib/libelles.ts`, comparées par `tests/test_scene_station.gd`.
+- Prix du Blink : pastille permanente (`PastilleBlink`), le même pour tous (`plateau.prixBlink`). `joueurs[].prixBlink` comprend une promotion : la
+  proposition d’achat montre alors ce prix et « au lieu de » celui de la table.
+- Blinks filants : trois prix, un joueur différent à chaque fois. Le gagnant n’est pas toujours le premier : la raison (`donnees.phrase` de
+  `blink_filant`, sinon déduite des trois premiers) remplace la règle dès que le Blink est posé, jamais avant.
+- Un seul nom à l’écran : « la boutique ». « Station » ne reste que dans le code et dans `raison`.
+- Pont : `voix { active }` baisse musique et ambiance (`Sons.voix`) ; `joue { ids }` prévient la page qu’un groupe d’événements
+  commence. Pour `chaos`, il part 2,2 s avant le verdict : la voix ne souffle pas le résultat de la roulette.
+- Captures : `--fixe --apercu=debut` (tout fermé), `--moment=nouveaute:chaos`, `--moment=blink_refus`.
+
+## La case Chaos
+- `SceneChaos` mène le temps (6,6 s ; 5,1 s à partir de la troisième fois dans la partie, roulette raccourcie), `ToileChaos` dessine la
+  vignette, la roulette et le verdict, `EffetsChaos` joue en une seconde le geste propre à chaque sort. Les pièces et les déplacements
+  sont les événements suivants. `chaos` dans `rythme.json` doit rester au-dessus de `SceneChaos.duree_s()`.
+- La prison pose une `Cage` sur le pion. Elle y reste tant que l’état porte l’effet « prison » (`Partie` la remet après un rechargement)
+  et s’envole au tour passé (`AnimateurPlateau._tour_saute`).
+- `ToileChaos.SORTS` porte les noms et le camp de chaque sort ; `tests/test_chaos.gd` les compare aux modules du serveur.
+- `chaos` arrive avant ses effets et porte `bon` ; `Regroupement` accepte encore l’ordre inverse d’un serveur plus ancien.
+- Un sort coupé au milieu rend toujours l’écran (`SceneChaos.ranger`, appelé aussi par `_exit_tree`).
+- Captures : `--fixe --actif=j2 --moment=chaos:bombe` (ou tout autre sort).
+
 ## Lieux à part et grands moments (`scripts/scenes_speciales`)
 - `scene_station.gd` et `scene_podium.gd` sont des lieux loin au-dessus du plateau, avec leur propre caméra (groupe
   `Pion.CAMERA_A_PART` : pions et cases du plateau ne se tournent pas vers elle). Les ancres du modèle placent pions et
@@ -162,22 +195,22 @@ Le jeu tourne dans le navigateur d’une télé : la carte graphique et le proce
   prenait 69 % du temps de calcul.
 
 ### Budget, vérifié par `tests/test_budget.gd`
-Les limites sont dans `scripts/outils/budget.gd`. Relevé du 22/12/2026 :
+Les limites sont dans `scripts/outils/budget.gd`. Relevé du 28/12/2026 pour le plateau, du 22/12/2026 pour le reste :
 
 | | Relevé | Limite |
 |---|---|---|
-| Triangles, plateau entier, contours compris | 396 610 | 400 000 |
-| Appels de dessin, plateau entier, sans les ombres | 355 | 420 |
-| Matériaux différents | 119 | 125 |
+| Triangles, plateau entier tout ouvert, contours compris (tout fermé : 366 312) | 391 308 | 400 000 |
+| Appels de dessin, plateau entier, sans les ombres (tout fermé : 371) | 366 | 420 |
+| Matériaux différents, une fois le décor fondu | 120 | 125 |
 | Triangles d’un pion | 1 351 à 2 672 | 4 500 |
-| Triangles d’une case | 568 à 2 198 | 3 000 |
+| Triangles d’une case (Chaos : 1 126) | 568 à 2 198 | 3 000 |
 | Podium | 8 115 | 10 000 |
 | Particules par effet | 70 | 80 |
 | Lumières qui portent une ombre | 1 | 1 |
 | Lobby à huit joueurs : triangles | 87 761 | 110 000 |
 | Lobby à huit joueurs : appels de dessin | 109 | 130 |
-| Modèles (`assets/modeles`) | 4,6 Mo | 6,5 Mo |
-| Sons (`assets/son`) | 3,5 Mo | 4,5 Mo |
+| Modèles (`assets/modeles`) | 5,9 Mo | 6,5 Mo |
+| Sons (`assets/son`) | 3,6 Mo | 4,5 Mo |
 
 En jeu, viser moins de 120 appels de dessin et 150 000 triangles dans la vue de suivi, en moyenne sur toutes les cases, pour la 3D seule.
 Relever une limite demande une mesure qui le justifie, écrite ici. Objets 3D dans le champ de la caméra, qualité moyenne, six pions,

@@ -15,29 +15,28 @@ extends RefCounted
 ##   sans perdre le spectateur), dépose 0,8. Le serveur n’attend que la somme.
 ## - `arrivee_case` 0,6 : le pion est arrêté, rien d’autre ne bouge ; l’effet vient ensuite.
 ## - `effet_case` 3 : « Case bleue : Léa gagne 4 pièces. », 6 mots = 3,1 s, et la phrase reste pendant `fin_joueur`.
-## - `chaos` 4,5 : un titre et une phrase, 10 mots = 4,5 s.
+## - `chaos` 7 (28/12/2026) : alerte 1, roulette des sorts 3, verdict 1,5, le coup 1, soit 6,6 s, plus la marge d’une télé lente
+##   (`SceneChaos.duree_s`). La plus longue réplique (3,7 s) part au verdict et déborde d’une seconde sur les pièces qui suivent.
 ## - `pause_action` 0,4 : silence entre deux actions, pour n’en suivre qu’une à la fois.
-## - `route_max` 12 : lire 2 ou 3 routes avant de décider. `achat_max` 18 (23/12/2026, retours de la première partie) : l’étal
-##   s’ouvre à la télé pendant que l’offre arrive au téléphone, puis chaque effet se lit en touchant sa tuile.
 ## - `paris_min` 5 : le temps laissé aux autres pour parier sur un dé, même si le joueur actif lance aussitôt. Compté par le serveur ;
 ##   les gains et les pertes (événement `paris`) n’ajoutent aucune durée, ils s’affichent pendant que le pion part.
 ## - Carrefours et attractions (22/12/2026, conception « plateau-carrefours-et-attractions ») : `attraction_arrivee` 1,6, la caméra
 ##   rejoint l’attraction ; `cueillette_pomme` 1,6, une pomme tremble puis tombe ; `cueillette_fin` 2,4 ; `pie_vol` 4, aller et
 ##   retour de l’oiseau ; `pousse_plantee` 2,4 ; `pousse_peage` 1,4, en marchant, sans silence après ; `tournesol_tourne` 2,4 ;
 ##   `citerne_videe` 4,5 ; `duel_annonce` 2,4 ; `duel_des` 4, deux dés de 3 s puis le vainqueur ; `crepuscule` 6.
-##   `attraction_max`, `cueillette_max` et `duel_max` : temps de réponse des téléphones.
-## - `secours_marge` 8 : un Chaos suivi d’un transfert de pièces (jusqu’à 4,5 + 0,4 + 4,2 + 0,4 s) dépasse de 6,5 s
-##   les 3 s prévues par le serveur. Sans effet quand tout va bien : la partie avance dès que la télé a fini.
+## - Plus aucun temps de réponse sur le plateau (28/12/2026) : la table attend celui qui choisit.
+## - `secours_marge` 8 : ce qu’un moment peut durer de plus que prévu avant que le serveur passe sans la télé.
+##   Sans effet quand tout va bien : la partie avance dès que la télé a fini.
 
 const CHEMIN: String = "res://donnees/rythme.json"
 const PAR_DEFAUT: Dictionary = {
 	"annonce_joueur": 2.5, "de": 3.0, "saut_case": 0.7, "arrivee_case": 0.6, "effet_case": 3.0,
-	"chaos": 4.5, "achat_blink": 5.2, "blink_deplace": 3.0, "deplacement_force": 2.6, "pause_action": 0.4,
-	"scene_max": 8.0, "fin_joueur": 1.0, "debut_tour": 10.0, "choix_max": 20.0,
-	"route_max": 12.0, "achat_max": 18.0, "paris_min": 5.0, "secours_marge": 8.0, "auto_absent": 1.5,
+	"chaos": 7.0, "achat_blink": 5.2, "blink_deplace": 3.0, "deplacement_force": 2.6, "pause_action": 0.4,
+	"scene_max": 8.0, "fin_joueur": 1.0, "debut_tour": 10.0,
+	"paris_min": 5.0, "secours_marge": 8.0, "auto_absent": 1.5,
 	"vol_navette": 5.6, "navette_embarquement": 1.2, "navette_plongee": 1.0, "navette_camera": 1.6, "navette_sortie": 1.0, "navette_depose": 0.8,
 	"visite_partie": 9.0, "ordre_par_joueur": 0.7, "ordre_liste": 3.0,
-	"attraction_max": 16.0, "cueillette_max": 20.0, "duel_max": 8.0, "attraction_arrivee": 1.6, "cueillette_pomme": 1.6, "cueillette_fin": 2.4,
+	"attraction_arrivee": 1.6, "cueillette_pomme": 1.6, "cueillette_fin": 2.4,
 	"pie_vol": 4.0, "pousse_plantee": 2.4, "pousse_peage": 1.4, "tournesol_tourne": 2.4, "citerne_videe": 4.5, "duel_annonce": 2.4, "duel_des": 4.0,
 	"crepuscule": 6.0,
 }

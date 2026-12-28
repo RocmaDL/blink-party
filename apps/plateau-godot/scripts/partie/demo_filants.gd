@@ -3,7 +3,7 @@ extends RefCounted
 ## La remise des Blinks filants dans la démonstration : les prix viennent de ce qui s’est vraiment passé pendant la partie
 ## (`DemoPartie.stats`), avec les seuils et le nombre de prix du serveur (`apps/server/src/bonus`, `bonus_fin` de reglages.json).
 
-const NOMBRE: Dictionary = {3: 2, 4: 3, 5: 3, 6: 4, 7: 4, 8: 5}
+const NOMBRE: int = 3
 ## Statistique -> [catégorie, nom, raison, seuil].
 const PRIX: Dictionary = {
 	"prises": ["pickpocket", "Pickpocket", "Pièces prises à d’autres joueurs", 6],
@@ -22,19 +22,28 @@ static func _valeur(demo: DemoPartie, j: Dictionary, quoi: String) -> int:
 	return int(j["pieces"]) if quoi == "pieces" else int((demo.stats.get(str(j["id"]), {}) as Dictionary).get(quoi, 0))
 
 
-## Même forme que `EtatPublic.fin.blinksFilants` : un prix au plus par joueur, comme sur le serveur.
+## Même forme que `EtatPublic.fin.blinksFilants`, avec en plus la `phrase` de l’événement. Un joueur différent à chaque fois, comme sur le
+## serveur : le premier de la catégorie, ou le suivant quand ceux d’avant ont déjà le leur.
 static func prix(demo: DemoPartie) -> Array:
 	var res: Array = []
 	var servis: Array[String] = []
-	var maximum: int = int(NOMBRE.get(clampi(demo.joueurs.size(), 3, 8), 2))
 	for quoi: String in PRIX:
 		var p: Array = PRIX[quoi]
 		var ordre: Array = demo.joueurs.filter(func(j: Dictionary) -> bool: return _valeur(demo, j, quoi) >= int(p[3]))
 		ordre.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _valeur(demo, a, quoi) > _valeur(demo, b, quoi))
-		if ordre.is_empty() or str(ordre[0]["id"]) in servis or res.size() >= maximum:
+		if ordre.is_empty() or res.size() >= NOMBRE:
 			continue
-		servis.append(str(ordre[0]["id"]))
-		res.append(_un_prix(demo, quoi, ordre, [ordre[0]["id"]]))
+		var k: int = 0
+		while k < ordre.size() and str(ordre[k]["id"]) in servis:
+			k += 1
+		k = k if k < ordre.size() else 0
+		servis.append(str(ordre[k]["id"]))
+		var x: Dictionary = _un_prix(demo, quoi, ordre, [ordre[k]["id"]])
+		var devant: Array[String] = []
+		for j: Dictionary in ordre.slice(0, k):
+			devant.append(str(j["pseudo"]))
+		x["phrase"] = RecitFilants.pourquoi(str(ordre[k]["pseudo"]), str(p[1]), devant)
+		res.append(x)
 	return res
 
 
@@ -53,6 +62,9 @@ static func remettre(demo: DemoPartie, remis: Array, tirage: bool = false, ecoul
 	var duree: float = FilantsTemps.duree(remis.size(), tirage)
 	demo.phase_fin_a = Time.get_ticks_msec() + 1000.0 * (duree - ecoule)
 	demo.publier_etat()
+	if ecoule <= 0.0:    # une télé rechargée au milieu n’a pas ces événements
+		demo.partie.recevoir_evenements(remis.filter(func(x: Dictionary) -> bool: return x.has("phrase")).map(func(x: Dictionary) -> Dictionary:
+			return demo.ev("scene", {"nom": "blink_filant", "dureeMs": 1000.0 * FilantsTemps.PAR_PRIX, "donnees": {"categorie": x["categorie"], "libelle": x["libelle"], "gagnantId": x["gagnants"][0], "phrase": x["phrase"]}})))
 	var t: float = ecoule
 	for i: int in range(remis.size()):    # le serveur ajoute le Blink quand la télé le montre
 		var instant: float = FilantsTemps.INTRO + i * FilantsTemps.PAR_PRIX + FilantsTemps.GAGNANT

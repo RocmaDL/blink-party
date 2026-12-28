@@ -25,6 +25,8 @@ var pas_restants: int = -1
 var navette_ouverte: int = 0
 var case_blink: String = ""
 var prix_blink: int = 0
+## Pourquoi chaque Blink filant va à ce joueur : catégorie -> phrase, donnée par l’événement `blink_filant` (la scène la lit au bon moment).
+var phrases_filants: Dictionary = {}
 var pieges: Array = []
 ## Offre de la Station (`EtatPublic.station`) pendant l’étape « station », sinon vide ; heure du serveur (ms) à l’envoi.
 var station: Dictionary = {}
@@ -48,6 +50,13 @@ var crepuscule: bool = false
 ## Halte à une attraction (`EtatPublic.attraction`) et duel de dés (`EtatPublic.duel`) en cours, vides sinon.
 var attraction: Dictionary = {}
 var duel: Dictionary = {}
+## Paliers ouverts (`plateau.nouveautes`, voir `Evolution`) ; null : le serveur n’en parle pas, tout est ouvert.
+var nouveautes: Variant = null
+## Joueurs dont la table attend la réponse. Aucun compte à rebours : une ligne calme le dit.
+var attendus: PackedStringArray = PackedStringArray()
+## Étape « halte » : { joueurId, lieu, nom, caseId }. Étape « blink » : { joueurId, prix }. Vides sinon.
+var halte: Dictionary = {}
+var blink_propose: Dictionary = {}
 ## Classement final (`EtatPublic.fin`) aux phases « bonus_fin » et « podium », sinon vide.
 var fin: Dictionary = {}
 var recu: bool = false
@@ -78,6 +87,15 @@ func appliquer(etat: Dictionary) -> void:
 		case_blink = str((pl as Dictionary).get("caseBlink", case_blink))
 		prix_blink = int((pl as Dictionary).get("prixBlink", prix_blink))
 		_lire_clairiere(pl as Dictionary)
+		var paliers: Variant = (pl as Dictionary).get("nouveautes")
+		nouveautes = (paliers as Array).map(func(n: Variant) -> String: return str(n)) if typeof(paliers) == TYPE_ARRAY else null
+	attendus = PackedStringArray()
+	var qui: Variant = _dictionnaire(etat.get("attente")).get("joueurs")
+	if typeof(qui) == TYPE_ARRAY:
+		for x: Variant in qui:
+			attendus.append(str(x))
+	halte = _dictionnaire(etat.get("halte"))
+	blink_propose = _dictionnaire(etat.get("blinkPropose"))
 	attraction = _dictionnaire(etat.get("attraction"))
 	duel = _dictionnaire(etat.get("duel"))
 	var pg: Variant = etat.get("pieges", [])
@@ -108,6 +126,7 @@ func appliquer(etat: Dictionary) -> void:
 				"couleur": str(jd.get("couleur", "tomate")), "pieces": int(jd.get("pieces", 0)),
 				"blinks": int(jd.get("blinks", 0)), "position": str(pos) if pos != null else "",
 				"connecte": bool(jd.get("connecte", true)),
+				"prison": typeof(jd.get("effets")) == TYPE_ARRAY and (jd["effets"] as Array).has("prison"),
 				"prix_blink": int(jd.get("prixBlink", prix_blink)),
 			}
 		var change: bool = nouveaux_ids != ids
@@ -148,9 +167,18 @@ func position_de(id: String) -> String:
 	return str((joueurs.get(id, {}) as Dictionary).get("position", ""))
 
 
-## Prix du prochain Blink pour ce joueur (il monte avec les Blinks possédés), 0 si le serveur ne l’a pas dit.
+## Prix du prochain Blink pour ce joueur, promotion comprise ; 0 si le serveur ne l’a pas dit. `prix_blink` est celui de la table, sans promotion.
 func prix_blink_de(id: String) -> int:
 	return int((joueurs.get(id, {}) as Dictionary).get("prix_blink", prix_blink))
+
+
+## Vrai si la table attend la réponse de ce joueur. `fin_a` : l’ancienne fin de réponse, que d’autres serveurs envoient encore.
+func attend(id: String, fin_a: Variant = null) -> bool:
+	return fin_a != null or attendus.has(id)
+
+
+func ouverte(nouveaute: String) -> bool:
+	return Evolution.ouverte(nouveaute, nouveautes)
 
 
 ## Pseudo du joueur qui passe après `id`, vide si c’est le dernier de la manche.

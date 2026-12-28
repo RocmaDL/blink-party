@@ -15,8 +15,6 @@ const ARGENT: Color = Color("DCE3FF")
 const JAUNE: Color = Color("FFD23F")
 ## Écart entre deux dés lancés ensemble, centrés sur le joueur (px).
 const ECART_DES_PX: float = 200.0
-## Échange de pièces du Chaos : plafond du serveur (`reglages.json`, vérifié par `test_recit.gd`).
-const PLAFOND_ECHANGE: int = 8
 ## Une phrase ne retient jamais la table plus longtemps que cela (s).
 const LECTURE_MAX_S: float = 6.0
 
@@ -29,6 +27,8 @@ const GROUPE_SCENES: StringName = &"scene_animateur"
 ## Marge ajoutée à la durée attendue d’une animation avant d’abandonner l’attente de son signal.
 const MARGE_ATTENTE_S: float = 3.0
 
+## Ces événements commencent à l’écran : la page peut les dire à voix haute.
+signal commence(ids: PackedStringArray)
 signal _reveil(jeton: int)
 ## Jamais émis : une coroutine abandonnée (voir `interrompre`) s’y suspend pour de bon.
 signal _abandon
@@ -44,6 +44,11 @@ var _phrase_de: Callable = Callable()
 var _vient_du_de: bool = false
 ## Route annoncée au dernier embranchement (« vers la Serre »), tant que sa destination est devant le pion.
 var _route: String = ""
+## Tour où l’annonce « La nuit tombe » a déjà montré le Crépuscule (`MomentsNouveaute`), −1 sinon.
+var nuit_annoncee_au: int = -1
+## Cases Chaos déjà jouées dans cette partie : à partir de la troisième, la roulette est plus courte.
+var _nb_chaos: int = 0
+const CHAOS_EN_ENTIER: int = 2
 var _pion_pas: Pion = null
 var _fin_pas: Callable = Callable()
 
@@ -53,6 +58,9 @@ func jouer(evs: Array) -> void:
 		return
 	var ev: Dictionary = evs[0]
 	var type: String = str(ev.get("type", ""))
+	if type == "scene" and etat != null:
+		for e: Dictionary in evs:
+			_noter_filant(e)
 	# à la fin, les messages du serveur nomment déjà les gagnants des Blinks filants : c’est la scène qui les révèle
 	if etat != null and etat.plateau_cache() and (type != "message" or etat.phase_recue in ["bonus_fin", "podium"]):
 		_sans_animation(evs)
@@ -60,6 +68,8 @@ func jouer(evs: Array) -> void:
 	if type != "scene" and type != "blink_vole" and not _vol_en_attente.is_empty():
 		_vol_en_attente = {}
 	var silence: bool = true
+	if type != "chaos":    # la scène du Chaos garde son suspense : c’est elle qui dit quand parler
+		commence.emit(Regroupement.identifiants(evs))
 	match type:
 		"ordre_passage":
 			await _ordre_passage(ev)
@@ -93,7 +103,8 @@ func jouer(evs: Array) -> void:
 		"objet_gagne":
 			await _objet_gagne(ev)
 		"chaos":
-			await _chaos(ev)
+			await _chaos(evs)
+			silence = false    # ses effets s’enchaînent
 		"rattrapage":
 			await _dire_et_attendre(Recit.rattrapage(evs, _noms()), str(ev.get("joueurId", "")) if evs.size() == 1 else "")
 		"scene":
@@ -114,6 +125,9 @@ func jouer(evs: Array) -> void:
 		"paris":    # le pion part en même temps : rien à attendre, l’acquittement part tout de suite
 			MomentsParis.regler(self, ev)
 			silence = false
+		"pari_avance":    # un pari de plusieurs coups, réglé à l’avance : même pastille, rien à attendre
+			MomentsParis.regler_avance(self, ev)
+			silence = false
 		"attraction":
 			await MomentsAttractions.arriver(self, ev)
 		"cueillette":
@@ -128,7 +142,12 @@ func jouer(evs: Array) -> void:
 		"citerne_videe":
 			await MomentsClairiere.vider(self, evs)
 		"crepuscule":
-			await MomentsClairiere.crepuscule(self, evs)
+			if nuit_annoncee_au >= 0 and nuit_annoncee_au == int(ev.get("tour", nuit_annoncee_au)):
+				silence = false    # déjà vu : la nouveauté « La nuit tombe » vient de le montrer
+			else:
+				await MomentsClairiere.crepuscule(self, evs)
+		"nouveaute":
+			await MomentsNouveaute.jouer(self, evs)
 		"pousse":
 			await MomentsPousses.planter(self, evs)
 		"peage":
@@ -141,12 +160,22 @@ func jouer(evs: Array) -> void:
 
 
 ## Écran Next par-dessus le plateau : on tient les compteurs à jour, sans rien montrer ni attendre.
+## La phrase qui explique un Blink filant arrive avec l’événement, dès le début de la phase : on la garde, `SceneFilants` la montre quand
+## le Blink s’est posé.
+func _noter_filant(e: Dictionary) -> void:
+	var x: Variant = e.get("donnees")
+	if str(e.get("nom", "")) == "blink_filant" and typeof(x) == TYPE_DICTIONARY and str((x as Dictionary).get("phrase", "")) != "":
+		etat.phrases_filants[str((x as Dictionary).get("categorie", ""))] = str((x as Dictionary)["phrase"])
+
+
 func _sans_animation(evs: Array) -> void:
 	for e: Variant in evs:
 		if Regroupement.type_de(e) == "pieces":
 			_compter(e as Dictionary)
 		elif Regroupement.type_de(e) == "paris":
 			MomentsParis.compter(plateau, e as Dictionary)
+		elif Regroupement.type_de(e) == "pari_avance":
+			MomentsParis.compter_avance(plateau, e as Dictionary)
 	plateau.interface.cartes.afficher(plateau.joueurs, plateau.actif_id)
 
 
@@ -264,8 +293,10 @@ func interrompre() -> void:
 		plateau.de.interrompre()
 	for de: De3D in _des_en_plus:
 		de.interrompre()
+	plateau.process_mode = Node.PROCESS_MODE_INHERIT    # figé par le choc du Chaos
 	if plateau.camera != null:
 		plateau.camera.finir_course()
+		plateau.camera.calmer()
 	plateau.interface.etiquettes.effacer_bulles()
 	for n: Node in get_tree().get_nodes_in_group(GROUPE_SCENES):
 		if is_instance_valid(n) and plateau.is_ancestor_of(n):
@@ -279,6 +310,8 @@ func interrompre() -> void:
 		plateau.marqueur_blink().visible = plateau.case_blink != ""
 	plateau.cacher_titre_si_besoin()
 	plateau.interface.degager(false)
+	plateau.ciel_rouge(false, 0.3)
+	plateau.montrer_nouveautes(plateau.donnees.nouveautes)    # une annonce coupée : les cases prennent tout de suite leur visage
 	plateau.replacer_toutes(true)
 
 
@@ -292,6 +325,7 @@ func _pion(id: String) -> Pion:
 ## de la lire. Mêmes durées que le serveur (`dureeRevelationOrdreMs`). Aucun dé à l’écran : on l’entend rouler, se taire, puis
 ## tomber quand la liste s’ouvre, avec les mêmes écarts que pendant un tour.
 func _ordre_passage(ev: Dictionary) -> void:
+	_nb_chaos = 0    # une nouvelle partie commence
 	var valeurs: Dictionary = ev.get("valeurs", {})
 	var ordre: Array = ev.get("ordre", [])
 	plateau.interface.titre_scene("Qui commence ?".replace(" ?", "\u00A0?"), "Chacun lance un dé, le plus grand passe en premier.", LAMPE, Rythme.duree("de"))
@@ -423,6 +457,9 @@ func _quitter_la_halte() -> void:
 	var duel: SceneDuel = SceneDuel.en_cours(get_tree())
 	if duel != null:
 		duel.fermer()
+	var proposition: SceneProposition = SceneProposition.en_cours(get_tree())
+	if proposition != null:    # il a passé son chemin
+		proposition.fermer()
 	var etal: SceneStation = get_tree().get_first_node_in_group(SceneStation.GROUPE) as SceneStation
 	if etal == null:
 		return
@@ -665,6 +702,9 @@ func _est_achat(evs: Array) -> bool:
 
 
 func _blink_achete(evs: Array) -> void:
+	var proposition: SceneProposition = SceneProposition.en_cours(get_tree())
+	if proposition != null:    # il a dit oui : la cérémonie prend la suite
+		proposition.fermer()
 	var s: SceneAchatBlink = SCENE_ACHAT.instantiate() as SceneAchatBlink
 	plateau.add_child(s)
 	s.add_to_group(GROUPE_SCENES)
@@ -772,18 +812,24 @@ func _objet_gagne(ev: Dictionary) -> void:
 	await _attendre(_temps_effet(texte))
 
 
-## Événement Chaos : son nom et sa règle d’abord ; ses effets (pièces, déplacements) suivent, chacun avec sa phrase.
-func _chaos(ev: Dictionary) -> void:
+## Événement Chaos : toute la scène (`SceneChaos`), jusqu’au sort qui frappe. Ses effets (pièces, déplacements) suivent, chacun
+## avec sa phrase.
+func _chaos(evs: Array) -> void:
+	var ev: Dictionary = evs[0]
 	var jid: String = str(ev.get("joueurId", ""))
-	var pion: Pion = _pion(jid)
-	var regle: String = Recit.typo(str(ev.get("description", "")))
-	var duree: float = clampf(Rythme.lecture(regle) + Rythme.LECTURE_BASE_S, Rythme.duree("chaos"), maxf(LECTURE_MAX_S, Rythme.duree("chaos")))
-	Sons.jouer("case_chaos")
-	dire(Recit.chaos(_pseudo(jid), str(ev.get("libelle", ""))), jid)
-	plateau.interface.titre_scene(Recit.typo(str(ev.get("libelle", "Chaos"))), regle, ROSE, duree)
-	if pion != null:
-		_tourbillon(pion.position)
-	await _attendre(duree)
+	await _quitter_la_halte()
+	var s: SceneChaos = SceneChaos.new()
+	plateau.add_child(s)
+	s.add_to_group(GROUPE_SCENES)
+	s.voix_attendue.connect(commence.emit.bind(Regroupement.identifiants(evs)))
+	s.frappe.connect(dire.bind(Recit.typo(str(ev.get("description", ""))), jid))
+	var g: int = _generation
+	_nb_chaos += 1
+	await s.jouer(plateau, ev.merged({"courte": _nb_chaos > CHAOS_EN_ENTIER}, true))
+	await _garde(g)
+	s.queue_free()
+	if plateau.pions.has(plateau.actif_id):
+		plateau.suivre_joueur(plateau.actif_id)
 
 
 ## Légende d’une notion du jeu : le serveur a prévu `dureeMs` pour la lire.
@@ -813,6 +859,23 @@ func _message(evs: Array) -> void:
 	if texte.begins_with("Rien à ta portée") and _pion(plateau.actif_id) != null:    # écrit pour le téléphone : à la télé, on dit qui et où
 		await _dire_et_attendre(Recit.rien_a_portee(_pseudo(plateau.actif_id), plateau.donnees.type_case(_pion(plateau.actif_id).case_id)), plateau.actif_id)
 		return
+	if texte.contains("est en prison et passe son tour"):
+		await _tour_saute(texte)
+		return
+	await _dire_et_attendre(Recit.typo(texte))
+
+
+## Le prisonnier passe son tour : on va le voir derrière ses barreaux, puis la cage s’envole. Le message ne porte que son pseudo.
+func _tour_saute(texte: String) -> void:
+	for jid: String in plateau.pions:
+		if texte.begins_with(_pseudo(jid) + " ") and Cage.de(plateau.pions[jid]) != null:
+			Cadrage.joueurs(plateau, [jid])
+			await _attendre(0.5)
+			(plateau.pions[jid] as Pion).encaisser()
+			await _dire_et_attendre(Recit.typo(texte), jid)
+			Cage.regler(plateau.pions[jid], false, true)
+			await _attendre(0.6)
+			return
 	await _dire_et_attendre(Recit.typo(texte))
 
 
@@ -882,10 +945,6 @@ func _scene(ev: Dictionary) -> void:
 			Sons.musique("musique_plateau")    # l’état « visite » n’est appliqué qu’après ces événements : la musique part avec eux
 			Sons.ambiance("ambiance_plateau")
 			await VisitePlateau.jouer(plateau, int(donnees.get("partie", 1)), d_visite, func() -> bool: return etat == null or etat.phase_recue in ["", "introduction"])
-		"roulette_tarte":
-			plateau.interface.titre_scene("Roulette à la tarte", "Bonne tarte ou tarte piégée\u00A0?", ROSE, minf(duree, 4.0))
-			Sons.jouer("case_chaos")
-			await _attendre(minf(duree, 4.0))
 		_:
 			pass    # blink_filant, tirage… : écrans Next
 
@@ -893,33 +952,6 @@ func _scene(ev: Dictionary) -> void:
 func _echange_pieces(donnees: Dictionary, duree: float) -> void:
 	var a: String = str(donnees.get("joueurId", ""))
 	var b: String = str(donnees.get("autreId", ""))
-	plateau.interface.titre_scene("Échange de pièces", Recit.echange(_pseudo(a), _pseudo(b), int(donnees.get("plafond", PLAFOND_ECHANGE))), ROSE, duree)
+	plateau.interface.titre_scene("Échange de pièces", Recit.echange(_pseudo(a), _pseudo(b), int(donnees.get("plafond", 0))), ROSE, duree)
 	Sons.jouer("case_chaos")
 	await _attendre(duree)
-
-
-# ---------------------------------------------------------------- effets visuels
-
-func _tourbillon(pos: Vector3) -> void:
-	for i: int in range(3):
-		var tor: TorusMesh = TorusMesh.new()
-		tor.inner_radius = 0.8 + 0.5 * i
-		tor.outer_radius = 0.95 + 0.5 * i
-		tor.rings = 36
-		tor.ring_segments = 6
-		var m: MeshInstance3D = MeshInstance3D.new()
-		m.mesh = tor
-		var mat: StandardMaterial3D = StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.albedo_color = ROSE
-		m.material_override = mat
-		m.position = pos + Vector3(0, 0.3 + 0.5 * i, 0)
-		m.scale = Vector3(1, 0.3, 1)
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		plateau.add_child(m)
-		_effet(m)
-		var t: Tween = _tween_sur(m)
-		t.tween_property(m, "rotation:y", TAU * (2.0 + i), 3.0)
-		t.parallel().tween_property(m, "position:y", m.position.y + 3.0, 3.0)
-		t.parallel().tween_property(m, "scale", Vector3(2.2, 0.3, 2.2), 3.0)
-		t.tween_callback(m.queue_free)

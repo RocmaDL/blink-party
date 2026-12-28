@@ -21,6 +21,14 @@ func test_evenements_recus() -> void:
 	assert_signal_emitted(_pont, "evenements_recus")
 
 
+## La page parle : `voix` porte vrai ou faux, rien d’autre ne baisse la musique.
+func test_voix_recue() -> void:
+	_pont.simuler_message('{"type":"voix","version":1,"donnees":{"active":true}}')
+	assert_signal_emitted_with_parameters(_pont, "voix_recue", [true])
+	_pont.simuler_message('{"type":"voix","version":1,"donnees":{"active":false}}')
+	assert_signal_emit_count(_pont, "voix_recue", 2)
+
+
 func test_mauvaise_version_ignoree() -> void:
 	_pont.simuler_message('{"type":"etat","version":2,"donnees":{}}')
 	assert_signal_not_emitted(_pont, "etat_recu")

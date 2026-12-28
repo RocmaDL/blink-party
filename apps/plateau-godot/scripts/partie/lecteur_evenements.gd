@@ -15,6 +15,7 @@ const TYPES_CONNUS: PackedStringArray = [
 	"ordre_passage", "tour_joueur", "de", "pas", "deplacement", "pieces", "blink_achete", "blink_vole",
 	"blink_deplace", "objet_utilise", "objet_gagne", "chaos", "rattrapage", "scene", "message", "notion",
 	"tournesol", "citerne", "citerne_videe", "attraction", "cueillette", "pie", "pousse", "peage", "duel", "duel_resultat", "crepuscule", "paris",
+	"pari_avance", "nouveaute",
 ]
 ## Les moments de la Clairière et des attractions ont une durée fixe (`rythme.json`) : s’ils n’ont pas fini `MARGE_MOMENT_S`
 ## après elle, ils sont abandonnés et le serveur reçoit tout de même son acquittement.

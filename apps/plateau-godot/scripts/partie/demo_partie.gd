@@ -19,13 +19,11 @@ const JOUEURS: Array = [
 const NOMS_LONGS: Array = [
 	"Maximilienne", "Marie-Hélène", "Christophine", "Guillaumette", "Jean-Charles", "Pierre-Alain", "Marie-Louise", "Marie-Claire",
 ]
-const CHAOS: Array = [
-	["pluie", "Pluie de pièces"], ["facture", "Facture surprise"], ["pot_commun", "Pot commun"], ["taxe_premier", "Taxe du premier"],
-	["tournee", "Tournée générale"], ["recul", "Recul"], ["echange_places", "Échange de places"], ["cadeau_mystere", "Colis mystère"],
-]
 ## Temps de réflexion d’un joueur (s) : lancer le dé, puis choisir une route, un achat ou une réponse pour le Blink.
 const REFLEXION_DE: float = 1.8
 const REFLEXION_CHOIX: float = 3.4
+## Un oui ou un non : entrer quelque part, acheter le Blink.
+const REFLEXION_OUI_NON: float = 2.4
 ## À la Station, il y a neuf objets à regarder.
 const REFLEXION_STATION: float = 8.0
 
@@ -45,10 +43,24 @@ var actif: String = ""
 var etape: String = ""
 var pas_restants: int = -1
 var phase: String = "tour_joueur"
+## Le plateau évolue par paliers (`DemoEvolution`), comme en vraie partie. Coupé : tout est ouvert dès le premier tour.
+var evolue: bool = false
+## Joueurs dont la table attend la réponse, halte et Blink proposés, objet regardé à la Station : comme `EtatPublic`.
+var attendus: Array = []
+var halte: Dictionary = {}
+var blink_propose: Dictionary = {}
+## Événement « Blink en promotion » : pièces de moins (`--moment=blink_promo`).
+var remise: int = 0
+var regarde: String = ""
+## Captures : le prochain Blink proposé est refusé ; sort du prochain Chaos.
+var blink_refuse: bool = false
+var sort_prevu: String = ""
 ## Vrai pendant `avance_rapide` : mêmes calculs, rien à l’écran.
 var muet: bool = false
-## Blinks achetés et chipés depuis le début (mesures et tests).
+## Blinks achetés, offerts, perdus et chipés depuis le début (mesures et tests). Le prix suit les achats de toute la table.
 var nb_achats: int = 0
+var nb_offerts: int = 0
+var nb_perdus: int = 0
 var nb_vols: int = 0
 ## Événement du plateau en cours (voir `DemoEvenement`), vide sinon.
 var evenement: Dictionary = {}
@@ -101,6 +113,7 @@ func preparer(donnees: DonneesPlateau, nb_joueurs: int) -> void:
 	citerne = EconomieDemo.CITERNE_DEPART
 	pousses = []
 	graines = {}
+	nb_achats = 0
 	for i: int in range(nb_joueurs):
 		var j: Array = JOUEURS[i]
 		joueurs.append({
@@ -122,15 +135,20 @@ func etat_public() -> Dictionary:
 	var liste: Array = joueurs.duplicate(true)
 	for j: Dictionary in liste:
 		j["prixBlink"] = prix_pour(j)
+		j["effets"] = ["prison"] if bool(j.get("prison", false)) else []
 	return {
 		"version": 1, "code": "DEMO", "phase": phase, "tour": tour, "reglages": {"toursTotal": tours_total},
 		"ordre": joueurs.map(func(j: Dictionary) -> String: return str(j["id"])),
 		"joueurActifId": actif if actif != "" else null, "etape": etape if etape != "" else null,
 		"pasRestants": pas_restants if pas_restants >= 0 else null,
 		"joueurs": liste,
-		"plateau": {"id": "potager-saturne", "navetteOuverte": navette, "caseBlink": case_blink, "prixBlink": EconomieDemo.PRIX_BLINK,
+		"plateau": {"id": "potager-saturne", "navetteOuverte": navette, "caseBlink": case_blink, "prixBlink": EconomieDemo.prix_blink(nb_achats),
+			"nouveautes": DemoEvolution.ouvertes(self),
 			"tournesol": {"cote": cote, "prix": EconomieDemo.TOURNESOL_PRIX}, "citerne": citerne, "pousses": pousses.duplicate(true),
 			"peage": EconomieDemo.PEAGE * facteur(), "crepuscule": DemoAttractions.du_soir(self)},
+		"attente": {"joueurs": attendus.duplicate(), "depuis": Time.get_ticks_msec()} if not attendus.is_empty() else null,
+		"halte": halte if etape == "halte" and not halte.is_empty() else null,
+		"blinkPropose": blink_propose if etape == "blink" and not blink_propose.is_empty() else null,
 		"maintenantServeur": Time.get_ticks_msec(),
 		"station": _offre_station() if etape == "station" else null,
 		"attraction": attraction.duplicate(true) if etape == "attraction" and not attraction.is_empty() else null,
@@ -148,16 +166,26 @@ func facteur() -> int:
 
 ## Même forme que `EtatPublic.station` : tous les objets, dans un ordre qui change à chaque tour.
 func _offre_station() -> Dictionary:
-	var noms: Array = EconomieDemo.PRIX_OBJETS.keys()
+	var noms: Array = Evolution.objets_en_vente(DemoEvolution.ouvertes(self))
 	var offres: Array = []
 	for i: int in range(noms.size()):
 		var o: String = noms[(i + tour * 4) % noms.size()]
 		offres.append({"objet": o, "prix": EconomieDemo.PRIX_OBJETS[o], "stock": 2})
-	return {"offres": offres, "presents": [actif], "fenetreFinA": Time.get_ticks_msec() + 1000.0 * REFLEXION_STATION}
+	return {"offres": offres, "presents": [actif], "fenetreFinA": null, "regarde": regarde if regarde != "" else null}
 
 
-func prix_pour(j: Dictionary) -> int:
-	return EconomieDemo.prix_blink(int(j["blinks"]))
+## Le même pour toute la table, promotion comprise.
+func prix_pour(_j: Dictionary) -> int:
+	return EconomieDemo.prix_blink(nb_achats) - remise
+
+
+func ouverte(nouveaute: String) -> bool:
+	return Evolution.ouverte(nouveaute, DemoEvolution.ouvertes(self))
+
+
+## Ce que la case fait maintenant : +2 tant que son palier n’est pas ouvert.
+func type_case(cid: String) -> String:
+	return Evolution.type_visible(d.type_case(cid), DemoEvolution.ouvertes(self))
 
 
 func publier_etat() -> void:
@@ -228,16 +256,6 @@ func _classement() -> Array:
 
 # ---------------------------------------------------------------- scénarios
 
-## Visite guidée de l’introduction (option `--visite`) : les trois parties à la suite, puis le dé d’ordre.
-func scenario_visite() -> void:
-	phase = "introduction"
-	publier_etat()
-	await attendre(1.0)
-	for k: int in [1, 2, 3]:
-		await lot([ev("scene", {"nom": "visite_plateau", "dureeMs": int(Rythme.duree("visite_partie") * 1000), "donnees": {"partie": k, "total": 3}})])
-	await debut_de_partie()
-
-
 ## Début de partie : tous sur la case de départ, dé d’ordre, annonce de la manche et survol.
 func debut_de_partie() -> void:
 	phase = "ordre_passage"
@@ -260,10 +278,12 @@ func _annoncer_manche() -> void:
 	actif = ""
 	etape = ""
 	publier_etat()
+	await lot([ev("message", {"texte": "Tour %d sur %d%s." % [tour, tours_total, " : la navette %d est ouverte" % navette if ouverte("navettes") else ""]}),
+		ev("tournesol", {"vers": cote, "joueurId": null})])
+	await DemoEvolution.annoncer(self)
 	if DemoAttractions.du_soir(self) and not _soir_annonce:
 		_soir_annonce = true
 		await lot([ev("crepuscule", {"toursRestants": tours_total - tour + 1})])
-	await lot([ev("message", {"texte": "Tour %d sur %d : la navette %d est ouverte." % [tour, tours_total, navette]}), ev("tournesol", {"vers": cote, "joueurId": null})])
 	phase = "tour_joueur"
 
 
@@ -292,6 +312,9 @@ func tour_de(id: String, valeur: int, routes: Array = []) -> void:
 	var restants: int = 0
 	for v: int in valeurs:
 		restants += v
+	if bool(j.get("boulet", false)):    # le boulet du Chaos coupe ce dé en deux
+		j["boulet"] = false
+		restants = ceili(restants / 2.0)
 	etape = "de"
 	pas_restants = restants
 	publier_etat()
@@ -304,7 +327,7 @@ func tour_de(id: String, valeur: int, routes: Array = []) -> void:
 	var station_visitee: bool = false
 	var visitees: Array = []    # une halte par attraction et par tour
 	while restants > 0:
-		var suites: PackedStringArray = DemoAttractions.routes(self, j, cur, d.suivants_ouverts(cur, navette))
+		var suites: PackedStringArray = DemoAttractions.routes(self, j, cur, _suivants(cur))
 		if suites.is_empty():
 			break
 		var vers: String = suites[0]
@@ -323,29 +346,34 @@ func tour_de(id: String, valeur: int, routes: Array = []) -> void:
 		restants -= 1
 		course.append(ev("pas", {"joueurId": id, "de": cur, "vers": vers, "restants": restants}))
 		cur = vers
-		# le Blink se prend d’office, une fois par tour (`prendreBlink` côté serveur)
-		if cur == case_blink and not blink_pris and int(j["pieces"]) >= prix_pour(j):
+		# le Blink est proposé, une fois par tour, à qui peut le payer
+		if cur == case_blink and not blink_pris and int(j["pieces"]) >= prix_pour(j) and int(j["blinks"]) < EconomieDemo.BLINKS_MAX:
 			blink_pris = true
 			await _jouer_course(j, cur, course, restants)
 			course = []
-			achete_en = cur
-			await _acheter_blink(j)
+			if await _proposer_blink(j):
+				achete_en = cur
+				await _acheter_blink(j)
 		course += DemoAttractions.peage(self, j, cur)
 		var attr: String = DemoAttractions.ici(self, j, cur)
 		if attr != "" and not visitees.has(attr):
 			visitees.append(attr)
 			await _jouer_course(j, cur, course, restants)
 			course = []
-			await DemoAttractions.halte(self, j, attr, choix_prevu)
+			if await _proposer_halte(j, attr, str(DemoAttractions.NOMS[attr]), cur, not choix_prevu.is_empty()):
+				await DemoAttractions.halte(self, j, attr, choix_prevu)
 			choix_prevu = []
 		# la Station vend aussi en passant, une fois par tour (`halteStation` côté serveur)
-		if restants > 0 and not station_visitee and d.type_case(cur) == "boutique" and _peut_acheter_station(j):
+		if restants > 0 and not station_visitee and type_case(cur) == "boutique" and _peut_acheter_station(j):
 			station_visitee = true
 			await _jouer_course(j, cur, course, restants)
 			course = []
-			await lot(await _station(j))
+			if await _proposer_halte(j, "boutique", "La boutique", cur, achat_certain):
+				await lot(await _station(j))
 	await _jouer_course(j, cur, course, 0)
-	if cur != achete_en and not (station_visitee and d.type_case(cur) == "boutique"):
+	if _rien_a_portee(j, cur, visitees, station_visitee):
+		await lot([ev("message", {"texte": "Rien à ta portée pour l’instant."})])
+	if cur != achete_en and not (station_visitee and type_case(cur) == "boutique"):
 		await _effet_case(j, cur)
 	if str(j["position"]) == cur:    # ni reculé ni échangé : qui est déjà là est défié
 		var rival: Dictionary = DemoAttractions.adversaire(self, j)
@@ -364,6 +392,45 @@ func _jouer_course(j: Dictionary, cur: String, course: Array, restants: int) -> 
 	pas_restants = restants
 	publier_etat()
 	await lot(course)
+
+
+## Arrêté pile sur un lieu ouvert où l’on ne peut rien faire : aucune halte, juste un message (`rienAPortee` côté serveur).
+func _rien_a_portee(j: Dictionary, cur: String, visitees: Array, station_visitee: bool) -> bool:
+	if type_case(cur) == "boutique":
+		return not station_visitee and not _peut_acheter_station(j)
+	var attr: String = str(DemoAttractions.ATTRACTION_DE.get(type_case(cur), ""))
+	return attr != "" and not visitees.has(attr) and DemoAttractions.ici(self, j, cur) == ""
+
+
+## Cases suivantes : pas de navette tant que leur palier n’est pas ouvert.
+func _suivants(cur: String) -> PackedStringArray:
+	return d.suivants_ouverts(cur, navette if ouverte("navettes") else 0)
+
+
+## Étape « halte » : entrer, ou passer son chemin. Le joueur répond sur son téléphone, rien ne bouge en attendant.
+func _proposer_halte(j: Dictionary, lieu: String, nom: String, cid: String, certain: bool) -> bool:
+	etape = "halte"
+	halte = {"joueurId": j["id"], "lieu": lieu, "nom": nom, "caseId": cid}
+	attendus = [j["id"]]
+	publier_etat()
+	await attendre(REFLEXION_OUI_NON)
+	halte = {}
+	attendus = []
+	return certain or _rng.randf() < 0.75
+
+
+## Étape « blink » : l’acheter, ou le laisser.
+func _proposer_blink(j: Dictionary) -> bool:
+	etape = "blink"
+	blink_propose = {"joueurId": j["id"], "prix": prix_pour(j)}
+	attendus = [j["id"]]
+	publier_etat()
+	await attendre(REFLEXION_CHOIX)
+	blink_propose = {}
+	attendus = []
+	var oui: bool = not blink_refuse
+	blink_refuse = false
+	return oui
 
 
 ## Achat du Blink : refusé sans l’argent, comme `acheterBlink` côté serveur.
@@ -411,7 +478,9 @@ func _effet_case(j: Dictionary, cid: String) -> void:
 		if int(j["pieces"]) < prix_pour(j):
 			evs = [ev("message", {"texte": "%s n’a pas assez de pièces pour le Blink (%d)." % [j["pseudo"], prix_pour(j)]})]
 	else:
-		match d.type_case(cid):
+		match type_case(cid):
+			"petite":
+				evs = _gagner(j, EconomieDemo.CASE_PETITE, "petite case")
 			"bleue":
 				evs = _gagner(j, EconomieDemo.CASE_BLEUE * facteur(), "case bleue")
 			"rouge":
@@ -419,11 +488,15 @@ func _effet_case(j: Dictionary, cid: String) -> void:
 			"citerne":
 				evs = DemoAttractions.vider(self, j)
 			"chaos":
-				evs = _chaos(j)
+				DemoFilants.noter(self, j, "chaos")
+				var sorts: Array[String] = DemoChaos.possibles(self, j)
+				evs = DemoChaos.jouer(self, j, sort_prevu if sort_prevu != "" else sorts[_rng.randi_range(0, sorts.size() - 1)])
+				sort_prevu = ""
 			"cadeau":
 				evs = _donner_objet(j, "cadeau", "cadeau (inventaire plein)")
 			"boutique":
-				evs = await _station(j)
+				if _peut_acheter_station(j) and await _proposer_halte(j, "boutique", "La boutique", cid, achat_certain):
+					evs = await _station(j)
 	etape = "case"
 	publier_etat()
 	await lot(evs)
@@ -445,8 +518,17 @@ func _station(j: Dictionary) -> Array:
 	if not _peut_acheter_station(j):
 		return []
 	etape = "station"
+	attendus = [j["id"]]
+	regarde = ""
 	publier_etat()
-	await attendre(REFLEXION_STATION)
+	await attendre(REFLEXION_STATION * 0.35)
+	for k: int in range(2):    # il en regarde deux avant de se décider
+		var o: Array = _offre_station()["offres"]
+		regarde = str(o[(k * 2 + 1) % o.size()]["objet"])
+		publier_etat()
+		await attendre(REFLEXION_STATION * 0.3)
+	regarde = ""
+	attendus = []
 	if achat_certain or _rng.randf() < 0.5:
 		return _perdre(j, EconomieDemo.PRIX_OBJET, "Station") + _donner_objet(j, "station", "")
 	return []
@@ -460,57 +542,6 @@ func _chiper_blink(j: Dictionary, victime: Dictionary) -> Array:
 	nb_vols += 1
 	var qui: Dictionary = {"voleurId": j["id"], "victimeId": victime["id"]}
 	return [ev("blink_vole", qui), ev("scene", {"nom": "vol_blink", "dureeMs": 8000, "donnees": qui})]
-
-
-## Un événement Chaos, dans l’ordre d’émission du serveur : les pièces d’abord, l’événement `chaos` ensuite,
-## les déplacements à la fin.
-func _chaos(j: Dictionary) -> Array:
-	DemoFilants.noter(self, j, "chaos")
-	var qui: String = str(j["pseudo"])
-	var autres: Array = joueurs.filter(func(o: Dictionary) -> bool: return o["id"] != j["id"])
-	var evs: Array = []
-	var apres: Array = []
-	var carte: Array = CHAOS[_rng.randi_range(0, CHAOS.size() - 1)]
-	var regle: String = ""
-	match str(carte[0]):
-		"pluie":
-			evs = _gagner(j, EconomieDemo.CHAOS_PLUIE, "pluie de pièces")
-			regle = "Il pleut des pièces sur %s." % qui
-		"facture":
-			evs = DemoAttractions.depenser(self, j, EconomieDemo.CHAOS_FACTURE, "facture surprise")
-			regle = "Une facture tombe sur %s." % qui
-		"pot_commun":
-			for o: Dictionary in autres:
-				evs += _transferer(o, j, EconomieDemo.CHAOS_POT_COMMUN, "pot commun")
-			regle = "Tout le monde cotise pour %s." % qui
-		"taxe_premier":
-			var premier: Dictionary = _classement()[0]
-			if premier["id"] == j["id"]:
-				evs = _gagner(j, floori(EconomieDemo.CHAOS_TAXE / 2.0), "taxe du premier")
-			else:
-				evs = _transferer(premier, j, EconomieDemo.CHAOS_TAXE, "taxe du premier")
-			regle = "Le premier paie la taxe."
-		"tournee":
-			for i: int in range(mini(EconomieDemo.CHAOS_TOURNEE_MAX, autres.size())):
-				evs += _transferer(j, autres[i], EconomieDemo.CHAOS_TOURNEE, "tournée générale")
-			regle = "%s offre sa tournée." % qui
-		"recul":
-			var trajet: Array = _reculer(str(j["position"]), EconomieDemo.CHAOS_RECUL)
-			j["position"] = trajet[-1]
-			apres = [ev("deplacement", {"joueurId": j["id"], "chemin": trajet})]
-			regle = "%s recule de %d cases." % [qui, EconomieDemo.CHAOS_RECUL]
-		"echange_places":
-			var o: Dictionary = autres[_rng.randi_range(0, autres.size() - 1)]
-			var a: String = str(j["position"])
-			var b: String = str(o["position"])
-			j["position"] = b
-			o["position"] = a
-			apres = [ev("deplacement", {"joueurId": j["id"], "chemin": [a, b]}), ev("deplacement", {"joueurId": o["id"], "chemin": [b, a]})]
-			regle = "%s et %s changent de place." % [qui, o["pseudo"]]
-		"cadeau_mystere":
-			evs = _donner_objet(j, "chaos", "colis (inventaire plein)")
-			regle = "Un colis arrive pour %s." % qui
-	return evs + [ev("chaos", {"joueurId": j["id"], "evenementChaos": carte[0], "libelle": carte[1], "description": regle})] + apres
 
 
 ## Cases remontées une à une depuis `depart`, hors navettes, de préférence sur l’anneau principal.
@@ -548,12 +579,23 @@ func _mini_jeu() -> void:
 
 func _manche() -> void:
 	for id: String in joueurs.map(func(x: Dictionary) -> String: return str(x["id"])):
+		var j: Dictionary = joueur(id)
+		if bool(j.get("prison", false)):
+			j["prison"] = false
+			await lot([ev("message", {"texte": "%s est en prison et passe son tour." % j["pseudo"]})])
+			continue
+		j["a_rejoue"] = false
 		await tour_de(id, _rng.randi_range(1, 6))
+		if bool(j.get("rejouera", false)):    # le Chaos lui donne un tour de plus, une fois
+			j["rejouera"] = false
+			j["a_rejoue"] = true
+			await tour_de(id, _rng.randi_range(1, 6))
 	await _mini_jeu()
 
 
-## Mode autonome (aucune option, ou page Next muette) : une partie entière, de la visite au podium.
+## Mode autonome (aucune option, ou page Next muette) : une partie entière, du dé d’ordre au podium, avec ses paliers.
 func boucle() -> void:
+	evolue = true
 	await debut_de_partie()
 	while tour <= tours_total:
 		await _manche()
@@ -636,6 +678,20 @@ func moment(lequel: String) -> void:
 		await attendre(1.5)
 		await lot([ev("de", {"joueurId": actif, "valeurs": [2, 6, 4], "total": 12})])
 		return
+	if lequel.begins_with("nouveaute:"):    # --moment=nouveaute:chaos
+		await DemoEvolution.moment(self, lequel.trim_prefix("nouveaute:"))
+		return
+	if lequel.begins_with("chaos:"):    # --moment=chaos:bombe
+		sort_prevu = lequel.trim_prefix("chaos:")
+		for k: int in range(joueurs.size()):    # de quoi voir l’effet
+			joueurs[k]["pieces"] = maxi(int(joueurs[k]["pieces"]), 9 + 7 * k)
+			joueurs[k]["nbObjets"] = maxi(int(joueurs[k]["nbObjets"]), 1)
+		j["blinks"] = maxi(int(j["blinks"]), 1)
+		j["position"] = d.case_de_type("chaos")
+		publier_etat()
+		await attendre(2.0)
+		await _effet_case(j, str(j["position"]))
+		return
 	if lequel == "halte":    # la Station en passant : le pion achète, puis finit ses pas
 		j["position"] = "P05"    # Station en P07, puis deux cases de plus
 		j["pieces"] = maxi(int(j["pieces"]), EconomieDemo.PRIX_OBJET)
@@ -643,7 +699,9 @@ func moment(lequel: String) -> void:
 		achat_certain = true
 		await tour_de(actif, 4)
 		return
-	if lequel == "blink":    # le Blink pris en passant, sans question : deux cases avant, puis deux cases après
+	if lequel in ["blink", "blink_refus", "blink_promo"]:    # le Blink proposé en passant : deux cases avant, puis deux cases après
+		blink_refuse = lequel == "blink_refus"
+		remise = 8 if lequel == "blink_promo" else 0
 		var chemin: Array = _reculer(case_blink, 2)
 		j["position"] = str(chemin[chemin.size() - 1])
 		j["pieces"] = maxi(int(j["pieces"]), prix_pour(j) + 12)

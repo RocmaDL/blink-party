@@ -242,6 +242,6 @@ def etal():
     # enseigne
     m.boite((4.9, 0.30, 0.94), "nuit", position=(0, -0.72, haut + 0.95), rotation=(-10, 0, 0), biseau=0.14, segments=3)
     m.boite((5.06, 0.22, 1.10), "boutique", position=(0, -0.60, haut + 0.95), rotation=(-10, 0, 0), biseau=0.16, segments=3)
-    m.texte("LA STATION", 0.42, 0.12, "lampe", position=(0, -0.90, haut + 0.98), rotation=(80, 0, 0), espace=1.05)
+    m.texte("LA BOUTIQUE", 0.42, 0.12, "lampe", position=(0, -0.90, haut + 0.98), rotation=(80, 0, 0), espace=1.05)
     m.ancre("Client", (4.05, -4.7, 0.03))
     return m

@@ -10,14 +10,12 @@ const TRAIT: Color = Color("6D78C8")
 const LAMPE: Color = Color("FFF3D6")
 const BRUME: Color = Color("B9C2F0")
 const ARGENT: Color = Color("DCE3FF")
-const TURQUOISE: Color = Color("33D69F")
 const LARGEUR: float = Cadrage.PANNEAU - ZoneEcran.ECART
 const MARGE: float = 32.0
 const TAILLE_NOM: int = 50
 const TAILLE_CONSIGNE: int = 40
 const TAILLE_OPTION: int = 42
 const TAILLE_DETAIL: int = 36
-const HAUTEUR_BARRE: float = 12.0
 const IMAGE_PIECE: Texture2D = preload("res://assets/pictos/piece.svg")
 const IMAGE_BLINK: Texture2D = preload("res://assets/pictos/blink-ouvert.svg")
 
@@ -26,7 +24,6 @@ var consigne: String = ""
 var options: Array[Dictionary] = []
 ## Option retenue par le joueur, vide tant qu’il réfléchit.
 var choisie: String = ""
-var reste: float = 0.0
 ## Joueur -> { pseudo, couleur, image }, pour les options qui visent quelqu’un.
 var joueurs: Dictionary = {}
 var _police: Font = Polices.texte(700)
@@ -96,7 +93,7 @@ func hauteur() -> float:
 	var y: float = _haut_options()
 	for r: Dictionary in rangees():
 		y = maxf(y, (r["rect"] as Rect2).end.y)
-	return y + 24.0 + HAUTEUR_BARRE + 26.0
+	return y + 32.0
 
 
 ## Place de chaque option : [{ rect, option, titre, detail }], et les en-têtes de la Pie.
@@ -172,10 +169,6 @@ func _draw() -> void:
 			_victime(r)
 		else:
 			_option(r)
-	if choisie == "" and reste > 0.0:
-		var b: Rect2 = Rect2(MARGE, size.y - 26.0 - HAUTEUR_BARRE, size.x - 2.0 * MARGE, HAUTEUR_BARRE)
-		draw_style_box(_style(RELEVE, RELEVE, 0, 6), b)
-		draw_style_box(_style(TURQUOISE, TURQUOISE, 0, 6), Rect2(b.position, Vector2(maxf(b.size.x * reste, HAUTEUR_BARRE), HAUTEUR_BARRE)))
 
 
 func _taille_nom() -> int:

@@ -13,6 +13,8 @@ const LIEU: Vector3 = Vector3(0, 1200, 0)
 const GROUPE: StringName = &"roulette"
 const OMBRE: float = 0.30
 const OMBRE_TIR: float = 0.66
+## Pendant le choix, un rond de lumière sur qui tire : on voit de loin à qui c’est.
+const OMBRE_CHOIX: float = 0.52
 ## Écart d’horloge (s) sous lequel une vue répétée ne corrige rien : la corriger ferait un à-coup.
 const ECART_TOLERE: float = 0.4
 
@@ -192,13 +194,15 @@ func actualiser(v: Dictionary, maintenant: float = 0.0, pause: bool = false) -> 
 			_joueurs[str(_dico(j).get("joueurId", ""))] = _dico(j)
 		if convives.is_empty():
 			_attabler(liste)
-	var meme: bool = not vue.is_empty() and e == etape and m == mode and c == coup
+	# l’essai et la vraie partie commencent tous deux par la charge n° 1 : ce ne sont pas les mêmes projectiles
+	var meme: bool = not vue.is_empty() and e == etape and m == mode and c == coup and _essai(v) == _essai(vue)
 	vue = v
 	if meme:
-		if d > 0.0 and (mode == "choix" or absf(ecoule - t) > ECART_TOLERE):
-			t = ecoule
-			_avant = ecoule
-			duree = d
+		if d > 0.0:
+			if mode != "choix" and absf(ecoule - t) > ECART_TOLERE:
+				t = ecoule
+				_avant = ecoule
+			duree = t + d - ecoule    # la fin du choix se rapproche quand la cible est choisie : le film, lui, continue
 		_poser_etat()
 		return
 	etape = e
@@ -210,6 +214,10 @@ func actualiser(v: Dictionary, maintenant: float = 0.0, pause: bool = false) -> 
 	_avant = t
 	duree = d if en_retard else maxf(d - ecoule, 0.1)
 	_commencer(en_retard)
+
+
+static func _essai(v: Dictionary) -> bool:
+	return str(_dico(v.get("manche")).get("titre", "")) == "Essai"
 
 
 static func _dico(v: Variant) -> Dictionary:
@@ -268,6 +276,11 @@ func verdict() -> Dictionary:
 
 func instant_impact() -> float:
 	return RegieRoulette.impact(coup, duree, str(verdict().get("projectile", "")) == "tarte")
+
+
+## Le canon s’est arrêté sur sa cible : on peut la nommer. Avant, ce serait gâcher le suspense.
+func cible_connue() -> bool:
+	return mode == "verdict" or mode == "tir" and t >= RegieRoulette.arret(duree)
 
 
 func _degats(id: String) -> int:
@@ -356,6 +369,8 @@ func _commencer(en_retard: bool) -> void:
 	if etape == "jeu":
 		Sons.musique("musique_plateau")
 		Sons.tension(str(_dico(vue.get("manche")).get("titre", "")).begins_with("Dernière") or _debout().size() <= 2)
+	else:
+		Sons.tension(false)    # le classement final se lit au calme
 	match mode:
 		"charge":
 			_preparer_charge()
@@ -456,6 +471,12 @@ func _regler() -> void:
 		var serre: float = smoothstep(instant_impact(), instant_impact() + 0.4, t) if mode == "verdict" else 0.0
 		centre = centre.lerp(visage.lerp(bouche, 0.5 * (1.0 - serre)), gros_plan)
 		rayon = lerpf(rayon, lerpf(visage.distance_to(bouche) * 0.5 + 1.5, 2.0 * sujet.pion._echelle_base, serre), gros_plan)
+	elif mode == "choix" and convive(vue.get("actifId")) != null:
+		var actif: Convive = convive(vue.get("actifId"))
+		var entre: float = smoothstep(0.0, 0.6, t)
+		ombre = lerpf(OMBRE, OMBRE_CHOIX, entre)
+		centre = centre.lerp(actif.position + Vector3(0, 0.9 * actif.pion._echelle_base, 0), entre)
+		rayon = lerpf(rayon, 2.1 * actif.pion._echelle_base, entre)
 	_marque.position = centre
 	_projecteur.rayon_m = rayon
 	_projecteur.regler(ombre, 0.0)

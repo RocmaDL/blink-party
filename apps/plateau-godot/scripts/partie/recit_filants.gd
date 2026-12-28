@@ -38,3 +38,12 @@ static func nombre(v: float) -> String:
 
 static func egalite(nb: int, texte_valeur: String) -> String:
 	return Recit.typo("%d ex æquo%s : un Blink chacun" % [nb, " à %s" % texte_valeur if texte_valeur != "" else ""])
+
+
+## Pourquoi ce joueur gagne, mot pour mot comme `phraseGain` (`apps/server/src/moteur/fin-moteur.ts`). `devant` : ceux qui avaient mieux
+## fait, mais qui ont déjà un Blink filant.
+static func pourquoi(gagnant: String, libelle: String, devant: Array[String]) -> String:
+	if devant.is_empty():
+		return Recit.typo("%s gagne un Blink filant : %s." % [gagnant, libelle])
+	var place: String = "deuxième" if devant.size() == 1 else "troisième" if devant.size() == 2 else "%de" % (devant.size() + 1)
+	return Recit.typo("%s, %s, gagne le Blink filant «\u00A0%s\u00A0» : %s en %s déjà un." % [gagnant, place, libelle, " et ".join(PackedStringArray(devant)), "ont" if devant.size() > 1 else "a"])

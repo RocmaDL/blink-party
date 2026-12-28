@@ -15,6 +15,9 @@ const DOSSIER: String = "res://assets/son/"
 const PLATEAU: String = "res://donnees/potager-saturne.json"
 const NB_VOIX: int = 10
 const BUS_MUSIQUE: StringName = &"Musique"
+const BUS_AMBIANCE: StringName = &"Ambiance"
+## Pendant qu’une voix parle, la musique et l’ambiance baissent d’autant (dB).
+const VOIX_DB: float = 13.0
 const FONDU_SORTIE: float = 0.8
 const FONDU_ENTREE: float = 1.2
 const TOURS_TENDUS: int = 2          # les deux derniers tours
@@ -38,26 +41,32 @@ var _departs: Dictionary = {}       # musique -> rang du prochain départ
 var _tween_baisse: Tween
 var _baisse_db: float = 0.0
 var _baisse_fin: int = 0            # en ms (Time.get_ticks_msec)
+var _musique_db: float = 0.0        # baisse en cours, sans compter la voix
+var _voix_active: bool = false
+var _part_voix: float = 0.0         # 0 : personne ne parle ; 1 : musique et ambiance sont passées dessous
+var _tween_voix: Tween
 var _web: MoteurSonWeb = null
 var _rates_web: Dictionary = {}     # clés que le navigateur n’a pas pu charger
 var journal: Array[String] = []     # clés jouées (tests et diagnostic)
 
 
 func _ready() -> void:
-	if AudioServer.get_bus_index(BUS_MUSIQUE) < 0:
-		AudioServer.add_bus()
-		AudioServer.set_bus_name(AudioServer.bus_count - 1, BUS_MUSIQUE)
+	for bus: StringName in [BUS_MUSIQUE, BUS_AMBIANCE]:
+		if AudioServer.get_bus_index(bus) < 0:
+			AudioServer.add_bus()
+			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
 	for i: int in range(NB_VOIX):
 		var p: AudioStreamPlayer = AudioStreamPlayer.new()
 		add_child(p)
 		_voix.append(p)
 	_musique = _nouveau_lecteur(BUS_MUSIQUE)
-	_ambiance = _nouveau_lecteur(&"Master")
+	_ambiance = _nouveau_lecteur(BUS_AMBIANCE)
 	_charger_manifeste()
 	var pont: Node = get_tree().root.get_node_or_null("Pont")
 	if pont != null:
 		pont.config_recue.connect(_sur_config)
 		pont.etat_recu.connect(_sur_etat)
+		pont.voix_recue.connect(voix)
 	var moteur: MoteurSonWeb = MoteurSonWeb.new()
 	if moteur.demarrer():
 		_web = moteur
@@ -236,7 +245,7 @@ func _sur_echec_web(cle: String) -> void:
 ## À la sortie (fin des tests, fermeture), les lecteurs lâchent leurs flux : sinon le moteur signale
 ## des instances Ogg et des ressources encore utilisées.
 func _exit_tree() -> void:
-	for t: Tween in [_tween_musique, _tween_ambiance, _tween_baisse]:
+	for t: Tween in [_tween_musique, _tween_ambiance, _tween_baisse, _tween_voix]:
 		if t != null and t.is_valid():
 			t.kill()
 	_taire_couches(0.0)
@@ -413,8 +422,29 @@ func baisser(db: float, duree: float) -> void:
 
 
 func _bus_db() -> float:
-	return AudioServer.get_bus_volume_db(AudioServer.get_bus_index(BUS_MUSIQUE))
+	return _musique_db
 
 
 func _regler_bus(db: float) -> void:
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(BUS_MUSIQUE), db)
+	_musique_db = db
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(BUS_MUSIQUE), db - VOIX_DB * _part_voix)
+
+
+## La page joue une voix (`active`), ou vient de finir : la musique et l’ambiance passent dessous, puis remontent en douceur.
+## Contrairement à `baisser`, cela dure tant que la page ne dit pas le contraire.
+func voix(active: bool) -> void:
+	if active == _voix_active:
+		return
+	_voix_active = active
+	if _web != null:
+		_web.voix(active, VOIX_DB)
+	if _tween_voix != null and _tween_voix.is_valid():
+		_tween_voix.kill()
+	_tween_voix = create_tween()
+	_tween_voix.tween_method(_regler_voix, _part_voix, 1.0 if active else 0.0, 0.2 if active else 0.9)
+
+
+func _regler_voix(part: float) -> void:
+	_part_voix = part
+	_regler_bus(_musique_db)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(BUS_AMBIANCE), -VOIX_DB * part)

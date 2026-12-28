@@ -6,7 +6,7 @@ extends Node
 ##                                 entre deux photos rien n’est dessiné, le temps passe donc très vite ;
 ##   `--seulement=verdict,charge`  ne joue que ces étapes ; `--vues=<fichier>` rejoue de vraies vues, une par ligne ;
 ##   `--jeu=tout-pour-ma-pomme`    avec `--vues`, l’autre jeu de la même table ;
-##   `--serre=0.6`                 pour un film : chaque vue de parole ou de choix dure 0,6 s au plus ;
+##   `--serre=0.6`                 pour un film : chaque vue de choix dure 0,6 s au plus ;
 ##   `--lignes=97-104,207-210`     seulement celles-ci ; `--joueurs=<fichier>` : leurs joueurs.
 
 ## Pas la liste de `Demo` : la maquette n’est pas dans la version web, et ce script y empêcherait le plateau de se charger.
@@ -24,7 +24,7 @@ var _seulement: PackedStringArray = PackedStringArray()
 var _restants: int = 0
 var _lignes: PackedStringArray = PackedStringArray()
 var _jeu: String = SceneRoulette.ID
-var _serre: float = INF       # durée la plus longue laissée à chaque vue de parole ou de choix, pour un film court
+var _serre: float = INF       # durée la plus longue laissée à chaque vue de choix, pour un film court
 
 
 static func demandee() -> bool:
@@ -83,7 +83,7 @@ func _partie() -> void:
 
 
 func _manche() -> void:
-	var max_vies: int = 3 if nombre <= 5 else 2
+	var max_vies: int = 2
 	_etats.clear()
 	for i: int in range(nombre):
 		_etats.append({"joueurId": "j%d" % (i + 1), "vies": max_vies, "viesMax": max_vies, "points": 0, "gadgets": ["loupe"], "ficele": false, "tartes": 0, "serie": null})
@@ -147,7 +147,7 @@ func _voulu(nom: String) -> bool:
 
 func _jouer(mode: String, plus: Dictionary, duree: float, photos: Array, nom: String = "") -> void:
 	_coup += 1
-	var v: Dictionary = {"etape": "jeu", "mode": mode, "manche": {"numero": 1, "titre": "Manche 1"}, "coup": _coup, "joueurs": _etats, "actifId": "j1", "charge": null, "restants": _restants, "cibleId": null, "gadget": null, "doubleCreme": false, "verdict": null, "parieurs": [], "phrase": ""}
+	var v: Dictionary = {"etape": "jeu", "mode": mode, "manche": {"numero": 1, "titre": "Manche 1"}, "coup": _coup, "joueurs": _etats, "actifId": "j1", "charge": null, "restants": _restants, "cibleId": null, "gadget": null, "doubleCreme": false, "verdict": null, "parieurs": [], "cibleChoisie": false, "attendus": nombre - 1, "phrase": ""}
 	v.merge(plus, true)
 	if not _voulu(mode) and not _voulu(nom):
 		return
@@ -209,7 +209,7 @@ func _rejouer(fichier: String) -> void:
 		var suite: float = (float(toutes[k + 1]["a"]) - _heure) / 1000.0 if k + 1 < toutes.size() else 5.0
 		var duree: float = float(v.get("dureeMs", 1500.0)) / 1000.0
 		var mode: String = str(v.get("mode", v.get("etape", "")))
-		if mode in ["parole", "choix"]:
+		if mode == "choix":
 			suite = minf(suite, _serre)
 		if k == choix[0]:
 			print("[film] première vue à l’image %d" % Engine.get_frames_drawn())
@@ -223,13 +223,12 @@ func _rejouer(fichier: String) -> void:
 			"tir": instants = [1.2, duree * 0.62, duree - 0.15]
 			"verdict": instants = [0.3, 0.6, 1.0, 1.7, 2.6, duree - 0.3]
 			"gadget": instants = [0.9, 1.5, 2.1]
-			"annonce": instants = [0.87, 0.95, 1.9, 2.6, 3.1]
-			"bilan": instants = [1.6]
-			"revelation":
-				instants = [1.5]
-				for rang: int in range(int(round((duree - 3.5) / 1.2)) + 1):
-					instants.append_array([1.8 + 1.2 * rang + 0.3, 1.8 + 1.2 * rang + 0.75])
-				instants.append(duree - 0.2)
+			"annonce": instants = [0.87, 1.9]
+			"bilan": instants = [0.35, 0.9, 1.4, 3.2]
+			"revelation":    # « Tout pour ma pomme » : chaque cloche, une fois la main sortie
+				instants = [1.0]
+				for main: Dictionary in v["verdict"]["mains"]:
+					instants.append(float(main["leveeMs"]) / 1000.0 + 0.5)
 		if str(v.get("etape", "")) == "manche":
 			instants = [0.9, 2.0, 4.6]
 		await _filmer(mode, suite, instants.filter(func(x: float) -> bool: return x < suite))

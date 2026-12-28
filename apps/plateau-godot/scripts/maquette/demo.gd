@@ -184,7 +184,7 @@ func _effet_case(pion: Pion, j: Dictionary, type: String) -> void:
 			texte = "Tourbillon !"
 			couleur = Color("FF6FD8")
 		"boutique":
-			texte = "La Station"
+			texte = "La boutique"
 			couleur = Color("33D69F")
 		_:
 			texte = "Cadeau !"

@@ -66,15 +66,16 @@ def socle(nom, contour, couleur, clair, sombre):
     return m
 
 
-def reglage(cle):
-    """Valeur d’économie du serveur : le chiffre gravé sur une case ne peut pas mentir."""
+def reglage(cle, defaut=None):
+    """Valeur d’économie du serveur : le chiffre gravé sur une case ne peut pas mentir. `defaut` : si la clé n’existe pas encore."""
     chemin = pathlib.Path(__file__).resolve().parents[2] / "apps" / "server" / "src" / "moteur" / "reglages.json"
-    return int(json.loads(chemin.read_text(encoding="utf-8"))["cases"][cle])
+    cases = json.loads(chemin.read_text(encoding="utf-8"))["cases"]
+    return int(cases[cle] if defaut is None else cases.get(cle, defaut))
 
 
-def valeur(m, signe, n):
+def valeur(m, signe, n, hauteur=0.70):
     """« +4 » ou « −2 » en grand relief. L’ancre porte la valeur : un test la compare aux réglages."""
-    m.texte("%s%d" % (signe, n), 0.70, 0.10, "nuit", position=(0, 0, 0.05), rotation=(0, 0, 0), espace=1.12)
+    m.texte("%s%d" % (signe, n), hauteur, 0.10, "nuit", position=(0, 0, 0.05), rotation=(0, 0, 0), espace=1.12)
     m.ancre("Valeur_%d" % n, (0, 0, 0))
 
 

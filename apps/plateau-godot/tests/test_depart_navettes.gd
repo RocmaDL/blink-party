@@ -42,6 +42,7 @@ func test_chacun_sa_place_et_la_meme_jusqu_au_depart() -> void:
 
 func test_vaisseaux_a_quai_selon_le_tour() -> void:
 	var p: Plateau = await _plateau(3)
+	p.montrer_nouveautes(null)    # avant leur palier, elles restent au hangar (`test_nouveautes.gd`)
 	p.afficher_navette_ouverte(2)
 	assert_eq(p.donnees.navettes_ouvertes, [2, 3] as Array[int])
 	assert_eq(Recit.navettes_ouvertes(p.donnees), "Navettes ouvertes à l’Observatoire et au Port.")
@@ -58,6 +59,7 @@ func test_vaisseaux_a_quai_selon_le_tour() -> void:
 
 func test_nombre_de_vaisseaux_dit_par_le_serveur() -> void:
 	var p: Plateau = await _plateau(3)
+	p.montrer_nouveautes(null)
 	Pont.etat_recu.emit({"phase": "tour_joueur", "plateau": {"navetteOuverte": 1, "navettesOuvertes": [1]}, "joueurs": []})
 	p.afficher_navette_ouverte(1)
 	assert_eq(p.donnees.navettes_ouvertes, [1] as Array[int])

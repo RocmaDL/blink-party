@@ -1,0 +1,203 @@
+extends GutTest
+## Le plateau qui évolue : l’annonce d’une nouveauté, la halte, le Blink proposé, l’objet regardé. Sur le vrai plateau.
+
+var _vue: SubViewport
+var _p: Plateau
+var _demo: DemoPartie
+
+
+func before_all() -> void:
+	_vue = SubViewport.new()
+	_vue.size = Vector2i(1920, 1080)
+	_vue.own_world_3d = true
+	add_child(_vue)
+	_p = Plateau.new()
+	_vue.add_child(_p)
+	if not _p.complet:
+		await wait_for_signal(_p.construit, 120.0)
+	if _p.demo != null:
+		_p.demo.free()
+		_p.demo = null
+
+
+func after_all() -> void:
+	Engine.time_scale = 1.0
+	_vue.free()
+
+
+func before_each() -> void:
+	Engine.time_scale = 1.0
+	_p.partie.animateur.interrompre()
+	_demo = DemoPartie.new()
+	autofree(_demo)
+	_demo.partie = _p.partie
+	_demo.preparer(_p.donnees, 6)
+	_demo.evolue = true
+	_demo.actif = "j2"
+	_demo.etape = "fin"
+
+
+func _etat() -> void:
+	_p.partie.recevoir_etat(_demo.etat_public())
+	await wait_seconds(0.5)
+
+
+func _types() -> Dictionary:
+	var res: Dictionary = {}
+	for cid: String in _p.cases:
+		var t: String = (_p.cases[cid] as CasePlateau).type_case
+		res[t] = int(res.get(t, 0)) + 1
+	return res
+
+
+func test_au_premier_tour_les_cases_fermees_sont_petites() -> void:
+	await _etat()
+	var vus: Dictionary = _types()
+	for type: String in Evolution.OUVERTURE:
+		assert_false(vus.has(type), "%s est encore fermée au tour 1" % type)
+	assert_gt(int(vus.get("petite", 0)), 20)
+	assert_gt(int(vus.get("bleue", 0)), 0)
+	assert_eq(_p.interface.etiquettes.panneaux.size(), 0)
+
+
+## Chaque annonce ouvre ses cases, à la bonne durée, sans toucher aux autres.
+func test_chaque_nouveaute_ouvre_ses_cases() -> void:
+	for tour: int in range(1, _demo.tours_total + 1):
+		_demo.tour = tour
+		for id: String in Evolution.du_tour(tour, _demo.tours_total):
+			var ev: Dictionary = DemoEvolution.evenement(_demo, id)
+			Engine.time_scale = 4.0
+			var debut: int = Time.get_ticks_msec()
+			await _p.partie.animateur.jouer([ev])
+			var duree: float = (Time.get_ticks_msec() - debut) / 1000.0 * Engine.time_scale
+			Engine.time_scale = 1.0
+			assert_between(duree, DemoEvolution.DUREE_MS / 1000.0 - 0.6, DemoEvolution.DUREE_MS / 1000.0 + 2.0, id)
+			await wait_seconds(0.8)
+			for cid: String in _p.donnees.ordre_ids:
+				if str(Evolution.OUVERTURE.get(_p.donnees.type_case(cid), "")) == id:
+					assert_eq((_p.cases[cid] as CasePlateau).type_case, _p.donnees.type_case(cid), "%s, case %s" % [id, cid])
+		await _etat()
+	assert_false(_types().has("petite") and _p.donnees.case_de_type("petite") == "", "tout est ouvert à la fin")
+
+
+func test_trois_arrets_au_plus() -> void:
+	for id: String in Evolution.NOUVEAUTES:
+		var cases: Array[String] = MomentsNouveaute._liste(_p.donnees, id, null)
+		var a: Array[String] = MomentsNouveaute.arrets(_p.donnees, cases)
+		assert_lte(a.size(), MomentsNouveaute.ARRETS_MAX, id)
+		if not cases.is_empty():
+			assert_gt(a.size(), 0, id)
+
+
+## La nuit s’annonce une fois : l’événement `crepuscule` du même tour ne la rejoue pas.
+func test_une_seule_tombee_de_la_nuit() -> void:
+	_demo.tour = Evolution.tour_nouveaute("final", _demo.tours_total)
+	Engine.time_scale = 4.0
+	await _p.partie.animateur.jouer([DemoEvolution.evenement(_demo, "final")])
+	Engine.time_scale = 1.0
+	assert_true(_p.fait_soir())
+	var debut: int = Time.get_ticks_msec()
+	await _p.partie.animateur.jouer([_demo.ev("crepuscule", {"toursRestants": 2})])
+	assert_lt(Time.get_ticks_msec() - debut, 300, "déjà dit : on passe tout de suite")
+
+
+## Devant la boutique, une ligne et rien d’autre : la caméra ne bouge pas, aucune scène ne s’ouvre.
+func test_halte_sans_mouvement_de_camera() -> void:
+	_demo.tour = _demo.tours_total
+	_demo.joueur("j2")["position"] = _p.donnees.case_de_type("boutique")
+	_demo.etape = "deplacement"
+	await _etat()
+	var avant: Vector3 = Vector3.INF
+	for i: int in range(40):    # la caméra finit d’arriver, venue de loin
+		if _p.camera.global_position.distance_to(avant) < 0.01:
+			break
+		avant = _p.camera.global_position
+		await wait_seconds(0.25)
+	avant = _p.camera.global_position
+	_demo.etape = "halte"
+	_demo.halte = {"joueurId": "j2", "lieu": "boutique", "nom": "La boutique", "caseId": _demo.joueur("j2")["position"]}
+	_demo.attendus = ["j2"]
+	await _etat()
+	await wait_seconds(0.6)
+	assert_lt(_p.camera.global_position.distance_to(avant), 0.25, "la caméra reste où elle est")
+	assert_eq(_p.interface.vedette.phrase.text, "peut entrer à la boutique")
+	assert_null(SceneProposition.en_cours(get_tree()))
+
+
+## Le Blink se propose : gros plan, prix, question ; refusé, tout se range et rien n’est célébré.
+func test_blink_propose_puis_laisse() -> void:
+	_demo.joueur("j2")["pieces"] = 35
+	_demo.joueur("j2")["position"] = _demo.case_blink
+	_demo.etape = "blink"
+	_demo.blink_propose = {"joueurId": "j2", "prix": 20}
+	_demo.attendus = ["j2"]
+	await _etat()
+	assert_not_null(SceneProposition.en_cours(get_tree()))
+	var e: Dictionary = _demo.etat_public()
+	assert_null(e["phaseFinA"], "pas de compte à rebours")
+	_demo.blink_propose = {}
+	_demo.attendus = []
+	_demo.etape = "deplacement"
+	await _etat()
+	await wait_seconds(0.4)
+	assert_null(SceneProposition.en_cours(get_tree()))
+
+
+func test_prix_du_blink_a_l_ecran() -> void:
+	await _etat()
+	assert_true(_p.interface.prix_blink.visible)
+	assert_eq(_p.interface.prix_blink.prix, 20)
+	_demo.nb_achats = 1
+	await _etat()
+	assert_eq(_p.interface.prix_blink.prix, 30)
+
+
+## En promotion, la pastille garde le prix de la table ; la proposition montre celui du joueur et rappelle l’autre.
+func test_prix_du_blink_en_promotion() -> void:
+	_demo.joueur("j2")["position"] = _demo.case_blink
+	_demo.etape = "blink"
+	_demo.blink_propose = {"joueurId": "j2", "prix": 12}
+	_demo.attendus = ["j2"]
+	await _etat()
+	assert_eq(_p.interface.prix_blink.prix, _p.partie.etat.prix_blink)
+	var panneau: PanneauBlink = SceneProposition.en_cours(get_tree()).panneau
+	assert_eq([panneau.prix, panneau.plein], [12, _p.partie.etat.prix_blink])
+	_demo.blink_propose = {}
+	_demo.attendus = []
+	_demo.etape = "deplacement"
+	await _etat()
+	await wait_seconds(0.4)
+
+
+## L’objet que l’acheteur regarde sur son téléphone est celui que la télé présente.
+func test_la_boutique_suit_le_regard() -> void:
+	_demo.tour = _demo.tours_total
+	_demo.joueur("j2")["pieces"] = 40
+	_demo.joueur("j2")["position"] = _p.donnees.case_de_type("boutique")
+	_demo.etape = "station"
+	_demo.attendus = ["j2"]
+	await _etat()
+	await wait_seconds(1.5)
+	var s: SceneStation = null
+	for n: Node in _p.find_children("*", "SceneStation", true, false):
+		s = n as SceneStation
+	assert_not_null(s)
+	if s == null:
+		return
+	var offres: Array = _demo._offre_station()["offres"]
+	for i: int in range(offres.size()):
+		_demo.regarde = str(offres[i]["objet"])
+		await _etat()
+		assert_eq(s.regarde, i, _demo.regarde)
+	_demo.etape = "fin"
+	_demo.regarde = ""
+	_demo.attendus = []
+	await _etat()
+
+
+## La voix du jeu parle : musique et ambiance s’effacent, puis reviennent.
+func test_la_voix_baisse_la_musique() -> void:
+	Sons.voix(true)
+	assert_true(Sons._voix_active)
+	Sons.voix(false)
+	assert_false(Sons._voix_active)

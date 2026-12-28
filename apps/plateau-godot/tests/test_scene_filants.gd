@@ -238,6 +238,40 @@ func test_les_messages_ne_vendent_pas_la_meche() -> void:
 	await _fermer(p)
 
 
+## Trois prix, quel que soit le nombre de joueurs, et la phrase de la télé est celle du serveur.
+func test_la_raison_dit_les_mots_du_serveur() -> void:
+	var tires: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string(_depot("server/src/moteur/reglages.json"))) as Dictionary)["bonus_fin"]["categories_tirees"]
+	for n: String in tires:
+		assert_eq(int(tires[n]), DemoFilants.NOMBRE, "%s joueurs" % n)
+	assert_eq(RecitFilants.pourquoi("Lou", "Tirelire", []), "Lou gagne un Blink filant\u00A0: Tirelire.")
+	assert_eq(RecitFilants.pourquoi("Lou", "Tirelire", ["Max"]), "Lou, deuxième, gagne le Blink filant «\u00A0Tirelire\u00A0»\u00A0: Max en a déjà un.")
+	assert_eq(RecitFilants.pourquoi("Lou", "Tirelire", ["Max", "Jo"]), "Lou, troisième, gagne le Blink filant «\u00A0Tirelire\u00A0»\u00A0: Max et Jo en ont déjà un.")
+	var source: String = FileAccess.get_file_as_string(_depot("server/src/moteur/fin-moteur.ts"))
+	assert_string_contains(source, "gagne un Blink filant : ${libelle}.")
+	assert_string_contains(source, "${place}, gagne le Blink filant «\\u00a0${libelle}\\u00a0» : ${noms} en")
+
+
+## La phrase arrive avec l’événement, dès le début ; la télé ne la montre qu’une fois le Blink posé. Sans elle, on la déduit du trio.
+func test_la_raison_du_gagnant() -> void:
+	var p: Partie = await _partie()
+	var x: Dictionary = _un_prix(["j2"])
+	x["top"] = [{"joueurId": "j1", "valeur": 34}, {"joueurId": "j2", "valeur": 30}, {"joueurId": "j3", "valeur": 12}]
+	p.etat.phase_recue = "bonus_fin"
+	await p.animateur.jouer([{"id": "e1", "type": "scene", "nom": "blink_filant", "dureeMs": 15000, "donnees": {"categorie": "tirelire", "phrase": "Phrase du serveur."}}])
+	var s: SceneFilants = _ouvrir(p, 3, [x])
+	s.regler(4.0 + 9.0)
+	assert_eq(s._textes._cadre.titre.text, "Tirelire", "rien n’est dit avant que le Blink se pose")
+	s.regler(4.0 + 13.0)
+	assert_eq(s._textes._cadre.corps.text, "Phrase du serveur.")
+	assert_false(s._textes._cadre.titre.visible)
+	await _fermer(p)
+	assert_eq(p.etat.phrases_filants, {}, "la partie suivante repart de zéro")
+	s = _ouvrir(p, 3, [x])
+	s.regler(4.0 + 13.0)
+	assert_string_contains(s._textes._cadre.corps.text.replace("\n", " "), "%s, deuxième, gagne" % DemoPartie.NOMS_LONGS[1])
+	await _fermer(p)
+
+
 # ---------------------------------------------------------------- ce qui se lit
 
 func _zone() -> Rect2:
@@ -329,6 +363,8 @@ func test_chaque_prix_se_lit_en_entier() -> void:
 		["Dans le mille", "Objets utilisés contre un autre joueur", "cible_fidele"], ["Panier percé", "Pièces dépensées, quel que soit l’achat", "gros_depensier"], ["Chasse au Blink", "Blinks achetés", "chasseur_blink"]]
 	var prix: Array = raisons.map(func(r: Array) -> Dictionary:
 		return {"categorie": r[2], "libelle": r[0], "statistique": r[1], "gagnants": ["j1"], "top": [{"joueurId": "j1", "valeur": 188}, {"joueurId": "j2", "valeur": 124}, {"joueurId": "j3", "valeur": 101}]})
+	for r: Dictionary in prix:    # la raison la plus longue : troisième, derrière deux pseudos longs
+		r["gagnants"] = ["j3"]
 	var s: SceneFilants = _ouvrir(p, 8, prix, 0.0)
 	for i: int in range(prix.size()):
 		s.regler(4.0 + 15.0 * i + 13.0)
@@ -389,9 +425,13 @@ func test_la_demo_remet_des_prix_honnetes() -> void:
 		var servis: Array = []
 		for x: Dictionary in DemoFilants.prix(demo):
 			total += 1
-			assert_false(x["gagnants"][0] in servis, "un Blink filant au plus par joueur")
+			assert_false(x["gagnants"][0] in servis, "un joueur différent à chaque fois")
+			var devant: Array = (x["top"] as Array).map(func(t: Dictionary) -> String: return t["joueurId"])
+			devant = devant.slice(0, devant.find(x["gagnants"][0]))
+			for id: String in devant:
+				assert_true(id in servis, "ceux d’avant ont déjà le leur")
 			servis.append(x["gagnants"][0])
-			assert_eq(x["top"][0]["joueurId"], x["gagnants"][0], "le premier de la liste est celui qui gagne")
-		assert_lte(servis.size(), int(DemoFilants.NOMBRE[demo.joueurs.size()]))
+			assert_string_contains(str(x["phrase"]), str(demo.joueur(x["gagnants"][0])["pseudo"]))
+		assert_lte(servis.size(), DemoFilants.NOMBRE)
 	assert_gt(total, 0)
 	gut.p("Prix remis par partie, moyenne sur 12 : %.1f" % (total / 12.0))

@@ -46,13 +46,13 @@ func _attabler(n: int) -> void:
 func _joueurs(n: int, vies: int = 2) -> Array:
 	var js: Array = []
 	for i: int in range(n):
-		js.append({"joueurId": "j%d" % (i + 1), "vies": vies, "viesMax": 3, "points": 10, "gadgets": [], "ficele": false, "tartes": 0, "serie": null})
+		js.append({"joueurId": "j%d" % (i + 1), "vies": vies, "viesMax": 2, "points": 10, "gadgets": [], "ficele": false, "tartes": 0, "serie": null})
 	return js
 
 
 func _vue(mode: String, coup: int, n: int, plus: Dictionary = {}, duree: float = 4.0) -> Dictionary:
 	var v: Dictionary = {"etape": "jeu", "mode": mode, "manche": {"numero": 1, "titre": "Dernière fournée"}, "coup": coup, "joueurs": _joueurs(n), "actifId": "j1",
-		"charge": null, "restants": 8, "cibleId": null, "gadget": null, "doubleCreme": false, "verdict": null, "parieurs": [],
+		"charge": null, "restants": 8, "cibleId": null, "gadget": null, "doubleCreme": false, "verdict": null, "parieurs": [], "cibleChoisie": false, "attendus": n - 1,
 		"phrase": "Le canon cherche quelqu’un à aimer, et ce sera très salissant.", "finA": heure + duree * 1000.0, "dureeMs": duree * 1000.0}
 	v.merge(plus, true)
 	return v
@@ -184,7 +184,18 @@ func test_les_paris_arrivent_sans_relancer_le_choix() -> void:
 	v["dureeMs"] = 5000.0
 	_envoyer(v)
 	assert_almost_eq(s.duree - s.t, 2.0, 0.1, "le compte à rebours suit le serveur")
+	assert_almost_eq(s.t, 3.0, 0.1, "la cible choisie raccourcit l’attente, elle ne rejoue pas l’entrée du canon")
 	assert_true(s._textes._a_parie(s.convives[2]))
+
+
+## Tout le monde passe l’essai pendant sa première charge : la vraie partie commence par la même étape et le même numéro.
+func test_l_essai_passe_ne_laisse_pas_ses_projectiles() -> void:
+	_attabler(3)
+	var s: SceneRoulette = _envoyer(_vue("charge", 1, 3, {"manche": {"numero": 1, "titre": "Essai"}, "charge": {"tartes": 2, "confettis": 2}}, 5.5))
+	_avancer(s, 2.0)
+	s = _envoyer(_vue("charge", 1, 3, {"manche": {"numero": 1, "titre": "Manche 1"}, "charge": {"tartes": 3, "confettis": 3}}, 5.5))
+	assert_eq(s._projectiles.size(), 6, "la télé montre le contenu de la vraie partie")
+	assert_lt(s.t, 0.2, "la charge recommence du début")
 
 
 func test_une_tele_rechargee_retombe_au_bon_endroit() -> void:
@@ -429,8 +440,86 @@ func test_la_tele_dit_qui_choisit() -> void:
 	_attabler(8)
 	var s: SceneRoulette = _envoyer(_vue("choix", 1, 8, {"actifId": "j8"}, 12.0))
 	_avancer(s, 0.5)
+	assert_eq(s._textes.consigne(), "Les autres, pariez\u00A0: tarte ou confettis\u00A0?")
+	_envoyer(_vue("choix", 1, 8, {"actifId": "j8", "parieurs": ["j1", "j2", "j3", "j4", "j5", "j6", "j7"]}, 12.0))
 	assert_eq(s._textes.consigne(), "%s choisit sa cible" % NOMS[7], "dans une phrase, le pseudo est entier : la place ne manque pas")
 	assert_lt(s._textes._large(s._textes.consigne(), s._textes._titre, TextesRoulette.TAILLE_CONSIGNE), 1500.0)
+
+
+func _dit(s: SceneRoulette) -> String:
+	return "".join(PackedStringArray(s._textes.mots_du_tour().map(func(m: Array) -> String: return m[0])))
+
+
+## En haut, en grand : qui tire. Sur qui, seulement quand le canon s’est arrêté.
+func test_la_bande_dit_qui_tire_et_sur_qui() -> void:
+	_attabler(4)
+	var s: SceneRoulette = _envoyer(_vue("choix", 1, 4, {"actifId": "j2"}, 60.0))
+	assert_eq(_dit(s), "Au tour de Bartholoméo")
+	s = _envoyer(_vue("tir", 2, 4, {"actifId": "j2", "cibleId": "j4"}))
+	_avancer(s, RegieRoulette.arret(4.0) - 0.2)
+	assert_eq(_dit(s), "Au tour de Bartholoméo", "le canon tourne encore")
+	_avancer(s, 0.4)
+	assert_eq(_dit(s), "Bartholoméo vise Commandant M")
+	s = _envoyer(_vue("verdict", 3, 4, {"actifId": "j2", "cibleId": "j2", "verdict": _verdict("j2", "confettis")}))
+	assert_eq(_dit(s), "Bartholoméo se vise")
+
+
+## La cible est choisie, en secret : la bande ne compte plus que les paris.
+func test_la_bande_compte_les_derniers_paris() -> void:
+	_attabler(5)
+	var s: SceneRoulette = _envoyer(_vue("choix", 1, 5, {"parieurs": ["j2"]}, 60.0))
+	assert_false(s._textes.derniers_paris())
+	_envoyer(_vue("choix", 1, 5, {"parieurs": ["j2"], "cibleChoisie": true}, 10.0))
+	assert_true(s._textes.derniers_paris())
+	assert_eq(s._textes.consigne(), "")
+
+
+## Même avec les deux pseudos les plus larges : la bande ne touche ni le titre de la manche, ni le compte à rebours, ni un joueur.
+func test_la_bande_et_le_compteur_ont_leur_place() -> void:
+	for n: int in range(2, 9):
+		_attabler(n)
+		var s: SceneRoulette = null
+		for cas: Array in [["choix", false], ["choix", true], ["gadget", false], ["tir", false]]:
+			s = _envoyer(_vue(cas[0], 10 + (3 if cas[1] else 0), n, {"actifId": "j%d" % n, "cibleId": "j1" if cas[0] == "tir" else null, "cibleChoisie": cas[1], "doubleCreme": true,
+				"gadget": {"type": "serviette", "victimeId": null, "montre": null} if cas[0] == "gadget" else null}, 4.0 if cas[0] != "choix" else 9.0))
+			_avancer(s, 2.0 if cas[0] == "choix" else 0.05)
+			var bande: Rect2 = s._textes.cadre_bande()
+			assert_gt(bande.position.x - s._textes.bord_pastille(), 23.0, "%s à %d : le titre" % [cas[0], n])
+			assert_lt(bande.end.x, 1920.0 - ZoneEcran.MARGE_X - 150.0 - 16.0, "%s à %d : le compte à rebours" % [cas[0], n])
+			var canon: Rect2 = s._textes.cadre_canon()
+			for p: Dictionary in s._textes.plaques():
+				assert_false((p["rect"] as Rect2).intersects(bande), "%s à %d : une plaque sous la bande" % [cas[0], n])
+				assert_false((p["rect"] as Rect2).intersects(canon), "%s à %d : une plaque sous le compteur" % [cas[0], n])
+			for c: Convive in s.convives:
+				assert_false(canon.has_point(s._textes._vers_ecran(c.visage())), "%s à %d : un visage sous le compteur" % [cas[0], n])
+			assert_lt(canon.end.y, s._textes._haut_des_phrases(), "%s à %d : le compteur sous la consigne" % [cas[0], n])
+			assert_lt(s._textes._haut_des_phrases(), 1080.0 - ZoneEcran.MARGE_BAS - 80.0, "%s à %d : une phrase en bas" % [cas[0], n])
+			assert_gt(canon.position.x, ZoneEcran.MARGE_X, "%s à %d : le compteur tient dans l’écran" % [cas[0], n])
+		s.free()
+
+
+## Le rond de lumière est sur qui tire, et sur personne d’autre.
+func test_la_lumiere_est_sur_le_tireur() -> void:
+	_attabler(6)
+	for i: int in range(6):
+		var s: SceneRoulette = _envoyer(_vue("choix", 30 + i, 6, {"actifId": "j%d" % (i + 1)}, 60.0))
+		_avancer(s, 1.0)
+		var proche: Convive = s.convives[0]
+		for c: Convive in s.convives:
+			if c.position.distance_to(s._marque.position) < proche.position.distance_to(s._marque.position):
+				proche = c
+		assert_eq(proche.id, "j%d" % (i + 1))
+		assert_lt(s._projecteur.rayon_m, 3.0)
+
+
+## Soixante secondes pour viser : le compte à rebours ne se montre qu’à la fin.
+func test_pas_de_compte_a_rebours_avant_la_fin() -> void:
+	_attabler(3)
+	var s: SceneRoulette = _envoyer(_vue("choix", 1, 3, {}, 60.0))
+	_avancer(s, 48.0)
+	assert_eq(s._textes.reste_visible(), -1)
+	_avancer(s, 2.5)
+	assert_between(s._textes.reste_visible(), 9, 10)
 
 
 ## En gros plan : le visage entier, le canon dans la même image pendant la visée, et rien devant. `noter` retire 1,5 point au

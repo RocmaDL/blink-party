@@ -2,7 +2,7 @@ class_name Interface
 extends CanvasLayer
 ## Interface télé. Chaque question d’un spectateur a une seule place (1920 × 1080, zone sûre de DESIGN.md) :
 ## - où en est-on, qui gagne ? « Tour n sur N » (et « ×2 » au Crépuscule), la colonne des scores (`ColonneJoueurs`), puis ce
-##   que contient la Citerne (`PastilleCiterne`), à gauche ;
+##   que coûte le Blink et ce que contient la Citerne (`PastilleBlink`, `PastilleCiterne`), à gauche ;
 ## - qui joue, que se passe-t-il, pourquoi ? la carte vedette, en bas à gauche (`CarteVedette`), qui garde sa phrase
 ##   jusqu’à la suivante : on peut lever les yeux en cours de route et comprendre ;
 ## - un événement qui arrête tout : le titre de scène, en haut (la vedette s’efface pendant ce temps).
@@ -13,6 +13,8 @@ const LAMPE: Color = Color("FFF3D6")
 const TRAIT: Color = Color("6D78C8")
 const TAILLE_TOUR: int = 36
 const TAILLE_TITRE: int = 72
+## Titre d’une nouveauté : il arrête la partie quelques secondes, il s’écrit plus grand que les autres.
+const TAILLE_GRAND_TITRE: int = 96
 const LARGEUR_SCENE: float = 1400.0
 const PLACE_GAIN: float = 180.0
 
@@ -21,6 +23,7 @@ var vedette: CarteVedette
 var etiquettes: EtiquettesPions
 var _racine: Control
 var citerne: PastilleCiterne
+var prix_blink: PastilleBlink
 ## Places tenues par un panneau ou un texte ajouté (`ajouter`) : les étiquettes des pions les évitent.
 var places_reservees: Array[Rect2] = []
 var _tour: Label
@@ -53,6 +56,8 @@ func _ready() -> void:
 	_double = _pastille(NUIT, LAMPE)
 	_double.text = "×2"
 	_double.visible = false
+	prix_blink = PastilleBlink.new()
+	_racine.add_child(prix_blink)
 	citerne = PastilleCiterne.new()
 	_racine.add_child(citerne)
 	vedette = CarteVedette.new()
@@ -91,10 +96,15 @@ func _pastille(texte: Color, couleur_fond: Color) -> Label:
 	return l
 
 
-## La colonne se plie et se déplie : le titre de scène reste toujours à sa droite, la Citerne toujours dessous.
+## La colonne se plie et se déplie : le titre de scène reste toujours à sa droite, le prix du Blink et la Citerne toujours dessous,
+## côte à côte.
 func _process(_delta: float) -> void:
+	var sous: Vector2 = Vector2(ZoneEcran.MARGE_X, cartes.rect().end.y + 10.0)
+	if prix_blink.visible:
+		prix_blink.position = sous
+		sous.x += prix_blink.size.x + 10.0
 	if citerne.visible:
-		citerne.position = Vector2(ZoneEcran.MARGE_X, cartes.rect().end.y + 10.0)
+		citerne.position = sous
 		var occupes: Array[Rect2] = rects_occupes()
 		occupes.erase(Rect2(citerne.position, citerne.size))
 		citerne.en_grand = citerne.ardoise_lisible(occupes)
@@ -144,6 +154,7 @@ func _appliquer_scores() -> void:
 	_tour.visible = cartes.visible
 	_double.visible = cartes.visible and _compte_double
 	citerne.modulate.a = 1.0 if cartes.visible else 0.0
+	prix_blink.modulate.a = citerne.modulate.a
 
 
 ## Un nouveau joueur commence son tour : sa carte entre en scène, la phrase suit avec `recit`.
@@ -166,9 +177,10 @@ func recit(texte: String, pseudo: String = "", couleur: Color = TRAIT, picto: Te
 
 ## Grand titre en haut (Chaos, ordre de passage…), avec un texte facultatif dessous. Demandé pendant un mini-jeu, il est en
 ## retard : il est perdu, pas gardé pour après. L’événement, lui, se termine et s’acquitte comme d’habitude.
-func titre_scene(titre: String, sous: String, couleur: Color, duree: float) -> void:
+func titre_scene(titre: String, sous: String, couleur: Color, duree: float, taille_titre: int = TAILLE_TITRE) -> void:
 	if _annonces_coupees:
 		return
+	_scene.taille_titre = taille_titre
 	_scene.largeur_max = minf(LARGEUR_SCENE, taille().x - ZoneEcran.MARGE_X - _fin_colonne(1.0))
 	_scene.largeur_min = minf(800.0, _scene.largeur_max)
 	_scene.ecrire(titre, sous)
@@ -245,6 +257,8 @@ func rects_occupes() -> Array[Rect2]:
 		res.append(cartes.rect())
 		if _double.visible:
 			res.append(Rect2(_double.position, _double.size))
+		if prix_blink.visible:
+			res.append(Rect2(prix_blink.position, prix_blink.size))
 		if citerne.visible and not citerne.en_grand:
 			res.append(Rect2(citerne.position, citerne.size))
 		res.append_array(cartes.rects_paris())

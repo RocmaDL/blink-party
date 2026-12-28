@@ -137,12 +137,21 @@ func test_la_marque_suit_l_etat() -> void:
 
 
 func test_le_jour_de_treve_rend_les_cases_rouges() -> void:
+	_p.montrer_nouveautes(null)
 	var avant: int = _rouges().size()
 	assert_gt(avant, 0)
 	MarquesEvenement.actualiser(_p, _donnees("jour_bleu"))
 	assert_eq(_rouges().size(), 0)
+	_p.montrer_nouveautes(["rouges"])
+	assert_eq(_rouges().size(), 0, "l’état réappliqué ne casse pas la trêve")
 	MarquesEvenement.actualiser(_p, {})
 	assert_eq(_rouges().size(), avant)
+	# avant leur palier, il n’y a pas de case rouge : la trêve n’en invente pas
+	_p.montrer_nouveautes([])
+	MarquesEvenement.actualiser(_p, _donnees("jour_bleu"))
+	MarquesEvenement.actualiser(_p, {})
+	assert_eq(_rouges().size(), 0)
+	_p.montrer_nouveautes(null)
 
 
 func test_une_scene_coupee_rend_la_lumiere() -> void:
