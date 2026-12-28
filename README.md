@@ -47,6 +47,7 @@ Si ça plante :
 - **Contrôle réseau.** Après le démarrage, le script appelle `/sante` (port 2567) et le site (port 3000) depuis l’IP du réseau et affiche OK ou ÉCHEC.
 - **Export Godot.** Exportez le plateau la veille (`npm run plateau:exporter`). Sans Godot, `soiree.sh` réutilise l’export déjà présent dans `apps/web/public/plateau/` (avec un avertissement).
 - **Outil de secours.** Pendant la partie, Claude peut mettre en pause, corriger, débloquer ou revenir en arrière. L’activer avant la soirée : [outils/secours/README.md](outils/secours/README.md).
+- **Voix et films.** Refaire une voix ou un film de présentation : [outils/voix/README.md](outils/voix/README.md) et [outils/films/README.md](outils/films/README.md).
 - **Sauvegarde.** `npm run sauvegarder` (`scripts/sauvegarder.sh`) écrit un `pg_dump` dans `sauvegardes/AAAA-MM-JJ-HHMM.sql` (dossier ignoré par git). Il est appelé automatiquement avant le lancement de la soirée et avant `arreter.sh --tout-effacer`. Restauration : `docker exec -i <conteneur db> psql -U blink -d blink < sauvegardes/FICHIER.sql`.
 - **Internet.** Trois mini-jeux en ont besoin : Balade ministère (vidéos YouTube), Blind test (extraits hébergés par Apple) et Mème pas peur, qui affiche les modèles d’Imgflip depuis leur site, avec un lien. Rien n’est copié dans le dépôt et les droits des images restent à leurs auteurs. Sans Internet, Mème pas peur utilise ses images de secours, du domaine public ou CC0 (`docs/mini-jeux/sources-meme-pas-peur.md`).
 - **Base indisponible.** Si PostgreSQL reste injoignable, le serveur démarre quand même avec la persistance en mémoire (avertissement dans les journaux) : la partie se joue, mais rien n’est conservé. Relancez le serveur une fois la base revenue.
@@ -71,7 +72,7 @@ Le bandeau du téléphone contient un menu en haut à droite : inviter quelqu�
 
 ## Tester une partie courte
 
-Définissez `BLINK_TOURS_MAX=4` dans `.env` pour plafonner une partie à quatre tours. Comptez tout de même une demi-heure à quatre joueurs : chaque mini-jeu dure au moins 5 minutes. Le serveur ignore cette variable si elle est vide ou ne contient pas un entier positif.
+Définissez `BLINK_TOURS_MAX=4` dans `.env` pour plafonner une partie à quatre tours. Comptez tout de même une bonne demi-heure à quatre joueurs. Le plateau s’ouvre alors beaucoup plus vite que dans une vraie partie. Le serveur ignore cette variable si elle est vide ou ne contient pas un entier positif.
 
 ## Structure et dépannage
 

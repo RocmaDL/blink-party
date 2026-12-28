@@ -24,25 +24,28 @@ L’identifiant est en minuscules, sans accent, avec des tirets (`tape-taupe`). 
 | `apps/server/tests/mini-jeu-<id>.test.ts` | Vos essais, rangés par famille |
 | `docs/mini-jeux/fiches/<id>.md` | Fiche de qualité : ce que seule une personne peut juger |
 
-Le jeu d’exemple se joue tout de suite : la télé montre une addition, chacun envoie le total, les plus proches marquent, et les questions s’enchaînent pendant cinq minutes. Il respecte déjà les critères vérifiés par une machine. Remplacez chaque `TODO` : tant qu’il en reste un, ou que la fiche n’est pas remplie, la vérification refuse le jeu. Pour tout retirer : `npm run nouveau-mini-jeu -- --supprimer <id>` (fichiers et déclarations, seulement ceux créés par le générateur).
+Le jeu d’exemple se joue tout de suite : la télé montre une addition, chacun envoie le total, les plus proches marquent. Il y a six questions, précédées d’un essai qui ne compte pas. Il respecte déjà les critères vérifiés par une machine. Remplacez chaque `TODO` : tant qu’il en reste un, ou que la fiche n’est pas remplie, la vérification refuse le jeu. Pour tout retirer : `npm run nouveau-mini-jeu -- --supprimer <id>` (fichiers et déclarations, seulement ceux créés par le générateur).
 
 ## 2. Coder la logique serveur
 
 Dans `apps/server/src/mini-jeux/<id>.ts`, dans l’ordre.
 
-1. **Déclaration** : nom, règle et rappel en une phrase, 3 à 8 joueurs, durées, règle de départage écrite. **Un mini-jeu dure au moins 5 minutes** : `dureeJeuSecondes` va de 300 à 390, `dureeMaxSecondes` jusqu’à 420, explication et résultats compris. Moins, et le serveur refuse le module.
+1. **Déclaration** : nom, règle et rappel en une phrase, 3 à 8 joueurs, `manches`, règle de départage écrite. **C’est le nombre de manches qui fait la longueur du jeu.** Prenez-en peu, et laissez du temps à chacune. `dureeJeuSecondes` (900 au plus) est un simple garde-fou : `dureeJeuManches(manches, mancheMaxMs)` le calcule.
 2. **`creer(ctx)`** : tout l’état vit dans la fermeture. Le hasard vient de `ctx.alea` (dérivé de la graine), le temps de `ctx.horloge`, jamais de `Math.random()`, `Date.now()` ni `setTimeout`.
 3. **`recevoir(joueur, message)`** : le message est de type `unknown`. Le cœur a déjà vérifié la taille, le débit et le schéma `messages` du module ; validez quand même le message entièrement. Renvoyez un texte français pour refuser, rien pour ignorer.
-4. **Manches et fin** : une manche s’arrête dès que tous les joueurs de `ctx.presents()` ont joué (humains connectés et bots qui jouent). Le nombre de manches s’adapte : enchaînez jusqu’aux 5 minutes (`ctx.finAuPlusTotA()`), finissez la manche en cours, puis appelez `ctx.signaler.jeuTermine()`. `manches.ts` donne les deux réponses utiles : `estDerniereManche` (annoncez-la, faites-la compter plus) et `avancement` (corsez les manches). Jamais de temps mort pour remplir, et jamais « Manche 3 sur 6 » : le total n’est pas connu d’avance.
-5. **`terminer()`** : classement complet, sans ex æquo : `ctx.classer(scores, departage)` le garantit (dernier recours : un tirage au sort). `issueDuClassement` (`classement.ts`) prépare ce que l’écran final doit en dire. Le moteur décide des récompenses ; le mini-jeu n’écrit jamais sur pièces, Blinks, objets ni plateau.
-6. **`bonneReponse()`** : la réponse de la question en cours, pour le bot et les essais. À omettre si votre jeu n’en a pas (vote, adresse).
-7. **`detruire()`** : libère minuteurs et ressources.
-8. **`bot`** : comment un bot joue à votre jeu. Obligatoire, et c’est à vous de l’écrire : [Le bot](mini-jeux/normes.md#le-bot).
+4. **Manches et fin** : laissez 60 s au moins pour chaque action (`ACTION_MIN_MS`), et passez à la suite dès que tous les joueurs de `ctx.presents()` ont joué (humains connectés et bots qui jouent). Après la dernière manche, appelez `ctx.signaler.jeuTermine()`. `manches.ts` donne les deux réponses utiles : `derniereManche(ctx, numero)` (annoncez-la, faites-la compter plus) et `avancementManche(ctx, numero)` (corsez les manches). Si le temps est le jeu (une mèche, un extrait), écrivez pourquoi dans `delaisCourts`, dans vos essais.
+5. **L’entraînement** : la première fois dans une partie, le moteur joue le film du jeu (`apps/web/public/presentations/<id>.mp4`), puis une instance d’essai où `ctx.entrainement` vaut `true` et `ctx.manches` vaut 1. Faites-la facile et courte (90 s au plus), puis appelez `ctx.signaler.jeuTermine()`. Son résultat est jeté et une instance neuve joue le vrai jeu.
+6. **`terminer()`** : classement complet, sans ex æquo : `ctx.classer(scores, departage)` le garantit (dernier recours : un tirage au sort). `issueDuClassement` (`classement.ts`) prépare ce que l’écran final doit en dire. Le moteur décide des récompenses ; le mini-jeu n’écrit jamais sur pièces, Blinks, objets ni plateau.
+7. **`bonneReponse()`** : la réponse de la question en cours, pour le bot et les essais. À omettre si votre jeu n’en a pas (vote, adresse).
+8. **`detruire()`** : libère minuteurs et ressources.
+9. **`bot`** : comment un bot joue à votre jeu. Obligatoire, et c’est à vous de l’écrire : [Le bot](mini-jeux/normes.md#le-bot).
 
 ## 3. Écrire les vues et les messages
 
 - **Types** : dans `packages/shared/src/mini-jeux/<id>.ts`, une vue par étape (`intro`, `jeu`, `resultats`) pour la Télé et pour le téléphone, plus le type du message. Le serveur les produit, le web les lit.
-- **Écrans** : dans `apps/web/src/mini-jeux/<id>/index.tsx`. Le web n’affiche que ce que la vue contient, sans calculer de score. Le téléphone envoie avec `envoyer(message)`. La vue se lit avec `lireVue` (`src/mini-jeux/vue.ts`) et le temps restant s’affiche avec `Minuteur`.
+- **Écrans** : dans `apps/web/src/mini-jeux/<id>/index.tsx`. Le web n’affiche que ce que la vue contient, sans calculer de score. Le téléphone envoie avec `envoyer(message)`. La vue se lit avec `lireVue` (`src/mini-jeux/vue.ts`) et le temps restant s’affiche avec `<Minuteur discret>`, dans les 10 dernières secondes seulement.
+- **À qui c’est de jouer** : `BandeauTour`, en haut de la télé et de chaque téléphone, du début à la fin du jeu.
+- **La voix** : `direVoix(id)` (`apps/web/src/lib/voix.ts`), depuis la télé seulement. Les textes et leurs ids viennent de `outils/voix/repliques.json`. Le jeu reste jouable sans elle.
 - **Composants** : voir la section suivante.
 - **Choix du rendu** : React par défaut (le gabarit). Pour un dessin libre ou un jeu JavaScript existant, une page HTML ou canvas dans une iframe ; pour une scène lourde sur la télé seulement, un export Godot. Le module serveur ne change pas. Voir [Choisir le rendu](mini-jeux/README.md#1-choisir-le-rendu) et [le protocole](mini-jeux/protocole-blink-hote.md).
 - **Règles d’interface** : [les critères « Écrans »](mini-jeux/normes.md#écrans) et `DESIGN.md`.

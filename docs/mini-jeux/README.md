@@ -34,7 +34,7 @@ Dans tous les cas, le module serveur est le même : il ne sait pas ce qui le de
 | `exemple-cibles` | Iframe HTML/canvas, une seule page pour les deux surfaces | `apps/server/src/mini-jeux/exemples/cibles.ts`, `apps/web/exemples/cibles/index.html` |
 | `exemple-cibles-godot` | Télé en export Godot, téléphone en page HTML | `apps/server/src/mini-jeux/exemples/cibles-godot.ts`, `outils/mini-jeu-godot/` (projet Godot), export dans `apps/web/exemples/godot-cibles/` |
 
-`exemple-cibles` montre les outils du contrat v1 : `ctx.finJeuA()`, des vagues qui s’enchaînent jusqu’à `ctx.finAuPlusTotA()`, `ctx.classer`, un schéma `messages`, un schéma `vues.tele` et un `bot` qui envoie plusieurs messages. `exemple-cibles-godot` réutilise le même module serveur ; seuls l’identifiant et le nom changent.
+`exemple-cibles` montre les outils du contrat v1 : `ctx.finJeuA()`, cinq vagues (`ctx.manches`), dont une seule à l’entraînement, `ctx.classer`, un schéma `messages`, un schéma `vues.tele` et un `bot` qui envoie plusieurs messages. `exemple-cibles-godot` réutilise le même module serveur ; seuls l’identifiant et le nom changent.
 
 Les exemples ne sont jamais au registre de production :
 
@@ -71,6 +71,7 @@ Sous les écrans : le classement final (avec les joueurs partis en cours de jeu
 L’hôte local recopie le chaînage des phases de `apps/server/src/moteur/mini-jeu-moteur.ts` et réutilise les mêmes fonctions pures (classement, schémas, tailles, vérification de la déclaration, horloge simulée). Il reprend les mêmes limites (2 Ko, 10 messages par seconde, 16 Ko par vue), les mêmes durées (`DUREES` de `apps/server/src/moteur/reglages.ts`), le même calcul de la durée du jeu, le même contrôle du classement, la même règle de minimum de joueurs et les mêmes textes de refus. Différences :
 
 - **Pas de récompenses ni de plateau.** Après les résultats, la page s’arrête (« termine ») ; un tour annulé affiche sa raison, sans gain du rang ⌈N/2⌉.
+- **Ni film, ni vote « Passer ».** L’entraînement se joue à part, avec l’option `entrainement` de l’hôte local ; le vrai moteur l’enchaîne avec le jeu.
 - **Pas de sélection.** Le jeu est imposé ; ses `besoins` ne sont pas comparés à `CAPACITES_HOTE`. Un nombre de joueurs hors des bornes est refusé au démarrage.
 - **Tous les joueurs participent.** Pas de spectateur, personne n’est absent au lancement.
 - **Seuls les téléphones humains se déconnectent.** Un bot ne part jamais, et aucun bot ne reprend la place d’un humain parti (le moteur le fait avec `bots.reprendre`).
@@ -96,7 +97,8 @@ Ce qu’il vérifie, pour chaque module :
 6. chaque joueur qui part puis revient en intro, au début du jeu, au milieu du jeu et aux résultats : pas d’annulation, classement complet ; puis un joueur parti pour de bon à chacun de ces moments : la partie avance ;
 7. des messages hostiles (nuls, énormes, imbriqués, `__proto__`…) envoyés par le moteur, puis directement à l’instance : jamais d’exception, rien de pollué ;
 8. une exception injectée dans un minuteur du jeu : tour annulé, serveur intact ;
-9. deux parcours à graine identique : mêmes vues, même classement.
+9. la première fois dans la partie : le film, l’entraînement jeté, puis le vrai jeu avec une instance neuve ;
+10. deux parcours à graine identique : mêmes vues, même classement.
 
 S’y ajoutent les règles de `DESIGN.md` vérifiables dans le code web (`apps/server/tests/conformite/design-web.ts`, qui appelle `apps/web/src/mini-jeux/design.ts`) sur `apps/web/src/mini-jeux/<id>/` et, pour un exemple, `apps/web/exemples/<id sans « exemple- »>/`.
 
@@ -119,7 +121,7 @@ Tirées de ce que vérifient `verification.ts`, `schema.ts`, le banc et `design.
 **Déclaration refusée au démarrage du serveur** (`verifierDeclaration`, le message liste chaque problème) :
 
 - identifiant pas en kebab-case (`Tape_Taupe`, accent, plus de 40 caractères) ou déjà enregistré ;
-- `dureeMaxSecondes` inférieure à intro (15 s) + `dureeJeuSecondes` + résultats (15 s) ; `dureeJeuSecondes` en dessous de 300 (un mini-jeu dure au moins 5 minutes) ou au-delà de 390 ; `dureeMaxSecondes` au-delà de 420 ;
+- `dureeMaxSecondes` inférieure à intro (15 s) + `dureeJeuSecondes` + résultats (15 s) ; `dureeJeuSecondes` hors de 30 à 900 ; `dureeMaxSecondes` au-delà de 930 ; `manches` hors de 1 à 12 ;
 - `joueursMin` ou `joueursMax` hors de 3 à 8, ou `joueursMin` plus grand que `joueursMax` ;
 - `nom`, `regleEnUnePhrase`, `rappelEnUnePhrase` ou `regleDepartage` sans texte `fr` ;
 - `contrat` différent de 1, `absent` autre que `"dernier"` ou `"valeur_par_defaut"`, `besoins` inconnu, `retourAutorise` ou `contenuRenouvelable` non booléen.
@@ -140,6 +142,8 @@ Tirées de ce que vérifient `verification.ts`, `schema.ts`, le banc et `design.
 **Messages refusés** (le joueur voit « Message invalide. ») : le schéma `messages` est strict. Un champ inconnu est refusé ; un champ facultatif doit figurer dans `facultatifs` ; `S.nombre` refuse `NaN` et l’infini, `S.entier` refuse un décimal. Au-delà de 2 Ko : « Message trop gros ou invalide. ». Au-delà de 10 messages par seconde et par joueur, le surplus est ignoré sans réponse.
 
 **Phase qui ne se termine qu’au chrono** : le jeu attend `ctx.joueurs` ou les joueurs `connecte`. Il faut attendre `ctx.presents()`, qui exclut les absents et un bot en panne.
+
+**Entraînement qui ne finit pas** : le jeu compte ses manches avec une constante au lieu de `ctx.manches`, ou attend une durée. Le moteur coupe à 90 s et passe au vrai jeu ; le critère `entrainement` le refuse.
 
 **Minuteur qui ne se déclenche pas** : le moteur annule tous les minuteurs du jeu à chaque changement de sous-phase. Un minuteur posé dans `demarrerIntro` et voulu pendant le jeu doit être reposé dans `demarrerJeu`.
 
