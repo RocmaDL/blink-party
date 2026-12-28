@@ -187,3 +187,14 @@ Courbes : sortie `cubic-bezier(0.22, 1, 0.36, 1)`, paupière `cubic-bezier(0.65
 - Des émojis en guise d’icônes ; un composant shadcn/ui laissé par défaut.
 - Toute reprise de personnage, logo, nom ou style reconnaissable d’un autre jeu (Mario, Jackbox, Fall Guys, Among Us…).
 - Du sang, des armes, des mots violents : on « chipe » des pièces, on ne les vole pas à l’écran.
+
+## 10. Vitrine (`/dev/vitrine`)
+
+La base visuelle du jeu : tout ce que voient et entendent les joueurs, sur une page de développement, chaque élément avec sa fiche (nom, rôle, où le joueur le voit, fichier). Couleurs et autres jetons, icônes, objets, modèles 3D (qu’on fait tourner), composants, écrans, modales et alertes, images des mini-jeux, sons.
+
+Règle : tout nouvel asset ou élément d’interface visible par les joueurs (modèle 3D, icône, image, son, jeton, composant, état d’écran, modale, alerte) apparaît dans la vitrine avec sa fiche.
+
+- Fichier ou jeton : sa fiche dans `apps/web/src/vitrine/fiches.ts` ; un son, son entrée `usage` dans `apps/web/public/son/manifeste.json`. Un nouveau dossier d’assets s’ajoute aux `SOURCES` de `apps/web/src/vitrine/inventaire.ts`.
+- Écran, modale, alerte : un scénario `/apercu` (`apps/web/src/apercu/scenarios.ts`) ; la vitrine le montre seule.
+- Composant : la procédure de `apps/web/src/composants/CLAUDE.md` (sa `fiche.ts` suffit).
+- `apps/web/src/vitrine/vitrine.test.ts` échoue pour un fichier, un jeton ou une icône sans fiche, et pour une fiche dont l’élément a disparu.

@@ -39,6 +39,14 @@ Dans le dossier du jeu : seulement le dessin propre à ce jeu. Un bouton, un ch
 classement, un message, un cadre n’y sont jamais écrits, même « en attendant ». Couleurs, polices, ombres et rayons
 viennent de `apps/web/src/styles/tokens.css`. En iframe : `/mini-jeux/sdk/blink.css` et `hote.jeton()`.
 
+## Vitrine
+
+Tout asset ou élément d’interface visible par les joueurs (modèle 3D, image, son, icône, jeton, état d’écran, modale,
+alerte) apparaît dans `/dev/vitrine` avec sa fiche (`DESIGN.md`, section 10) : fiche dans
+`apps/web/src/vitrine/fiches.ts` (un son : son `usage` dans `apps/web/public/son/manifeste.json`), un scénario `/apercu`
+pour chaque nouvel écran, la procédure de la bibliothèque pour un composant. `apps/web/src/vitrine/vitrine.test.ts`
+échoue pour un fichier ou un jeton sans fiche.
+
 ## Règles du contrat
 
 - Déclaration : `contrat: 1`, `absent`, 3 ≤ `joueursMin` ≤ `joueursMax` ≤ 8, `dureeJeuSecondes` de 300 à 390,
