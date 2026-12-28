@@ -13,6 +13,19 @@ Décisions de Titouan, qui remplacent ce qui suit quand ils se contredisent :
 - **Tout ou rien** (remplace le §7 pour les pièces) : la cagnotte, somme du barème par rang, va au passager seul s’il gagne ; sinon tout l’équipage se la partage à parts égales (arrondi à l’entier inférieur). Les perdants ne touchent rien. Le contrat gagne le champ facultatif `ResultatMiniJeu.partage`. Le classement reste rendu (objet gratuit du 1er, statistiques).
 - **Télé : les indices de la manche apparaissent un par un** au moment du vote.
 
+## 1 ter. Passage au contrat v1 de Rocma (28 décembre)
+
+Le contrat v1 (`apps/server/src/mini-jeux/CLAUDE.md`) remplace ce qui précède quand ils se contredisent. Le second vote et les indices dévoilés un par un restent ; le « tout ou rien », le champ `partage` et les 210 s disparaissent.
+
+- **Traversées.** Le jeu doit durer 5 minutes au moins (`finAuPlusTotA`) : il enchaîne des traversées. Chacune a un nouveau mot, un nouveau passager (tiré par `ctx.alea` ; personne ne l’est deux fois avant que tous les présents l’aient été) et trois manches au plus, avec les règles des §1 bis et §6. Le nombre de traversées n’est jamais annoncé.
+- **Points au lieu du tout ou rien.** Le moteur ne paie plus que par rang. Traversée gagnée par le passager : +3 pour lui. Gagnée par l’équipage : +1 à chaque membre, éliminés compris. La dernière traversée compte double, annoncée « Dernière manche : points doublés ». Un joueur qui n’a rien envoyé pendant une traversée (ni indice, ni vote, ni mot) n’en marque pas les points : sans cette règle, un absent marquerait avec son équipe et le critère « un joueur muet finit dernier » échouerait. Classement : `ctx.classer(points)`, départage par le plus de votes contre le vrai passager, puis tirage au sort.
+- **Dernière manche.** Au début de chaque manche, `estDerniereManche` (`manches.ts`) dit si elle est la dernière : oui dès que, jouée au plus vite (3 indices dévoilés en 3,4 s, révélation 3 s, bilan 5 s : 11,4 s), elle atteint les 5 minutes. Elle clôt sa traversée : le passager qui n’y est pas démasqué gagne.
+- **Durées bornées par `ctx.finJeuA()`.** Durées normales : indices 20 s, vote 20 s, second vote 60 s, révélation 3 s, dernière chance 15 s, bilan 5 s. Chaque étape garde la place de ce qui peut encore suivre au plancher (indices, votes et dernière chance à 8 s : 40 s pour une manche entière), plus une manche entière si celle-ci n’est pas la dernière, plus 1 s ; elle se raccourcit d’autant, jamais sous 8 s. La pire manche (60 s de second vote) ne déborde donc jamais : déclaration de 390 s (`dureeJeuPour` en demande 370). Le second vote garde ses 60 s.
+- **Fin d’étape.** Indices : 0,6 s après le dernier attendu. Vote : 1 s après le dernier, mais pas avant que la télé ait dévoilé tous les indices (1 s + 0,8 s par indice). Second vote : 1 s après le dernier. Dernière chance : dès le mot reçu.
+- **Mesures** (simulation, 28/12) : tout le monde répond aussitôt, plus de 300 s ; personne ne répond, 359 s au calcul (vérifié par essai : entre 300 et 389 s, fin sur un bilan) ; joueurs au hasard (jusqu’à 70 s par réponse, seconds votes), de 337 à 389 s, jamais coupé par le moteur. Coupée quand même, la traversée en cours ne rapporte rien et le classement reste complet.
+- **Mots.** Les 144 mots de `contenu/mot-de-travers.json` sont recopiés dans `apps/server/src/mini-jeux/passager-clandestin-mots.ts` (un mini-jeu ne lit aucun fichier), rangés par thème avec des indices pour les bots. Le téléphone du passager propose trois mots vagues pour bluffer.
+- **Bonne réponse** (`bonneReponse`, pour les bots et les essais) : le vrai passager pendant les votes, le mot pendant la dernière chance, rien pendant les indices.
+
 ## 2. Décisions de Titouan
 
 1. Tout le monde reçoit le même mot, sauf **un seul joueur qui n’a pas de mot** (le Mister White d’Undercover). Pas de rôle à mot voisin.

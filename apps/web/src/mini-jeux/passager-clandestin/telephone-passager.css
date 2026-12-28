@@ -1,0 +1,4 @@
+/* « Passager clandestin » au téléphone : les joueurs pour qui voter, sur deux colonnes au-delà de quatre. */
+.pc-tel-votes { display: grid; gap: var(--e-2); width: 100%; }
+.pc-tel-votes--deux { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pc-tel-note { margin: 0; text-align: center; color: var(--texte-doux); font: 400 var(--tel-texte)/1.3 var(--police-texte); }

@@ -1,0 +1,19 @@
+/* « Passager clandestin » à la télé : les étiquettes de bagage du vote, une par joueur à bord, dévoilées une par une. */
+.pc-tele-etiquettes { margin: var(--e-4) 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e-3) var(--e-4); }
+.pc-tele-etiquette {
+  display: grid;
+  gap: var(--e-1);
+  padding: var(--e-3) var(--e-4);
+  border-radius: var(--r-carte);
+  border: var(--trait-panneau) dashed var(--c-lampe);
+  background: var(--c-nuit);
+  font: 400 var(--tv-min)/1.15 var(--police-texte);
+  color: var(--c-brume);
+  animation: pc-tele-etiquette 420ms var(--courbe-rebond) both;
+}
+.pc-tele-etiquette__nom { color: var(--c-brume); }
+.pc-tele-etiquette__indice { font: 800 var(--tv-texte)/1.1 var(--police-titre); color: var(--c-lampe); overflow-wrap: anywhere; }
+.pc-tele-etiquette__avant { color: var(--texte-doux); }
+.pc-tele-etiquette--ecartee { opacity: 0.45; }
+@keyframes pc-tele-etiquette { from { opacity: 0; transform: translateY(24px) rotate(-3deg); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pc-tele-etiquette { animation: none; } }

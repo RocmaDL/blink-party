@@ -18,6 +18,7 @@ export const MINI_JEUX: Record<string, ModuleMiniJeu> = {
   "meme-pas-peur": { ...modulePourManifeste(reactDiffere(() => import("./meme-pas-peur").then((m) => m.memePasPeur))), teleEntiere, departAuTelephone: true },
   "ca-va-sauter": { ...modulePourManifeste(reactDiffere(() => import("./ca-va-sauter").then((m) => m.caVaSauter))), teleEntiere: sauterEntiere },
   "trait-pour-trait": { ...modulePourManifeste(reactDiffere(() => import("./trait-pour-trait").then((m) => m.traitPourTrait))), teleEntiere: traitEntiere },
+  "passager-clandestin": modulePourManifeste(reactDiffere(() => import("./passager-clandestin").then((m) => m.passagerClandestin))),
 };
 
 // Exemples de la documentation (iframe) : réservés au développement, absents du build de production.

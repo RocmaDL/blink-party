@@ -104,6 +104,7 @@
         "ca-va-sauter",
         "compte-juste",
         "meme-pas-peur",
+        "passager-clandestin",
         "roulette-a-tartes",
         "tout-pour-ma-pomme"
       ]
@@ -257,6 +258,7 @@
         "blind-test",
         "compte-juste",
         "meme-pas-peur",
+        "passager-clandestin",
         "roulette-a-tartes",
         "tout-pour-ma-pomme"
       ]
@@ -489,7 +491,8 @@
       "miniJeux": [
         "blind-test",
         "compte-juste",
-        "meme-pas-peur"
+        "meme-pas-peur",
+        "passager-clandestin"
       ]
     },
     {
@@ -720,6 +723,7 @@
         "ca-va-sauter",
         "compte-juste",
         "meme-pas-peur",
+        "passager-clandestin",
         "roulette-a-tartes",
         "tout-pour-ma-pomme",
         "trait-pour-trait"
@@ -882,6 +886,7 @@
         "ca-va-sauter",
         "compte-juste",
         "meme-pas-peur",
+        "passager-clandestin",
         "roulette-a-tartes",
         "tout-pour-ma-pomme",
         "trait-pour-trait"
@@ -1014,6 +1019,7 @@
         "ca-va-sauter",
         "compte-juste",
         "meme-pas-peur",
+        "passager-clandestin",
         "roulette-a-tartes",
         "tout-pour-ma-pomme",
         "trait-pour-trait"
@@ -1107,6 +1113,7 @@
         "blind-test",
         "compte-juste",
         "meme-pas-peur",
+        "passager-clandestin",
         "tout-pour-ma-pomme",
         "trait-pour-trait"
       ]
@@ -1303,6 +1310,7 @@
         }
       ],
       "miniJeux": [
+        "passager-clandestin",
         "roulette-a-tartes"
       ]
     },
@@ -1393,6 +1401,7 @@
         "ca-va-sauter",
         "compte-juste",
         "meme-pas-peur",
+        "passager-clandestin",
         "tout-pour-ma-pomme",
         "trait-pour-trait"
       ]
@@ -1762,6 +1771,7 @@
         "blind-test",
         "compte-juste",
         "meme-pas-peur",
+        "passager-clandestin",
         "roulette-a-tartes",
         "tout-pour-ma-pomme",
         "trait-pour-trait"

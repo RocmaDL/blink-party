@@ -14,3 +14,4 @@ export * from "./mini-jeux/ca-va-sauter.js";
 export * from "./mini-jeux/roulette-a-tartes.js";
 export * from "./mini-jeux/trait-pour-trait.js";
 export * from "./mini-jeux/tout-pour-ma-pomme.js";
+export * from "./mini-jeux/passager-clandestin.js";
