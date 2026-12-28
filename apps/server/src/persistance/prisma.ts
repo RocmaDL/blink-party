@@ -1,10 +1,11 @@
 // Persistance PostgreSQL via Prisma 7 (adaptateur de pilote `pg`).
 import { PrismaPg } from "@prisma/adapter-pg";
-import type { Evenement } from "@blink/shared";
+import type { AlbumSouvenirs, Evenement, GenreSouvenir } from "@blink/shared";
 import { ASTRES, COULEURS, type Astre, type Couleur } from "@blink/shared";
+import { SOUVENIRS_MAX, type SouvenirsPartie } from "../moteur/souvenirs-moteur.js";
 import type { EtatMoteur } from "../moteur/types.js";
 import { PrismaClient, type Prisma } from "../generated/prisma/client.js";
-import { rangFinal, statutDepuisPhase, type Persistance, type ProfilAppareil, type ResumePartie } from "./interface.js";
+import { rangFinal, statutDepuisPhase, type ImageFond, type Persistance, type ProfilAppareil, type ResumePartie } from "./interface.js";
 
 const INSTANTANES_GARDES = 30;
 /** Une partie sans activité depuis plus longtemps est considérée comme abandonnée au démarrage. */
@@ -60,7 +61,7 @@ export class PersistancePrisma implements Persistance {
       const donnees = {
         code: etat.code,
         statut,
-        reglages: json({ dureeMinutes: etat.dureeMinutes, toursTotal: etat.toursTotal, prixBlink: etat.prixBlink, modeTest: etat.modeTest }),
+        reglages: json({ dureeMinutes: etat.dureeMinutes, toursTotal: etat.toursTotal, modeTest: etat.modeTest }),
         toursTotal: etat.toursTotal,
         tourActuel: etat.tour,
         demarreLe: etat.debutPartieA ? new Date(etat.debutPartieA) : null,
@@ -148,6 +149,55 @@ export class PersistancePrisma implements Persistance {
     await this.enFile(partieId, async () => {
       await this.prisma.partie.updateMany({ where: { id: partieId, statut: { in: ["lobby", "en_cours"] } }, data: { statut: "abandonnee" } });
     });
+  }
+
+  enregistrerSouvenirs({ partieId, jeton, souvenirs }: SouvenirsPartie): Promise<void> {
+    const lignes = souvenirs.map((s) => ({
+      partieId,
+      jeton,
+      genre: s.genre,
+      titre: s.titre,
+      pseudo: s.auteur.pseudo,
+      couleur: s.auteur.couleur,
+      coeurs: s.coeurs ?? null,
+      donnees: json(s.donnees) ?? {},
+    }));
+    // En file derrière les instantanés : la partie existe toujours avant ses souvenirs.
+    return this.enFile(partieId, async () => {
+      const place = SOUVENIRS_MAX - (await this.prisma.souvenir.count({ where: { partieId } }));
+      if (place > 0) await this.prisma.souvenir.createMany({ data: lignes.slice(0, place) });
+    });
+  }
+
+  async album(jeton: string): Promise<AlbumSouvenirs | null> {
+    const lignes = await this.prisma.souvenir.findMany({
+      where: { jeton },
+      orderBy: { id: "asc" },
+      include: { partie: { select: { code: true, creeLe: true, demarreLe: true } } },
+    });
+    const partie = lignes[0]?.partie;
+    if (!partie) return null;
+    return {
+      code: partie.code,
+      date: (partie.demarreLe ?? partie.creeLe).getTime(),
+      souvenirs: lignes.map((l) => ({
+        id: String(l.id),
+        genre: l.genre as GenreSouvenir,
+        titre: l.titre,
+        auteur: { pseudo: l.pseudo, couleur: l.couleur as Couleur },
+        ...(l.coeurs === null ? {} : { coeurs: l.coeurs }),
+        donnees: l.donnees,
+      })),
+    };
+  }
+
+  async imageFond(id: string): Promise<ImageFond | null> {
+    return this.prisma.imageFond.findUnique({ where: { id }, select: { type: true, contenu: true } });
+  }
+
+  async enregistrerImageFond(id: string, image: ImageFond): Promise<void> {
+    const donnees = { type: image.type, contenu: new Uint8Array(image.contenu) };
+    await this.prisma.imageFond.upsert({ where: { id }, create: { id, ...donnees }, update: donnees });
   }
 
   async historique(limite = 20): Promise<ResumePartie[]> {

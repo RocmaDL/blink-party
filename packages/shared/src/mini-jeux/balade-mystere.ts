@@ -8,19 +8,17 @@ import type { IssueMiniJeu } from "./issue.js";
 
 export const ID_BALADE_MYSTERE = "balade-mystere";
 
-/**
- * Le moment de la partie : première série, seconde série (points doubles, moins de temps), puis une dernière balade aux
- * points triples. Le nombre de balades dépend de la vitesse des joueurs : il n’est pas annoncé.
- */
-export type SerieBalade = "premiere" | "double" | "finale";
-
 /** Ce que tous les écrans savent de la balade en cours. */
 export interface TourBalade {
   /** Numéro de la balade, à partir de 0. */
   manche: number;
-  serie: SerieBalade;
-  /** Les points sont multipliés par 1, 2 ou 3. */
+  /** Nombre de balades de la partie, connu d’avance. */
+  manches: number;
+  /** Les points sont multipliés par 1, ou par 2 à la dernière balade. */
   fois: number;
+  derniere: boolean;
+  /** Une balade pour de faux, avant le vrai jeu : rien n’y compte. */
+  entrainement: boolean;
 }
 
 /** Position en degrés décimaux (latitude de -90 à 90, longitude de -180 à 180). */
@@ -29,9 +27,15 @@ export interface PositionBalade {
   lon: number;
 }
 
-/** Message d’un téléphone : l’épingle posée pour la manche `manche` (numérotée à partir de 0). */
+/**
+ * Message d’un téléphone : où est mon épingle, et est-ce que j’ai fini. Envoyé à chaque déplacement de l’épingle ; le
+ * serveur garde le dernier reçu, qui compte à la fin du temps, verrouillé ou non.
+ */
 export interface MessageBaladeMystere extends PositionBalade {
+  /** Numéro de la balade (à partir de 0) : un message en retard ne pose rien sur la suivante. */
   manche: number;
+  /** « J’ai fini ». Se défait en renvoyant `false`. */
+  verrou: boolean;
 }
 
 /** Lieu révélé à la fin d’une manche. */
@@ -58,16 +62,24 @@ export type VueTeleBaladeMystere =
       video: { id: string; debut: number };
       /** La télé peut-elle jouer le son (réglage de la partie) ? */
       son: boolean;
-      /** Fin du chargement de la vidéo : le chrono part et les épingles sont acceptées (ms, horloge du serveur). */
+      /** Fin du chargement de la vidéo : le chrono part (ms, horloge du serveur). */
       ouvertA: number;
       /** Fin de la devinette (ms, horloge du serveur). */
       finMancheA: number;
-      /** Qui a déjà posé son épingle (jamais où : la télé est vue de tous), et qui cherche encore. */
-      repondus: IdJoueur[];
+      /** Les mêmes, en durées depuis le début de la manche : pour la voix, qui ne connaît pas l’heure. */
+      chargementMs: number;
+      devinetteMs: number;
+      /** Qui a une épingle sur la carte (jamais où : la télé est vue de tous). */
+      poses: IdJoueur[];
+      /** Parmi eux, qui a dit « J’ai fini ». */
+      finis: IdJoueur[];
+      /** Ceux dont on attend encore le « J’ai fini ». */
       attendus: IdJoueur[];
-      /** Si la vidéo ne se lance pas, la télé montre ces phrases : on joue quand même. Jamais la ville ni le pays. */
+      /** Indices déjà donnés à tous. Jamais la ville ni le pays. */
       indices: string[];
-      /** Classement provisoire, montré pendant le chargement quand la série change (null sinon). */
+      /** Tous les indices, à montrer si la vidéo ne se lance pas : on joue quand même. */
+      secours: string[];
+      /** Classement provisoire, montré pendant le chargement de la dernière balade (null sinon). */
       classement: { joueurId: IdJoueur; total: number }[] | null;
     })
   | (TourBalade & {
@@ -98,13 +110,17 @@ export type VueTelephoneBaladeMystere =
   | { etape: "intro"; regle: string }
   | (TourBalade & {
       etape: "devinette";
-      /** Avant cette heure, la vidéo se charge : la carte attend. */
+      /** Avant cette heure, la vidéo se charge : l’épingle se pose déjà, « J’ai fini » attend. */
       ouvertA: number;
       finMancheA: number;
-      /** Épingle déjà envoyée pour cette manche, ou null. */
-      envoye: PositionBalade | null;
-      /** Mon rang provisoire, montré pendant le chargement quand la série change (null sinon). */
-      rang: number | null;
+      /** Mon épingle telle que le serveur la garde, ou null. */
+      epingle: PositionBalade | null;
+      /** J’ai dit « J’ai fini ». */
+      fini: boolean;
+      /** Combien ont fini, sur combien de joueurs présents. */
+      finis: number;
+      presents: number;
+      indices: string[];
     })
   | (TourBalade & {
       etape: "revelation";
@@ -112,5 +128,7 @@ export type VueTelephoneBaladeMystere =
       /** Ma propre estimation, ou null si je n’ai rien posé. */
       mien: EstimationBalade | null;
       total: number;
+      /** Mon rang après cette balade. */
+      rang: number;
     })
   | { etape: "resultats"; rang: number; total: number; issue: IssueMiniJeu };

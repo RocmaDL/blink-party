@@ -1,7 +1,7 @@
 // Mesures sur beaucoup de parties simulées : les bots ont-ils l’air de joueurs, le rythme tient-il, le contenu change-t-il,
 // rien ne fuit-il ? Les bornes sont ici, chacune avec sa raison ; aucune n’est propre à un jeu.
 import type { IdJoueur, ModuleMiniJeu } from "../../src/mini-jeux/contrat.js";
-import { DUREE_JEU_MIN_S } from "../../src/mini-jeux/verification.js";
+import { ACTION_MIN_MS } from "../../src/mini-jeux/manches.js";
 import { Alea } from "../../src/moteur/alea.js";
 import type { EssaisMiniJeu } from "./essais.js";
 import { PartieEssai, type OptionsPartie } from "./partie-essai.js";
@@ -38,8 +38,8 @@ export const BORNES = {
   participation: 0.95,
   /** Personne n’attend plus de 15 s sans rien pouvoir faire : la durée maximale d’un gros événement (DESIGN.md, PRD). */
   tempsMortMs: 15_000,
-  /** Un mini-jeu dure au moins 5 minutes, explication et résultats non compris (règle de Rocma, 22/12/2026). */
-  dureeJeuMinMs: DUREE_JEU_MIN_S * 1000,
+  /** Une action laissée au joueur dure au moins 60 s (règle de Rocma, 28/12/2026) : on parle, on rit, on se ressert à boire. */
+  actionMs: ACTION_MIN_MS,
   /**
    * Deux parties au hasard commencent par la même question dans 2 % des cas au plus, soit 50 contenus équiprobables. Un
    * même mini-jeu tombe environ 4 fois dans une soirée de 8 tours : 6 paires, donc 12 % de risque de déjà-vu au plus.
@@ -261,6 +261,67 @@ export function mesurerDuree(m: ModuleMiniJeu, essais: EssaisMiniJeu<never, neve
     }
     return { n, aussitotMs: [Math.min(...aussitot), Math.max(...aussitot)], muetsMs: [Math.min(...muets), Math.max(...muets)] };
   });
+}
+
+/**
+ * Temps laissé pour jouer quand personne ne répond : la question restée le moins longtemps ouverte sur un téléphone, et
+ * laquelle. Une question que la fin du jeu coupe compte aussi : le joueur n’a pas eu plus de temps.
+ */
+export function mesurerTempsDeJouer(m: ModuleMiniJeu, parties = 5): { ms: number; ou: string } {
+  let ms = Number.POSITIVE_INFINITY;
+  let ou = "aucune question posée";
+  for (const n of new Set([m.declaration.joueursMin, m.declaration.joueursMax])) {
+    for (let i = 0; i < parties; i++) {
+      const p = new PartieEssai(m, n, { graine: graineDe(i) });
+      p.finir();
+      for (const joueur of p.joueurs) {
+        let ouverte = null as { question: string; a: number } | null;
+        for (const v of p.vues) {
+          if (v.cible !== joueur || v.sousPhase === "intro") continue;
+          const question = v.sousPhase === "jeu" ? m.bot.question(v.vue) : null;
+          if (question === (ouverte?.question ?? null)) continue;
+          if (ouverte && v.a - ouverte.a < ms) {
+            ms = v.a - ouverte.a;
+            ou = `« ${ouverte.question} », ${joueur}, ${n} joueurs`;
+          }
+          ouverte = question === null ? null : { question, a: v.a };
+        }
+      }
+    }
+  }
+  return { ms, ou };
+}
+
+export interface MesureEntrainement {
+  /** À quoi ressemble la table : « 3 joueurs muets »… */
+  table: string;
+  /** Durée de l’entraînement ; `ENTRAINEMENT_MAX_MS` quand c’est le moteur qui l’a arrêté. */
+  ms: number;
+}
+
+/** L’entraînement joué par des muets, des joueurs parfaits, des bots, et avec un départ suivi d’un retour. Lève les erreurs du jeu. */
+export function mesurerEntrainement(m: ModuleMiniJeu, essais: EssaisMiniJeu<never, never>, parties = 3): MesureEntrainement[] {
+  const mesures: MesureEntrainement[] = [];
+  for (const n of new Set([m.declaration.joueursMin, m.declaration.joueursMax])) {
+    for (let i = 0; i < parties; i++) {
+      const partie = (humains = n): PartieEssai => new PartieEssai(m, n, { graine: graineDe(i), humains, entrainement: true });
+      const noter = (table: string, p: PartieEssai): void => {
+        p.finir();
+        mesures.push({ table: `${n} joueurs ${table}`, ms: p.temps });
+      };
+      noter("muets", partie());
+      const parfaite = partie();
+      jouerParfait(parfaite, essais, parfaite.joueurs);
+      noter("qui répondent aussitôt", parfaite);
+      noter("bots", partie(0));
+      const departs = partie();
+      departs.deconnecter("j1");
+      departs.avancer(2000);
+      if (departs.etat.sousPhase === "jeu") departs.reconnecter("j1");
+      noter("muets, dont un qui part et revient", departs);
+    }
+  }
+  return mesures;
 }
 
 /** Part des paires de parties qui commencent par la même question (réponse attendue, ou vues de la première question). */

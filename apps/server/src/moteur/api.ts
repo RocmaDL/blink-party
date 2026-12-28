@@ -18,6 +18,8 @@ export interface ApiEffets {
   readonly caseBlink: IdCase;
   /** 2 pendant le Crépuscule, 1 sinon : multiplie cases bleues et rouges, péages et duels. */
   readonly facteurDuSoir: number;
+  /** Vrai pendant le dernier tour de la partie : ce qui ne servirait qu’au tour suivant n’a plus de sens. */
+  readonly dernierTour: boolean;
 
   joueur(id: IdJoueur): JoueurEtat;
   /** Joueurs qui jouent ce tour (ni retirés, ni en attente d’entrée). */
@@ -35,6 +37,8 @@ export interface ApiEffets {
    * Citerne. Toute perte qui n’enrichit personne passe par ici, et par nulle part ailleurs.
    */
   perdrePieces(id: IdJoueur, n: number, raison: string): number;
+  /** Plusieurs joueurs perdent d’un coup (`perdrePieces` dans `pertes`) : un seul versement à la Citerne, après toutes les pertes. */
+  perdreEnsemble(pertes: () => void): void;
   /** Prix payé à la banque (Tournesol, Serre, Lunette) : comme `perdrePieces`, et compté dans les dépenses du joueur. */
   depenser(id: IdJoueur, prix: number, raison: string): number;
   /** Prix d’un Blink ou d’un objet : dépensé, mais il ne coule pas dans la Citerne. */

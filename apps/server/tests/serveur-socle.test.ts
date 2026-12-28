@@ -112,8 +112,11 @@ describe("socle serveur", () => {
     joueur.room.send("reglages", { introduction: false });
     joueur.room.send("lancer", {});
     await attendre(() => tele.etat?.phase === "ordre_passage", "partie lancée");
-    joueur.room.send("action", { type: "lancer_de" });
-    await attendre(() => tele.evenements.length >= 2, "événements émis");
+    // Le dé d’ordre n’a pas de délai : il se relance à chaque égalité.
+    const relance = setInterval(() => {
+      if (joueur.prive?.actionAttendue?.type === "de_ordre") joueur.room.send("action", { type: "lancer_de" });
+    }, 50);
+    await attendre(() => tele.evenements.length >= 2, "événements émis").finally(() => clearInterval(relance));
     const avant = new Set(tele.evenements);
     const jeton = tele.jeton;
     await a.jeu.arreter();
@@ -129,7 +132,12 @@ describe("socle serveur", () => {
     expect(tele2.etat?.version).toBe(version);
     expect(tele2.evenements).toEqual([]);
     const retour = suivre(await b.client.joinById(code, { role: "joueur", appareilId: "appareil-reprise" }));
-    await attendre(() => tele2.evenements.length > 0, "la partie repart au retour du joueur");
+    // La partie attend peut-être justement son dé : il le lance dès qu’on le lui demande.
+    const relance2 = setInterval(() => {
+      const type = retour.prive?.actionAttendue?.type;
+      if (type === "de_ordre" || type === "mon_tour") retour.room.send("action", { type: "lancer_de" });
+    }, 50);
+    await attendre(() => tele2.evenements.length > 0, "la partie repart au retour du joueur").finally(() => clearInterval(relance2));
     expect(tele2.evenements.filter((id) => avant.has(id))).toEqual([]);
     await retour.room.leave();
     await tele2.room.leave();

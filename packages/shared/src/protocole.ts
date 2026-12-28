@@ -2,7 +2,8 @@
 // Voir mvp/02-architecture.md. Toute évolution doit être notée dans CHANGELOG.md (la branche refonte/plateau-godot rompt la compatibilité : tour par tour).
 
 import type { Astre, Couleur, DureeMinutes, IdObjet } from "./constantes.js";
-import type { ChoixPari, PariPrive } from "./paris.js";
+import type { IdNouveaute } from "./evolution.js";
+import type { ChoixPari, PariPrive, ParisAvancePrive, SelectionPari } from "./paris.js";
 import type { CoteTournesol } from "./plateau.js";
 
 export type IdJoueur = string;
@@ -40,7 +41,7 @@ export type OptionsEntree =
 
 export type Phase =
   | "lobby"
-  | "introduction" // Ajout : règles, « Tous prêts ? », visite guidée du plateau (passable par le Capitaine)
+  | "introduction" // film `intro` (passable par tous d’accord, ou par le Capitaine)
   | "ordre_passage" // début de partie : chaque joueur frappe un dé, l’ordre est fixé pour toute la partie
   | "annonce_tour" // « Tour 3 / 8 » : survol du plateau, navette ouverte, Blink (8 s)
   | "tour_joueur" // le tour d’un seul joueur (`joueurActifId`), découpé en étapes (`etape`)
@@ -53,18 +54,20 @@ export type Phase =
 /** Étapes du tour d’un joueur (phase `tour_joueur`). */
 export type EtapeTourJoueur =
   | "annonce" // « Au tour de Léa » (`annonce_joueur` de rythme.json, comme les autres durées)
-  | "choix" // objets facultatifs puis dé (`choix_max`, dé automatique ensuite)
+  | "choix" // objets facultatifs puis dé, sans délai
   | "de" // le dé tourne puis s’arrête (`de`)
   | "deplacement" // le pion saute case par case (`saut_case` par case, `vol_navette` en navette)
-  | "route" // embranchement : choix de la prochaine case (`route_max`)
-  | "blink" // le joueur passe sur le Blink et le prend d’office : cérémonie (`achat_blink`, puis `blink_deplace`)
-  | "station" // Station, à l’arrêt ou en passant (`pasRestants` > 0) : achats (`achat_max`)
-  | "attraction" // Serre, Lunette, Pie ou Cueillette, à l’arrêt ou en passant : choix (`attraction_max`, `cueillette_max`)
+  | "route" // embranchement : choix de la prochaine case, sans délai
+  | "blink" // sur le Blink avec de quoi le payer : `blinkPropose` attend « acheter » ou « laisser », puis la cérémonie s’il achète
+  | "halte" // devant une Station ou une attraction : entrer, ou passer sans animation (`EtatPublic.halte`)
+  | "station" // Station, à l’arrêt ou en passant (`pasRestants` > 0) : achats, sans délai
+  | "attraction" // Serre, Lunette, Pie ou Cueillette, à l’arrêt ou en passant : choix, sans délai
   | "case" // effet de la case d’arrivée (`effet_case`, scènes `scene_max` au plus)
-  | "duel" // le pion a fini son lancer sur une case occupée : deux dés (`duel_max`)
+  | "duel" // le pion a fini son lancer sur une case occupée : deux dés, sans délai
   | "fin"; // la carte du joueur se met à jour (`fin_joueur`)
 
-export type SousPhaseMiniJeu = "intro" | "jeu" | "resultats";
+/** `intro` : film (ou rappel) ; `entrainement` : une manche pour de faux, la première fois seulement. */
+export type SousPhaseMiniJeu = "intro" | "entrainement" | "jeu" | "resultats";
 
 // ---------- État public (diffusé à tous par le message « etat ») ----------
 
@@ -101,6 +104,26 @@ export interface MiniJeuPublic {
   /** Numéro du clin d’œil dans la partie (1, 2, 3…). */
   numero: number;
   sousPhase: SousPhaseMiniJeu;
+  /** Pendant `entrainement` : ceux qui veulent passer, et combien de voix il faut. `cle` : à renvoyer dans `passer`. */
+  entrainement?: VoteDePassage;
+}
+
+/** Un écran que l’on passe quand tous les humains connectés sont d’accord (film, entraînement). */
+export interface VoteDePassage {
+  /** `presentation:<id>` ou `entrainement:<numero du mini-jeu>` : le message `passer` la renvoie telle quelle. */
+  cle: string;
+  passes: IdJoueur[];
+  attendus: number;
+}
+
+/** Film joué par la télé (`presentations.json`), pendant que les téléphones proposent de le passer. */
+export interface PresentationPublique extends VoteDePassage {
+  id: string;
+  titre: string;
+  /** Une ou deux phrases, pour le téléphone et pour une télé sans le fichier. */
+  resume: string;
+  /** Fin de secours (ms serveur) si la télé ne dit rien. */
+  finA: number;
 }
 
 export interface ResultatFinal {
@@ -133,8 +156,18 @@ export interface EtatPublic {
   sousPhase: SousPhaseMiniJeu | null;
   /** Horloge du serveur en millisecondes, pour calculer le décalage côté web. */
   maintenantServeur: number;
-  /** Fin de la phase minutée en cours, ou null. */
+  /** Fin de la phase minutée en cours, ou null. Toujours null quand on attend la décision d’un joueur sur le plateau. */
   phaseFinA: number | null;
+  /** Décision attendue sur le plateau : de qui, et depuis quand (ms serveur). Au bout de 30 s, `capitaine:passer` est accepté. */
+  attente?: { joueurs: IdJoueur[]; depuis: number } | null;
+  /** Film en cours, ou null. */
+  presentation?: PresentationPublique | null;
+  /** Halte proposée (étape `halte`) : la télé le dit d’une ligne, sans bouger la caméra. */
+  halte?: { joueurId: IdJoueur; lieu: LieuHalte; nom: string; caseId: IdCase } | null;
+  /** Blink proposé (étape `blink`, avant la réponse). */
+  blinkPropose?: { joueurId: IdJoueur; prix: number } | null;
+  /** Au podium : dessins et mèmes gardés, à revoir sur `/souvenirs/<jeton>`. */
+  souvenirs?: { jeton: string; nombre: number } | null;
   reglages: {
     dureeMinutes: DureeMinutes;
     toursTotal: number;
@@ -146,7 +179,7 @@ export interface EtatPublic {
     /** Ajout : introduction de début de partie (défaut `true`), réglée par le Capitaine dans le lobby. */
     introduction?: boolean;
   };
-  /** Ajout : étape de l’introduction (phase `introduction`), null hors phase. */
+  /** Étape de l’introduction, null hors phase. Depuis le 28/12/2026 : toujours `regles`, pendant le film `intro`. */
   introduction?: { etape: "regles" | "prets" | "visite"; prets: IdJoueur[] } | null;
   /** Ajout : notion en cours d’affichage (« une notion, un moment »), remise à null à l’étape suivante. */
   notion?: { notion: string; texte: string; premiere: boolean } | null;
@@ -174,8 +207,10 @@ export interface EtatPublic {
      */
     navettesOuvertes?: number[];
     caseBlink: IdCase;
-    /** Prix de base, payé par un joueur sans Blink. Le prix de chacun est `joueurs[].prixBlink`. */
+    /** Prix du prochain Blink. `joueurs[].prixBlink` donne celui de chacun (le même pour tous, sauf promotion). */
     prixBlink: number;
+    /** Nouveautés déjà ouvertes (evolution.ts). Absent : serveur plus ancien, tout est ouvert. Le type à montrer : `typeVisible`. */
+    nouveautes?: IdNouveaute[];
     /** Ajout : route ouverte à la sortie de la Clairière, et prix pour tourner le Grand Tournesol vers l’autre. */
     tournesol?: { cote: CoteTournesol; prix: number };
     /** Ajout : pièces dans la Citerne (case C0). S’arrêter pile dessus les gagne toutes. */
@@ -346,9 +381,11 @@ export interface PiegePublic {
 export interface StationPublic {
   /** `prixRemise` (ajout) : prix payé par l’acheteur présent quand la remise de rattrapage s’applique. */
   offres: { objet: IdObjet; prix: number; stock: number; prixRemise?: number }[];
+  /** Objet que l’acheteur regarde sur son téléphone, ou null. */
+  regarde?: IdObjet | null;
   /** Joueurs arrêtés à la Station ce tour-ci. */
   presents: IdJoueur[];
-  /** Fin de la fenêtre d’achat (ms serveur), ou null si fermée. */
+  /** Toujours null depuis le 28/12/2026 : l’acheteur prend son temps. */
   fenetreFinA: number | null;
 }
 
@@ -359,6 +396,10 @@ export type ActionAttendue =
   | { type: "attente" }
   /** Ajout (tour par tour) : début de partie, le joueur frappe son dé d’ordre de passage (`lancer_de`). */
   | { type: "de_ordre" }
+  /** Sur le Blink, avec de quoi le payer. Répondre par `repondre_blink`. `reste` : pièces après l’achat. */
+  | { type: "blink"; prix: number; pieces: number; reste: number }
+  /** Devant une Station ou une attraction. Répondre par `repondre_halte`. */
+  | { type: "halte"; lieu: LieuHalte; nom: string; description: string; enPassant: boolean }
   /** Ajout : c’est mon tour (étapes choix et dé) ; objets utilisables avant de lancer le dé. */
   | { type: "mon_tour"; objetsUtilisables: IdObjet[]; deJaLance: boolean }
   | {
@@ -399,6 +440,9 @@ export type ActionAttendue =
   | { type: "duel"; adversaireId: IdJoueur; mise: number; deJaLance: boolean }
   | { type: "mini_jeu" };
 
+/** Où l’on peut faire halte : la Station ou une attraction. */
+export type LieuHalte = "boutique" | IdAttraction;
+
 export interface OffreStation {
   objet: IdObjet;
   prix: number;
@@ -419,6 +463,8 @@ export interface EtatPrive {
   actionAttendue: ActionAttendue | null;
   /** Ajout : son pari sur le dé du joueur actif. Absent : il ne parie pas (son propre tour, « Un dé pour tous »…). */
   pari?: PariPrive;
+  /** Paris d’avance et combinés sur les prochains dés. Absent : paris pas encore ouverts, ou mon propre tour. */
+  parisAvance?: ParisAvancePrive;
   /** Ajout : un bot joue à la place de ce joueur pour l’instant (outil de secours) ; il retrouvera la main. */
   confie?: true;
   /** Profil pré-rempli depuis la base si l’appareil est connu. */
@@ -435,6 +481,10 @@ export type ActionJoueur =
   | { type: "lancer_de" }
   | { type: "utiliser_objet"; objet: IdObjet; cible?: IdJoueur; valeur?: number }
   | { type: "choisir_route"; direction: IdCase }
+  | { type: "repondre_blink"; acheter: boolean }
+  | { type: "repondre_halte"; entrer: boolean }
+  /** Objet que l’acheteur regarde à la Station, pour le montrer à la télé ; null : aucun. */
+  | { type: "station_regarder"; objet: IdObjet | null }
   | { type: "station_acheter"; objet: IdObjet }
   | { type: "station_fermer" }
   /** Ajout : choix de l’objet gratuit du gagnant d’un mini-jeu. */
@@ -450,7 +500,11 @@ export type ActionJoueur =
   /** Ajout : parier sur le dé du joueur actif, ou changer de pari, tant que `EtatPrive.pari.ouvert`. `mise` ignorée à zéro pièce. */
   | { type: "parier"; choix: ChoixPari; mise: number }
   /** Ajout : ne pas parier sur ce dé (le lancer n’attend plus ce joueur). */
-  | { type: "passer_pari" };
+  | { type: "passer_pari" }
+  /** Parier d’avance : une sélection = pari simple, deux à quatre = combiné (tout juste ou rien). La mise est retirée tout de suite. */
+  | { type: "parier_avance"; selections: SelectionPari[]; mise: number }
+  /** Annuler un pari d’avance dont aucun dé n’est encore parti : la mise est rendue. */
+  | { type: "annuler_pari_avance"; id: string };
 
 // ---------- Événements à animer sur la Télé (message « evenements ») ----------
 
@@ -471,6 +525,10 @@ export type Evenement = { id: string; tour: number } & (
    * la télé pour cet événement : il se montre pendant que le pion part.
    */
   | { type: "paris"; resultats: { joueurId: IdJoueur; delta: number; pieces: number; serie: number; bonus: number }[]; citerne?: number }
+  /** Un pari d’avance se règle : combiné gagné ou perdu, ou mise rendue (`rendu`). `pieces` : nouveau total du joueur. */
+  | { type: "pari_avance"; joueurId: IdJoueur; combine: boolean; gagne: boolean; rendu?: true; delta: number; pieces: number }
+  /** Une nouveauté s’ouvre à l’annonce du tour : ces cases changent de visage. Voix `nouveaute.<id>`. */
+  | { type: "nouveaute"; nouveaute: IdNouveaute; titre: string; texte: string; cases: IdCase[]; dureeMs: number }
   /** Déplacement forcé (Téléportation, Recul, échange de places) : le pion rejoint la dernière case de `chemin`. */
   | { type: "deplacement"; joueurId: IdJoueur; chemin: IdCase[] }
   /** Ajout (tour par tour) : fin du dé d’ordre de passage. `ordre` est vide tant qu’une égalité reste à relancer. */
@@ -484,7 +542,8 @@ export type Evenement = { id: string; tour: number } & (
   | { type: "blink_vole"; voleurId: IdJoueur; victimeId: IdJoueur }
   | { type: "blink_deplace"; de: IdCase; vers: IdCase }
   | { type: "objet_gagne"; joueurId: IdJoueur; source: "station" | "cadeau" | "mini_jeu" | "chaos" | "evenement" | "serre" }
-  | { type: "chaos"; joueurId: IdJoueur; evenementChaos: string; libelle: string; description: string }
+  /** `bon` : le sort est favorable. Voix `chaos.alerte`, puis `chaos.<evenementChaos>`. */
+  | { type: "chaos"; joueurId: IdJoueur; evenementChaos: string; libelle: string; description: string; bon?: boolean }
   | { type: "rattrapage"; joueurId: IdJoueur; description: string }
   /** `nom` « evenement » : événement du plateau, `donnees` est un `DonneesSceneEvenement`. */
   | { type: "scene"; nom: string; dureeMs: number; donnees?: Record<string, unknown> }
@@ -547,6 +606,12 @@ export interface MessagesClient {
   pause: { active: boolean };
   /** Ajout : le Capitaine donne son rang à un autre joueur connecté (pas un bot), dans toutes les phases. */
   "capitaine:donner": { joueurId: IdJoueur };
+  /** Le Capitaine joue le choix par défaut à la place de ceux que l’on attend (30 s après `attente.depuis`). */
+  "capitaine:passer": Record<string, never>;
+  /** Voter pour passer l’écran en cours (film ou entraînement) ; ignoré si `cle` n’est plus celle de l’écran. */
+  passer: { cle: string };
+  /** La télé a fini le film, ou ne peut pas le jouer (`absente` : le serveur laisse le temps de lire le résumé). */
+  "tele:presentation": { id: string; etat: "finie" | "absente" };
   /** Ajout : le joueur quitte la partie (retiré dans le lobby, remplacé par un bot en partie). */
   quitter: Record<string, never>;
   lancer: Record<string, never>;

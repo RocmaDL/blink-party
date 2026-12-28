@@ -1,18 +1,21 @@
 // Créé par « npm run nouveau-mini-jeu » : tests du mini-jeu « Mème pas peur ».
 // 1. Les essais rangés par famille (docs/mini-jeux/normes.md) ; le banc commun y ajoute conformité, bots, rythme, écrans.
-// 2. Les fonctions pures et les données : catalogue de modèles, réserve de légendes, goûts des bots, nettoyage des textes.
+// 2. Les souvenirs, puis les fonctions pures et les données : catalogue de modèles, réserve de légendes, goûts des bots, textes.
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  lireSouvenirMeme,
   MEME_DOSSIER_IMAGES,
   MEME_RELANCES_MAX,
   MEME_TEXTE_MAX,
   MEME_ZONES_MAX,
+  modeleDuMeme,
   type MancheMeme,
   type VoteMeme,
   type VueTeleMemePasPeur,
   type VueTelephoneMemePasPeur,
 } from "@blink/shared";
+import type { ResultatMiniJeu } from "../src/mini-jeux/contrat.js";
 import { memePasPeur } from "../src/mini-jeux/meme-pas-peur.js";
 import { interet } from "../src/mini-jeux/meme-pas-peur-bot.js";
 import { IMAGES, PASSE_PARTOUT, THEMES } from "../src/mini-jeux/meme-pas-peur-contenu.js";
@@ -28,19 +31,22 @@ const blague = (id: string, manche: number, i = 0) => `Blague inédite ${"abcdef
 const manche = (p: PartieEssai, id = "j1") => p.vue<{ manche: MancheMeme }>(id).manche;
 
 /** Ce joueur envoie un mème. */
-function ecrire(p: PartieEssai, id: string, { choix = 0, textes, ...reste }: { choix?: number; textes?: string[]; secours?: boolean } = {}): string | null {
+function ecrire(p: PartieEssai, id: string, { choix = 0, textes, ...reste }: { choix?: number; textes?: string[]; secours?: boolean; brouillon?: true } = {}): string | null {
   return p.envoyer(id, { manche: manche(p, id).numero, choix, textes: textes ?? [blague(id, manche(p, id).numero)], ...reste });
 }
 /** Ce joueur demande un autre modèle. */
 const relancer = (p: PartieEssai, id: string): string | null => p.envoyer(id, { manche: manche(p, id).numero, relance: p.vue<Tel<"ecriture">>(id).supports.length });
 const voter = (p: PartieEssai, id: string, vote: VoteMeme): string | null => p.envoyer(id, { manche: manche(p, id).numero, passage: p.vue<{ passage: number }>(id).passage, vote });
 const etape = (p: PartieEssai, cible = "j1") => p.vue<{ etape: string }>(cible).etape;
-const jusquaVote = (p: PartieEssai): void => p.jusqua(() => etape(p) === "vote", "l’ouverture du vote");
+const jusquaEtape = (p: PartieEssai, quoi: string): void => p.jusqua(() => etape(p) === quoi, `l’étape « ${quoi} »`);
+const jusquaVote = (p: PartieEssai): void => jusquaEtape(p, "vote");
 const auteurDuPassage = (p: PartieEssai): string => p.joueurs.find((id) => p.vue<Tel<"vote">>(id).mien) as string;
+/** Ce joueur donne son coup de cœur au mème de `auteur`. */
+const aimer = (p: PartieEssai, id: string, auteur: string): string | null =>
+  p.envoyer(id, { manche: manche(p, id).numero, coeur: p.vue<Tel<"coeur">>(auteur).memes.findIndex((m) => m.mien) });
 
-/** Toute la table écrit ; puis, à chaque passage, `voteDe(votant, auteur)` décide. S’arrête à la manche suivante. */
-function jouerManche(p: PartieEssai, voteDe: (votant: string, auteur: string) => VoteMeme | null): void {
-  const numero = manche(p).numero;
+/** Toute la table écrit ; à chaque passage, `voteDe(votant, auteur)` décide. S’arrête au coup de cœur. */
+function jouerVotes(p: PartieEssai, voteDe: (votant: string, auteur: string) => VoteMeme | null): void {
   for (const id of p.joueurs) ecrire(p, id);
   for (let i = 0; i < p.n; i++) {
     jusquaVote(p);
@@ -51,8 +57,21 @@ function jouerManche(p: PartieEssai, voteDe: (votant: string, auteur: string) =>
     }
     p.jusqua(() => etape(p) !== "vote", "la fin du vote");
   }
-  p.jusqua(() => p.etat.sousPhase !== "jeu" || (etape(p) === "ecriture" && manche(p).numero !== numero), "la manche suivante");
+  jusquaEtape(p, "coeur");
 }
+/** …puis `coeurDe(joueur)` : l’auteur à qui il donne son coup de cœur. S’arrête aux auteurs. */
+function jouerManche(p: PartieEssai, voteDe: (votant: string, auteur: string) => VoteMeme | null, coeurDe: (joueur: string) => string | null = () => null): void {
+  jouerVotes(p, voteDe);
+  for (const id of p.joueurs) {
+    const auteur = coeurDe(id);
+    if (auteur) expect(aimer(p, id, auteur)).toBeNull();
+  }
+  jusquaEtape(p, "auteurs");
+}
+const mancheSuivante = (p: PartieEssai): void => p.jusqua(() => p.etat.sousPhase !== "jeu" || etape(p) === "ecriture", "la manche suivante");
+/** Points de chacun, d’après le dévoilement des auteurs. */
+const pointsDe = (p: PartieEssai) => Object.fromEntries(p.vue<Tele<"auteurs">>("tele").memes.map((m) => [m.auteurId, m.points]));
+const totaux = (p: PartieEssai) => Object.fromEntries(p.joueurs.map((id) => [id, p.vue<Tel<"auteurs">>(id).total]));
 
 /** Vues de la télé d’une étape, sans les répétitions. */
 function vuesTele<E extends VueTeleMemePasPeur["etape"]>(p: PartieEssai, quoi: E, cle: (v: Tele<E>) => string): Tele<E>[] {
@@ -62,21 +81,20 @@ function vuesTele<E extends VueTeleMemePasPeur["etape"]>(p: PartieEssai, quoi: E
 }
 const manchesJouees = (p: PartieEssai) => vuesTele(p, "ecriture", (v) => String(v.manche.numero)).map((v) => v.manche);
 const passagesJoues = (p: PartieEssai) => vuesTele(p, "passage", (v) => `${v.manche.numero}/${v.passage}`);
-/** Avance jusqu’à la manche de ce format, sans rien écrire. */
-const jusquaFormat = (p: PartieEssai, format: MancheMeme["format"]): void => p.jusqua(() => etape(p) === "ecriture" && manche(p).format === format, `la manche « ${format} »`);
+const auteursVus = (p: PartieEssai) => vuesTele(p, "auteurs", (v) => String(v.manche.numero));
 
 const bots = (t: TableEssai, n: number, graine: number) => {
   const p = t.partie(n, { humains: 0, graine });
   p.finir();
   return p;
 };
-/** Douze parties de bots par taille de table, toutes entre 300 et 390 secondes. */
-const dureeTenue = (t: TableEssai, tailles: readonly number[]): void => {
+/** Huit parties de bots par taille de table : la durée reste celle d’un jeu qui respire, loin du garde-fou. */
+const dureeTenue = (t: TableEssai, tailles: readonly number[], maxMs: number): void => {
   for (const n of tailles) {
-    for (let graine = 1; graine <= 12; graine++) {
+    for (let graine = 1; graine <= 8; graine++) {
       const { temps } = bots(t, n, graine);
-      expect(temps, `${n} joueurs, tirage ${graine}`).toBeGreaterThanOrEqual(300_000);
-      expect(temps, `${n} joueurs, tirage ${graine}`).toBeLessThanOrEqual(390_000);
+      expect(temps, `${n} joueurs, tirage ${graine}`).toBeGreaterThanOrEqual(120_000);
+      expect(temps, `${n} joueurs, tirage ${graine}`).toBeLessThanOrEqual(maxMs);
     }
   }
 };
@@ -84,32 +102,76 @@ const dureeTenue = (t: TableEssai, tailles: readonly number[]): void => {
 verifierMiniJeu<VueTelephoneMemePasPeur, undefined>(memePasPeur, {
   parfait({ vue, joueur }) {
     if (vue.etape === "ecriture") return vue.envoye ? null : { manche: vue.manche.numero, choix: 0, textes: [blague(joueur, vue.manche.numero)] };
-    if (vue.etape === "vote") return vue.vote ? null : { manche: vue.manche.numero, passage: vue.passage, vote: vue.coeur ? "coeur" : "pour" };
+    if (vue.etape === "vote") return vue.vote ? null : { manche: vue.manche.numero, passage: vue.passage, vote: "pour" };
+    if (vue.etape === "coeur") return vue.choix === null ? { manche: vue.manche.numero, coeur: vue.memes.findIndex((m) => !m.mien) } : null;
     return null;
   },
 
   regle: {
-    "chacun écrit, puis chaque mème passe une fois : lecture, vote, verdict avec l’auteur": (t) => {
+    "chacun écrit, puis chaque mème passe une fois : lecture, vote, verdict ; enfin tous ensemble, et les auteurs": (t) => {
       const p = t.partie(3);
-      jouerManche(p, () => "pour");
+      jouerManche(p, () => "pour", (id) => (id === "j1" ? "j2" : "j1"));
       const passages = passagesJoues(p);
-      expect(passages.map((v) => v.verdict?.auteurId).sort()).toEqual(["j1", "j2", "j3"]);
-      for (const v of passages) expect(v.meme.textes[0]).toBe(blague(v.verdict!.auteurId, 1));
-      const modes = p.vues.flatMap((v) => (v.cible === "tele" && (v.vue as Tele<"passage">).etape === "passage" ? [(v.vue as Tele<"passage">).mode] : []));
-      expect(modes.filter((m, i) => m !== modes[i - 1]).slice(0, 6)).toEqual(["lecture", "vote", "verdict", "lecture", "vote", "verdict"]);
+      expect(passages).toHaveLength(3);
+      expect(passages.map((v) => v.meme.textes[0]).sort()).toEqual(p.joueurs.map((id) => blague(id, 1)));
+      const etapes = p.vues.flatMap(({ cible, vue }) => (cible === "tele" ? [(vue as Tele<"passage">).mode ?? (vue as { etape: string }).etape] : []));
+      expect(etapes.filter((m, i) => m !== etapes[i - 1])).toEqual(["intro", "ecriture", ...Array.from({ length: 3 }, () => ["lecture", "vote", "verdict"]).flat(), "coeur", "auteurs"]);
+      // Le coup de cœur les montre tous, dans l’ordre où ils sont passés ; les auteurs, à la même place.
+      const [coeur] = vuesTele(p, "coeur", () => "un");
+      expect(coeur!.memes).toEqual(passages.map((v) => v.meme));
+      const { memes } = p.vue<Tele<"auteurs">>("tele");
+      expect(memes.map((m) => m.textes)).toEqual(passages.map((v) => v.meme.textes));
+      for (const m of memes) expect(m.textes[0]).toBe(blague(m.auteurId, 1));
     },
-    "les manches changent : au hasard, à thème, puis la finale, et chacun a toujours son propre modèle": (t) => {
+    "deux manches : un sujet libre, puis un sujet imposé, et chacun a toujours son propre modèle": (t) => {
       const p = t.partie(3);
-      const formats: string[] = [];
       while (p.etat.sousPhase === "jeu") {
-        formats.push(manche(p).format);
-        if (manche(p).format === "theme") expect(THEMES.map((x) => x.titre)).toContain(manche(p).theme);
         expect(new Set(p.joueurs.map((id) => p.vue<Tel<"ecriture">>(id).supports[0]!.src)).size).toBe(3);
         jouerManche(p, () => "pour");
+        mancheSuivante(p);
       }
-      expect(formats.slice(0, 2)).toEqual(["hasard", "theme"]);
-      expect(formats).toContain("finale");
-      expect(manchesJouees(p).filter((m) => m.titre === "Finale")).toHaveLength(1);
+      const manches = manchesJouees(p);
+      expect(manches.map((m) => [m.numero, m.manches, m.format])).toEqual([[1, 2, "hasard"], [2, 2, "theme"]]);
+      expect(THEMES.map((x) => x.titre)).toContain(manches[1]!.theme);
+    },
+    "coup de cœur : un seul par joueur, jamais pour soi, et on peut en changer jusqu’à la fin": (t) => {
+      const p = t.partie(4);
+      jouerVotes(p, () => "bof");
+      const { memes } = p.vue<Tel<"coeur">>("j1");
+      expect(memes.map((m) => m.mien).filter(Boolean)).toHaveLength(1);
+      expect(aimer(p, "j1", "j1")).toBe("Pas de coup de cœur pour toi-même.");
+      expect(p.vue<Tel<"coeur">>("j1").choix).toBeNull();
+      expect(aimer(p, "j1", "j2")).toBeNull();
+      expect(aimer(p, "j1", "j3")).toBeNull();
+      expect(memes[p.vue<Tel<"coeur">>("j1").choix!]!.textes[0]).toBe(blague("j3", 1));
+      expect(p.vue<Tele<"coeur">>("tele")).toMatchObject({ votes: 1, attendus: 4 });
+      jusquaEtape(p, "auteurs");
+      expect(Object.fromEntries(p.vue<Tele<"auteurs">>("tele").memes.map((m) => [m.auteurId, m.coeurs]))).toEqual({ j1: 0, j2: 0, j3: 1, j4: 0 });
+    },
+    "un seul mème dans la manche : pas de coup de cœur, on passe à son auteur": (t) => {
+      const p = t.partie(3);
+      ecrire(p, "j2");
+      p.jusqua(() => etape(p) === "auteurs", "les auteurs");
+      expect(vuesTele(p, "coeur", () => "un")).toHaveLength(0);
+      expect(p.vue<Tele<"auteurs">>("tele").memes).toMatchObject([{ auteurId: "j2", coeurs: 0 }]);
+    },
+    "l’entraînement : une image chacun, un seul mème montré et voté, et rien d’autre, en moins de 90 s": (t) => {
+      for (const n of [3, 8]) {
+        const p = t.partie(n, { entrainement: true });
+        expect(p.vue<Tel<"ecriture">>("j1")).toMatchObject({ manche: { essai: true, titre: "Essai" }, relances: 0, prochain: null });
+        for (const id of p.joueurs) ecrire(p, id);
+        jusquaVote(p);
+        expect(p.vue("tele")).toMatchObject({ passage: 0, passages: 1 });
+        for (const id of p.joueurs) voter(p, id, "pour");
+        p.finir();
+        expect(manchesJouees(p)).toHaveLength(1);
+        expect(passagesJoues(p)).toHaveLength(1);
+        expect(vuesTele(p, "coeur", () => "un")).toHaveLength(0);
+        // Une table muette le finit aussi.
+        const muette = t.partie(n, { entrainement: true });
+        muette.finir();
+        expect(muette.temps).toBeLessThan(90_000);
+      }
     },
     "cinq autres modèles par manche, un par un, puis plus aucun": (t) => {
       const p = t.partie(3);
@@ -125,15 +187,14 @@ verifierMiniJeu<VueTelephoneMemePasPeur, undefined>(memePasPeur, {
       expect(p.vue<Tel<"ecriture">>("j1").supports).toHaveLength(MEME_RELANCES_MAX + 1);
       expect(p.vue<Tel<"ecriture">>("j2")).toMatchObject({ relances: MEME_RELANCES_MAX });
       jouerManche(p, () => "pour");
+      mancheSuivante(p);
       expect(p.vue<Tel<"ecriture">>("j1")).toMatchObject({ relances: MEME_RELANCES_MAX });
     },
-    "à huit, toutes les relances utilisées à chaque manche : jamais deux fois le même modèle, jusqu’à la dernière manche": (t) => {
+    "à huit, toutes les relances utilisées aux deux manches : jamais deux fois le même modèle": (t) => {
       for (const secours of [false, true]) {
         for (const graine of [1, 2, 3]) {
           const p = t.partie(8, { graine });
           const montres = new Set<string>();
-          let manches = 0;
-          // Une table qui ne vote pas et n’écrit que des mèmes très courts : le plus de manches possible.
           while (p.etat.sousPhase === "jeu") {
             for (const id of p.joueurs) for (let i = 0; i < MEME_RELANCES_MAX; i++) expect(relancer(p, id)).toBeNull();
             const vus = p.joueurs.flatMap((id) => p.vue<Tel<"ecriture">>(id).supports.map((x) => x.src));
@@ -142,16 +203,14 @@ verifierMiniJeu<VueTelephoneMemePasPeur, undefined>(memePasPeur, {
               for (const src of vus) expect(montres.has(src), src).toBe(false);
               expect(vus.every((src) => src.startsWith("https://i.imgflip.com/"))).toBe(true);
             }
-            const numero = manche(p).numero;
             for (const [i, id] of p.joueurs.entries()) {
               const choix = i % (MEME_RELANCES_MAX + 1);
               montres.add(p.vue<Tel<"ecriture">>(id).supports[choix]!.src);
               expect(ecrire(p, id, { choix, secours, textes: ["Oui"] })).toBeNull();
             }
-            manches++;
-            p.jusqua(() => p.etat.sousPhase !== "jeu" || (etape(p) === "ecriture" && manche(p).numero !== numero), "la manche suivante");
+            mancheSuivante(p);
           }
-          expect(manches).toBeGreaterThanOrEqual(3);
+          expect(manchesJouees(p)).toHaveLength(2);
         }
       }
     },
@@ -166,13 +225,8 @@ verifierMiniJeu<VueTelephoneMemePasPeur, undefined>(memePasPeur, {
       expect(ecrire(p, "j1", { choix: 1, textes: ["Finalement celui-là"] })).toBeNull();
       ecrire(p, "j2");
       ecrire(p, "j3");
-      const sien = Array.from({ length: 3 }, () => {
-        jusquaVote(p);
-        const v = p.vue<Tele<"passage">>("tele");
-        const a = auteurDuPassage(p);
-        p.finDeQuestion("j1");
-        return [a, v.meme] as const;
-      }).find(([a]) => a === "j1")![1];
+      p.jusqua(() => etape(p) === "auteurs", "les auteurs");
+      const sien = p.vue<Tele<"auteurs">>("tele").memes.find((m) => m.auteurId === "j1")!;
       expect(sien.support.src).toBe(supports[1]!.src);
       expect(sien.textes[0]).toBe("Finalement celui-là");
     },
@@ -190,98 +244,69 @@ verifierMiniJeu<VueTelephoneMemePasPeur, undefined>(memePasPeur, {
       // Les bots changent parfois de modèle, comme des joueurs.
       expect(relances).toBeGreaterThan(0);
     },
-    "le podium montre les meilleurs mèmes, du troisième au premier": (t) => {
-      const p = t.partie(3);
-      p.finir();
-      const q = bots(t, 5, 4);
-      const podium = vuesTele(q, "podium", (v) => String(v.rang));
-      expect(podium.map((v) => v.rang)).toEqual([3, 2, 1]);
-      const tous = passagesJoues(q).map((v) => v.verdict!.points).sort((a, b) => b - a);
-      expect(podium.map((v) => v.meme.points)).toEqual([tous[2], tous[1], tous[0]]);
-      expect(q.vue<Tele<"resultats">>("tele").meilleur).toEqual(podium[2]!.meme);
-      expect(vuesTele(p, "podium", (v) => String(v.rang))).toHaveLength(0);
-    },
   },
 
   score: {
-    "tout le monde aime : 1000 ; un « contre » efface un « pour », un « bof » ne donne rien, et 0 au pire": (t) => {
+    "« Drôle » donne 100 points, « Bof » 50, « Pas drôle » rien, et l’auteur ne vote pas pour lui-même": (t) => {
       const p = t.partie(4);
-      // Trois votants par mème. j1 : 3 pour. j2 : 2 pour, 1 contre. j3 : 1 pour, 2 bof. j4 : 3 contre.
       const votes: Record<string, VoteMeme[]> = { j1: ["pour", "pour", "pour"], j2: ["pour", "pour", "contre"], j3: ["pour", "bof", "bof"], j4: ["contre", "contre", "contre"] };
-      jouerManche(p, (votant, auteur) => (votant === auteur ? "contre" : votes[auteur]![p.joueurs.filter((id) => id !== auteur).indexOf(votant)]!));
-      const attendu = { j1: 1000, j2: 330, j3: 330, j4: 0 };
-      expect(Object.fromEntries(passagesJoues(p).map((v) => [v.verdict!.auteurId, v.verdict!.points]))).toEqual(attendu);
-      expect(Object.fromEntries(p.vue<Tele<"ecriture">>("tele").joueurs.map((j) => [j.joueurId, j.total]))).toEqual(attendu);
+      jouerManche(p, (votant, auteur) => (votant === auteur ? "pour" : votes[auteur]![p.joueurs.filter((id) => id !== auteur).indexOf(votant)]!));
+      const attendu = { j1: 300, j2: 200, j3: 200, j4: 0 };
+      expect(pointsDe(p)).toEqual(attendu);
+      expect(totaux(p)).toEqual(attendu);
+      const verdicts = passagesJoues(p).map((v) => v.verdict!);
+      expect(verdicts.map((v) => v.points).sort((a, b) => b - a)).toEqual([300, 200, 200, 0]);
+      expect(verdicts.map((v) => v.votes)).toContainEqual({ pour: 1, bof: 2, contre: 0 });
       expect(p.couper()[0]).toBe("j1");
       expect(p.classement.at(-1)).toBe("j4");
-      expect(p.vue<Tele<"resultats">>("tele").classement.map((c) => c.score)).toEqual([1000, 330, 330, 0]);
+      expect(p.vue<Tele<"resultats">>("tele").classement.map((c) => c.score)).toEqual([300, 200, 200, 0]);
     },
-    "le coup de cœur ajoute 10 points au mème, et la moitié du tout à qui le donne": (t) => {
+    "chaque coup de cœur ajoute 200 points au mème qui le reçoit, et rien à qui le donne": (t) => {
+      const p = t.partie(4);
+      jouerManche(p, (votant, auteur) => (votant === auteur ? null : "bof"), (id) => (id === "j2" ? "j3" : "j2"));
+      expect(pointsDe(p)).toEqual({ j1: 150, j2: 750, j3: 350, j4: 150 });
+      expect(p.vue<Tel<"auteurs">>("j2")).toMatchObject({ mien: { coeurs: 3, points: 750 }, total: 750 });
+      p.couper();
+      expect(p.vue<Tele<"resultats">>("tele").classement[0]).toEqual({ joueurId: "j2", score: 750, memes: 1, coeurs: 3 });
+      expect(p.vue<Tele<"resultats">>("tele").meilleur).toMatchObject({ auteurId: "j2", points: 750, coeurs: 3 });
+    },
+    "un vote changé avant la fin : seul le dernier compte": (t) => {
       const p = t.partie(3);
-      jouerManche(p, (votant, auteur) => (votant === auteur ? null : votant === "j1" && auteur === "j2" ? "coeur" : auteur === "j2" ? "pour" : "bof"));
-      expect(p.vue<Tele<"ecriture">>("tele").joueurs).toEqual([
-        { joueurId: "j1", pret: false, total: 505 },
-        { joueurId: "j2", pret: false, total: 1010 },
-        { joueurId: "j3", pret: false, total: 0 },
-      ]);
-      p.couper();
-      expect(p.vue<Tele<"resultats">>("tele").classement[0]).toEqual({ joueurId: "j2", score: 1010, memes: 1, coeurs: 1 });
+      for (const id of p.joueurs) ecrire(p, id);
+      jusquaVote(p);
+      const [a, b] = p.joueurs.filter((id) => id !== auteurDuPassage(p)) as [string, string];
+      for (const [id, vote] of [[a, "pour"], [a, "contre"], [b, "contre"], [b, "bof"]] as const) expect(voter(p, id, vote)).toBeNull();
+      expect(p.vue<Tele<"passage">>("tele").votes).toBe(2);
+      jusquaEtape(p, "verdict");
+      expect(p.vue<Tele<"passage">>("tele").verdict).toEqual({ votes: { pour: 0, bof: 1, contre: 1 }, points: 50 });
     },
-    "un coup de cœur mal placé ne rapporte rien, et ne coûte rien": (t) => {
-      const p = t.partie(4);
-      jouerManche(p, (votant, auteur) => (votant === auteur ? null : auteur !== "j4" ? "bof" : votant === "j1" ? "coeur" : "contre"));
-      // (1 − 2) / 3 × 1000, plus 10 pour le cœur : sous 0, donc 0.
-      const v = passagesJoues(p).find((x) => x.verdict?.auteurId === "j4")!;
-      expect(v.verdict!.points).toBe(0);
-      expect(p.vue<Tele<"ecriture">>("tele").joueurs.map((j) => j.total)).toEqual([0, 0, 0, 0]);
-      p.couper();
-      expect(p.vue<Tele<"resultats">>("tele").classement.map((c) => c.score)).toEqual([0, 0, 0, 0]);
-    },
-    "personne ne perd de points : un total gagné reste, même quand toute la table vote contre, finale comprise": (t) => {
-      const p = t.partie(4);
-      // Première manche : j1 plaît à tous, et j2 lui donne son coup de cœur.
-      jouerManche(p, (votant, auteur) => (votant === auteur ? null : auteur !== "j1" ? "bof" : votant === "j2" ? "coeur" : "pour"));
-      const acquis = { j1: 1010, j2: 505, j3: 0, j4: 0 };
-      const totaux = () => Object.fromEntries(p.vue<Tele<"ecriture">>("tele").joueurs.map((j) => [j.joueurId, j.total]));
-      expect(totaux()).toEqual(acquis);
-      // Ensuite, que des « contre », avec des coups de cœur perdus d’avance.
-      for (let i = 0; i < 12 && p.etat.sousPhase === "jeu" && etape(p) === "ecriture"; i++) {
-        expect(totaux()).toEqual(acquis);
-        jouerManche(p, (votant, auteur) => (votant === auteur ? null : votant === "j3" && auteur === "j4" ? "coeur" : "contre"));
-      }
+    "les points des deux manches s’ajoutent, et un total ne baisse jamais": (t) => {
+      const p = t.partie(3);
+      jouerManche(p, (votant, auteur) => (votant === auteur ? null : auteur === "j1" ? "pour" : "bof"), (id) => (id === "j1" ? null : "j1"));
+      expect(totaux(p)).toEqual({ j1: 600, j2: 100, j3: 100 });
+      mancheSuivante(p);
+      jouerManche(p, (votant, auteur) => (votant === auteur ? null : auteur === "j2" ? "pour" : "contre"));
+      expect(totaux(p)).toEqual({ j1: 600, j2: 300, j3: 100 });
       p.finir();
-      expect(manchesJouees(p).some((m) => m.format === "finale")).toBe(true);
-      expect(Object.fromEntries(p.vue<Tele<"resultats">>("tele").classement.map((c) => [c.joueurId, c.score]))).toEqual(acquis);
+      expect(Object.fromEntries(p.vue<Tele<"resultats">>("tele").classement.map((c) => [c.joueurId, c.score]))).toEqual({ j1: 600, j2: 300, j3: 100 });
     },
     "avec des bots, aucun écran ne montre un nombre sous 0": (t) => {
       for (const n of [3, 5, 8]) {
         for (let graine = 1; graine <= 3; graine++) {
           const p = bots(t, n, graine);
-          for (const { cible, vue } of p.vues) expect(JSON.stringify(vue), `${n} joueurs, tirage ${graine}, ${cible}`).not.toMatch(/"(points|gain|total|score)":-/);
+          for (const { cible, vue } of p.vues) expect(JSON.stringify(vue), `${n} joueurs, tirage ${graine}, ${cible}`).not.toMatch(/"(points|total|score|coeurs)":-/);
         }
       }
-    },
-    "la finale compte double": (t) => {
-      const p = t.partie(3);
-      jusquaFormat(p, "finale");
-      jouerManche(p, (votant, auteur) => (votant === auteur ? null : auteur === "j3" ? "pour" : "bof"));
-      expect(passagesJoues(p).find((v) => v.verdict?.auteurId === "j3")!.verdict!.points).toBe(2000);
-      if (p.etat.sousPhase === "jeu") p.couper();
-      expect(p.classement[0]).toBe("j3");
-      expect(p.vue("j3")).toMatchObject({ rang: 1, score: 2000 });
     },
   },
 
   departage: {
     "à égalité, le plus de coups de cœur reçus passe devant": (t) => {
-      const p = t.partie(5);
-      // Mème de j1 : deux cœurs, deux contre, 20 points, dont la moitié à j2 et à j3. Mème de j4 : un cœur, un contre, 10 points.
-      const votes: Record<string, Record<string, VoteMeme>> = { j1: { j2: "coeur", j3: "coeur", j4: "contre", j5: "contre" }, j4: { j5: "coeur", j1: "contre" } };
-      jouerManche(p, (votant, auteur) => (votant === auteur ? null : (votes[auteur]?.[votant] ?? "bof")));
-      expect(p.vue<Tele<"ecriture">>("tele").joueurs.map((j) => j.total)).toEqual([20, 10, 10, 10, 5]);
-      // j2, j3 et j4 ont 10 points : seul j4 a reçu un coup de cœur.
-      expect(p.couper().slice(0, 2)).toEqual(["j1", "j4"]);
-      expect(p.classement.at(-1)).toBe("j5");
+      const p = t.partie(4);
+      // Mème de j1 : deux « Drôle », 200 points. Mème de j4 : un coup de cœur, 200 points.
+      jouerManche(p, (votant, auteur) => (votant === auteur ? null : auteur === "j1" && votant !== "j4" ? "pour" : "contre"), (id) => (id === "j2" ? "j4" : null));
+      expect(pointsDe(p)).toEqual({ j1: 200, j2: 0, j3: 0, j4: 200 });
+      expect(p.couper().slice(0, 2)).toEqual(["j4", "j1"]);
       expect(p.vue<Tele<"resultats">>("tele").issue.departage).toContain("coups de cœur");
     },
     "à égalité sans cœur, le plus rapide à écrire passe devant": (t) => {
@@ -328,24 +353,6 @@ verifierMiniJeu<VueTelephoneMemePasPeur, undefined>(memePasPeur, {
       p.jusqua(() => etape(p) === "lecture", "la lecture");
       expect(p.vue<Tele<"passage">>("tele").meme.textes[0]).toBe("«\u00a0Ah non\u00a0!\u00a0»");
     },
-    "un seul coup de cœur par manche, jamais pour soi": (t) => {
-      const p = t.partie(3);
-      for (const id of p.joueurs) ecrire(p, id);
-      let donne = false;
-      for (let i = 0; i < 3; i++) {
-        jusquaVote(p);
-        const v = p.vue<Tel<"vote">>("j1");
-        if (v.mien) expect(voter(p, "j1", "coeur")).toBe("Pas de coup de cœur pour toi-même.");
-        else if (!donne) donne = voter(p, "j1", "coeur") === null;
-        else {
-          expect(v.coeur).toBe(false);
-          expect(voter(p, "j1", "coeur")).toBe("Ton coup de cœur de cette manche est déjà donné.");
-          expect(voter(p, "j1", "pour")).toBeNull();
-        }
-        p.finDeQuestion("j2");
-      }
-      expect(donne).toBe(true);
-    },
     "voter pendant la lecture, ou écrire après la fin : refusé avec la raison": (t) => {
       const p = t.partie(3);
       for (const id of p.joueurs) ecrire(p, id);
@@ -354,10 +361,18 @@ verifierMiniJeu<VueTelephoneMemePasPeur, undefined>(memePasPeur, {
       expect(p.envoyer("j1", { manche: 1, choix: 0, textes: ["Trop tard"] })).toBe("Trop tard, la partie a avancé.");
       jusquaVote(p);
       expect(p.envoyer("j1", { manche: 1, passage: 2, vote: "pour" })).toBe("Trop tard, la partie a avancé.");
+      expect(p.envoyer("j1", { manche: 1, coeur: 0 })).toBe("Trop tard, la partie a avancé.");
+    },
+    "un coup de cœur pour un mème qui n’existe pas : refusé": (t) => {
+      const p = t.partie(3);
+      jouerVotes(p, () => "bof");
+      expect(p.envoyer("j1", { manche: 1, coeur: 5 })).toBe("Ce mème n’existe pas.");
+      expect(p.envoyer("j1", { manche: 2, coeur: 0 })).toBe("Trop tard, la partie a avancé.");
+      expect(p.vue<Tel<"coeur">>("j1").choix).toBeNull();
     },
     "un message mal formé est refusé": (t) => {
       const p = t.partie(3);
-      for (const m of [null, "coucou", { manche: 1 }, { manche: 1, choix: 0, textes: "a" }, { manche: 1, choix: 0, textes: [3] }, { manche: 1, passage: 0, vote: "bravo" }, { manche: 1, choix: 0, textes: ["a"], auteur: "j2" }]) {
+      for (const m of [null, "coucou", { manche: 1 }, { manche: 1, choix: 0, textes: "a" }, { manche: 1, choix: 0, textes: [3] }, { manche: 1, passage: 0, vote: "coeur" }, { manche: 1, coeur: "j2" }, { manche: 1, choix: 0, textes: ["a"], brouillon: false }, { manche: 1, choix: 0, textes: ["a"], auteur: "j2" }]) {
         expect(p.envoyer("j1", m)).toBe("Message invalide.");
       }
     },
@@ -371,7 +386,7 @@ verifierMiniJeu<VueTelephoneMemePasPeur, undefined>(memePasPeur, {
       const themes = new Map(THEMES.map((x) => [x.titre, new Set(x.legendes.map(cle))]));
       let adaptees = 0;
       let total = 0;
-      for (const graine of [1, 2, 3, 4]) {
+      for (const graine of [1, 2, 3, 4, 5, 6]) {
         for (const v of passagesJoues(bots(t, 6, graine))) {
           const texte = cle(v.meme.textes);
           const adaptee = propres.get(v.meme.support.id)!.has(texte) || themes.get(v.manche.theme ?? "")?.has(texte) === true;
@@ -381,22 +396,33 @@ verifierMiniJeu<VueTelephoneMemePasPeur, undefined>(memePasPeur, {
           total++;
         }
       }
-      expect(total).toBeGreaterThan(60);
+      expect(total).toBe(72);
       expect(adaptees / total).toBeGreaterThan(0.6);
     },
     "à table égale, deux bots n’écrivent jamais la même chose dans une manche, et leurs votes varient": (t) => {
-      const votes: Record<string, number> = {};
+      const votes: Record<VoteMeme, number> = { pour: 0, bof: 0, contre: 0 };
       for (let graine = 1; graine <= 24; graine++) {
         const parManche = new Map<number, string[]>();
         for (const v of passagesJoues(bots(t, 8, graine))) {
           // Sans les zones vides : la même blague sur deux modèles différents reste la même blague.
           parManche.set(v.manche.numero, [...(parManche.get(v.manche.numero) ?? []), v.meme.textes.filter(Boolean).join(" ")]);
-          for (const x of v.verdict!.votes) votes[x.vote] = (votes[x.vote] ?? 0) + 1;
+          for (const [vote, n] of Object.entries(v.verdict!.votes)) votes[vote as VoteMeme] += n;
         }
         for (const textes of parManche.values()) expect(textes.filter((x, i) => textes.indexOf(x) !== i), `tirage ${graine}`).toEqual([]);
       }
-      const somme = Object.values(votes).reduce((a, b) => a + b, 0);
-      for (const v of ["coeur", "pour", "bof", "contre"]) expect(votes[v]! / somme, v).toBeGreaterThan(0.03);
+      const somme = votes.pour + votes.bof + votes.contre;
+      for (const v of ["pour", "bof", "contre"] as const) expect(votes[v] / somme, v).toBeGreaterThan(0.1);
+    },
+    "chaque bot donne un coup de cœur, jamais au sien, et ils n’ont pas tous le même préféré": (t) => {
+      let unanimes = 0;
+      for (let graine = 1; graine <= 10; graine++) {
+        for (const { memes } of auteursVus(bots(t, 5, graine))) {
+          expect(memes.reduce((s, m) => s + m.coeurs, 0), `tirage ${graine}`).toBe(5);
+          for (const m of memes) expect(m.coeurs).toBeLessThanOrEqual(4);
+          if (memes.some((m) => m.coeurs === 4)) unanimes++;
+        }
+      }
+      expect(unanimes).toBeLessThan(6);
     },
   },
 
@@ -419,14 +445,26 @@ verifierMiniJeu<VueTelephoneMemePasPeur, undefined>(memePasPeur, {
       const debut = p.maintenant;
       p.deconnecter(parti!);
       p.jusqua(() => p.vue<Tele<"passage">>("tele").mode === "verdict", "le verdict");
-      expect(p.maintenant - debut).toBeLessThanOrEqual(2_100);
-      expect(p.vue<Tele<"passage">>("tele").verdict!.votes).toHaveLength(2);
+      expect(p.maintenant - debut).toBeLessThanOrEqual(4_000);
+      expect(p.vue<Tele<"passage">>("tele").verdict!.votes).toEqual({ pour: 2, bof: 0, contre: 0 });
     },
-    "le mème d’un joueur parti passe quand même": (t) => {
+    "le dernier à donner son cœur s’en va : les auteurs se dévoilent, et son mème garde les siens": (t) => {
+      const p = t.partie(4);
+      jouerVotes(p, () => "bof");
+      for (const id of ["j1", "j2", "j3"]) aimer(p, id, "j4");
+      const debut = p.maintenant;
+      p.deconnecter("j4");
+      p.jusqua(() => etape(p, "tele") === "auteurs", "les auteurs");
+      expect(p.maintenant - debut).toBeLessThanOrEqual(6_100);
+      expect(p.vue<Tele<"auteurs">>("tele").memes.find((m) => m.auteurId === "j4")).toMatchObject({ coeurs: 3 });
+    },
+    "le mème d’un joueur parti passe quand même, envoyé ou seulement tapé": (t) => {
       const p = t.partie(4);
       ecrire(p, "j4");
       p.deconnecter("j4");
-      for (const id of ["j1", "j2", "j3"]) ecrire(p, id);
+      ecrire(p, "j3", { textes: ["Pas encore envoyé"], brouillon: true });
+      p.deconnecter("j3");
+      for (const id of ["j1", "j2"]) ecrire(p, id);
       expect(p.vue("tele")).toMatchObject({ etape: "passage", passages: 4 });
     },
   },
@@ -443,7 +481,16 @@ verifierMiniJeu<VueTelephoneMemePasPeur, undefined>(memePasPeur, {
       expect(p.vue<Tel<"ecriture">>("j2")).toMatchObject({ supports: avant, envoye: { choix: 1, textes: [blague("j2", 1), ""] } });
       expect(ecrire(p, "j2", { textes: ["Mieux que tout à l’heure"] })).toBeNull();
     },
-    "revenu pendant le vote, on vote pour le mème affiché": (t) => {
+    "revenu pendant l’écriture, on retrouve ce qu’on était en train d’écrire": (t) => {
+      const p = t.partie(4);
+      relancer(p, "j2");
+      expect(ecrire(p, "j2", { choix: 1, textes: ["", "Je n’ai pas fi"], brouillon: true })).toBeNull();
+      p.deconnecter("j2");
+      p.avancer(2_000);
+      p.reconnecter("j2");
+      expect(p.vue<Tel<"ecriture">>("j2")).toMatchObject({ envoye: null, brouillon: { choix: 1, textes: ["", "Je n’ai pas fi"] } });
+    },
+    "revenu pendant le vote ou le coup de cœur, on répond comme les autres": (t) => {
       const p = t.partie(4);
       p.deconnecter("j3");
       for (const id of ["j1", "j2", "j4"]) ecrire(p, id);
@@ -451,8 +498,14 @@ verifierMiniJeu<VueTelephoneMemePasPeur, undefined>(memePasPeur, {
       p.reconnecter("j3");
       expect(p.vue<Tel<"vote">>("j3")).toMatchObject({ etape: "vote", passage: 0, mien: false });
       expect(voter(p, "j3", "pour")).toBeNull();
-      p.jusqua(() => etape(p) === "verdict", "le verdict");
-      expect(p.vue<Tele<"passage">>("tele").verdict!.votes).toContainEqual({ joueurId: "j3", vote: "pour" });
+      jusquaEtape(p, "verdict");
+      expect(p.vue<Tele<"passage">>("tele").verdict!.votes.pour).toBe(1);
+      p.jusqua(() => etape(p) === "coeur", "le coup de cœur");
+      expect(aimer(p, "j3", "j1")).toBeNull();
+      p.deconnecter("j3");
+      p.reconnecter("j3");
+      const v = p.vue<Tel<"coeur">>("j3");
+      expect(v.memes[v.choix!]!.textes[0]).toBe(blague("j1", 1));
     },
   },
 
@@ -465,91 +518,157 @@ verifierMiniJeu<VueTelephoneMemePasPeur, undefined>(memePasPeur, {
       expect(p.couper()).toHaveLength(3);
       expect(p.classement[0]).toBe("j3");
     },
-    "à 8 joueurs, l’écriture attend le huitième et ses points comptent": (t) => {
+    "à 8 joueurs, l’écriture attend le huitième, les huit mèmes tiennent ensemble, et ses points comptent": (t) => {
       const p = t.partie(8);
       for (const id of p.joueurs.slice(0, 7)) ecrire(p, id);
       expect(etape(p, "tele")).toBe("ecriture");
-      expect(p.vue<Tel<"ecriture">>("j8").dernier).toBe(true);
-      ecrire(p, "j8");
-      expect(p.vue("tele")).toMatchObject({ etape: "passage", passages: 8 });
-      for (let i = 0; i < 8; i++) {
-        jusquaVote(p);
-        const auteur = auteurDuPassage(p);
-        for (const id of p.joueurs) voter(p, id, auteur === "j8" ? "pour" : "bof");
-        p.finDeQuestion("j1");
-      }
+      jouerManche(p, (_, auteur) => (auteur === "j8" ? "pour" : "bof"), (id) => (id === "j8" ? "j1" : "j8"));
+      expect(p.vue<Tele<"auteurs">>("tele").memes).toHaveLength(8);
+      expect(pointsDe(p)).toMatchObject({ j8: 700 + 7 * 200, j1: 350 + 200 });
+      for (const { cible, vue } of p.vues) expect(JSON.stringify(vue).length, cible).toBeLessThan(16 * 1024);
       expect(p.couper()).toHaveLength(8);
       expect(p.classement[0]).toBe("j8");
     },
   },
 
   temps: {
-    "personne n’écrit : la partie change de modèles, dure ses 5 minutes et se termine à temps": (t) => {
+    "personne n’écrit : deux fois deux minutes, puis la partie se termine d’elle-même": (t) => {
       for (const n of [3, 8]) {
         const p = t.partie(n);
-        const finJeuA = p.finJeuA;
+        const { finJeuA } = p;
+        expect(p.vue<Tele<"ecriture">>("tele")).toMatchObject({ finA: p.maintenant + 120_000, dureeMs: 120_000 });
+        expect(p.vue<Tel<"ecriture">>("j1").finA).toBe(p.maintenant + 120_000);
         p.finir();
-        expect(p.temps).toBeGreaterThanOrEqual(300_000);
+        expect(p.temps).toBeGreaterThanOrEqual(240_000);
         expect(p.maintenant).toBeLessThan(finJeuA);
-        expect(manchesJouees(p).length).toBeGreaterThanOrEqual(4);
+        expect(manchesJouees(p)).toHaveLength(2);
         expect(passagesJoues(p)).toHaveLength(0);
       }
     },
-    "l’écriture dure une minute au plus, finale comprise": (t) => {
-      const p = t.partie(3);
-      const v = p.vue<Tel<"ecriture">>("j1");
-      expect(v.finA - p.maintenant).toBe(60_000);
-      expect(p.vue<Tele<"ecriture">>("tele").finA).toBe(v.finA);
-      jusquaFormat(p, "finale");
-      expect(p.vue<Tel<"ecriture">>("j1").dureeMs).toBeLessThanOrEqual(60_000);
-    },
-    "le dernier à écrire a 20 s, et personne ne l’attend plus longtemps": (t) => {
-      const p = t.partie(3);
+    "le temps d’écrire s’arrête : un texte tapé mais pas envoyé est joué, un texte effacé ne l’est pas": (t) => {
+      const p = t.partie(4);
       ecrire(p, "j1");
-      ecrire(p, "j2");
-      expect(p.vue<Tel<"ecriture">>("j3")).toMatchObject({ dernier: true, dureeMs: 20_000 });
+      ecrire(p, "j2", { textes: ["Pas encore envoyé"], brouillon: true });
+      ecrire(p, "j3", { textes: ["Je change d’avis"], brouillon: true });
+      ecrire(p, "j3", { textes: [""], brouillon: true });
+      // Taper ne vaut pas envoyer : la table attend encore j2.
+      ecrire(p, "j4");
+      expect(p.vue<Tele<"ecriture">>("tele").joueurs.map((j) => j.pret)).toEqual([true, false, false, true]);
       p.jusqua(() => etape(p) === "lecture", "la lecture");
-      expect(p.temps).toBeGreaterThanOrEqual(20_000);
-      expect(p.temps).toBeLessThanOrEqual(20_200);
+      expect(p.temps).toBeGreaterThanOrEqual(120_000);
+      p.jusqua(() => etape(p) === "auteurs", "les auteurs");
+      const memes = p.vue<Tele<"auteurs">>("tele").memes;
+      expect(memes.map((m) => m.auteurId).sort()).toEqual(["j1", "j2", "j4"]);
+      expect(memes.find((m) => m.auteurId === "j2")!.textes[0]).toBe("Pas encore envoyé");
     },
-    // Soixante parties en deux essais : les parties à 6 et 8 pèsent autant que les autres réunies.
-    "avec des bots, à 3, 4 et 5 : entre 300 et 390 secondes": (t) => dureeTenue(t, [3, 4, 5]),
-    "avec des bots, à 6 et 8 : entre 300 et 390 secondes": (t) => dureeTenue(t, [6, 8]),
-    "phase raccourcie par le moteur : la finale a lieu et la partie se termine à temps": (t) => {
-      for (const dureeJeuMs of [60_000, 120_000]) {
-        for (const graine of [1, 2, 3]) {
-          const p = t.partie(3, { dureeJeuMs, humains: 0, graine });
-          const finJeuA = p.finJeuA;
-          p.finir();
-          // Avant l’heure, d’elle-même : le moteur n’a pas eu à couper au milieu du podium.
-          expect(p.maintenant).toBeLessThan(finJeuA);
-          expect(manchesJouees(p).some((m) => m.format === "finale")).toBe(true);
-        }
+    "un mème déjà validé puis retouché : la version validée reste, jamais perdue": (t) => {
+      const p = t.partie(3);
+      ecrire(p, "j1", { textes: ["La bonne"] });
+      ecrire(p, "j1", { textes: ["La bon"], brouillon: true });
+      for (const id of ["j2", "j3"]) ecrire(p, id);
+      p.jusqua(() => etape(p) === "auteurs", "les auteurs");
+      expect(p.vue<Tele<"auteurs">>("tele").memes.find((m) => m.auteurId === "j1")!.textes[0]).toBe("La bonne");
+    },
+    "un mème reste au moins 8 s à l’écran, même si la table vote aussitôt, et plus s’il est long": (t) => {
+      const duree = (textes: string[]) => {
+        const p = t.partie(3);
+        for (const id of p.joueurs) ecrire(p, id, { textes });
+        const debut = p.maintenant;
+        jusquaVote(p);
+        for (const id of p.joueurs) voter(p, id, "pour");
+        jusquaEtape(p, "verdict");
+        return p.maintenant - debut;
+      };
+      const court = duree(["Oui"]);
+      expect(court).toBeGreaterThanOrEqual(8_000);
+      expect(court).toBeLessThan(8_300);
+      expect(duree(["Quand tu relis enfin tous", "les messages du groupe"])).toBeGreaterThan(court + 500);
+    },
+    "le vote et le coup de cœur attendent une minute, et s’arrêtent dès que tout le monde a répondu": (t) => {
+      const p = t.partie(3);
+      for (const id of p.joueurs) ecrire(p, id);
+      jusquaVote(p);
+      expect(p.vue<Tel<"vote">>("j1")).toMatchObject({ dureeMs: 60_000, finA: p.vue<Tele<"passage">>("tele").finA });
+      const debut = p.maintenant;
+      jusquaEtape(p, "verdict");
+      expect(p.maintenant - debut).toBeGreaterThanOrEqual(59_900);
+      for (let i = 0; i < 2; i++) {
+        jusquaVote(p);
+        p.avancer(5_000);
+        for (const id of p.joueurs) voter(p, id, "bof");
+        const dernier = p.maintenant;
+        jusquaEtape(p, "verdict");
+        expect(p.maintenant - dernier).toBeLessThanOrEqual(1_600);
       }
+      jusquaEtape(p, "coeur");
+      expect(p.vue<Tel<"coeur">>("j1").dureeMs).toBe(60_000);
+      const ouvert = p.maintenant;
+      for (const id of p.joueurs) aimer(p, id, id === "j1" ? "j2" : "j1");
+      jusquaEtape(p, "auteurs");
+      // Assez pour les voir tous ensemble, même quand la table est pressée.
+      expect(p.maintenant - ouvert).toBeGreaterThanOrEqual(6_000);
+      expect(p.maintenant - ouvert).toBeLessThan(6_300);
+    },
+    "à huit, une table qui prend toujours tout son temps finit avant le garde-fou, sans vote expédié": (t) => {
+      const p = t.partie(8);
+      const { finJeuA } = p;
+      while (p.etat.sousPhase === "jeu") {
+        // Un texte aussi long que la première zone de son modèle l’accepte.
+        for (const id of p.joueurs) {
+          const max = p.vue<Tel<"ecriture">>(id).supports[0]!.zones[0]!.max;
+          expect(ecrire(p, id, { textes: ["Encore un mot ".repeat(5).slice(0, max).trim()], brouillon: true })).toBeNull();
+        }
+        p.jusqua(() => etape(p) === "auteurs", "les auteurs");
+        mancheSuivante(p);
+      }
+      expect(p.maintenant).toBeLessThan(finJeuA);
+      const passages = passagesJoues(p);
+      expect(passages).toHaveLength(16);
+      const votes = vuesTele(p, "passage", (v) => `${v.manche.numero}/${v.passage}/${v.mode}`).filter((v) => v.mode === "vote");
+      expect(Math.min(...votes.map((v) => v.dureeMs))).toBeGreaterThanOrEqual(28_000);
+      expect(Math.min(...vuesTele(p, "coeur", (v) => String(v.manche.numero)).map((v) => v.dureeMs))).toBeGreaterThanOrEqual(30_000);
+      expect(Math.min(...vuesTele(p, "ecriture", (v) => String(v.manche.numero)).map((v) => v.dureeMs))).toBeGreaterThanOrEqual(90_000);
+    },
+    "avec des bots, à 3, 4 et 5 : moins de six minutes": (t) => dureeTenue(t, [3, 4, 5], 360_000),
+    "avec des bots, à 6 et 8 : moins de neuf minutes": (t) => dureeTenue(t, [6, 8], 540_000),
+    "phase raccourcie par le moteur : les comptes à rebours affichés sont vrais": (t) => {
+      const p = t.partie(3, { dureeJeuMs: 60_000 });
+      expect(p.vue<Tele<"ecriture">>("tele").finA).toBe(p.finJeuA);
+      expect(p.vue<Tel<"ecriture">>("j2").finA).toBe(p.finJeuA);
     },
   },
 
   secret: {
-    "pendant l’écriture, ni la télé ni les autres ne reçoivent le texte": (t) => {
+    "pendant l’écriture, ni la télé ni les autres ne reçoivent le texte, envoyé ou non": (t) => {
       const p = t.partie(3);
       ecrire(p, "j1");
-      for (const cible of ["tele", "j2", "j3"]) expect(JSON.stringify(p.vue(cible)), cible).not.toContain("Blague");
+      ecrire(p, "j2", { brouillon: true });
+      for (const cible of ["tele", "j3"]) expect(JSON.stringify(p.vue(cible)), cible).not.toContain("Blague");
+      expect(JSON.stringify(p.vue("j1"))).not.toContain(blague("j2", 1));
       expect(p.vue<Tele<"ecriture">>("tele").joueurs[0]).toMatchObject({ joueurId: "j1", pret: true });
     },
-    "avant le verdict, rien ne dit de qui est le mème ni qui a voté quoi": (t) => {
+    "avant la fin de la manche, rien ne dit de qui est un mème, ni qui a voté quoi": (t) => {
       const p = t.partie(4);
+      const sansNom = (cible: string) => {
+        const vue = JSON.stringify(p.vue(cible));
+        for (const id of p.joueurs) expect(vue, `${etape(p)}, ${cible}`).not.toContain(`"${id}"`);
+        return vue;
+      };
       for (const id of p.joueurs) ecrire(p, id, { textes: ["La même phrase pour tous"] });
       jusquaVote(p);
       const auteur = auteurDuPassage(p);
       for (const id of p.joueurs.slice(0, 2)) voter(p, id, "contre");
-      const tele = p.vue<Tele<"passage">>("tele");
-      expect(tele).toMatchObject({ mode: "vote", votes: 2, attendus: 4, verdict: null });
+      expect(p.vue<Tele<"passage">>("tele")).toMatchObject({ mode: "vote", votes: 2, attendus: 4, verdict: null });
       for (const cible of ["tele", ...p.joueurs]) {
-        const vue = JSON.stringify(p.vue(cible));
-        for (const id of p.joueurs) expect(vue).not.toContain(`"${id}"`);
+        const vue = sansNom(cible);
         if (cible === "tele" || !p.joueurs.slice(0, 2).includes(cible)) expect(vue).not.toContain("contre");
       }
       expect(p.vue<Tel<"vote">>(auteur).mien).toBe(true);
+      jusquaEtape(p, "verdict");
+      for (const cible of ["tele", ...p.joueurs]) sansNom(cible);
+      jusquaEtape(p, "coeur");
+      aimer(p, "j1", "j2");
+      for (const cible of ["tele", ...p.joueurs]) sansNom(cible);
     },
   },
 
@@ -558,57 +677,138 @@ verifierMiniJeu<VueTelephoneMemePasPeur, undefined>(memePasPeur, {
       const p = t.partie(3);
       ecrire(p, "j2");
       const ecran = await p.ecran("tele");
+      expect(ecran).toContain("Tout le monde joue");
+      expect(ecran).toContain("Écris sur ton téléphone");
+      expect(ecran).toContain("Manche 1 sur 2");
       expect(ecran).toContain("Fais rire la table");
       expect(ecran).toContain("Un exemple. Le tien est sur ton téléphone.");
       expect(ecran).toContain("Images\u00a0: imgflip.com");
       expect(ecran.match(/écrit/g)).toHaveLength(2);
       expect(ecran.match(/prêt/g)).toHaveLength(1);
     },
-    "télé au passage : le texte du joueur, puis son nom et ses points au verdict": async (t) => {
+    "télé au passage : le texte du joueur et les votes, sans son nom ; les noms viennent à la fin de la manche": async (t) => {
       const p = t.partie(3);
+      const pseudos = p.etat.joueurs.map((j) => j.pseudo);
       for (const id of p.joueurs) ecrire(p, id, { textes: ["Un <b>texte</b> & sa suite", "😂🎉"] });
       jusquaVote(p);
       const vote = await p.ecran("tele");
       expect(vote).toContain("sa suite");
-      expect(vote).toContain("0\u00a0vote sur 3");
+      expect(vote).toContain("Drôle ou pas drôle\u00a0?");
+      expect(vote).toMatch(/0\s+sur 3/);
       const auteur = auteurDuPassage(p);
-      const pseudo = p.etat.joueurs.find((j) => j.id === auteur)!.pseudo;
-      expect(vote).not.toContain(pseudo);
       for (const id of p.joueurs) voter(p, id, "pour");
-      p.jusqua(() => etape(p) === "verdict", "le verdict");
+      jusquaEtape(p, "verdict");
       const verdict = await p.ecran("tele");
-      expect(verdict).toContain(pseudo);
-      expect(verdict).toContain("+1\u00a0000");
-      expect(await p.ecran(auteur)).toContain("+1\u00a0000");
+      expect(verdict).toContain("+200");
+      for (const pseudo of pseudos) for (const ecran of [vote, verdict]) expect(ecran).not.toContain(pseudo);
+      expect(await p.ecran(auteur)).toContain("+200");
+      for (let i = 0; i < 2; i++) {
+        jusquaVote(p);
+        p.jusqua(() => etape(p) !== "vote", "la fin du vote");
+      }
+      jusquaEtape(p, "coeur");
+      const coeur = await p.ecran("tele");
+      expect(coeur).toContain("Donne ton coup de cœur");
+      expect(coeur.match(/sa suite/g)).toHaveLength(3);
+      for (const pseudo of pseudos) expect(coeur).not.toContain(pseudo);
+      for (const id of p.joueurs) if (id !== auteur) aimer(p, id, auteur);
+      jusquaEtape(p, "auteurs");
+      const auteurs = await p.ecran("tele");
+      for (const pseudo of pseudos) expect(auteurs).toContain(pseudo);
+      expect(auteurs).toContain("Un cœur vaut 200\u00a0points");
+      expect(auteurs).toContain("+600");
     },
-    "téléphone : écrire, changer de modèle, envoyer, puis voter à quatre boutons": async (t) => {
+    "téléphone : écrire, changer de modèle, envoyer, voter à trois boutons, puis choisir son préféré": async (t) => {
       const p = t.partie(3);
       const avant = await p.ecran("j1");
-      for (const texte of ["Autre mème", "encore 5", "imgflip.com"]) expect(avant).toContain(texte);
+      for (const texte of ["À toi", "Écris ton mème", "Autre mème", "encore 5", "imgflip.com"]) expect(avant).toContain(texte);
       for (let i = 0; i < MEME_RELANCES_MAX; i++) relancer(p, "j1");
       const apres = await p.ecran("j1");
       expect(apres).toContain("les revoir");
       expect(apres).not.toContain("encore");
       ecrire(p, "j1");
-      expect(await p.ecran("j1")).toContain("Envoyé");
-      ecrire(p, "j2");
-      expect(await p.ecran("j3")).toContain("La table n’attend plus que toi.");
-      ecrire(p, "j3");
+      const envoye = await p.ecran("j1");
+      expect(envoye).toContain("Envoyé");
+      expect(envoye).not.toContain("À toi");
+      for (const id of ["j2", "j3"]) ecrire(p, id);
+      expect(await p.ecran("j1")).toContain("Regarde la télé");
       jusquaVote(p);
       const vote = await p.ecran(p.joueurs.find((id) => id !== auteurDuPassage(p))!);
-      for (const texte of ["Coup de cœur", "Pour", "Bof", "Contre"]) expect(vote).toContain(texte);
+      for (const texte of ["Drôle", "Bof", "Pas drôle"]) expect(vote).toContain(texte);
+      expect(await p.ecran(auteurDuPassage(p))).toContain("ça ne compte pas");
+      p.jusqua(() => etape(p) === "coeur", "le coup de cœur");
+      const galerie = await p.ecran("j1");
+      for (const texte of ["Un seul cœur", "le tien", blague("j2", 1), blague("j3", 1)]) expect(galerie).toContain(texte);
+      aimer(p, "j1", "j2");
+      expect(await p.ecran("j1")).toContain("Tu peux encore changer");
     },
     "résultats : le meilleur mème, son auteur, et le classement": async (t) => {
       const p = t.partie(3);
-      jouerManche(p, (votant, auteur) => (votant === auteur ? null : auteur === "j2" ? "pour" : "bof"));
+      jouerManche(p, (votant, auteur) => (votant === auteur ? null : auteur === "j2" ? "pour" : "bof"), (id) => (id === "j2" ? null : "j2"));
       p.couper();
       const ecran = await p.ecran("tele");
       expect(ecran).toContain("Le mème de la partie");
       expect(ecran).toContain(blague("j2", 1));
-      expect(ecran).toContain("1\u00a0000");
-      expect(await p.ecran("j2")).toContain("1\u00a0000");
+      expect(ecran).toContain("+600");
+      const sien = await p.ecran("j2");
+      expect(sien).toContain("600");
+      expect(sien).toContain("2\u00a0coups de cœur");
     },
   },
+});
+
+describe("mème pas peur : souvenirs", () => {
+  /** Le module, avec une oreille sur ce qu’il rend au moteur. */
+  const jouer = async (n: number, scenario: (p: PartieEssai) => void): Promise<ResultatMiniJeu> => {
+    const { PartieEssai } = await import("./conformite/partie-essai.js");
+    let rendu: ResultatMiniJeu | null = null;
+    const p = new PartieEssai({ ...memePasPeur, creer: (ctx) => {
+      const instance = memePasPeur.creer(ctx);
+      return { ...instance, terminer: () => (rendu = instance.terminer()) };
+    } }, n);
+    scenario(p);
+    if (!rendu) throw new Error("Le jeu n’a rien rendu.");
+    return rendu;
+  };
+
+  it("chaque mème de la partie devient un souvenir : son modèle, ses textes, son auteur et ses cœurs", async () => {
+    const { souvenirs = [] } = await jouer(3, (p) => {
+      jouerManche(p, () => "pour", (id) => (id === "j1" ? null : "j1"));
+      mancheSuivante(p);
+      jouerManche(p, () => "bof");
+      p.finir();
+    });
+    expect(souvenirs).toHaveLength(6);
+    const deJ1 = souvenirs.find((s) => s.titre === blague("j1", 1))!;
+    expect(deJ1).toMatchObject({ genre: "meme", coeurs: 2 });
+    expect(deJ1.auteur.pseudo).not.toBe("");
+    const meme = lireSouvenirMeme(deJ1)!;
+    expect(meme.textes[0]).toBe(blague("j1", 1));
+    // Le serveur retrouve l’image à garder par son adresse, la page par son numéro.
+    expect(meme.support.src).toMatch(/^https:\/\/i\.imgflip\.com\/\w+\.\w+$/);
+    expect(MODELES.map((m) => m.id)).toContain(modeleDuMeme(meme));
+    for (const s of souvenirs) expect(Buffer.byteLength(JSON.stringify(s))).toBeLessThan(2 * 1024);
+  });
+
+  it("sur une image du jeu, rien à demander au serveur ; et une partie sans mème ne garde rien", async () => {
+    const { souvenirs = [] } = await jouer(3, (p) => {
+      ecrire(p, "j1", { secours: true, textes: ["En haut", "En bas"] });
+      p.jusqua(() => etape(p) === "auteurs", "les auteurs");
+      p.couper();
+    });
+    expect(souvenirs.map((s) => s.titre)).toEqual(["En haut / En bas"]);
+    const meme = lireSouvenirMeme(souvenirs[0]!)!;
+    expect(modeleDuMeme(meme)).toBeNull();
+    expect(meme.support.src.startsWith(`${MEME_DOSSIER_IMAGES}/`)).toBe(true);
+    expect((await jouer(3, (p) => p.finir())).souvenirs).toEqual([]);
+  });
+
+  it("des données abîmées ne sont pas prises pour un mème", () => {
+    const support = { id: "1", src: "/a.webp", zones: [], largeur: 3, hauteur: 2 };
+    expect(lireSouvenirMeme({ genre: "meme", donnees: { support, textes: ["a"] } })).not.toBeNull();
+    for (const donnees of [null, 3, {}, { support }, { support, textes: [3] }, { support: { ...support, largeur: 0 }, textes: [] }]) expect(lireSouvenirMeme({ genre: "meme", donnees })).toBeNull();
+    expect(lireSouvenirMeme({ genre: "dessin", donnees: { support, textes: [] } })).toBeNull();
+  });
 });
 
 describe("mème pas peur : sans Internet", () => {
@@ -622,9 +822,6 @@ describe("mème pas peur : sans Internet", () => {
     p.jusqua(() => etape(p) === "ecriture" && manche(p).numero === 2, "la deuxième manche");
     for (const id of p.joueurs) for (const s of p.vue<Tel<"ecriture">>(id).supports) expect(s).toMatchObject({ credit: null, anime: false });
     expect(secours!.src.startsWith(`${MEME_DOSSIER_IMAGES}/`)).toBe(true);
-    for (const id of p.joueurs) ecrire(p, id, { secours: false });
-    p.jusqua(() => etape(p) === "ecriture" && manche(p).numero === 3, "la troisième manche");
-    expect(p.vue<Tel<"ecriture">>("j1").supports[0]!.credit).toBe("imgflip.com");
   });
 
   it("un seul téléphone sans modèle : les autres gardent les leurs", async () => {

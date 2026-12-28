@@ -1,10 +1,11 @@
 // Dépannage d’une partie en cours (outil de secours, outils/secours) : pause, corrections, déblocage, retour à une
 // sauvegarde, joueur confié à un bot. Tout passe par la même transaction que les actions des joueurs, jamais au milieu
 // d’une résolution. Rien ici n’enfreint une règle : une demande impossible lève une ErreurJeu en français simple.
-import { OBJETS, type IdCase, type IdJoueur, type IdObjet } from "@blink/shared";
+import { OBJETS, PRESENTATIONS, type IdCase, type IdJoueur, type IdObjet } from "@blink/shared";
 import { REGISTRE_MINI_JEUX } from "../mini-jeux/index.js";
 import { REGISTRE_OBJETS } from "../objets/index.js";
 import { graineAleatoire } from "./alea.js";
+import { joueursAttendus, jouerDefaut } from "./attente-moteur.js";
 import { attractionPublique } from "./attraction-moteur.js";
 import { BLINKS_MAX, placesBlink, prixBlinkJoueur } from "./blink-moteur.js";
 import { attendusDuel } from "./duel-moteur.js";
@@ -130,10 +131,11 @@ export function diagnostiquer(p: Partie): Diagnostic {
   if (s.phase !== "lobby" && p.nbTeles === 0) alertes.push("Aucune télé n’est connectée.");
   const absents = s.joueurs.filter((j) => !j.retire && (j.confie ? !j.confie.connecte : !j.estBot && !j.connecte));
   if (absents.length > 0) alertes.push(`Téléphone déconnecté : ${liste(absents.map(nomJoueur))}.`);
+  const blinksMax = BLINKS_MAX + (s.fin?.blinksFilants.length ?? 0); // les Blinks filants dépassent le plafond de la partie
   for (const j of s.joueurs) {
     const nom = nomJoueur(j);
     if (!Number.isInteger(j.pieces) || j.pieces < 0) alertes.push(`${nom} a un nombre de pièces impossible (${j.pieces}).`);
-    if (!Number.isInteger(j.blinks) || j.blinks < 0 || j.blinks > BLINKS_MAX) alertes.push(`${nom} a ${j.blinks} Blinks (${BLINKS_MAX} au plus).`);
+    if (!Number.isInteger(j.blinks) || j.blinks < 0 || j.blinks > blinksMax) alertes.push(`${nom} a ${j.blinks} Blinks (${blinksMax} au plus).`);
     if (j.inventaire.length > p.reglages.inventaire_max) alertes.push(`${nom} a ${j.inventaire.length} objets (${p.reglages.inventaire_max} au plus).`);
     if (j.position && !p.graphe.existe(j.position)) alertes.push(`${nom} est sur une case qui n’existe pas (${j.position}).`);
   }
@@ -146,8 +148,12 @@ export function diagnostiquer(p: Partie): Diagnostic {
   if (s.phase === "podium") return { situation: "finie", attend: "Le Capitaine relance une partie.", ...fait };
   if (p.enPause) return { situation: "en_pause", attend: "La reprise.", ...fait };
   if (p.repriseEnAttente) return { situation: "attend_un_retour", attend: "Le serveur a redémarré : la partie repart dès qu’un joueur rouvre la page sur son téléphone.", ...fait };
-  if (!echeance) return { situation: "bloquee", attend: "Rien : plus aucun minuteur ne fera avancer la partie.", ...fait };
-  return { situation: "en_cours", attend: typo(decrireAttente(p)), ...fait };
+  // Une décision sur le plateau n’a pas de délai : tant qu’un téléphone branché peut répondre, la partie n’est pas bloquée.
+  const attendus = joueursAttendus(p);
+  if (!echeance && !attendus.some((j) => !j.estBot && j.connecte)) return { situation: "bloquee", attend: "Rien : plus aucun minuteur ne fera avancer la partie.", ...fait };
+  const depuisS = attendus.length > 0 && s.attenteDepuis !== undefined ? Math.floor((p.horloge.maintenant() - s.attenteDepuis) / 1000) : 0;
+  const depuis = depuisS < 10 ? "" : ` (depuis ${depuisS < 120 ? pluriel(depuisS, "seconde") : pluriel(Math.floor(depuisS / 60), "minute")})`;
+  return { situation: "en_cours", attend: typo(decrireAttente(p).replace(/\.$/, `${depuis}.`)), ...fait };
 }
 
 function decrireAttente(p: Partie): string {
@@ -155,9 +161,10 @@ function decrireAttente(p: Partie): string {
   const actif = s.joueurActifId ? p.trouver(s.joueurActifId) : undefined;
   const qui = actif ? nomJoueur(actif) : "le joueur";
   if (p.attenteTele) return p.teleRepond && p.attenteTele.ids.length > 0 ? "La fin d’une animation à la télé." : "La fin d’une animation (durée prévue).";
+  if (s.presentation) return `La fin du film « ${PRESENTATIONS[s.presentation.id]?.titre ?? s.presentation.id} », ou que tout le monde appuie sur « Passer ».`;
   switch (s.phase) {
     case "introduction":
-      return s.intro?.etape === "prets" ? "Que chacun appuie sur « Je suis prêt »." : "La fin des règles.";
+      return "La fin de l’introduction.";
     case "ordre_passage":
       return `Le dé d’ordre de ${liste(s.ordreAttendus.map((id) => nomJoueur(p.joueur(id))))}.`;
     case "annonce_tour":
@@ -166,12 +173,15 @@ function decrireAttente(p: Partie): string {
       if (s.etape === "choix" && actif?.tour.lancerDemande) return `La fin des paris sur le dé de ${qui}.`;
       if (s.etape === "choix") return actif?.tour.ciblePendante ? `Que ${qui} choisisse une cible.` : `Que ${qui} lance son dé.`;
       if (s.etape === "route") return `Que ${qui} choisisse sa route.`;
-      if (s.etape === "station") return `Que ${qui} finisse ses achats à la Station.`;
+      if (s.etape === "blink") return `Que ${qui} achète le Blink, ou le laisse.`;
+      if (s.etape === "halte") return `Que ${qui} entre à ${s.halte?.nom.replace(/^La /, "la ") ?? "la boutique"}, ou passe.`;
+      if (s.etape === "station") return `Que ${qui} finisse ses achats à la boutique.`;
       if (s.etape === "attraction") return `Que ${qui} choisisse à ${attractionPublique(p)?.nom.replace(/^La /, "la ") ?? "l’attraction"}.`;
       if (s.etape === "duel") return `Les dés du duel : ${liste(attendusDuel(p).map(nomJoueur))}.`;
       return `La suite du tour de ${qui}.`;
     case "mini_jeu":
       if (s.miniJeu?.sousPhase === "intro") return "La fin de la règle du mini-jeu.";
+      if (s.miniJeu?.sousPhase === "entrainement") return "La fin de l’entraînement, ou que tous les joueurs appuient sur « Passer ».";
       return s.miniJeu?.sousPhase === "jeu" ? "La fin du mini-jeu." : "La fin des résultats du mini-jeu.";
     case "recompenses":
       return s.recompenses?.gagnant && !s.recompenses.choixFait ? `Que ${nomJoueur(p.joueur(s.recompenses.gagnant))} choisisse son objet gratuit.` : "La fin des récompenses.";
@@ -325,7 +335,7 @@ function trouverCase(p: Partie, texte: string): IdCase | null {
 
 /** Le pion est-il en plein trajet ? Changer sa case à ce moment ferait partir la suite du trajet d’ailleurs. */
 function enTrajet(p: Partie, j: JoueurEtat): boolean {
-  return p.s.phase === "tour_joueur" && p.s.joueurActifId === j.id && !p.repriseEnAttente && ["deplacement", "route", "blink", "station", "attraction", "case", "duel"].includes(p.s.etape ?? "");
+  return p.s.phase === "tour_joueur" && p.s.joueurActifId === j.id && !p.repriseEnAttente && ["deplacement", "route", "blink", "halte", "station", "attraction", "case", "duel"].includes(p.s.etape ?? "");
 }
 
 export function preparerCorrection(p: Partie, d: DemandeCorrection): Preparation<FicheJoueur> {
@@ -340,7 +350,7 @@ export function preparerCorrection(p: Partie, d: DemandeCorrection): Preparation
 
   if (j.pieces + pieces < 0) throw refus(`${nom} n’a que ${pluriel(j.pieces, "pièce")} : on ne peut pas lui en retirer ${-pieces}.`);
   if (j.blinks + blinks < 0) throw refus(`${nom} n’a que ${pluriel(j.blinks, "Blink")} : on ne peut pas lui en retirer ${-blinks}.`);
-  if (j.blinks + blinks > BLINKS_MAX) throw refus(`${nom} aurait ${j.blinks + blinks} Blinks : le maximum est ${BLINKS_MAX}.`);
+  if (blinks > 0 && j.blinks + blinks > BLINKS_MAX) throw refus(`${nom} aurait ${j.blinks + blinks} Blinks : le maximum est ${BLINKS_MAX}.`);
   const inventaire = retirerObjets(j.inventaire, retires, (o) => {
     throw refus(`${nom} n’a pas l’objet « ${nomObjet(o)} ».`);
   });
@@ -409,7 +419,7 @@ function corriger(e: EtatMoteur, id: IdJoueur, c: { pieces: number; blinks: numb
   const j = e.joueurs.find((x) => x.id === id);
   if (!j) return;
   j.pieces = Math.max(0, j.pieces + c.pieces);
-  j.blinks = Math.min(BLINKS_MAX, Math.max(0, j.blinks + c.blinks));
+  j.blinks = Math.min(Math.max(BLINKS_MAX, j.blinks), Math.max(0, j.blinks + c.blinks));
   if (c.ajoutes.length > 0 || c.retires.length > 0) {
     const reste = retirerObjets(j.inventaire, c.retires, () => undefined);
     j.inventaire = [...reste, ...c.ajoutes].slice(0, Math.max(max, reste.length));
@@ -429,7 +439,7 @@ export function preparerBlink(p: Partie, voulue: string): Preparation<{ case: Id
   };
   if (!p.graphe.emplacementsBlink.includes(c)) throw refus(`Le Blink ne peut pas se poser sur « ${voulue} ».${conseillees()}`);
   if (c === p.s.caseBlink) throw refus(`Le Blink est déjà sur ${c}.`);
-  if (p.s.phase === "tour_joueur" && !p.repriseEnAttente && ["deplacement", "route", "blink", "station", "attraction"].includes(p.s.etape ?? "")) {
+  if (p.s.phase === "tour_joueur" && !p.repriseEnAttente && ["deplacement", "route", "blink", "halte", "station", "attraction"].includes(p.s.etape ?? "")) {
     throw refus("Un pion est en plein déplacement. Attends la fin de ce tour pour bouger le Blink.");
   }
   const dessus = p.s.joueurs.find((j) => !j.retire && j.position === c);
@@ -575,8 +585,8 @@ export function preparerMessage(p: Partie, texte: string): { texte: string; appl
 // ---------- Débloquer, passer, rejouer ----------
 
 /**
- * `suite` : fait comme si le délai de l’étape en cours était écoulé (le jeu joue le choix par défaut, le mini-jeu se
- * termine avec les réponses reçues). `rejouer` : recommence la phase, ou le tour du joueur, depuis son début.
+ * `suite` : n’attend plus (le jeu joue le choix par défaut de ceux que l’on attend, le mini-jeu se termine avec les
+ * réponses reçues). `rejouer` : recommence la phase, ou le tour du joueur, depuis son début.
  * `sauter` : abandonne le tour du joueur, le mini-jeu ou l’introduction, et passe à ce qui vient après.
  */
 export type FaconDePasser = "suite" | "rejouer" | "sauter";
@@ -593,7 +603,7 @@ export function preparerPassage(p: Partie, facon: FaconDePasser): PreparationPas
   if (s.phase === "podium") throw refus("La partie est finie : il n’y a plus d’étape à passer.");
   if (p.repriseEnAttente && facon !== "rejouer") throw refus("La phase n’a pas encore recommencé. Reprends d’abord la partie, puis passe l’étape si besoin.");
   const { effet } = choisirPassage(p, facon);
-  const ou = (): string => [s.phase, s.sousPhase, s.etape, s.joueurActifId].join();
+  const ou = (): string => [s.phase, s.sousPhase, s.etape, s.joueurActifId, s.presentation?.id].join();
   return {
     effet: typo(effet),
     appliquer: () =>
@@ -655,19 +665,25 @@ function choisirPassage(p: Partie, facon: FaconDePasser): { effet: string; faire
     }
   }
   if (s.phase === "mini_jeu" && !p.attenteTele) {
-    const suite = { intro: "Le mini-jeu commence.", jeu: "Le mini-jeu s’arrête, avec les réponses déjà reçues.", resultats: "Place aux récompenses." };
+    const suite = {
+      intro: s.presentation ? "Le film s’arrête, place à la suite." : "Le mini-jeu commence.",
+      entrainement: "L’entraînement s’arrête, le vrai jeu commence.",
+      jeu: "Le mini-jeu s’arrête, avec les réponses déjà reçues.",
+      resultats: "Place aux récompenses.",
+    };
     return { effet: suite[s.miniJeu?.sousPhase ?? "resultats"], faire: () => avancerMiniJeu(p) };
+  }
+  const attendus = joueursAttendus(p);
+  if (attendus.length > 0) {
+    const effet = s.etape === "duel" ? "Le jeu lance les dés qui manquent au duel." : `Le jeu joue à la place de ${liste(attendus.map(nomJoueur))} pour cette étape.`;
+    return { effet, faire: () => void jouerDefaut(p) };
   }
   const echeance = prochaineEcheance(p);
   if (!echeance) {
     // Plus aucun minuteur : la partie est vraiment figée, on reprend l’étape à son début.
     return choisirPassage(p, "rejouer");
   }
-  const joue = s.phase === "tour_joueur" && !p.attenteTele && ["choix", "route", "station", "attraction", "duel"].includes(s.etape ?? "");
-  return {
-    effet: joue && s.etape === "duel" ? "Le jeu lance les dés qui manquent au duel." : joue ? `Le jeu joue à la place de ${qui} pour cette étape.` : "On passe à l’étape suivante sans attendre.",
-    faire: () => void p.horloge.declencher(echeance.minuteur),
-  };
+  return { effet: "On passe à l’étape suivante sans attendre.", faire: () => void p.horloge.declencher(echeance.minuteur) };
 }
 
 /** Efface ce qui décrit le milieu d’une phase : la phase va recommencer à son début. */

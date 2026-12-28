@@ -6,20 +6,26 @@ import { remiseBlink } from "./evenements-effets.js";
 import type { Partie } from "./partie.js";
 import type { JoueurEtat } from "./types.js";
 
-/** Décision de Rocma : personne ne dépasse 4 Blinks, acheté ou volé. */
+/** Décision de Rocma : personne ne dépasse 4 Blinks, acheté ou volé. Seuls les Blinks filants, à la fin, passent au-dessus. */
 export const BLINKS_MAX = 4;
 
 /**
- * Prix du prochain Blink pour ce joueur : le prix de base de la partie, augmenté de `prix_blink_hausse` fois ce prix par
- * Blink déjà possédé (30, 60, 90, 120…). Le compte est celui des Blinks en main : un vol fait baisser le prix de la
- * victime et monter celui du voleur.
+ * Prix plein du prochain Blink : il monte par paliers (`prix_blink_paliers`) avec les Blinks déjà achetés, par toute la table
+ * ou par `j` seul (`prix_blink_portee`). Un Blink volé, gagné ou perdu ne compte pas, et un joueur parti compte toujours.
  */
-export function prixBlinkJoueur(p: Partie, j: JoueurEtat): number {
-  const plein = Math.round(p.s.prixBlink * (1 + p.reglages.prix_blink_hausse * j.blinks));
-  return Math.max(1, plein - remiseBlink(p)); // événement « Blink en promotion »
+export function prixPleinBlink(p: Partie, j?: JoueurEtat): number {
+  const { prix_blink_paliers: paliers, prix_blink_portee: portee } = p.reglages;
+  const acheteurs = portee === "table" ? p.s.joueurs : j ? [j] : [];
+  const achats = acheteurs.reduce((n, x) => n + x.stats.blinksAchetes, 0);
+  return paliers[Math.min(achats, paliers.length - 1)] as number;
 }
 
-/** Le joueur actif prend-il le Blink s’il passe dessus maintenant ? Assez de pièces, un seul achat par tour, 4 Blinks au plus. */
+/** Prix du prochain Blink pour ce joueur, promotion de l’événement « Blink en promotion » comprise. */
+export function prixBlinkJoueur(p: Partie, j: JoueurEtat): number {
+  return Math.max(1, prixPleinBlink(p, j) - remiseBlink(p));
+}
+
+/** Peut-on proposer le Blink au joueur actif ? Assez de pièces, un seul achat par tour, 4 Blinks au plus. */
 export function peutAcheterBlink(p: Partie, j: JoueurEtat): boolean {
   return !j.tour.acheteurBlink && j.blinks < BLINKS_MAX && j.pieces >= prixBlinkJoueur(p, j);
 }

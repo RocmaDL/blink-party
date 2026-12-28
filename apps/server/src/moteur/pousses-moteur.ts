@@ -2,6 +2,7 @@
 // passe dessus ou s’y arrête lui verse un péage (ce qu’il a, s’il a moins). Deux au plus par joueur : la plus ancienne fane.
 import { dureeMs, type IdCase, type IdJoueur } from "@blink/shared";
 import { facteurDuSoir } from "./crepuscule-moteur.js";
+import { typeCase } from "./evolution-moteur.js";
 import type { Partie } from "./partie.js";
 import type { JoueurEtat, PousseEtat } from "./types.js";
 
@@ -16,7 +17,7 @@ export function montantPeage(p: Partie): number {
 
 /** Pourquoi on ne peut pas planter ici, ou null. */
 export function empechementPousse(p: Partie, caseId: IdCase | null): string | null {
-  const type = caseId ? p.graphe.type(caseId) : null;
+  const type = caseId ? typeCase(p, caseId) : null;
   if (!caseId || (type !== "bleue" && type !== "rouge")) return "Une Graine se plante sur une case bleue ou rouge.";
   return pousseSur(p, caseId) ? "Il y a déjà une Pousse sur cette case." : null;
 }

@@ -1,13 +1,21 @@
 // Fin de partie : Blinks filants (bonus), classement final, égalités, podium.
 import type { IdJoueur, ResultatFinal } from "@blink/shared";
 import { REGISTRE_BONUS } from "../bonus/index.js";
-import { BLINKS_MAX } from "./blink-moteur.js";
+import { typo } from "./notions.js";
 import type { Partie } from "./partie.js";
 import type { JoueurEtat } from "./types.js";
 
 /** Instant de la révélation du gagnant dans la scène d’une catégorie (ms depuis son début) : la catégorie et sa
  * phrase de règle, puis le podium des trois premiers, puis le gagnant et son +1 Blink (télé : `tele/Fin.tsx`). */
 export const REVELATION_GAGNANT_MS = 11_000;
+
+/** Pourquoi ce joueur gagne : la table doit comprendre quand ce n’est pas le premier de la catégorie. */
+function phraseGain(gagnant: JoueurEtat, libelle: string, devant: JoueurEtat[]): string {
+  if (devant.length === 0) return `${gagnant.pseudo} gagne un Blink filant : ${libelle}.`;
+  const place = devant.length === 1 ? "deuxième" : devant.length === 2 ? "troisième" : `${devant.length + 1}e`;
+  const noms = devant.map((j) => j.pseudo).join(" et ");
+  return `${gagnant.pseudo}, ${place}, gagne le Blink filant «\u00a0${libelle}\u00a0» : ${noms} en ${devant.length > 1 ? "ont" : "a"} déjà un.`;
+}
 
 export function entrerBonusFin(p: Partie): void {
   const s = p.s;
@@ -28,17 +36,23 @@ export function entrerBonusFin(p: Partie): void {
   // ajoutés aux compteurs des joueurs seulement quand la télé révèle le gagnant (sinon les cartes affichaient le
   // Blink avant la scène).
   const gains: { joueur: JoueurEtat; blinks: number }[] = [];
-  for (const id of p.rng.melanger(tirables)) {
+  for (const id of p.rng.melanger(tirables).slice(0, nombre)) {
     const m = REGISTRE_BONUS.get(id);
-    if (!m || gains.length >= nombre) continue;
-    const eligibles = joueurs.filter((j) => m.eligible(j));
-    const ordre = [...eligibles].sort(
-      (a, b) => m.valeur(b) - m.valeur(a) || (rangAvant.get(b.id) ?? 0) - (rangAvant.get(a.id) ?? 0) || p.rng.suivant() - 0.5,
-    );
-    const gagnant = ordre[0];
-    // Un Blink filant au plus par joueur, et jamais un cinquième Blink : une catégorie que ce joueur gagnerait n’est pas
-    // tirée. Le premier de la catégorie montrée est donc toujours celui qui gagne.
-    if (!gagnant || gagnant.blinks >= BLINKS_MAX || gains.some((g) => g.joueur.id === gagnant.id)) continue;
+    if (!m) continue;
+    const servi = (j: JoueurEtat): boolean => gains.some((g) => g.joueur.id === j.id);
+    // À égalité, celui qui n’a pas encore de Blink filant, puis le moins bien classé.
+    const ordre = joueurs
+      .filter((j) => m.eligible(j))
+      .sort(
+        (a, b) =>
+          m.valeur(b) - m.valeur(a) || Number(servi(a)) - Number(servi(b)) || (rangAvant.get(b.id) ?? 0) - (rangAvant.get(a.id) ?? 0) || p.rng.suivant() - 0.5,
+      );
+    // Un joueur différent à chaque fois, si possible : le premier de la catégorie, ou le suivant quand ceux d’avant ont déjà le
+    // leur. Tous ceux qui ont marqué l’ont déjà : le premier en reçoit un de plus. Le plafond de la partie ne compte plus ici.
+    const gagnant = ordre.find((j) => !servi(j)) ?? ordre[0];
+    if (!gagnant) continue;
+    const devant = ordre.slice(0, ordre.indexOf(gagnant));
+    const phrase = typo(phraseGain(gagnant, m.libelle, devant));
     gains.push({ joueur: gagnant, blinks: p.reglages.bonus_fin.blinks_par_categorie });
     blinksFilants.push({
       categorie: m.id,
@@ -47,8 +61,8 @@ export function entrerBonusFin(p: Partie): void {
       gagnants: [gagnant.id],
       top: ordre.slice(0, 3).map((j) => ({ joueurId: j.id, valeur: Math.round(Math.abs(m.valeur(j)) * 100) / 100 })),
     });
-    p.evenement({ type: "scene", nom: "blink_filant", dureeMs: p.durees.bonusParCategorieMs, donnees: { categorie: m.id, libelle: m.libelle, gagnantId: gagnant.id } });
-    p.evenement({ type: "message", texte: `${gagnant.pseudo} gagne un Blink filant : ${m.libelle}.` });
+    p.evenement({ type: "scene", nom: "blink_filant", dureeMs: p.durees.bonusParCategorieMs, donnees: { categorie: m.id, libelle: m.libelle, gagnantId: gagnant.id, rang: devant.length + 1, phrase } });
+    p.evenement({ type: "message", texte: phrase });
   }
 
   for (const g of gains) g.joueur.blinks += g.blinks;

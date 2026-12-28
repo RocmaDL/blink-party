@@ -88,21 +88,21 @@ describe("horloge d’une partie", () => {
 });
 
 describe("pause", () => {
-  it("arrête le chrono du joueur, refuse son dé, puis repart avec le temps restant", () => {
+  it("arrête la partie, refuse le dé du joueur, puis lui rend tout son temps", () => {
     const b = banc3();
     b.horloge.avancer(3000);
-    const reste = (publicDe(b).phaseFinA as number) - publicDe(b).maintenantServeur;
+    const depuisMs = (): number => publicDe(b).maintenantServeur - publicDe(b).attente!.depuis;
     mettreEnPause(b.partie, "On vérifie un truc.");
     expect(publicDe(b).pause).toEqual({ message: "On vérifie un truc." });
     b.horloge.avancer(3_600_000);
     expect(b.partie.s.etape).toBe("choix");
-    expect((publicDe(b).phaseFinA as number) - publicDe(b).maintenantServeur).toBe(reste);
+    expect(depuisMs()).toBe(3000); // la pause ne compte pas dans l’attente
     expect(() => b.partie.agir("j1", { type: "lancer_de" })).toThrow(/en pause/);
     reprendre(b.partie);
     expect(publicDe(b).pause).toBeNull();
-    b.horloge.avancer(reste - 1);
+    b.horloge.avancer(60_000);
     expect(b.partie.s.etape).toBe("choix");
-    b.horloge.avancer(1);
+    b.partie.agir("j1", { type: "lancer_de" });
     expect(b.partie.s.etape).toBe("de");
   });
 
@@ -442,14 +442,35 @@ describe("corrections du plateau : cases, Citerne, Pousses", () => {
 });
 
 describe("partie bloquée", () => {
+  it("attendre un joueur n’est pas un blocage, même sans aucun minuteur : le diagnostic dit qui, et depuis quand", () => {
+    const b = banc3();
+    b.partie.annulerMinuteurs();
+    expect(diagnostiquer(b.partie)).toMatchObject({ situation: "en_cours", attend: "Que Joueur1 lance son dé.", resteMs: null });
+    b.horloge.avancer(45_000);
+    expect(diagnostiquer(b.partie).attend).toBe("Que Joueur1 lance son dé (depuis 45 secondes).");
+    b.horloge.avancer(3_600_000);
+    expect(diagnostiquer(b.partie)).toMatchObject({ situation: "en_cours", attend: "Que Joueur1 lance son dé (depuis 60 minutes)." });
+  });
+
+  it("attendre un absent dont le minuteur s’est perdu en est un : personne ne répondra", () => {
+    const b = banc3();
+    b.partie.deconnecter("j1");
+    expect(diagnostiquer(b.partie).situation).toBe("en_cours"); // il joue seul dans 1,5 s
+    b.partie.annulerMinuteurs();
+    for (const m of b.partie.minuteursAttente) m.annuler();
+    expect(diagnostiquer(b.partie).situation).toBe("bloquee");
+    preparerPassage(b.partie, "suite").appliquer();
+    expect(b.partie.s.etape).toBe("de");
+  });
+
   it("se voit au diagnostic, et « suite » la remet en route au début du tour", () => {
     const b = banc3();
-    expect(diagnostiquer(b.partie)).toMatchObject({ situation: "en_cours", attend: "Que Joueur1 lance son dé." });
-    b.partie.annulerMinuteurs(); // un bug a perdu le minuteur
+    b.partie.agir("j1", { type: "lancer_de" });
+    b.partie.annulerMinuteurs(); // un bug a perdu le minuteur qui suit le dé
     b.partie.deconnecter("j2");
     expect(diagnostiquer(b.partie).situation).toBe("bloquee");
     b.horloge.avancer(3_600_000);
-    expect(b.partie.s.etape).toBe("choix");
+    expect(b.partie.s.etape).toBe("de");
     preparerPassage(b.partie, "suite").appliquer();
     expect(diagnostiquer(b.partie).situation).toBe("en_cours");
     avancerJusquaPhase(b, "podium");

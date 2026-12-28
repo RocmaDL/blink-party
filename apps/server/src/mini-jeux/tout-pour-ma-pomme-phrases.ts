@@ -1,6 +1,7 @@
-// Mini-jeu « Tout pour ma pomme » : ce que dit la télé, une phrase courte par instant. Tout est écrit pour ce jeu.
-// `{a}` : la personne dont on parle. Jamais d’accord avec un pseudo, jamais « de {a} » ni « que {a} » (« d’Inès »), et une
-// phrase qu’on comprend en l’entendant une seule fois. 60 caractères au plus, pseudos de 12 lettres compris.
+// Mini-jeu « Tout pour ma pomme » : ce que dit la télé. Une phrase courte et drôle par instant ; au bilan, qui a gagné quoi, sans
+// blague. Tout est écrit pour ce jeu. Jamais d’accord avec un pseudo, jamais « de {pseudo} » ni « que {pseudo} » (« d’Inès »).
+import type { VerdictPomme } from "@blink/shared";
+
 export const PHRASE_MAX = 60;
 
 const RESERVE = {
@@ -14,160 +15,103 @@ const RESERVE = {
     "Tout le monde a l’air honnête. Pour l’instant.",
     "Assez de chocolat pour rester en bons termes.",
   ],
-  table: [
-    "Un seul coffre pour toute la table.",
+  coffre: [
     "Le coffre passe au milieu. Les mains sur la nappe.",
-    "Encore du chocolat. Encore des promesses.",
+    "Encore du chocolat. Encore des regards en coin.",
     "Ça sent le cacao et les mauvaises idées.",
-    "Le coffre grossit à chaque manche. L’appétit aussi.",
     "Un coffre bien rempli, des sourires bizarres.",
     "Qui veut partager\u00a0? Qui veut vraiment\u00a0?",
     "Le coffre est lourd. La tentation aussi.",
+    "Les pions n’oublient rien. Regardez les moustaches.",
+    "Nouveau coffre. Mêmes amis, pour l’instant.",
   ],
-  duo: [
-    "Un coffre pour deux. Regardez-vous bien.",
-    "Petites tables, grandes trahisons.",
-    "À deux, on sait tout de suite qui accuser.",
-    "Cherchez votre duo du regard. Grand sourire.",
-    "Tête-à-tête au chocolat.",
-    "Un coffre à deux\u00a0: pas de témoin, ou presque.",
-    "Choisissez bien vos mots, on vous répond en face.",
-    "Deux chaises, un coffre, zéro excuse.",
-  ],
-  confiance: ["La confiance, ça rapporte\u00a0: coffre plus gros\u00a0!", "Personne n’a raflé\u00a0: le coffre a grossi\u00a0!", "Bravo la table\u00a0! Le coffre a grossi de moitié."],
-  cagnotte: ["Les miettes de la bagarre sont dans le coffre\u00a0!", "On a tout ramassé\u00a0: le coffre déborde\u00a0!", "Rien ne se perd\u00a0: le reste est dans ce coffre."],
-  double: ["Deux fois plus de chocolat, deux fois plus d’ennuis.", "Coffre double\u00a0! Ne bavez pas sur la nappe.", "Double ration. Et doubles soupçons."],
-  fuite: ["La télé va compter les mains. Pas les noms.", "Une petite fuite\u00a0: on verra combien de mains\u2026", "Le coffre parle\u00a0: il dira combien, pas qui."],
-  silence: ["Plus un mot\u00a0! On choisit en silence.", "Chut. Même les navets se taisent.", "Bouches fermées. Les yeux ont le droit."],
-  derniere: ["Dernier coffre, et il est double. Bonne chance.", "Coffre final\u00a0: tout peut encore changer.", "Dernier coffre\u00a0! Après, on se reparlera."],
-  parole: [
-    "Parlez-vous\u00a0! Promettre ne coûte rien.",
-    "Promettez. Tenir, c’est une autre histoire.",
-    "Regardez-vous dans les yeux. Longtemps.",
-    "Qui a déjà menti\u00a0? Les pions s’en souviennent.",
-    "Les plus beaux sourires cachent des mains.",
-    "Demandez-lui de jurer. Écoutez sa voix.",
-    "Une promesse affichée, c’est presque un contrat.",
-    "Ça négocie sec du côté des tomates.",
-    "Tout le monde veut partager. C’est louche.",
-    "Mettez-vous d’accord. Ou faites semblant.",
-    "Les promesses sont gratuites, le chocolat non.",
-    "Parlez plus fort, le coffre écoute.",
-    "Une seule main, et tout le coffre disparaît.",
-    "À plusieurs à rafler, on se cogne. Pensez-y.",
-  ],
+  report: ["Les restes d’avant sont dans ce coffre.", "Rien ne se perd\u00a0: le reste est dans ce coffre.", "On a gratté le fond\u00a0: il y en a un peu plus."],
+  derniere: ["Dernier coffre, et il est plus gros. Bonne chance.", "Le plus gros pour la fin. Tout peut changer.", "Dernier coffre\u00a0! Après, on se reparlera."],
   choix: [
     "Cachez votre écran. Même à votre moitié.",
     "On choisit. Et on garde le même visage.",
     "À côté, ça regarde. Et ça fait semblant de rien.",
     "Le doigt sur l’écran, la main sur le cœur.",
     "Plus un regard. Enfin, si, un petit.",
-    "C’est le moment de tenir parole. Ou pas.",
     "Les cloches sont prêtes. Et vous\u00a0?",
     "Personne ne vous juge. Pas encore.",
     "Un seul doigt, et des années d’amitié.",
     "Le chocolat n’attend pas.",
     "Chut, ça réfléchit très fort.",
     "Dernière chance de rester sympathique.",
+    "Une seule main, et tout le coffre disparaît.",
   ],
   revelation: [
-    "On lève les cloches, une par une.",
     "Qui a gardé les mains propres\u00a0?",
     "Les cloches ne mentent jamais.",
     "On respire, et on soulève.",
-    "Voyons qui aura encore du dessert dimanche.",
     "Regardez les visages, pas les cloches.",
     "Attention, une main peut en sortir.",
-    "C’est l’heure des comptes et des moustaches.",
     "Sous les cloches, la vérité. Un peu collante.",
     "Personne ne quitte la table.",
     "Le suspense est au lait.",
-    "Voilà ce que valait votre parole.",
-  ],
-  partage: [
-    "Tout le monde partage. On se croirait à Noël.",
-    "Zéro main dans le coffre. C’est presque suspect.",
-    "Une table honnête\u00a0! Prenez une photo.",
-    "Chacun sa part. Personne n’y croyait.",
-    "Le coffre est ému. Il n’a pas l’habitude.",
-    "Que des gens bien ici. Pour cette fois.",
-    "Pas une seule trahison. Tout le monde va bien\u00a0?",
-    "Personne n’a craqué. Même pas un petit doigt.",
-    "Un coffre vidé sans une seule bosse. C’est rare.",
-    "Tout le monde s’est tenu. Le coffre n’en revient pas.",
-    "Partage réussi. On recommence, ou on se méfie\u00a0?",
-  ],
-  rafle: [
-    "{a} repart avec le coffre. Tout le coffre.",
-    "{a} avait une main libre. Une seule a suffi.",
-    "{a} a du chocolat jusqu’aux oreilles.",
-    "Merci pour votre générosité, signé {a}.",
-    "{a} dit pardon la bouche pleine.",
-    "{a} n’a rien laissé, même pas le papier.",
-    "Vous partagiez\u00a0? {a}, non.",
-    "Tout pour {a}, les miettes pour les autres.",
-    "{a} mâche. La table compte ses amis.",
-    "Le coffre est vide. {a} regarde ailleurs.",
-  ],
-  mensonge: [
-    "{a} avait promis. {a} avait très faim.",
-    "Promesse rompue\u00a0: {a} mange, la table digère.",
-    "{a} a juré, puis {a} a tout pris.",
-    "Notez bien\u00a0: {a} ment avec le sourire.",
-    "La parole de quelqu’un a fondu. Bonjour, {a}.",
-    "{a} a dit «\u00a0je partage\u00a0». C’était une blague.",
-  ],
-  /** Plusieurs ont raflé, quelqu’un a partagé : des bosses pour les uns, la moitié du coffre pour les autres. Dire les deux, ou rester vrai pour les deux. */
-  bagarre: [
-    "Qui partage ramasse. Qui rafle se masse le front.",
-    "Ça se cogne en haut, ça ramasse en bas.",
-    "Des bosses d’un côté, des pièces de l’autre.",
-    "Trop de mains\u00a0! Le partage ramasse la moitié.",
-    "Boum\u00a0! Et le partage se sert tranquillement.",
-    "Pendant que ça se cogne, le partage ramasse.",
-    "La moitié pour qui partage, des bosses pour qui rafle.",
-    "Plusieurs mains, un coffre, zéro coordination.",
-    "La gourmandise a la tête dure. Heureusement.",
-    "Partager rapportait plus que se cogner. À méditer.",
-  ],
-  /** Tout le monde a raflé : personne ne touche au coffre. */
-  rafleGenerale: [
-    "Trop de mains\u00a0! Tout le monde s’est cogné.",
-    "Tout le monde a raflé. Personne n’a le coffre.",
-    "Que des mains, pas une assiette. Quelle équipe.",
-    "Coffre intact, bosses pour tout le monde.",
-    "Le coffre a résisté. Les fronts, un peu moins.",
-    "Une bosse pour toi, une bosse pour moi.",
-    "Boum. Des bosses partout, et le coffre reste plein.",
-  ],
-  /** Une part que personne ne touche : sans un mot de la télé, la table croirait à une erreur. */
-  absent: ["{a} n’a pas choisi\u00a0: sa part va au prochain coffre."],
-  absents: ["Places vides\u00a0: leurs parts vont au prochain coffre."],
-  absentFin: ["Pas de choix, pas de part\u00a0: elle reste au fond."],
-  /** Plusieurs coffres à la fois : la phrase reste vraie quoi qu’il se soit passé dans chacun. Sert aussi quand une réserve est vide. */
-  duos: [
-    "Chaque coffre a sa petite histoire.",
-    "On compte les pièces, et les amis qui restent.",
-    "Il y aura des discussions dans la voiture.",
-    "Autant de coffres, autant de versions des faits.",
-    "Gardez votre calme, la vaisselle est fragile.",
-    "Tout est noté. Les pions n’oublient rien.",
   ],
 } as const satisfies Record<string, readonly string[]>;
 
 export type InstantPomme = keyof typeof RESERVE;
 export const PHRASES_POMME: Readonly<Record<InstantPomme, readonly string[]>> = RESERVE;
 
-const REGLES: ReadonlySet<InstantPomme> = new Set<InstantPomme>(["absent", "absents", "absentFin"]);
+/** Entraînement : la télé dit quoi faire, un geste à la fois. */
+export const CONSIGNES_POMME = {
+  annonce: "Voici le coffre. On joue une fois pour de faux.",
+  choix: "Sur ton téléphone\u00a0: partage, ou rafle. C’est secret.",
+  revelation: "On lève les cloches\u00a0: d’abord les partages.",
+} as const;
 
 /** Ce que dit la télé d’une partie. `melanger` : le hasard du jeu. Réserve épuisée : une chaîne vide. */
-export function creerConteur(melanger: <T>(liste: readonly T[]) => T[]): (instant: InstantPomme, a?: string) => string {
+export function creerConteur(melanger: <T>(liste: readonly T[]) => T[]): (instant: InstantPomme) => string {
   // Tout est mélangé d’avance : le hasard du jeu ne dépend jamais de ce qui a été dit, donc de ce qui a été choisi.
   const paquets = new Map((Object.keys(RESERVE) as InstantPomme[]).map((i) => [i, melanger<string>(PHRASES_POMME[i])]));
-  // Une fonction en remplacement : un pseudo contenant « $& » reste tel quel.
-  return (instant, a = "") => {
-    // Une règle à dire se répète autant qu’il le faut ; une blague, jamais.
-    const texte = REGLES.has(instant) ? PHRASES_POMME[instant][0] : paquets.get(instant)?.pop();
-    return (texte ?? "").replaceAll("{a}", () => a);
-  };
+  return (instant) => paquets.get(instant)?.pop() ?? "";
+}
+
+export const pieces = (n: number): string => `${n}\u00a0${n > 1 ? "pièces" : "pièce"}`;
+
+interface Compte {
+  issue: VerdictPomme["issue"];
+  coffre: number;
+  mise: number;
+  /** Ce que touche chacun de ceux qui partagent. */
+  part: number;
+  reste: number;
+  /** Pseudo du seul voleur. */
+  voleur: string;
+  derniere: boolean;
+}
+
+/** Le verdict, en très gros. */
+export function titreDuVerdict({ issue, voleur, reste }: Compte): string {
+  switch (issue) {
+    case "partage":
+      // Une part reste au fond : quelqu’un n’a pas choisi, « tout le monde » serait faux.
+      return reste === 0 ? "Tout le monde partage\u00a0!" : "Personne n’a raflé\u00a0!";
+    case "rafle":
+      return `${voleur} rafle tout\u00a0!`;
+    case "voleurs":
+      return "Trop de voleurs\u00a0!";
+    case "personne":
+      return "Tout le monde a raflé\u00a0!";
+  }
+}
+
+/** Qui a gagné quoi. Une pièce qui ne va à personne se dit toujours. */
+export function detailDuVerdict({ issue, coffre, mise, part, reste, derniere }: Compte): string {
+  const suite = reste === 0 ? "" : derniere ? ` ${pieces(reste)} au fond du coffre.` : ` ${pieces(reste)} pour le coffre suivant.`;
+  switch (issue) {
+    case "partage":
+      return `${pieces(part)} chacun.${suite}`;
+    case "rafle":
+      return `${pieces(coffre)} d’un coup. Rien pour les autres.`;
+    case "voleurs":
+      // Aucun de ceux qui partagent n’a choisi : le coffre reste plein.
+      if (reste === coffre) return `Voleurs\u00a0: −${pieces(mise)}. Personne d’autre n’a choisi.${suite}`;
+      return `Voleurs\u00a0: −${pieces(mise)}. Les autres\u00a0: +${part}.${suite}`;
+    case "personne":
+      return `Chacun perd ${pieces(mise)}, et le coffre se referme.`;
+  }
 }

@@ -3,6 +3,7 @@ import { ALPHABET_CODE, type EtatPrive, type EtatPublic, type IdJoueur } from "@
 import { Client, type Room } from "@colyseus/sdk";
 import { createServer } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { compteJuste } from "../src/mini-jeux/compte-juste.js";
 import { PersistanceMemoire } from "../src/persistance/memoire.js";
 import { demarrerServeur, type ServeurJeu } from "../src/serveur.js";
 import { HorlogeAcceleree } from "./aides.js";
@@ -31,20 +32,27 @@ interface Suivi {
   /** Joueurs actifs et étapes vus dans les états reçus (tous, pas seulement le dernier). */
   actifs: Set<string>;
   etapes: Set<string>;
+  /** Écrans que ce joueur a voté pour passer : films et entraînement. */
+  passes: Set<string>;
 }
 
 /**
  * `fini` : la télé répond `tele:fini` pour chaque lot d’événements (sinon elle reste muette).
- * `joue` : le joueur joue son tour tout seul (dé, route par défaut, Blink, Station) à chaque état privé reçu.
+ * `joue` : le joueur joue son tour tout seul (dé, route par défaut, Blink, Station) à chaque état privé reçu, et passe les
+ * films et l’entraînement.
  */
 function suivre(room: Room, options: { fini?: boolean; joue?: boolean } = {}): Suivi {
-  const suivi: Suivi = { room, etat: null, prive: null, nbEtats: 0, versions: [], erreurs: [], vues: [], evenements: [], actifs: new Set(), etapes: new Set() };
+  const suivi: Suivi = { room, etat: null, prive: null, nbEtats: 0, versions: [], erreurs: [], vues: [], evenements: [], actifs: new Set(), etapes: new Set(), passes: new Set() };
   room.onMessage("etat", (e: EtatPublic) => {
     suivi.etat = e;
     if (e.joueurActifId) suivi.actifs.add(e.joueurActifId);
     if (e.etape) suivi.etapes.add(e.etape);
     suivi.nbEtats += 1;
     suivi.versions.push(e.version);
+    const vote = e.presentation ?? e.miniJeu?.entrainement;
+    if (!options.joue || !vote || suivi.passes.has(vote.cle)) return;
+    suivi.passes.add(vote.cle);
+    room.send("passer", { cle: vote.cle });
   });
   room.onMessage("prive", (p: EtatPrive) => {
     suivi.prive = p;
@@ -59,12 +67,14 @@ function suivre(room: Room, options: { fini?: boolean; joue?: boolean } = {}): S
   return suivi;
 }
 
-/** Ce que ferait un joueur qui joue vite : dé d’ordre, dé du tour, route par défaut, Blink, fermer la Station. */
+/** Ce que ferait un joueur qui joue vite : dé d’ordre, dé du tour, route par défaut, ni Blink, ni halte. Le plateau l’attend sans délai. */
 function repondre(room: Room, prive: EtatPrive): void {
   const a = prive.actionAttendue;
   if (!a) return;
   if (a.type === "de_ordre" || (a.type === "mon_tour" && !a.deJaLance)) room.send("action", { type: "lancer_de" });
   else if (a.type === "route") room.send("action", { type: "choisir_route", direction: a.parDefaut });
+  else if (a.type === "blink") room.send("action", { type: "repondre_blink", acheter: false });
+  else if (a.type === "halte") room.send("action", { type: "repondre_halte", entrer: false });
   else if (a.type === "station") room.send("action", { type: "station_fermer" });
 }
 
@@ -218,6 +228,9 @@ describe("serveur Colyseus : une Télé et trois joueurs", () => {
     // Les versions de l’état sont croissantes.
     for (let i = 1; i < tele.versions.length; i++) expect(tele.versions[i] as number).toBeGreaterThan(tele.versions[i - 1] as number);
 
+    // Le film de la partie, celui du mini-jeu et l’entraînement sont passés, d’un vote de chacun.
+    for (const j of joueurs) expect([...j.passes]).toEqual(["presentation:intro", "presentation:compte-juste", "entrainement:1"]);
+
     // --- Mini-jeu : la Télé et les téléphones ont reçu leurs vues.
     await attendre(() => j1.vues.length > 0 && tele.vues.length > 0, "vues du mini-jeu");
     expect(["montre", "saisie"]).toContain((tele.vues.at(-1)?.vue as { etape: string }).etape);
@@ -240,7 +253,7 @@ describe("serveur Colyseus : une Télé et trois joueurs", () => {
     await attendre(() => retour.vues.length > 0, "vue du mini-jeu à la reconnexion");
     expect(retour.etat?.joueurs.find((j) => j.id === idJ3)?.pieces).toBe(tele.etat?.joueurs.find((j) => j.id === idJ3)?.pieces);
 
-    // --- Tout le monde répond à chaque pot : le mini-jeu dure ses cinq minutes (12 s ici), puis le tour 2 commence.
+    // --- Tout le monde répond à chaque pot : le mini-jeu s’arrête après son dernier pot, puis le tour 2 commence.
     const repondus = new Set<unknown>();
     const repondreAuPot = (s: Suivi, valeur: number): void => {
       const vue = s.vues.at(-1)?.vue as { etape: string; valeurEnvoyee?: number | null } | undefined;
@@ -254,7 +267,7 @@ describe("serveur Colyseus : une Télé et trois joueurs", () => {
       repondreAuPot(retour, 90);
       return tele.etat?.phase === "recompenses";
     }, "récompenses", 25_000);
-    expect(repondus.size).toBeGreaterThan(30); // trois joueurs, plus de dix pots
+    expect(repondus.size).toBe(3 * compteJuste.declaration.manches!); // trois joueurs, une réponse par pot
     await attendre(() => tele.etat?.tour === 2 && tele.etat.phase !== "recompenses", "tour 2", 8000);
     const total = tele.etat?.joueurs.reduce((s, j) => s + j.pieces, 0) ?? 0;
     expect(total).toBeGreaterThan(24);

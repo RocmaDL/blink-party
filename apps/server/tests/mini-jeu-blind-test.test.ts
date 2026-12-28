@@ -1,158 +1,160 @@
-// Créé par « npm run nouveau-mini-jeu » : tests du mini-jeu « Blind test ».
+// Mini-jeu « Blind test ».
 // 1. Les essais rangés par famille (docs/mini-jeux/normes.md) ; le banc commun y ajoute conformité, bots, rythme, écrans.
-// 2. Les fonctions pures : catalogues, points, lettres cachées. Le jugement des réponses (fautes tolérées, artistes
-//    acceptés) est testé dans blind-test-reponse.test.ts.
+// 2. Le tirage, l’entraînement, les indices et les points, puis la voix (écran web, fonction pure).
+// Le jugement des réponses a ses propres essais : blind-test-reponse.test.ts.
 import { describe, expect, it } from "vitest";
-import type { VueTeleBlindTest, VueTelephoneBlindTest } from "@blink/shared";
-import { blindTest, cataloguesJouables, masquer, pointsArtiste, pointsTitre, tirerSeries } from "../src/mini-jeux/blind-test.js";
-import { CATALOGUES_BLIND_TEST } from "../src/mini-jeux/blind-test-catalogues/index.js";
+import type { MessageBlindTest, VueTeleBlindTest, VueTelephoneBlindTest } from "@blink/shared";
+import { blindTest, decrire, ECOUTE_MS, ESSAIS_MAX, INDICES_MS, indicesDe, masquer, pointsMoitie, REPONDRE_MAX_MS, REPONDRE_MIN_MS, SILENCE_MS } from "../src/mini-jeux/blind-test.js";
+import type { ReponseBlindTest } from "../src/mini-jeux/blind-test-bot.js";
+import { CATEGORIES_BLIND_TEST, MORCEAUX_BLIND_TEST } from "../src/mini-jeux/blind-test-catalogues/index.js";
+import { ENTRAINEMENT, tirerCategories, tirerMorceaux } from "../src/mini-jeux/blind-test-tirage.js";
+import { Alea } from "../src/moteur/alea.js";
+import { voixBlind } from "../../web/src/mini-jeux/blind-test/voix.js";
 import { instanceTest } from "./aides-mini-jeu.js";
 import { verifierMiniJeu, type PartieEssai } from "./conformite/verifier.js";
 
-type Morceau = { titre: string; artiste: string };
 type Saisie = Extract<VueTelephoneBlindTest, { etape: "saisie" }>;
-type Resultats = Extract<VueTeleBlindTest, { etape: "resultats" }>;
 type Ecoute = Extract<VueTeleBlindTest, { etape: "ecoute" }>;
-type Provisoire = Extract<VueTeleBlindTest, { etape: "classement" }>;
+type Revelation = Extract<VueTeleBlindTest, { etape: "revelation" }>;
+type Resultats = Extract<VueTeleBlindTest, { etape: "resultats" }>;
 
-/** Premier nom de l’artiste (avant « , » ou « & »). */
-const premierArtiste = (artiste: string) => artiste.split(/,|&/)[0]!.trim();
-
-/** Tape le titre (ou l’artiste) du morceau en cours. */
-function taper(p: PartieEssai, id: string, quoi: "titre" | "artiste" | "rien"): string | null {
-  const m = p.reponse<Morceau>();
-  const manche = p.vue<{ manche: number }>(id).manche;
-  return p.envoyer(id, { manche, texte: quoi === "titre" ? m.titre : quoi === "artiste" ? premierArtiste(m.artiste) : "zzzz qqqq" });
+/** Ce que tape un joueur : l’essentiel (titre, ou œuvre pour un écran), l’autre moitié, les deux, ou n’importe quoi. */
+type Quoi = "principal" | "second" | "tout" | "rien";
+function texteDe(r: ReponseBlindTest, quoi: Quoi): string {
+  const principal = r.oeuvre ?? r.titre;
+  if (quoi === "rien") return "zzzz qqqq";
+  return quoi === "principal" ? principal : quoi === "second" ? (r.artiste === r.oeuvre ? r.titre : r.artiste) : `${principal} ${r.artiste}`;
+}
+function taper(p: PartieEssai, id: string, quoi: Quoi): string | null {
+  return p.envoyer(id, { manche: p.vue<Saisie>(id).manche, texte: texteDe(p.reponse<ReponseBlindTest>(), quoi) });
 }
 
-/** Vues de la télé d’une étape donnée, sans les répétitions (une par extrait ou par classement). */
+/** Vues de la télé d’une étape donnée, sans les répétitions (une par extrait). */
 function etapesTele<E extends VueTeleBlindTest["etape"]>(p: PartieEssai, etape: E): Extract<VueTeleBlindTest, { etape: E }>[] {
   const vues = p.vues.filter((v) => v.cible === "tele" && v.sousPhase === "jeu").map((v) => v.vue as VueTeleBlindTest);
   return vues.filter((v, i) => v.etape === etape && vues[i - 1]?.etape !== etape) as Extract<VueTeleBlindTest, { etape: E }>[];
 }
 
-/** Avance jusqu’au premier extrait de cette série : la seconde ou la dernière. */
-const jusquaSerie = (p: PartieEssai, mode: Ecoute["mode"]): void =>
-  p.jusqua(() => { const v = p.vue<VueTeleBlindTest>("tele"); return v.etape === "ecoute" && v.mode === mode; }, `la série « ${mode} »`);
+const etapeTele = (p: PartieEssai): string => p.vue<VueTeleBlindTest>("tele").etape;
+const enSaisie = (p: PartieEssai, manche: number) => (): boolean => {
+  const v = p.vue<VueTelephoneBlindTest>("j1");
+  return v.etape === "saisie" && v.manche === manche;
+};
+/** Une partie arrêtée au début du premier extrait, la musique partie. */
+function auPremierExtrait(p: PartieEssai): PartieEssai {
+  p.jusquaQuestion();
+  return p;
+}
+/** Avance jusqu’au premier extrait d’écran (film, série…). */
+const jusquaUnEcran = (p: PartieEssai): void => p.jusqua(() => etapeTele(p) === "ecoute" && p.vue<Ecoute>("tele").categorie.ecran, "un extrait d’écran");
 
-verifierMiniJeu<VueTelephoneBlindTest, Morceau>(blindTest, {
-  parfait: ({ vue, reponse }) => (vue.etape === "saisie" && vue.trouve !== "titre" ? { manche: vue.manche, texte: reponse.titre } : null),
+verifierMiniJeu<VueTelephoneBlindTest, ReponseBlindTest>(blindTest, {
+  delaisCourts: "L’extrait qui passe EST le chrono : 25 s au moins, jusqu’à 32 s tant que quelqu’un écrit. Attendre 60 s sur un extrait fini serait un écran vide.",
+  parfait: ({ vue, reponse }) => (vue.etape === "saisie" && !vue.complet ? { manche: vue.manche, texte: texteDe(reponse, "tout") } : null),
 
   regle: {
-    "le titre bat l’artiste, qui bat celui qui ne trouve rien": (t) => {
-      const p = t.partie(3);
+    "titre et artiste battent un seul des deux, qui bat celui qui ne trouve rien": (t) => {
+      const p = auPremierExtrait(t.partie(3));
       taper(p, "j1", "rien");
-      taper(p, "j2", "artiste");
-      taper(p, "j3", "titre");
+      taper(p, "j2", "second");
+      taper(p, "j3", "tout");
       expect(p.couper()).toEqual(["j3", "j2", "j1"]);
     },
-    "plus le titre arrive tôt, plus il rapporte": (t) => {
-      const p = t.partie(3);
+    "les deux moitiés se trouvent en une fois ou en deux, et chacune reste acquise": (t) => {
+      const p = auPremierExtrait(t.partie(3));
+      taper(p, "j1", "tout");
+      expect(p.vue<Saisie>("j1")).toMatchObject({ complet: true, dernier: { trouve: ["principal", "second"] } });
+      taper(p, "j2", "second");
+      expect(p.vue<Saisie>("j2").cases.map((c) => c.trouve !== null)).toEqual([false, true]);
+      taper(p, "j2", "rien");
+      taper(p, "j2", "principal");
+      expect(p.vue<Saisie>("j2")).toMatchObject({ complet: true, essais: 3 });
+      expect(p.vue<Saisie>("j2").cases.every((c) => c.trouve !== null)).toBe(true);
+    },
+    "plus la réponse arrive tôt, plus elle rapporte": (t) => {
+      const p = auPremierExtrait(t.partie(3));
       p.avancer(3_000);
-      taper(p, "j2", "titre");
+      taper(p, "j2", "principal");
       p.avancer(9_000);
-      taper(p, "j1", "titre");
+      taper(p, "j1", "principal");
       expect(p.vue<Saisie>("j2").points).toBeGreaterThan(p.vue<Saisie>("j1").points);
       expect(p.couper()).toEqual(["j2", "j1", "j3"]);
     },
-    "après l’artiste, le titre remplace les points au lieu de s’y ajouter": (t) => {
-      const p = t.partie(3);
-      taper(p, "j1", "artiste");
-      expect(p.vue<Saisie>("j1")).toMatchObject({ trouve: "artiste", points: 500 });
-      p.avancer(10_000);
-      taper(p, "j1", "titre");
-      expect(p.vue<Saisie>("j1")).toMatchObject({ trouve: "titre", points: 750 });
-    },
-    "dès que tout le monde a le titre, la réponse s’affiche": (t) => {
-      const p = t.partie(3);
-      for (const id of p.joueurs) taper(p, id, "titre");
+    "dès que tout le monde a tout trouvé, la réponse s’affiche, puis une autre catégorie": (t) => {
+      const p = auPremierExtrait(t.partie(3));
+      const { id } = p.vue<Ecoute>("tele").categorie;
+      for (const j of p.joueurs) taper(p, j, "tout");
       expect(p.vue("tele")).toMatchObject({ etape: "revelation", manche: 1 });
       p.avancer(5_000);
-      expect(p.vue("tele")).toMatchObject({ etape: "ecoute", manche: 2 });
+      expect(p.vue("tele")).toMatchObject({ etape: "annonce", manche: 2 });
+      expect(p.vue<Ecoute>("tele").categorie.id).not.toBe(id);
     },
-    "trois temps : première série, seconde série d’un autre catalogue, un seul dernier extrait": (t) => {
+    "douze extraits, douze catégories, cinq écrans jamais côte à côte": (t) => {
       const p = t.partie(3);
-      const { catalogues } = t.partie(3, { intro: true }).vue<{ catalogues: string[] }>("tele");
-      expect(new Set(catalogues).size).toBe(2);
       p.finir();
-      const modes = etapesTele(p, "ecoute").map((v) => v.mode);
-      expect([...new Set(modes)]).toEqual(["premiere", "double", "finale"]);
-      expect(modes.filter((m) => m === "finale")).toHaveLength(1);
-      expect(modes.at(-1)).toBe("finale");
-      expect(etapesTele(p, "classement").map((v) => [v.mode, v.fois, v.catalogue])).toEqual([["double", 2, catalogues[1]], ["finale", 3, catalogues[1]]]);
+      const annonces = etapesTele(p, "annonce");
+      expect(annonces).toHaveLength(12);
+      expect(new Set(annonces.map((v) => v.categorie.id)).size).toBe(12);
+      const ecrans = annonces.map((v) => v.categorie.ecran);
+      expect(ecrans.filter(Boolean)).toHaveLength(5);
+      expect(ecrans.some((e, i) => e && ecrans[i + 1])).toBe(false);
     },
-    "aucun titre ne revient dans une partie, même quand tout le monde trouve aussitôt": (t) => {
-      for (const graine of [1, 2, 3, 4, 5, 6]) {
-        const p = t.partie(3, { graine });
-        for (;;) {
-          p.jusqua(() => p.question("j1") !== null || p.etat.sousPhase !== "jeu", "un extrait ou la fin");
-          if (p.etat.sousPhase !== "jeu") break;
-          for (const id of p.joueurs) expect(taper(p, id, "titre")).toBeNull();
-          p.jusqua(() => p.question("j1") === null, "la réponse");
-        }
-        const titres = etapesTele(p, "revelation").map((v) => v.morceau.titre.toLowerCase());
-        expect(titres.length).toBeGreaterThan(45);
-        expect(new Set(titres).size).toBe(titres.length);
-      }
+    "un écran se gagne avec le nom de l’œuvre ; l’interprète n’est qu’un bonus": (t) => {
+      const p = t.partie(3);
+      jusquaUnEcran(p);
+      taper(p, "j1", "principal");
+      taper(p, "j2", "second");
+      const [j1, j2] = [p.vue<Saisie>("j1"), p.vue<Saisie>("j2")];
+      expect(j1).toMatchObject({ complet: true });
+      expect(j2).toMatchObject({ complet: false });
+      expect(j1.points).toBeGreaterThan(4 * j2.points);
+      expect(j1.cases[1]!.bonus).toBe(true);
     },
   },
 
   score: {
     "le score final est la somme des extraits, avec le compte des titres et des artistes": (t) => {
-      const p = t.partie(3);
-      p.avancer(10_000);
-      taper(p, "j1", "titre"); // 750
+      const p = auPremierExtrait(t.partie(3));
+      taper(p, "j1", "principal");
+      const premier = p.vue<Saisie>("j1").points;
       p.finDeQuestion("j2");
-      p.jusquaQuestion("j2");
-      p.avancer(10_000);
-      taper(p, "j1", "artiste"); // 375
+      p.jusqua(enSaisie(p, 2), "le deuxième extrait");
+      p.avancer(5_000);
+      taper(p, "j1", "second");
+      const deuxieme = p.vue<Saisie>("j1").points;
       p.couper();
-      expect(p.vue<Resultats>("tele").classement[0]).toEqual({ joueurId: "j1", score: 1125, titres: 1, artistes: 1 });
-      expect(p.vue("j1")).toMatchObject({ etape: "resultats", rang: 1, score: 1125 });
+      expect(p.vue<Resultats>("tele").classement[0]).toEqual({ joueurId: "j1", score: premier + deuxieme, titres: 1, artistes: 1 });
+      expect(p.vue("j1")).toMatchObject({ etape: "resultats", rang: 1, score: premier + deuxieme });
     },
     "le meilleur total gagne, pas le plus de réponses": (t) => {
-      const p = t.partie(3);
-      taper(p, "j1", "titre"); // 1000
-      p.avancer(18_000);
-      taper(p, "j2", "artiste"); // 275
-      p.finDeQuestion("j3");
-      p.jusquaQuestion("j3");
-      p.avancer(18_000);
-      taper(p, "j2", "artiste"); // 275
+      const p = auPremierExtrait(t.partie(3));
+      // j2 : deux bonus d’écran ; j1 : un seul titre.
+      taper(p, "j1", "principal");
+      for (let i = 0; i < 2; i++) {
+        jusquaUnEcran(p);
+        taper(p, "j2", "second");
+        p.finDeQuestion("j3");
+      }
       expect(p.couper()).toEqual(["j1", "j2", "j3"]);
-      expect(p.vue<Resultats>("tele").classement.map((c) => c.score)).toEqual([1000, 550, 0]);
+      expect(p.vue<Resultats>("tele").classement.map((c) => c.titres + c.artistes)).toEqual([1, 2, 0]);
     },
-    "les points doublent à la seconde série et triplent au dernier extrait": (t) => {
-      const p = t.partie(3);
-      jusquaSerie(p, "double");
-      taper(p, "j1", "titre");
-      taper(p, "j2", "artiste");
-      expect(p.vue<Saisie>("j1").points).toBe(2000);
-      expect(p.vue<Saisie>("j2").points).toBe(1000);
-      jusquaSerie(p, "finale");
-      taper(p, "j1", "titre");
-      expect(p.vue<Saisie>("j1").points).toBe(3000);
-      expect(p.finir()[0]).toBe("j1");
-      expect(p.vue("j1")).toMatchObject({ score: 5000, titres: 2 });
-    },
-    "le classement provisoire donne les scores du moment, et chacun lit son rang": (t) => {
-      const p = t.partie(3);
-      taper(p, "j2", "titre");
-      p.jusqua(() => p.vue<{ etape: string }>("tele").etape === "classement", "le classement provisoire");
-      expect(p.vue<Provisoire>("tele").classement[0]).toEqual({ joueurId: "j2", score: 1000 });
-      expect(p.vue("j2")).toMatchObject({ etape: "classement", rang: 1, score: 1000 });
+    "le classement provisoire arrive à la moitié, et chacun y lit son rang": (t) => {
+      const p = auPremierExtrait(t.partie(3));
+      taper(p, "j2", "principal");
+      const { points } = p.vue<Saisie>("j2");
+      p.jusqua(() => etapeTele(p) === "classement", "le classement provisoire");
+      expect(p.vue("tele")).toMatchObject({ joues: 6, manches: 12 });
+      expect(p.vue<{ classement: unknown[] }>("tele").classement[0]).toEqual({ joueurId: "j2", score: points });
+      expect(p.vue("j2")).toMatchObject({ etape: "classement", rang: 1, score: points });
     },
   },
 
   departage: {
     "à score égal, celui qui a le plus de titres passe devant": (t) => {
-      const p = t.partie(3);
-      // j2 : l’artiste deux fois tout de suite (500 + 500) ; j3 : un titre tout de suite (1000).
-      taper(p, "j2", "artiste");
-      taper(p, "j3", "titre");
-      p.finDeQuestion("j1");
-      p.jusquaQuestion("j1");
-      taper(p, "j2", "artiste");
+      const p = auPremierExtrait(t.partie(3));
+      // Au même instant, un titre et un artiste valent autant.
+      taper(p, "j2", "second");
+      taper(p, "j3", "principal");
       expect(p.couper()).toEqual(["j3", "j2", "j1"]);
       const v = p.vue<Resultats>("tele").classement;
       expect(v[0]!.score).toBe(v[1]!.score);
@@ -161,337 +163,421 @@ verifierMiniJeu<VueTelephoneBlindTest, Morceau>(blindTest, {
 
   messages: {
     "un texte vide est refusé avec ce qu’il faut faire": (t) => {
-      const p = t.partie(3);
-      expect(p.envoyer("j1", { manche: 1, texte: "   " })).toBe("Tape un titre ou un artiste.");
+      const p = auPremierExtrait(t.partie(3));
+      expect(p.envoyer("j1", { manche: 1, texte: "   " })).toBe("Écris un titre ou un artiste.");
       expect(p.vue<Saisie>("j1").essais).toBe(0);
     },
-    "une réponse d’un extrait passé est refusée": (t) => {
+    "avant la musique et après l’extrait, une réponse est refusée": (t) => {
       const p = t.partie(3);
-      const titre = p.reponse<Morceau>().titre;
+      expect(p.envoyer("j1", { manche: 1, texte: "a" })).toBe("La musique arrive\u00A0: attends le début.");
+      p.jusquaQuestion();
+      const titre = p.reponse<ReponseBlindTest>().titre;
       p.finDeQuestion();
       expect(p.envoyer("j1", { manche: 1, texte: titre })).toBe("Attends le prochain extrait.");
-      p.jusquaQuestion();
+      p.jusqua(enSaisie(p, 2), "le deuxième extrait");
       expect(p.envoyer("j1", { manche: 1, texte: titre })).toBe("Trop tard\u00A0: cet extrait est fini.");
     },
-    "après le titre, on ne rejoue plus ; après 25 essais non plus": (t) => {
-      const p = t.partie(3);
-      taper(p, "j1", "titre");
-      expect(taper(p, "j1", "titre")).toBe("Tu as déjà trouvé le titre.");
-      for (let i = 0; i < 25; i++) {
+    "autant d’essais que l’on veut, sauf pour un robot": (t) => {
+      const p = auPremierExtrait(t.partie(3));
+      taper(p, "j1", "tout");
+      expect(taper(p, "j1", "tout")).toBe("Tu as déjà tout trouvé.");
+      for (let i = 0; i < ESSAIS_MAX; i++) {
         p.avancer(200);
         expect(taper(p, "j2", "rien")).toBeNull();
       }
-      expect(taper(p, "j2", "titre")).toBe("Plus d’essai pour cet extrait.");
+      expect(taper(p, "j2", "tout")).toBe("Trop d’essais sur cet extrait\u00A0: attends le suivant.");
     },
     "un message mal formé est refusé": (t) => {
-      const p = t.partie(3);
-      for (const m of [{ manche: 1, choix: 2 }, { texte: "a" }, { manche: 0, texte: "a" }, "titre", null]) expect(p.envoyer("j1", m)).toBe("Message invalide.");
+      const p = auPremierExtrait(t.partie(3));
+      for (const m of [{ manche: 1, choix: 2 }, { texte: "a" }, { manche: 0, texte: "a" }, { manche: 1, ecrit: false }, "titre", null]) expect(p.envoyer("j1", m)).toBe("Message invalide.");
       expect(p.vue<Saisie>("j1").essais).toBe(0);
     },
   },
 
   bots: {
-    "sur plusieurs parties, un bot trouve des titres, des artistes, et sèche aussi": (t) => {
-      const trouves: Record<string, number> = { titre: 0, artiste: 0, rien: 0 };
+    "sur plusieurs parties, un bot trouve des titres, des artistes, les deux, et sèche aussi": (t) => {
+      const trouves: Record<string, number> = { deux: 0, principal: 0, second: 0, rien: 0 };
       for (let graine = 1; graine <= 10; graine++) {
         const p = t.partie(4, { humains: 0, graine });
         p.finir();
         for (const v of p.vues) {
           const vue = v.vue as VueTelephoneBlindTest;
-          if (v.cible !== "tele" && vue.etape === "revelation") trouves[vue.trouve ?? "rien"]!++;
+          if (v.cible === "tele" || vue.etape !== "revelation") continue;
+          const [a, b] = vue.cases.map((c) => c.trouve !== null);
+          trouves[a && b ? "deux" : a ? "principal" : b ? "second" : "rien"]!++;
         }
       }
-      expect(Object.values(trouves).reduce((a, b) => a + b, 0)).toBeGreaterThan(10 * 4 * 12);
-      for (const [quoi, combien] of Object.entries(trouves)) expect(combien, quoi).toBeGreaterThan(20);
+      expect(Object.values(trouves).reduce((a, b) => a + b, 0)).toBe(10 * 4 * 12);
+      for (const [quoi, combien] of Object.entries(trouves)) expect(combien, quoi).toBeGreaterThan(10);
     },
-    "sans la bonne réponse, un bot tape quand même un titre qui existe": (t) => {
-      const titres = new Set(CATALOGUES_BLIND_TEST.flatMap((c) => c.morceaux.map((m) => m.titre)));
-      const p = t.partie(3);
-      const vue = p.vue<VueTelephoneBlindTest>("j1");
-      const essais = Array.from({ length: 40 }, (_, i) => [...p.module.bot.repondre({ vue, reponse: undefined, niveau: 0.5, joueur: { id: "j1", pseudo: "Inès", avatar: "comete", couleur: "pomme", connecte: true }, joueurs: [], alea: aleaFixe(i + 1), maintenant: p.maintenant, finJeuA: p.finJeuA })]).flat();
+    "sans la bonne réponse, un bot tape quand même le nom d’un morceau de la catégorie": (t) => {
+      const p = auPremierExtrait(t.partie(3));
+      const vue = p.vue<Saisie>("j1");
+      const noms = MORCEAUX_BLIND_TEST.filter((m) => m.categorie === vue.categorie.id).map((m) => m.oeuvre ?? m.titre);
+      const essais = Array.from({ length: 40 }, (_, i) => [...p.module.bot.repondre({ vue, reponse: undefined, niveau: 0.5, joueur: { id: "j1", pseudo: "Inès", avatar: "comete", couleur: "pomme", connecte: true }, joueurs: [], alea: new Alea(i + 1), maintenant: p.maintenant, finJeuA: p.finJeuA })]).flat();
       expect(essais.length).toBeGreaterThan(5);
-      for (const e of essais) expect(titres.has((e.message as { texte: string }).texte)).toBe(true);
+      const textes = essais.map((e) => (e.message as { texte: string }).texte);
+      expect(textes.filter((x) => noms.includes(x)).length).toBeGreaterThan(textes.length / 2); // les autres ont une faute de frappe
     },
   },
 
   absences: {
     "le dernier à chercher s’en va : la réponse s’affiche aussitôt": (t) => {
-      const p = t.partie(4);
-      for (const id of ["j1", "j2", "j3"]) taper(p, id, "titre");
-      expect(p.vue("tele")).toMatchObject({ etape: "ecoute" });
+      const p = auPremierExtrait(t.partie(4));
+      for (const id of ["j1", "j2", "j3"]) taper(p, id, "tout");
+      expect(etapeTele(p)).toBe("ecoute");
       p.deconnecter("j4");
-      expect(p.vue("tele")).toMatchObject({ etape: "revelation" });
+      expect(etapeTele(p)).toBe("revelation");
     },
     "un joueur parti est dernier, même s’il menait": (t) => {
-      const p = t.partie(4);
-      taper(p, "j1", "titre");
+      const p = auPremierExtrait(t.partie(4));
+      taper(p, "j1", "tout");
       p.deconnecter("j1");
       expect(p.couper().at(-1)).toBe("j1");
     },
   },
 
   reconnexion: {
-    "revenu pendant l’extrait, on garde ses points et on peut encore trouver": (t) => {
-      const p = t.partie(4);
-      taper(p, "j2", "artiste");
+    "revenu pendant l’extrait, on garde ce qu’on a trouvé et on peut encore chercher": (t) => {
+      const p = auPremierExtrait(t.partie(4));
+      taper(p, "j2", "second");
+      const { points } = p.vue<Saisie>("j2");
       p.deconnecter("j2");
       p.avancer(2_000);
       p.reconnecter("j2");
-      expect(p.vue<Saisie>("j2")).toMatchObject({ etape: "saisie", trouve: "artiste", points: 500 });
-      expect(taper(p, "j2", "titre")).toBeNull();
-      expect(p.vue<Saisie>("j2").trouve).toBe("titre");
+      expect(p.vue<Saisie>("j2")).toMatchObject({ etape: "saisie", points, complet: false });
+      expect(taper(p, "j2", "principal")).toBeNull();
+      expect(p.vue<Saisie>("j2").complet).toBe(true);
     },
     "revenu à l’extrait suivant, on joue comme les autres": (t) => {
-      const p = t.partie(4);
+      const p = auPremierExtrait(t.partie(4));
       p.deconnecter("j3");
-      p.jusqua(() => p.vue<{ manche: number }>("j1").manche === 2, "le deuxième extrait");
+      p.jusqua(enSaisie(p, 2), "le deuxième extrait");
       p.reconnecter("j3");
       expect(p.vue<Saisie>("j3")).toMatchObject({ etape: "saisie", manche: 2 });
-      expect(taper(p, "j3", "titre")).toBeNull();
+      expect(taper(p, "j3", "tout")).toBeNull();
       expect(p.couper()[0]).toBe("j3");
     },
   },
 
   bornes: {
     "à 3 joueurs, la télé suit les trois et les classe": (t) => {
-      const p = t.partie(3);
-      expect(p.vue<{ joueurs: unknown[] }>("tele").joueurs).toHaveLength(3);
-      taper(p, "j3", "titre");
+      const p = auPremierExtrait(t.partie(3));
+      expect(p.vue<Ecoute>("tele").joueurs).toHaveLength(3);
+      taper(p, "j3", "principal");
       expect(p.couper()).toHaveLength(3);
       expect(p.classement[0]).toBe("j3");
     },
-    "à 8 joueurs, l’écoute attend le huitième": (t) => {
-      const p = t.partie(8);
-      for (const id of p.joueurs.slice(0, 7)) taper(p, id, "titre");
-      expect(p.vue("tele")).toMatchObject({ etape: "ecoute" });
-      taper(p, "j8", "titre");
-      expect(p.vue("tele")).toMatchObject({ etape: "revelation" });
+    "à 8 joueurs, l’extrait attend le huitième": (t) => {
+      const p = auPremierExtrait(t.partie(8));
+      for (const id of p.joueurs.slice(0, 7)) taper(p, id, "tout");
+      expect(p.vue("tele")).toMatchObject({ etape: "ecoute", complets: 7, attendus: 8 });
+      taper(p, "j8", "tout");
+      expect(etapeTele(p)).toBe("revelation");
       expect(p.couper()).toHaveLength(8);
     },
   },
 
   temps: {
-    "personne ne répond : chaque extrait va au bout, et la partie dure ses 5 minutes": (t) => {
-      const p = t.partie(3);
+    "personne n’écrit : la réponse vient 7 s après le dernier indice, et la partie reste sous 7 minutes": (t) => {
+      const p = auPremierExtrait(t.partie(3));
+      expect(REPONDRE_MIN_MS).toBe(INDICES_MS[2] + SILENCE_MS);
+      expect(p.vue<Ecoute>("tele").finA - p.maintenant).toBeGreaterThan(REPONDRE_MIN_MS - 200);
       p.finir();
-      expect(p.temps).toBeGreaterThanOrEqual(300_000);
+      expect(p.temps).toBeLessThan(7 * 60_000);
       expect(p.maintenant).toBeLessThan(p.finJeuA);
-      const joues = etapesTele(p, "revelation").length;
-      expect(joues).toBeGreaterThanOrEqual(13);
-      expect(p.vue<Resultats>("tele").manches).toBe(joues);
+      expect(p.vue<Resultats>("tele").manches).toBe(12);
     },
-    "phase raccourcie par le moteur : l’extrait final est annoncé et se termine à temps": (t) => {
-      const p = t.partie(3, { dureeJeuMs: 60_000 });
-      jusquaSerie(p, "finale");
-      expect(p.vue<Ecoute>("tele").finA).toBeLessThanOrEqual(p.finJeuA);
+    "celui qui écrit encore repousse la fin, mais jamais sans limite": (t) => {
+      const p = auPremierExtrait(t.partie(3));
+      const { debutA } = p.vue<Ecoute>("tele").extrait;
+      p.jusqua(() => p.maintenant >= debutA + REPONDRE_MIN_MS - 1_000, "la fin toute proche");
+      expect(p.envoyer("j1", { manche: 1, ecrit: true } satisfies MessageBlindTest)).toBeNull();
+      const reculee = p.vue<Ecoute>("tele").finA;
+      expect(reculee).toBeGreaterThan(debutA + REPONDRE_MIN_MS + 3_000);
+      expect(p.vue<Saisie>("j2").finA).toBe(reculee);
+      expect(p.vue<Saisie>("j1").essais).toBe(0);
+      while (etapeTele(p) === "ecoute") {
+        p.envoyer("j1", { manche: 1, ecrit: true });
+        p.avancer(1_000);
+      }
+      expect(p.maintenant - debutA).toBeLessThanOrEqual(REPONDRE_MAX_MS + 1_000);
+    },
+    "écrire partout jusqu’au bout tient dans la durée déclarée": (t) => {
+      const p = t.partie(3);
+      p.jusqua(() => {
+        const v = p.vue<VueTelephoneBlindTest>("j1");
+        if (p.etat.sousPhase === "jeu" && v.etape === "saisie" && v.finA - p.maintenant < 2_000) p.envoyer("j1", { manche: v.manche, ecrit: true });
+        return p.etat.sousPhase !== "jeu";
+      }, "la fin du jeu");
+      expect(p.vue<Resultats>("tele").manches).toBe(12);
+      expect(p.temps).toBeLessThan(8.2 * 60_000);
+    },
+    "phase raccourcie par le moteur : aucun extrait n’est coupé avant sa réponse": (t) => {
+      const p = t.partie(3, { dureeJeuMs: 100_000 });
       p.finir();
       expect(p.maintenant).toBeLessThanOrEqual(p.finJeuA);
+      expect(etapesTele(p, "revelation")).toHaveLength(etapesTele(p, "ecoute").length);
     },
-    "la seconde série s’écoute 15 s, et l’indice arrive avant la fin": (t) => {
-      const p = t.partie(3);
-      const debut = p.vue<Ecoute>("tele");
-      expect([debut.ecouteMs, debut.indiceA - p.maintenant]).toEqual([20_000, 12_000]);
-      jusquaSerie(p, "double");
-      const v = p.vue<Ecoute>("tele");
-      expect(v.ecouteMs).toBe(15_000);
-      expect(v.finA - p.maintenant).toBeGreaterThan(14_800);
-      expect(p.vue<Saisie>("j1").finA).toBe(v.finA);
-    },
-    "le chrono de l’extrait dure 20 s, celui de la réponse 5 s": (t) => {
-      const p = t.partie(3);
-      expect(p.vue<Saisie>("j1").finA - p.maintenant).toBe(20_000);
+    "personne n’a rien trouvé : la révélation passe plus vite": (t) => {
+      const p = auPremierExtrait(t.partie(3));
       p.finDeQuestion();
-      expect(p.vue<{ finA: number }>("tele").finA - p.maintenant).toBe(5_000);
-      p.jusquaQuestion();
-      expect(p.temps).toBe(25_000);
+      const vide = p.vue<Revelation>("tele").finA - p.maintenant;
+      p.jusqua(enSaisie(p, 2), "le deuxième extrait");
+      taper(p, "j1", "principal");
+      p.finDeQuestion("j2");
+      expect(p.vue<Revelation>("tele").finA - p.maintenant).toBeGreaterThan(vide);
     },
   },
 
   secret: {
-    "pendant l’écoute, aucun téléphone ne reçoit le titre, l’artiste ni l’adresse de l’extrait": (t) => {
-      const p = t.partie(3);
-      const m = p.reponse<Morceau>();
+    "pendant l’écoute, aucun téléphone ne reçoit la réponse, la pochette ni l’adresse de l’extrait": (t) => {
+      const p = auPremierExtrait(t.partie(3));
+      const m = p.reponse<ReponseBlindTest>();
       taper(p, "j2", "rien");
+      p.avancer(INDICES_MS[2] + 500);
+      expect(p.vue<Saisie>("j1").indices).toHaveLength(3);
       const vues = p.vues.filter((v) => v.cible !== "tele" && v.sousPhase === "jeu").map((v) => JSON.stringify(v.vue));
-      expect(vues.length).toBeGreaterThan(3);
+      expect(vues.length).toBeGreaterThan(6);
       for (const v of vues) {
         expect(v).not.toMatch(/https?:/);
         expect(v).not.toContain(m.titre);
         expect(v).not.toContain(m.artiste);
       }
+      expect(JSON.stringify(p.vue("tele"))).not.toContain("400x400bb");
     },
-    "les autres voient qu’un joueur a trouvé, jamais ce qu’il a tapé": (t) => {
-      const p = t.partie(3);
-      taper(p, "j1", "rien");
-      expect(p.vue("tele")).toMatchObject({ joueurs: [{ joueurId: "j1", trouve: null }, { trouve: null }, { trouve: null }] });
-      for (const cible of ["tele", "j2", "j3"]) expect(JSON.stringify(p.vue(cible)), cible).not.toContain("zzzz");
+    "les autres voient ce qu’un joueur a trouvé, jamais ce qu’il a tapé": (t) => {
+      const p = auPremierExtrait(t.partie(3));
+      const m = p.reponse<ReponseBlindTest>();
+      taper(p, "j1", "principal");
+      taper(p, "j2", "rien");
+      expect(p.vue<Ecoute>("tele").joueurs[0]).toEqual({ joueurId: "j1", trouve: { principal: true, second: false } });
+      expect(JSON.stringify(p.vue("j1"))).toContain(m.titre);
+      for (const cible of ["tele", "j2", "j3"]) expect(JSON.stringify(p.vue(cible)), cible).not.toContain(m.titre);
+      for (const cible of ["tele", "j1", "j3"]) expect(JSON.stringify(p.vue(cible)), cible).not.toContain("zzzz");
     },
-    "l’indice arrive au téléphone à la même heure qu’à la télé, jamais avant": (t) => {
-      const p = t.partie(3);
-      const { indiceA, indice } = p.vue<Ecoute & { indice: Morceau }>("tele");
-      expect(p.vue<Saisie>("j1").indice).toBeNull();
-      p.avancer(indiceA - p.maintenant - 100);
-      expect(p.vue<Saisie>("j1").indice).toBeNull();
-      p.avancer(200);
-      for (const id of ["j1", "j2", "j3"]) expect(p.vue<Saisie>(id).indice, id).toEqual(indice);
-      p.finDeQuestion();
-      expect(JSON.stringify(p.vue("j1"))).not.toContain("indice");
+    "les indices arrivent un par un, à la même heure à la télé et au téléphone": (t) => {
+      const p = auPremierExtrait(t.partie(3));
+      const { debutA } = p.vue<Ecoute>("tele").extrait;
+      INDICES_MS.forEach((ms, i) => {
+        p.avancer(debutA + ms - 200 - p.maintenant);
+        expect(p.vue<Saisie>("j1").indices).toHaveLength(i);
+        p.avancer(400);
+        expect(p.vue<Saisie>("j1").indices).toHaveLength(i + 1);
+        expect(p.vue<Saisie>("j1").indices).toEqual(p.vue<Ecoute>("tele").indices);
+      });
+      expect(p.vue<Ecoute>("tele").indices.map((x) => x.etiquette)).toEqual(["Année", "Artiste", "Titre"]);
     },
-    "l’indice de secours cache le titre et l’artiste": (t) => {
-      const p = t.partie(3);
-      const m = p.reponse<Morceau>();
-      const { indice } = p.vue<{ indice: Morceau }>("tele");
-      expect(indice).toEqual({ titre: masquer(m.titre), artiste: masquer(m.artiste) });
-      expect(indice.titre).not.toBe(m.titre);
-      const telephone = JSON.stringify(p.vue("j1"));
-      expect(telephone).not.toContain(indice.titre);
-      expect(telephone).not.toContain(m.titre);
+    "l’exemple du champ ne donne aucun morceau de la partie": (t) => {
+      for (const graine of [1, 2, 3, 4, 5]) {
+        const p = t.partie(3, { graine });
+        const exemples = new Set<string>();
+        p.jusqua(() => {
+          const v = p.vue<VueTelephoneBlindTest>("j1");
+          if (v.etape === "saisie") exemples.add(v.exemple);
+          return p.etat.sousPhase !== "jeu";
+        }, "la fin");
+        for (const { morceau } of etapesTele(p, "revelation")) for (const e of exemples) expect(e.includes(morceau.oeuvre ?? morceau.titre), `${e} / ${morceau.titre}`).toBe(false);
+      }
     },
   },
 
   rendu: {
-    "télé en écoute : la consigne et qui a trouvé quoi": async (t) => {
-      const p = t.partie(3);
-      taper(p, "j1", "titre");
-      taper(p, "j2", "artiste");
+    "télé en écoute : la catégorie, les indices étiquetés, qui a trouvé quoi": async (t) => {
+      const p = auPremierExtrait(t.partie(3));
+      taper(p, "j1", "principal");
+      p.avancer(INDICES_MS[1] + 500);
+      const v = p.vue<Ecoute>("tele");
       const ecran = await p.ecran("tele");
-      expect(ecran).toContain("Extrait\u00a01");
-      for (const texte of ["titre trouvé", "artiste trouvé", "cherche"]) expect(ecran).toContain(texte);
+      for (const texte of ["Extrait\u00a01 sur\u00a012", v.categorie.nom, "Année", v.indices[0]!.texte, "Titre", "Artiste"]) expect(ecran).toContain(texte);
+      expect(ecran).toContain("trouvé");
+      expect(ecran).toContain("pas encore");
     },
-    "classement provisoire et dernier extrait : la télé annonce ce qui vient et ce que ça vaut": async (t) => {
-      const p = t.partie(3);
-      p.jusqua(() => p.vue<{ etape: string }>("tele").etape === "classement", "le classement provisoire");
-      const v = p.vue<Provisoire>("tele");
-      expect(await p.ecran("tele")).toContain(`Seconde série\u00a0: ${v.catalogue}. Moins de temps, points doubles.`);
-      expect(await p.ecran("j1")).toContain("points doubles");
-      jusquaSerie(p, "finale");
-      expect(await p.ecran("tele")).toContain("Dernier extrait, points triples");
-      expect(await p.ecran("j1")).toContain("Dernier extrait, points triples");
-    },
-    "téléphone : l’essai raté est rappelé, le titre trouvé est fêté": async (t) => {
-      const p = t.partie(3);
+    "téléphone : l’exemple, l’essai raté rappelé, la moitié trouvée écrite dans sa case": async (t) => {
+      const p = auPremierExtrait(t.partie(3));
+      const m = p.reponse<ReponseBlindTest>();
       taper(p, "j1", "rien");
       expect(await p.ecran("j1")).toContain("zzzz qqqq");
-      taper(p, "j1", "titre");
-      expect(await p.ecran("j1")).toContain("+1\u00a0000");
+      taper(p, "j1", "principal");
+      const ecran = await p.ecran("j1");
+      expect(ecran).toContain("C’est le titre");
+      expect(ecran).toContain(m.titre);
+      expect(ecran).toContain("à trouver");
     },
     "réponse et résultats : le titre et l’artiste, puis les scores": async (t) => {
-      const p = t.partie(3);
-      const m = p.reponse<Morceau>();
-      taper(p, "j2", "titre");
+      const p = auPremierExtrait(t.partie(3));
+      const m = p.reponse<ReponseBlindTest>();
+      taper(p, "j2", "tout");
+      const { points } = p.vue<Saisie>("j2");
       p.finDeQuestion("j1");
       const revelation = await p.ecran("tele");
       expect(revelation).toContain(m.titre);
       expect(revelation).toContain(m.artiste);
       p.couper();
-      expect(await p.ecran("tele")).toContain("1\u00a0000");
+      expect(await p.ecran("tele")).toContain(points >= 1000 ? `1\u00a0${String(points).slice(1)}` : String(points));
     },
   },
 });
 
-/** Hasard déterministe minimal pour tester le tirage hors moteur. */
-function aleaFixe(graine: number) {
-  let s = graine >>> 0;
-  const suivant = () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 2 ** 32;
-  };
-  return {
-    suivant,
-    entier: (min: number, max: number) => min + Math.floor(suivant() * (max - min + 1)),
-    choisir: <T,>(l: readonly T[]) => l[Math.floor(suivant() * l.length)] as T,
-  };
-}
-
-type Vue = { cible: string; vue: unknown };
-
-function derniereVueTele<E extends VueTeleBlindTest["etape"]>(vues: Vue[], etape: E) {
-  const v = [...vues].reverse().find((x) => x.cible === "tele" && (x.vue as VueTeleBlindTest).etape === etape);
-  return v?.vue as Extract<VueTeleBlindTest, { etape: E }> | undefined;
-}
-
-function derniereVueTel<E extends VueTelephoneBlindTest["etape"]>(vues: Vue[], joueur: string, etape: E) {
-  const v = [...vues].reverse().find((x) => x.cible === joueur && (x.vue as VueTelephoneBlindTest).etape === etape);
-  return v?.vue as Extract<VueTelephoneBlindTest, { etape: E }> | undefined;
-}
-
-function nouvellePartie(n = 3) {
-  const t = instanceTest(blindTest, n);
-  t.fixerFinJeuA(t.h.maintenant() + 346_000, t.h.maintenant() + 300_000);
-  t.inst.demarrerIntro();
-  t.inst.demarrerJeu();
-  return t;
-}
-
-/** Morceau de la manche 1 pour la graine de test : lu à la révélation d’une première partie identique. */
-function morceauManche1(n = 3) {
-  const t = nouvellePartie(n);
-  t.h.avancer(20_000);
-  const rev = derniereVueTele(t.vues, "revelation");
-  t.inst.detruire();
-  return rev!.morceau;
-}
-
-describe("Blind test : catalogues", () => {
-  it("chaque catalogue a des titres distincts et des extraits https, assez pour une moitié de partie", () => {
-    expect(CATALOGUES_BLIND_TEST.length).toBeGreaterThan(0);
-    for (const c of CATALOGUES_BLIND_TEST) {
-      const titres = new Set(c.morceaux.map((m) => m.titre));
-      expect(titres.size, c.id).toBe(c.morceaux.length);
-      expect(titres.size, c.id).toBeGreaterThanOrEqual(40);
-      for (const m of c.morceaux) expect(m.extrait, `${c.id} ${m.titre}`).toMatch(/^https:\/\//);
+describe("Blind test : le catalogue", () => {
+  it("de 260 à 340 morceaux, tous complets, sans doublon, trois au plus par artiste", () => {
+    expect(MORCEAUX_BLIND_TEST.length).toBeGreaterThanOrEqual(260);
+    expect(MORCEAUX_BLIND_TEST.length).toBeLessThanOrEqual(340);
+    expect(new Set(MORCEAUX_BLIND_TEST.map((m) => m.id)).size).toBe(MORCEAUX_BLIND_TEST.length);
+    const parArtiste = new Map<string, number>();
+    for (const m of MORCEAUX_BLIND_TEST) {
+      expect(m.extrait, m.titre).toMatch(/^https:\/\//);
+      expect(m.pochette, m.titre).toMatch(/^https:\/\//);
+      expect(m.annee, m.titre).toBeGreaterThan(1930);
+      expect(m.annee, m.titre).toBeLessThanOrEqual(2026);
+      expect(m.oeuvre !== undefined, m.titre).toBe(CATEGORIES_BLIND_TEST[m.categorie].famille === "ecran");
+      parArtiste.set(m.artiste, (parArtiste.get(m.artiste) ?? 0) + 1);
     }
-    expect(cataloguesJouables()).toHaveLength(CATALOGUES_BLIND_TEST.length);
+    expect([...parArtiste].filter(([, n]) => n > 3)).toEqual([]);
   });
 
-  it("écarte un catalogue trop court", () => {
-    const court = { id: "court", nom: "Court", morceaux: CATALOGUES_BLIND_TEST[0]!.morceaux.slice(0, 39) };
-    expect(cataloguesJouables([court])).toHaveLength(0);
+  it("chaque catégorie a de quoi tenir une soirée, et l’année d’une chanson est dans sa décennie", () => {
+    for (const [id, c] of Object.entries(CATEGORIES_BLIND_TEST)) {
+      const morceaux = MORCEAUX_BLIND_TEST.filter((m) => m.categorie === id);
+      expect(morceaux.filter((m) => m.niveau === 1).length, id).toBeGreaterThanOrEqual(5);
+      expect(morceaux.length, id).toBeGreaterThanOrEqual(8);
+      const decennie = /-(\d{4}|\d0)$/.exec(id)?.[1];
+      if (c.famille !== "france" && c.famille !== "monde") continue;
+      const debut = id.endsWith("60-70") ? 1960 : decennie!.length === 2 ? 1900 + Number(decennie) : Number(decennie);
+      for (const m of morceaux) {
+        expect(m.annee, `${id} ${m.titre}`).toBeGreaterThanOrEqual(debut);
+        expect(m.annee, `${id} ${m.titre}`).toBeLessThan(debut + (id.endsWith("60-70") ? 20 : 10));
+      }
+    }
+  });
+});
+
+describe("Blind test : le tirage", () => {
+  const ctx = (graine: number, plus: Partial<Parameters<typeof tirerMorceaux>[0]> = {}) => ({ alea: new Alea(graine), manches: 12, numeroTour: 1, entrainement: false, dejaJoue: false, graineSoiree: graine * 31, ...plus });
+
+  it("les cinq premiers extraits sont parmi les plus connus, et le premier est toujours une chanson", () => {
+    let niveau2 = 0;
+    for (let graine = 1; graine <= 80; graine++) {
+      const morceaux = tirerMorceaux(ctx(graine));
+      expect(morceaux).toHaveLength(12);
+      expect(morceaux[0]!.oeuvre).toBeUndefined();
+      expect(morceaux.slice(0, 5).every((m) => m.niveau === 1)).toBe(true);
+      niveau2 += morceaux.filter((m) => m.niveau === 2).length;
+    }
+    // La difficulté monte à peine : un à quatre morceaux de niveau 2 par partie, en moyenne.
+    expect(niveau2 / 80).toBeGreaterThan(1);
+    expect(niveau2 / 80).toBeLessThan(4);
   });
 
-  it("tire deux catalogues différents sans titre commun, assez longs pour la partie la plus rapide", () => {
+  it("deux parties de la même soirée n’ont aucun morceau en commun", () => {
+    for (let graine = 1; graine <= 80; graine++) {
+      const soiree = { graineSoiree: graine * 31 };
+      const premiere = new Set(tirerMorceaux(ctx(graine, soiree)).map((m) => m.id));
+      for (let tour = 2; tour <= 12; tour++) {
+        const suite = tirerMorceaux(ctx(graine * 1000 + tour, { ...soiree, numeroTour: tour, dejaJoue: true }));
+        expect(suite.filter((m) => premiere.has(m.id)).map((m) => m.titre)).toEqual([]);
+      }
+    }
+  });
+
+  it("film, dessin animé et série reviennent à chaque partie ; les décennies et les autres écrans tournent", () => {
+    const vues = new Set<string>();
     for (let graine = 1; graine <= 60; graine++) {
-      const [a, b] = tirerSeries(CATALOGUES_BLIND_TEST, aleaFixe(graine * 977));
-      if (!a || !b) throw new Error("deux séries attendues");
-      expect(a.nom).not.toBe(b.nom);
-      const titres = new Set(a.morceaux.map((m) => m.titre.toLowerCase()));
-      expect(b.morceaux.filter((m) => titres.has(m.titre.toLowerCase()))).toEqual([]);
-      // Une réponse toutes les 5 s pendant une moitié de partie, plus l’extrait final.
-      expect(Math.min(a.morceaux.length, b.morceaux.length)).toBeGreaterThanOrEqual(32);
+      const categories = tirerCategories(new Alea(graine), 12);
+      expect(categories).toEqual(expect.arrayContaining(["film", "dessin-anime", "serie", "rap", "dance"]));
+      categories.forEach((c) => vues.add(c));
+    }
+    expect(vues.size).toBe(Object.keys(CATEGORIES_BLIND_TEST).length);
+  });
+
+  it("les morceaux d’entraînement existent, et ne sortent jamais dans le vrai jeu", () => {
+    for (const titre of ENTRAINEMENT) expect(MORCEAUX_BLIND_TEST.some((m) => m.titre === titre), titre).toBe(true);
+    for (let graine = 1; graine <= 80; graine++) {
+      expect(ENTRAINEMENT).toContain(tirerMorceaux(ctx(graine, { entrainement: true, manches: 1 }))[0]!.titre);
+      expect(tirerMorceaux(ctx(graine)).some((m) => m.oeuvre === undefined && ENTRAINEMENT.includes(m.titre))).toBe(false);
     }
   });
 });
 
-describe("Blind test : points", () => {
-  it("le titre vaut de 1000 (immédiat) à 500 (dernière seconde), l’artiste la moitié", () => {
-    expect(pointsTitre(0)).toBe(1000);
-    expect(pointsTitre(10_000)).toBe(750);
-    expect(pointsTitre(20_000)).toBe(500);
-    expect(pointsArtiste(0)).toBe(500);
-    expect(pointsArtiste(10_000)).toBe(375);
-  });
-
-  it("à la seconde série, l’échelle se resserre sur 15 s et double ; au dernier extrait, elle triple", () => {
-    expect([pointsTitre(0, "double"), pointsTitre(15_000, "double")]).toEqual([2000, 1000]);
-    expect([pointsTitre(0, "finale"), pointsTitre(20_000, "finale"), pointsArtiste(0, "finale")]).toEqual([3000, 1500, 1500]);
-  });
-
-  it("l’artiste retrouvé une deuxième fois ne rapporte rien de plus", () => {
-    const morceau = morceauManche1();
-    const { inst, h, vues } = nouvellePartie();
-    inst.recevoir("j1", { manche: 1, texte: premierArtiste(morceau.artiste) });
-    h.avancer(5_000);
-    inst.recevoir("j1", { manche: 1, texte: premierArtiste(morceau.artiste) });
-    expect(derniereVueTel(vues, "j1", "saisie")).toMatchObject({ trouve: "artiste", points: 500, essais: 2 });
-    inst.detruire();
+describe("Blind test : l’entraînement", () => {
+  it("un seul extrait ultra connu, la règle pas à pas, puis la fin signalée", () => {
+    const t = instanceTest(blindTest, 3, { entrainement: true });
+    t.fixerFinJeuA(t.h.maintenant() + 90_000);
+    t.inst.demarrerIntro();
+    t.inst.demarrerJeu();
+    t.h.avancer(3_000);
+    const derniere = <T>(cible: string): T => t.vues.filter((v) => v.cible === cible).at(-1)!.vue as T;
+    const m = t.inst.bonneReponse!() as ReponseBlindTest;
+    expect(ENTRAINEMENT).toContain(m.titre);
+    expect(derniere<Saisie>("j1").pas.map((p) => p.fait)).toEqual([false, false, false]);
+    t.inst.recevoir("j1", { manche: 1, texte: "zzzz" });
+    expect(derniere<Saisie>("j1").pas.map((p) => p.fait)).toEqual([true, false, false]);
+    t.inst.recevoir("j1", { manche: 1, texte: m.artiste });
+    expect(derniere<Saisie>("j1").pas.map((p) => p.fait)).toEqual([true, true, false]);
+    for (const id of ["j1", "j2", "j3"]) t.inst.recevoir(id, { manche: 1, texte: `${m.titre} ${m.artiste}` });
+    expect(derniere<Revelation>("tele")).toMatchObject({ etape: "revelation", entrainement: true });
+    t.h.avancer(6_000);
+    expect(t.signaux.jeu).toBe(1);
+    t.inst.detruire();
   });
 });
 
-describe("Blind test : lettres cachées de l’indice de secours", () => {
-  it("garde la première lettre de chaque mot, et jamais le texte entier", () => {
-    expect(masquer("Alors on danse")).toBe("A•••• o• d••••");
-    expect(masquer("L’été indien")).toBe("L’é•• i•••••");
-    expect(masquer("A")).toBe("•");
-    for (const c of CATALOGUES_BLIND_TEST) for (const m of c.morceaux) expect(masquer(m.titre), m.titre).not.toBe(m.titre);
+describe("Blind test : les indices", () => {
+  it("masque chaque lettre sauf la première de chaque mot", () => {
+    const n = "\u00a0";
+    expect(masquer("Indila")).toBe(`I${n}_${n}_${n}_${n}_${n}_`);
+    expect(masquer("Daft Punk")).toBe(`D${n}_${n}_${n}_ P${n}_${n}_${n}_`);
+    expect(masquer("AC/DC")).toBe(`A${n}_${n}_${n}_`);
+  });
+
+  it("dit le nombre de mots et la première lettre", () => {
+    expect(decrire("Dernière danse")).toBe("2\u00a0mots, commence par D");
+    expect(decrire("Papaoutai")).toBe("1\u00a0mot de 9\u00a0lettres, commence par P");
+    expect(decrire("Waka Waka (This Time for Africa)")).toBe("2\u00a0mots, commence par W");
+  });
+
+  it("aucun indice du catalogue n’écrit la réponse", () => {
+    for (const m of MORCEAUX_BLIND_TEST) {
+      const texte = indicesDe(m).map((i) => i.texte).join(" | ").toLowerCase();
+      for (const nom of [m.oeuvre, m.oeuvre === undefined ? m.titre : undefined, m.artiste]) if (nom && nom.length > 3 && !/^\d+$/.test(nom)) expect(texte, m.titre).not.toContain(nom.toLowerCase());
+    }
+  });
+});
+
+describe("Blind test : les points", () => {
+  it("chaque moitié d’une chanson vaut de 500 à 250 ; un écran de 1000 à 500, son bonus de 200 à 100", () => {
+    expect([0, ECOUTE_MS / 2, ECOUTE_MS, REPONDRE_MAX_MS].map((d) => pointsMoitie("principal", false, d))).toEqual([500, 375, 250, 250]);
+    expect(pointsMoitie("second", false, 0)).toBe(500);
+    expect([pointsMoitie("principal", true, 0), pointsMoitie("principal", true, ECOUTE_MS)]).toEqual([1000, 500]);
+    expect([pointsMoitie("second", true, 0), pointsMoitie("second", true, ECOUTE_MS)]).toEqual([200, 100]);
+  });
+});
+
+describe("Blind test : la voix", () => {
+  const annonce = (manche: number, voix: string | null) => ({ etape: "annonce", manche, voix });
+  it("parle une fois à l’annonce et à la révélation, jamais pendant l’extrait", () => {
+    const intro = { etape: "intro" };
+    expect(voixBlind(annonce(1, "blind.ecoute"), intro)).toEqual([{ id: "blind.ecoute" }]);
+    expect(voixBlind(annonce(1, "blind.ecoute"), annonce(1, "blind.ecoute"))).toEqual([]);
+    expect(voixBlind(annonce(2, null), { etape: "revelation", manche: 1 })).toEqual([]);
+    expect(voixBlind({ etape: "ecoute", manche: 1, voix: "blind.film" }, annonce(1, "blind.film"))).toEqual([]);
+    expect(voixBlind({ etape: "revelation", manche: 1, voix: "blind.reponse" }, { etape: "ecoute", manche: 1 })).toEqual([{ id: "blind.reponse" }]);
+  });
+  it("se tait quand la télé est rechargée en pleine partie, ou reçoit n’importe quoi", () => {
+    expect(voixBlind(annonce(3, "blind.film"), null)).toEqual([]);
+    for (const vue of [null, undefined, 3, "annonce", {}]) expect(voixBlind(vue, { etape: "intro" })).toEqual([]);
+  });
+  it("sur une vraie partie, chaque réplique tient avant la musique", () => {
+    const t = instanceTest(blindTest, 3, { manches: 12, graine: 11 });
+    t.fixerFinJeuA(t.h.maintenant() + 900_000);
+    t.inst.demarrerIntro();
+    t.inst.demarrerJeu();
+    t.h.avancer(500_000);
+    const vues = t.vues.filter((v) => v.cible === "tele").map((v) => v.vue);
+    const dites = vues.flatMap((v, i) => (i === 0 ? [] : voixBlind(v, vues[i - 1]))).map((r) => r.id);
+    expect(dites.filter((d) => d === "blind.film")).toHaveLength(1);
+    expect(dites[0]).toBe("blind.ecoute");
+    expect(dites).toContain("blind.reponse");
+    t.inst.detruire();
   });
 });

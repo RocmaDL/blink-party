@@ -3,7 +3,8 @@
 import { REGISTRE_CASES } from "../cases/index.js";
 import { replacerBlink } from "./blink-moteur.js";
 import { caseRougeEnTreve, primeFloraison } from "./evenements-effets.js";
-import { presenterNotionSiNouvelle } from "./notions.js";
+import { typeCase } from "./evolution-moteur.js";
+import { presenterNotion } from "./notions.js";
 import type { Partie } from "./partie.js";
 import type { JoueurEtat } from "./types.js";
 
@@ -23,8 +24,8 @@ export function resoudreCaseJoueur(p: Partie, j: JoueurEtat): void {
     }
 
     // 2. Effet de case. L’effet bleu est suspendu sur la case du Blink ; la Station a déjà été jouée à son étape.
-    const type = j.tour.arriveSurBlink ? "blink" : p.graphe.type(j.position);
-    if (type === "chaos") presenterNotionSiNouvelle(p, "chaos"); // avant la scène du Chaos
+    const type = j.tour.arriveSurBlink ? "blink" : typeCase(p, j.position);
+    if (type === "chaos") presenterNotion(p, "chaos"); // avant la scène du Chaos
     const treve = type === "rouge" && caseRougeEnTreve(p, j); // événement « Jour de trêve »
     if (type !== "boutique" && !treve) REGISTRE_CASES.get(type)?.resoudre({ api: p.api, joueur: j, caseId: j.position });
     primeFloraison(p, j); // événement « Floraison » : toute case du quartier fleuri

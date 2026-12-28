@@ -1,0 +1,52 @@
+{
+ "intro": {
+  "titre": "Le but du jeu",
+  "dureeMs": 22933,
+  "resume": "Avance, gagne des pièces, achète des Blinks. Le plus de Blinks gagne."
+ },
+ "objets": {
+  "titre": "La boutique",
+  "dureeMs": 31100,
+  "resume": "Trois objets au plus. Ils se jouent au début de ton tour, avant le dé."
+ },
+ "ca-va-sauter": {
+  "titre": "Ça va sauter",
+  "dureeMs": 20767,
+  "resume": "Quand la bombe est chez toi, écris un mot avec ses lettres. Une seule vie."
+ },
+ "tout-pour-ma-pomme": {
+  "titre": "Tout pour ma pomme",
+  "dureeMs": 17667,
+  "resume": "Partage le coffre, ou rafle tout. À plusieurs à rafler, vous perdez."
+ },
+ "roulette-a-tartes": {
+  "titre": "La roulette à tartes",
+  "dureeMs": 16700,
+  "resume": "Vise un joueur, ou toi. Une tarte coûte une vie."
+ },
+ "balade-mystere": {
+  "titre": "Balade ministère",
+  "dureeMs": 14667,
+  "resume": "Regarde la vidéo, puis pose ton épingle sur la carte."
+ },
+ "blind-test": {
+  "titre": "Blind test",
+  "dureeMs": 15700,
+  "resume": "Écris le titre, l’artiste, ou les deux. Le plus vite possible."
+ },
+ "meme-pas-peur": {
+  "titre": "Mème pas peur",
+  "dureeMs": 15400,
+  "resume": "Écris le texte de ton mème, puis vote pour les autres."
+ },
+ "trait-pour-trait": {
+  "titre": "Trait pour trait",
+  "dureeMs": 15533,
+  "resume": "Un joueur dessine, les autres devinent. Chacun son tour."
+ },
+ "compte-juste": {
+  "titre": "Compte juste",
+  "dureeMs": 12733,
+  "resume": "Compte les pièces du bocal. Le plus proche gagne."
+ }
+}

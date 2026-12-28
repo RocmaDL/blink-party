@@ -88,7 +88,7 @@ Contrastes calculés avec la formule de luminance relative de WCAG 2.x (`outils/
 | Argent | `#DCE3FF` | pièces | 11,27:1 | 13,12:1 |
 | Case bleue | `#3F86FF` | case bleue, gain | 4,15:1 | 4,83:1 |
 | Boutique | `#33D69F` | la Station | 7,70:1 | 8,97:1 |
-| Chaos | `#FF6FD8` | case Chaos | 5,83:1 | 6,79:1 |
+| Chaos | `#FF2E3E` | bord de la case Chaos | 3,91:1 | 4,55:1 |
 
 Les huit couleurs de joueur et leur test daltonisme sont dans `05-joueurs.md`.
 

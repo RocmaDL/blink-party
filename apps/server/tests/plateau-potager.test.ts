@@ -7,13 +7,14 @@ import { annonceNavettes } from "../src/moteur/phases.js";
 import { GRAPHE } from "../src/moteur/plateau.js";
 import { listeNavettesOuvertes } from "../src/moteur/route-moteur.js";
 import type { EtatMoteur } from "../src/moteur/types.js";
+import { toutOuvert } from "./aides.js";
 
 const TOUTES = new Set([1, 2, 3]);
 const chemins = (routes: string[][]): string[] => routes.map((r) => r.join(">")).sort();
 
-/** Une partie lancée sur le plateau par défaut : un humain et deux bots. */
+/** Une partie lancée sur le plateau par défaut, tout ouvert : un humain et deux bots. */
 function partieLancee(): Partie {
-  const partie = new Partie({ code: "ABCD", horloge: new HorlogeSimulee() });
+  const partie = new Partie({ code: "ABCD", horloge: new HorlogeSimulee(), reglages: toutOuvert() });
   const entree = partie.rejoindre("appareil-1");
   if (!entree.joueurId) throw new Error("entrée refusée");
   const capitaine = partie.joueur(entree.joueurId);

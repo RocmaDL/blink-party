@@ -1,9 +1,9 @@
-// Défauts mineurs de la revue : télé qui arrive pendant une attente, échéance de la Station.
+// Défauts mineurs de la revue : télé qui arrive pendant une attente, joueur qui décroche à la Station.
 import { dureeMs } from "@blink/shared";
 import { describe, expect, it } from "vitest";
-import { avancerJusquaEtape, banc3, installer, lancerDeImpose } from "./aides.js";
+import { avancerJusquaEtape, banc3, entrerALaHalte, installer, lancerDeImpose } from "./aides.js";
 
-describe("télé et échéance de la Station", () => {
+describe("télé et Station", () => {
   it("tele_arrive_pendant_attente : l’attente passe en mode « attendre la télé » avec le délai de secours", () => {
     const banc = banc3();
     banc.partie.agir("j1", { type: "lancer_de" });
@@ -20,24 +20,25 @@ describe("télé et échéance de la Station", () => {
     expect(banc.partie.s.etape).not.toBe("de");
   });
 
-  it("station_echeance_apres_deconnexion : l’échéance suit le nouveau minuteur, le retour reprend l’échéance d’origine", () => {
+  it("station_apres_deconnexion : elle se ferme 1,5 s après le départ, sauf si le joueur revient à temps", () => {
     const banc = banc3();
     banc.partie.s.caseBlink = "A1";
     installer(banc, { j1: { position: "A2", pieces: 30 } });
     lancerDeImpose(banc, 6);
     avancerJusquaEtape(banc, "route", "j1");
     banc.partie.agir("j1", { type: "choisir_route", direction: "A4" });
-    avancerJusquaEtape(banc, "station", "j1");
-    const station = banc.partie.s.station;
-    expect(station?.ouverte).toBe(true);
-    const echeance = station?.fenetreFinA;
-    expect(echeance).toBe(banc.horloge.maintenant() + dureeMs("achat_max"));
+    entrerALaHalte(banc);
+    expect(banc.partie.s.station?.ouverte).toBe(true);
+    const depuis = banc.partie.etatPublic().attente?.depuis;
     banc.horloge.avancer(2000);
     banc.partie.deconnecter("j1");
-    expect(station?.fenetreFinA).toBe(banc.horloge.maintenant() + 1500);
-    banc.horloge.avancer(500);
+    banc.horloge.avancer(1000);
     banc.partie.rejoindre("appareil-1");
-    // Le retour ne rallonge pas la fenêtre : elle se ferme à l’échéance d’origine.
-    expect(station?.fenetreFinA).toBe(echeance);
+    banc.horloge.avancer(60_000);
+    expect(banc.partie.s.station?.ouverte).toBe(true);
+    expect(banc.partie.etatPublic().attente).toEqual({ joueurs: ["j1"], depuis }); // l’attente garde son heure
+    banc.partie.deconnecter("j1");
+    banc.horloge.avancer(1600);
+    expect(banc.partie.s.station?.ouverte).not.toBe(true);
   });
 });

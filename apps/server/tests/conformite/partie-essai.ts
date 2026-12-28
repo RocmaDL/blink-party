@@ -1,9 +1,10 @@
 // Une partie d’essai d’un mini-jeu, sans serveur : ce que reçoit chaque essai écrit par l’auteur (`t.partie(3)`).
 // Elle tourne sur `HoteLocal` (même cycle et mêmes contrôles que le moteur) avec une horloge simulée : une partie de
-// 5 minutes se joue en quelques millisecondes, et toujours pareil pour la même graine.
+// 10 minutes se joue en quelques millisecondes, et toujours pareil pour la même graine.
 import { HoteLocal, RefusHoteLocal } from "../../src/mini-jeux/hote-local.js";
 import type { EtatHoteLocal } from "../../src/mini-jeux/hote-local.js";
 import type { ModuleMiniJeu } from "../../src/mini-jeux/contrat.js";
+import { DUREE_TOTALE_MAX_S } from "../../src/mini-jeux/verification.js";
 
 export interface OptionsPartie {
   /** Téléphones humains, commandés par l’essai ; les autres joueurs sont des bots. Par défaut : tous humains. */
@@ -16,6 +17,8 @@ export interface OptionsPartie {
   /** `true` : la partie s’arrête à l’introduction (par défaut, elle est déjà dans la phase jeu). */
   intro?: boolean;
   dejaJoue?: boolean;
+  /** `true` : l’entraînement (`ctx.entrainement`, une seule manche, 90 s au plus) au lieu du vrai jeu. */
+  entrainement?: boolean;
 }
 
 export interface VueNotee {
@@ -30,7 +33,7 @@ export interface VueNotee {
 export class ErreurPartie extends Error {}
 
 const PAS_MS = 100;
-const LIMITE_MS = 450_000;
+const LIMITE_MS = DUREE_TOTALE_MAX_S * 1000 + 30_000;
 /** Heure de départ fixe : les vues d’une même graine sont identiques d’un essai à l’autre. */
 export const DEPART_ESSAI = 1_800_000_000_000;
 
@@ -55,6 +58,7 @@ export class PartieEssai {
       humains: options.humains ?? n,
       graine: options.graine ?? 1,
       dejaJoue: options.dejaJoue,
+      entrainement: options.entrainement,
       sonTele: options.sonTele,
       dureeJeuMs: options.dureeJeuMs,
       depart: DEPART_ESSAI,

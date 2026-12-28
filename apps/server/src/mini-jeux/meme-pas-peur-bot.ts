@@ -9,6 +9,7 @@ import { MODELES } from "./meme-pas-peur-modeles.js";
 
 type VueEcriture = Extract<VueTelephoneMemePasPeur, { etape: "ecriture" }>;
 type VueVote = Extract<VueTelephoneMemePasPeur, { etape: "vote" }>;
+type VueCoeur = Extract<VueTelephoneMemePasPeur, { etape: "coeur" }>;
 
 const LEGENDES_DE = new Map<string, readonly Legende[]>([...IMAGES, ...MODELES].map((i) => [i.id, i.legendes]));
 const LEGENDES_DU_THEME = new Map(THEMES.map((t) => [t.titre, t.legendes]));
@@ -67,19 +68,26 @@ export function interet(textes: readonly string[], description: string): number 
   return 0.62 + (collent ? 0.12 : 0) + (texte.length < 12 ? -0.05 : 0.04);
 }
 
+/** Ce que le bot pense de ce mème, humeur comprise : il ne change pas d’avis du tout au tout entre le vote et le cœur. */
+const rire = (textes: readonly string[], alt: string, humeur: number, alea: AleaMiniJeu): number => interet(textes, alt) + (alea.suivant() + alea.suivant() - 1) * humeur;
+
 function voteDeBot(vue: VueVote, alea: AleaMiniJeu): VoteMeme {
-  const rire = interet(vue.textes, vue.alt) + (alea.suivant() + alea.suivant() - 1) * 0.35;
-  // Un seul coup de cœur par manche : exigeant au premier mème, il finit par le donner à un mème qui lui plaît bien.
-  const exigence = 0.78 - 0.3 * (vue.passage / Math.max(1, vue.passages - 1));
-  if (rire > exigence && vue.coeur) return "coeur";
-  if (rire > 0.42) return "pour";
-  return rire > 0.22 ? "bof" : "contre";
+  const avis = rire(vue.textes, vue.alt, 0.35, alea);
+  if (avis > 0.44) return "pour";
+  return avis > 0.26 ? "bof" : "contre";
+}
+
+/** Son préféré parmi ceux des autres, ou `null` s’il n’y en a pas. */
+function coeurDeBot(vue: VueCoeur, alea: AleaMiniJeu): number | null {
+  const avis = vue.memes.flatMap((m, rang) => (m.mien ? [] : [{ rang, note: rire(m.textes, m.support.alt, 0.35, alea) }]));
+  return avis.sort((a, b) => b.note - a.note)[0]?.rang ?? null;
 }
 
 export const botMemePasPeur: BotMiniJeu<VueTelephoneMemePasPeur, MessageMemePasPeur> = {
   question(vue) {
     if (vue.etape === "ecriture") return vue.envoye === null ? `ecriture-${vue.manche.numero}` : null;
     if (vue.etape === "vote") return vue.vote === null ? `vote-${vue.manche.numero}-${vue.passage}` : null;
+    if (vue.etape === "coeur") return vue.choix === null ? `coeur-${vue.manche.numero}` : null;
     return null;
   },
 
@@ -98,8 +106,14 @@ export const botMemePasPeur: BotMiniJeu<VueTelephoneMemePasPeur, MessageMemePasP
       return change ? [{ apresMs: Math.round(ecritA * (0.25 + alea.suivant() * 0.25)), message: { manche: vue.manche.numero, relance: vue.supports.length } }, ecrire] : [ecrire];
     }
     if (vue.etape === "vote") {
-      const apresMs = 1_100 + alea.suivant() * Math.min(3_600, Math.max(400, reste - 1_600));
+      const apresMs = 1_200 + alea.suivant() * Math.min(5_500, Math.max(400, reste - 1_600));
       return [{ apresMs: Math.round(apresMs), message: { manche: vue.manche.numero, passage: vue.passage, vote: voteDeBot(vue, alea) } }];
+    }
+    if (vue.etape === "coeur") {
+      // Il relit tout, puis se décide : plus il y a de mèmes, plus c’est long.
+      const coeur = coeurDeBot(vue, alea);
+      const apresMs = 2_500 + alea.suivant() * Math.min(1_200 * vue.memes.length, Math.max(400, reste - 3_000));
+      return coeur === null ? [] : [{ apresMs: Math.round(apresMs), message: { manche: vue.manche.numero, coeur } }];
     }
     return [];
   },

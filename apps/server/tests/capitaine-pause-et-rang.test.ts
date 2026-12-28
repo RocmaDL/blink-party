@@ -20,9 +20,8 @@ function auTourDe(id = "j1"): Banc {
 const messages = (b: Banc): string[] => b.rec.evenements.flatMap((e) => (e.type === "message" ? [e.texte] : []));
 
 describe("pause par le Capitaine", () => {
-  it("arrête le chrono, le dit à tous les écrans, puis rend le temps restant", () => {
+  it("arrête la partie, le dit à tous les écrans, puis rend son tour au joueur", () => {
     const banc = auTourDe();
-    const fin = banc.partie.etatPublic().phaseFinA;
     basculerPause(banc.partie, "j1", true);
     expect(banc.partie.etatPublic().pause).toEqual({ message: null, par: "capitaine" });
     banc.horloge.avancer(3_600_000);
@@ -31,7 +30,7 @@ describe("pause par le Capitaine", () => {
     expect(() => banc.partie.agir("j1", { type: "lancer_de" })).toThrowError(/en pause/);
     basculerPause(banc.partie, "j1", false);
     expect(banc.partie.etatPublic().pause).toBeNull();
-    expect(banc.partie.etatPublic().phaseFinA).toBe(fin);
+    expect(banc.partie.etatPublic()).toMatchObject({ phaseFinA: null, attente: { joueurs: ["j1"] } });
     banc.partie.agir("j1", { type: "lancer_de" });
     expect(banc.partie.joueur("j1").tour.de).not.toBeNull();
   });

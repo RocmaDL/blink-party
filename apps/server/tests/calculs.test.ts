@@ -3,15 +3,14 @@ import { PLATEAU_ANNEAU_NAVETTES, navetteOuverteAuTour } from "@blink/shared";
 import { Alea } from "../src/moteur/alea.js";
 import { HorlogeSimulee } from "../src/moteur/horloge.js";
 import { GraphePlateau } from "../src/moteur/plateau.js";
-import { dureeTourSecondes, plafonnerTours, prixBlinkPour, toursPour } from "../src/moteur/reglages.js";
+import { dureeTourSecondes, plafonnerTours, toursPour } from "../src/moteur/reglages.js";
 
-describe("nombre de tours et prix du Blink (tour par tour : 18 s + N × 29 s + mini-jeu de 360 s)", () => {
-  // Un mini-jeu dure au moins 5 minutes (Rocma, 22/12/2026) : à durée égale, moins de tours qu’avant. Même tableau dans
-  // game-design/07-regles-generales.md.
+describe("nombre de tours (tour par tour : 18 s + N × 35 s + mini-jeu de 330 s)", () => {
+  // Entre 6 et 12 tours : en dessous, les nouveautés du plateau se marchent dessus ; au-dessus, elles se font attendre.
   const attendu: Record<number, number[]> = {
-    60: [7, 6, 6, 6, 5, 5],
-    90: [11, 10, 10, 9, 9, 8],
-    120: [15, 14, 13, 12, 12, 11],
+    60: [7, 7, 6, 6, 6, 6],
+    90: [11, 10, 10, 9, 8, 8],
+    120: [12, 12, 12, 12, 11, 11],
   };
   for (const [duree, tours] of Object.entries(attendu)) {
     it(`${duree} minutes, de 3 à 8 joueurs`, () => {
@@ -19,15 +18,8 @@ describe("nombre de tours et prix du Blink (tour par tour : 18 s + N × 29 s + m
     });
   }
 
-  it("durée d’une manche : 18 s + 29 s par joueur + 360 s de mini-jeu", () => {
-    expect([3, 4, 5, 6, 7, 8].map((n) => dureeTourSecondes(n))).toEqual([465, 494, 523, 552, 581, 610]);
-    expect(dureeTourSecondes(4)).toBe(8 * 60 + 14); // « ≈ 8 min à 4 joueurs »
-    expect(dureeTourSecondes(8)).toBe(10 * 60 + 10); // « ≈ 10 min à 8 joueurs »
-  });
-
-  it("prix de base du Blink : 20 pièces jusqu’à 8 tours, 30 jusqu’à 11, 40 au-delà", () => {
-    const prix = [4, 5, 8, 9, 11, 12, 14, 18, 20].map((t) => prixBlinkPour(t));
-    expect(prix).toEqual([20, 20, 20, 30, 30, 40, 40, 40, 40]);
+  it("durée d’une manche : 18 s + 35 s par joueur + 330 s de mini-jeu", () => {
+    expect([3, 4, 5, 6, 7, 8].map((n) => dureeTourSecondes(n))).toEqual([453, 488, 523, 558, 593, 628]);
   });
 
   it("applique uniquement un plafond entier positif valide", () => {

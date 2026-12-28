@@ -2,13 +2,16 @@ import { nombre, type ModuleChaos } from "./contrat.js";
 
 export const recul: ModuleChaos = {
   id: "recul",
-  nom: "Recul",
+  nom: "Marche arrière",
   bon: false,
-  gros: false,
-  dureeSceneSecondes: 4,
-  resoudre({ api, joueur, params }) {
+  possible: ({ api, joueur, params }) => joueur.position !== null && api.plateau.reculerSurAnneau(joueur.position, nombre(params, "cases")) !== joueur.position,
+  preparer({ api, joueur, params }) {
     const n = nombre(params, "cases");
-    if (joueur.position) api.deplacerPlusTard(joueur.id, api.plateau.reculerSurAnneau(joueur.position, n));
-    return `${joueur.pseudo} recule de ${n} cases.`;
+    return {
+      description: `${joueur.pseudo} recule de ${n}\u00a0cases.`,
+      appliquer: () => {
+        if (joueur.position) api.deplacerPlusTard(joueur.id, api.plateau.reculerSurAnneau(joueur.position, n));
+      },
+    };
   },
 };

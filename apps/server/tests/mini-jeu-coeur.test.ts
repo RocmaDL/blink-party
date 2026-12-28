@@ -124,9 +124,12 @@ describe("déclaration vérifiée à l’enregistrement", () => {
     expect(verifierDeclaration(compteJuste.declaration)).toEqual([]);
     expect(verifierDeclaration({ ...declarationBase, joueursMin: 2 })[0]).toMatch(/joueursMin/);
     expect(verifierDeclaration({ ...declarationBase, joueursMax: 9 })[0]).toMatch(/joueursMax/);
-    expect(verifierDeclaration({ ...declarationBase, dureeJeuSecondes: 299 })[0]).toMatch(/dureeJeuSecondes.*au moins 5 minutes/);
-    expect(verifierDeclaration({ ...declarationBase, dureeJeuSecondes: 391, dureeMaxSecondes: 420 })[0]).toMatch(/dureeJeuSecondes/);
-    expect(verifierDeclaration({ ...declarationBase, dureeMaxSecondes: 421 })[0]).toMatch(/dureeMaxSecondes/);
+    expect(verifierDeclaration({ ...declarationBase, dureeJeuSecondes: 29 })[0]).toMatch(/dureeJeuSecondes.*trop court/);
+    expect(verifierDeclaration({ ...declarationBase, dureeJeuSecondes: 901, dureeMaxSecondes: 930 })[0]).toMatch(/dureeJeuSecondes.*trop long/);
+    expect(verifierDeclaration({ ...declarationBase, dureeMaxSecondes: 931 })[0]).toMatch(/dureeMaxSecondes/);
+    expect(verifierDeclaration({ ...declarationBase, manches: 0 })[0]).toMatch(/manches/);
+    expect(verifierDeclaration({ ...declarationBase, manches: 13 })[0]).toMatch(/manches/);
+    expect(verifierDeclaration({ ...declarationBase, manches: 2.5 })[0]).toMatch(/manches/);
     expect(verifierDeclaration({ ...declarationBase, dureeMaxSecondes: 320 })[0]).toMatch(/intro \+ jeu \+ résultats \(330 s\)/);
     expect(verifierDeclaration({ ...declarationBase, id: "Mauvais Id" })[0]).toMatch(/kebab/);
     expect(verifierDeclaration({ ...declarationBase, absent: "x" as never })[0]).toMatch(/absent/);

@@ -1,23 +1,28 @@
 // Le tour d’un joueur (phase « tour_joueur »), découpé en étapes (spec de la refonte, section 7) :
-//   annonce → choix → de → deplacement ⇄ (route | blink | station | attraction) → [station | attraction] → case → [duel]
-//   → fin → joueur suivant.
-// Chaque étape à montrer attend la télé (`attendreTele`, jamais bloquant) ; chaque étape qui attend un joueur a un
-// délai (table de rythme) puis joue le choix par défaut. Un joueur déconnecté joue seul après `auto_absent` (1,5 s).
+//   annonce → choix → de → deplacement ⇄ (route | blink | halte → station ou attraction) → [halte → station ou attraction]
+//   → case → [duel] → fin → joueur suivant.
+// Chaque étape à montrer attend la télé (`attendreTele`, jamais bloquant). Une étape qui attend un joueur n’a pas de délai
+// (attente-moteur.ts) : un déconnecté joue seul après `auto_absent` (1,5 s), le Capitaine peut passer pour un endormi.
 import { dureeMs, type EtapeTourJoueur, type IdCase } from "@blink/shared";
 import { REGISTRE_CASES } from "../cases/index.js";
-import { attractionAVisiter, entrerAttraction, halteAttraction, repondreAttraction, suiteAttraction } from "./attraction-moteur.js";
+import { attendreDecision, estAbsent } from "./attente-moteur.js";
+import { attractionAVisiter, entrerAttraction, suiteAttraction } from "./attraction-moteur.js";
 import { acheterBlink, peutAcheterBlink } from "./blink-moteur.js";
-import { adversaireDuel, entrerDuel, jouerDuelAuto, planifierDuel } from "./duel-moteur.js";
+import { finirTourDePlus, rejouerTour, sauterPrisonnier } from "./chaos-moteur.js";
+import { adversaireDuel, entrerDuel } from "./duel-moteur.js";
 import { ErreurJeu } from "./erreurs.js";
 import { aUnSecondDe, deCommun, ramasserColis } from "./evenements-effets.js";
+import { typeCase } from "./evolution-moteur.js";
+import { lieuDeHalte, proposerBlink, proposerHalte } from "./halte-moteur.js";
 import type { Partie } from "./partie.js";
 import { nouveauTourJoueur } from "./partie.js";
-import { presenterNotionSiNouvelle } from "./notions.js";
+import { passages, presenterNotion } from "./notions.js";
+import { reglerParisAvance } from "./paris-avance-moteur.js";
 import { annoncerParis, attenteParisMs, fermerParis, ouvrirParis, reglerParis } from "./paris-moteur.js";
 import { payerPeage } from "./pousses-moteur.js";
-import { calculerChoixRoute, choisirRoute, routeParDefaut, sortiesPour } from "./route-moteur.js";
+import { calculerChoixRoute, sortiesPour } from "./route-moteur.js";
 import { resoudreCaseJoueur } from "./resolution-moteur.js";
-import { fermerStationJoueur, halteStation, ouvrirFenetreStation, peutAcheterStation } from "./station-moteur.js";
+import { ouvrirFenetreStation } from "./station-moteur.js";
 import { attendreTele } from "./synchro-tele.js";
 import type { JoueurEtat } from "./types.js";
 
@@ -27,41 +32,16 @@ function actif(p: Partie): JoueurEtat {
   return p.joueur(id);
 }
 
-/** Joueur humain déconnecté : il ne répond plus (les bots sont pilotés par le gestionnaire de bots). */
-export function estAbsent(j: JoueurEtat): boolean {
-  return !j.estBot && !j.connecte;
-}
-
-const ETAPES_ATTENTE: EtapeTourJoueur[] = ["choix", "route", "station", "attraction"];
-
 export function entrerEtape(p: Partie, etape: EtapeTourJoueur): void {
   p.annulerMinuteurs();
-  p.echeanceEtapeA = null;
   p.s.etape = etape;
   p.s.phaseFinA = null;
+  p.s.blinkPropose = null;
+  p.s.halte = null;
   if (etape !== "attraction") p.s.attraction = null;
   if (etape !== "duel") p.s.duel = null;
   p.s.notionEnCours = null; // une notion ne dure que le temps de l’étape où elle est présentée
   p.signaler();
-}
-
-/**
- * Étape qui attend le joueur : délai normal, ou 1,5 s s’il est absent ; puis choix par défaut. L’échéance normale
- * (`echeanceEtapeA`) est retenue pour toute l’étape : un retour du joueur ne la rallonge jamais.
- */
-export function attendreJoueur(p: Partie, j: JoueurEtat, delaiMs: number): void {
-  p.echeanceEtapeA = p.horloge.maintenant() + delaiMs;
-  planifierAttenteJoueur(p, j);
-}
-
-/** (Re)programme l’attente de l’étape : 1,5 s si le joueur est absent, sinon ce qui reste jusqu’à l’échéance. */
-function planifierAttenteJoueur(p: Partie, j: JoueurEtat): void {
-  const restant = Math.max(0, (p.echeanceEtapeA ?? p.horloge.maintenant()) - p.horloge.maintenant());
-  p.minuterPhase(estAbsent(j) ? Math.min(dureeMs("auto_absent"), restant) : restant, () => jouerAuto(p));
-}
-
-function delaiEtape(etape: EtapeTourJoueur): number {
-  return dureeMs(etape === "choix" ? "choix_max" : etape === "route" ? "route_max" : etape === "attraction" ? "attraction_max" : "achat_max");
 }
 
 // ---------- Enchaînement des joueurs ----------
@@ -69,6 +49,7 @@ function delaiEtape(etape: EtapeTourJoueur): number {
 /** Passe au joueur suivant de l’ordre de passage, ou au mini-jeu quand tous ont joué. */
 export function prochainJoueurDuTour(p: Partie): void {
   const s = p.s;
+  finirTourDePlus(p);
   let i = s.indexJoueurActif + 1;
   while (i < s.ordre.length) {
     const j = p.trouver(s.ordre[i] as string);
@@ -102,9 +83,9 @@ export function entrerTourJoueur(p: Partie, joueurId: string): void {
   if (s.station) {
     s.station.presents = [];
     s.station.ouverte = false;
-    s.station.fenetreFinA = null;
   }
   entrerEtape(p, "annonce");
+  if (sauterPrisonnier(p, j, () => prochainJoueurDuTour(p))) return; // case Chaos « Prison »
   const evt = p.evenement({ type: "tour_joueur", joueurId });
   annoncerParis(p);
   attendreTele(p, [evt], dureeMs("annonce_joueur"), () => avancerEtape(p));
@@ -116,10 +97,8 @@ export function avancerEtape(p: Partie): void {
     case "annonce":
       entrerChoix(p);
       break;
-    case "choix":
-      jouerAuto(p);
-      break;
     case "de":
+      reglerParisAvance(p);
       reglerParis(p);
       commencerDeplacement(p);
       break;
@@ -134,7 +113,7 @@ export function avancerEtape(p: Partie): void {
       reprendreCourse(p);
       break;
     case "attraction":
-      suiteAttraction(p, actif(p));
+      suiteAttraction(p);
       break;
     case "case":
       apresCase(p);
@@ -143,59 +122,11 @@ export function avancerEtape(p: Partie): void {
       entrerFin(p);
       break;
     case "fin":
-      prochainJoueurDuTour(p);
-      break;
-    case null:
-      break;
-  }
-}
-
-/** Choix par défaut de l’étape en cours (délai écoulé, ou joueur absent). */
-export function jouerAuto(p: Partie): void {
-  const j = actif(p);
-  switch (p.s.etape) {
-    case "choix":
-      if (j.tour.de === null && !j.tour.lancerDemande) lancerDeTour(p, j);
-      break;
-    case "route":
-      choisirRoute(p, j, routeParDefaut(p, j));
-      break;
-    case "station":
-      fermerStationJoueur(p, j);
-      break;
-    case "attraction":
-      repondreAttraction(p, j, "passer");
-      break;
-    case "duel":
-      jouerDuelAuto(p);
+      if (!rejouerTour(p, actif(p))) prochainJoueurDuTour(p);
       break;
     default:
-      break;
+      break; // « choix » et « halte » n’attendent jamais la télé
   }
-}
-
-/**
- * Après une déconnexion ou un retour du joueur actif : recalcule le délai de l’étape qui l’attend. Le retour (ou une
- * seconde connexion du même appareil) reprend l’échéance d’origine de l’étape, sans la rallonger.
- */
-export function reevaluerTourJoueur(p: Partie): void {
-  const s = p.s;
-  if (s.phase === "tour_joueur" && s.etape === "duel" && s.duel?.ouvert) {
-    p.annulerMinuteurs();
-    planifierDuel(p);
-    p.bots.planifierEtape();
-    return;
-  }
-  if (s.phase === "tour_joueur" && s.etape === "choix" && actif(p).tour.lancerDemande) return verifierAttenteParis(p);
-  if (s.phase !== "tour_joueur" || p.attenteTele || !s.etape || !ETAPES_ATTENTE.includes(s.etape)) return;
-  const j = actif(p);
-  p.annulerMinuteurs();
-  // Sans échéance connue (ne devrait pas arriver), l’étape repart avec son délai normal.
-  if (p.echeanceEtapeA === null) attendreJoueur(p, j, delaiEtape(s.etape));
-  else planifierAttenteJoueur(p, j);
-  // La fenêtre de la Station suit le nouveau minuteur.
-  if (s.etape === "station" && s.station?.ouverte) s.station.fenetreFinA = s.phaseFinA;
-  p.bots.planifierEtape();
 }
 
 // ---------- 2. Choix : objets puis dé ----------
@@ -203,8 +134,7 @@ export function reevaluerTourJoueur(p: Partie): void {
 function entrerChoix(p: Partie): void {
   entrerEtape(p, "choix");
   ouvrirParis(p);
-  attendreJoueur(p, actif(p), dureeMs("choix_max"));
-  p.bots.planifierEtape();
+  attendreDecision(p);
 }
 
 /** Le dé frappé attend les derniers paris. Appelé à chaque pari, passe ou départ : le dé part dès que plus personne n’est attendu. */
@@ -250,28 +180,30 @@ function jeterLeDe(p: Partie, j: JoueurEtat): void {
   j.tour.valeursDe = valeurs;
   const paris = fermerParis(p, m.deChoisi !== null);
   const objets = [...j.tour.evenementsChoix];
+  const objetsMs = Math.max(0, (j.tour.evenementsChoixFinA ?? 0) - p.horloge.maintenant()); // la télé les joue depuis leur utilisation
   entrerEtape(p, "de");
   const evt = p.evenement({ type: "de", joueurId: j.id, valeurs, total, ...(paris ? { paris } : {}) });
   s.pasRestants = total;
-  attendreTele(p, [...objets, evt], dureeMs("de") + objets.length * dureeMs("effet_case"), () => avancerEtape(p));
+  attendreTele(p, [...objets, evt], dureeMs("de") + objetsMs, () => avancerEtape(p));
 }
 
 // ---------- 4. Déplacement, embranchements, Blink, péages ----------
 
-/** Départ du déplacement : un pion qui démarre sur le Blink avec assez de pièces le prend avant de bouger. */
+/** Départ du déplacement : un pion qui démarre sur le Blink avec assez de pièces peut l’acheter avant de bouger. */
 function commencerDeplacement(p: Partie): void {
   const j = actif(p);
-  if (j.position && j.position === p.s.caseBlink && peutAcheterBlink(p, j)) {
-    // Premier Blink de la partie : sa notion se lit avant la cérémonie.
-    if (presenterNotionSiNouvelle(p, "blink") > 0) attendreTele(p, [], 0, () => prendreBlink(p));
-    else prendreBlink(p);
-    return;
-  }
-  continuerDeplacement(p);
+  if (j.position !== p.s.caseBlink || !blinkAProposer(p, j)) return continuerDeplacement(p);
+  if (presenterNotion(p, "blink") > 0) attendreTele(p, [], 0, () => proposerBlink(p, j));
+  else proposerBlink(p, j);
+}
+
+/** Pas les moyens, ou plus personne au téléphone : le pion passe sans question. */
+function blinkAProposer(p: Partie, j: JoueurEtat): boolean {
+  return peutAcheterBlink(p, j) && !estAbsent(j);
 }
 
 /**
- * Fait avancer le pion jusqu’à la prochaine pause (embranchement, Blink, Station, attraction) ou jusqu’à l’arrivée.
+ * Fait avancer le pion jusqu’à la prochaine pause (embranchement, Blink, halte) ou jusqu’à l’arrivée.
  * Les sauts sont émis d’un bloc (`pas`) ; la télé les joue case par case (`saut_case`) puis répond `fini`.
  */
 export function continuerDeplacement(p: Partie): void {
@@ -292,7 +224,8 @@ export function continuerDeplacement(p: Partie): void {
     const libres = options.filter((o) => o.prix === undefined);
     const prise = options.length === 1 ? libres[0] : libres.find((o) => o.suivante === j.tour.routeChoisie);
     if (!prise) {
-      if (options.some((o) => o.prix !== undefined)) presenterNotionSiNouvelle(p, "tournesol");
+      if (options.some((o) => o.prix !== undefined)) presenterNotion(p, "tournesol");
+      else if (options.some((o) => p.graphe.navetteDuPas(j.position as IdCase, o.suivante) !== null)) presenterNotion(p, "navette");
       j.tour.pause = "route";
       break;
     }
@@ -310,20 +243,20 @@ export function continuerDeplacement(p: Partie): void {
     const colisMs = ramasserColis(p, j, suivante); // événement « Colis perdu » : ramassé en passant
     if (colisMs > 0) effetsMs += colisMs + dureeMs("effet_case");
     if (suivante === s.caseBlink) {
-      presenterNotionSiNouvelle(p, "blink"); // premier passage sur le Blink (une notion par lot d’événements)
+      const aProposer = blinkAProposer(p, j);
+      if (aProposer || passages(p, "blink") === 0) presenterNotion(p, "blink"); // son rappel pose la question
       if (s.pasRestants === 0) j.tour.arriveSurBlink = true;
-      if (peutAcheterBlink(p, j)) {
+      if (aProposer) {
         j.tour.pause = "blink";
         j.tour.peageDu = suivante; // l’achat passe avant le péage d’une Pousse
         break;
       }
     }
     effetsMs += payerPeage(p, j, suivante);
-    // Un joueur absent n’achète rien : il ne s’arrête pas pour rien. À l’arrivée, `finDeplacement` s’en charge.
-    if (s.pasRestants > 0 && !estAbsent(j)) {
-      if (halteStation(p, j, suivante)) j.tour.pause = "station";
-      else if (halteAttraction(p, j, suivante)) j.tour.pause = "attraction";
-      if (j.tour.pause) break;
+    // Un absent ne fait pas halte. À l’arrivée, `finDeplacement` s’en charge.
+    if (s.pasRestants > 0 && !estAbsent(j) && lieuDeHalte(p, j, suivante)) {
+      j.tour.pause = "halte";
+      break;
     }
   }
   const ids = p.idsDepuis(debut);
@@ -331,16 +264,26 @@ export function continuerDeplacement(p: Partie): void {
   else attendreTele(p, ids, sauts * dureeMs("saut_case") + effetsMs, () => avancerEtape(p));
 }
 
-/** Fin d’une course : la pause prévue (embranchement, Blink, Station, attraction) ou l’arrivée. */
+/** Fin d’une course : la pause prévue (embranchement, Blink, halte) ou l’arrivée. */
 function suiteCourse(p: Partie): void {
   const j = actif(p);
   const pause = j.tour.pause;
   j.tour.pause = null;
   if (pause === "route") entrerRoute(p);
-  else if (pause === "blink") prendreBlink(p);
-  else if (pause === "station") entrerStation(p);
-  else if (pause === "attraction") visiterAttraction(p);
+  else if (pause === "blink") proposerBlink(p, j);
+  else if (pause === "halte") faireHalte(p, j);
   else finDeplacement(p);
+}
+
+/** Propose le lieu où se trouve le pion ; faux s’il n’y a rien à y faire, ou plus personne pour répondre. */
+function proposerLieu(p: Partie, j: JoueurEtat): boolean {
+  const lieu = j.position && !estAbsent(j) ? lieuDeHalte(p, j, j.position) : null;
+  if (lieu) proposerHalte(p, j, lieu);
+  return lieu !== null;
+}
+
+function faireHalte(p: Partie, j: JoueurEtat): void {
+  if (!proposerLieu(p, j)) continuerDeplacement(p);
 }
 
 function entrerRoute(p: Partie): void {
@@ -355,68 +298,60 @@ function entrerRoute(p: Partie): void {
     return;
   }
   j.tour.routes = choix;
-  attendreJoueur(p, j, dureeMs("route_max"));
-  p.bots.planifierEtape();
+  attendreDecision(p);
 }
 
-/**
- * Passage sur le Blink avec de quoi le payer : le joueur le prend d’office, sans question (Rocma, 22/12/2026). La télé joue
- * la cérémonie pendant l’étape « blink », puis le pion finit ses pas. Une Pousse sur la même case se paie après.
- */
-function prendreBlink(p: Partie): void {
+/** Il achète le Blink : la télé joue la cérémonie, puis le pion finit ses pas. Une Pousse sur la même case se paie après. */
+export function prendreBlink(p: Partie): void {
   entrerEtape(p, "blink");
   const j = actif(p);
   const avant = p.s.compteurEvenements;
   acheterBlink(p, j);
-  const peageMs = j.tour.peageDu ? payerPeage(p, j, j.tour.peageDu) : 0;
-  j.tour.peageDu = null;
+  const peageMs = peageApresBlink(p, j);
   p.signaler();
   attendreTele(p, p.idsDepuis(avant), dureeMs("achat_blink") + dureeMs("blink_deplace") + peageMs, () => avancerEtape(p));
 }
 
-/** Arrivée : la Station ou l’attraction passe avant l’effet de case, sauf si le joueur l’a déjà visitée ce tour-ci. */
+/** Il laisse le Blink : le pion repart aussitôt, après le péage s’il y en a un. */
+export function laisserBlink(p: Partie): void {
+  entrerEtape(p, "blink");
+  const avant = p.s.compteurEvenements;
+  const peageMs = peageApresBlink(p, actif(p));
+  if (peageMs > 0) attendreTele(p, p.idsDepuis(avant), peageMs, () => avancerEtape(p));
+  else avancerEtape(p);
+}
+
+function peageApresBlink(p: Partie, j: JoueurEtat): number {
+  const caseId = j.tour.peageDu;
+  j.tour.peageDu = null;
+  return caseId ? payerPeage(p, j, caseId) : 0;
+}
+
+/** Arrivée : la Station ou l’attraction se propose avant l’effet de case, sauf si le joueur l’a déjà vue ce tour-ci. */
 function finDeplacement(p: Partie): void {
   const j = actif(p);
-  if (j.position && j.tour.adeplace) {
-    if (!j.tour.presentStation && p.graphe.type(j.position) === "boutique") return entrerStation(p);
-    if (!estAbsent(j) && attractionAVisiter(p, j, j.position)) return visiterAttraction(p);
-  }
-  entrerCase(p);
+  if (!j.tour.adeplace || !proposerLieu(p, j)) entrerCase(p);
 }
 
-// ---------- 4 bis. Attraction (attraction-moteur.ts) ----------
+// ---------- 4 bis. Station et attraction (attraction-moteur.ts), une fois la halte acceptée ----------
 
-function visiterAttraction(p: Partie): void {
-  const j = actif(p);
-  const m = j.position ? attractionAVisiter(p, j, j.position) : null;
-  if (m) entrerAttraction(p, j, m);
-  else reprendreCourse(p);
+export function entrerLieu(p: Partie, j: JoueurEtat): void {
+  const attraction = j.position ? attractionAVisiter(p, j, j.position) : null;
+  if (attraction) entrerAttraction(p, j, attraction);
+  else entrerStation(p, j);
 }
 
-// ---------- 4 ter. Station ----------
-
-function entrerStation(p: Partie): void {
-  const j = actif(p);
+function entrerStation(p: Partie, j: JoueurEtat): void {
   entrerEtape(p, "station");
   const avant = p.s.compteurEvenements;
   // Le module de case ouvre la Station pour ce joueur (offre commune de la manche) et annonce son arrivée.
   REGISTRE_CASES.get("boutique")?.resoudre({ api: p.api, joueur: j, caseId: j.position as IdCase });
-  // Première visite à la Station : la notion se lit (y compris sans rien à acheter).
-  presenterNotionSiNouvelle(p, "station");
-  // Rien à acheter (0 pièce, inventaire plein, stock épuisé) : pas de fenêtre de 8 s pour rien.
-  if (!peutAcheterStation(p, j)) {
-    j.tour.stationFerme = true;
-    p.evenement({ type: "message", texte: "Rien à ta portée pour l’instant." });
-    p.signaler();
-    finStation(p, avant);
-    return;
-  }
+  presenterNotion(p, "station");
   const ouvrir = (): void => {
     ouvrirFenetreStation(p);
-    attendreJoueur(p, j, dureeMs("achat_max"));
-    p.bots.planifierEtape();
+    attendreDecision(p);
   };
-  // Une notion à lire : la fenêtre d’achat ne s’ouvre qu’après sa lecture sur la télé.
+  // Une astuce à lire : la fenêtre d’achat ne s’ouvre qu’après, sur la télé comme au téléphone.
   if (p.notionLot) attendreTele(p, p.idsDepuis(avant), 0, ouvrir);
   else ouvrir();
 }
@@ -442,19 +377,27 @@ function entrerCase(p: Partie): void {
   entrerEtape(p, "case");
   p.s.pasRestants = null;
   const avant = p.s.compteurEvenements;
+  if (rienAPortee(p, j)) p.evenement({ type: "message", texte: "Rien à ta portée pour l’instant." });
   resoudreCaseJoueur(p, j);
   const evts = p.evenementsDepuis(avant);
   if (evts.length === 0) {
     apresCase(p);
     return;
   }
-  const scenes = evts.reduce((t, e) => t + (e.type === "scene" ? e.dureeMs : 0), 0);
+  // Le Chaos joue son alerte avant ses effets : elle s’ajoute au temps prévu, comme une scène.
+  const scenes = evts.reduce((t, e) => t + (e.type === "scene" ? e.dureeMs : e.type === "chaos" ? dureeMs("chaos") : 0), 0);
   attendreTele(
     p,
     evts.map((e) => e.id),
     dureeMs(evts.some((e) => e.type === "citerne_videe") ? "citerne_videe" : "effet_case") + scenes,
     () => avancerEtape(p),
   );
+}
+
+/** Arrêté pile devant une Station ou une attraction, mais sans pouvoir rien y faire : la table l’apprend, sans question. */
+function rienAPortee(p: Partie, j: JoueurEtat): boolean {
+  if (!j.position || !j.tour.adeplace || estAbsent(j)) return false;
+  return (typeCase(p, j.position) === "boutique" && !j.tour.presentStation) || attractionAVisiter(p, j, j.position) !== null;
 }
 
 /** Un pion qui finit son lancer sur une case occupée défie l’occupant, après l’effet de la case. */

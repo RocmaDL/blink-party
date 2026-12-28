@@ -1,11 +1,14 @@
 // Tests du mini-jeu « Tout pour ma pomme ».
 // 1. Les essais rangés par famille (docs/mini-jeux/normes.md) ; le banc commun y ajoute conformité, bots, rythme, écrans.
-// 2. Ce que le banc ne regarde pas : deux parties jumelles pour le secret, l’équilibre, les caractères des bots, les phrases.
+// 2. Ce que le banc ne regarde pas : deux parties jumelles pour le secret, l’entraînement, l’équilibre, la durée, les
+//    caractères des bots, les phrases.
 import { describe, expect, it } from "vitest";
-import type { ChoixPomme, MessagePomme, PromessePomme, VerdictPomme, VueTelephonePomme, VueTelePomme } from "@blink/shared";
+import type { ChoixPomme, MessagePomme, VerdictPomme, VueTelephonePomme, VueTelePomme } from "@blink/shared";
+import { POMME_MISE } from "@blink/shared";
+import { HoteLocal } from "../src/mini-jeux/hote-local.js";
 import { toutPourMaPomme } from "../src/mini-jeux/tout-pour-ma-pomme.js";
-import { caractereDe, envieDeRafler, soupcon } from "../src/mini-jeux/tout-pour-ma-pomme-bot.js";
-import { creerConteur, PHRASE_MAX, PHRASES_POMME, type InstantPomme } from "../src/mini-jeux/tout-pour-ma-pomme-phrases.js";
+import { CARACTERES_POMME, caractereDe, envieDeRafler, esperances, lireTable, type CaracterePomme, type TablePomme } from "../src/mini-jeux/tout-pour-ma-pomme-bot.js";
+import { CONSIGNES_POMME, detailDuVerdict, PHRASE_MAX, PHRASES_POMME, titreDuVerdict, type InstantPomme } from "../src/mini-jeux/tout-pour-ma-pomme-phrases.js";
 import { Alea } from "../src/moteur/alea.js";
 import { jouerParfait } from "./conformite/mesures.js";
 import { PartieEssai, verifierMiniJeu, type TableEssai } from "./conformite/verifier.js";
@@ -18,42 +21,26 @@ const tele = (p: PartieEssai) => p.vue<Tele>("tele");
 const tel = (p: PartieEssai, id: string) => p.vue<Tel>(id);
 const mode = (p: PartieEssai) => (p.etat.sousPhase === "jeu" && tele(p).etape === "jeu" ? tele(p).mode : null);
 const jusquaMode = (p: PartieEssai, m: Tele["mode"]) => p.jusqua(() => mode(p) === m, `le mode ${m}`);
-const pieces = (p: PartieEssai, id: string) => tele(p).joueurs.find((x) => x.joueurId === id)!.pieces;
-const promettre = (p: PartieEssai, id: string, promesse: PromessePomme) => p.envoyer(id, { manche: tele(p).manche.numero, promesse });
+const lignePublique = (p: PartieEssai, id: string) => tele(p).joueurs.find((x) => x.joueurId === id)!;
+const piecesDe = (p: PartieEssai) => p.joueurs.map((id) => lignePublique(p, id).pieces);
+const pseudo = (p: PartieEssai, id: string) => p.etat.joueurs.find((x) => x.id === id)!.pseudo;
 const choisir = (p: PartieEssai, id: string, choix: ChoixPomme) => p.envoyer(id, { manche: tele(p).manche.numero, choix });
 
-type Plan = Record<string, [PromessePomme | null, ChoixPomme | null]>;
-/** Joue la manche en cours et s’arrête au bilan. Qui n’est pas dans le plan partage sans rien promettre. */
-function manche(p: PartieEssai, plan: Plan = {}): VerdictPomme[] {
-  p.jusqua(() => mode(p) === "parole" || mode(p) === "choix", "la parole");
-  if (mode(p) === "parole") for (const [id, [promesse]] of Object.entries(plan)) if (promesse) expect(promettre(p, id, promesse)).toBeNull();
+/** Joue la manche en cours et s’arrête au bilan. Qui n’est pas nommé partage ; `null` : ne touche à rien. */
+function manche(p: PartieEssai, plan: Record<string, ChoixPomme | null> = {}): VerdictPomme {
   jusquaMode(p, "choix");
   for (const id of p.joueurs) {
-    const choix = plan[id] ? plan[id][1] : "partage";
+    const choix = id in plan ? plan[id] : "partage";
     if (choix) expect(choisir(p, id, choix)).toBeNull();
   }
   jusquaMode(p, "bilan");
-  return tele(p).verdicts;
+  return tele(p).verdict!;
 }
-const suivante = (p: PartieEssai) => p.jusqua(() => mode(p) === "annonce", "la manche suivante");
-/** Avance, tout le monde partageant, jusqu’à une manche qui remplit la condition. Rend `null` si la partie finit avant. */
-function chercher(t: TableEssai, n: number, condition: (v: Tele) => boolean): PartieEssai {
-  for (let graine = 1; graine < 60; graine++) {
-    const p = t.partie(n, { graine });
-    for (let i = 0; i < 12; i++) {
-      p.jusqua(() => mode(p) === "annonce" || p.etat.sousPhase !== "jeu", "une manche");
-      if (p.etat.sousPhase !== "jeu") break;
-      if (condition(tele(p))) return p;
-      manche(p);
-      p.jusqua(() => mode(p) !== "bilan", "la suite");
-    }
-  }
-  throw new Error("aucune manche ne remplit la condition");
-}
-/** Vues de la télé, la première de chaque mode. */
+const suivante = (p: PartieEssai) => jusquaMode(p, "annonce");
+/** Vues de la télé, la dernière de chaque instant, avec l’heure de la première. */
 function instants(p: PartieEssai): (Tele & { a: number })[] {
   const vues = new Map<number, Tele & { a: number }>();
-  for (const { cible, vue, a } of p.vues) if (cible === "tele" && (vue as VueTelePomme).etape === "jeu" && !vues.has((vue as Tele).coup)) vues.set((vue as Tele).coup, { ...(vue as Tele), a });
+  for (const { cible, vue, a } of p.vues) if (cible === "tele" && (vue as VueTelePomme).etape === "jeu") vues.set((vue as Tele).coup, { ...(vue as Tele), a: vues.get((vue as Tele).coup)?.a ?? a });
   return [...vues.values()];
 }
 const bots = (t: TableEssai, n: number, graine: number) => {
@@ -62,178 +49,186 @@ const bots = (t: TableEssai, n: number, graine: number) => {
   return p;
 };
 /** À l’écran, `quoi` écrit juste après le pseudo de cette personne. */
-const aCoteDe = (p: PartieEssai, id: string, quoi: string) => new RegExp(`${p.etat.joueurs.find((x) => x.id === id)!.pseudo}\\s+${quoi}`);
-const issueAttendue = (v: VerdictPomme) => (["partage", "rafle"] as const)[v.devoiles.filter((x) => x.choix === "rafle").length] ?? "bagarre";
+const aCoteDe = (p: PartieEssai, id: string, quoi: string) => new RegExp(`${pseudo(p, id)}\\s+${quoi}`);
 
-// Qui lit la table : il ose quand la voie a l’air libre, sans rafler si souvent que la table lui barre la route.
-// En cas de fuite, il montre d’abord le contraire, et ne dit la vérité qu’à la dernière seconde.
-const parfait = ({ vue: v, maintenant }: { vue: VueTelephonePomme; maintenant: number }): MessagePomme | null => {
-  if (v.etape !== "jeu") return null;
-  const { numero, derniere } = v.manche;
-  if (v.mode === "parole") return v.maPromesse === null ? { manche: numero, promesse: "partage" } : null;
-  if (v.mode !== "choix" || (v.monChoix !== null && (v.fuite === null || maintenant < v.finA - 800))) return null;
-  const promesses = new Map(v.promesses.map((x) => [x.joueurId, x.promesse]));
-  const membres = v.groupes[v.groupe]!.membres;
-  const libre = v.joueurs.filter((x) => x.joueurId !== v.moi.joueurId && membres.includes(x.joueurId)).reduce((p, x) => p * (1 - soupcon(x, promesses.get(x.joueurId), numero - 1)), 1);
-  const grille = !derniere && numero >= 3 && (v.moi.rafles + 1) / numero > 0.6;
-  const voulu: ChoixPomme = !grille && libre > 0.2 ? "rafle" : "partage";
-  if (v.fuite !== null && v.monChoix === null) return { manche: numero, choix: voulu === "rafle" ? "partage" : "rafle" };
-  return v.monChoix === voulu ? null : { manche: numero, choix: voulu };
+/** Chances de rafler de chacun, pour qui connaît les quatre caractères et a compté les rafles : ce qu’un joueur attentif devine. */
+const chances = (t: TablePomme): number[] =>
+  t.autres.map((x) => {
+    const vu: TablePomme = { ...t, moi: x, autres: [t.moi, ...t.autres.filter((y) => y !== x)] };
+    const n = t.autres.length + 1;
+    const moyenne: Record<CaracterePomme, number> = { honnete: 0.11, rancunier: 0.17 + 0.8 / n, flambeur: 1.86 / n, calculateur: 0.19 + 0.6 / n };
+    let [tot, p] = [0, 0];
+    for (const c of CARACTERES_POMME) {
+      const poids = moyenne[c] ** x.rafles * (1 - moyenne[c]) ** (t.ouverts - x.rafles);
+      tot += poids;
+      p += poids * envieDeRafler(vu, c);
+    }
+    return p / tot;
+  });
+const lire = (v: Tel): ChoixPomme => {
+  const t = lireTable(v);
+  const e = esperances(t, chances(t));
+  return e.rafle > e.partage ? "rafle" : "partage";
 };
+type Conduite = (v: Tel) => ChoixPomme;
+const suivre = (conduite: Conduite) => ({ vue: v }: { vue: VueTelephonePomme }): MessagePomme | null =>
+  v.etape === "jeu" && v.mode === "choix" && v.monChoix === null ? { manche: v.manche.numero, choix: conduite(v) } : null;
 
 verifierMiniJeu<VueTelephonePomme, never>(toutPourMaPomme, {
-  parfait,
-  choixPublics: "Seules les promesses sont publiques, c’est la règle. Le choix secret est prouvé par les parties jumelles plus bas.",
+  parfait: suivre(lire),
+
+  // Aucun choix n’est public. Le banc cherche les mots « partage » et « rafle » à l’écran, et la règle les écrit.
+  choixPublics: "Rien n’est public avant la révélation : ces deux mots sont dans la règle, affichée pendant le choix. Le secret est prouvé par les parties jumelles plus bas.",
 
   sansBonneReponse: {
     raison: "dilemme : partager ou rafler ne vaut que par ce que les autres choisissent au même moment",
-    hasard: ({ vue: v, tirer }) => {
-      if (v.etape !== "jeu") return null;
-      const manche = v.manche.numero;
-      if (v.mode === "parole") return v.maPromesse === null ? { manche, promesse: (["partage", "rafle", "mystere"] as const)[Math.floor(tirer() * 3)] } : null;
-      return v.mode === "choix" && v.monChoix === null ? { manche, choix: tirer() < 0.5 ? "partage" : "rafle" } : null;
-    },
+    hasard: ({ vue: v, tirer }) => suivre(() => (tirer() < 0.5 ? "partage" : "rafle"))({ vue: v }),
   },
 
   regle: {
-    "une manche : annonce, parole, choix, révélation, bilan ; le premier coffre vaut dix pièces par joueur": (t) => {
+    "cinq coffres, et pour chacun : annonce, choix, révélation, bilan": (t) => {
       const p = t.partie(4);
-      expect(tele(p)).toMatchObject({ mode: "annonce", manche: { numero: 1, format: "table", coup: null, derniere: false }, cagnotte: 0, verdicts: [] });
-      expect(tele(p).groupes).toHaveLength(1);
-      expect(tele(p).groupes[0]!.coffre).toBe(40);
-      expect([...tele(p).groupes[0]!.membres].sort()).toEqual(p.joueurs);
-      expect(tel(p, "j1")).toMatchObject({ siTousPartagent: 10, siSeulARafler: 40, monChoix: null, maPromesse: null, primes: { partage: 4, rafle: 2 } });
-      expect(tele(p).primes).toEqual({ partage: 4, rafle: 2 });
-      manche(p);
-      expect(instants(p).map((v) => v.mode)).toEqual(["annonce", "parole", "choix", "revelation", "bilan"]);
-    },
-    "personne ne rafle : parts égales, et le coffre de table suivant contient moitié plus": (t) => {
-      const p = t.partie(3);
-      expect(manche(p)[0]).toMatchObject({ issue: "partage", reste: 0 });
-      for (const id of p.joueurs) expect(pieces(p, id)).toBe(10);
-      suivante(p);
-      const { manche: m, groupes } = tele(p);
-      expect(groupes[0]!.coffre).toBe(Math.round(3 * 13 * (m.coup === "double" ? 2 : 1) * 1.5));
-    },
-    "une seule personne rafle : elle prend tout le coffre, les autres n’ont rien": (t) => {
-      const p = t.partie(4);
-      const [v] = manche(p, { j2: [null, "rafle"] });
-      expect(v!.issue).toBe("rafle");
-      expect(v!.devoiles.at(-1)).toMatchObject({ joueurId: "j2", choix: "rafle", gain: 40 });
-      expect(p.joueurs.map((id) => pieces(p, id))).toEqual([0, 40, 0, 0]);
-      expect(tele(p).phrase).toContain(p.etat.joueurs.find((x) => x.id === "j2")!.pseudo);
-    },
-    "plusieurs raflent : rien pour eux, la moitié pour qui partage, le reste dans le coffre de table suivant": (t) => {
-      const p = t.partie(3);
-      const [v] = manche(p, { j1: [null, "rafle"], j3: [null, "rafle"] });
-      expect(v).toMatchObject({ issue: "bagarre", reste: 15 });
-      expect(v!.devoiles.at(-1)!.choix).toBe("rafle");
-      expect(p.joueurs.map((id) => pieces(p, id))).toEqual([0, 15, 0]);
-      suivante(p);
-      expect(tele(p).cagnotte).toBe(15);
-      expect(tele(p).groupes[0]!.coffre).toBe(3 * 13 * (tele(p).manche.coup === "double" ? 2 : 1) + 15);
-    },
-    "tout le monde rafle : personne n’a rien, tout le coffre attend la suite": (t) => {
-      const p = t.partie(3);
-      const [v] = manche(p, { j1: [null, "rafle"], j2: [null, "rafle"], j3: [null, "rafle"] });
-      expect(v).toMatchObject({ issue: "bagarre", reste: 30 });
-      expect(PHRASES_POMME.rafleGenerale).toContain(tele(p).phrase);
-    },
-    "en duos, chacun a un seul coffre, et un nombre impair fait un groupe de trois": (t) => {
-      for (const n of [4, 5, 7, 8]) {
-        const p = chercher(t, n, (v) => v.manche.format === "duo");
-        const { groupes, manche: m } = tele(p);
-        expect(groupes.flatMap((g) => g.membres).sort()).toEqual(p.joueurs);
-        expect(groupes.map((g) => g.membres.length).sort()).toEqual([...Array(Math.floor(n / 2) - (n % 2)).fill(2), ...(n % 2 ? [3] : [])]);
-        const parJoueur = (10 + 3 * (m.numero - 1)) * (m.coup === "double" ? 2 : 1);
-        for (const g of groupes) expect(g.coffre).toBe(parJoueur * g.membres.length);
-        const verdicts = manche(p, { j1: [null, "rafle"] });
-        expect(verdicts.map((v) => v.membres)).toEqual(groupes.map((g) => g.membres));
-        for (const v of verdicts) expect(v.issue).toBe(v.membres.includes("j1") ? "rafle" : "partage");
+      expect(tele(p)).toMatchObject({ mode: "annonce", manche: { numero: 1, titre: "Coffre 1", derniere: false }, coffre: 8, report: 0, mise: POMME_MISE, verdict: null, entrainement: false });
+      for (let i = 1; i <= 5; i++) {
+        expect(tele(p).manche).toMatchObject({ numero: i, derniere: i === 5 });
+        manche(p);
+        p.jusqua(() => mode(p) !== "bilan", "la suite");
       }
+      expect(p.etat.sousPhase).not.toBe("jeu");
+      expect(instants(p).map((v) => v.mode)).toEqual(Array.from({ length: 5 }, () => ["annonce", "choix", "revelation", "bilan"]).flat());
+      expect(instants(p).at(-1)!.manche.titre).toBe("Dernier coffre");
     },
-    "coups de théâtre : jamais au premier ni au dernier coffre, qui est double et réunit toute la table": (t) => {
-      const vus = new Set<string>();
-      for (const n of [3, 6]) {
-        for (const graine of [1, 2, 3, 4, 5, 6]) {
-          const annonces = instants(bots(t, n, graine)).filter((v) => v.mode === "annonce");
-          expect(annonces[0]!.manche.coup).toBeNull();
-          const fin = annonces.at(-1)!;
-          expect(fin.manche).toMatchObject({ titre: "Dernier coffre", derniere: true, coup: null, format: "table" });
-          expect(fin.groupes[0]!.coffre).toBeGreaterThanOrEqual(2 * n * (10 + 3 * (fin.manche.numero - 1)));
-          expect(annonces.filter((v) => v.manche.derniere)).toHaveLength(1);
-          for (const v of annonces) {
-            if (v.manche.coup) vus.add(v.manche.coup);
-            if (v.manche.coup === "fuite") expect(v.manche.format).toBe("table");
-            if (n === 3) expect(v.manche.format).toBe("table");
-          }
+    "un petit coffre, de 5 à 12 pièces, plus au dernier, toujours partageable en parts égales": (t) => {
+      for (const n of [3, 4, 5, 6, 7, 8]) {
+        const p = t.partie(n);
+        const coffres: number[] = [];
+        for (let i = 0; i < 5; i++) {
+          suivante(p);
+          expect(tele(p).report).toBe(0);
+          coffres.push(tele(p).coffre);
+          manche(p);
         }
+        for (const c of coffres) expect(c % n, `${c} à ${n}`).toBe(0);
+        for (const c of coffres.slice(0, 4)) expect(c >= 5 && c <= 12, `${c} à ${n}`).toBe(true);
+        expect(coffres[4]).toBeGreaterThan(Math.max(...coffres.slice(0, 4)));
+        expect(coffres[4]).toBeLessThanOrEqual(18);
       }
-      expect([...vus].sort()).toEqual(["double", "fuite", "silence"]);
     },
-    "silence : on passe de l’annonce au choix, sans promesse": (t) => {
-      const p = chercher(t, 3, (v) => v.manche.coup === "silence");
-      expect(promettre(p, "j1", "partage")).toBe("Silence\u00a0: pas de promesse pour ce coffre.");
-      p.jusqua(() => mode(p) !== "annonce", "la suite");
-      expect(mode(p)).toBe("choix");
-      expect(manche(p).flatMap((v) => v.devoiles.map((x) => x.tenue))).toEqual([null, null, null]);
+    "personne ne rafle : parts égales": (t) => {
+      const p = t.partie(4);
+      expect(manche(p)).toMatchObject({ issue: "partage", titre: "Tout le monde partage\u00a0!", detail: "2\u00a0pièces chacun.", reste: 0 });
+      expect(piecesDe(p)).toEqual([2, 2, 2, 2]);
+    },
+    "une seule personne rafle : elle prend tout, les autres n’ont rien": (t) => {
+      const p = t.partie(4);
+      const v = manche(p, { j2: "rafle" });
+      expect(v).toMatchObject({ issue: "rafle", titre: `${pseudo(p, "j2")} rafle tout\u00a0!`, reste: 0 });
+      expect(piecesDe(p)).toEqual([0, 8, 0, 0]);
+    },
+    "plusieurs raflent : ils perdent la mise, et le coffre va à ceux qui partagent": (t) => {
+      const p = t.partie(4);
+      manche(p);
+      manche(p, { j1: "rafle" });
+      expect(piecesDe(p)).toEqual([10, 2, 2, 2]);
+      const v = manche(p, { j1: "rafle", j2: "rafle" });
+      expect(v).toMatchObject({ issue: "voleurs", titre: "Trop de voleurs\u00a0!", reste: 0 });
+      expect(piecesDe(p)).toEqual([8, 0, 6, 6]);
+    },
+    "tout le monde rafle : chacun perd sa mise, le coffre se referme et ne revient pas": (t) => {
+      const p = t.partie(3);
+      manche(p);
+      manche(p);
+      expect(manche(p, { j1: "rafle", j2: "rafle", j3: "rafle" })).toMatchObject({ issue: "personne", titre: "Tout le monde a raflé\u00a0!", reste: 0 });
+      expect(piecesDe(p)).toEqual([2, 2, 2]);
+      suivante(p);
+      expect(tele(p)).toMatchObject({ report: 0, coffre: 9 });
+    },
+    "les cloches se lèvent une par une : ceux qui partagent d’abord, puis les voleurs": (t) => {
+      for (const graine of [1, 2, 3, 4, 5]) {
+        const p = t.partie(6, { graine });
+        jusquaMode(p, "choix");
+        for (const [i, id] of p.joueurs.entries()) choisir(p, id, i % 2 ? "rafle" : "partage");
+        jusquaMode(p, "revelation");
+        const { mains } = tele(p).verdict!;
+        expect(mains.map((x) => x.choix)).toEqual(["partage", "partage", "partage", "rafle", "rafle", "rafle"]);
+        mains.forEach((x, i) => i > 0 && expect(x.leveeMs - mains[i - 1]!.leveeMs).toBeGreaterThanOrEqual(700));
+        expect(mains[0]!.leveeMs).toBeGreaterThanOrEqual(1_000);
+        expect(tele(p).dureeMs - mains.at(-1)!.leveeMs).toBeGreaterThanOrEqual(1_000);
+      }
     },
   },
 
   score: {
-    "promesse tenue : « Je partage » rapporte selon le coffre, « Je rafle » deux pièces ; rompue : comptée ; mystère : rien": (t) => {
+    "la mise se perd sans jamais descendre sous zéro, et le gain affiché est le vrai": (t) => {
       const p = t.partie(4);
-      const [v] = manche(p, { j1: ["partage", "partage"], j2: ["mystere", "partage"], j3: ["partage", "rafle"], j4: ["rafle", "rafle"] });
-      const de = (id: string) => v!.devoiles.find((x) => x.joueurId === id)!;
-      expect(de("j1")).toMatchObject({ tenue: true, gain: 14 });
-      expect(de("j2")).toMatchObject({ tenue: null, gain: 10 });
-      expect(de("j3")).toMatchObject({ tenue: false, gain: 0 });
-      expect(de("j4")).toMatchObject({ tenue: true, gain: 2 });
-      for (const id of p.joueurs) {
-        expect(tel(p, id).gain).toBe(de(id).gain);
-        expect(tel(p, id).moi).toEqual({ joueurId: id, pieces: de(id).gain, rafles: id === "j3" || id === "j4" ? 1 : 0, mensonges: id === "j3" ? 1 : 0 });
-      }
+      const v = manche(p, { j1: "rafle", j2: "rafle" });
+      expect(piecesDe(p)).toEqual([0, 0, 4, 4]);
+      const gains = Object.fromEntries(v.mains.map((x) => [x.joueurId, x.gain]));
+      expect(gains).toEqual({ j1: 0, j2: 0, j3: 4, j4: 4 });
+      for (const id of p.joueurs) expect(tel(p, id)).toMatchObject({ gain: gains[id], moi: lignePublique(p, id) });
+      expect(tel(p, "j1").moi.rafles).toBe(1);
+      manche(p, { j3: "rafle", j4: "rafle" });
+      expect(piecesDe(p)).toEqual([4, 4, 2, 2]);
     },
-    "aucune pièce ne se perd ni n’apparaît : gains, promesses tenues et reste font le coffre": (t) => {
-      for (const [n, graine] of [[3, 4], [5, 5], [8, 6]] as const) {
+    "un partage qui tombe mal : l’arrondi est dit à la télé et va dans le coffre suivant": (t) => {
+      const p = t.partie(4);
+      const v = manche(p, { j1: "rafle", j2: null, j3: "rafle", j4: "partage" });
+      // Deux parts de 4 : j2 n’a rien touché, la sienne reste.
+      expect(v).toMatchObject({ issue: "voleurs", reste: 4 });
+      const q = t.partie(5);
+      manche(q);
+      const w = manche(q, { j1: "rafle", j2: "rafle" });
+      expect(w).toMatchObject({ issue: "voleurs", reste: 1, detail: "Voleurs\u00a0: −2\u00a0pièces. Les autres\u00a0: +3. 1\u00a0pièce pour le coffre suivant." });
+      expect(tele(q).phrase).toBe(w.detail);
+      suivante(q);
+      expect(tele(q)).toMatchObject({ report: 1, coffre: 11 });
+    },
+    "aucune pièce ne se perd ni n’apparaît sans être dite": (t) => {
+      for (const [n, graine] of [[3, 4], [5, 5], [7, 7], [8, 6]] as const) {
         const total = new Map<string, number>();
         const p = bots(t, n, graine);
-        for (const [v, prime] of instants(p).filter((x) => x.mode === "bilan").flatMap((x) => x.verdicts.map((w) => [w, x.primes] as const))) {
-          const primes = v.devoiles.filter((x) => x.tenue).reduce((s, x) => s + prime[x.choix], 0);
-          expect(v.devoiles.reduce((s, x) => s + x.gain, 0) - primes + v.reste).toBe(v.coffre);
-          expect(v.issue).toBe(issueAttendue(v));
-          for (const x of v.devoiles) total.set(x.joueurId, (total.get(x.joueurId) ?? 0) + x.gain);
+        for (const { verdict: v, coffre } of instants(p).filter((x) => x.mode === "bilan") as (Tele & { verdict: VerdictPomme })[]) {
+          const recu = v.mains.reduce((s, x) => s + Math.max(0, x.gain), 0);
+          expect(recu + v.reste).toBe(v.issue === "personne" ? 0 : coffre);
+          const mains = v.mains.filter((x) => x.choix === "rafle").length;
+          expect(v.issue).toBe(mains === 0 ? "partage" : mains === 1 ? "rafle" : mains === n ? "personne" : "voleurs");
+          for (const x of v.mains) total.set(x.joueurId, (total.get(x.joueurId) ?? 0) + x.gain);
         }
         for (const x of p.vue<Fin>("tele").classement) expect(x.pieces).toBe(total.get(x.joueurId));
       }
     },
     "l’écran final range par pièces et dit les mêmes nombres au téléphone": (t) => {
       const p = t.partie(4);
-      manche(p, { j3: ["partage", "rafle"] });
+      manche(p, { j3: "rafle" });
       const c = p.couper();
       const { classement, issue } = p.vue<Fin>("tele");
       expect(c[0]).toBe("j3");
       expect(classement.map((x) => x.joueurId)).toEqual(c);
-      expect(classement[0]).toEqual({ joueurId: "j3", pieces: 40, rafles: 1, mensonges: 1, plusGrosCoup: 40 });
-      expect(p.vue("j3")).toEqual({ etape: "resultats", rang: 1, pieces: 40, rafles: 1, mensonges: 1, plusGrosCoup: 40, issue });
+      expect(classement[0]).toEqual({ joueurId: "j3", pieces: 8, rafles: 1, plusGrosCoup: 8 });
+      expect(p.vue("j3")).toEqual({ etape: "resultats", rang: 1, pieces: 8, rafles: 1, plusGrosCoup: 8, issue });
     },
   },
 
   departage: {
-    "à égalité de pièces, le moins de promesses rompues passe devant, et l’écran le dit": (t) => {
+    "à égalité de pièces : le plus gros coup, puis le plus de rafles, et l’écran le dit": (t) => {
       for (const graine of [1, 2, 3, 4]) {
         const p = t.partie(4, { graine });
-        // j1 et j2 raflent ensemble : zéro pièce chacun. Seul j1 avait promis de partager.
-        manche(p, { j1: ["partage", "rafle"], j2: ["mystere", "rafle"] });
+        // j1 rafle 8 ; j2, j3 et j4 touchent deux fois 4 quand les autres se gênent : 8 aussi, mais en deux fois.
+        manche(p, { j1: "rafle" });
+        manche(p, { j3: "rafle", j4: "rafle", j1: null });
+        expect(piecesDe(p)).toEqual([8, 4, 0, 0]);
         const c = p.couper();
-        expect(c.indexOf("j2")).toBeLessThan(c.indexOf("j1"));
-        const lignes = p.vue<Fin>("tele").classement.filter((x) => x.joueurId === "j1" || x.joueurId === "j2");
-        expect(lignes.map((x) => [x.pieces, x.mensonges])).toEqual([[0, 0], [0, 1]]);
+        // j3 et j4 : zéro chacun, une rafle chacun ; le sort les départage. Devant, le plus gros coup.
+        expect(c.slice(0, 2)).toEqual(["j1", "j2"]);
       }
-      const p = t.partie(3);
-      manche(p, { j1: ["partage", "rafle"], j2: ["mystere", "rafle"], j3: ["mystere", "rafle"] });
-      suivante(p);
-      expect(p.couper().at(-1)).toBe("j1");
+      for (const graine of [1, 2, 3, 4]) {
+        const p = t.partie(4, { graine });
+        manche(p, { j1: null, j2: "rafle", j3: "rafle", j4: null });
+        const c = p.couper();
+        // Zéro pièce partout : ceux qui ont mis la main au coffre passent devant.
+        expect(new Set(c.slice(0, 2))).toEqual(new Set(["j2", "j3"]));
+        expect(p.vue<Fin>("tele").issue).toEqual({ gagnant: false, departage: "Personne n’a gagné de pièce." });
+      }
       const q = t.partie(3);
       manche(q);
       q.couper();
@@ -242,44 +237,40 @@ verifierMiniJeu<VueTelephonePomme, never>(toutPourMaPomme, {
   },
 
   messages: {
-    "promettre ou choisir hors de son moment : refusé avec la raison": (t) => {
+    "choisir hors de son moment : refusé avec la raison": (t) => {
       const p = t.partie(3);
-      expect(promettre(p, "j1", "partage")).toBe("Attends, le coffre arrive.");
-      expect(choisir(p, "j1", "rafle")).toBe("Pas encore, on se parle d’abord.");
-      jusquaMode(p, "parole");
-      expect(choisir(p, "j1", "rafle")).toBe("Pas encore, on se parle d’abord.");
+      expect(choisir(p, "j1", "rafle")).toBe("Attends, le coffre arrive.");
       jusquaMode(p, "choix");
-      expect(promettre(p, "j1", "partage")).toBe("Trop tard pour promettre.");
       for (const id of p.joueurs) choisir(p, id, "partage");
+      expect(choisir(p, "j1", "rafle")).toBe("Trop tard, tout le monde a choisi.");
       jusquaMode(p, "revelation");
       expect(choisir(p, "j1", "rafle")).toBe("Trop tard, la partie a avancé.");
+      expect(tele(p).verdict!.issue).toBe("partage");
     },
-    "une promesse et un choix se changent tant que c’est ouvert ; le dernier compte": (t) => {
+    "un choix se change tant que tout le monde n’a pas choisi ; le dernier compte": (t) => {
       const p = t.partie(3);
-      jusquaMode(p, "parole");
-      expect(promettre(p, "j1", "rafle")).toBeNull();
-      expect(promettre(p, "j1", "partage")).toBeNull();
-      expect(tele(p).promesses).toEqual([{ joueurId: "j1", promesse: "partage" }]);
-      expect(tel(p, "j1").maPromesse).toBe("partage");
       jusquaMode(p, "choix");
       expect(choisir(p, "j1", "rafle")).toBeNull();
       expect(choisir(p, "j1", "partage")).toBeNull();
       expect(tel(p, "j1").monChoix).toBe("partage");
+      expect(choisir(p, "j1", "rafle")).toBeNull();
+      for (const id of ["j2", "j3"]) choisir(p, id, "partage");
       jusquaMode(p, "bilan");
-      expect(tele(p).verdicts[0]!.devoiles.find((x) => x.joueurId === "j1")).toMatchObject({ choix: "partage", tenue: true });
+      expect(tele(p).verdict).toMatchObject({ issue: "rafle" });
+      expect(piecesDe(p)).toEqual([6, 0, 0]);
     },
     "un message d’une autre manche est refusé": (t) => {
       const p = t.partie(3);
       manche(p);
-      p.jusqua(() => mode(p) === "choix", "le choix suivant");
+      jusquaMode(p, "choix");
       expect(p.envoyer("j1", { manche: 1, choix: "rafle" })).toBe("Trop tard, la partie a avancé.");
       expect(p.envoyer("j1", { manche: 3, choix: "rafle" })).toBe("Trop tard, la partie a avancé.");
       expect(tel(p, "j1").monChoix).toBeNull();
     },
-    "un message mal formé est refusé": (t) => {
+    "un message mal formé est refusé, une promesse aussi : elles n’existent plus": (t) => {
       const p = t.partie(3);
       jusquaMode(p, "choix");
-      for (const m of [null, "rafle", {}, { manche: 1 }, { manche: 1, choix: "tout" }, { manche: 1, promesse: "jure" }, { manche: "1", choix: "rafle" }, { manche: 1.5, choix: "rafle" }, { manche: 1, choix: "rafle", promesse: "partage" }]) {
+      for (const m of [null, "rafle", {}, { manche: 1 }, { manche: 1, choix: "tout" }, { manche: 1, promesse: "partage" }, { manche: "1", choix: "rafle" }, { manche: 1.5, choix: "rafle" }, { manche: 1, choix: "rafle", promesse: "partage" }]) {
         expect(p.envoyer("j1", m), JSON.stringify(m)).toBe("Message invalide.");
         p.avancer(200);
       }
@@ -288,116 +279,110 @@ verifierMiniJeu<VueTelephonePomme, never>(toutPourMaPomme, {
   },
 
   bots: {
-    "les bots promettent les trois choses, partagent et raflent, et il leur arrive de mentir": (t) => {
-      const vus = new Set<string>();
-      let mensonges = 0;
+    "les bots partagent et raflent, chacun à son rythme, sans jamais répondre tout de suite": (t) => {
+      const delais: number[] = [];
+      const vus = new Set<unknown>();
       for (const graine of [1, 2, 3, 4, 5]) {
         const p = bots(t, 5, graine);
-        for (const { message } of p.messages) vus.add(JSON.stringify({ ...(message as object), manche: 0 }));
-        mensonges += p.vue<Fin>("tele").classement.reduce((s, x) => s + x.mensonges, 0);
-      }
-      expect(vus.size).toBe(5);
-      expect(mensonges).toBeGreaterThan(5);
-    },
-    "un bot parle après 2 à 11 secondes et choisit après 1,5 à 6,5 secondes, jamais toujours pareil": (t) => {
-      const delais = { parole: [] as number[], choix: [] as number[] };
-      for (const graine of [1, 2, 3]) {
-        const p = bots(t, 5, graine);
-        const vues = instants(p);
-        const vus = new Set<string>();
-        for (const { message, joueur, a } of p.messages) {
-          const m = "promesse" in (message as object) ? "parole" : "choix";
-          const cle = `${m}-${(message as MessagePomme).manche}-${joueur}`;
-          if (vus.has(cle)) continue;
-          vus.add(cle);
-          const debut = vues.find((v) => v.mode === m && v.manche.numero === (message as MessagePomme).manche)!;
-          // En cas de fuite, le compte qui bouge fait hésiter.
-          if (debut.manche.coup !== "fuite" || m === "parole") delais[m].push(a - debut.a);
+        const choix = instants(p).filter((v) => v.mode === "choix");
+        expect(p.messages).toHaveLength(5 * 5);
+        for (const { message, a } of p.messages) {
+          const m = message as MessagePomme;
+          vus.add(m.choix);
+          delais.push(a - choix.find((v) => v.manche.numero === m.manche)!.a);
         }
       }
-      for (const [m, min, max] of [["parole", 2_000, 11_000], ["choix", 1_500, 6_500]] as const) {
-        expect(delais[m].length).toBeGreaterThan(60);
-        expect(Math.min(...delais[m])).toBeGreaterThanOrEqual(min);
-        expect(Math.max(...delais[m])).toBeLessThanOrEqual(max);
-        expect(new Set(delais[m].map((d) => Math.round(d / 500))).size).toBeGreaterThan(6);
-      }
+      expect(vus).toEqual(new Set(["partage", "rafle"]));
+      expect(Math.min(...delais)).toBeGreaterThanOrEqual(1_800);
+      expect(Math.max(...delais)).toBeLessThanOrEqual(8_500);
+      expect(new Set(delais.map((d) => Math.round(d / 500))).size).toBeGreaterThan(8);
+    },
+    "un bot n’envoie que son choix pour le coffre en cours, une fois, et il est accepté": (t) => {
+      const p = bots(t, 4, 7);
+      const vus = p.messages.map(({ joueur, message, refus }) => {
+        expect(refus).toBeNull();
+        expect(Object.keys(message as MessagePomme).sort()).toEqual(["choix", "manche"]);
+        return `${joueur}:${(message as MessagePomme).manche}`;
+      });
+      expect(vus).toHaveLength(4 * 5);
+      expect(new Set(vus).size).toBe(4 * 5);
     },
   },
 
   absences: {
-    "ni promesse ni choix : on compte comme « partage », la part va au coffre suivant, et la télé le dit": (t) => {
+    "sans choix, on compte comme « partage », et sa part reste pour le coffre suivant": (t) => {
       const p = t.partie(4);
-      const [v] = manche(p, { j4: [null, null] });
-      expect(v).toMatchObject({ issue: "partage", reste: 10 });
-      expect(v!.devoiles.find((x) => x.joueurId === "j4")).toMatchObject({ choix: "partage", tenue: null, gain: 0 });
-      expect(tel(p, "j4").monChoix).toBeNull();
-      expect(tele(p).phrase).toBe(`${p.etat.joueurs.find((x) => x.id === "j4")!.pseudo} n’a pas choisi\u00a0: sa part va au prochain coffre.`);
+      const v = manche(p, { j4: null });
+      expect(v).toMatchObject({ issue: "partage", reste: 2, detail: "2\u00a0pièces chacun. 2\u00a0pièces pour le coffre suivant." });
+      expect(v.mains.find((x) => x.joueurId === "j4")).toMatchObject({ choix: "partage", aChoisi: false, gain: 0 });
+      suivante(p);
+      expect(tele(p)).toMatchObject({ report: 2, coffre: 10 });
     },
-    "avoir promis sans choisir compte comme « partage », avec sa part": (t) => {
-      const p = t.partie(3);
-      const [v] = manche(p, { j1: ["partage", null], j2: ["rafle", null] });
-      expect(v!.devoiles.find((x) => x.joueurId === "j1")).toMatchObject({ choix: "partage", tenue: true, gain: 14 });
-      expect(v!.devoiles.find((x) => x.joueurId === "j2")).toMatchObject({ choix: "partage", tenue: false, gain: 10 });
-    },
-    "la dernière personne attendue s’en va : la parole et le choix n’attendent plus": (t) => {
+    "personne n’a choisi : la télé le dit, et rien n’est gagné": (t) => {
       const p = t.partie(4);
-      jusquaMode(p, "parole");
-      p.avancer(9_000);
-      for (const id of ["j1", "j2", "j3"]) promettre(p, id, "partage");
-      const avant = tele(p).finA;
-      p.deconnecter("j4");
-      expect(tele(p).finA).toBe(p.maintenant + 4_000);
-      expect(tele(p).finA).toBeLessThan(avant);
+      const v = manche(p, { j1: null, j2: null, j3: null, j4: null });
+      expect(v).toMatchObject({ titre: "Personne n’a choisi\u00a0!", detail: "Le coffre garde ses 8\u00a0pièces.", reste: 8 });
+      suivante(p);
+      expect(tele(p).coffre).toBe(16);
+    },
+    "la dernière personne attendue s’en va : le choix n’attend plus": (t) => {
+      const p = t.partie(4);
       jusquaMode(p, "choix");
+      p.avancer(5_000);
       for (const id of ["j1", "j2", "j3"]) choisir(p, id, "partage");
+      expect(tele(p)).toMatchObject({ attendus: 4 });
+      p.deconnecter("j4");
+      expect(tele(p)).toMatchObject({ attendus: 3 });
+      expect(tele(p).finA).toBe(p.maintenant + 800);
       p.avancer(800);
       expect(mode(p)).toBe("revelation");
     },
-    "deux absents se retrouvent dans le même duo : personne ne gagne un coffre sans adversaire": (t) => {
-      const p = t.partie(6);
-      p.deconnecter("j2");
-      p.deconnecter("j5");
-      p.jusqua(() => mode(p) === "annonce" && tele(p).manche.format === "duo", "les duos");
-      expect(tele(p).groupes.some((g) => g.membres.includes("j2") && g.membres.includes("j5"))).toBe(true);
+    "partir après avoir choisi : son choix compte": (t) => {
+      const p = t.partie(4);
+      jusquaMode(p, "choix");
+      choisir(p, "j1", "rafle");
+      p.deconnecter("j1");
+      for (const id of ["j2", "j3", "j4"]) choisir(p, id, "partage");
+      jusquaMode(p, "bilan");
+      expect(piecesDe(p)).toEqual([8, 0, 0, 0]);
     },
   },
 
   reconnexion: {
-    "revenu pendant le choix, on retrouve sa promesse et son choix": (t) => {
+    "revenu pendant le choix, on retrouve son choix et on peut encore en changer": (t) => {
       const p = t.partie(3);
-      jusquaMode(p, "parole");
-      promettre(p, "j2", "partage");
       jusquaMode(p, "choix");
       choisir(p, "j2", "rafle");
       p.deconnecter("j2");
       p.avancer(500);
       p.reconnecter("j2");
-      expect(tel(p, "j2")).toMatchObject({ mode: "choix", maPromesse: "partage", monChoix: "rafle" });
+      expect(tel(p, "j2")).toMatchObject({ mode: "choix", monChoix: "rafle" });
       expect(choisir(p, "j2", "partage")).toBeNull();
     },
-    "revenu à la manche suivante, on rejoue avec ses pièces": (t) => {
+    "revenu au coffre suivant, on rejoue avec ses pièces": (t) => {
       const p = t.partie(4);
-      manche(p, { j1: ["partage", "partage"] });
+      manche(p);
       p.deconnecter("j1");
       suivante(p);
       p.reconnecter("j1");
-      expect(tel(p, "j1").moi.pieces).toBe(14);
-      p.jusqua(() => mode(p) === "choix", "le choix");
+      expect(tel(p, "j1").moi.pieces).toBe(2);
+      jusquaMode(p, "choix");
       expect(choisir(p, "j1", "rafle")).toBeNull();
       expect(tel(p, "j1").monChoix).toBe("rafle");
     },
   },
 
   bornes: {
-    "à 3 joueurs : toujours un seul coffre, et trois rangs": (t) => {
+    "à 3 joueurs : un coffre de 6 pièces, et trois rangs": (t) => {
       const p = t.partie(3);
+      expect(tele(p).coffre).toBe(6);
+      expect(tel(p, "j1").part).toBe(2);
       expect(p.finir()).toHaveLength(3);
-      expect(new Set(instants(p).map((v) => v.groupes.length))).toEqual(new Set([1]));
       expect(p.vue<Fin>("tele").classement).toHaveLength(3);
     },
-    "à 8 joueurs : un coffre de 80 pièces, et on attend le choix du huitième": (t) => {
+    "à 8 joueurs : un coffre de 8 pièces, et on attend le choix du huitième": (t) => {
       const p = t.partie(8);
-      expect(tele(p).groupes[0]!.coffre).toBe(80);
+      expect(tele(p).coffre).toBe(8);
       jusquaMode(p, "choix");
       for (const id of p.joueurs.slice(0, 7)) choisir(p, id, "partage");
       p.avancer(1_500);
@@ -407,53 +392,56 @@ verifierMiniJeu<VueTelephonePomme, never>(toutPourMaPomme, {
       p.avancer(800);
       expect(mode(p)).toBe("revelation");
       jusquaMode(p, "bilan");
-      expect(pieces(p, "j8")).toBe(80);
+      expect(piecesDe(p).at(-1)).toBe(8);
       expect(p.couper()).toHaveLength(8);
     },
   },
 
   temps: {
-    "personne ne touche son téléphone : la partie va au bout sans une pièce, et ne couronne personne": (t) => {
+    "60 s pour choisir, et la suite arrive dès que tout le monde a répondu": (t) => {
+      const p = t.partie(4);
+      jusquaMode(p, "choix");
+      expect(tele(p).dureeMs).toBe(60_000);
+      p.avancer(3_000);
+      for (const id of p.joueurs) choisir(p, id, "partage");
+      p.avancer(800);
+      expect(mode(p)).toBe("revelation");
+    },
+    "la révélation et le bilan tiennent de 10 à 14 s, à toutes les tailles de table": (t) => {
+      for (const n of [3, 4, 5, 6, 7, 8]) {
+        const p = t.partie(n);
+        manche(p);
+        const [revelation, bilan] = instants(p).slice(-2);
+        const total = revelation!.dureeMs + bilan!.dureeMs;
+        expect(total >= 10_000 && total <= 14_000, `${total} ms à ${n}`).toBe(true);
+      }
+    },
+    "personne ne touche son téléphone : la partie va au bout toute seule, et ne couronne personne": (t) => {
       for (const n of [3, 8]) {
         const p = t.partie(n);
         const { finJeuA } = p;
         p.finir();
-        expect(p.temps).toBeGreaterThanOrEqual(300_000);
         expect(p.maintenant).toBeLessThan(finJeuA);
-        expect(p.vue<Fin>("tele").issue).toEqual({ gagnant: false, departage: "Personne n’a gagné de pièce\u00a0: rangs tirés au sort." });
+        expect(instants(p).filter((v) => v.mode === "bilan")).toHaveLength(5);
+        expect(p.vue<Fin>("tele").issue).toEqual({ gagnant: false, departage: "Personne n’a gagné de pièce." });
       }
     },
-    "les heures affichées sont les vraies, et tout le monde a la même": (t) => {
-      const p = bots(t, 5, 3);
-      const vues = instants(p);
-      expect(vues.length).toBeGreaterThan(30);
-      vues.forEach((v, i) => {
-        const derniere = p.vues.filter((x) => x.cible === "tele" && (x.vue as Tele).coup === v.coup).at(-1)!.vue as Tele;
-        expect(derniere.finA - v.a).toBe(derniere.dureeMs);
-        if (vues[i + 1]) expect(vues[i + 1]!.a).toBe(derniere.finA);
-      });
-      for (const { cible, vue, a } of p.vues) if (cible !== "tele" && (vue as Tel).etape === "jeu") expect((vue as Tel).finA).toBeGreaterThanOrEqual(a);
-    },
-    "tout le monde a promis : encore au moins 4 s pour se parler, et 10 s en tout": (t) => {
-      const p = t.partie(3);
-      jusquaMode(p, "parole");
-      const debut = p.maintenant;
-      p.avancer(1_000);
-      for (const id of p.joueurs) promettre(p, id, "mystere");
-      expect(tele(p).finA).toBe(debut + 10_000);
+    "le moteur coupe plus tôt : la fin affichée ne dépasse jamais la sienne": (t) => {
+      const p = t.partie(4, { dureeJeuMs: 30_000 });
+      const { finJeuA } = p;
       jusquaMode(p, "choix");
-      expect(p.maintenant).toBe(debut + 10_000);
+      expect(tele(p).finA).toBe(finJeuA);
+      expect(tele(p).dureeMs).toBe(finJeuA - p.maintenant);
+      p.jusqua(() => p.etat.sousPhase !== "jeu", "la fin");
+      expect(p.maintenant - finJeuA).toBeLessThan(1_000);
     },
-    "phase raccourcie par le moteur : le Dernier coffre a lieu, et la partie finit d’elle-même": (t) => {
-      for (const dureeJeuMs of [60_000, 120_000]) {
-        for (const graine of [1, 2, 3]) {
-          const p = t.partie(4, { dureeJeuMs, humains: 0, graine });
-          const { finJeuA } = p;
-          p.finir();
-          expect(p.maintenant).toBeLessThan(finJeuA);
-          expect(instants(p).at(-1)!.manche.derniere).toBe(true);
-        }
-      }
+    "les heures affichées sont les vraies": (t) => {
+      const vues = instants(bots(t, 5, 3));
+      expect(vues).toHaveLength(20);
+      vues.forEach((v, i) => {
+        expect(v.finA - v.a).toBe(v.dureeMs);
+        if (vues[i + 1]) expect(vues[i + 1]!.a).toBe(v.finA);
+      });
     },
   },
 
@@ -465,7 +453,7 @@ verifierMiniJeu<VueTelephonePomme, never>(toutPourMaPomme, {
         choisir(p, "j2", choix);
         expect(tel(p, "j2").monChoix).toBe(choix);
         for (const cible of ["tele", "j1", "j3", "j4"]) expect(JSON.stringify(p.vue(cible)), cible).not.toMatch(/:"(partage|rafle)"/);
-        expect(tele(p)).toMatchObject({ ontChoisi: ["j2"], verdicts: [], fuite: null });
+        expect(tele(p)).toMatchObject({ ontChoisi: ["j2"], verdict: null });
       }
     },
     "changer d’avis ne se voit nulle part : ni vue, ni heure": (t) => {
@@ -477,145 +465,118 @@ verifierMiniJeu<VueTelephonePomme, never>(toutPourMaPomme, {
       choisir(p, "j2", "rafle");
       expect(p.vues.slice(avant).map((v) => v.cible)).toEqual(["j2"]);
     },
-    "fuite : la télé dit combien de mains, toutes les 2 s, jamais qui a choisi": (t) => {
-      const p = chercher(t, 5, (v) => v.manche.coup === "fuite");
-      jusquaMode(p, "choix");
-      const debut = p.maintenant;
-      p.avancer(500);
-      choisir(p, "j1", "rafle");
-      choisir(p, "j2", "partage");
-      expect(tele(p)).toMatchObject({ fuite: 0, ontChoisi: [] });
-      p.avancer(1_500);
-      expect(p.maintenant).toBe(debut + 2_000);
-      expect(tele(p)).toMatchObject({ fuite: 1, ontChoisi: [] });
-      choisir(p, "j1", "partage");
-      expect(tele(p).fuite).toBe(1);
-      p.avancer(2_000);
-      expect(tele(p)).toMatchObject({ fuite: 0, ontChoisi: [] });
-      for (const { cible, vue } of p.vues) if (cible !== "j1" && (vue as Tel).mode === "choix" && (vue as Tel).manche.coup === "fuite") expect((vue as Tel).monChoix ?? null).toBe(cible === "j2" ? (vue as Tel).monChoix : null);
-    },
   },
 
   rendu: {
-    "télé : le contenu du coffre, puis chaque promesse à côté de son pseudo": async (t) => {
+    "télé : le contenu du coffre, puis qui a choisi, sans dire quoi": async (t) => {
       const p = t.partie(4);
-      expect(await p.ecran("tele")).toMatch(/40\s+pièces dans le coffre/);
-      jusquaMode(p, "parole");
-      const muette = await p.ecran("tele");
-      for (const x of p.etat.joueurs) expect(muette).toContain(x.pseudo);
-      expect(muette).not.toMatch(/dit (partager|rafler)|mystère/);
-      promettre(p, "j1", "partage");
-      promettre(p, "j2", "rafle");
-      promettre(p, "j3", "mystere");
-      for (const quand of ["parole", "choix"] as const) {
-        jusquaMode(p, quand);
-        const ecran = await p.ecran("tele");
-        expect(ecran).toMatch(aCoteDe(p, "j1", "dit partager"));
-        expect(ecran).toMatch(aCoteDe(p, "j2", "dit rafler"));
-        expect(ecran).toMatch(aCoteDe(p, "j3", "mystère"));
-        expect(ecran.match(/dit (partager|rafler)|mystère/g)).toHaveLength(3);
-      }
+      const annonce = await p.ecran("tele");
+      expect(annonce).toMatch(/8\s+pièces dans le coffre/);
+      expect(annonce).toContain("Le coffre arrive");
+      jusquaMode(p, "choix");
+      expect(await p.ecran("tele")).toMatch(/Tout le monde joue\s+0\s+sur 4/);
+      choisir(p, "j1", "rafle");
+      choisir(p, "j2", "partage");
+      const ecran = await p.ecran("tele");
+      expect(ecran).toMatch(/Tout le monde joue\s+2\s+sur 4/);
+      expect(ecran).toContain("Partager ou rafler");
+      for (const x of p.etat.joueurs) expect(ecran).toContain(x.pseudo);
+      expect(ecran).not.toMatch(/a (partagé|raflé)/);
     },
-    "téléphone : ce que rapporte chaque promesse, puis la sienne et les deux gains possibles au moment de choisir": async (t) => {
+    "téléphone : à toi, les deux gestes et ce qu’ils rapportent, la règle dessous, puis l’attente": async (t) => {
       const p = t.partie(4);
-      expect(await p.ecran("j1")).toMatch(/Un coffre pour toute la table\s+Regarde la télé/);
-      jusquaMode(p, "parole");
-      const parole = await p.ecran("j1");
-      expect(parole).toMatch(/Je partage\s+\+4 si tu tiens parole/);
-      expect(parole).toMatch(/Je rafle\s+\+2 si tu tiens parole/);
-      expect(parole).toContain("Toute la table le verra.");
-      promettre(p, "j1", "partage");
-      expect(await p.ecran("j1")).toContain("Toute la table le voit.");
-      expect(await p.ecran("j2")).toContain("Toute la table le verra.");
+      expect(await p.ecran("j1")).toMatch(/Regarde la télé\s+Coffre 1\s+8\s+pièces dans le coffre/);
       jusquaMode(p, "choix");
       const choix = await p.ecran("j1");
-      expect(choix).toContain("Partage promis. Parole tenue\u00a0: +4.");
-      expect(choix).toMatch(/Partager\s+\+10 si tout le monde partage/);
-      expect(choix).toMatch(/Rafler\s+\+40 si personne d’autre ne rafle\s+Rien si une autre main rafle/);
-      expect(await p.ecran("j2")).not.toContain("promis. Parole");
+      expect(choix).toMatch(/À toi\s+!\s+Choisis en secret/);
+      expect(choix).toMatch(/Partager\s+Si tous partagent\s+: 2\s+pièces chacun/);
+      expect(choix).toMatch(/Rafler\s+Seul à rafler\s+: tu prends les 8\s+pièces/);
+      expect(choix).toMatch(/À plusieurs à rafler\s+: 2\s+pièces de moins chacun, et le coffre va à ceux qui partagent\./);
+      choisir(p, "j1", "rafle");
+      expect(await p.ecran("j1")).toMatch(/On attend les autres\s+1\s+sur 4/);
+      expect(await p.ecran("j2")).toMatch(/À toi/);
     },
     "aucun écran ne montre un choix avant sa cloche : partagé ou raflé, tous disent la même chose": async (t) => {
-      const jumelle = (choixDeJ2: ChoixPomme) => {
+      const [a, b] = (["partage", "rafle"] as const).map((choixDeJ2) => {
         const p = t.partie(4);
         jusquaMode(p, "choix");
         choisir(p, "j2", choixDeJ2);
         return p;
+      }) as [PartieEssai, PartieEssai];
+      const memes = async (cibles: string[]) => {
+        for (const cible of cibles) expect(await a.ecran(cible), cible).toBe(await b.ecran(cible));
       };
-      const [a, b] = [jumelle("partage"), jumelle("rafle")];
-      const memes = async () => {
-        for (const cible of ["tele", ...a.joueurs]) expect(await a.ecran(cible), cible).toBe(await b.ecran(cible));
-      };
-      await memes();
+      await memes(["tele", ...a.joueurs]);
       expect(await a.ecran("j2")).toContain("Choix enregistré");
-      expect(await a.ecran("j1")).toContain("Que fais-tu");
       for (const p of [a, b]) {
         for (const id of ["j1", "j3", "j4"]) choisir(p, id, "partage");
         jusquaMode(p, "revelation");
       }
       expect(await a.ecran("tele")).toContain("Les cloches se lèvent");
-      await memes();
+      await memes(["tele", ...a.joueurs]);
       // Le téléphone n’en dit pas plus que la télé, même une fois toutes les cloches levées.
       for (const p of [a, b]) p.avancer(tele(p).dureeMs - 200);
-      for (const cible of a.joueurs) expect(await a.ecran(cible), cible).toBe(await b.ecran(cible));
+      await memes(a.joueurs);
       expect(await a.ecran("tele")).not.toBe(await b.ecran("tele"));
     },
-    "télé : les cloches se lèvent une par une, dans l’ordre du serveur": async (t) => {
+    "télé : les cloches se lèvent une par une, à l’heure du serveur": async (t) => {
       const p = t.partie(4);
       jusquaMode(p, "choix");
       for (const [id, choix] of [["j1", "rafle"], ["j2", "partage"], ["j3", "rafle"], ["j4", "partage"]] as const) choisir(p, id, choix);
       jusquaMode(p, "revelation");
-      const { devoiles } = tele(p).verdicts[0]!;
-      const pseudo = (id: string) => p.etat.joueurs.find((x) => x.id === id)!.pseudo;
-      p.avancer(1_700);
-      expect(await p.ecran("tele")).toContain("Les cloches se lèvent");
-      p.avancer(200);
-      for (const [i, x] of devoiles.entries()) {
+      const debut = p.maintenant;
+      const { mains } = tele(p).verdict!;
+      const dit = { partage: "a partagé", rafle: "a raflé" };
+      expect(await p.ecran("tele")).toMatch(/Qui a raflé/);
+      for (const [i, x] of mains.entries()) {
+        p.avancer(debut + x.leveeMs + 50 - p.maintenant);
         const ecran = await p.ecran("tele");
-        expect(ecran).toContain(`${pseudo(x.joueurId)} ${x.choix}`);
-        for (const [k, y] of devoiles.entries()) {
-          if (k <= i) expect(ecran, `cloche ${i + 1}`).toMatch(aCoteDe(p, y.joueurId, y.choix));
-          else expect(ecran, `cloche ${i + 1}`).not.toMatch(aCoteDe(p, y.joueurId, "(partage|rafle)"));
+        for (const [k, y] of mains.entries()) {
+          if (k <= i) expect(ecran, `cloche ${i + 1}`).toMatch(aCoteDe(p, y.joueurId, dit[y.choix]));
+          else expect(ecran, `cloche ${i + 1}`).not.toMatch(aCoteDe(p, y.joueurId, "a (partagé|raflé)"));
         }
-        if (i < devoiles.length - 1) p.avancer(1_200);
       }
     },
-    "bilan : à la télé et au téléphone, le même gain, et la parole tenue ou rompue": async (t) => {
+    "bilan : le verdict en grand, puis le geste, le gain et le total de chacun": async (t) => {
       const p = t.partie(4);
-      manche(p, { j1: ["partage", "partage"], j2: ["partage", "rafle"], j3: ["mystere", "partage"] });
+      manche(p);
+      manche(p, { j1: "rafle", j2: "rafle" });
       const ecran = await p.ecran("tele");
-      expect(ecran).toContain(`${p.etat.joueurs.find((x) => x.id === "j2")!.pseudo} rafle tout`);
-      expect(ecran).toMatch(aCoteDe(p, "j1", "a partagé\\s+\\+4"));
-      expect(ecran).toMatch(aCoteDe(p, "j2", "a menti\\s+\\+40"));
-      expect(ecran).toMatch(aCoteDe(p, "j3", "a partagé\\s+0"));
-      expect(await p.ecran("j1")).toMatch(/Coffre vide\s+\+4\s.*Promesse tenue\u00a0: \+4\s.*Tu en es à 4\s+pièces/s);
-      expect(await p.ecran("j2")).toMatch(/Tout pour ta pomme\u00a0!\s+\+40\s.*Promesse rompue.*Tu en es à 40\s+pièces/s);
-      const j3 = await p.ecran("j3");
-      expect(j3).toMatch(/Coffre vide\s+Rien\s/);
-      expect(j3).not.toContain("Promesse");
+      expect(ecran).toMatch(/Trop de voleurs\s+!/);
+      expect(ecran).toMatch(aCoteDe(p, "j1", "a raflé\\s+−2\\s*0\\s+pièce"));
+      expect(ecran).toMatch(aCoteDe(p, "j3", "a partagé\\s+\\+4\\s*6\\s+pièces"));
+      expect(await p.ecran("j1")).toMatch(/Trop de voleurs\s+!\s+−2\s+Vous étiez 2 à rafler\.\s+Tu as 0\s+pièce/);
+      expect(await p.ecran("j3")).toMatch(/Le coffre est pour les honnêtes\s+\+4\s.*Tu as 6\s+pièces/s);
+      manche(p, { j4: "rafle" });
+      expect(await p.ecran("tele")).toContain(`${pseudo(p, "j4")} rafle tout`);
+      expect(await p.ecran("j4")).toMatch(/Tout pour ta pomme\s+!\s+\+8/);
+      expect(await p.ecran("j1")).toContain(`${pseudo(p, "j4")} a tout raflé.`);
     },
-    "qui n’a rien choisi sait où est passée sa part, et la télé le dit aussi": async (t) => {
+    "qui n’a rien choisi sait où est passée sa part": async (t) => {
       const p = t.partie(4);
-      manche(p, { j4: [null, null] });
-      expect(await p.ecran("j4")).toMatch(/Rien\s+Tu n’as pas choisi\u00a0: ta part va dans le prochain coffre\./);
-      expect(await p.ecran("tele")).toMatch(/n’a pas choisi\u00a0: sa part va au prochain\s+coffre/);
-      expect(await p.ecran("j1")).toContain("Coffre partagé");
+      manche(p, { j4: null });
+      expect(await p.ecran("j4")).toMatch(/Pas de choix, pas de part\s+0\s+Ta part va dans le coffre suivant\./);
+      expect(await p.ecran("tele")).toMatch(aCoteDe(p, "j4", "n’a rien choisi"));
     },
-    "écrans de fin : les pièces de chacun à la télé, son rang et ses promesses rompues au téléphone": async (t) => {
+    "écrans de fin : les pièces de chacun à la télé, son rang et ses rafles au téléphone": async (t) => {
       const p = t.partie(4);
-      manche(p, { j3: ["partage", "rafle"] });
+      manche(p, { j3: "rafle" });
       p.couper();
       const { classement } = p.vue<Fin>("tele");
       const ecran = await p.ecran("tele");
-      for (const x of classement) expect(ecran).toMatch(new RegExp(`${p.etat.joueurs.find((y) => y.id === x.joueurId)!.pseudo}.*?${x.pieces}\\s+pièces`, "s"));
-      expect(await p.ecran("j3")).toMatch(/Ton rang\s+1\s+40\s+pièces en chocolat\s+1\s+rafle, 1\s+promesse rompue/);
+      // L’unité est au-dessus du classement : « 1 pièces » ne s’écrit nulle part.
+      expect(ecran).toContain("Pièces en chocolat");
+      expect(ecran).not.toMatch(/\d\s+pièces/);
+      for (const x of classement) expect(ecran).toMatch(new RegExp(`${pseudo(p, x.joueurId)}\\s+${x.rafles}\\s+rafles?\\s+${x.pieces}(?!\\d)`));
+      expect(await p.ecran("j3")).toMatch(/Ton rang\s+1\s+8\s+pièces en chocolat\s+1\s+rafle/);
     },
   },
 });
 
 /** Une partie de bots, ou d’un joueur commandé contre des bots, sans passer par la table d’essai. */
-const jouer = (n: number, graine: number, coup?: (ctx: { vue: VueTelephonePomme }) => MessagePomme | null): PartieEssai => {
-  const p = new PartieEssai(toutPourMaPomme, n, { humains: coup ? 1 : 0, graine });
-  if (coup) jouerParfait(p, { parfait: coup } as never, ["j1"], 3000);
+const jouer = (n: number, graine: number, conduite?: Conduite): PartieEssai => {
+  const p = new PartieEssai(toutPourMaPomme, n, { humains: conduite ? 1 : 0, graine });
+  if (conduite) jouerParfait(p, { parfait: suivre(conduite) } as never, ["j1"], 3000);
   else p.jusqua(() => p.etat.sousPhase !== "jeu", "la fin du jeu", () => p.pasJusquAuProchainMinuteur());
   return p;
 };
@@ -626,153 +587,151 @@ describe("tout pour ma pomme : deux parties jumelles, un seul choix diffère", (
     const p = new PartieEssai(toutPourMaPomme, n, { graine });
     const de = new Alea(graine * 31);
     for (let m = 1; m <= cible; m++) {
-      p.jusqua(() => (mode(p) === "parole" || mode(p) === "choix") && tele(p).manche.numero === m, `la manche ${m}`);
-      if (mode(p) === "parole") for (const id of p.joueurs) (p.avancer(de.entier(100, 900)), promettre(p, id, de.choisir(["partage", "rafle", "mystere"] as const)));
-      jusquaMode(p, "choix");
-      if (m === cible && tele(p).manche.coup === "fuite") return null;
+      p.jusqua(() => mode(p) === "choix" && tele(p).manche.numero === m, `la manche ${m}`);
       for (const id of p.joueurs) {
         p.avancer(de.entier(100, 700));
         const tire = de.choisir(["partage", "rafle"] as const);
         choisir(p, id, m === cible && id === "j1" ? choixDeJ1 : tire);
       }
-      const coup = tele(p).coup;
       p.jusqua(() => mode(p) === "revelation", "la révélation");
-      expect(tele(p).coup).toBe(coup + 1);
     }
     return p;
   };
   it("toutes les vues, sauf celles de cette personne, sont identiques jusqu’à la révélation, heures comprises", () => {
-    let comparees = 0;
     for (const n of [3, 5, 8]) {
       for (const graine of [1, 2, 3, 4]) {
         for (const cible of [1, 2, 3]) {
           const [a, b] = [jumelles(n, graine, cible, "partage"), jumelles(n, graine, cible, "rafle")];
-          if (!a || !b) continue;
           const avant = (p: PartieEssai) => p.vues.filter((v) => v.cible !== "j1" && !((v.vue as Tele).mode === "revelation" && (v.vue as Tele).manche.numero === cible)).map((v) => JSON.stringify([v.cible, v.a, v.vue]));
           expect(avant(a)).toEqual(avant(b));
           // L’heure de la révélation, sa durée et sa phrase non plus ne disent rien d’avance.
-          const heure = (p: PartieEssai) => [p.maintenant, tele(p).finA, tele(p).dureeMs, tele(p).phrase];
+          const heure = (p: PartieEssai) => [p.maintenant, tele(p).finA, tele(p).dureeMs, tele(p).phrase, tele(p).verdict!.mains.map((x) => x.leveeMs)];
           expect(heure(a)).toEqual(heure(b));
           // Et la révélation, elle, diffère bien.
-          expect(tele(a).verdicts).not.toEqual(tele(b).verdicts);
-          comparees++;
+          expect(tele(a).verdict).not.toEqual(tele(b).verdict);
         }
       }
     }
-    expect(comparees).toBeGreaterThan(25);
   });
-  it("la télé ne reçoit pas une vue de plus, et `verdicts` reste vide hors de la révélation et du bilan", () => {
+  it("`verdict` est vide hors de la révélation et du bilan, et aucune vue ne parle de promesse", () => {
     for (const n of [3, 8]) for (const graine of [1, 2, 3]) for (const { vue } of jouer(n, graine).vues) {
       const v = vue as Tele;
-      if (v.etape === "jeu") expect(v.verdicts.length > 0).toBe(v.mode === "revelation" || v.mode === "bilan");
+      if (v.etape === "jeu") expect(v.verdict !== null).toBe(v.mode === "revelation" || v.mode === "bilan");
+      expect(JSON.stringify(vue)).not.toMatch(/prome/i);
+    }
+  });
+});
+
+describe("tout pour ma pomme : l’entraînement", () => {
+  const essayer = (n: number, humains: number) => {
+    const vues: VueTelePomme[] = [];
+    const hote = new HoteLocal({ module: toutPourMaPomme, joueurs: n, humains, graine: 5, entrainement: true, ecouteur: { vueTele: (v) => vues.push(v as VueTelePomme) } });
+    hote.demarrer();
+    hote.forcerFin();
+    const debut = hote.maintenant();
+    while (hote.etat().sousPhase === "jeu" && hote.maintenant() - debut < 200_000) hote.avancer(100);
+    return { duree: hote.maintenant() - debut, jeu: vues.filter((v): v is Tele => v.etape === "jeu") };
+  };
+  it("une seule manche, expliquée pas à pas, en 90 s au plus même si personne ne répond", () => {
+    for (const n of [3, 8]) {
+      for (const humains of [0, n]) {
+        const { duree, jeu } = essayer(n, humains);
+        expect(duree).toBeLessThanOrEqual(90_000);
+        expect(new Set(jeu.map((v) => v.manche.numero))).toEqual(new Set([1]));
+        expect(jeu.at(-1)!.mode).toBe("bilan");
+        for (const v of jeu) {
+          expect(v).toMatchObject({ entrainement: true, manche: { titre: "Essai" }, coffre: 2 * n });
+          if (v.mode !== "bilan") expect(v.phrase).toBe(CONSIGNES_POMME[v.mode]);
+        }
+      }
     }
   });
 });
 
 describe("tout pour ma pomme : équilibre et durée", () => {
-  const TAILLES = [3, 5, 8];
-  const PARTIES = 60;
-  const fixe = (choix: ChoixPomme, promesse: PromessePomme) => ({ vue: v }: { vue: VueTelephonePomme }): MessagePomme | null =>
-    v.etape !== "jeu" ? null : v.mode === "parole" && v.maPromesse === null ? { manche: v.manche.numero, promesse } : v.mode === "choix" && v.monChoix === null ? { manche: v.manche.numero, choix } : null;
-  const victoires = (n: number, coup: Parameters<typeof jouer>[2]) => Array.from({ length: PARTIES }, (_, i) => jouer(n, (i + 1) * 7919, coup)).filter((p) => p.classement[0] === "j1").length / PARTIES;
+  const PARTIES = 80;
+  const victoires = (n: number, conduite: Conduite) => Array.from({ length: PARTIES }, (_, i) => jouer(n, (i + 1) * 7919, conduite)).filter((p) => p.classement[0] === "j1").length / PARTIES;
 
-  it("ni « toujours partager » ni « toujours rafler » ne suffit pour gagner", () => {
-    for (const n of TAILLES) {
-      // La cible est de 35 % sur 200 parties (fiche) ; sur 60 parties, le hasard ajoute jusqu’à 12 points.
-      expect(victoires(n, fixe("partage", "partage")), `partager à ${n}`).toBeLessThanOrEqual(0.47);
-      expect(victoires(n, fixe("rafle", "rafle")), `rafler à ${n}`).toBeLessThanOrEqual(0.47);
-      expect(victoires(n, fixe("rafle", "partage")), `rafler en douce à ${n}`).toBeLessThanOrEqual(0.47);
+  it("ni « toujours partager », ni « toujours rafler », ni le hasard ne domine ; lire la table paie davantage", () => {
+    for (const n of [3, 4, 6, 8]) {
+      const de = new Alea(n * 97);
+      const fixes = { partager: victoires(n, () => "partage"), rafler: victoires(n, () => "rafle"), hasard: victoires(n, () => (de.suivant() < 0.5 ? "rafle" : "partage")) };
+      // Sur 400 parties (fiche), aucune ne dépasse une fois et demie la part équitable ; sur 80, le hasard ajoute jusqu’à 12 points.
+      for (const [nom, v] of Object.entries(fixes)) expect(v, `${nom} à ${n}`).toBeLessThanOrEqual(1.5 / n + 0.12);
+      expect(victoires(n, lire), `lire la table à ${n}`).toBeGreaterThan(1.2 / n);
     }
-  }, 120_000);
-  it("de 300 à 390 secondes, et les trois issues arrivent souvent", () => {
-    for (const n of TAILLES) {
-      const issues = { partage: 0, rafle: 0, bagarre: 0 };
+  }, 240_000);
+  it("les fins de coffre varient : partage, rafle et voleurs arrivent toutes, et la partie tient en trois minutes", () => {
+    for (const n of [3, 4, 6, 8]) {
+      const issues = { partage: 0, rafle: 0, voleurs: 0, personne: 0 };
       for (let i = 1; i <= PARTIES; i++) {
         const p = jouer(n, i * 104_729);
-        expect(p.temps).toBeGreaterThanOrEqual(300_000);
-        expect(p.temps).toBeLessThanOrEqual(390_000);
-        for (const v of instants(p)) if (v.mode === "bilan" && v.manche.format === "table") issues[v.verdicts[0]!.issue]++;
+        expect(p.temps).toBeGreaterThan(80_000);
+        expect(p.temps).toBeLessThan(180_000);
+        for (const v of instants(p)) if (v.mode === "bilan") issues[v.verdict!.issue]++;
       }
-      const total = issues.partage + issues.rafle + issues.bagarre;
-      for (const [issue, x] of Object.entries(issues)) expect(x / total, `${issue} à ${n}`).toBeGreaterThan(0.15);
+      const total = PARTIES * 5;
+      expect(issues.partage / total, `partage à ${n}`).toBeGreaterThan(0.07);
+      expect(issues.rafle / total, `rafle à ${n}`).toBeGreaterThan(0.2);
+      expect((issues.voleurs + issues.personne) / total, `voleurs à ${n}`).toBeLessThan(0.65);
     }
   }, 120_000);
 });
 
 describe("tout pour ma pomme : le caractère des bots", () => {
-  const vue = (extra: Partial<Tel> = {}, joueurs: Partial<Tel["joueurs"][number]>[] = [{}, {}, {}, {}]): Tel => {
-    const lignes = joueurs.map((x, i) => ({ joueurId: `j${i + 1}`, pieces: 0, rafles: 0, mensonges: 0, ...x }));
-    return {
-      etape: "jeu", mode: "choix", manche: { numero: 5, titre: "Manche 5", format: "table", coup: null, derniere: false }, coup: 1,
-      joueurs: lignes, groupes: [{ membres: lignes.map((x) => x.joueurId), coffre: 80 }], cagnotte: 0, primes: { partage: 4, rafle: 2 },
-      promesses: lignes.slice(1).map((x) => ({ joueurId: x.joueurId, promesse: "partage" as const })), fuite: null, verdicts: [], finA: 0, dureeMs: 0,
-      moi: lignes[0]!, groupe: 0, maPromesse: null, monChoix: null, gain: 0, siTousPartagent: 20, siSeulARafler: 80, ...extra,
-    };
-  };
+  const table = (extra: Partial<TablePomme> = {}, rafles: number[] = [0, 0, 0]): TablePomme => ({ coffre: 8, mise: 2, ouverts: 3, dernier: false, moi: { pieces: 4, rafles: 0 }, autres: rafles.map((r) => ({ pieces: 4, rafles: r })), ...extra });
   it("quatre caractères, un quart chacun", () => {
-    expect([0, 0.3, 0.6, 0.99, 1].map(caractereDe)).toEqual(["loyal", "rancunier", "bluffeur", "profiteur", "profiteur"]);
+    expect([0, 0.3, 0.6, 0.99, 1].map(caractereDe)).toEqual(["honnete", "rancunier", "flambeur", "calculateur", "calculateur"]);
   });
-  it("le loyal fait ce qu’il dit, le bluffeur le contraire", () => {
-    expect(envieDeRafler(vue({ maPromesse: "partage" }), "loyal")).toBeLessThan(0.1);
-    expect(envieDeRafler(vue({ maPromesse: "rafle" }), "loyal")).toBeGreaterThan(0.9);
-    expect(envieDeRafler(vue({ maPromesse: "partage" }), "bluffeur")).toBeGreaterThan(0.8);
-    expect(envieDeRafler(vue({ maPromesse: "rafle" }), "bluffeur")).toBeLessThan(0.15);
+  it("l’honnête partage presque toujours, le flambeur ose, et encore plus au dernier coffre", () => {
+    expect(envieDeRafler(table(), "honnete")).toBeLessThan(0.2);
+    expect(envieDeRafler(table(), "flambeur")).toBeGreaterThan(2 * envieDeRafler(table(), "honnete"));
+    expect(envieDeRafler(table({ dernier: true }), "flambeur")).toBeGreaterThan(envieDeRafler(table(), "flambeur"));
   });
   it("le rancunier rend les coups : il rafle quand quelqu’un a raflé plus que lui", () => {
-    const calme = envieDeRafler(vue(), "rancunier");
-    const fache = envieDeRafler(vue({}, [{}, { rafles: 1 }, {}, {}]), "rancunier");
-    expect(calme).toBeLessThan(0.1);
-    expect(fache).toBeGreaterThan(3 * calme);
+    expect(envieDeRafler(table({}, [1, 0, 0]), "rancunier")).toBeGreaterThan(2 * envieDeRafler(table(), "rancunier"));
   });
-  it("le profiteur se sert quand la voie a l’air libre, et se retient quand la table ment", () => {
-    const libre = envieDeRafler(vue(), "profiteur");
-    const louche = envieDeRafler(vue({}, [{}, { rafles: 2, mensonges: 2 }, { rafles: 2, mensonges: 2 }, {}]), "profiteur");
-    expect(libre).toBeGreaterThan(louche + 0.1);
+  it("le calculateur se sert quand la voie est libre, et se retient quand tout le monde se sert", () => {
+    expect(envieDeRafler(table({ ouverts: 4 }), "calculateur")).toBeGreaterThan(envieDeRafler(table({ ouverts: 4 }, [2, 2, 2]), "calculateur"));
   });
-  it("une promesse vaut ce que vaut la parole : plus on a menti, plus on est suspect", () => {
-    const x = (mensonges: number) => soupcon({ joueurId: "j2", pieces: 0, rafles: 1, mensonges }, "partage", 4);
-    expect(x(0)).toBeLessThan(x(1));
-    expect(x(1)).toBeLessThan(x(3));
+  it("quelqu’un se sert à chaque coffre : même les sages lui barrent la route, et il n’est presque plus jamais seul", () => {
+    const envies = CARACTERES_POMME.map((c) => envieDeRafler(table({}, [3, 0, 0]), c));
+    expect(Math.min(...envies)).toBeGreaterThan(0.4);
+    for (const c of ["honnete", "rancunier"] as const) expect(envieDeRafler(table({}, [3, 0, 0]), c), c).toBeGreaterThan(2.5 * envieDeRafler(table(), c));
+    // Trois autres joueurs, au plus sages : qui se sert encore se retrouve seul moins d’une fois sur cinq.
+    expect((1 - Math.min(...envies)) ** 3).toBeLessThan(0.2);
   });
 });
 
 describe("tout pour ma pomme : ce que dit la télé", () => {
-  const instantsDits = Object.keys(PHRASES_POMME) as InstantPomme[];
-  it("court, bien écrit, jamais « voler », et `{a}` seulement là où quelqu’un est nommé", () => {
-    for (const instant of instantsDits) {
-      for (const texte of PHRASES_POMME[instant]) {
-        const dit = texte.replaceAll("{a}", "Maximilienne");
-        expect(dit.length, dit).toBeLessThanOrEqual(PHRASE_MAX);
-        expect(texte, texte).not.toMatch(/['"]|[^\u00a0«][?!:;»]|\bvol(e|er|é|eur|euse)\b|(de|que|d’|qu’) ?\{a\}/i);
-        expect(texte.includes("{a}"), texte).toBe(["rafle", "mensonge", "absent"].includes(instant));
+  it("court, bien écrit, sans promesse", () => {
+    for (const instant of Object.keys(PHRASES_POMME) as InstantPomme[]) {
+      for (const texte of [...PHRASES_POMME[instant], ...Object.values(CONSIGNES_POMME)]) {
+        expect(texte.length, texte).toBeLessThanOrEqual(PHRASE_MAX);
+        expect(texte, texte).not.toMatch(/['"]|[^\u00a0«][?!:;»]|prome/i);
       }
       expect(new Set(PHRASES_POMME[instant]).size).toBe(PHRASES_POMME[instant].length);
     }
   });
-  it("une bagarre où quelqu’un a partagé ne dit jamais que tout le monde s’est cogné ou que personne n’a rien", () => {
-    for (const texte of [...PHRASES_POMME.bagarre, ...PHRASES_POMME.duos]) expect(texte).not.toMatch(/tout le monde|personne|pas une pièce|partout|intact|résisté|reste plein/i);
-    const vus = { bagarre: 0, rafleGenerale: 0, duos: 0 };
-    for (const n of [3, 5, 8]) for (let graine = 1; graine <= 12; graine++) {
-      for (const v of instants(jouer(n, graine)).filter((x) => x.mode === "bilan")) {
-        const mains = v.verdicts[0]!.devoiles.filter((x) => x.choix === "rafle").length;
-        const attendu = v.verdicts.length > 1 ? "duos" : mains === v.verdicts[0]!.devoiles.length ? "rafleGenerale" : mains > 1 ? "bagarre" : null;
-        if (!attendu || v.phrase.includes("prochain coffre") || v.phrase.includes("Pas de choix")) continue;
-        vus[attendu]++;
-        expect([...PHRASES_POMME[attendu], ...PHRASES_POMME.duos], `${attendu} à ${n}, graine ${graine}`).toContain(v.phrase);
-      }
+  it("le verdict tient en gros, même avec le plus long des pseudos, et son détail aussi", () => {
+    for (const issue of ["partage", "rafle", "voleurs", "personne"] as const) {
+      const compte = { issue, coffre: 18, mise: 2, part: 9, reste: 2, voleur: "Maximilienne", derniere: false };
+      expect(titreDuVerdict(compte).length).toBeLessThanOrEqual(26);
+      expect(detailDuVerdict(compte).length, detailDuVerdict(compte)).toBeLessThanOrEqual(75);
+      expect(detailDuVerdict(compte)).not.toMatch(/['"]|[^\u00a0«][?!:;»]/);
     }
-    for (const [cas, x] of Object.entries(vus)) expect(x, cas).toBeGreaterThan(5);
+  });
+  it("deux raflent, l’autre n’a rien choisi : la télé n’annonce pas des pièces que personne ne reçoit", () => {
+    const compte = { issue: "voleurs", coffre: 9, mise: 2, part: 9, reste: 9, voleur: "Lou", derniere: false } as const;
+    expect(detailDuVerdict(compte)).toBe("Voleurs\u00a0: −2\u00a0pièces. Personne d’autre n’a choisi. 9\u00a0pièces pour le coffre suivant.");
+    expect(detailDuVerdict({ ...compte, coffre: 18, part: 18, reste: 18 }).length).toBeLessThanOrEqual(90);
+    expect(detailDuVerdict({ ...compte, reste: 0 })).toContain("Les autres\u00a0: +9.");
   });
   it("aucune blague deux fois dans une partie, et toujours quelque chose à dire", () => {
     for (const n of [3, 8]) for (const graine of [1, 2, 3, 4, 5]) {
-      const dites = instants(jouer(n, graine)).map((v) => v.phrase);
+      const dites = instants(jouer(n, graine)).filter((v) => v.mode !== "bilan").map((v) => v.phrase);
       expect(dites).not.toContain("");
       expect(new Set(dites).size).toBe(dites.length);
     }
-  });
-  it("un pseudo farceur reste tel quel, et une règle à dire se répète", () => {
-    const conter = creerConteur((l) => [...l]);
-    expect(conter("rafle", "$& $1")).toContain("$& $1");
-    expect(conter("absent", "Zoé")).toBe(conter("absent", "Zoé"));
   });
 });

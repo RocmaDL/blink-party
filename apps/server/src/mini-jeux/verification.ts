@@ -12,10 +12,14 @@ export const BESOINS_CONNUS: readonly Besoin[] = ["audioTele", "saisieTexte", "c
  */
 export const CAPACITES_HOTE: readonly Besoin[] = ["audioTele", "saisieTexte"];
 
-/** Un mini-jeu dure au moins 5 minutes, explication et résultats non compris (règle de Rocma, 22/12/2026). */
-export const DUREE_JEU_MIN_S = 300;
-/** Plafond du mini-jeu tout compris. Le jeu prend ce qui reste une fois ôtés l’explication et les résultats : 390 s. */
-export const DUREE_TOTALE_MAX_S = 420;
+/** Bornes de `dureeJeuSecondes`, simple garde-fou : la longueur du jeu vient de `manches` (règle de Rocma, 28/12/2026). */
+export const DUREE_JEU_MIN_S = 30;
+/** Plafond du mini-jeu tout compris : 15 minutes de jeu, plus l’explication et les résultats. */
+export const DUREE_TOTALE_MAX_S = 930;
+/** Manches au plus : au-delà, la table se lasse. */
+export const MANCHES_MAX = 12;
+/** Un entraînement (`ctx.entrainement`) dure 90 s au plus : au-delà, le moteur passe au vrai jeu. */
+export const ENTRAINEMENT_MAX_MS = 90_000;
 const DUREE_HORS_JEU_S = (DUREES.introMiniJeuMs + DUREES.resultatsMiniJeuMs) / 1000;
 export const DUREE_JEU_MAX_S = DUREE_TOTALE_MAX_S - DUREE_HORS_JEU_S;
 
@@ -26,21 +30,6 @@ export const DUREE_JEU_MAX_S = DUREE_TOTALE_MAX_S - DUREE_HORS_JEU_S;
 export function dureeJeuMs(decl: DeclarationMiniJeu, introMs: number, resultatsMs: number): number {
   const plafond = Math.min(decl.dureeMaxSecondes, DUREE_TOTALE_MAX_S) * 1000;
   return Math.max(5000, Math.min(decl.dureeJeuSecondes * 1000, plafond - introMs - resultatsMs));
-}
-
-/** Durée (ms) avant laquelle le jeu ne se termine pas : 5 minutes, ou la même part d’une phase raccourcie par un essai. */
-export function dureeMinimaleMs(decl: DeclarationMiniJeu, jeuMs: number): number {
-  return Math.min(DUREE_JEU_MIN_S * 1000, Math.floor((jeuMs * DUREE_JEU_MIN_S) / decl.dureeJeuSecondes));
-}
-
-/**
- * Le jeu se termine maintenant : phrase à journaliser s’il est trop court, sinon `null`. Trois cas sont permis : plus
- * personne à attendre, mini-jeu passé ou annulé (il ne se termine pas par `jeuTermine`), phase raccourcie par un essai.
- */
-export function finTropTot(decl: DeclarationMiniJeu, etat: { jeuMs: number; finAuPlusTotA: number | null; maintenant: number; presents: number }): string | null {
-  if (etat.finAuPlusTotA === null || etat.presents === 0 || etat.jeuMs < decl.dureeJeuSecondes * 1000) return null;
-  const manque = Math.ceil((etat.finAuPlusTotA - etat.maintenant) / 1000);
-  return manque <= 0 ? null : `« ${decl.id} » s’est terminé ${manque} s avant les 5 minutes, avec des joueurs présents : il lui faut des manches de plus (ctx.finAuPlusTotA(), src/mini-jeux/manches.ts).`;
 }
 
 export const MESSAGE_MAX_OCTETS = 2048;
@@ -82,10 +71,7 @@ export function verifierDeclaration(decl: DeclarationMiniJeu): string[] {
   if (typeof jeuS !== "number" || !Number.isFinite(jeuS)) {
     e.push(`dureeJeuSecondes : nombre de ${DUREE_JEU_MIN_S} à ${DUREE_JEU_MAX_S}`);
   } else if (jeuS < DUREE_JEU_MIN_S) {
-    e.push(
-      `dureeJeuSecondes : ${jeuS} s, c’est trop court. Un mini-jeu dure au moins 5 minutes (${DUREE_JEU_MIN_S} s de jeu) : enchaîne ` +
-        "des manches tant que ctx.finAuPlusTotA() n’est pas atteinte (src/mini-jeux/manches.ts), sans temps mort",
-    );
+    e.push(`dureeJeuSecondes : ${jeuS} s, c’est trop court (${DUREE_JEU_MIN_S} s au moins)`);
   } else if (jeuS > DUREE_JEU_MAX_S) {
     e.push(`dureeJeuSecondes : ${jeuS} s, c’est trop long (${DUREE_JEU_MAX_S} s au plus)`);
   }
@@ -94,6 +80,7 @@ export function verifierDeclaration(decl: DeclarationMiniJeu): string[] {
   } else if (typeof jeuS === "number" && totalS < DUREE_HORS_JEU_S + jeuS) {
     e.push(`dureeMaxSecondes : ${totalS} s est inférieur à intro + jeu + résultats (${DUREE_HORS_JEU_S + jeuS} s)`);
   }
+  if (decl.manches !== undefined && !entierDans(decl.manches, 1, MANCHES_MAX)) e.push(`manches : entier de 1 à ${MANCHES_MAX}`);
   if (typeof decl.retourAutorise !== "boolean") e.push("retourAutorise : booléen obligatoire");
   if (!Array.isArray(decl.besoins) || decl.besoins.some((b) => !BESOINS_CONNUS.includes(b))) {
     e.push(`besoins : liste parmi ${BESOINS_CONNUS.join(", ")}`);

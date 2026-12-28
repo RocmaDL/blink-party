@@ -1,6 +1,7 @@
 // Synchronisation avec la télé (chantier B3) : attente de `tele:fini`, délai de secours, absence de télé.
 import { dureeMs } from "@blink/shared";
 import { describe, expect, it } from "vitest";
+import { presenterNotion } from "../src/moteur/notions.js";
 import { avancerJusquaEtape, avancerJusquaTour, banc3, evenementsDe, installer, lancerDeImpose, type Banc } from "./aides.js";
 
 /** Banc au choix de j1, avec une télé connectée. */
@@ -23,12 +24,77 @@ describe("marge de secours", () => {
   it("couvre le lot le plus long d’une case : événement Chaos lu, puis transfert de pièces lu", () => {
     const pause = dureeMs("pause_action");
     const phraseTransfert = 1000 + 9 * 350; // « Taxe du premier : Maximilienne donne 4 pièces à Marie-Hélène. »
-    expect(dureeMs("chaos") + pause + phraseTransfert + pause).toBeLessThan(dureeMs("effet_case") + SECOURS);
+    // L’alerte du Chaos s’ajoute au temps prévu de la case (`entrerCase`).
+    expect(dureeMs("chaos") + pause + phraseTransfert + pause).toBeLessThan(dureeMs("effet_case") + dureeMs("chaos") + SECOURS);
   });
 
   it("couvre l’achat du Blink puis son envol", () => {
     const pause = dureeMs("pause_action");
     expect(dureeMs("achat_blink") + pause + dureeMs("blink_deplace") + pause).toBeLessThan(dureeMs("effet_case") + SECOURS);
+  });
+});
+
+describe("la télé finit avant que le serveur ne l’attende", () => {
+  /** j1 joue son Bouclier avant son dé : renvoie les événements que la télé doit montrer. */
+  function objetAvantLeDe(banc: Banc): string[] {
+    installer(banc, { j1: { inventaire: ["bouclier"] } });
+    const avant = banc.partie.s.compteurEvenements;
+    banc.partie.agir("j1", { type: "utiliser_objet", objet: "bouclier" });
+    return banc.partie.idsDepuis(avant);
+  }
+
+  it("un objet déjà joué à la télé pendant le choix ne retarde plus le dé", () => {
+    const banc = bancAvecTele();
+    const objets = objetAvantLeDe(banc);
+    expect(objets.length).toBeGreaterThan(0);
+    banc.horloge.avancer(dureeMs("effet_case"));
+    banc.partie.teleFini(objets); // aucune attente n’est ouverte
+    banc.horloge.avancer(60_000);
+    banc.partie.agir("j1", { type: "lancer_de" });
+    expect(banc.partie.attenteTele?.ids).toEqual(idsEvenements(banc, "de"));
+    banc.partie.teleFini(idsEvenements(banc, "de"));
+    expect(banc.partie.s.etape).not.toBe("de");
+  });
+
+  it("télé muette : le secours ne recompte pas l’objet joué il y a longtemps", () => {
+    const banc = bancAvecTele();
+    objetAvantLeDe(banc);
+    banc.horloge.avancer(60_000);
+    banc.partie.agir("j1", { type: "lancer_de" });
+    banc.horloge.avancer(PREVUE + SECOURS + 100);
+    expect(banc.partie.s.etape).not.toBe("de");
+  });
+
+  it("un objet que la télé joue encore retient le dé : elle doit finir les deux", () => {
+    const banc = bancAvecTele();
+    const objets = objetAvantLeDe(banc);
+    banc.partie.agir("j1", { type: "lancer_de" });
+    banc.partie.teleFini(idsEvenements(banc, "de"));
+    expect(banc.partie.s.etape).toBe("de");
+    banc.partie.teleFini(objets);
+    expect(banc.partie.s.etape).not.toBe("de");
+  });
+
+  it("sans télé : le dé attend ce qu’il reste de l’objet, pas plus", () => {
+    const banc = banc3();
+    const objets = objetAvantLeDe(banc);
+    banc.horloge.avancer(1000);
+    banc.partie.agir("j1", { type: "lancer_de" });
+    banc.horloge.avancer(PREVUE + objets.length * dureeMs("effet_case") - 1100);
+    expect(banc.partie.s.etape).toBe("de");
+    banc.horloge.avancer(200);
+    expect(banc.partie.s.etape).not.toBe("de");
+  });
+
+  it("une astuce lue avant l’attente ne se réattend pas, et la mémoire reste courte", () => {
+    const banc = bancAvecTele();
+    const p = banc.partie;
+    p.transaction(() => presenterNotion(p, "pie"));
+    p.teleFini([...(p.notionLot?.ids ?? []), ...Array.from({ length: 80 }, (_, i) => `vieux-${i}`)]);
+    expect(p.finisTele).toHaveLength(50);
+    p.teleFini(p.notionLot?.ids ?? []);
+    p.agir("j1", { type: "lancer_de" });
+    expect(p.attenteTele).toMatchObject({ ids: idsEvenements(banc, "de"), dureePrevueMs: PREVUE });
   });
 });
 

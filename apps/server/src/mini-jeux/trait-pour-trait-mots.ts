@@ -1,5 +1,6 @@
 // Les mots de « Trait pour trait », écrits pour ce jeu : dessinables, connus de 10 à 70 ans, de 3 à 14 lettres, sans marque,
-// sans personnage, rien de méchant. Rangés par thème, puis du plus facile au plus difficile à dessiner et à reconnaître.
+// sans personnage, rien de méchant. Trois listes, du plus facile au plus difficile à dessiner et à reconnaître. Aucun thème n’est
+// donné aux joueurs : un mot qui ne se devine qu’avec un indice, ou que tout le monde ne connaît pas, n’a pas sa place ici.
 // « vélo=bicyclette » : le premier mot est celui qu’on dessine, les suivants sont acceptés aussi.
 
 export type Difficulte = 0 | 1 | 2;
@@ -7,74 +8,56 @@ export type Difficulte = 0 | 1 | 2;
 export interface MotTrait {
   /** Tel qu’on l’affiche, en capitales sans accents : « ETOILE DE MER ». */
   mot: string;
-  theme: string;
   difficulte: Difficulte;
   /** Toutes les réponses justes, en A-Z sans séparateur ; la première est le mot lui-même. */
   formes: readonly string[];
 }
 
-const LISTE: Readonly<Record<string, readonly [facile: string, moyen: string, difficile: string]>> = {
-  Animal: [
+/** Une ligne par famille, pour s’y retrouver en les relisant. */
+const LISTE: readonly [facile: readonly string[], moyen: readonly string[], difficile: readonly string[]] = [
+  [
     "chat, chien, poisson, oiseau, lapin, souris, vache, cochon=porc, canard, escargot, papillon, araignée, tortue, serpent, abeille, éléphant, girafe, mouton, poule, coccinelle",
-    "crabe, pingouin=manchot, requin, baleine, dauphin, grenouille=crapaud, hérisson, chouette=hibou, singe, lion, tigre, zèbre, crocodile=alligator, kangourou, pieuvre=poulpe, chenille, fourmi, coq, ours, renard, écureuil, cheval, chameau=dromadaire, autruche",
-    "caméléon, flamant rose=flamant, paon, castor, hippocampe, méduse, libellule, toucan, rhinocéros, hippopotame, panda, koala, taupe, homard, chauve-souris, scorpion, perroquet, cygne, lézard, étoile de mer",
-  ],
-  "À table": [
     "pomme, banane, fraise, cerise, carotte, pizza, gâteau, œuf, glace, fromage, pain=baguette, citron, poire, champignon, bonbon, raisin, frites, croissant, sandwich",
-    "ananas, pastèque, tomate, hamburger, crêpe, spaghetti, sucette, tarte, maïs, melon, salade, noix, saucisse, brochette, poivron, soupe, orange, kiwi, popcorn, petit pois",
-    "aubergine, artichaut, avocat, beignet=donut, brocoli, radis, confiture, omelette, sushi, gaufre, miel, citrouille=potiron, asperge, barbe à papa, noix de coco, poireau, limonade, chocolat",
-  ],
-  "À la maison": [
     "lit, table, chaise, porte, fenêtre, lampe, clé=clef, télévision=télé=téléviseur, canapé=sofa, escalier, miroir, livre, tasse, cuillère, fourchette, couteau, bougie, horloge=pendule",
-    "baignoire, douche, brosse à dents, savon, oreiller=coussin, échelle=escabeau, balai, poubelle, casserole, théière, bouteille, robinet, réveil, lavabo, cheminée, toilettes, rideau, tapis, armoire=placard, étagère",
-    "aspirateur, tire-bouchon, fer à repasser, machine à laver=lave-linge, réfrigérateur=frigo, ventilateur, paillasson, entonnoir, grille-pain, passoire, interrupteur, radiateur, cadenas, hamac, berceau, dentifrice, serrure, fauteuil",
-  ],
-  Nature: [
     "soleil, lune, étoile, arbre, fleur, nuage, montagne, feuille, pluie, herbe, sapin, arc-en-ciel, neige=flocon, feu=flamme",
-    "volcan, cactus, île, palmier=cocotier, rivière=fleuve, cascade=chute d’eau, éclair=foudre, tornade=cyclone, rose, tournesol, tulipe, nid, plage, grotte=caverne, forêt=bois, vague, planète, coquillage, rocher, boule de neige, trèfle, marguerite, buisson",
-    "iceberg, comète, oasis, fossile, dune, cratère, éclipse, corail, tempête, marécage=marais, ruche, gland, falaise, racine, avalanche, désert, météorite, cerisier",
-  ],
-  Transport: [
     "voiture=auto=automobile, vélo=bicyclette, bateau, avion, train, fusée, camion, autobus=bus, moto=motocyclette, roue",
-    "hélicoptère, tracteur, sous-marin, trottinette, montgolfière, planche à voile, ambulance, métro, tramway=tram, barque, feu rouge, parachute, ancre, pneu, casque, voilier, poussette, brouette",
-    "radeau, téléphérique, caravane, pelleteuse, grue, dirigeable, gyrophare, canoë=kayak, paquebot, deltaplane, locomotive, autoroute, traîneau, calèche, gondole",
-  ],
-  "Le corps": [
     "main, pied, œil, nez, bouche, dent, oreille, cheveux, jambe, bras",
-    "barbe, moustache, squelette, doigt, genou, langue, ventre, cœur, coude, sourcil, sourire",
-    "cerveau, empreinte, nombril, épaule, muscle, talon, grimace, tresse=natte, ongle, poignet",
-  ],
-  "À porter": [
     "chapeau, chaussure, pantalon, robe, lunettes, chaussette, gant=moufle, jupe, écharpe, bonnet",
-    "cravate, ceinture, botte, parapluie, sac à dos, bague=anneau, collier, couronne, maillot de bain, casquette, montre, manteau, bouton, pyjama",
-    "nœud papillon, bretelles, sandale, capuche, tutu, cape, poncho, perruque, éventail, tablier, lacet, pantoufle=chausson, broche, imperméable",
-  ],
-  Objet: [
     "ballon, crayon, ciseaux, cadeau, téléphone=portable, valise, drapeau, lettre=enveloppe, corde, panier",
-    "marteau, scie, loupe, aimant, boussole, ampoule, appareil photo, ordinateur, clavier, jumelles, cloche, sablier, trésor, flèche, pinceau, calculatrice, microphone=micro, cintre, biberon, peigne, seau, pelle, casse-noix",
-    "télescope, microscope, tournevis, trombone, punaise, épouvantail, balance, thermomètre, satellite, engrenage, tondeuse, arrosoir, agrafeuse, parchemin, télécommande, longue-vue, stéthoscope, girouette, tirelire",
-  ],
-  Personnage: [
     "roi, reine, pirate, clown, robot, fantôme, princesse, bébé, sorcière, cuisinier=chef",
-    "pompier, policier, docteur=médecin, chevalier, ninja, sirène, astronaute=cosmonaute, magicien, dragon, licorne, facteur, vampire, momie, jardinier, coiffeur, ange, fée, peintre",
-    "dentiste, acrobate, jongleur, plongeur, extraterrestre, mariée, photographe, détective, arbitre, bûcheron, viking, danseuse=ballerine, maçon, apiculteur, dompteur",
-  ],
-  Lieu: [
     "maison, école, château, pont, tente, route, jardin, igloo, ferme, tour",
-    "phare, moulin, église, cirque, pyramide, prison, piscine, aéroport, gare, hôpital, port, puits, cabane, tunnel, cinéma, stade, manège=carrousel",
-    "labyrinthe, station-service, gratte-ciel, bibliothèque, barrage, restaurant, usine, théâtre, pharmacie, grenier, serre, boulangerie",
-  ],
-  Action: [
     "dormir, manger, courir, nager, pleurer, lire",
-    "danser, pêcher, sauter, skier, tomber, grimper=escalader, rire, chanter, dessiner, boire, téléphoner, patiner, marcher, arroser",
-    "jongler, éternuer, ronfler, applaudir, bâiller, déménager, chatouiller, plonger, siffler, camper, tricoter, photographier, rêver, saluer",
-  ],
-  "Jeu, sport et musique": [
     "football=foot, tennis, ski, balançoire, guitare, tambour, piano, cerf-volant, luge, toboggan",
-    "basketball=basket, bowling, échecs, boxe, golf, rugby, surf, pétanque=boules, billard, puzzle, marelle, dominos, médaille, trompette, violon, flûte, masque, guirlande, feu d’artifice, trampoline",
-    "escalade, parapente, badminton, marionnette, tir à l’arc, haltère, cache-cache, gymnastique, hockey, trapèze, accordéon, harpe, saxophone, xylophone, cymbales, batterie, partition, corde à sauter",
   ],
-};
+  [
+    "crabe, pingouin=manchot, requin, baleine, dauphin, grenouille=crapaud, hérisson, chouette=hibou, singe, lion, tigre, zèbre, crocodile=alligator, kangourou, pieuvre=poulpe, chenille, fourmi, coq, ours, renard, écureuil, cheval, chameau=dromadaire, autruche, panda, perroquet, chauve-souris",
+    "ananas, pastèque, tomate, hamburger, crêpe, spaghetti, sucette, tarte, maïs, melon, salade, saucisse, brochette, soupe, orange, kiwi, popcorn, petit pois, citrouille=potiron, chocolat",
+    "baignoire, douche, brosse à dents, savon, oreiller=coussin, échelle=escabeau, balai, poubelle, casserole, théière, bouteille, robinet, réveil, lavabo, cheminée, toilettes, rideau, tapis, armoire=placard, étagère, aspirateur, fauteuil",
+    "volcan, cactus, île, palmier=cocotier, rivière=fleuve, cascade=chute d’eau, éclair=foudre, tornade=cyclone, rose, tournesol, tulipe, nid, plage, grotte=caverne, forêt=bois, vague, planète, coquillage, rocher, boule de neige, trèfle, marguerite, buisson",
+    "hélicoptère, tracteur, sous-marin, trottinette, montgolfière, planche à voile, ambulance, métro, tramway=tram, barque, feu rouge, parachute, ancre, pneu, casque, voilier, poussette, brouette",
+    "barbe, moustache, squelette, doigt, genou, langue, ventre, cœur, coude, sourcil, sourire",
+    "cravate, ceinture, botte, parapluie, sac à dos, bague=anneau, collier, couronne, maillot de bain, casquette, montre, manteau, bouton, pyjama",
+    "marteau, scie, loupe, aimant, boussole, ampoule, appareil photo, ordinateur, clavier, jumelles, cloche, sablier, trésor, flèche, pinceau, calculatrice, microphone=micro, cintre, biberon, peigne, seau, pelle",
+    "pompier, policier, docteur=médecin, chevalier, ninja, sirène, astronaute=cosmonaute, magicien, dragon, licorne, facteur, vampire, momie, jardinier, coiffeur, ange, fée, peintre, extraterrestre, mariée",
+    "phare, moulin, église, cirque, pyramide, prison, piscine, aéroport, gare, hôpital, port, puits, cabane, tunnel, cinéma, stade, manège=carrousel, restaurant",
+    "danser, pêcher, sauter, skier, tomber, grimper=escalader, rire, chanter, dessiner, boire, téléphoner, patiner, marcher, arroser, plonger",
+    "basketball=basket, bowling, échecs, boxe, golf, rugby, surf, pétanque=boules, billard, puzzle, marelle, dominos, médaille, trompette, violon, flûte, masque, guirlande, feu d’artifice, trampoline",
+  ],
+  [
+    "caméléon, flamant rose=flamant, paon, castor, hippocampe, méduse, libellule, toucan, rhinocéros, hippopotame, koala, taupe, homard, scorpion, cygne, lézard, étoile de mer",
+    "aubergine, artichaut, avocat, beignet=donut, brocoli, radis, confiture, omelette, sushi, gaufre, miel, asperge, barbe à papa, noix de coco, poireau, limonade, poivron, noix",
+    "tire-bouchon, fer à repasser, machine à laver=lave-linge, réfrigérateur=frigo, ventilateur, grille-pain, passoire, interrupteur, radiateur, cadenas, hamac, berceau, dentifrice, serrure",
+    "iceberg, dinosaure, tempête, ruche, falaise, racine, avalanche, désert, météorite, cerisier",
+    "radeau, téléphérique, caravane, pelleteuse, grue, canoë=kayak, locomotive, autoroute, traîneau, parking",
+    "cerveau, empreinte, nombril, épaule, muscle, talon, grimace, tresse=natte, ongle, poignet",
+    "nœud papillon, bretelles, sandale, capuche, cape, perruque, éventail, tablier, lacet, pantoufle=chausson",
+    "télescope, microscope, tournevis, trombone, épouvantail, balance, thermomètre, satellite, tondeuse, arrosoir, agrafeuse, télécommande, tirelire",
+    "dentiste, acrobate, jongleur, plongeur, photographe, détective, arbitre, bûcheron, viking, danseuse=ballerine, boulanger, serveur",
+    "labyrinthe, station-service, gratte-ciel, bibliothèque, usine, théâtre, pharmacie, grenier, boulangerie, supermarché",
+    "jongler, éternuer, ronfler, applaudir, bâiller, déménager, chatouiller, siffler, camper, tricoter, photographier, rêver, saluer",
+    "escalade, badminton, marionnette, tir à l’arc, cache-cache, gymnastique, hockey, accordéon, harpe, saxophone, xylophone, batterie, corde à sauter",
+  ],
+];
 
 /** En capitales sans accents, séparateurs gardés : « étoile de mer » → « ETOILE DE MER ». */
 export const enCapitales = (texte: string): string =>
@@ -83,11 +66,11 @@ export const enCapitales = (texte: string): string =>
 /** Les seules lettres : « ETOILEDEMER ». C’est ce qu’on compare. */
 export const compacter = (texte: string): string => enCapitales(texte).replace(/[^A-Z]/g, "");
 
-export const MOTS: readonly MotTrait[] = Object.entries(LISTE).flatMap(([theme, niveaux]) =>
-  niveaux.flatMap((texte, difficulte) =>
+export const MOTS: readonly MotTrait[] = LISTE.flatMap((familles, difficulte) =>
+  familles.flatMap((texte) =>
     texte.split(", ").map((entree): MotTrait => {
       const [mot = "", ...autres] = entree.split("=");
-      return { mot: enCapitales(mot), theme, difficulte: difficulte as Difficulte, formes: [mot, ...autres].map(compacter) };
+      return { mot: enCapitales(mot), difficulte: difficulte as Difficulte, formes: [mot, ...autres].map(compacter) };
     }),
   ),
 );

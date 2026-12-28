@@ -1,6 +1,7 @@
-import type { Evenement } from "@blink/shared";
+import type { AlbumSouvenirs, Evenement } from "@blink/shared";
+import { SOUVENIRS_MAX, type SouvenirsPartie } from "../moteur/souvenirs-moteur.js";
 import type { EtatMoteur } from "../moteur/types.js";
-import { rangFinal, statutDepuisPhase, type Persistance, type ProfilAppareil, type ResumePartie } from "./interface.js";
+import { rangFinal, statutDepuisPhase, type ImageFond, type Persistance, type ProfilAppareil, type ResumePartie } from "./interface.js";
 
 interface LignePartie {
   etat: EtatMoteur;
@@ -17,7 +18,10 @@ export class PersistanceMemoire implements Persistance {
   readonly profils = new Map<string, ProfilAppareil>();
   readonly parties = new Map<string, LignePartie>();
   readonly evenements = new Map<string, Evenement[]>();
+  readonly albums = new Map<string, AlbumSouvenirs>();
+  readonly images = new Map<string, ImageFond>();
   nbInstantanes = 0;
+  private nbSouvenirs = 0;
 
   async profilAppareil(appareilId: string): Promise<ProfilAppareil | null> {
     const p = this.profils.get(appareilId);
@@ -57,6 +61,28 @@ export class PersistanceMemoire implements Persistance {
   async marquerAbandonnee(partieId: string): Promise<void> {
     const p = this.parties.get(partieId);
     if (p && p.statut !== "terminee") p.statut = "abandonnee";
+  }
+
+  async enregistrerSouvenirs({ partieId, code, jeton, souvenirs }: SouvenirsPartie): Promise<void> {
+    const partie = this.parties.get(partieId);
+    const album = this.albums.get(jeton) ?? { code, date: partie?.etat.debutPartieA ?? Date.now(), souvenirs: [] };
+    this.albums.set(jeton, album);
+    for (const s of souvenirs.slice(0, SOUVENIRS_MAX - album.souvenirs.length)) {
+      album.souvenirs.push({ ...(JSON.parse(JSON.stringify(s)) as typeof s), id: String(++this.nbSouvenirs) });
+    }
+  }
+
+  async album(jeton: string): Promise<AlbumSouvenirs | null> {
+    const album = this.albums.get(jeton);
+    return album ? (JSON.parse(JSON.stringify(album)) as AlbumSouvenirs) : null;
+  }
+
+  async imageFond(id: string): Promise<ImageFond | null> {
+    return this.images.get(id) ?? null;
+  }
+
+  async enregistrerImageFond(id: string, image: ImageFond): Promise<void> {
+    this.images.set(id, image);
   }
 
   async historique(limite = 20): Promise<ResumePartie[]> {

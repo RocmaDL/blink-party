@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
-import { PLATEAU_POTAGER_SATURNE, type DonneesSceneEvenement, type IdEvenement } from "@blink/shared";
+import { PLATEAU_POTAGER_SATURNE, tourNouveaute, type DonneesSceneEvenement, type IdEvenement } from "@blink/shared";
 import { REGISTRE_EVENEMENTS } from "../src/evenements/index.js";
 import { quartierDe } from "../src/evenements/zones.js";
 import { parserAction } from "../src/moteur/actions.js";
@@ -13,7 +13,7 @@ import { GraphePlateau } from "../src/moteur/plateau.js";
 import { REGLAGES } from "../src/moteur/reglages.js";
 import { listeNavettesOuvertes } from "../src/moteur/route-moteur.js";
 import type { EtatMoteur } from "../src/moteur/types.js";
-import { avancerJusqua, avancerJusquaPhase, avancerJusquaTour, banc3, creerBanc, enregistreur, evenementsDe, installer, lancerDeImpose, seulEvenement, type Banc } from "./aides.js";
+import { avancerJusqua, avancerJusquaPhase, avancerJusquaTour, banc3, creerBanc, enregistreur, evenementsDe, installer, lancerDeImpose, seulEvenement, toutOuvert, type Banc } from "./aides.js";
 
 const IDS = [...REGISTRE_EVENEMENTS.keys()];
 
@@ -71,15 +71,26 @@ describe("réglages et registre", () => {
 });
 
 describe("tirage", () => {
-  it("rien au premier tour, un tour sur deux ensuite, rien au dernier", () => {
+  it("le premier arrive avec les cases Chaos, un tour sur deux ensuite, rien au dernier", () => {
     const banc = banc3({ partie: { reglages: REGLAGES } });
     const p = banc.partie;
-    p.s.toursTotal = 8;
-    expect([1, 2, 3, 4, 5, 6, 7, 8].filter((t) => estTourEvenement(p, t))).toEqual([2, 4, 6]);
+    const toursDe = (total: number): number[] => {
+      p.s.toursTotal = total;
+      return Array.from({ length: total }, (_, i) => i + 1).filter((t) => estTourEvenement(p, t));
+    };
+    expect(toursDe(8)).toEqual([5, 7]);
+    expect(toursDe(12)).toEqual([8, 10]);
+    for (let total = 6; total <= 12; total++) expect(toursDe(total)[0], `${total} tours`).toBe(tourNouveaute("chaos", total));
+  });
+
+  it("plateau ouvert dès le départ : dès le deuxième tour", () => {
+    const { partie } = banc3({ partie: { reglages: toutOuvert() } });
+    partie.s.toursTotal = 8;
+    expect([1, 2, 3, 4, 5, 6, 7, 8].filter((t) => estTourEvenement(partie, t))).toEqual([2, 4, 6]);
   });
 
   it("la fréquence, le premier tour et le dernier tour se règlent ; `actif: false` coupe tout", () => {
-    const r = structuredClone(REGLAGES);
+    const r = toutOuvert();
     Object.assign(r.evenements, { premier_tour: 3, tous_les: 1, dernier_tour: true });
     const banc = banc3({ partie: { reglages: r } });
     banc.partie.s.toursTotal = 6;
@@ -99,13 +110,19 @@ describe("tirage", () => {
   });
 
   it("jamais deux fois le même tant qu’il en reste un autre", () => {
-    const banc = creerBanc({ humains: 0, bots: 3, graine: 5, partie: { plateau: new GraphePlateau(PLATEAU_POTAGER_SATURNE), reglages: REGLAGES } });
-    banc.partie.definirDuree(banc.capitaine, 120); // la plus longue : 14 tours à 4, donc 6 tirages
-    banc.partie.lancer(banc.capitaine);
-    avancerJusquaPhase(banc, "podium");
-    const tires = scenes(banc).filter((d) => d.temps === "annonce").map((d) => d.id);
-    expect(tires.length).toBe(6);
-    expect(new Set(tires).size).toBe(tires.length);
+    // La partie la plus longue, 12 tours : deux tirages (8 et 10), les événements n’arrivant qu’avec le Chaos ; cinq sans évolution.
+    for (const [evolution, tirages] of [[true, 2], [false, 5]] as const) {
+      const reglages = structuredClone(REGLAGES);
+      reglages.evolution.actif = evolution;
+      const banc = creerBanc({ humains: 0, bots: 3, graine: 5, partie: { plateau: new GraphePlateau(PLATEAU_POTAGER_SATURNE), reglages } });
+      banc.partie.definirDuree(banc.capitaine, 120);
+      banc.partie.lancer(banc.capitaine);
+      expect(banc.partie.s.toursTotal).toBe(12);
+      avancerJusquaPhase(banc, "podium");
+      const tires = scenes(banc).filter((d) => d.temps === "annonce").map((d) => d.id);
+      expect(tires).toHaveLength(tirages);
+      expect(new Set(tires).size).toBe(tires.length);
+    }
   });
 
   it("dès trois Blinks chez un joueur, plus aucun événement ne facilite l’achat", () => {
@@ -313,21 +330,40 @@ describe("choix aux téléphones", () => {
     expect(pub.evenement).toMatchObject({ etape: "choix", repondu: ["j1"], attendus: 3 });
     expect(JSON.stringify(pub.evenement)).not.toContain("tout_prendre");
     expect(pub.joueurs.map((j) => j.aAgi)).toEqual([true, false, false]);
-    expect(pub.phaseFinA).toBeGreaterThan(banc.horloge.maintenant());
+    expect(pub).toMatchObject({ phaseFinA: null, attente: { joueurs: ["j2", "j3"] } });
     expect(() => p.agir("j1", { type: "repondre_evenement", option: "partager" })).toThrow(/déjà répondu/);
     expect(() => p.agir("j2", { type: "repondre_evenement", option: "voler" })).toThrow(/n’existe pas/);
   });
 
-  it("sans réponse, 15 s puis le choix par défaut ; dès que tous ont répondu, on n’attend plus", () => {
+  it("sans réponse, on attend ; le Capitaine passe, et le choix par défaut vaut réponse ; dès que tous ont répondu, on n’attend plus", () => {
     const lent = citrouille({ j1: "partager" });
-    const debut = lent.horloge.maintenant();
-    avancerJusqua(lent, () => lent.partie.s.evenement?.etape !== "choix");
-    expect(lent.horloge.maintenant() - debut).toBeGreaterThanOrEqual(14_500);
+    lent.horloge.avancer(10 * 60_000);
+    expect(lent.partie.s.evenement?.etape).toBe("choix");
+    lent.partie.passerAttente(lent.capitaine);
+    expect(lent.partie.s.evenement?.etape).not.toBe("choix");
     avancerJusquaTour(lent, "j1");
     expect(pieces(lent)).toEqual([3, 3, 3]);
     const vif = citrouille({ j1: "partager", j2: "partager", j3: "partager" });
     expect(vif.partie.s.evenement?.etape).toBe("actif");
     expect(() => vif.partie.agir("j1", { type: "repondre_evenement", option: "partager" })).toThrow(/rien à choisir/);
+  });
+
+  it("un bot muet ne coupe pas la parole à ceux qui réfléchissent encore", () => {
+    const banc = auTour2("citrouille_geante");
+    const p = banc.partie;
+    installer(banc, { j1: { pieces: 0 }, j2: { pieces: 0 }, j3: { pieces: 0 } });
+    Object.assign(p, { botsActifs: true });
+    p.joueur("j3").estBot = true;
+    p.bots.planifierEtape = () => undefined; // en panne
+    jusquauChoix(banc);
+    p.agir("j1", { type: "repondre_evenement", option: "partager" });
+    banc.horloge.avancer(60_000);
+    expect(p.s.evenement?.etape).toBe("choix"); // j2 réfléchit toujours
+    p.agir("j2", { type: "repondre_evenement", option: "tout_prendre" });
+    banc.horloge.avancer(20_100);
+    expect(p.s.evenement?.etape).not.toBe("choix"); // plus que le bot : on ne l’attend pas davantage
+    avancerJusquaTour(banc, "j1");
+    expect(pieces(banc)[1]).toBe(8);
   });
 
   it("un absent ne retient pas la table ; s’il revient à temps, il peut répondre", () => {
@@ -342,7 +378,7 @@ describe("choix aux téléphones", () => {
     expect(pieces(banc)).toEqual([3, 8, 3]);
   });
 
-  it("un joueur qui quitte pendant le choix : son bot répond, la table n’attend pas le chrono", () => {
+  it("un joueur qui quitte pendant le choix : son bot répond, la table n’attend personne d’autre", () => {
     const banc = auTour2("citrouille_geante");
     const bots = creerBanc({ humains: 3, partie: { plateau: new GraphePlateau(PLATEAU_POTAGER_SATURNE), reglages: seulEvenement("citrouille_geante", { tour: 1 }) } });
     bots.partie.lancer(bots.capitaine);
@@ -434,7 +470,7 @@ describe("reprise après un redémarrage", () => {
   });
 
   it("le même tirage après reprise : l’aléa sauvegardé redonne le même événement", () => {
-    const r = structuredClone(REGLAGES);
+    const r = toutOuvert();
     const banc = banc3({ graine: 7, partie: { plateau: new GraphePlateau(PLATEAU_POTAGER_SATURNE), reglages: r } });
     avancerJusqua(banc, () => banc.partie.s.tour === 2 && banc.partie.s.phase === "annonce_tour");
     tirer(banc);
@@ -457,7 +493,7 @@ describe("reprise après un redémarrage", () => {
 });
 
 describe("parties entières avec des bots", () => {
-  it("40 parties : jamais bloquées, jamais de négatif, les 11 événements passent, un seul à la fois", { timeout: 60_000 }, () => {
+  it("40 parties : jamais bloquées, jamais de négatif, les 11 événements passent, un seul à la fois", { timeout: 240_000 }, () => {
     const erreurs = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const vus = new Set<string>();
     for (let graine = 1; graine <= 40; graine++) {
@@ -469,7 +505,8 @@ describe("parties entières avec des bots", () => {
       const annonces = scenes(banc).filter((d) => d.temps === "annonce");
       for (const d of annonces) vus.add(d.id);
       const tours = evenementsDe(banc, "scene").filter((e) => e.nom === "evenement" && (e.donnees as { temps?: string }).temps === "annonce").map((e) => e.tour);
-      expect(tours.every((t) => t >= 2 && t % 2 === 0 && t < banc.partie.s.toursTotal)).toBe(true);
+      const premier = tourNouveaute("chaos", banc.partie.s.toursTotal);
+      expect(tours.every((t) => t >= premier && (t - premier) % 2 === 0 && t < banc.partie.s.toursTotal)).toBe(true);
       expect(banc.rec.etats.every((e) => e.joueurs.every((j) => j.pieces >= 0 && j.blinks >= 0))).toBe(true);
       expect(banc.partie.s.fin?.classement).toHaveLength(n);
     }

@@ -1,5 +1,5 @@
 // Les bots de « Trait pour trait ». Dessinateur : il choisit un mot qu’il sait dessiner et le trace à la vitesse d’un doigt.
-// Les autres : ils ne voient que leur téléphone (thème, cases, lettres tombées), proposent des mots qui collent, et
+// Les autres : ils ne voient que leur téléphone (les cases, les lettres tombées), proposent des mots qui collent, et
 // trouvent d’autant plus souvent que des lettres sont tombées.
 import { encoderPoints, TRAIT_POINTS_PAR_MESSAGE, type CaseMot, type MessageTrait, type VueTelephoneTrait } from "@blink/shared";
 import type { AleaMiniJeu, BotMiniJeu, EtapeBot } from "./contrat.js";
@@ -43,11 +43,11 @@ function dessiner(tour: number, mot: string, depart: number, dernier: number, ni
   return etapes;
 }
 
-/** Les mots du thème qui ont ce nombre de cases et ces lettres : ce qu’un joueur essaie de tête. */
-function possibles({ theme, cases }: Vue<"devine">, reponse: string | undefined): MotTrait[] {
+/** Les mots qui ont ce nombre de cases et ces lettres : ce qu’un joueur essaie de tête. */
+function possibles({ cases }: Vue<"devine">, reponse: string | undefined): MotTrait[] {
   const colle = ({ mot }: MotTrait): boolean =>
     mot.length === cases.length && cases.every((c, i) => (c.separateur ? mot[i] === c.lettre : /[A-Z]/.test(mot[i] as string) && (c.lettre === null || mot[i] === c.lettre)));
-  return MOTS.filter((m) => m.theme === theme && m.formes[0] !== reponse && colle(m));
+  return MOTS.filter((m) => m.formes[0] !== reponse && colle(m));
 }
 
 /** Une faute de frappe : une lettre oubliée, ou une autre à sa place. */
@@ -57,12 +57,12 @@ function fauteDeFrappe(mot: string, alea: AleaMiniJeu): string {
 }
 
 /** Il choisit son mot, et sait aussitôt ce qu’il va tracer : le choix et le dessin partent d’une seule décision. */
-function choisirEtDessiner(vue: Vue<"choix">, mots: { mot: string }[], niveau: number, alea: AleaMiniJeu, maintenant: number): Etapes {
-  const connus = mots.flatMap(({ mot }, i) => (mot in DESSINS ? [i] : []));
+function choisirEtDessiner(vue: Vue<"choix">, mots: readonly string[], niveau: number, alea: AleaMiniJeu, maintenant: number): Etapes {
+  const connus = mots.flatMap((mot, i) => (mot in DESSINS ? [i] : []));
   const choix = connus.length > 0 ? alea.choisir(connus) : 0;
-  // Toujours avant la fin du choix : après, le premier mot serait pris, et il en dessinerait un autre.
-  const apresMs = Math.round(Math.min(alea.entier(1_300, 3_900), 0.6 * Math.max(0, vue.finA - maintenant)));
-  return [{ apresMs, message: { tour: vue.tour, choix } }, ...dessiner(vue.tour, (mots[choix] as { mot: string }).mot, apresMs, 0, niveau, alea)];
+  // Toujours avant la fin du choix : après, il aurait passé son tour.
+  const apresMs = Math.round(Math.min(alea.entier(2_000, 5_500), 0.6 * Math.max(0, vue.finA - maintenant)));
+  return [{ apresMs, message: { tour: vue.tour, choix } }, ...dessiner(vue.tour, mots[choix] as string, apresMs, 0, niveau, alea)];
 }
 
 function deviner(vue: Vue<"devine">, reponse: string | undefined, niveau: number, alea: AleaMiniJeu, maintenant: number): Etapes {

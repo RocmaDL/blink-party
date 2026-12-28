@@ -19,13 +19,13 @@ import {
   type VueTele__PASCAL__,
   type VueTelephone__PASCAL__,
 } from "@blink/shared";
-import { BlocTitre, Bouton, Champ, Classement, Colonnes, EcranCentre, Gabarit, ListeJoueurs, Minuteur } from "../../composants";
+import { BandeauTour, BlocTitre, Bouton, Champ, Classement, Colonnes, EcranCentre, Gabarit, ListeJoueurs, Minuteur } from "../../composants";
 import type { ModuleMiniJeu, PropsMiniJeuTele, PropsMiniJeuTelephone } from "../types";
 import { useEnvoi } from "../envoi";
 import { lireVue } from "../vue";
 
-/** « Question 7 », « Dernière question, elle compte double ». Leur nombre dépend de la vitesse des joueurs. */
-const nomQuestion = (v: Tour__PASCAL__) => (v.derniere ? "Dernière question, points doubles" : `Question\u00a0${v.manche}`);
+/** « Question 2 sur 6 », « Dernière question, points doubles ». L’entraînement n’a qu’une question : pas de numéro. */
+const nomQuestion = (v: Tour__PASCAL__) => (v.derniere ? "Dernière question, points doubles" : v.manches > 1 ? `Question\u00a0${v.manche} sur ${v.manches}` : "Question d’essai");
 const pts = (n: number) => `${n}\u00a0${n > 1 ? "points" : "point"}`;
 
 // ---------- Télé ----------
@@ -42,7 +42,15 @@ function Tele({ vue, etat, maintenant }: PropsMiniJeuTele) {
     const calcul = v.nombres.map((n, i) => <Fragment key={i}>{i > 0 && <><br />+ </>}{n}</Fragment>);
     return (
       <Colonnes
-        gauche={<><BlocTitre variante="chiffre" surtitre={nomQuestion(v)} titre={calcul} /><Minuteur finA={v.finA} maintenant={maintenant} /></>}
+        // À qui de jouer : toujours dit, télé et téléphone, du début à la fin du jeu (variante « tour » si c’est chacun le sien).
+        gauche={
+          <>
+            <BandeauTour variante="tous" repondu={v.repondus.length} attendus={v.repondus.length + v.attendus.length} />
+            <BlocTitre variante="chiffre" surtitre={nomQuestion(v)} titre={calcul} />
+            {/* `discret` : le temps ne se montre que dans les 10 dernières secondes. */}
+            <Minuteur discret finA={v.finA} maintenant={maintenant} />
+          </>
+        }
         droite={
           <ListeJoueurs
             etiquette="Réponses"
@@ -140,8 +148,8 @@ function TelephoneSaisie({ v, maintenant, envoyer, joueur }: { v: Extract<VueTel
 
   return (
     <Gabarit
-      consigne={<><b>Additionne les nombres de la télé.</b> {nomQuestion(v)}</>}
-      minuteur={<Minuteur finA={v.finA} maintenant={maintenant} />}
+      consigne={<><BandeauTour variante="tous" moi={!envoye} consigne={envoye ? undefined : "Additionne les nombres de la télé."} />{nomQuestion(v)}</>}
+      minuteur={<Minuteur discret finA={v.finA} maintenant={maintenant} />}
       bas={
         <Bouton large etat={envoye ? "fait" : "repos"} disabled={!valide} onClick={valider}>
           {envoye ? "Envoyé" : "Envoyer"}

@@ -4,25 +4,27 @@ import { describe, expect, it } from "vitest";
 import { entrerRecompenses } from "../src/moteur/recompenses.js";
 import { REGLAGES } from "../src/moteur/reglages.js";
 import type { EtatPrive } from "@blink/shared";
-import { avancerJusqua, avancerJusquaEtape, avancerJusquaPhase, avancerJusquaTour, banc3, creerBanc, evenementsDe, installer, jouerOrdrePassage, lancerDeImpose, type Banc } from "./aides.js";
+import { avancerJusqua, avancerJusquaEtape, avancerJusquaPhase, avancerJusquaTour, banc3, creerBanc, evenementsDe, fixerPrixBlink, installer, jouerOrdrePassage, lancerDeImpose, type Banc } from "./aides.js";
 
 function prive(banc: Banc, id: string): EtatPrive {
   return banc.partie.etatPrive(id) as EtatPrive;
 }
 
 describe("achat du Blink en passant (tour par tour)", () => {
-  it("le joueur actif qui passe sur le Blink avec assez de pièces l’achète, et le Blink change de place tout de suite", () => {
+  it("le joueur actif qui passe sur le Blink avec assez de pièces peut l’acheter, et le Blink change de place tout de suite", () => {
     const banc = banc3();
     const p = banc.partie;
     p.s.caseBlink = "A5";
-    p.s.prixBlink = 20;
+    fixerPrixBlink(banc, 20);
     installer(banc, { j1: { position: "A2", pieces: 30 }, j2: { position: "A2", pieces: 25 }, j3: { position: "A2", pieces: 10 } });
     lancerDeImpose(banc, 4); // A3 (fourche), A4, A5 (Blink), A6
     avancerJusquaEtape(banc, "route", "j1");
     p.agir("j1", { type: "choisir_route", direction: "A4" });
     avancerJusquaEtape(banc, "blink", "j1");
     expect(p.joueur("j1").position).toBe("A5");
-    expect(prive(banc, "j1").actionAttendue).toEqual({ type: "attente" }); // aucune question
+    expect(prive(banc, "j1").actionAttendue).toEqual({ type: "blink", prix: 20, pieces: 30, reste: 10 });
+    expect(p.joueur("j1").blinks).toBe(0);
+    p.agir("j1", { type: "repondre_blink", acheter: true });
     expect(p.joueur("j1").blinks).toBe(1);
     expect(p.joueur("j1").pieces).toBe(10);
     expect(p.s.caseBlink).not.toBe("A5");
@@ -34,40 +36,47 @@ describe("achat du Blink en passant (tour par tour)", () => {
     expect(evenementsDe(banc, "blink_achete")).toHaveLength(1);
   });
 
-  it("un joueur absent le prend aussi, sans que la table attende", () => {
+  it("un joueur absent ne l’achète pas : le pion passe sans que la table attende", () => {
     const banc = banc3();
     const p = banc.partie;
     p.s.caseBlink = "A5";
-    p.s.prixBlink = 20;
+    fixerPrixBlink(banc, 20);
     installer(banc, { j1: { position: "A4", pieces: 30 } });
     lancerDeImpose(banc, 1);
     p.deconnecter("j1");
-    avancerJusquaTour(banc, "j2");
-    expect(p.joueur("j1")).toMatchObject({ blinks: 1, pieces: 10 });
+    const etapes = new Set<string>();
+    avancerJusqua(banc, () => {
+      etapes.add(p.s.etape ?? "");
+      return p.s.joueurActifId === "j2" && p.s.etape === "choix";
+    }, undefined, 50);
+    expect(p.joueur("j1")).toMatchObject({ blinks: 0, pieces: 30 });
+    expect(etapes.has("blink")).toBe(false);
   });
 
   it("un seul Blink par tour, même si le suivant se trouve sur le reste du chemin", () => {
     const banc = banc3();
     const p = banc.partie;
     p.s.caseBlink = "A5";
-    p.s.prixBlink = 10;
+    fixerPrixBlink(banc, 10);
     installer(banc, { j1: { position: "A4", pieces: 90 } });
     lancerDeImpose(banc, 6);
     avancerJusquaEtape(banc, "blink", "j1");
+    p.agir("j1", { type: "repondre_blink", acheter: true });
     p.s.caseBlink = "A7";
     avancerJusquaTour(banc, "j2");
     expect(p.joueur("j1").blinks).toBe(1);
   });
 
-  it("un pion qui démarre son tour sur le Blink avec assez de pièces le prend avant de bouger", () => {
+  it("un pion qui démarre son tour sur le Blink avec assez de pièces peut l’acheter avant de bouger", () => {
     const banc = banc3();
     const p = banc.partie;
     p.s.caseBlink = "A5";
-    p.s.prixBlink = 20;
+    fixerPrixBlink(banc, 20);
     installer(banc, { j1: { position: "A5", pieces: 25 } });
     lancerDeImpose(banc, 2);
     avancerJusquaEtape(banc, "blink", "j1");
     expect(p.joueur("j1").position).toBe("A5");
+    p.agir("j1", { type: "repondre_blink", acheter: true });
     expect(p.joueur("j1").blinks).toBe(1);
     avancerJusquaTour(banc, "j2");
     expect(p.joueur("j1").position).toBe("A7");
@@ -77,12 +86,13 @@ describe("achat du Blink en passant (tour par tour)", () => {
     const banc = banc3();
     const p = banc.partie;
     p.s.caseBlink = "A5";
-    p.s.prixBlink = 20;
+    fixerPrixBlink(banc, 20);
     installer(banc, { j1: { position: "A4", pieces: 30 } });
     lancerDeImpose(banc, 1);
     avancerJusquaEtape(banc, "blink", "j1");
+    p.agir("j1", { type: "repondre_blink", acheter: true });
     avancerJusquaTour(banc, "j2");
-    expect(p.joueur("j1").pieces).toBe(10); // 30 − 20, pas de +3 de la case bleue
+    expect(p.joueur("j1").pieces).toBe(10); // 30 − 20, sans l’effet de la case bleue
   });
 });
 

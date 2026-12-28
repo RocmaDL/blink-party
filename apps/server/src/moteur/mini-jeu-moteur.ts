@@ -1,14 +1,23 @@
-// Pilotage du mini-jeu : sélection, cycle de vie (intro, jeu, résultats), déconnexions, validation du résultat.
-import type { IdJoueur } from "@blink/shared";
+// Pilotage du mini-jeu : sélection, cycle de vie, déconnexions, validation du résultat.
+//
+// Cycle (sous-phases de la phase `mini_jeu`) :
+//   première fois dans la partie : `intro` (film du mini-jeu), `entrainement` (une manche pour de faux), `jeu`, `resultats` ;
+//   ensuite :                      `intro` (rappel de 7 s, sans film), `jeu`, `resultats`.
+// L’entraînement a sa propre instance du module (`ctx.entrainement`, une seule manche, une autre graine). Son résultat, ses
+// souvenirs et ses départs sont jetés, puis une instance neuve joue le vrai jeu. Une instance remplacée ne peut plus rien
+// faire : ses vues, ses signaux et ses minuteurs sont sans effet (`Verrou`).
+import type { IdJoueur, VoteDePassage } from "@blink/shared";
 import { REGISTRE_MINI_JEUX } from "../mini-jeux/index.js";
 import type { ContexteMiniJeu, JoueurMiniJeu, ModuleMiniJeu, ResultatMiniJeu } from "../mini-jeux/contrat.js";
 import { classerParScores, tirageAuSort } from "../mini-jeux/classement.js";
 import { tailleJson, validerSchema, type Schema } from "../mini-jeux/schema.js";
-import { besoinsCouverts, CAPACITES_HOTE, DEBIT_MAX_MESSAGES_PAR_SECONDE, dureeJeuMs, dureeMinimaleMs, finTropTot, MESSAGE_MAX_OCTETS, VUE_MAX_OCTETS } from "../mini-jeux/verification.js";
+import { besoinsCouverts, CAPACITES_HOTE, DEBIT_MAX_MESSAGES_PAR_SECONDE, dureeJeuMs, ENTRAINEMENT_MAX_MS, MESSAGE_MAX_OCTETS, VUE_MAX_OCTETS } from "../mini-jeux/verification.js";
 import { Alea, deriverGraine } from "./alea.js";
 import { ErreurJeu } from "./erreurs.js";
 import type { Partie } from "./partie.js";
-import type { JoueurEtat } from "./types.js";
+import { dejaPresente, jouerPresentation, noterPresente, presentationAJouer, terminerPresentation, toutLeMondePasse, votantsPassage } from "./presentation-moteur.js";
+import { garderSouvenirs } from "./souvenirs-moteur.js";
+import type { JoueurEtat, MiniJeuEtat } from "./types.js";
 
 const avertis = new Set<string>();
 function avertirUneFois(cle: string, texte: string): void {
@@ -51,23 +60,34 @@ export function selectionnerMiniJeu(p: Partie, nombreJoueurs: number): ModuleMin
   return p.rng.choisir(candidats.filter((m) => fois(m) === moins));
 }
 
+/** Un appui destiné à l’entraînement peut arriver juste après sa fin : le vrai jeu ne l’écoute pas. */
+const SURDITE_APRES_ENTRAINEMENT_MS = 700;
+
+/** Ce que le moteur sait d’une instance du module, hors état sérialisé. Une instance remplacée perd son verrou. */
 interface Verrou {
+  entrainement: boolean;
+  graine: number;
   enDemarrage: boolean;
   introDemandee: boolean;
   jeuDemande: boolean;
-  /** Fin réelle de la phase jeu, imposée par le moteur (null avant le jeu). */
+  /** Fin réelle de la phase jeu (ou de l’entraînement), imposée par le moteur (null avant). */
   finJeuA: number | null;
-  /** Heure avant laquelle le jeu ne doit pas se terminer : 5 minutes après son début (null avant le jeu). */
-  finAuPlusTotA: number | null;
   dureeJeuMs: number;
+  /** Les messages des téléphones sont ignorés jusqu’à cette heure. */
+  sourdJusquA: number;
+  /**
+   * Vues retenues, par destinataire, pendant que l’instance du vrai jeu passe son intro d’un trait : seule la dernière de
+   * chacun part, sans un éclair d’écran d’intro. Null : les vues partent tout de suite.
+   */
+  vuesRetenues: Map<string, () => void> | null;
   /** Débit des messages par joueur : début de la fenêtre d’une seconde, compte, et journal déjà écrit. */
   debit: Map<IdJoueur, { debut: number; n: number; journalise: boolean }>;
 }
 
-/** Chrono réel du jeu en cours (pour les bots) : durée et heure de fin imposées par le moteur. */
-export function chronoMiniJeu(p: Partie): { dureeJeuMs: number; finJeuA: number } | null {
+/** Chrono réel du jeu en cours (pour les bots) : durée et heure de fin imposées par le moteur, graine de l’instance. */
+export function chronoMiniJeu(p: Partie): { dureeJeuMs: number; finJeuA: number; graine: number } | null {
   const v = verrous.get(p);
-  return v && v.finJeuA !== null ? { dureeJeuMs: v.dureeJeuMs, finJeuA: v.finJeuA } : null;
+  return v && v.finJeuA !== null ? { dureeJeuMs: v.dureeJeuMs, finJeuA: v.finJeuA, graine: v.graine } : null;
 }
 
 /** Joueurs dont on peut attendre un message : humains connectés non partis + bots actifs (sauf ceux en panne). */
@@ -116,24 +136,71 @@ export function entrerMiniJeu(p: Partie): void {
   const decl = module.declaration;
   const numero = s.historiqueMiniJeux.length + 1;
   const dejaJoue = s.historiqueMiniJeux.includes(decl.id);
-  const graine = deriverGraine(s.graine, numero * 31 + s.tour);
   s.miniJeu = {
     id: decl.id,
     numero,
-    graine,
+    graine: deriverGraine(s.graine, numero * 31 + s.tour),
     sousPhase: "intro",
     participants: joueurs.map((j) => j.id),
     departs: joueurs.filter((j) => !j.estBot && !j.connecte).map((j) => j.id),
     classement: null,
     annule: false,
     faitsMarquants: [],
+    passes: [],
   };
   s.historiqueMiniJeux.push(decl.id);
   s.sousPhase = "intro";
-  const verrou: Verrou = { enDemarrage: false, introDemandee: false, jeuDemande: false, finJeuA: null, finAuPlusTotA: null, dureeJeuMs: 0, debit: new Map() };
+  const avecFilm = !dejaJoue && presentationAJouer(p, decl.id);
+  const avecEntrainement = !dejaJoue && !dejaPresente(p, cleEntrainementFait(decl.id)) && votantsEntrainement(p).length > 0;
+  const verrou = creerInstance(p, module, avecEntrainement);
+  if (!verrou || !demarrerIntro(p, verrou)) return;
+  if (avecFilm) jouerPresentation(p, decl.id, () => finIntro(p));
+  else if (verrou.introDemandee) finIntro(p);
+  // Film déjà vu (partie reprise après un redémarrage) : le rappel suffit, comme pour un jeu déjà joué.
+  else p.minuterPhase(dureeIntroMs(p, dejaJoue || dejaPresente(p, decl.id)), () => finIntro(p));
+}
+
+/** Entraînement déjà fait dans cette partie (`EtatMoteur.presentationsVues`). */
+const cleEntrainementFait = (id: string): string => `entrainement:${id}`;
+
+/** Humains dont le vote « Passer » compte pendant l’entraînement : ceux qui jouent ce mini-jeu et sont connectés. */
+function votantsEntrainement(p: Partie): JoueurEtat[] {
+  const participants = p.s.miniJeu?.participants ?? [];
+  return votantsPassage(p).filter((j) => participants.includes(j.id));
+}
+
+/**
+ * Crée une instance du module, pour l’entraînement ou pour le vrai jeu, et en fait l’instance en cours : la précédente n’a
+ * plus aucun effet. Rend `null` si le module a levé une exception (le tour est alors annulé).
+ */
+function creerInstance(p: Partie, module: ModuleMiniJeu, entrainement: boolean): Verrou | null {
+  const s = p.s;
+  const mj = s.miniJeu as MiniJeuEtat;
+  const decl = module.declaration;
+  const joueurs = mj.participants.map((id) => p.joueur(id));
+  const graine = entrainement ? deriverGraine(mj.graine, 555) : mj.graine;
+  const verrou: Verrou = {
+    entrainement,
+    graine,
+    enDemarrage: false,
+    introDemandee: false,
+    jeuDemande: false,
+    finJeuA: null,
+    dureeJeuMs: 0,
+    sourdJusquA: 0,
+    vuesRetenues: null,
+    debit: new Map(),
+  };
   verrous.set(p, verrou);
+  p.miniJeuEnCours = null;
+  p.bots.oublierPilote();
+  const enCours = (): boolean => verrous.get(p) === verrou;
+  const envoyerVue = (cible: string, envoi: () => void): void => {
+    if (verrou.vuesRetenues) verrou.vuesRetenues.set(cible, envoi);
+    else envoi();
+  };
   const alea = new Alea(graine);
-  const participants = joueurs.map((j) => j.id);
+  const participants = [...mj.participants];
 
   /**
    * Envoi d’une vue : sérialisable en JSON, ≤ 16 Ko, conforme au schéma s’il y en a un. Une vue invalide est
@@ -155,23 +222,29 @@ export function entrerMiniJeu(p: Partie): void {
     classementActuel: p.classement().filter((j) => p.estActif(j)).map((j) => j.id),
     nombreJoueurs: joueurs.length,
     graine,
-    graineSoiree: deriverGraine(s.graine, 4242),
+    // L’entraînement ne dévoile rien du vrai jeu : ni sa graine, ni celle de la soirée.
+    graineSoiree: deriverGraine(s.graine, entrainement ? 4243 : 4242),
     reglages: { sonTele: p.s.sonTele ?? true },
     langue: "fr",
     numeroTour: s.tour,
     toursTotal: s.toursTotal,
-    dejaJoue,
+    dejaJoue: s.historiqueMiniJeux.filter((id) => id === decl.id).length > 1,
+    manches: entrainement ? 1 : (decl.manches ?? 1),
+    entrainement,
     horloge: {
       maintenant: () => p.horloge.maintenant(),
-      // Minuteur du jeu : une exception dans le rappel annule le tour (erreurMiniJeu), jamais le serveur.
-      apres: (ms, rappel) =>
-        p.planifier(ms, () => {
+      // Minuteur du jeu : une exception dans le rappel annule le tour (erreurInstance), jamais le serveur.
+      apres: (ms, rappel) => {
+        if (!enCours()) return { annuler: () => undefined };
+        return p.planifier(ms, () => {
+          if (!enCours()) return;
           try {
             rappel();
           } catch (e) {
-            erreurMiniJeu(p, e);
+            erreurInstance(p, verrou, e);
           }
-        }),
+        });
+      },
     },
     alea: {
       suivant: () => alea.suivant(),
@@ -179,16 +252,15 @@ export function entrerMiniJeu(p: Partie): void {
       choisir: (liste) => alea.choisir(liste),
     },
     finJeuA: () => verrou.finJeuA,
-    finAuPlusTotA: () => verrou.finAuPlusTotA,
     presents: () => idsPresents(p),
     classer: (scores, departage) => classerParScores(tirageAuSort(participants, graine), scores, departage),
     tele: {
       afficher: (vue) => {
         try {
-          if (!verifierVue(vue, module.vues?.tele, "télé")) return;
+          if (!enCours() || !verifierVue(vue, module.vues?.tele, "télé")) return;
           const en = p.miniJeuEnCours;
           if (en) en.derniereVueTele = vue;
-          p.ecouteur.vueMiniJeu?.({ tele: true }, decl.id, vue);
+          envoyerVue("tele", () => p.ecouteur.vueMiniJeu?.({ tele: true }, decl.id, vue));
         } catch (e) {
           console.error(`[mini-jeu] erreur à l’envoi d’une vue à la télé (${decl.id}, salle ${s.code}) :`, e);
         }
@@ -197,11 +269,13 @@ export function entrerMiniJeu(p: Partie): void {
     telephone: (id) => ({
       afficher: (vue) => {
         try {
-          if (!verifierVue(vue, module.vues?.telephone, `téléphone ${id}`)) return;
+          if (!enCours() || !verifierVue(vue, module.vues?.telephone, `téléphone ${id}`)) return;
           const en = p.miniJeuEnCours;
           if (en) en.dernieresVues.set(id, vue);
-          p.ecouteur.vueMiniJeu?.({ joueurId: id }, decl.id, vue);
-          p.bots.vueMiniJeu(id);
+          envoyerVue(id, () => {
+            p.ecouteur.vueMiniJeu?.({ joueurId: id }, decl.id, vue);
+            p.bots.vueMiniJeu(id);
+          });
         } catch (e) {
           console.error(`[mini-jeu] erreur à l’envoi d’une vue au téléphone ${id} (${decl.id}, salle ${s.code}) :`, e);
         }
@@ -209,15 +283,15 @@ export function entrerMiniJeu(p: Partie): void {
     }),
     signaler: {
       introTerminee: () => {
-        if (s.miniJeu?.sousPhase !== "intro") return;
+        // Pendant un film, ce sont les votes et la télé qui décident.
+        if (!enCours() || mj.sousPhase !== "intro" || s.presentation) return;
         if (verrou.enDemarrage) verrou.introDemandee = true;
         else finIntro(p);
       },
       jeuTermine: () => {
-        if (s.miniJeu?.sousPhase !== "jeu") return;
-        const tropTot = finTropTot(decl, { jeuMs: verrou.dureeJeuMs, finAuPlusTotA: verrou.finAuPlusTotA, maintenant: p.horloge.maintenant(), presents: idsPresents(p).size });
-        if (tropTot) avertirUneFois(`trop-tot:${decl.id}`, `[mini-jeu] ${tropTot}`);
+        if (!enCours() || (mj.sousPhase !== "jeu" && mj.sousPhase !== "entrainement")) return;
         if (verrou.enDemarrage) verrou.jeuDemande = true;
+        else if (entrainement) finEntrainement(p);
         else finJeu(p);
       },
     },
@@ -227,22 +301,22 @@ export function entrerMiniJeu(p: Partie): void {
     p.miniJeuEnCours = { module, instance: module.creer(contexte), derniereVueTele: null, dernieresVues: new Map() };
   } catch (e) {
     erreurMiniJeu(p, e);
-    return;
+    return null;
   }
-  const introMs = dureeIntroMs(p, dejaJoue);
+  return verrou;
+}
+
+/** Appelle `demarrerIntro` de l’instance en cours. Rend `false` si elle a échoué (tour annulé). */
+function demarrerIntro(p: Partie, verrou: Verrou): boolean {
   verrou.enDemarrage = true;
   try {
-    p.miniJeuEnCours.instance.demarrerIntro();
+    p.miniJeuEnCours?.instance.demarrerIntro();
   } catch (e) {
     erreurMiniJeu(p, e);
-    return;
+    return false;
   }
   verrou.enDemarrage = false;
-  if (verrou.introDemandee) {
-    finIntro(p);
-    return;
-  }
-  p.minuterPhase(introMs, () => finIntro(p));
+  return true;
 }
 
 /** Annule le tour (aucun classement, gain du rang ⌈N/2⌉ pour tous) et passe aux récompenses. */
@@ -270,6 +344,23 @@ function erreurMiniJeu(p: Partie, e: unknown): void {
   annulerTour(p, "Le mini-jeu a rencontré un problème : le tour continue.");
 }
 
+/**
+ * Exception d’une instance, hors de `recevoir`. À l’entraînement, rien ne compte : on passe au vrai jeu, qui annulera le tour
+ * s’il échoue à son tour. Une instance déjà remplacée ne gêne plus personne : son erreur est seulement journalisée.
+ */
+function erreurInstance(p: Partie, verrou: Verrou, e: unknown): void {
+  if (verrous.get(p) !== verrou) {
+    console.error(`[mini-jeu] erreur d’une instance déjà terminée (salle ${p.s.code}) :`, e);
+    return;
+  }
+  if (p.s.miniJeu?.sousPhase !== "entrainement") {
+    erreurMiniJeu(p, e);
+    return;
+  }
+  console.error(`[mini-jeu] erreur pendant l’entraînement (salle ${p.s.code}, ${p.s.miniJeu.id}) : place au vrai jeu.`, e);
+  finEntrainement(p);
+}
+
 /** Chemin d’annulation pour le cœur (exception d’un minuteur du moteur pendant un mini-jeu). */
 export function abandonnerMiniJeu(p: Partie, e: unknown): void {
   erreurMiniJeu(p, e);
@@ -292,44 +383,121 @@ export function verifierMinimumMiniJeu(p: Partie, aLaFin = false): boolean {
 
 const dureeIntroMs = (p: Partie, dejaJoue: boolean): number => (dejaJoue ? Math.min(p.durees.introMiniJeuConnuMs, p.durees.introMiniJeuMs) : p.durees.introMiniJeuMs);
 
+/** Fin de l’intro (film, rappel ou règle) : place à l’entraînement s’il est prévu, sinon au jeu. */
 function finIntro(p: Partie): void {
   const mj = p.s.miniJeu;
-  const en = p.miniJeuEnCours;
   const verrou = verrous.get(p);
-  if (!mj || !en || !verrou || mj.sousPhase !== "intro") return;
+  if (!mj || !p.miniJeuEnCours || !verrou || mj.sousPhase !== "intro" || p.s.presentation) return;
   p.annulerMinuteurs();
-  mj.sousPhase = "jeu";
-  p.s.sousPhase = "jeu";
+  if (!verrou.entrainement) demarrerPhaseJeu(p, verrou);
+  else if (votantsEntrainement(p).length > 0) demarrerPhaseJeu(p, verrou);
+  else remplacerParLeVraiJeu(p); // plus aucun humain connecté : personne à entraîner
+}
+
+/** L’instance en cours commence à jouer : pour de vrai, ou pour l’entraînement. */
+function demarrerPhaseJeu(p: Partie, verrou: Verrou): void {
+  const mj = p.s.miniJeu;
+  const en = p.miniJeuEnCours;
+  if (!mj || !en) return;
+  const { entrainement } = verrou;
+  mj.sousPhase = entrainement ? "entrainement" : "jeu";
+  p.s.sousPhase = mj.sousPhase;
+  if (verifierMinimumMiniJeu(p)) return; // des joueurs sont partis avant le début, et le jeu ne les reprend pas
   const decl = en.module.declaration;
   const dejaJoue = p.s.historiqueMiniJeux.filter((id) => id === decl.id).length > 1;
-  const introMs = dureeIntroMs(p, dejaJoue);
-  const jeuMs = dureeJeuMs(decl, introMs, p.durees.resultatsMiniJeuMs);
+  const dureeMs = dureeJeuMs(decl, dureeIntroMs(p, dejaJoue), p.durees.resultatsMiniJeuMs);
+  const jeuMs = entrainement ? Math.min(ENTRAINEMENT_MAX_MS, dureeMs) : dureeMs;
   // Fin réelle, connue du jeu dès demarrerJeu (ctx.finJeuA()) : la même que le minuteur et `phaseFinA`.
   verrou.dureeJeuMs = jeuMs;
   verrou.finJeuA = p.horloge.maintenant() + jeuMs;
-  verrou.finAuPlusTotA = p.horloge.maintenant() + dureeMinimaleMs(decl, jeuMs);
   verrou.enDemarrage = true;
   try {
     en.instance.demarrerJeu();
   } catch (e) {
-    erreurMiniJeu(p, e);
+    erreurInstance(p, verrou, e);
     return;
   }
   verrou.enDemarrage = false;
+  const retenues = verrou.vuesRetenues;
+  verrou.vuesRetenues = null;
+  for (const envoyer of retenues?.values() ?? []) envoyer();
+  const fin = entrainement ? finEntrainement : finJeu;
   if (verrou.jeuDemande) {
-    finJeu(p);
+    fin(p);
     return;
   }
-  p.minuterPhase(jeuMs, () => finJeu(p));
+  p.minuterPhase(jeuMs, () => fin(p));
   p.bots.planifierMiniJeu();
+}
+
+/** Fin de l’entraînement (terminé, passé par tous, ou au bout de son temps) : tout est jeté, le vrai jeu commence. */
+function finEntrainement(p: Partie): void {
+  if (p.s.miniJeu?.sousPhase !== "entrainement" || !p.miniJeuEnCours) return;
+  noterPresente(p, cleEntrainementFait(p.s.miniJeu.id));
+  remplacerParLeVraiJeu(p);
+}
+
+/** Jette l’instance d’entraînement et lance le vrai jeu avec une instance neuve, sans repasser par une intro. */
+function remplacerParLeVraiJeu(p: Partie): void {
+  const mj = p.s.miniJeu;
+  const en = p.miniJeuEnCours;
+  if (!mj || !en) return;
+  p.annulerMinuteurs();
+  verrous.delete(p); // dès maintenant, l’ancienne instance n’a plus d’effet, même dans `detruire`
+  try {
+    en.instance.detruire();
+  } catch (e) {
+    console.error(`[mini-jeu] erreur dans detruire après l’entraînement (salle ${p.s.code}) :`, e);
+  }
+  mj.sousPhase = "intro";
+  p.s.sousPhase = "intro";
+  mj.passes = [];
+  // Qui est là maintenant joue le vrai jeu, même s’il a manqué l’entraînement.
+  mj.departs = mj.participants.filter((id) => {
+    const j = p.trouver(id);
+    return !j || (!j.estBot && !j.connecte);
+  });
+  const verrou = creerInstance(p, en.module, false);
+  if (!verrou) return;
+  verrou.vuesRetenues = new Map();
+  verrou.sourdJusquA = p.horloge.maintenant() + SURDITE_APRES_ENTRAINEMENT_MS;
+  if (demarrerIntro(p, verrou)) demarrerPhaseJeu(p, verrou);
+}
+
+/** Vote « Passer » pendant l’entraînement. Une clé d’un autre écran (appui tardif) est ignorée. */
+export function voterEntrainement(p: Partie, j: JoueurEtat, cle: string): void {
+  const mj = p.s.miniJeu;
+  if (p.s.phase !== "mini_jeu" || mj?.sousPhase !== "entrainement" || cle !== cleVoteEntrainement(mj)) return;
+  mj.passes ??= [];
+  if (!mj.passes.includes(j.id) && votantsEntrainement(p).includes(j)) mj.passes.push(j.id);
+  p.signaler();
+  recompterEntrainement(p);
+}
+
+/** Après un vote, un départ ou un retour : l’entraînement s’arrête si tous ceux qui sont là veulent passer. */
+export function recompterEntrainement(p: Partie): void {
+  const mj = p.s.miniJeu;
+  if (p.enPause || p.s.phase !== "mini_jeu" || mj?.sousPhase !== "entrainement") return;
+  if (toutLeMondePasse(votantsEntrainement(p), mj.passes ?? [])) finEntrainement(p);
+}
+
+const cleVoteEntrainement = (mj: MiniJeuEtat): string => `entrainement:${mj.numero}`;
+
+/** Votes « Passer » de l’entraînement en cours, pour l’état public ; `null` hors entraînement. */
+export function entrainementPublic(p: Partie): VoteDePassage | null {
+  const mj = p.s.miniJeu;
+  if (mj?.sousPhase !== "entrainement") return null;
+  const votants = votantsEntrainement(p).map((j) => j.id);
+  return { cle: cleVoteEntrainement(mj), passes: (mj.passes ?? []).filter((id) => votants.includes(id)), attendus: votants.length };
 }
 
 /** Un bot en panne est déjà sorti de `ctx.presents()` : on prévient le jeu, comme pour un départ, qu’il n’attende plus. */
 export function prevenirBotEnPanne(p: Partie, id: IdJoueur): void {
+  const verrou = verrous.get(p);
   try {
     p.miniJeuEnCours?.instance.joueurDeconnecte(id);
   } catch (e) {
-    erreurMiniJeu(p, e);
+    if (verrou) erreurInstance(p, verrou, e);
   }
 }
 
@@ -363,6 +531,7 @@ function finJeu(p: Partie): void {
   const devant = resultat.classement.filter((id) => !partis.includes(id));
   mj.classement = [...devant, ...[...partis].reverse()];
   mj.faitsMarquants = resultat.faitsMarquants ?? [];
+  garderSouvenirs(p, resultat.souvenirs);
   mj.sousPhase = "resultats";
   p.s.sousPhase = "resultats";
   try {
@@ -385,10 +554,12 @@ function finResultats(p: Partie): void {
   p.aller("recompenses");
 }
 
-/** Outil de secours : fait comme si le temps de l’étape en cours (annonce, jeu, résultats) était écoulé. */
+/** Outil de secours : fait comme si le temps de l’étape en cours (film, annonce, entraînement, jeu, résultats) était écoulé. */
 export function avancerMiniJeu(p: Partie): void {
+  if (terminerPresentation(p)) return;
   const sousPhase = p.s.miniJeu?.sousPhase;
   if (sousPhase === "intro") finIntro(p);
+  else if (sousPhase === "entrainement") finEntrainement(p);
   else if (sousPhase === "jeu") finJeu(p);
   else finResultats(p);
 }
@@ -404,13 +575,14 @@ export function messageMiniJeu(p: Partie, j: JoueurEtat, message: unknown): void
   if (p.s.phase !== "mini_jeu" || !mj || !en) throw new ErreurJeu("hors_phase", "Aucun mini-jeu n’est en cours.");
   if (!mj.participants.includes(j.id)) throw new ErreurJeu("spectateur", "Tu regardes ce mini-jeu : tu joueras au prochain.");
   if (mj.departs.includes(j.id) && !en.module.declaration.retourAutorise) {
-    throw new ErreurJeu("hors_jeu", "Tu as quitté ce mini-jeu.");
+    throw new ErreurJeu("hors_jeu", mj.sousPhase === "entrainement" ? "L’essai a déjà commencé. Tu joues dans un instant." : "Tu as quitté ce mini-jeu.");
   }
   const verrou = verrous.get(p);
   // Le jeu ne reçoit des messages que pendant sa phase, et jamais après la fin imposée par le moteur.
-  if (mj.sousPhase !== "jeu" || (verrou?.finJeuA != null && p.horloge.maintenant() > verrou.finJeuA)) {
+  if ((mj.sousPhase !== "jeu" && mj.sousPhase !== "entrainement") || (verrou?.finJeuA != null && p.horloge.maintenant() > verrou.finJeuA)) {
     throw new ErreurJeu("hors_phase", "Le jeu n’est pas en cours.");
   }
+  if (verrou && !j.estBot && p.horloge.maintenant() < verrou.sourdJusquA) return; // un appui parti pendant l’entraînement
   // Taille (2 Ko sérialisé), puis débit (10 messages par seconde et par joueur, le surplus est ignoré), puis schéma.
   const taille = tailleJson(message);
   if (taille === null || taille > MESSAGE_MAX_OCTETS) throw new ErreurJeu("message_invalide", "Message trop gros ou invalide.");

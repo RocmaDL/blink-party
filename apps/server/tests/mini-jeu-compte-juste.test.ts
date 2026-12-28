@@ -36,6 +36,9 @@ function jouerTout(p: PartieEssai, ecarts: Record<string, number>): Tele<"saisie
   }
 }
 
+/** Tape un nombre sans l’envoyer. */
+const taper = (p: PartieEssai, id: string, valeur: number | null): string | null => p.envoyer(id, { valeur, brouillon: true });
+
 verifierMiniJeu<VueTelephoneCompteJuste, number>(compteJuste, {
   parfait: ({ vue, reponse }) => (vue.etape === "saisie" && vue.valeurEnvoyee === null ? { valeur: reponse } : null),
 
@@ -61,28 +64,47 @@ verifierMiniJeu<VueTelephoneCompteJuste, number>(compteJuste, {
       p.jusquaQuestion();
       expect(p.vue<Tele<"saisie">>("tele").pot).toBe(2);
     },
-    "les pots grossissent : 100, 200 à mi-partie, puis un dernier à 500 annoncé d’avance": (t) => {
+    "cinq pots qui grossissent, 100, 100, 200, 200, puis un dernier à 300 annoncé d’avance": (t) => {
       const p = t.partie(3);
       const pots = jouerTout(p, { j1: 1, j2: 2, j3: 3 });
-      expect([...new Set(pots.map((v) => v.points))]).toEqual([100, 200, 500]);
-      expect(pots.map((v) => v.dernier)).toEqual([...pots.slice(1).map(() => false), true]);
+      expect(pots.map((v) => [v.pot, v.pots, v.points, v.dernier])).toEqual([[1, 5, 100, false], [2, 5, 100, false], [3, 5, 200, false], [4, 5, 200, false], [5, 5, 300, true]]);
       const provisoires = p.vues.filter((v) => v.cible === "tele" && (v.vue as { etape: string }).etape === "classement").map((v) => v.vue);
-      expect(provisoires).toMatchObject([{ points: 200, dernier: false }, { points: 500, dernier: true }]);
+      expect(provisoires).toMatchObject([{ points: 300, dernier: true }]);
     },
-    "les quatre épreuves reviennent, jamais deux fois de suite la même hors du dernier pot": (t) => {
-      for (const graine of [1, 2, 3, 4, 5]) {
+    "un pot plein pour commencer et pour finir, et entre les deux chacune des trois autres épreuves": (t) => {
+      const ordres = new Set<string>();
+      for (const graine of [1, 2, 3, 4, 5, 6]) {
         const modes = jouerTout(t.partie(3, { graine }), { j1: 1, j2: 2, j3: 3 }).map((v) => v.mode);
-        expect(new Set(modes).size).toBe(4);
-        const avant = modes.slice(0, -1);
-        const miPartie = avant.filter((m, i) => i > 0 && m === avant[i - 1]).length;
-        // Le pot qui suit le classement de la mi-partie est toujours un pot plein : une répétition au plus.
-        expect(miPartie, modes.join(", ")).toBeLessThanOrEqual(1);
+        expect([modes[0], modes[4]]).toEqual(["coup-d-oeil", "coup-d-oeil"]);
+        expect(modes.slice(1, 4).sort()).toEqual(["perce", "tri", "une-par-une"]);
+        ordres.add(modes.join());
       }
+      expect(ordres.size).toBeGreaterThan(1);
+    },
+    "les pots se corsent : le dernier contient plus de pièces que le premier": (t) => {
+      for (const graine of [1, 2, 3, 4, 5, 6]) {
+        const p = t.partie(3, { graine });
+        const pleins: number[] = [];
+        while (pleins.length < 5) {
+          p.jusquaQuestion();
+          pleins.push(p.reponse<number>());
+          jouerPot(p, { j1: 1, j2: 2, j3: 3 });
+        }
+        expect(pleins[0]).toBeLessThanOrEqual(90);
+        expect(pleins[4]).toBeGreaterThanOrEqual(150);
+      }
+    },
+    "à l’entraînement, un seul pot de quelques pièces, marqué comme un essai": (t) => {
+      const p = t.partie(4, { entrainement: true });
+      const pots = jouerTout(p, { j1: 0, j2: 1, j3: 2, j4: 3 });
+      expect(pots).toMatchObject([{ pot: 1, pots: 1, essai: true, dernier: false, mode: "coup-d-oeil" }]);
+      const revelation = p.vues.find((v) => (v.vue as { etape: string }).etape === "revelation")!.vue as Tele<"revelation">;
+      expect(revelation.bonNombre).toBeLessThanOrEqual(12);
     },
     "le nombre à trouver est bien celui que la télé montre, à chaque épreuve": (t) => {
       const p = t.partie(3, { graine: 8 });
       const vus = new Set<string>();
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < 5; i++) {
         p.jusqua(() => p.vue<{ etape: string }>("tele").etape === "montre", "un pot montré");
         const v = p.vue<Tele<"montre">>("tele");
         vus.add(v.mode);
@@ -117,15 +139,12 @@ verifierMiniJeu<VueTelephoneCompteJuste, number>(compteJuste, {
       ]);
       expect(p.vue("j1")).toMatchObject({ etape: "resultats", rang: 2, total: somme / 2 });
     },
-    "mené d’un pot, on repasse devant grâce au dernier": (t) => {
+    "mené de deux pots, on repasse devant grâce au dernier": (t) => {
       const p = t.partie(3);
-      let n = 0;
-      for (let dernier = false; !dernier; n++) {
-        p.jusquaQuestion();
-        dernier = p.vue<Tele<"saisie">>("tele").dernier;
-        // Jusque-là, chacun son tour, et j1 garde l’avance d’un pot ; au dernier, j2 est le plus proche.
-        const j2Gagne = dernier || (n % 2 === 0 && n > 0);
-        jouerPot(p, j2Gagne ? { j2: 1, j1: 2, j3: 9 } : { j1: 1, j2: 2, j3: 9 });
+      for (let pot = 1; pot <= 5; pot++) {
+        // j1 gagne les pots 1 et 2, j2 le 3, puis j1 le 4 ; j2 tombe juste au dernier.
+        jouerPot(p, pot === 5 ? { j2: 0, j1: 2, j3: 9 } : pot === 3 ? { j2: 1, j1: 2, j3: 9 } : { j1: 1, j2: 2, j3: 9 });
+        if (pot === 4) expect(p.vue<Telephone<"revelation">>("j1").total).toBeGreaterThan(p.vue<Telephone<"revelation">>("j2").total);
         fermer(p);
       }
       expect(p.finir()[0]).toBe("j2");
@@ -135,12 +154,11 @@ verifierMiniJeu<VueTelephoneCompteJuste, number>(compteJuste, {
   departage: {
     "à points égaux, celui qui a le plus de comptes justes passe devant": (t) => {
       const p = t.partie(4);
-      // j3 : deux fois le plus proche (100 + 100). j2 : un compte juste (200). Ils ne marquent rien d’autre.
-      jouerPot(p, { j3: 1, j1: 2, j4: 3, j2: 40 });
-      jouerPot(p, { j3: 1, j1: 2, j4: 3, j2: 40 });
+      // j3 : trois fois le plus proche (100 + 100 + 200). j2 : un compte juste au pot 4 (200, doublés). Ils ne marquent rien d’autre.
+      for (let pot = 1; pot <= 3; pot++) jouerPot(p, { j3: 1, j1: 2, j4: 3, j2: 40 });
       jouerPot(p, { j2: 0, j1: 2, j4: 3, j3: 40 });
-      expect(p.vue("j2")).toMatchObject({ total: 200 });
-      expect(p.vue("j3")).toMatchObject({ total: 200 });
+      expect(p.vue("j2")).toMatchObject({ total: 400 });
+      expect(p.vue("j3")).toMatchObject({ total: 400 });
       const ordre = p.couper();
       expect(ordre.indexOf("j2")).toBeLessThan(ordre.indexOf("j3"));
       expect(p.vue<Tele<"resultats">>("tele").issue).toEqual({ gagnant: true, departage: compteJuste.declaration.regleDepartage.fr });
@@ -171,6 +189,19 @@ verifierMiniJeu<VueTelephoneCompteJuste, number>(compteJuste, {
       expect(p.envoyer("j1", { valeur: 61 })).toBe("Tu as déjà répondu.");
       expect(p.vue<Telephone<"saisie">>("j1").valeurEnvoyee).toBe(60);
     },
+    "un nombre tapé sans être envoyé est gardé, rendu à son auteur, et on l’attend encore": (t) => {
+      const p = t.partie(3);
+      p.jusquaQuestion();
+      expect(taper(p, "j1", 42)).toBeNull();
+      expect(p.vue<Telephone<"saisie">>("j1")).toMatchObject({ brouillon: 42, valeurEnvoyee: null });
+      expect(p.vue("tele")).toMatchObject({ repondus: [], attendus: ["j1", "j2", "j3"] });
+      expect(p.vue<Telephone<"saisie">>("j2").brouillon).toBeNull();
+      expect(taper(p, "j1", null)).toBeNull();
+      expect(p.vue<Telephone<"saisie">>("j1").brouillon).toBeNull();
+      expect(p.envoyer("j1", { valeur: 43 })).toBeNull();
+      expect(taper(p, "j1", 44)).toBe("Tu as déjà répondu.");
+      expect(p.vue<Telephone<"saisie">>("j1")).toMatchObject({ valeurEnvoyee: 43, brouillon: null });
+    },
     "avant que le pot se ferme ou après la révélation, une réponse est refusée": (t) => {
       const p = t.partie(3);
       expect(p.envoyer("j1", { valeur: 60 })).toBe("Attends que le pot se ferme.");
@@ -180,7 +211,7 @@ verifierMiniJeu<VueTelephoneCompteJuste, number>(compteJuste, {
     "un message mal formé est refusé et ne compte pas comme une réponse": (t) => {
       const p = t.partie(3);
       p.jusquaQuestion();
-      for (const m of [{ valeur: "60" }, { nombre: 60 }, null, 60]) expect(p.envoyer("j1", m)).toBe("Message invalide.");
+      for (const m of [{ valeur: "60" }, { nombre: 60 }, null, 60, { valeur: null }, { valeur: 60, brouillon: false }]) expect(p.envoyer("j1", m)).toBe("Message invalide.");
       expect(p.envoyer("j1", { valeur: 60 })).toBeNull();
     },
   },
@@ -264,14 +295,23 @@ verifierMiniJeu<VueTelephoneCompteJuste, number>(compteJuste, {
       expect(p.vue<Telephone<"saisie">>("j3").valeurEnvoyee).toBe(77);
       expect(p.envoyer("j3", { valeur: 78 })).toBe("Tu as déjà répondu.");
     },
-    "revenu trois pots plus tard, on garde ses points et on reprend au pot en cours": (t) => {
+    "revenu après une coupure en pleine frappe, on retrouve le nombre commencé": (t) => {
+      const p = t.partie(4);
+      p.jusquaQuestion();
+      taper(p, "j3", 7);
+      p.deconnecter("j3");
+      p.avancer(1_000);
+      p.reconnecter("j3");
+      expect(p.vue<Telephone<"saisie">>("j3").brouillon).toBe(7);
+    },
+    "revenu deux pots plus tard, on garde ses points et on reprend au pot en cours": (t) => {
       const p = t.partie(4);
       jouerPot(p, { j4: 0, j1: 1, j2: 2, j3: 3 });
       p.deconnecter("j4");
-      for (let i = 0; i < 3; i++) jouerPot(p, { j1: 1, j2: 2, j3: 3 });
+      for (let i = 0; i < 2; i++) jouerPot(p, { j1: 1, j2: 2, j3: 3 });
       p.reconnecter("j4");
       jouerPot(p, { j4: 0, j1: 1, j2: 2, j3: 3 });
-      expect(p.vue<Telephone<"revelation">>("j4")).toMatchObject({ pot: 5, total: 400 });
+      expect(p.vue<Telephone<"revelation">>("j4")).toMatchObject({ pot: 4, total: 600 });
     },
   },
 
@@ -293,20 +333,28 @@ verifierMiniJeu<VueTelephoneCompteJuste, number>(compteJuste, {
   },
 
   temps: {
-    "personne ne répond : chaque pot se ferme au chrono, et la partie va au bout de ses 5 minutes": (t) => {
+    "personne ne répond : chaque pot se ferme au bout de 60 s, et la partie s’arrête après le cinquième": (t) => {
       const p = t.partie(3);
       p.jusquaQuestion();
-      expect(p.vue<Telephone<"saisie">>("j1").finA - p.maintenant).toBe(18_000);
+      expect(p.vue<Telephone<"saisie">>("j1")).toMatchObject({ finA: p.maintenant + 60_000, dureeMs: 60_000 });
       p.finir();
-      expect(p.temps).toBeGreaterThanOrEqual(300_000);
       expect(p.maintenant).toBeLessThan(p.finJeuA);
+      expect(p.vues.filter((v) => v.cible === "tele" && (v.vue as { etape: string }).etape === "revelation")).toHaveLength(5);
       expect(new Set(p.classement).size).toBe(3);
     },
-    "tout le monde répond aussitôt : il y a plus de pots, pas moins de temps": (t) => {
+    "tout le monde répond aussitôt : cinq pots en moins de deux minutes": (t) => {
       const p = t.partie(3);
-      const pots = jouerTout(p, { j1: 1, j2: 2, j3: 3 });
-      expect(p.temps).toBeGreaterThanOrEqual(300_000);
-      expect(pots.length).toBeGreaterThan(18);
+      expect(jouerTout(p, { j1: 1, j2: 2, j3: 3 })).toHaveLength(5);
+      expect(p.temps).toBeLessThan(120_000);
+    },
+    "le temps s’arrête : un nombre tapé mais pas envoyé compte comme une réponse": (t) => {
+      const p = t.partie(3);
+      p.jusquaQuestion();
+      const bon = p.reponse<number>();
+      taper(p, "j2", bon);
+      p.envoyer("j1", { valeur: bon + 2 });
+      p.finDeQuestion("j3");
+      expect(p.vue<Tele<"revelation">>("tele").reponses).toMatchObject([{ joueurId: "j2", valeur: bon, gain: 200 }, { joueurId: "j1", gain: 50 }, { joueurId: "j3", valeur: null, gain: 0 }]);
     },
     "phase raccourcie par le moteur : le chrono affiché est la vraie fin": (t) => {
       const p = t.partie(3, { dureeJeuMs: 20_000 });
@@ -337,8 +385,10 @@ verifierMiniJeu<VueTelephoneCompteJuste, number>(compteJuste, {
       p.jusquaQuestion();
       p.envoyer("j1", { valeur: 123 });
       const v = p.vue<Tele<"saisie">>("tele");
-      expect(v).toEqual({ etape: "saisie", pot: 1, dernier: false, points: 100, mode: "coup-d-oeil", finA: v.finA, depart: null, repondus: ["j1"], attendus: ["j2", "j3"] });
+      expect(v).toEqual({ etape: "saisie", pot: 1, pots: 5, essai: false, dernier: false, points: 100, mode: "coup-d-oeil", finA: v.finA, dureeMs: 60_000, depart: null, repondus: ["j1"], attendus: ["j2", "j3"] });
       expect(JSON.stringify(p.vue("j2"))).not.toContain("123");
+      taper(p, "j3", 321);
+      for (const cible of ["tele", "j1", "j2"]) expect(JSON.stringify(p.vue(cible)), cible).not.toContain("321");
     },
   },
 
@@ -349,7 +399,9 @@ verifierMiniJeu<VueTelephoneCompteJuste, number>(compteJuste, {
       p.envoyer("j1", { valeur: 60 });
       const ecran = await p.ecran("tele");
       expect(ecran).toContain("Combien de pièces dans le pot\u00a0?");
-      expect(ecran).toContain("Pot\u00a01, 100\u00a0points");
+      expect(ecran).toContain("Pot\u00a01 sur\u00a05, 100\u00a0points");
+      expect(ecran).toContain("Tout le monde joue");
+      expect(ecran).toMatch(/1\s+sur 3/);
       expect(ecran).toContain("a répondu");
       expect(ecran).toContain("réfléchit");
     },
@@ -358,8 +410,20 @@ verifierMiniJeu<VueTelephoneCompteJuste, number>(compteJuste, {
       expect(await p.ecran("j1")).toContain("Regarde la télé");
       p.jusquaQuestion();
       expect(await p.ecran("j1")).toContain("Ton compte");
+      expect(await p.ecran("j1")).toContain("À toi\u00a0!");
       p.envoyer("j1", { valeur: 142 });
       expect(await p.ecran("j1")).toContain("142");
+      expect(await p.ecran("j1")).toContain("On attend les autres");
+    },
+    "le compte à rebours reste caché jusqu’aux dix dernières secondes": async (t) => {
+      const p = t.partie(3);
+      p.jusquaQuestion();
+      const ecrans = (await chargerEcrans("compte-juste"))!;
+      const montre = (cible: string): boolean => /role="(timer|progressbar)"/.test(rendreHtml(ecrans, cible, p.vue(cible) as object, p));
+      p.avancer(45_000);
+      expect([montre("tele"), montre("j1")]).toEqual([false, false]);
+      p.avancer(7_000);
+      expect([montre("tele"), montre("j1")]).toEqual([true, true]);
     },
     "révélation : le bon compte en grand, les réponses de la plus proche à la plus lointaine": async (t) => {
       const p = t.partie(3);
@@ -372,23 +436,20 @@ verifierMiniJeu<VueTelephoneCompteJuste, number>(compteJuste, {
       expect(ecran.indexOf("+200")).toBeLessThan(ecran.indexOf("+50"));
       expect(await p.ecran("j2")).toContain("Compte juste\u00a0!");
     },
-    "classements provisoires : la mi-partie et le dernier pot sont annoncés avec leur valeur": async (t) => {
+    "avant le dernier pot, la télé montre le classement et ce que vaut ce pot": async (t) => {
       const p = t.partie(3);
-      const annonces: string[] = [];
-      for (;;) {
-        p.jusqua(() => p.question("j1") !== null || p.etat.sousPhase !== "jeu" || p.vue<{ etape: string }>("tele").etape === "classement", "la suite");
-        if (p.etat.sousPhase !== "jeu") break;
-        if (p.question("j1") !== null) {
-          jouerPot(p, { j1: 1, j2: 2, j3: 3 });
-          fermer(p);
-          continue;
-        }
-        annonces.push(await p.ecran("tele"));
-        p.avancer(4_600);
-      }
-      expect(annonces).toHaveLength(2);
-      expect(annonces[0]).toContain("Les pots valent maintenant 200\u00a0points.");
-      expect(annonces[1]).toContain("Le dernier pot vaut 500\u00a0points");
+      for (let pot = 1; pot <= 4; pot++) jouerPot(p, { j1: 1, j2: 2, j3: 3 });
+      p.jusqua(() => p.vue<{ etape: string }>("tele").etape === "classement", "le classement");
+      const ecran = await p.ecran("tele");
+      expect(ecran).toContain("Avant le dernier pot");
+      expect(ecran).toContain("Le dernier pot vaut 300\u00a0points");
+      expect(await p.ecran("j1")).toContain("600\u00a0points");
+    },
+    "l’entraînement dit que rien ne compte": async (t) => {
+      const p = t.partie(3, { entrainement: true });
+      expect(await p.ecran("j1")).toContain("Pot d’essai");
+      jouerPot(p, { j1: 1, j2: 2, j3: 3 });
+      expect(await p.ecran("j1")).toContain("rien ne compte");
     },
     "le pot montre exactement le nombre de pièces à compter, ouvert comme à la révélation": async (t) => {
       const p = t.partie(3);

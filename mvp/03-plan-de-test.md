@@ -2,6 +2,8 @@
 
 **But.** Vérifier le parcours complet sur la télé prévue pour le 31 et jusqu’à huit téléphones réels, repérer les blocages et recueillir des mesures comparables. Deux manches courtes, de 4 tours chacune (`BLINK_TOURS_MAX=4`, environ 40 minutes), sont prévues : une à quatre joueurs et une à huit. Une partie courte ne valide pas à elle seule l’équilibrage d’une partie complète.
 
+**Mis à jour le 28 décembre 2026**, après la soirée : plus de limite de temps sur le plateau, achat du Blink au choix, haltes au choix, plateau qui s’ouvre peu à peu, films et entraînement. `docs/superpowers/specs/2026-12-28-retours-soiree.md` fait foi. Une partie de 4 tours ouvre tout très vite : elle ne montre pas le vrai rythme des nouveautés.
+
 **Règle de conduite.** Noter les faits et les verbatims sans corriger le jeu en cours de séance. Pour chaque décision de réglage, ne changer qu’une valeur à la fois, puis refaire le scénario concerné. Si une fonctionnalité n’est pas livrée ou si un incident empêche le test, inscrire **KO** et préciser pourquoi plutôt que de la considérer validée.
 
 ## Préparation
@@ -64,16 +66,16 @@ Si une panne empêche de poursuivre, noter l’heure, le symptôme et la derniè
 
 ## Grille de chronométrage d’une manche
 
-À remplir pour les trois premières manches à huit joueurs, et au moins une manche à quatre joueurs. Le budget reprend la formule de `game-design/01-boucle-de-tour.md` : `18 + 29 × N + 360` secondes. Les joueurs jouent à la suite ; la Station et les scènes font partie du tour du joueur concerné.
+À remplir pour les trois premières manches à huit joueurs, et au moins une manche à quatre joueurs. Le budget reprend la formule de `game-design/01-boucle-de-tour.md` : `18 + 35 × N + 330` secondes. Les joueurs jouent à la suite ; la Station et les scènes font partie du tour du joueur concerné.
 
 | Étape | Cible à 4 joueurs | Réel à 4 | Cible à 8 joueurs | Réel à 8 | Écart / remarque |
 |---|---:|---|---:|---|---|
 | 1. Annonce de la manche (`debut_tour`), événement compris | 18 s | | 18 s | | |
-| 2. Tours des joueurs (29 s en moyenne chacun : choix, dé, déplacement, effet de case, Station, attraction ou duel éventuels) | 116 s | | 232 s | | |
-| 3. Mini-jeu (5 minutes de jeu au moins, présentation et résultats en plus) | 360 s | | 360 s | | |
-| **Total cible de la manche** | **494 s** | | **610 s** | | |
+| 2. Tours des joueurs (35 s en moyenne chacun : choix, dé, déplacement, effet de case, Station, attraction ou duel éventuels) | 140 s | | 280 s | | |
+| 3. Mini-jeu, présentation et résultats compris (film et entraînement en plus la première fois) | 330 s | | 330 s | | |
+| **Total cible de la manche** | **488 s** | | **628 s** | | |
 
-Pour chaque joueur, relever aussi les étapes de `RYTHME` qui dépassent leur durée de référence : choix (20 s au plus), route (12 s au plus), scène de l’achat du Blink (8,2 s), Station (18 s au plus), pari sur le dé d’un autre (5 s d’attente au moins avant le dé), scène (8 s au plus). La transition vers le mini-jeu (5 s) et les récompenses (8 s) ne sont pas budgétées à part : noter leur durée réelle.
+Pour chaque joueur, relever aussi le temps pris pour chaque décision (dé, route, Blink, halte, Station : aucune n’a de limite) et les scènes qui dépassent leur durée de référence : achat du Blink (8,2 s), case Chaos (7 s), autre scène (8 s au plus). La transition vers le mini-jeu (5 s) et les récompenses (8 s) ne sont pas budgétées à part : noter leur durée réelle.
 
 Noter le numéro du tour : ____  Date : ____  Nombre de joueurs : ____  
 Temps total observé : ____  Questions de règles : ____  Moments d’ennui : ____  
@@ -88,7 +90,7 @@ Pour chaque ligne, cocher une seule case de résultat et ajouter un détail util
 | 01 | Prévol : démarrer base, serveur et site en une commande ; vérifier migration, relance sans perte et adresse IP dans le terminal. | ☐ | ☐ | |
 | 02 | Scanner depuis le Wi-Fi de la maison, y compris si la Télé a été ouverte en localhost ; vérifier HTTP et consulter l’aide pare-feu si nécessaire. | ☐ | ☐ | |
 | 03 | Ouvrir la page Télé ; vérifier création d’une partie et code de quatre caractères sans ambiguïté. | ☐ | ☐ | |
-| 04 | Observer le lobby : QR, code, adresse courte, durée/heure de fin, catégories de Blinks filants et places libres/occupées sont visibles. | ☐ | ☐ | |
+| 04 | Observer le lobby : QR, code, adresse courte, durée/heure de fin et places libres/occupées sont visibles. | ☐ | ☐ | |
 | 05 | Faire rejoindre plusieurs joueurs ; vérifier apparition en direct avec astre/couleur et badge Capitaine au premier arrivé. | ☐ | ☐ | |
 | 06 | Recharger la Télé en lobby ; vérifier même partie et même moment, sans créer une nouvelle partie. | ☐ | ☐ | |
 | 07 | Scanner le QR et rejoindre directement le profil ; refaire avec l’adresse courte et le code à quatre cases. | ☐ | ☐ | |
@@ -98,27 +100,27 @@ Pour chaque ligne, cocher une seule case de résultat et ajouter un détail util
 | 11 | Vérifier sur le téléphone « Tu es à bord », sa couleur et le nombre de joueurs à bord. | ☐ | ☐ | |
 | 12 | Comme Capitaine, choisir 60, 90, puis 120 min ; comparer nombre de tours et heure de fin sur téléphone et Télé. | ☐ | ☐ | |
 | 13 | En mode test, ajouter puis retirer un bot ; vérifier qu’il joue seul au dé, au choix, à la Station et au mini-jeu. | ☐ | ☐ | |
-| 14 | À moins de trois participants, vérifier que le lancement est inactif ; à trois, vérifier ordre et positions fixés. | ☐ | ☐ | |
+| 14 | À moins de trois participants, vérifier que le lancement est inactif ; à trois, vérifier le film « Le but du jeu », le vote « Passer » (tous les humains connectés), puis l’ordre et les positions fixés. | ☐ | ☐ | |
 | 15 | Faire quitter la partie au Capitaine : le rang passe au premier arrivé encore présent, sans retour. Couper le Wi-Fi d’un autre Capitaine : il garde son rang 60 s, le perd ensuite, et le retrouve en revenant. | ☐ | ☐ | |
-| 16 | En début de tour, vérifier annonce du numéro, navette ouverte, emplacement du Blink et classement. | ☐ | ☐ | |
-| 17 | Le joueur actif utilise ou non ses objets (2 au plus) avant le dé ; vérifier la limite de 20 s et le dé automatique sans action. | ☐ | ☐ | |
+| 16 | En début de tour, vérifier annonce du numéro, navette ouverte, emplacement du Blink et classement. Au premier tour, il n’y a que des cases +4 et +2, le Blink et la Citerne ; chaque nouveauté est montrée, puis expliquée en une phrase. Rien de fermé ne se voit, ni à la télé ni au téléphone. | ☐ | ☐ | |
+| 17 | Le joueur actif utilise ou non ses objets (2 au plus) avant le dé ; vérifier qu’aucun compte à rebours ne s’affiche et que rien ne part tout seul. Après 30 s, le Capitaine voit le bouton pour jouer à sa place ; l’essayer. | ☐ | ☐ | |
 | 18 | Vérifier que la Télé montre les objets utilisés, puis le dé, avant le déplacement. | ☐ | ☐ | |
-| 19 | À un embranchement, choisir une route ; laisser un autre délai expirer et vérifier la route par défaut en 12 s. | ☐ | ☐ | |
+| 19 | À un embranchement, choisir une route sans se presser ; à un autre, laisser le Capitaine passer et vérifier la route par défaut. | ☐ | ☐ | |
 | 20 | Vérifier le déplacement case par case du joueur actif, la lisibilité et le décalage des pions partageant une case. | ☐ | ☐ | |
-| 21 | Au premier tour, le Blink est sur P11. Passer dessus avec assez de pièces : l’achat se fait sans question au téléphone, la télé joue la scène, le pion finit ses pas. Vérifier que le Blink se repose à 5 cases au moins devant chaque joueur, jamais sur un pion. Passer dessus sans assez de pièces : rien ne s’arrête. | ☐ | ☐ | |
+| 21 | Au premier tour, le Blink est sur P11. Passer dessus avec assez de pièces : le pion s’arrête, le téléphone propose d’acheter ou de laisser. Essayer les deux. Acheté, la télé joue la scène, le pion finit ses pas, et le prix passe de 20 à 30, puis 40, pour tout le monde. Vérifier que le Blink se repose à 5 cases au moins devant chaque joueur, jamais sur un pion. Passer dessus sans assez de pièces : rien ne s’arrête. | ☐ | ☐ | |
 | 22 | Déclencher des effets de cases ; vérifier application dans l’ordre, récap des petits effets et scènes de 8 s au plus. | ☐ | ☐ | |
-| 23 | Passer devant une Station avec de quoi acheter ; vérifier la halte, les objets, le prix et la remise, la fermeture avec « Rien pour moi », puis la fin des pas. Refaire en s’arrêtant dessus. Avec 0 pièce ou l’inventaire plein, vérifier que le pion passe sans halte. | ☐ | ☐ | |
+| 23 | Une fois la boutique ouverte (film des objets), passer devant une Station avec de quoi acheter ; choisir « Passer » (rien à la télé), puis « Entrer » à la suivante. Vérifier la halte, les objets, le prix et la remise, la fermeture avec « Rien pour moi », puis la fin des pas. Refaire en s’arrêtant dessus. Avec 0 pièce ou l’inventaire plein, vérifier que le pion passe sans halte. | ☐ | ☐ | |
 | 24 | Quand le rattrapage s’applique, vérifier annonce à l’écran et respect du plafond configuré. | ☐ | ☐ | |
 | 25 | Vérifier inventaire de trois objets au plus sur le seul téléphone du joueur, jamais sur les autres. | ☐ | ☐ | |
 | 26 | Utiliser les dix objets au fil des tours (la Graine s’achète à la Serre), dont le Bouclier contre un objet ciblé ; comparer chaque effet à `04-objets-et-boutique.md`. | ☐ | ☐ | |
 | 27 | Utiliser un objet ciblé ; vérifier choix parmi les joueurs avec astre et couleur. | ☐ | ☐ | |
 | 28 | Prévol développeur : ajouter un objet puis une case de démonstration par fichier et déclaration, sans modifier le moteur ; retirer les ajouts temporaires. | ☐ | ☐ | |
 | 29 | Prévol développeur : copier le modèle de mini-jeu, fournir serveur et deux vues, sans modifier plateau ni autre mini-jeu. | ☐ | ☐ | |
-| 30 | Vérifier annonce « Clin d’œil n° X », nom, règle comprise avant le 3, 2, 1, au moins 5 min de jeu et 7 min au plus tout compris. | ☐ | ☐ | |
-| 31 | Comparer les pièces par rang et l’objet gratuit du gagnant au classement rendu ; vérifier que le mini-jeu ne modifie pas directement pièces/Blinks/objets. | ☐ | ☐ | |
+| 30 | Vérifier annonce « Clin d’œil n° X », nom, film et entraînement la première fois, rappel de 7 s ensuite, règle comprise avant le 3, 2, 1. Une action laisse 60 s au moins, et la manche s’arrête dès que tous ont répondu. On sait toujours à qui c’est de jouer. | ☐ | ☐ | |
+| 31 | Comparer les pièces par rang et l’objet gratuit du gagnant (une fois la boutique ouverte) au classement rendu ; vérifier que le mini-jeu ne modifie pas directement pièces/Blinks/objets. | ☐ | ☐ | |
 | 32 | Jouer le plus possible des huit mini-jeux ; cocher pour chacun les contrôles « à l’œil » de sa fiche (`docs/mini-jeux/fiches/`). | ☐ | ☐ | |
 | 33 | Vérifier que deux tours de suite ne donnent jamais le même mini-jeu. | ☐ | ☐ | |
-| 34 | Terminer une partie ; vérifier le nombre de catégories tirées (3 à quatre joueurs, 5 à huit) et un Blink par gagnant de catégorie. | ☐ | ☐ | |
+| 34 | Terminer une partie ; vérifier que 3 catégories sont tirées, quel que soit le nombre de joueurs, et un Blink par gagnant de catégorie, à trois joueurs différents quand c’est possible. | ☐ | ☐ | |
 | 35 | Vérifier podium (Blinks, pièces, tirage en cas d’égalité), autres rangs et rang personnel sur chaque téléphone. | ☐ | ☐ | |
 | 36 | Après la fin, faire relancer par le Capitaine avec les mêmes joueurs sans rescanner. | ☐ | ☐ | |
 | 37 | Prévol et fin : comparer en base réglages, participants et résultat final à la partie affichée. | ☐ | ☐ | |
@@ -131,8 +133,9 @@ Pour chaque ligne, cocher une seule case de résultat et ajouter un détail util
 | 44 | Vérifier que le classement reste visible sur la Télé avec rang, astre, pseudo, Blinks et pièces. | ☐ | ☐ | |
 | 45 | Observer gains/pertes, achat/vol de Blink et transitions ; comparer le rythme aux durées de la DA. | ☐ | ☐ | |
 | 46 | Vérifier effets sonores sur la Télé, bouton couper le son et absence de son obligatoire sur les téléphones. Volume de départ : 75 % (à 100 %, c’était trop fort le 22 décembre). | ☐ | ☐ | |
-| Paris | Parier sur le dé d’un autre : presque sûr, une chance sur deux, bon chiffre, puis « Tout miser ». Vérifier les pièces, la série et l’annonce à la télé. Demander si c’est amusant et si l’attente passe bien. | ☐ | ☐ | |
+| Paris | Parier sur le dé d’un autre : presque sûr, une chance sur deux, bon chiffre, puis tout miser. Parier d’avance sur les dés suivants, puis tenter un combiné. Vérifier les pièces, la série et l’annonce à la télé. Demander si c’est amusant et si l’attente passe bien. | ☐ | ☐ | |
 | Pause | Le Capitaine met en pause, relance, puis donne son rang à un autre joueur. | ☐ | ☐ | |
+| Chaos | Tomber sur une case Chaos : la craint-on ? Vérifier la sirène, l’événement compris en une phrase, et jamais deux mauvais de suite pour le même joueur. | ☐ | ☐ | |
 | Clairière | Aller à la Clairière et aux attractions ; vérifier que chacun comprend ce que son téléphone lui demande. | ☐ | ☐ | |
 | Regard | Noter chaque moment où il faut regarder la télé et le téléphone en même temps. | ☐ | ☐ | |
 
@@ -155,39 +158,39 @@ Valeurs initiales reprises de `game-design/09-reglages-de-test.md`. Un seuil ci-
 
 | # | Paramètre et valeur de départ | Ce qu’on observe pendant la séance | Seuil déclencheur d’un changement |
 |---:|---|---|---|
-| 1 | Durée d’une manche : `18 + 29 × N + 360 s` (`duree.*`) | Chronométrer séparément plateau et mini-jeu, surtout les trois premières manches à 8 (610 s attendues). | Moyenne des trois manches à plus de 10 % de la formule : revoir `plateau_par_joueur_s` ou `mini_jeu_nominal_s`, puis recalculer les tours. |
+| 1 | Durée d’une manche : `18 + 35 × N + 330 s` (`duree.*`) | Chronométrer séparément plateau et mini-jeu, surtout les trois premières manches à 8 (628 s attendues). | Moyenne des trois manches à plus de 10 % de la formule : revoir `plateau_par_joueur_s` ou `mini_jeu_nominal_s`, puis recalculer les tours. |
 | 2 | À 90 min et 8 joueurs : 8 tours (`duree`) | Comparer l’heure de fin estimée à la durée réelle observée et aux tours annoncés. | Écart projeté >5 min ou >10 % : corriger les durées ; valider sur une nouvelle partie complète. |
-| 3 | Choix du joueur actif : objets puis dé, 20 s (`choix_max`) | Objets abandonnés, temps de lecture, actions ratées ou joueurs en attente. | Au moins 2 joueurs sur 8 n’ont pas le temps de lire/agissent trop tard : essayer 25 s ; si les joueurs terminent régulièrement bien avant la fin, essayer 15 s. |
-| 4 | Choix de route : 12 s (`route_max`) | Routes incomprises, choix manqués, choix finis avant la moitié du délai. | Au moins 2 choix manqués dans la manche : essayer 15 s ; si les huit finissent en ≤3 s sur trois choix, envisager une réduction. |
-| 5 | Pièces de départ : 0 (`pieces_depart`, décision du 19 décembre 2026 ; mesure en 90 minutes : premier achat de la partie au tour 4,4 à 4 joueurs, 3,3 à 8) | Tour du premier achat de Blink et joueurs qui ne peuvent jamais envisager d’achat. | Aucun achat possible avant le tour 4, ou achat de tous dès le tour 1 : en cas de besoin, essayer respectivement 10–12 ou 6–7 pièces (le réglage de départ est 0 : ne changer qu’une valeur à la fois). |
-| 6 | Prix du Blink : 20, 30 ou 40 en 60, 90 ou 120 minutes, plus une fois ce prix par Blink possédé (`prix_blink_par_tours`, `prix_blink_hausse`) | Blinks du meilleur joueur et joueurs à 0 Blink, bonus compris. | Un joueur à 5 Blinks : +5 sur le prix de base. Plus d’un tiers des joueurs à 0 Blink : ne pas toucher au prix, ajouter une catégorie de Blinks filants (`bonus_fin.categories_tirees`). |
+| 3 | Aucune limite de temps sur le plateau ; le Capitaine passe pour un endormi après 30 s | Attentes longues, joueurs pressés par la table, nombre de fois où le Capitaine passe. | ≥3 attentes de plus d’une minute dans la partie : montrer le bouton du Capitaine après 20 s. Ne pas remettre de compte à rebours. |
+| 4 | Ouverture du plateau par paliers (`packages/shared/src/evolution.ts`) | Nouveautés comprises, début trop calme, trop de nouveautés le même tour. | ≥2 joueurs ne savent pas ce qu’une nouveauté change : reculer la suivante d’un tour. |
+| 5 | Pièces de départ : 0 (`pieces_depart`, décision du 19 décembre 2026) | Tour du premier achat de Blink et joueurs qui ne peuvent jamais envisager d’achat. | Aucun achat possible avant le tour 4, ou achat de tous dès le tour 1 : en cas de besoin, essayer respectivement 10–12 ou 6–7 pièces (le réglage de départ est 0 : ne changer qu’une valeur à la fois). |
+| 6 | Prix du Blink : 20, puis 30, puis 40, le même pour toute la table (`prix_blink_paliers`, `prix_blink_portee`) | Nombre de Blinks achetés, pièces qui dorment à la fin, joueurs à 0 Blink. | Moins de 2 Blinks achetés dans la partie, ou plus de 40 pièces par joueur à la fin : baisser les paliers. |
 | 7 | Case Bleue : +4 (`cases.bleue`) | Les joueurs visent-ils les Bleues ? richesse et achats après leur activation. | Au moins la moitié des joueurs finissent une manche complète avec >20 pièces non dépensées et signalent un excès : essayer +3 ; s’ils manquent tous d’argent pour acheter, essayer +5. |
 | 8 | Case Rouge : −2 (`cases.rouge`) | Les pertes sont-elles comprises et ressenties comme justes ? Effet sur la capacité d’achat. | Au moins 2 joueurs rapportent une perte disproportionnée ou sont empêchés d’acheter après une seule Rouge : essayer −1 ; si les pertes n’ont aucun effet ressenti, essayer −3. |
 | 9 | Gains du mini-jeu par rang : 15 à 4 (`gains_mini_jeu_par_rang`) | Pièces restantes, équité des rangs et prime de rattrapage. | ≥20 pièces restantes par joueur en moyenne en fin de partie complète, ou au moins 2 joueurs contestent l’équité : ajuster de 1 pièce le premier et/ou le dernier rang, pas toute la grille. |
 | 10 | Objet gratuit du gagnant : oui, 3 propositions (`mini_jeu.objet_gratuit_gagnant`) | Objet choisi et avantage du gagnant par rapport aux autres. | Au moins 2 joueurs disent que le gain décide trop souvent la partie : réduire à 2 propositions ; garder si le choix reste significatif sans renversement injuste. |
 | 11 | Prix des objets : 11 à 22 (`objets.*.prix`) | Objets choisis/refusés, prix affiché, objets jamais achetés. | Un objet offert au moins 3 fois n’est jamais choisi, ou ≥50 % des refus sont explicitement dus au prix : ajuster uniquement le prix de cet objet. |
 | 12 | Cases Station : 6 sur 78, ouvertes au passage | Visites par joueur (cible ≥1,5 par partie complète) et possibilités d’achat. | Moyenne <1,5 visite par joueur sur partie complète : passer à 8 Stations ; ne pas conclure à partir des deux manches courtes seules. |
-| 13 | Station : 9 objets proposés, 2 exemplaires, 3 achats par passage, fenêtre de 18 s (`boutique.objets_proposes`, `achat_max`) | Refus dus à rupture de stock et attente des joueurs. | Au moins 2 achats refusés pour rupture dans une partie : essayer 3 exemplaires. |
+| 13 | Station : 3, 6 puis 9 objets proposés, 2 exemplaires, 3 achats par passage, sans limite de temps | Refus dus à rupture de stock et attente des joueurs. | Au moins 2 achats refusés pour rupture dans une partie : essayer 3 exemplaires. |
 | 14 | Remise de rattrapage : −30 % (`rattrapage.remise_boutique`) | Le dernier profite-t-il de la remise ? Les autres comprennent-ils et protestent-ils ? | ≥2 protestations de joueurs hors rattrapage, ou remise sans effet sur aucun achat pendant partie complète : essayer −20 % ou −40 % selon le sens observé. |
 | 15 | Prime de mini-jeu de rattrapage : +2 (`rattrapage.prime_mini_jeu`) | Effet sur les rangs inférieurs et perception de l’équité. | Sur au moins 3 mini-jeux, dernier toujours dernier sans rapprocher l’écart, ou ≥2 plaintes de prime excessive : essayer +3 ou +1 respectivement. |
 | 16 | Poids Chaos de rattrapage : bon ×1,4, mauvais ×0,6 (`chaos_bon_x`, `chaos_mauvais_x`) | Effet visible sur les joueurs en retard, sans annuler leur choix. | Après ≥2 Chaos, aucun effet de rapprochement ou avantage jugé excessif par ≥2 joueurs : essayer des valeurs plus proches de 1, dans la plage ×1,2 à ×1,6. |
 | 17 | Plafond/seuil de rattrapage : 6 pièces par tour, écart d’1 Blink (`plafond_pieces_par_tour`, `condition_ecart_blinks`) | Nombre d’activations et plafond atteint. | Activé dans ≥4 tours sur 6 : essayer seuil de 2 Blinks ; jamais activé sur une partie complète alors que l’écart dépasse 1 : réexaminer le seuil, sans dépasser le plafond de 6. |
-| 18 | Poids des événements Chaos : valeurs de `03-cases.md` | Occurrences, rires, frustrations et répétitions. | Un événement apparaît ≥3 fois en 6 tours ou suscite ≥2 réactions négatives : rééquilibrer son poids ou le retirer ; ne pas changer les autres poids sans raison. |
-| 19 | Roulette à la tarte : 6 tartes, +4/−6 (`chaos[tarte].*`) | Suspense, frustration et effet des pertes. | ≥2 joueurs la décrivent comme punitive plutôt que drôle : essayer −4 ou 5 tartes ; si elle ne crée aucun suspense sur plusieurs occurrences, revoir les chances avant la valeur. |
+| 18 | Les 18 événements Chaos, 60 % de mauvais : valeurs de `03-cases.md` | Occurrences, rires, frustrations et répétitions. | Un événement apparaît ≥3 fois en 6 tours ou suscite ≥2 réactions négatives : rééquilibrer son poids ou le retirer ; ne pas changer les autres poids sans raison. |
+| 19 | Braquage du Chaos : la moitié des pièces, 25 au plus (`chaos[braquage].*`) | Crainte, frustration et effet des pertes. | ≥2 joueurs le trouvent punitif plutôt que drôle : essayer 20 au plus. |
 | 20 | Vol de Blink : actif, immunité de 2 tours (`cases.vol_blink`) | Cible, réactions du premier et fréquence d’activation. | ≥2 joueurs dénoncent une frustration forte après un vol, ou le cas ne s’active pas durant une partie complète malgré des passages : essayer immunité de 3 tours ou désactivation selon le problème. |
-| 21 | Cases Cadeau : 4 | Fréquence d’arrivée et valeur perçue. | ≥2 joueurs les trouvent trop fréquentes : essayer 3 cases. |
+| 21 | Cases Cadeau : 6 | Fréquence d’arrivée et valeur perçue. | ≥2 joueurs les trouvent trop fréquentes : essayer 3 cases. |
 | 22 | Navettes : deux ouvertes par tour sur trois (`navettes_ouvertes`) | Les joueurs anticipent-ils l’ouverture et comprennent-ils la carte ? | ≥2 joueurs se trompent deux fois sur les navettes accessibles : essayer une seule ouverte. |
 | 23 | Réapparition du Blink : proche de ceux qui en ont le moins, `parmi` = 1 (`blink.reapparition`), à 5 cases au moins devant chaque joueur (`blink.distance_min`) | Prévisibilité et accès des joueurs en retard. | Même joueur profite de deux apparitions consécutives, ou ≥2 joueurs jugent le placement trop prévisible : essayer `parmi` = 2 ou le hasard. |
 | 24 | Emplacements du Blink : les 36 cases bleues, premier Blink sur P11 | Distance de déplacement et tours nécessaires pour l’atteindre. | ≥2 joueurs signalent une marche excessive et les chronos confirment des tours hors cible : essayer un autre emplacement de départ. |
-| 25 | Catégories de bonus tirées : 2 à 5 selon le nombre de joueurs, un Blink filant au plus par joueur (`bonus_fin.categories_tirees`) | Renversements de classement et compréhension des catégories. | Le bonus inverse le vainqueur et ≥2 joueurs jugent le résultat injuste : essayer une catégorie de moins ; aucune tension et ≥2 joueurs demandent plus d’enjeu : une de plus. |
+| 25 | Catégories de bonus tirées : toujours 3 (`bonus_fin.categories_tirees`, demande de Rocma) | Renversements de classement et compréhension des catégories. | Le bonus inverse le vainqueur et ≥2 joueurs jugent le résultat injuste : baisser d’abord le prix du Blink (ligne 6). |
 | 26 | Valeur du bonus : 1 Blink par catégorie (`bonus_fin.blinks_par_categorie`) | Contribution du bonus au classement et caractère décisif. | Un bonus seul crée un vainqueur jugé injuste par ≥2 joueurs : essayer 0 Blink ; s’il ne change jamais aucun rang et ≥2 joueurs le trouvent insignifiant : essayer 2. |
 | 27 | Liste des catégories : 12 (`06-bonus-de-fin.md`) | Catégories incomprises, impossibles à suivre ou ressenties comme injustes. | ≥2 joueurs ne comprennent pas une catégorie après lecture, ou celle-ci suscite une contestation : retirer/reformuler ; vérifier en particulier « Sans faute » et « Chasseur de Blink ». |
 | 28 | Inventaire max. : 3 (`inventaire_max`) | Fréquence d’inventaire plein et occasions ratées d’achat. | Au moins 3 occasions où un objet souhaité est bloqué et les joueurs le regrettent : essayer 4 emplacements. |
 | 29 | Objets utilisables par tour : 2 | Durée du récap et décisions d’utilisation. | ≥2 joueurs souhaitent un troisième objet et récap <20 s : essayer 3 ; récap >30 s ou confusion répétée : essayer 1. |
 | 30 | Scènes : 8 s au plus chacune, pas de plafond de nombre (`scene_max`) | Nombre de scènes, durée totale et lisibilité à huit. | Durée cumulée des scènes >20 s sur ≥2 tours : essayer 6 s ; noter si les scènes deviennent incompréhensibles. |
-| 31 | Dé automatique d’un joueur présent inactif : 20 s ; absent : 1,5 s (`choix_max`, `auto_absent`) | Retards fréquents, attentes et lancers automatiques. | ≥2 attentes de 20 s jugées trop longues, avec joueurs régulièrement inactifs : essayer 15 s ; ne réduire que si l’action reste compréhensible. |
+| 31 | Un joueur déconnecté joue seul après 1,5 s (`auto_absent`) | Tours joués tout seuls à cause d’un téléphone en veille. | ≥2 tours perdus sans que le joueur soit parti : essayer 3 s. |
 | 32 | Arrivée en partie : jusqu’au tour 3 | Admission au tour 2, état initial et écart avec les autres. | Écart du nouvel arrivant >2,5 Blinks à cause de l’absence de rattrapage, ou ≥2 joueurs jugent son arrivée trop tardive : limiter au tour 2 ou interdire ensuite. |
-| 33 | Plafond mini-jeu : 420 s tout compris, 300 s de jeu au moins (`duree.mini_jeu_plafond_s`) | Temps d’intro, jeu, résultats et temps total. | Un mini-jeu est coupé avant sa fin, ou lasse ≥2 joueurs : revoir le nombre de ses manches. |
+| 33 | Longueur des mini-jeux : nombre de manches de chacun (`declaration.manches`), aucune durée minimale, 15 min au plus | Temps d’intro, jeu, résultats et temps total. | Un mini-jeu est coupé avant sa fin, ou lasse ≥2 joueurs : revoir le nombre de ses manches. |
 | 34 | Annulation mini-jeu : prime au rang médian `⌈N/2⌉` | Si annulation, rang attribué et contestation des joueurs. | Si l’annulation place un joueur à un rang incohérent ou si ≥2 joueurs contestent la prime : corriger la règle ; sans annulation, conserver le réglage et marquer « non observé ». |
 | 35 | Lisibilité à 8 : huit pions décalés | À 3 m, identifier pion, pseudo, couleur et rang ; vérifier en niveaux de gris/émulations de daltonisme si possible. | Un joueur ne repère pas son pion ou son rang en 3 s, ou ≥2 demandent de l’aide : corriger taille/contraste/étiquette avec la DA ; la silhouette doit rester distincte sans couleur. |
 | 36 | Attente du dé quand on peut parier : 5 s au moins (`paris_min`) | Joueurs qui n’ont pas le temps de choisir ; joueur actif qui s’impatiente. | ≥2 joueurs ratent leur pari faute de temps : essayer 6 s ; ≥2 trouvent l’attente longue : essayer 4 s. |
@@ -197,7 +200,7 @@ Valeurs initiales reprises de `game-design/09-reglages-de-test.md`. Un seuil ci-
 
 | Mesure | Cible de départ | Résultat |
 |---|---|---|
-| Durée réelle d’une manche | 7 min 45 à 3 joueurs, 10 min 10 à 8 | |
+| Durée réelle d’une manche | 7 min 33 à 3 joueurs, 10 min 28 à 8 | |
 | Blinks par joueur avant bonus | 1 à 4 joueurs, 0,5 à 8 | |
 | Écart premier/dernier avant bonus | 1 à 2,5 | |
 | Pièces non dépensées en fin de partie complète | Moins de 20 | |

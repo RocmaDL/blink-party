@@ -1,0 +1,474 @@
+{
+ "commun.a_toi": {
+  "texte": "À toi de jouer !",
+  "ms": 1346
+ },
+ "commun.regarde_tele": {
+  "texte": "Regardez tous la télé.",
+  "ms": 1760
+ },
+ "commun.entrainement": {
+  "texte": "D’abord, un essai pour rire. Il ne compte pas.",
+  "ms": 3156
+ },
+ "commun.cette_fois": {
+  "texte": "Fini l’essai. Cette fois, ça compte !",
+  "ms": 2609
+ },
+ "commun.derniere_manche": {
+  "texte": "Attention, dernière manche !",
+  "ms": 1167
+ },
+ "commun.temps": {
+  "texte": "Plus que quelques secondes !",
+  "ms": 1099
+ },
+ "commun.resultats": {
+  "texte": "Et voilà les résultats.",
+  "ms": 871
+ },
+ "commun.mini_jeu": {
+  "texte": "C’est l’heure du mini-jeu !",
+  "ms": 1064
+ },
+ "commun.tout_le_monde": {
+  "texte": "Tout le monde a répondu. On regarde !",
+  "ms": 2679
+ },
+ "commun.filants": {
+  "texte": "Trois Blinks filants à gagner. Tout peut encore changer.",
+  "ms": 3255
+ },
+ "commun.podium": {
+  "texte": "Et la victoire revient à…",
+  "ms": 1470
+ },
+ "commun.souvenirs": {
+  "texte": "Vos dessins et vos mèmes sont gardés. Scannez le code pour les revoir.",
+  "ms": 3916
+ },
+ "nouveaute.rouges": {
+  "texte": "Du nouveau sur le plateau ! Les cases rouges te prennent des pièces.",
+  "ms": 4767
+ },
+ "nouveaute.paris": {
+  "texte": "Vous pouvez parier ! Devinez le dé des autres, même à l’avance, depuis votre téléphone.",
+  "ms": 6410
+ },
+ "nouveaute.navettes": {
+  "texte": "Les navettes arrivent ! Un raccourci pour changer de quartier.",
+  "ms": 2660
+ },
+ "nouveaute.boutique": {
+  "texte": "La boutique ouvre ses portes ! Achète des objets, et joue-les avant ton dé.",
+  "ms": 4613
+ },
+ "nouveaute.chaos": {
+  "texte": "Oh non. Les cases Chaos sont là. Personne ne sait ce qui va tomber.",
+  "ms": 4248
+ },
+ "nouveaute.attractions": {
+  "texte": "De nouveaux lieux ouvrent dans chaque quartier. Et si tu tombes sur quelqu’un, c’est le duel !",
+  "ms": 6685
+ },
+ "nouveaute.final": {
+  "texte": "Derniers tours ! La nuit tombe, tout compte double. La boutique sort ses meilleurs objets.",
+  "ms": 5115
+ },
+ "notion.blink": {
+  "texte": "Voilà le Blink ! C’est lui qui fait gagner. Tu peux l’acheter en passant dessus.",
+  "ms": 4780
+ },
+ "notion.blink.rappel": {
+  "texte": "Le Blink est devant toi. Tu l’achètes, ou tu le laisses ?",
+  "ms": 2996
+ },
+ "notion.citerne": {
+  "texte": "La Citerne garde les pièces perdues. Arrête-toi pile dessus : tout est pour toi.",
+  "ms": 5073
+ },
+ "notion.citerne.rappel": {
+  "texte": "Pile sur la Citerne : tout est pour toi.",
+  "ms": 1871
+ },
+ "notion.station": {
+  "texte": "Bienvenue à la boutique. Touche un objet pour savoir à quoi il sert.",
+  "ms": 4517
+ },
+ "notion.station.rappel": {
+  "texte": "La boutique : des objets contre des pièces.",
+  "ms": 3010
+ },
+ "notion.objets": {
+  "texte": "Un objet se joue au début de ton tour, avant le dé.",
+  "ms": 3020
+ },
+ "notion.objets.rappel": {
+  "texte": "Pense à tes objets, avant le dé.",
+  "ms": 1902
+ },
+ "notion.navette": {
+  "texte": "La navette te change de quartier en un seul pas.",
+  "ms": 3025
+ },
+ "notion.navette.rappel": {
+  "texte": "La navette : un raccourci.",
+  "ms": 2023
+ },
+ "notion.chaos": {
+  "texte": "Case Chaos. Bonne chance.",
+  "ms": 2474
+ },
+ "notion.chaos.rappel": {
+  "texte": "Encore le Chaos.",
+  "ms": 1245
+ },
+ "notion.rattrapage": {
+  "texte": "Les derniers paient moins cher à la boutique.",
+  "ms": 1696
+ },
+ "notion.rattrapage.rappel": {
+  "texte": "Petit coup de pouce pour les derniers.",
+  "ms": 1551
+ },
+ "notion.tournesol": {
+  "texte": "Le Grand Tournesol n’ouvre qu’une route. Paie, et il se tourne.",
+  "ms": 4116
+ },
+ "notion.tournesol.rappel": {
+  "texte": "Paie pour tourner le Tournesol.",
+  "ms": 2070
+ },
+ "notion.serre": {
+  "texte": "La Serre vend des graines. Plantes-en une : qui passe dessus te paie.",
+  "ms": 4513
+ },
+ "notion.serre.rappel": {
+  "texte": "Une graine plantée te rapporte des pièces.",
+  "ms": 2570
+ },
+ "notion.lunette": {
+  "texte": "La Lunette envoie le Blink dans le quartier de ton choix.",
+  "ms": 3136
+ },
+ "notion.lunette.rappel": {
+  "texte": "La Lunette déplace le Blink.",
+  "ms": 2500
+ },
+ "notion.pie": {
+  "texte": "La Pie vole pour toi. Des pièces, ou même un Blink.",
+  "ms": 4337
+ },
+ "notion.pie.rappel": {
+  "texte": "La Pie vole pour toi.",
+  "ms": 1554
+ },
+ "notion.cueillette": {
+  "texte": "Cueille des pommes, une par une. La véreuse te fait tout perdre.",
+  "ms": 3710
+ },
+ "notion.cueillette.rappel": {
+  "texte": "Arrête-toi avant la pomme véreuse.",
+  "ms": 1984
+ },
+ "notion.duel": {
+  "texte": "Case occupée : duel de dés ! Le plus petit paie l’autre.",
+  "ms": 3783
+ },
+ "notion.duel.rappel": {
+  "texte": "Duel de dés !",
+  "ms": 1523
+ },
+ "notion.crepuscule": {
+  "texte": "La nuit tombe. Jusqu’à la fin, tout compte double.",
+  "ms": 3831
+ },
+ "notion.crepuscule.rappel": {
+  "texte": "La nuit, tout compte double.",
+  "ms": 2030
+ },
+ "notion.paris": {
+  "texte": "Parie sur le dé des autres, depuis ton téléphone.",
+  "ms": 2373
+ },
+ "notion.paris.rappel": {
+  "texte": "Pense à tes paris.",
+  "ms": 1552
+ },
+ "notion.blinks_filants": {
+  "texte": "À la fin, trois Blinks filants récompensent les plus forts.",
+  "ms": 3306
+ },
+ "notion.blinks_filants.rappel": {
+  "texte": "Il reste trois Blinks filants à gagner.",
+  "ms": 2230
+ },
+ "chaos.alerte": {
+  "texte": "Alerte ! Alerte ! Case Chaos !",
+  "ms": 2017
+ },
+ "chaos.mauvais": {
+  "texte": "Ça va faire mal.",
+  "ms": 1528
+ },
+ "chaos.bon": {
+  "texte": "Ouf ! Quelle chance !",
+  "ms": 1845
+ },
+ "chaos.braquage": {
+  "texte": "Braquage ! La moitié de tes pièces disparaît.",
+  "ms": 2446
+ },
+ "chaos.retour_depart": {
+  "texte": "Retour à la case départ !",
+  "ms": 1209
+ },
+ "chaos.blink_perdu": {
+  "texte": "Non ! Tu perds un Blink !",
+  "ms": 1494
+ },
+ "chaos.purge": {
+  "texte": "La grande purge ! Plus personne n’a d’objet.",
+  "ms": 2120
+ },
+ "chaos.impot": {
+  "texte": "Impôt surprise ! Tout le monde passe à la caisse.",
+  "ms": 3088
+ },
+ "chaos.troc_total": {
+  "texte": "Troc total ! Vous échangez toutes vos pièces.",
+  "ms": 3520
+ },
+ "chaos.bombe": {
+  "texte": "Une bombe ! Tous ceux qui sont autour vont le sentir.",
+  "ms": 3449
+ },
+ "chaos.boulet": {
+  "texte": "Un boulet au pied. Ton prochain dé est coupé en deux.",
+  "ms": 2749
+ },
+ "chaos.prison": {
+  "texte": "En prison ! Tu passeras ton prochain tour.",
+  "ms": 3377
+ },
+ "chaos.recul": {
+  "texte": "Marche arrière ! Dix cases !",
+  "ms": 1987
+ },
+ "chaos.blink_senvole": {
+  "texte": "Le Blink s’envole. Il se pose ailleurs.",
+  "ms": 2568
+ },
+ "chaos.jackpot": {
+  "texte": "Jackpot ! Vingt-cinq pièces !",
+  "ms": 2125
+ },
+ "chaos.robin": {
+  "texte": "Robin des bois ! Le premier paie pour toi.",
+  "ms": 2200
+ },
+ "chaos.rejoue": {
+  "texte": "Tu rejoues tout de suite !",
+  "ms": 1645
+ },
+ "chaos.blink_cadeau": {
+  "texte": "Incroyable ! Un Blink gratuit !",
+  "ms": 2627
+ },
+ "chaos.pluie": {
+  "texte": "Il pleut des pièces pour tout le monde !",
+  "ms": 2005
+ },
+ "chaos.teleport_blink": {
+  "texte": "Tu réapparais juste devant le Blink !",
+  "ms": 2094
+ },
+ "chaos.cadeau_mystere": {
+  "texte": "Un colis tombe du ciel.",
+  "ms": 1463
+ },
+ "objet.de_double": {
+  "texte": "Le dé double. Tu lances deux dés au lieu d’un.",
+  "ms": 2857
+ },
+ "objet.de_choisi": {
+  "texte": "Le dé choisi. Tu décides toi-même du chiffre.",
+  "ms": 2506
+ },
+ "objet.demi_tour": {
+  "texte": "Le demi-tour. Tu avances à l’envers pour ce tour.",
+  "ms": 3278
+ },
+ "objet.cle_navette": {
+  "texte": "La clé de navette. Toutes les navettes s’ouvrent pour toi.",
+  "ms": 3920
+ },
+ "objet.main_baladeuse": {
+  "texte": "La main baladeuse. Elle pique des pièces à un joueur.",
+  "ms": 3324
+ },
+ "objet.ancre": {
+  "texte": "L’ancre. Le prochain dé d’un joueur est coupé en deux.",
+  "ms": 3413
+ },
+ "objet.peau_de_banane": {
+  "texte": "La peau de banane. Un piège, posé devant un joueur : le premier qui s’y arrête perd des pièces.",
+  "ms": 6072
+ },
+ "objet.echangeur": {
+  "texte": "L’échangeur. Tu prends la place d’un autre joueur.",
+  "ms": 2987
+ },
+ "objet.bouclier": {
+  "texte": "Le bouclier. Il bloque la prochaine attaque contre toi.",
+  "ms": 3780
+ },
+ "objet.graine": {
+  "texte": "La graine. Plante-la : qui passe dessus te paie.",
+  "ms": 3092
+ },
+ "rappel.ca-va-sauter": {
+  "texte": "Ça va sauter ! Un mot avec les lettres, et vite.",
+  "ms": 3218
+ },
+ "rappel.tout-pour-ma-pomme": {
+  "texte": "Tout pour ma pomme ! Partager, ou rafler.",
+  "ms": 2833
+ },
+ "rappel.roulette-a-tartes": {
+  "texte": "La roulette à tartes ! Vise bien.",
+  "ms": 2365
+ },
+ "rappel.balade-mystere": {
+  "texte": "Balade ministère ! Où sommes-nous ?",
+  "ms": 1400
+ },
+ "rappel.blind-test": {
+  "texte": "Blind test ! Ouvrez grand les oreilles.",
+  "ms": 2366
+ },
+ "rappel.meme-pas-peur": {
+  "texte": "Mème pas peur ! Fais-nous rire.",
+  "ms": 1712
+ },
+ "rappel.trait-pour-trait": {
+  "texte": "Trait pour trait ! À vos crayons.",
+  "ms": 1795
+ },
+ "rappel.compte-juste": {
+  "texte": "Compte juste ! Ouvre l’œil.",
+  "ms": 2085
+ },
+ "sauter.chaud": {
+  "texte": "Ça chauffe.",
+  "ms": 723
+ },
+ "sauter.vite": {
+  "texte": "Vite, vite, vite !",
+  "ms": 985
+ },
+ "sauter.critique": {
+  "texte": "Alerte nucléaire ! Évacuez la salle !",
+  "ms": 2645
+ },
+ "sauter.panique": {
+  "texte": "Elle va sauter ! Elle va sauter !",
+  "ms": 1955
+ },
+ "sauter.boum": {
+  "texte": "Boum !",
+  "ms": 765
+ },
+ "sauter.elimine": {
+  "texte": "Éliminé !",
+  "ms": 596
+ },
+ "sauter.duel": {
+  "texte": "Plus que deux. Respirez.",
+  "ms": 1619
+ },
+ "sauter.gagne": {
+  "texte": "Le dernier debout a gagné !",
+  "ms": 1540
+ },
+ "pomme.coffre": {
+  "texte": "Un nouveau coffre arrive. Partager, ou rafler ?",
+  "ms": 3356
+ },
+ "pomme.revelation": {
+  "texte": "Ouvrez les mains !",
+  "ms": 978
+ },
+ "pomme.seul": {
+  "texte": "Une seule main dans le coffre. Elle prend tout !",
+  "ms": 2920
+ },
+ "pomme.plusieurs": {
+  "texte": "Trop de voleurs ! Les honnêtes se partagent le coffre.",
+  "ms": 3460
+ },
+ "pomme.partage": {
+  "texte": "Que des gens honnêtes. On partage.",
+  "ms": 2315
+ },
+ "tartes.vise": {
+  "texte": "Qui vas-tu viser ?",
+  "ms": 811
+ },
+ "tartes.tarte": {
+  "texte": "En pleine figure !",
+  "ms": 759
+ },
+ "tartes.confettis": {
+  "texte": "Des confettis ! Ouf.",
+  "ms": 1957
+ },
+ "balade.ou": {
+  "texte": "Où sommes-nous ?",
+  "ms": 913
+ },
+ "balade.revelation": {
+  "texte": "Et c’était…",
+  "ms": 888
+ },
+ "blind.ecoute": {
+  "texte": "Écoutez bien.",
+  "ms": 929
+ },
+ "blind.reponse": {
+  "texte": "La réponse était…",
+  "ms": 1665
+ },
+ "blind.film": {
+  "texte": "Attention, celui-ci vient d’un écran.",
+  "ms": 1958
+ },
+ "meme.ecris": {
+  "texte": "À vos claviers. Faites-nous rire !",
+  "ms": 2392
+ },
+ "meme.vote": {
+  "texte": "Alors, drôle ou pas drôle ?",
+  "ms": 1588
+ },
+ "meme.coeur": {
+  "texte": "Quel est ton préféré ? Donne ton coup de cœur.",
+  "ms": 2523
+ },
+ "trait.choisis": {
+  "texte": "Choisis ton mot, et dessine.",
+  "ms": 1322
+ },
+ "trait.trouve": {
+  "texte": "Trouvé !",
+  "ms": 1010
+ },
+ "compte.compte": {
+  "texte": "Comptez bien !",
+  "ms": 626
+ },
+ "compte.combien": {
+  "texte": "Alors, combien ?",
+  "ms": 1365
+ }
+}

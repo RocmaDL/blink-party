@@ -14,7 +14,7 @@ import { REGISTRE_MINI_JEUX } from "../../src/mini-jeux/index.js";
 import type { ModuleMiniJeu } from "../../src/mini-jeux/contrat.js";
 import { PiloteBots } from "../../src/mini-jeux/pilote-bots.js";
 import { chronoMiniJeu, versJoueurMiniJeu } from "../../src/moteur/mini-jeu-moteur.js";
-import { MESSAGE_MAX_OCTETS, VUE_MAX_OCTETS, verifierModule } from "../../src/mini-jeux/verification.js";
+import { DUREE_TOTALE_MAX_S, MESSAGE_MAX_OCTETS, VUE_MAX_OCTETS, verifierModule } from "../../src/mini-jeux/verification.js";
 import { avancerJusqua, type Banc } from "../aides.js";
 import { avancerJusquaSousPhase, bancMiniJeu, instanceTest } from "../aides-mini-jeu.js";
 
@@ -35,15 +35,16 @@ export type Perturbation = (banc: Banc, etape: "intro" | "jeu" | "milieu" | "res
 
 /**
  * Joue un mini-jeu complet par le moteur avec `n` joueurs (`humains` humains, les autres bots). Les humains sont joués
- * par le bot du jeu, montré à leur téléphone par un second pilote ; `perturber` peut agir à chaque étape.
+ * par le bot du jeu, montré à leur téléphone par un second pilote ; `perturber` peut agir à chaque étape. Le film et
+ * l’entraînement sont sautés, sauf avec `entrainement: true`.
  */
 export function jouerParcours(
   m: ModuleMiniJeu,
   n: number,
-  options: { graine?: number; humains?: number; botsActifs?: boolean; humainsJouent?: boolean; avantJeu?: (banc: Banc) => void; milieu?: (banc: Banc) => void; sousPhaseCible?: "intro" | "jeu" | "resultats"; action?: (banc: Banc) => void } = {},
+  options: { graine?: number; humains?: number; botsActifs?: boolean; humainsJouent?: boolean; entrainement?: boolean; avantJeu?: (banc: Banc) => void; milieu?: (banc: Banc) => void; sousPhaseCible?: "intro" | "jeu" | "resultats"; action?: (banc: Banc) => void } = {},
 ): Parcours {
   const graine = options.graine ?? 99;
-  const { banc, fin } = bancMiniJeu(m.declaration.id, n, { graine, humains: options.humains, botsActifs: options.botsActifs });
+  const { banc, fin } = bancMiniJeu(m.declaration.id, n, { graine, humains: options.humains, botsActifs: options.botsActifs, entrainement: options.entrainement });
   const refus: ErreurJeu[] = [];
   try {
     const humains = banc.partie.s.joueurs.filter((j) => !j.estBot);
@@ -91,7 +92,7 @@ export function jouerParcours(
       banc.horloge.avancer(Math.min(12_000, m.declaration.dureeJeuSecondes * 400));
       options.milieu(banc);
     }
-    avancerJusqua(banc, () => banc.partie.s.phase !== "mini_jeu", 600_000, 50);
+    avancerJusqua(banc, () => banc.partie.s.phase !== "mini_jeu", (DUREE_TOTALE_MAX_S + 60) * 1000, 50);
     const mj = banc.partie.s.miniJeu;
     return { banc, classement: mj?.classement ?? null, annule: mj?.annule ?? false, vues: banc.rec.vues.filter((v) => v.miniJeuId === m.declaration.id), refus };
   } finally {
@@ -210,6 +211,23 @@ export function verifierConformiteMiniJeu(m: ModuleMiniJeu): void {
       const r = jouerParcours(m, n, { humains: 1, botsActifs: true, humainsJouent: false });
       expect(r.annule).toBe(false);
       expect(new Set(r.classement).size).toBe(n);
+      expect(erreurs.mock.calls).toEqual([]);
+    });
+
+    it("première fois dans la partie : le film, un entraînement jeté, puis le vrai jeu avec une instance neuve", () => {
+      const vus: boolean[] = [];
+      const suivi: ModuleMiniJeu = {
+        ...m,
+        creer(ctx) {
+          vus.push(ctx.entrainement);
+          return m.creer(ctx);
+        },
+      };
+      registre.set(decl.id, suivi);
+      const r = jouerParcours(suivi, decl.joueursMin, { entrainement: true });
+      expect(vus).toEqual([true, false]);
+      expect(r.annule).toBe(false);
+      expect(new Set(r.classement).size).toBe(decl.joueursMin);
       expect(erreurs.mock.calls).toEqual([]);
     });
 

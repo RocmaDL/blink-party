@@ -2,6 +2,8 @@
 
 Noms et couleurs sont **de travail** ; la direction artistique les remplacera. Chaque case est un module : un fichier qui déclare son nom, sa couleur, son effet et sa scène, enregistré dans le registre des cases sans toucher au moteur.
 
+Règles revues le 28 décembre 2026 (`docs/superpowers/specs/2026-12-28-retours-soiree.md`). Les cases s’ouvrent peu à peu : une case encore fermée se montre et se joue comme une case +2 (`packages/shared/src/evolution.ts`).
+
 ## Gabarit d’un module de case
 
 ```ts
@@ -49,7 +51,7 @@ Les nombres de cases ci-dessous sont ceux du Potager de Saturne (78 cases et la 
 | --- | --- |
 | Couleur de travail | Jaune |
 | Déclencheur | **Passage** ou arrêt |
-| Effet | Le joueur qui a assez de pièces achète d’office 1 Blink à son prix : le prix de base de la partie (20, 30 ou 40 pièces), plus une fois ce prix par Blink qu’il possède déjà (`02-economie.md`, « Prix du Blink »). L’achat se fait en traversant la case, en s’y arrêtant, ou avant de bouger si le joueur commence son tour dessus. Aucune question au téléphone, un seul Blink par tour (décision de Rocma, 22 décembre 2026). Sans assez de pièces, rien ne se passe. Un arrêt sur cette case ne donne pas les pièces de la case Bleue. |
+| Effet | Le joueur qui a assez de pièces choisit d’acheter 1 Blink ou de le laisser, au prix du moment : 20, 30 puis 40 pièces, le même pour toute la table (`02-economie.md`, « Prix du Blink »). La question vient en traversant la case, en s’y arrêtant, ou avant de bouger si le joueur commence son tour dessus. Un seul Blink par tour. Sans assez de pièces, aucune question. Un bot achète, un absent n’achète pas. Un arrêt sur cette case ne donne pas les pièces de la case Bleue. |
 | Texte télé | « {Pseudo} achète un Blink ! » |
 | Scène | Scène de l’achat (5,2 s, `achat_blink`), puis nouvelle place du Blink (3 s, `blink_deplace`) |
 | Particularité | Une seule case Blink à la fois ; c’est une case Bleue quand le Blink est ailleurs. **Premier Blink de la partie : P11** (décision du 21 décembre 2026). Après un achat, le Blink change de place **immédiatement**. Il ne se pose **jamais sur la case d’un joueur, ni à moins de 5 cases devant un joueur** (`blink.distance_min`), acheteur compris, et le compte passe aussi par les navettes, ouvertes ou non (décision de Rocma, 22 décembre 2026). Parmi les cases Bleues permises, il prend celle qui a la plus petite distance moyenne aux joueurs **qui ont le moins de Blinks** (`blink.reapparition`, `parmi` = 1, `bruit` = 0). |
@@ -59,19 +61,19 @@ Les nombres de cases ci-dessous sont ceux du Potager de Saturne (78 cases et la 
 | --- | --- |
 | Couleur de travail | Vert |
 | Déclencheur | **Passage** ou arrêt |
-| Effet | Ouvre la Station : 9 objets proposés (`boutique.objets_proposes`), 2 exemplaires de chaque pour la manche, 3 achats au plus par passage (`cases.boutique_achats_max`) (`04-objets-et-boutique.md`). |
+| Effet | Ouvre la Station : 3 objets en vente à l’ouverture de la boutique, 6 quand le Chaos arrive, les 9 à la fin, 2 exemplaires de chaque pour la manche, 3 achats au plus par passage (`cases.boutique_achats_max`) (`04-objets-et-boutique.md`). |
 | Texte télé | « {Pseudo} entre à la Station. » |
-| Scène | Fenêtre de 12 s au plus (`achat_max`), une seule par tour. Le pion d’un joueur qui ne fait que passer fait halte, puis finit ses pas (décision de Rocma, 22 décembre 2026). |
+| Scène | Le téléphone demande d’abord « Entrer » ou « Passer » ; passer ne montre rien à la télé. Fenêtre sans limite de temps, une seule par tour. Le pion fait halte, puis finit ses pas. |
 | Remarque | 6 cases sur 78 : une par quartier sur la boucle, deux sur la route extérieure. Un joueur qui ne peut rien acheter passe sans s’arrêter ; s’il finit son tour sur la case, il lit « Rien à ta portée pour l’instant. » |
 
 ### Chaos
 | | |
 | --- | --- |
-| Couleur de travail | Violet |
+| Couleur de travail | Rouge, avec une tête de mort : on doit la craindre |
 | Déclencheur | Arrêt |
-| Effet | Tirage d’un événement dans la liste ci-dessous. Poids favorables ×1,4 et défavorables ×0,6 pour les joueurs en rattrapage. |
+| Effet | Tirage d’un événement dans la liste ci-dessous, jamais deux mauvais de suite pour le même joueur. On ne peut pas la refuser. Poids favorables ×1,4 et défavorables ×0,6 pour les joueurs en rattrapage. |
 | Texte télé | Phrase propre à l’événement |
-| Scène | Bulle de 4 s ou scène de 6 à 12 s selon l’événement |
+| Scène | 7 s (`chaos`) : sirène, écran qui tremble, puis l’événement en une phrase |
 | Remarque | 11 cases sur 78. |
 
 ## Cases additionnelles proposées
@@ -93,7 +95,7 @@ Règles communes à la Serre, la Lunette, la Pie et la Cueillette :
 
 - Le pion fait halte **en passant ou en s’arrêtant**, comme à la Station, puis finit ses pas. Une fois par tour devant chacune.
 - Il ne s’arrête que si le joueur peut y faire quelque chose. Un joueur absent ne fait jamais halte.
-- La question dure 12 s (`attraction_max`). Sans réponse, rien n’est acheté ni volé.
+- Le téléphone demande d’abord « Entrer » ou « Passer », sans limite de temps. Passer ne coûte ni animation ni caméra.
 - La télé montre les choix en même temps que le téléphone ; un choix impossible reste affiché, grisé, avec la raison.
 
 | Attraction | Case | Ce qu’elle propose | Réglages |
@@ -101,7 +103,7 @@ Règles communes à la Serre, la Lunette, la Pie et la Cueillette :
 | **La Serre** (Potager) | B1a | Une Graine à 5 pièces (`04-objets-et-boutique.md`). Plantée, elle devient une **Pousse** : tout autre joueur qui passe dessus ou s’y arrête verse 5 pièces à son propriétaire, ou ce qu’il a. | `objets.graine.prix`, `pousses.peage`, `pousses.par_joueur` = 2 |
 | **La Lunette** (Observatoire) | B2c | Payer 10 pièces et choisir le quartier où le Blink part se poser. Seuls les quartiers où il a une place permise sont proposés ; la case est tirée au hasard dans le quartier. | `lunette.prix` |
 | **La Pie** (Port) | B3c, type `vol_blink` | Voler 5 pièces à un joueur, gratuitement, ou un Blink, au prix du prochain Blink du voleur plus 10 pièces. | `pie.vol`, `pie.supplement_blink` |
-| **La Cueillette** (Verger) | B4b | Un arbre de 6 pommes, dont une véreuse. Chaque bonne pomme met 3 pièces au panier ; la véreuse fait tout perdre. On s’arrête quand on veut. Après cinq bonnes pommes, ou si le temps est écoulé, le panier est gardé. | `cueillette.pommes`, `cueillette.par_pomme` |
+| **La Cueillette** (Verger) | B4b | Un arbre de 6 pommes, dont une véreuse. Chaque bonne pomme met 3 pièces au panier ; la véreuse fait tout perdre. On s’arrête quand on veut. Après cinq bonnes pommes, le panier est gardé. | `cueillette.pommes`, `cueillette.par_pomme` |
 
 **La Pie remplace la case Vol de Blink**, qui volait gratuitement au joueur de tête. Elle ne peut rien contre un joueur protégé (Bouclier, ou immunité de 2 tours après un vol de Blink), en veille, sans pièces ou sans Blink. Un voleur qui a déjà 4 Blinks ne peut pas en prendre un de plus. Le Bouclier arrête aussi le vol de pièces, sans être consommé. Le prix payé pour un Blink ne coule pas dans la Citerne.
 
@@ -112,11 +114,11 @@ Règles communes à la Serre, la Lunette, la Pie et la Cueillette :
 | --- | --- |
 | Déclencheur | Arrêt pile dessus |
 | Effet | Le joueur prend toutes les pièces de la Citerne. Elle repart de 5. |
-| Ce qui y coule | Case rouge, facture, tarte, grand arrosage, prix payés au Tournesol, à la Serre et à la Lunette. Un seul point du moteur : `ApiEffets.perdrePieces`. |
+| Ce qui y coule | Case rouge, pièces perdues au Chaos, grand arrosage, paris perdus, prix payés au Tournesol, à la Serre et à la Lunette. Un seul point du moteur : `ApiEffets.perdrePieces`. |
 | Limites | 10 pièces au début de la partie, 40 au plus (`citerne`). Au-delà, les pièces sont perdues. |
 
 ### Le duel de dés (partout)
-Un pion qui **finit son lancer sur une case occupée** défie l’occupant, après l’effet de la case. Chacun lance un dé depuis son téléphone. Le plus petit verse 5 pièces à l’autre (`duel.mise`), le double au Crépuscule, ou ce qu’il a. Égalité : rien. Pas de duel sur la place de départ, ni après une téléportation, un recul ou un échange de places (`01-boucle-de-tour.md`).
+Une fois les attractions ouvertes, un pion qui **finit son lancer sur une case occupée** défie l’occupant, après l’effet de la case. Chacun lance un dé depuis son téléphone. Le plus petit verse 5 pièces à l’autre (`duel.mise`), le double au Crépuscule, ou ce qu’il a. Égalité : rien. Pas de duel sur la place de départ, ni après une téléportation, un recul ou un échange de places (`01-boucle-de-tour.md`).
 
 ### Autres idées, non retenues pour le 31
 
@@ -126,30 +128,34 @@ Un pion qui **finit son lancer sur une case occupée** défie l’occupant, apr�
 | Duel pacifique | Mini-pari entre le joueur et un autre : pile ou face de pièces | Fait le 22 décembre : le duel de dés, ci-dessus |
 | Case Départ | Un bonus de 2 pièces en passant | Pas de départ sur un anneau |
 
-## Événements Chaos (14, poids sur 100)
+## Événements Chaos (18, poids sur 100)
 
-Tirage pondéré. Les poids sont dans `simulation/reglages.json`.
+Liste du 28 décembre 2026 : Rocma voulait une case que l’on craint. 70 de poids pour les mauvais, 30 pour les bons. Un événement sans effet possible n’est pas tiré, et un mauvais tirage est toujours suivi d’un bon pour le même joueur : à la table, on voit donc 60 % de mauvais (200 parties simulées). Poids et montants : clé `chaos` de `reglages.json` ; code : `apps/server/src/cases/chaos/`, un fichier par événement.
 
-| # | Nom de travail | Poids | Effet exact | Type | Texte télé | Scène |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | Pluie de pièces | 12 | +5 pièces | Favorable | « Il pleut des pièces sur {Pseudo}. » | Bulle |
-| 2 | Facture surprise | 8 | −5 pièces (jamais sous 0) | Défavorable | « Une facture tombe sur {Pseudo}. » | Bulle |
-| 3 | Roulette à la tarte | 10 | 6 tartes face cachée sur le téléphone, 1 piégée. Le joueur en touche une. Tarte normale : +4 pièces. Tarte piégée : −6 pièces et la tarte atterrit sur son pion à la télé. | Favorable (espérance +2,3) | « {Pseudo} choisit une tarte… » | 10 s |
-| 4 | Échange de pièces | 6 | Échange son nombre de pièces avec un joueur au hasard, la variation étant plafonnée à 8 pour chacun | Défavorable | « {Pseudo} et {Autre} échangent leurs bourses. » | 8 s |
-| 5 | Tournée générale | 6 | Donne 1 pièce à jusqu’à 4 autres joueurs tirés au hasard (selon ses pièces) | Défavorable | « {Pseudo} offre sa tournée. » | Bulle |
-| 6 | Téléportation | 8 | Le pion saute sur une case au hasard. L’arrivée n’active pas la case. | Favorable | « {Pseudo} disparaît… et réapparaît ailleurs. » | 5 s |
-| 7 | Recul | 8 | Le pion recule de 3 cases sur la route principale. L’arrivée n’active pas la case. | Défavorable | « {Pseudo} recule de 3 cases. » | 4 s |
-| 8 | Pot commun | 8 | Chaque autre joueur verse 1 pièce (ou ce qu’il a), le joueur empoche le pot | Favorable | « Tout le monde cotise pour {Pseudo}. » | 6 s |
-| 9 | Cadeau mystère | 7 | Un objet gratuit au hasard ; inventaire plein : +3 pièces | Favorable | « {Pseudo} trouve un colis. » | 4 s |
-| 10 | Taxe du premier | 7 | Le premier du classement donne 4 pièces au joueur. Si le joueur est lui-même premier, il gagne 2 pièces. | Favorable | « Le premier paie la taxe. » | 8 s |
-| 11 | Aubaine du dernier | 6 | +8 pièces si le joueur est dernier du classement, +2 sinon | Favorable | « Les derniers sont les rois ! » | 5 s |
-| 12 | Blink qui s’envole | 4 | Le Blink change de place, même sans achat (nouvel emplacement choisi comme après un achat) | Défavorable | « Le Blink s’envole ! » | 6 s |
-| 13 | Danse des places | 6 | Le joueur échange sa position avec un joueur au hasard | Défavorable | « {Pseudo} et {Autre} changent de place. » | 8 s |
-| 14 | Dette effacée | 4 | +3 pièces | Favorable | « Une dette est effacée. » | Bulle |
+| Événement | Clé | Poids | Type | Effet |
+| --- | --- | ---: | --- | --- |
+| Braquage | `braquage` | 10 | Mauvais | Perd la moitié de ses pièces, 25 au plus. Elles filent dans la Citerne. |
+| Retour au départ | `retour_depart` | 6 | Mauvais | Retourne à la case départ. |
+| Blink perdu | `blink_perdu` | 1 | Mauvais | Perd un Blink. Seulement s’il en a un, jamais au dernier du classement. |
+| La grande purge | `purge` | 7 | Mauvais | Tous les objets de toute la table disparaissent. |
+| Impôt surprise | `impot` | 10 | Mauvais | Toute la table perd un quart de ses pièces, vers la Citerne. |
+| Troc total | `troc_total` | 6 | Mauvais | Échange toutes ses pièces avec un joueur au hasard. |
+| Bombe | `bombe` | 10 | Mauvais | Le joueur et ceux qui sont à 5 cases ou moins perdent 10 pièces. |
+| Boulet | `boulet` | 7 | Mauvais | Son prochain dé est divisé par deux. |
+| Prison | `prison` | 5 | Mauvais | Passe son prochain tour. |
+| Marche arrière | `recul` | 5 | Mauvais | Recule de 10 cases. |
+| Blink qui s’envole | `blink_senvole` | 3 | Mauvais | Le Blink se pose ailleurs. |
+| Jackpot | `jackpot` | 7 | Bon | +25 pièces. |
+| Robin des bois | `robin` | 6 | Bon | Prend 12 pièces au premier du classement. |
+| Un tour de plus | `rejoue` | 4 | Bon | Rejoue tout de suite, une seule fois d’affilée. |
+| Blink gratuit | `blink_cadeau` | 1 | Bon | Un Blink offert. Jamais au premier du classement. |
+| Pluie de pièces | `pluie` | 6 | Bon | +10 pièces pour toute la table. |
+| Droit au Blink | `teleport_blink` | 3 | Bon | Réapparaît 3 cases avant le Blink. |
+| Colis mystère | `cadeau_mystere` | 3 | Bon | Un objet au hasard ; +10 pièces si le sac est plein. |
 
-**Roulette russe du PRD.** La Roulette à la tarte (n° 3) en est la version drôle et non violente : même tension (une chance sur six de perdre), personne n’est éliminé, la tarte qui éclate est la blague. Probabilité d’un tirage de cet événement par passage sur Chaos : 10 %. Le risque est volontairement faible (perte de 6, gain de 4 dans 5 cas sur 6).
+Les anciens événements trop doux (Facture surprise, Roulette à la tarte, Tournée générale, Téléportation, Pot commun, Taxe du premier, Aubaine du dernier, Danse des places, Dette effacée) ont disparu.
 
-**Rattrapage.** Multiplicateurs ×1,4 sur les événements « Favorable » et ×0,6 sur les « Défavorable » pour les joueurs en rattrapage ; les poids sont ensuite renormalisés.
+**Rattrapage.** Multiplicateurs ×1,4 sur les bons événements et ×0,6 sur les mauvais pour les joueurs en rattrapage ; les poids sont ensuite renormalisés.
 
 ## Récapitulatif du Potager de Saturne
 

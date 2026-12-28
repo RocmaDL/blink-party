@@ -2,6 +2,7 @@
 // premier ; en cas d’égalité, les ex æquo relancent entre eux. L’ordre est fixé pour toute la partie (un arrivant en
 // retard passe à la fin).
 import { dureeMs, type IdJoueur } from "@blink/shared";
+import { attendreDecision } from "./attente-moteur.js";
 import { ErreurJeu } from "./erreurs.js";
 import type { Partie } from "./partie.js";
 import { attendreTele } from "./synchro-tele.js";
@@ -21,29 +22,7 @@ export function entrerOrdrePassage(p: Partie): void {
   const ids = p.actifs().map((j) => j.id);
   s.ordreJets = Object.fromEntries(ids.map((id) => [id, [] as number[]]));
   s.ordreAttendus = [...ids];
-  planifierOrdre(p);
-}
-
-/** (Re)programme les délais du tour de dé en cours : absents, inactifs, bots. À appeler hors attente de la télé. */
-export function planifierOrdre(p: Partie): void {
-  if (p.s.phase !== "ordre_passage" || p.attenteTele || p.s.ordreAttendus.length === 0) return;
-  p.annulerMinuteurs();
-  p.minuterPhase(dureeMs("choix_max"), () => lancerPourTous(p, () => true));
-  if (p.s.ordreAttendus.some((id) => estAbsent(p.joueur(id)))) {
-    p.planifier(dureeMs("auto_absent"), () => lancerPourTous(p, estAbsent));
-  }
-  p.bots.planifierEtape();
-}
-
-function estAbsent(j: JoueurEtat): boolean {
-  return !j.estBot && !j.connecte;
-}
-
-function lancerPourTous(p: Partie, filtre: (j: JoueurEtat) => boolean): void {
-  for (const id of [...p.s.ordreAttendus]) {
-    const j = p.joueur(id);
-    if (filtre(j)) lancerDeOrdre(p, j);
-  }
+  attendreDecision(p);
 }
 
 export function lancerDeOrdre(p: Partie, j: JoueurEtat): void {
@@ -96,8 +75,7 @@ function resoudreOrdre(p: Partie): void {
     const evt = p.evenement({ type: "ordre_passage", valeurs, ordre: [] });
     attendreTele(p, [evt], dureeRevelationOrdreMs(ids.length, true), () => {
       s.ordreAttendus = egalites;
-      p.signaler();
-      planifierOrdre(p);
+      attendreDecision(p);
     });
     return;
   }

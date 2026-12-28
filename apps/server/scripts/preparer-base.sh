@@ -7,7 +7,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-if [ ! -f src/generated/prisma/client.ts ]; then
+if [ ! -f src/generated/prisma/client.ts ] || [ prisma/schema.prisma -nt src/generated/prisma/client.ts ]; then
   echo "[base] Génération du client Prisma…"
   npx prisma generate || echo "[base] AVERTISSEMENT : génération du client Prisma impossible." >&2
 fi

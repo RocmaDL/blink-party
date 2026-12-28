@@ -1,7 +1,7 @@
 // Bots du mode test : ils jouent seuls après un court délai aléatoire (dé, objets parfois, route, Blink, Station,
 // mini-jeu). Ils passent par les mêmes méthodes publiques que les joueurs humains.
-import type { IdObjet } from "@blink/shared";
-import { attractionOuverte, choixBotAttraction } from "../moteur/attraction-moteur.js";
+import type { ActionJoueur, IdObjet } from "@blink/shared";
+import { attractionAVisiter, attractionOuverte, choixBotAttraction, optionsAttraction } from "../moteur/attraction-moteur.js";
 import { prixBlinkJoueur } from "../moteur/blink-moteur.js";
 import { attendusDuel } from "../moteur/duel-moteur.js";
 import { ErreurJeu } from "../moteur/erreurs.js";
@@ -9,11 +9,14 @@ import { choixBot, doitRepondre } from "../moteur/evenements-moteur.js";
 import { chronoMiniJeu, messageMiniJeu, prevenirBotEnPanne, versJoueurMiniJeu } from "../moteur/mini-jeu-moteur.js";
 import { ciblesPossibles, objetsUtilisables } from "../moteur/objets-moteur.js";
 import type { Partie } from "../moteur/partie.js";
+import { objetAChoisir } from "../moteur/recompenses.js";
 import { routeBot } from "./route-bot.js";
 import { fenetreStationOuverte, offresPourJoueur } from "../moteur/station-moteur.js";
-import type { JoueurEtat } from "../moteur/types.js";
+import type { JoueurEtat, MiniJeuEtat } from "../moteur/types.js";
 import { PiloteBots } from "../mini-jeux/pilote-bots.js";
 import { REGISTRE_OBJETS } from "../objets/index.js";
+
+const joue = (mj: MiniJeuEtat): boolean => mj.sousPhase === "jeu" || mj.sousPhase === "entrainement";
 
 export class GestionnaireBots {
   constructor(private readonly p: Partie) {}
@@ -52,6 +55,13 @@ export class GestionnaireBots {
       }
       return;
     }
+    if (p.s.phase === "recompenses") {
+      // Un humain a gagné, puis laissé sa place à un bot avant de choisir son objet.
+      const bot = this.bots().find((j) => j.id === objetAChoisir(p));
+      const objet = p.s.recompenses?.propositions[0];
+      if (bot && objet) p.planifierBot(this.delai(), () => this.essayer(bot, () => p.agir(bot.id, this.objetGratuit(bot, objet))));
+      return;
+    }
     if (p.s.phase !== "tour_joueur") return;
     if (p.s.etape === "duel") {
       // Le duel attend deux joueurs, dont l’un n’est pas le joueur actif.
@@ -70,6 +80,12 @@ export class GestionnaireBots {
       case "route":
         p.planifierBot(this.delai(1000, 2500), () => this.choisirRoute(bot));
         break;
+      case "blink":
+        if (p.s.blinkPropose) p.planifierBot(this.delai(1000, 2500), () => this.essayer(bot, () => p.agir(bot.id, { type: "repondre_blink", acheter: true })));
+        break;
+      case "halte":
+        if (p.s.halte) p.planifierBot(this.delai(800, 2000), () => this.essayer(bot, () => p.agir(bot.id, { type: "repondre_halte", entrer: this.veutEntrer(bot) })));
+        break;
       case "station":
         if (fenetreStationOuverte(p, bot)) p.planifierBot(this.delai(1500, 5000), () => this.stationner(bot));
         break;
@@ -81,12 +97,17 @@ export class GestionnaireBots {
     }
   }
 
-  /** Pilote des bots du mini-jeu en cours, ou `null` hors de la phase jeu. */
+  /** Pilote des bots du mini-jeu en cours, ou `null` hors de la phase jeu et de l’entraînement. */
   private pilote: PiloteBots | null = null;
 
+  /** Une nouvelle instance du mini-jeu commence : ce que les bots faisaient (ou leurs pannes) dans la précédente est oublié. */
+  oublierPilote(): void {
+    this.pilote = null;
+  }
+
   /**
-   * À appeler au début de la phase jeu du mini-jeu. Ce que font les bots est écrit par l’auteur du jeu (`module.bot`) ;
-   * ici, on leur montre leur téléphone et on envoie leurs messages par le même chemin que les humains.
+   * À appeler au début de la phase jeu du mini-jeu, et de son entraînement. Ce que font les bots est écrit par l’auteur du
+   * jeu (`module.bot`) ; ici, on leur montre leur téléphone et on envoie leurs messages par le même chemin que les humains.
    */
   planifierMiniJeu(): void {
     const p = this.p;
@@ -96,12 +117,12 @@ export class GestionnaireBots {
     if (!p.botsActifs || !en || !mj) return;
     this.pilote = new PiloteBots({
       bot: en.module.bot,
-      graine: mj.graine,
+      graine: chronoMiniJeu(p)?.graine ?? mj.graine,
       joueurs: () => p.joueursEnPriorite().filter((j) => mj.participants.includes(j.id)).map(versJoueurMiniJeu),
       vue: (id) => en.dernieresVues.get(id),
       reponse: () => en.instance.bonneReponse?.(),
       maintenant: () => p.horloge.maintenant(),
-      finJeuA: () => (p.miniJeuEnCours === en && mj.sousPhase === "jeu" ? (chronoMiniJeu(p)?.finJeuA ?? null) : null),
+      finJeuA: () => (p.miniJeuEnCours === en && joue(mj) ? (chronoMiniJeu(p)?.finJeuA ?? null) : null),
       apres: (ms, rappel) => p.planifierBot(ms, rappel),
       envoyer: (id, message) => {
         const bot = p.trouver(id);
@@ -119,7 +140,7 @@ export class GestionnaireBots {
   /** Le téléphone d’un joueur vient de changer : si c’est un bot, il regarde. */
   vueMiniJeu(id: string): void {
     const mj = this.p.s.miniJeu;
-    if (!this.pilote || mj?.sousPhase !== "jeu" || !mj.participants.includes(id)) return;
+    if (!this.pilote || !mj || !joue(mj) || !mj.participants.includes(id)) return;
     if (this.p.trouver(id)?.estBot) this.pilote.regarder(id);
   }
 
@@ -178,11 +199,31 @@ export class GestionnaireBots {
     this.essayer(bot, () => p.agir(bot.id, { type: "choisir_route", direction }));
   }
 
-  /** Achète parfois un objet à la Station, puis ferme. Le bot qui a de quoi payer son Blink n’entame pas cette somme. */
+  private objetGratuit(bot: JoueurEtat, objet: IdObjet): ActionJoueur {
+    const plein = bot.inventaire.length >= this.p.reglages.inventaire_max;
+    return plein ? { type: "refuser_objet_gratuit" } : { type: "choisir_objet_gratuit", objet };
+  }
+
+  /** Ce qu’un bot garde en poche : le prix de son Blink dès qu’il peut le payer, dix pièces sinon. */
+  private reserve(bot: JoueurEtat): number {
+    const prix = prixBlinkJoueur(this.p, bot);
+    return bot.pieces >= prix ? prix : 10;
+  }
+
+  /** Une halte : oui s’il a de quoi y faire quelque chose sans toucher à sa réserve, une fois sur deux sinon. */
+  private veutEntrer(bot: JoueurEtat): boolean {
+    const p = this.p;
+    const attraction = attractionAVisiter(p, bot, bot.position ?? "");
+    const prix = attraction
+      ? optionsAttraction(p, bot, attraction).flatMap((o) => (o.disponible ? [o.prix ?? 0] : []))
+      : offresPourJoueur(p, bot).flatMap((o) => (o.achetable ? [o.prix] : []));
+    return prix.some((x) => x === 0 || bot.pieces - x >= this.reserve(bot)) || p.botRng.suivant() < 0.5;
+  }
+
+  /** Achète parfois un objet à la Station, puis ferme. */
   private stationner(bot: JoueurEtat): void {
     const p = this.p;
-    const prix = prixBlinkJoueur(p, bot);
-    const reserve = bot.pieces >= prix ? prix : 10;
+    const reserve = this.reserve(bot);
     const offres = offresPourJoueur(p, bot).filter((o) => o.achetable && bot.pieces - o.prix >= reserve);
     const choix = offres.length > 0 && p.botRng.suivant() < 0.6 ? p.botRng.choisir(offres) : null;
     if (choix) this.essayer(bot, () => p.agir(bot.id, { type: "station_acheter", objet: choix.objet }));

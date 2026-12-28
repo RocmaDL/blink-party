@@ -1,20 +1,19 @@
-// Halte à une attraction (étape « attraction ») : Serre, Lunette, Pie ou Cueillette, en passant devant ou en s’y arrêtant.
-// Le modèle est celui de la Station : le pion ne s’arrête que s’il peut y faire quelque chose, une fois par tour et par
-// attraction, et un joueur absent ne fait jamais halte. Ce que propose chaque attraction est dans src/attractions.
-//   arrivée → question (`attraction_max`) → effet montré à la télé → [question suivante : Cueillette] → le pion repart.
-import { dureeMs, type AttractionPublique, type IdCase } from "@blink/shared";
+// Visite d’une attraction (étape « attraction ») : Serre, Lunette, Pie ou Cueillette, une fois la halte acceptée
+// (halte-moteur.ts). Elle n’est proposée que si le joueur peut y faire quelque chose, une fois par tour et par attraction, et
+// jamais à un absent. Ce que propose chaque attraction est dans src/attractions.
+//   arrivée → question → effet montré à la télé → [question suivante : Cueillette] → le pion repart.
+import { dureeMs, type AttractionPublique, type IdCase, type OptionAttraction } from "@blink/shared";
 import type { ContexteAttraction, ModuleAttraction } from "../attractions/contrat.js";
 import { REGISTRE_ATTRACTIONS, attractionDeCase } from "../attractions/index.js";
+import { attendreDecision } from "./attente-moteur.js";
 import { deplacerBlink, placesBlinkDuQuartier } from "./blink-moteur.js";
 import { ErreurJeu } from "./erreurs.js";
-import { presenterNotionSiNouvelle } from "./notions.js";
+import { typeCase } from "./evolution-moteur.js";
+import { presenterNotion } from "./notions.js";
 import type { Partie } from "./partie.js";
 import { attendreTele } from "./synchro-tele.js";
-import { attendreJoueur, avancerEtape, entrerEtape, reprendreCourse } from "./tour-joueur.js";
+import { avancerEtape, entrerEtape, reprendreCourse } from "./tour-joueur.js";
 import type { AttractionEtat, JoueurEtat } from "./types.js";
-
-/** Une question qui se repose (Cueillette) laisse toujours ce temps, même si le temps de réflexion total est épuisé. */
-const REPONSE_MIN_MS = 6000;
 
 function contexte(p: Partie, j: JoueurEtat, halte: AttractionEtat | null): ContexteAttraction {
   return {
@@ -27,51 +26,49 @@ function contexte(p: Partie, j: JoueurEtat, halte: AttractionEtat | null): Conte
   };
 }
 
-/** L’attraction de cette case que le joueur n’a pas encore visitée ce tour-ci, ou null. */
+/** L’attraction de cette case que le joueur n’a pas encore vue ce tour-ci, ou null. Une attraction fermée n’existe pas. */
 export function attractionAVisiter(p: Partie, j: JoueurEtat, caseId: IdCase): ModuleAttraction | null {
   if (!p.reglages.attractions.actif) return null;
-  const m = attractionDeCase(p.graphe.type(caseId));
+  const m = attractionDeCase(typeCase(p, caseId));
   return m && !j.tour.attractions.includes(m.id) ? m : null;
 }
 
 /** Le joueur peut-il y faire quelque chose maintenant ? Sinon le pion passe sans s’arrêter. */
 export function halteAttraction(p: Partie, j: JoueurEtat, caseId: IdCase): boolean {
-  return attractionAVisiter(p, j, caseId)?.options(contexte(p, j, null)).some((o) => o.disponible) ?? false;
+  const m = attractionAVisiter(p, j, caseId);
+  return m !== null && optionsAttraction(p, j, m).some((o) => o.disponible);
+}
+
+/** Ce que cette attraction proposerait au joueur s’il entrait. */
+export function optionsAttraction(p: Partie, j: JoueurEtat, m: ModuleAttraction): OptionAttraction[] {
+  return m.options(contexte(p, j, null));
 }
 
 export function entrerAttraction(p: Partie, j: JoueurEtat, m: ModuleAttraction): void {
   entrerEtape(p, "attraction");
   const avant = p.s.compteurEvenements;
   j.tour.attractions.push(m.id);
-  const halte: AttractionEtat = { id: m.id, ouverte: false, encore: false, resteMs: m.reflexionMs ?? dureeMs("attraction_max"), options: [] };
+  const halte: AttractionEtat = { id: m.id, ouverte: false, encore: false, options: [] };
   p.s.attraction = halte;
   halte.options = m.options(contexte(p, j, halte));
   p.evenement({ type: "attraction", joueurId: j.id, attraction: m.id, caseId: j.position ?? "" });
-  presenterNotionSiNouvelle(p, m.id);
+  presenterNotion(p, m.id);
   p.signaler();
-  if (!halte.options.some((o) => o.disponible)) {
-    // Arrêt pile dessus sans rien pouvoir y faire : on le dit, comme à la Station, sans ouvrir de question.
-    p.evenement({ type: "message", texte: "Rien à ta portée pour l’instant." });
-    attendreTele(p, p.idsDepuis(avant), dureeMs("effet_case"), () => avancerEtape(p));
-  } else {
-    // La question ne s’ouvre qu’une fois l’arrivée jouée à la télé, et la notion lue s’il y en a une : un écran à la fois.
-    attendreTele(p, p.idsDepuis(avant), dureeMs("attraction_arrivee"), () => poserQuestion(p, j));
-  }
+  // La question ne s’ouvre qu’une fois l’arrivée jouée à la télé, et l’astuce lue s’il y en a une : un écran à la fois.
+  attendreTele(p, p.idsDepuis(avant), dureeMs("attraction_arrivee"), () => poserQuestion(p));
 }
 
-function poserQuestion(p: Partie, j: JoueurEtat): void {
+function poserQuestion(p: Partie): void {
   const halte = p.s.attraction;
   if (!halte) return;
   halte.ouverte = true;
   halte.encore = false;
-  attendreJoueur(p, j, Math.max(REPONSE_MIN_MS, halte.resteMs));
-  p.bots.planifierEtape();
-  p.signaler();
+  attendreDecision(p);
 }
 
 /** Après l’effet : la Cueillette repose sa question, les autres laissent repartir le pion. */
-export function suiteAttraction(p: Partie, j: JoueurEtat): void {
-  if (p.s.attraction?.encore) poserQuestion(p, j);
+export function suiteAttraction(p: Partie): void {
+  if (p.s.attraction?.encore) poserQuestion(p);
   else reprendreCourse(p);
 }
 
@@ -90,10 +87,7 @@ export function repondreAttraction(p: Partie, j: JoueurEtat, id: string): void {
 
   halte.ouverte = false;
   halte.options = options; // ce que montre la télé pendant l’effet : l’offre d’avant la réponse
-  halte.resteMs = Math.max(0, (p.echeanceEtapeA ?? 0) - p.horloge.maintenant());
   p.annulerMinuteurs();
-  p.echeanceEtapeA = null;
-  p.s.phaseFinA = null;
   p.signaler();
   if (!choix) {
     reprendreCourse(p);
@@ -134,6 +128,6 @@ export function attractionPublique(p: Partie): AttractionPublique | null {
     consigne: m.consigne(ctx),
     options: halte.ouverte ? m.options(ctx) : halte.options,
     ...(m.id === "cueillette" ? { cueillette: { panier: halte.panier ?? 0, cueillies: halte.cueillies ?? 0, pommes: p.reglages.attractions.cueillette.pommes } } : {}),
-    finA: halte.ouverte ? p.s.phaseFinA : null,
+    finA: null,
   };
 }

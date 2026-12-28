@@ -70,3 +70,53 @@ export function gainPari(choix: ChoixPari, mise: number, b: BaremePari): number 
 export function allongeSerie(choix: ChoixPari): boolean {
   return choix !== "sur";
 }
+
+// ---------- Paris d’avance et combinés ----------
+
+/** Un dé à venir : celui de ce joueur, pendant cette manche. */
+export interface DeAVenir {
+  tour: number;
+  joueurId: IdJoueur;
+}
+
+export interface SelectionPari extends DeAVenir {
+  choix: ChoixPari;
+}
+
+export const SELECTIONS_MAX = 4;
+/** Combiné : mise et gain plafonnés, pour qu’une soirée ne se joue pas sur un seul ticket. */
+export const MISE_COMBINE_MAX = 10;
+export const GAIN_COMBINE_MAX = 80;
+/** Tickets d’avance en cours au plus, par joueur. */
+export const TICKETS_MAX = 6;
+
+/** Ce que rend un ticket gagnant, mise comprise, pour 1 pièce misée : 2 (une chance sur deux), 6 (le bon chiffre). « Sur » n’entre pas dans un ticket d’avance. */
+export function coteSelection(choix: ChoixPari): number {
+  return choix === "petit" || choix === "grand" ? 2 : choix === "sur" ? 1 : 6;
+}
+
+/** Gain net d’un ticket d’avance s’il passe (la mise revient en plus). */
+export function gainTicket(selections: readonly { choix: ChoixPari }[], mise: number): number {
+  const brut = mise * selections.reduce((c, s) => c * coteSelection(s.choix), 1) - mise;
+  return selections.length > 1 ? Math.min(GAIN_COMBINE_MAX, brut) : brut;
+}
+
+export interface TicketPari {
+  id: string;
+  mise: number;
+  /** Gain net s’il passe. */
+  gain: number;
+  /** `etat` : `attente` tant que le dé n’est pas parti. `annule` : le dé n’a pas eu lieu, la sélection ne compte plus. */
+  selections: (SelectionPari & { etat: "attente" | "juste" | "faux" | "annule" })[];
+  /** Aucun dé du ticket n’est parti. */
+  annulable: boolean;
+}
+
+/** `EtatPrive.parisAvance`. */
+export interface ParisAvancePrive {
+  /** Les prochains dés des autres, dans l’ordre où ils tomberont (cette manche, puis la suivante). */
+  des: DeAVenir[];
+  tickets: TicketPari[];
+  /** Tickets réglés depuis peu, du plus récent au plus ancien (4 au plus). */
+  derniers: { id: string; gagne: boolean; rendu?: true; delta: number; combine: boolean }[];
+}

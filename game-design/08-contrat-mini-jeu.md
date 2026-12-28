@@ -1,6 +1,6 @@
 # 08. Contrat de mini-jeu
 
-Destinataire : un développeur qui crée un mini-jeu **sans toucher au plateau ni aux autres mini-jeux**. Contexte supposé (PRD) : Next.js pour les téléphones, serveur temps réel Colyseus avec état centralisé, plateau 2D sur la télé. Les types ci-dessous sont une **ébauche** ; la version du code (contrat v1) est `apps/server/src/mini-jeux/contrat.ts`, qui ajoute notamment `ctx.alea`, `ctx.finJeuA()`, `ctx.presents()`, `ctx.classer()`, les schémas de messages et le bot, obligatoire et écrit par l’auteur du jeu. Ce qu’un jeu doit respecter pour être livré : `docs/mini-jeux/normes.md`.
+Destinataire : un développeur qui crée un mini-jeu **sans toucher au plateau ni aux autres mini-jeux**. Contexte supposé (PRD) : Next.js pour les téléphones, serveur temps réel Colyseus avec état centralisé, plateau 2D sur la télé. Les types ci-dessous sont une **ébauche** ; la version du code (contrat v1) est `apps/server/src/mini-jeux/contrat.ts`, qui ajoute notamment `ctx.alea`, `ctx.finJeuA()`, `ctx.presents()`, `ctx.classer()`, les schémas de messages et le bot, obligatoire et écrit par l’auteur du jeu. Ce qu’un jeu doit respecter pour être livré : `docs/mini-jeux/normes.md`. Durée, entraînement et film ont changé le 28 décembre 2026 (`docs/superpowers/specs/2026-12-28-retours-soiree.md`, §8 et §10).
 
 Principe : le mini-jeu **joue**, le moteur **décide de ce que ça rapporte**. Un mini-jeu rend un classement ; il ne touche jamais aux pièces, Blinks, objets ou au plateau.
 
@@ -15,6 +15,8 @@ Principe : le mini-jeu **joue**, le moteur **décide de ce que ça rapporte**. 
 | `reglages` | Langue, son de la télé coupé ou non, indice de difficulté éventuel |
 | `langue` | `fr` ou `en` |
 | `numeroTour`, `toursTotal` | Pour adapter la durée d’explication si le jeu a déjà été joué |
+| `manches` | Nombre de manches à jouer : `declaration.manches`, ou 1 à l’entraînement |
+| `entrainement` | Booléen : vrai pendant l’essai qui ne compte pas |
 | `dejaJoue` | Booléen : le mini-jeu a déjà été joué dans cette partie (règle en une phrase au lieu de la démonstration) |
 | `horloge` | Fonctions fournies par le moteur : heure serveur, minuteur |
 
@@ -26,18 +28,18 @@ Le moteur pilote les phases ; le mini-jeu les implémente.
 
 | Phase | Durée | Contenu | Qui la termine |
 | --- | --- | --- | --- |
-| `intro` | 15 s au plus | Règle en une phrase, démonstration de 15 s au plus. Mini-jeu déjà joué : rappel en une phrase, 5 s | Le mini-jeu (appel `introTerminee`) ou le moteur à 15 s |
-| `jeu` | `dureeJeuSecondes`, déclarée, raccourcie si besoin (voir ci-dessous) | Le mini-jeu proprement dit | Le mini-jeu quand tout est fini (appel `jeuTermine`), ou le moteur à la fin du jeu (`finJeuA`) |
+| `intro` | La durée du film, ou 7 s | La première fois dans la partie, le film du jeu (`apps/web/public/presentations/<id>.mp4`), joué par le moteur. Mini-jeu déjà joué : rappel en une phrase, 7 s | Le moteur : fin du film, vote « Passer », ou les 7 s écoulées |
+| `entrainement` | 90 s au plus | La première fois seulement : une instance à part joue une manche facile avec `ctx.entrainement`, son résultat est jeté | Le mini-jeu (appel `jeuTermine`), le vote « Passer » de tous les humains connectés, ou le moteur à 90 s |
+| `jeu` | Le temps des manches ; `dureeJeuSecondes` n’est qu’un garde-fou | Le mini-jeu proprement dit | Le mini-jeu quand tout est fini (appel `jeuTermine`), ou le moteur à la fin du jeu (`finJeuA`) |
 | `resultats` | 15 s au plus | Affichage du classement et de faits marquants, **sans** les récompenses (le moteur les affiche après) | Le moteur à 15 s |
 
-**Un mini-jeu dure au moins 5 minutes** (règle de Rocma, 22 décembre 2026) : la phase `jeu`, sans l’explication ni les résultats, tient 300 s réelles, même quand tout le monde répond aussitôt. Une manche garde le droit de s’arrêter dès que tous ont répondu : c’est le **nombre de manches** qui s’adapte. On enchaîne jusqu’à `ctx.finAuPlusTotA()`, puis la manche en cours se termine proprement. Jamais de temps mort ajouté pour remplir.
+**C’est le nombre de manches qui fait la longueur d’un mini-jeu** (règle de Rocma, 28 décembre 2026) : peu de manches, et du temps pour chacune. Plus aucune durée minimale. Une action laissée au joueur dure 60 s au moins, et la manche s’arrête dès que tous ont répondu. Le compte à rebours ne se montre que dans les 10 dernières secondes. Exception : les jeux où le temps est le jeu (une mèche, un extrait, un bocal, un dessin), qui l’écrivent dans `delaisCourts`, à côté de leurs essais.
 
-- Bornes à l’enregistrement : `dureeJeuSecondes` de 300 à 390, `dureeMaxSecondes` au plus 420, et au moins 15 + `dureeJeuSecondes` + 15. Hors de ces bornes, la déclaration est refusée et le message dit quoi écrire.
-- `dureeJeuSecondes` est un plafond : 300 s, plus la place de finir la dernière manche quand personne ne répond. `apps/server/src/mini-jeux/manches.ts` fait le calcul (`dureeJeuPour`), dit si la manche qui commence est la dernière (`estDerniereManche`) et où en est la partie (`avancement`).
-- Exceptions : plus aucun joueur à attendre, mini-jeu passé ou arrêté volontairement, durée raccourcie exprès par un essai.
-- Le banc mesure la durée à 3 et à 8 joueurs, avec des joueurs qui répondent aussitôt (critère « Cinq minutes au moins » de `docs/mini-jeux/normes.md`).
+- Bornes à l’enregistrement : `manches` de 1 à 12, `dureeJeuSecondes` de 30 à 900, `dureeMaxSecondes` au plus 930, et au moins 15 + `dureeJeuSecondes` + 15. Hors de ces bornes, la déclaration est refusée et le message dit quoi écrire.
+- `dureeJeuSecondes` est un plafond : toutes les manches jouées jusqu’au bout quand personne ne répond. `apps/server/src/mini-jeux/manches.ts` fait le calcul (`dureeJeuManches`), dit si la manche qui commence est la dernière (`derniereManche`) et où en est la partie (`avancementManche`).
+- Le banc joue le jeu à 3 et à 8 joueurs, avec des joueurs qui répondent aussitôt, puis qui ne répondent jamais (critères `manches`, `temps-de-jouer` et `entrainement` de `docs/mini-jeux/normes.md`).
 
-Durée réelle du jeu, fixée par le moteur au début de la phase `jeu` : `dureeJeuSecondes`, ramenée si besoin à min(`dureeMaxSecondes`, 420 s) − intro (15 s, ou 5 s si déjà joué) − résultats (15 s), et jamais moins de 5 s. Le mini-jeu la lit avec `ctx.finJeuA()`.
+Durée réelle du jeu, fixée par le moteur au début de la phase `jeu` : `dureeJeuSecondes`, ramenée si besoin pour que l’ensemble tienne dans `dureeMaxSecondes`. Le mini-jeu la lit avec `ctx.finJeuA()`.
 
 ### Déconnexion pendant le mini-jeu
 - Le moteur prévient avec `joueurDeconnecte(id)`.
@@ -81,9 +83,9 @@ Le moteur applique les récompenses **à partir du classement**. Le mini-jeu ne 
 | 7 | 15 | 13 | 11 | 9 | 7 | 6 | 4 | |
 | 8 | 15 | 14 | 12 | 10 | 9 | 7 | 6 | 4 |
 
-Source : `simulation/reglages.json`, clé `gains_mini_jeu_par_rang` (copie lue par le serveur : `apps/server/src/moteur/reglages.json`). Valeurs de départ, à valider en test.
+Source : `apps/server/src/moteur/reglages.json`, clé `gains_mini_jeu_par_rang`.
 
-- **Objet gratuit** : le gagnant en choisit un parmi 3 tirés par le moteur (`04-objets-et-boutique.md`).
+- **Objet gratuit**, une fois la boutique ouverte : le gagnant en choisit un parmi 3 tirés par le moteur (`04-objets-et-boutique.md`).
 - **Prime de rattrapage** : +2 pièces pour les derniers du classement général, ajoutée par le moteur, dans la limite de 6 pièces de rattrapage par tour et par joueur (`02-economie.md`).
 - **Mini-jeu annulé** : tous les participants encore dans la partie reçoivent les pièces du rang ⌈N/2⌉ (3e pour 5 joueurs, 2e pour 4), pas d’objet.
 - **Pièces négatives** : aucune. Un mini-jeu ne retire jamais de pièces.
@@ -115,8 +117,9 @@ interface DeclarationMiniJeu {
   rappelEnUnePhrase: Traductions;
   joueursMin: number;           // ≥ 3
   joueursMax: number;           // ≤ 8
-  dureeJeuSecondes: number;     // phase jeu, de 300 (cinq minutes) à 390
-  dureeMaxSecondes: number;     // ≤ 420, intro et résultats inclus
+  manches?: number;             // de 1 à 12 ; absent : 1
+  dureeJeuSecondes: number;     // garde-fou de la phase jeu, de 30 à 900
+  dureeMaxSecondes: number;     // ≤ 930, intro et résultats inclus
   retourAutorise: boolean;      // un joueur qui revient peut-il rejouer ?
   regleDepartage: Traductions;
   besoins: Besoin[];            // "audioTele" | "saisieTexte" | "camera" | "micro" | "capteurs"…
@@ -157,13 +160,14 @@ interface ContexteMiniJeu {
   horloge: { maintenant(): number; apres(ms: number, rappel: () => void): { annuler(): void } };
   alea: { suivant(): number; entier(min: number, max: number): number; choisir<T>(liste: readonly T[]): T }; // dérivé de la graine
   finJeuA(): number | null;            // le moteur coupe le jeu à cette heure
-  finAuPlusTotA(): number | null;      // les 5 minutes sont atteintes : avant, on enchaîne une manche de plus
+  manches: number;                     // manches à jouer, 1 à l’entraînement
+  entrainement: boolean;               // l’essai qui ne compte pas
   presents(): Set<IdJoueur>;           // ceux dont on peut attendre une réponse
   classer(scores: ReadonlyMap<IdJoueur, number>, departage?: (a: IdJoueur, b: IdJoueur) => number): IdJoueur[];
   // Outils fournis par le moteur : envoi d’état à la télé et aux téléphones.
   tele: { afficher(vue: unknown): void };
   telephone: (id: IdJoueur) => { afficher(vue: unknown): void };
-  // Fin de phase : à appeler quand la dernière manche est finie, jamais avant `finAuPlusTotA()`.
+  // Fin de phase : à appeler quand la dernière manche est finie.
   signaler: { introTerminee(): void; jeuTermine(): void };
 }
 
@@ -197,16 +201,17 @@ Les téléphones et la télé reçoivent des « vues » (données d’affichag
 
 ## 7. Exemple minimal : « Compte juste » (fictif)
 
-Règle : « Combien de pièces y a-t-il dans le pot ? Le plus proche gagne. » Chaque joueur envoie un nombre ; le plus proche l’emporte. Un point par pot gagné, deux au dernier ; les pots s’enchaînent pendant cinq minutes au moins. Aucun réflexe, aucun contenu externe.
+Règle : « Combien de pièces y a-t-il dans le pot ? Le plus proche gagne. » Chaque joueur envoie un nombre ; le plus proche l’emporte. Un point par pot gagné, deux au dernier ; cinq pots en tout, un seul à l’entraînement. Aucun réflexe, aucun contenu externe.
 
 ```ts
 // Mini-jeu fictif pour illustrer le contrat. Pas du code de production.
 import type { ModuleMiniJeu, ContexteMiniJeu, ResultatMiniJeu, IdJoueur } from "./contrat";
-import { dureeJeuPour, estDerniereManche } from "./manches";
+import { ACTION_MIN_MS, derniereManche, dureeJeuManches } from "./manches";
 
-const POT_MS = 20_000;       // au plus : un pot se ferme dès que tous ont répondu
+const POTS = 5;
+const POT_MS = ACTION_MIN_MS;  // au plus : un pot se ferme dès que tous ont répondu
 const REVELATION_MS = 5_000;
-const DUREES = { mancheMaxMs: POT_MS + REVELATION_MS, finaleMinMs: REVELATION_MS, finaleMaxMs: POT_MS + REVELATION_MS };
+const DUREE_JEU_S = dureeJeuManches(POTS, POT_MS + REVELATION_MS); // 335
 
 export const compteJuste: ModuleMiniJeu = {
   declaration: {
@@ -216,8 +221,9 @@ export const compteJuste: ModuleMiniJeu = {
     rappelEnUnePhrase: { fr: "Même règle : le plus proche du bon nombre l’emporte." },
     joueursMin: 3,
     joueursMax: 8,
-    dureeJeuSecondes: dureeJeuPour(DUREES),       // 345 : 300 s, plus la place du dernier pot
-    dureeMaxSecondes: dureeJeuPour(DUREES) + 30,  // l’explication et les résultats
+    manches: POTS,
+    dureeJeuSecondes: DUREE_JEU_S,
+    dureeMaxSecondes: DUREE_JEU_S + 30,           // l’explication et les résultats
     retourAutorise: true,
     regleDepartage: { fr: "En cas d’égalité, un tirage au sort." },
     besoins: [],
@@ -230,10 +236,11 @@ export const compteJuste: ModuleMiniJeu = {
     // Le pot en cours. Hasard dérivé de la graine du moteur, jamais Math.random().
     let pot: { nombre: number; dernier: boolean; ouvert: boolean; reponses: Map<IdJoueur, { valeur: number; heure: number }> } | null = null;
     let minuteur: { annuler(): void } | null = null;
+    let numero = 0;
 
     const ouvrir = (): void => {
       if (pot?.dernier || ctx.presents().size === 0) return ctx.signaler.jeuTermine();
-      pot = { nombre: ctx.alea.entier(20, 200), dernier: estDerniereManche(ctx, DUREES), ouvert: true, reponses: new Map() };
+      pot = { nombre: ctx.alea.entier(20, 200), dernier: derniereManche(ctx, ++numero), ouvert: true, reponses: new Map() };
       /* envoyer la vue de saisie ; annoncer le dernier pot, qui compte double */
       minuteur = ctx.horloge.apres(POT_MS, fermer);
     };
@@ -251,7 +258,7 @@ export const compteJuste: ModuleMiniJeu = {
     };
 
     return {
-      demarrerIntro() { /* afficher la règle ; dejaJoue → rappel de 5 s */ },
+      demarrerIntro() { /* afficher la règle, ou le rappel si dejaJoue */ },
       demarrerJeu() { ouvrir(); },
 
       recevoir(joueur, message) {

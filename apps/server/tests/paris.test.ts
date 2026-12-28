@@ -1,6 +1,7 @@
 // Paris sur le dé des autres (docs/superpowers/specs/2026-12-23-paris-sur-le-de.md).
-import { PLATEAU_POTAGER_SATURNE, dureeMs, gainPari, pariGagnant, type ChoixPari, type Evenement } from "@blink/shared";
+import { PLATEAU_POTAGER_SATURNE, dureeMs, gainPari, pariGagnant, tourNouveaute, type ChoixPari, type Evenement } from "@blink/shared";
 import { describe, expect, it } from "vitest";
+import { jouerDefaut } from "../src/moteur/attente-moteur.js";
 import { HorlogeSimulee } from "../src/moteur/horloge.js";
 import { NOTIONS } from "../src/moteur/notions.js";
 import { Partie } from "../src/moteur/partie.js";
@@ -12,12 +13,16 @@ import { parserAction } from "../src/moteur/actions.js";
 import { decrireEvenement } from "../src/secours/journal.js";
 import { avancerJusqua, avancerJusquaEtape, avancerJusquaTour, banc3, installer, sansEvenements, type Banc } from "./aides.js";
 
-const AVEC_PARIS = { ...sansEvenements(), paris: REGLAGES.paris };
+const AVEC_PARIS = { ...sansEvenements(), paris: REGLAGES.paris, evolution: REGLAGES.evolution };
 const MIN = dureeMs("paris_min");
 
 /** j1 est au choix de son dé, j2 et j3 peuvent parier. Potager de Saturne : la Citerne existe. */
 function bancParis(options: { humains?: number; notions?: boolean } = {}): Banc {
   const banc = banc3({ ...options, partie: { plateau: new GraphePlateau(PLATEAU_POTAGER_SATURNE), reglages: AVEC_PARIS } });
+  // Les paris n’ouvrent qu’à leur palier (evolution.ts) : la partie en est là, et le tour de j1 recommence.
+  banc.partie.s.tour = tourNouveaute("paris", banc.partie.s.toursTotal);
+  banc.partie.transaction(() => banc.partie.aller("tour_joueur"));
+  avancerJusquaTour(banc, "j1");
   banc.partie.s.caseBlink = "P20";
   installer(banc, { j1: { pieces: 20 }, j2: { pieces: 20 }, j3: { pieces: 20 } });
   return banc;
@@ -54,6 +59,16 @@ describe("gains", () => {
 });
 
 describe("ouverture et fermeture", () => {
+  it("pas de pari avant leur palier : le dé part tout de suite", () => {
+    const b = bancParis();
+    b.partie.s.tour = tourNouveaute("paris", b.partie.s.toursTotal) - 1;
+    b.partie.transaction(() => b.partie.aller("tour_joueur"));
+    avancerJusquaTour(b, "j1");
+    expect(prive(b, "j2").pari).toBeUndefined();
+    b.partie.agir("j1", { type: "lancer_de" });
+    expect(b.partie.s.etape).toBe("de");
+  });
+
   it("s’ouvrent dès l’annonce, pour les autres seulement", () => {
     const b = bancParis();
     faire(b, 4);
@@ -122,9 +137,13 @@ describe("ouverture et fermeture", () => {
     expect(prive(b, "j2").pari).toMatchObject({ mien: { choix: "sur" }, passe: false });
   });
 
-  it("le délai du joueur actif finit aussi par lancer le dé", () => {
+  it("le joueur actif prend son temps : les paris restent ouverts, le dé ne part pas tout seul", () => {
     const b = bancParis();
-    avancerJusqua(b, () => b.partie.s.etape === "de", dureeMs("choix_max") + 1000, 100);
+    b.horloge.avancer(10 * 60_000);
+    expect(b.partie.s.etape).toBe("choix");
+    parier(b, "j2", "petit");
+    b.partie.agir("j3", { type: "passer_pari" });
+    b.partie.transaction(() => jouerDefaut(b.partie)); // le Capitaine passe pour lui
     expect(b.partie.joueur("j1").tour.de).not.toBeNull();
   });
 });
@@ -309,7 +328,10 @@ describe("cas particuliers", () => {
     const h = new HorlogeSimulee();
     const p = Partie.restaurer({ code: "ABCD", horloge: h, reglages: AVEC_PARIS }, etat);
     for (const n of [1, 2, 3]) p.rejoindre(`appareil-${n}`);
-    for (let i = 0; i < 100_000 && p.s.phase !== "podium"; i++) h.avancer(1000);
+    for (let i = 0; i < 100_000 && p.s.phase !== "podium"; i++) {
+      h.avancer(1000);
+      p.transaction(() => jouerDefaut(p));
+    }
     expect(p.s.phase).toBe("podium");
   });
 });
@@ -334,6 +356,7 @@ describe("partie entière, tout le monde parie au hasard", () => {
         }
         expect(j.pieces).toBeGreaterThanOrEqual(0);
       }
+      p.transaction(() => jouerDefaut(p)); // personne n’a de délai : chacun joue son choix par défaut
       expect(p.s.citerne).toBeLessThanOrEqual(REGLAGES.attractions.citerne.max);
     }
     expect(p.s.phase).toBe("podium");

@@ -1,7 +1,7 @@
 // Mini-jeu « Compte juste » (game-design/08-contrat-mini-jeu.md, section 7).
 // Règle : la télé montre un pot quelques secondes, puis le referme ; chacun écrit combien de pièces il a comptées. Le plus
-// proche emporte les points du pot. Quatre épreuves qui alternent, des pots de plus en plus gros, et un dernier pot géant.
-// Le nombre de pots s’adapte à la vitesse des joueurs : on enchaîne jusqu’aux 5 minutes (./manches.ts).
+// proche emporte les points du pot. Cinq pots, de plus en plus durs et de plus en plus gros, et un dernier pot géant.
+// On a 60 s pour répondre, et le pot se vide dès que tout le monde a répondu. Un nombre tapé mais pas envoyé compte aussi.
 // Les types des vues et des messages sont dans @blink/shared (mini-jeux/compte-juste.ts).
 import {
   COMPTE_JUSTE_MAX,
@@ -18,7 +18,7 @@ import {
 } from "@blink/shared";
 import type { BotMiniJeu, ContexteMiniJeu, IdJoueur, InstanceMiniJeu, MinuteurMiniJeu, ModuleMiniJeu, ResultatMiniJeu } from "./contrat.js";
 import { issueDuClassement } from "./classement.js";
-import { avancement, dureeJeuPour, estDerniereManche } from "./manches.js";
+import { ACTION_MIN_MS, avancementManche, derniereManche, dureeJeuManches } from "./manches.js";
 import { S } from "./schema.js";
 
 const REGLE = "Compte les pièces du pot avant qu’il se ferme\u00a0: le plus proche emporte les points.";
@@ -26,28 +26,22 @@ const RAPPEL = "Même règle\u00a0: le compte le plus proche emporte les points.
 const DEPARTAGE = "En cas d’égalité, celui qui a le plus de comptes justes, puis un tirage au sort.";
 const PERSONNE = "Personne n’a marqué\u00a0: rangs tirés au sort.";
 
-/** Le temps d’écrire un nombre à deux chiffres, avec de la marge. */
-const SAISIE_MS = 18_000;
+const SAISIE_MS = ACTION_MIN_MS;
 const REVELATION_MS = 5_000;
 const CLASSEMENT_MS = 4_000;
 /** L’épreuve la plus longue : 1,5 s pour lire la consigne, puis 7 s de pièces qui tombent. */
 const MONTRE_MAX_MS = 9_000;
-/** Un pot plein : après un classement, il garde l’attente à 15 s (4 + 6 + 5). */
+/** Un pot plein : après un classement, il garde l’attente à 15 s (5 + 4 + 6). */
 const MONTRE_OEIL_MS = 6_000;
 /** Le pot reste fermé ce temps : on finit de lire son téléphone, puis on lève les yeux. */
 const LEVER_LES_YEUX_MS = 1_800;
 
-const DUREES = {
-  mancheMaxMs: CLASSEMENT_MS + MONTRE_MAX_MS + SAISIE_MS + REVELATION_MS,
-  finaleMinMs: CLASSEMENT_MS + MONTRE_OEIL_MS + REVELATION_MS,
-  finaleMaxMs: CLASSEMENT_MS + MONTRE_OEIL_MS + SAISIE_MS + REVELATION_MS,
-};
-const DUREE_JEU_S = dureeJeuPour(DUREES);
+const POTS = 5;
+const DUREE_JEU_S = dureeJeuManches(POTS, CLASSEMENT_MS + MONTRE_MAX_MS + SAISIE_MS + REVELATION_MS);
 
-/** Points du plus proche : première moitié, seconde moitié, dernier pot. */
-const POINTS_DEBUT = 100;
-const POINTS_SUITE = 200;
-const POINTS_DERNIER = 500;
+/** Points du plus proche, pot après pot ; le dernier vaut toujours `POINTS_DERNIER`. */
+const POINTS = [100, 100, 200, 200] as const;
+const POINTS_DERNIER = 300;
 /** Part du 1er, du 2e et du 3e plus proche. À écart égal, même part. */
 const PARTS = [1, 0.5, 0.25] as const;
 
@@ -91,6 +85,8 @@ function instants(ctx: ContexteMiniJeu, n: number, debut: number, fin: number): 
 function remplir(ctx: ContexteMiniJeu, mode: EpreuveCompteJuste, part: number, dernier: boolean): Omit<Pot, keyof PotCompteJuste> {
   const { alea } = ctx;
   const vide = { des: 0, depart: null, mouvements: [], ouvre: 0, ferme: 0 };
+  // Entraînement : peu de pièces, presque toujours comptées juste. Le geste s’apprend, pas l’épreuve.
+  if (ctx.entrainement) return { ...vide, bonNombre: alea.entier(6, 12), ouvre: LEVER_LES_YEUX_MS, ferme: MONTRE_MAX_MS - 400, montreMs: MONTRE_MAX_MS };
   /** De `a` au début à `b` à la fin. */
   const monte = (a: number, b: number): number => Math.round(a + (b - a) * part);
 
@@ -121,6 +117,7 @@ export const compteJuste: ModuleMiniJeu = {
     rappelEnUnePhrase: { fr: RAPPEL },
     joueursMin: 3,
     joueursMax: 8,
+    manches: POTS,
     dureeJeuSecondes: DUREE_JEU_S,
     dureeMaxSecondes: DUREE_JEU_S + 30,
     retourAutorise: true,
@@ -134,16 +131,16 @@ export const compteJuste: ModuleMiniJeu = {
     const ids = ctx.joueurs.map((j) => j.id);
     const totaux = new Map<IdJoueur, number>(ids.map((id) => [id, 0]));
     const justes = new Map<IdJoueur, number>(ids.map((id) => [id, 0]));
+    /** Nombres validés, et derniers nombres tapés sans être validés. */
     const reponses = new Map<IdJoueur, number>();
+    const brouillons = new Map<IdJoueur, number>();
     let etape: "attente" | "montre" | "saisie" | "revelation" | "classement" | "fini" = "attente";
     let pot: Pot | null = null;
     const suivants: EpreuveCompteJuste[] = [];
     let bilan: ReponsePot[] = [];
-    let debutJeuA = 0;
     let debutA = 0;
     let finA = 0;
-    /** Le classement provisoire de la mi-partie a été montré. */
-    let miPartie = false;
+    let dureeMs = 0;
     let minuteur: MinuteurMiniJeu | null = null;
     let resultat: ResultatMiniJeu | null = null;
     let issue: IssueMiniJeu = { gagnant: false, departage: PERSONNE };
@@ -155,7 +152,7 @@ export const compteJuste: ModuleMiniJeu = {
     const total = (id: IdJoueur): number => totaux.get(id) ?? 0;
     const classer = (): IdJoueur[] => ctx.classer(totaux, (a, b) => (justes.get(b) ?? 0) - (justes.get(a) ?? 0));
     /** Ce que tous les écrans savent du pot : jamais le nombre de pièces. */
-    const enTete = (p: Pot): PotCompteJuste => ({ pot: p.pot, dernier: p.dernier, points: p.points, mode: p.mode });
+    const enTete = (p: Pot): PotCompteJuste => ({ pot: p.pot, pots: p.pots, essai: p.essai, dernier: p.dernier, points: p.points, mode: p.mode });
 
     // ---------- Vues ----------
 
@@ -181,7 +178,7 @@ export const compteJuste: ModuleMiniJeu = {
           return { etape, ...tete, debutA, ouvre: pot.ouvre, ferme: pot.ferme, pieces: ouvert ? pot.bonNombre : 0, des: pot.des, depart: pot.depart, mouvements: pot.mouvements };
         }
         case "saisie":
-          return { etape, ...tete, finA, depart: pot.depart, repondus: ids.filter((id) => reponses.has(id)), attendus: ids.filter((id) => !reponses.has(id)) };
+          return { etape, ...tete, finA, dureeMs, depart: pot.depart, repondus: ids.filter((id) => reponses.has(id)), attendus: ids.filter((id) => !reponses.has(id)) };
         case "revelation":
           return { etape, ...tete, bonNombre: pot.bonNombre, des: pot.des, reponses: bilan };
         case "classement":
@@ -198,7 +195,11 @@ export const compteJuste: ModuleMiniJeu = {
         case "montre":
           return { etape, ...tete, depart: pot.depart };
         case "saisie":
-          return { etape, ...tete, finA, depart: pot.depart, min: COMPTE_JUSTE_MIN, max: COMPTE_JUSTE_MAX, valeurEnvoyee: reponses.get(id) ?? null };
+          return {
+            etape, ...tete, finA, dureeMs, depart: pot.depart, min: COMPTE_JUSTE_MIN, max: COMPTE_JUSTE_MAX,
+            valeurEnvoyee: reponses.get(id) ?? null,
+            brouillon: reponses.has(id) ? null : (brouillons.get(id) ?? null),
+          };
         case "revelation": {
           const r = bilan.find((b) => b.joueurId === id);
           return { etape, ...tete, bonNombre: pot.bonNombre, maReponse: r?.valeur ?? null, ecart: r?.ecart ?? null, gain: r?.gain ?? 0, total: total(id) };
@@ -212,36 +213,34 @@ export const compteJuste: ModuleMiniJeu = {
 
     // ---------- Déroulement ----------
 
-    /** Les quatre épreuves dans un ordre tiré au sort, puis un nouveau tirage ; jamais deux fois de suite la même. */
+    /** Les trois autres épreuves, une fois chacune, dans un ordre tiré au sort ; puis un nouveau tirage. */
     const tirerEpreuve = (): EpreuveCompteJuste => {
-      const autre = (): number => suivants.findIndex((e) => e !== pot?.mode);
-      if (autre() < 0) {
-        const reste = [...EPREUVES];
+      if (suivants.length === 0) {
+        const reste = EPREUVES.filter((e) => e !== "coup-d-oeil");
         while (reste.length > 0) suivants.push(...reste.splice(ctx.alea.entier(0, reste.length - 1), 1));
       }
-      return suivants.splice(autre(), 1)[0] as EpreuveCompteJuste;
+      return suivants.shift() as EpreuveCompteJuste;
     };
 
     const preparer = (): void => {
       if (ctx.presents().size === 0) return ctx.signaler.jeuTermine();
-      const part = avancement(ctx, debutJeuA);
-      const dernier = estDerniereManche(ctx, DUREES);
-      const passeLaMoitie = !miPartie && part >= 0.5;
-      const pause = pot !== null && (dernier || passeLaMoitie);
-      if (part >= 0.5) miPartie = true;
-      // Le premier pot, celui qui suit un classement et le dernier sont des pots pleins : la règle se comprend d’un coup
-      // d’œil, et l’attente reste courte.
-      const mode = pot === null || pause ? "coup-d-oeil" : tirerEpreuve();
+      const numero = (pot?.pot ?? 0) + 1;
+      const dernier = !ctx.entrainement && derniereManche(ctx, numero);
+      // Le premier pot et le dernier sont des pots pleins : la règle se comprend d’un coup d’œil, et l’attente reste courte.
+      const mode = numero === 1 || dernier ? "coup-d-oeil" : tirerEpreuve();
       pot = {
-        ...remplir(ctx, mode, part, dernier),
-        pot: (pot?.pot ?? 0) + 1,
+        ...remplir(ctx, mode, avancementManche(ctx, numero), dernier),
+        pot: numero,
+        pots: ctx.manches,
+        essai: ctx.entrainement,
         dernier,
-        points: dernier ? POINTS_DERNIER : miPartie ? POINTS_SUITE : POINTS_DEBUT,
+        points: dernier ? POINTS_DERNIER : (POINTS[numero - 1] ?? POINTS_DERNIER),
         mode,
       };
       reponses.clear();
+      brouillons.clear();
       bilan = [];
-      if (!pause) return ouvrir();
+      if (!dernier || numero === 1) return ouvrir();
       etape = "classement";
       montrer();
       plusTard(CLASSEMENT_MS, ouvrir);
@@ -258,17 +257,19 @@ export const compteJuste: ModuleMiniJeu = {
       etape = "saisie";
       const maintenant = ctx.horloge.maintenant();
       finA = Math.min(maintenant + SAISIE_MS, ctx.finJeuA() ?? Number.POSITIVE_INFINITY);
+      dureeMs = Math.max(0, finA - maintenant);
       montrer();
       if (toutLeMondeARepondu()) return reveler();
-      plusTard(Math.max(0, finA - maintenant), reveler);
+      plusTard(dureeMs, reveler);
     };
 
     // Les présents : humains connectés et bots. Un absent ne fait jamais attendre.
     const toutLeMondeARepondu = (): boolean => [...ctx.presents()].every((id) => reponses.has(id));
 
-    /** Compte les points du pot, une seule fois. */
+    /** Compte les points du pot, une seule fois. Un nombre tapé mais pas envoyé vaut une réponse. */
     const compter = (): void => {
       if (etape !== "saisie" || !pot) return;
+      for (const [id, valeur] of brouillons) if (!reponses.has(id)) reponses.set(id, valeur);
       const { bonNombre, points } = pot;
       const ecarts = [...new Set([...reponses.values()].map((v) => Math.abs(v - bonNombre)))].sort((a, b) => a - b);
       bilan = ctx
@@ -290,7 +291,7 @@ export const compteJuste: ModuleMiniJeu = {
       compter();
       etape = "revelation";
       montrer();
-      plusTard(REVELATION_MS, () => (pot?.dernier ? ctx.signaler.jeuTermine() : preparer()));
+      plusTard(REVELATION_MS, () => (derniereManche(ctx, pot?.pot ?? 0) ? ctx.signaler.jeuTermine() : preparer()));
     };
 
     return {
@@ -305,7 +306,6 @@ export const compteJuste: ModuleMiniJeu = {
       },
 
       demarrerJeu() {
-        debutJeuA = ctx.horloge.maintenant();
         preparer();
       },
 
@@ -313,9 +313,20 @@ export const compteJuste: ModuleMiniJeu = {
         if (!ids.includes(joueur)) return undefined;
         if (etape !== "saisie") return etape === "montre" ? "Attends que le pot se ferme." : "Ce pot est terminé.";
         if (reponses.has(joueur)) return "Tu as déjà répondu.";
-        const valeur = (message as { valeur?: unknown } | null)?.valeur;
+        const { valeur, brouillon } = (message ?? {}) as { valeur?: unknown; brouillon?: unknown };
+        if (brouillon === true && valeur === null) {
+          brouillons.delete(joueur);
+          montrerTelephone(joueur);
+          return undefined;
+        }
         if (typeof valeur !== "number" || !Number.isInteger(valeur) || valeur < COMPTE_JUSTE_MIN || valeur > COMPTE_JUSTE_MAX) {
           return `Entre un nombre entier entre ${COMPTE_JUSTE_MIN} et ${COMPTE_JUSTE_MAX}.`;
+        }
+        if (brouillon === true) {
+          // Il tape encore : gardé, mais on l’attend. La télé n’en sait rien.
+          brouillons.set(joueur, valeur);
+          montrerTelephone(joueur);
+          return undefined;
         }
         reponses.set(joueur, valeur);
         if (toutLeMondeARepondu()) reveler();
@@ -372,12 +383,13 @@ export const compteJuste: ModuleMiniJeu = {
         etape = "fini";
         minuteur?.annuler();
         reponses.clear();
+        brouillons.clear();
       },
     };
   },
 
-  // Les messages des téléphones : un objet { valeur } (la valeur est contrôlée plus finement par le jeu).
-  messages: S.objet({ valeur: S.nombre(-1e9, 1e9) }),
+  // Les messages des téléphones : { valeur }, et { valeur, brouillon } pendant qu’on tape (la valeur est contrôlée plus finement par le jeu).
+  messages: S.ou(S.objet({ valeur: S.nombre(-1e9, 1e9) }), S.objet({ valeur: S.ou(S.nombre(-1e9, 1e9), S.nul()), brouillon: S.enum(true) })),
 
   bot,
 };

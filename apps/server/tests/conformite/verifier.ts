@@ -4,12 +4,12 @@
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { ModuleMiniJeu } from "../../src/mini-jeux/contrat.js";
-import { verifierModule } from "../../src/mini-jeux/verification.js";
+import { ENTRAINEMENT_MAX_MS, verifierModule } from "../../src/mini-jeux/verification.js";
 import { problemesTypographie, verifierConformiteMiniJeu } from "./banc.js";
 import { brancherDesignWeb } from "./design-web.js";
 import { ARRIVE_EN_RETARD, chargerEcrans, dossierEcrans, rendreHtml, texteDe, type Ecrans } from "./ecrans.js";
 import { CASSES, EXIGENCES, FAMILLES, jouerEssai, releverUsages, voitLaCasse, type EssaisFamille, type EssaisMiniJeu, type Usages } from "./essais.js";
-import { BORNES, jouerParfait, mesurerBots, mesurerDebit, mesurerDuree, mesurerFuites, mesurerLecteur, mesurerRepetition, mesurerRythme, type MesureBots } from "./mesures.js";
+import { BORNES, jouerParfait, mesurerBots, mesurerDebit, mesurerDuree, mesurerEntrainement, mesurerFuites, mesurerLecteur, mesurerRepetition, mesurerRythme, mesurerTempsDeJouer, type MesureBots } from "./mesures.js";
 import { PartieEssai } from "./partie-essai.js";
 import { RACINE } from "./criteres.js";
 
@@ -31,9 +31,12 @@ export function problemesPhrase(texte: string, max: number): string[] {
   return p;
 }
 
+/** Un compte à rebours visible, ou un `Minuteur discret` qui attend les dix dernières secondes pour se montrer. */
+const CHRONO = /role="(timer|progressbar)"|bp-minuteur(-chiffre)?--cache/g;
+
 /** Un compte à rebours au plus par écran de la télé, et au moins un dans la partie, sauf raison écrite dans la fiche. */
 export function problemesChrono(ecrans: { etape: string; html: string }[], raisonSans: string | null): string[] {
-  const comptes = ecrans.map(({ etape, html }) => ({ etape, chronos: (html.match(/role="(timer|progressbar)"/g) ?? []).length }));
+  const comptes = ecrans.map(({ etape, html }) => ({ etape, chronos: (html.match(CHRONO) ?? []).length }));
   const trop = comptes.filter((c) => c.chronos > 1).map((c) => `${c.etape} : ${c.chronos} chronos à l’écran`);
   const montre = comptes.find((c) => c.chronos > 0);
   if (!montre && raisonSans === null) return ["aucun chrono sur la télé pendant le jeu : utiliser le composant Minuteur, ou écrire la raison dans la fiche (« Sans chrono : … »)"];
@@ -123,11 +126,26 @@ export function verifierMiniJeu<Vue, Reponse>(m: ModuleMiniJeu, essaisTypes: Ess
         expect(r.attenteMs, "plus longue attente d’un joueur qui répond dès qu’il le peut (ms)").toBeLessThanOrEqual(BORNES.tempsMortMs);
       });
 
-      it("[duree-minimale] la phase jeu dure 5 minutes au moins, même si tout le monde répond aussitôt", () => {
+      it("[manches] le jeu s’arrête de lui-même à sa dernière manche, bien avant le garde-fou", () => {
         for (const d of mesurerDuree(m, essais)) {
-          const manque = `à ${d.n} joueurs qui répondent aussitôt, le jeu dure ${Math.round(d.aussitotMs[0] / 1000)} s : ajouter des manches tant que ctx.finAuPlusTotA() n’est pas atteinte`;
-          expect(d.aussitotMs[0], manque).toBeGreaterThanOrEqual(BORNES.dureeJeuMinMs);
-          expect(d.muetsMs[0], `à ${d.n} joueurs qui ne répondent pas, le jeu dure ${Math.round(d.muetsMs[0] / 1000)} s`).toBeGreaterThanOrEqual(BORNES.dureeJeuMinMs);
+          for (const [table, ms] of [["qui répondent aussitôt", d.aussitotMs[1]], ["muets", d.muetsMs[1]]] as const) {
+            expect(ms, `${d.n} joueurs ${table} : le jeu est coupé à ${decl.dureeJeuSecondes} s (dureeJeuSecondes) avant sa dernière manche`).toBeLessThan(decl.dureeJeuSecondes * 1000);
+          }
+        }
+      });
+
+      it("[temps-de-jouer] une action laissée au joueur dure au moins 60 s", () => {
+        if (essais.delaisCourts !== undefined) {
+          expect(essais.delaisCourts.length, "delaisCourts : écrire une vraie raison").toBeGreaterThan(20);
+          return;
+        }
+        const t = mesurerTempsDeJouer(m);
+        expect(t.ms, `question ouverte ${(t.ms / 1000).toFixed(1)} s seulement : ${t.ou}`).toBeGreaterThanOrEqual(BORNES.actionMs);
+      });
+
+      it("[entrainement] l’entraînement se termine seul, en 90 s au plus, sans rien lever", () => {
+        for (const e of mesurerEntrainement(m, essais)) {
+          expect(e.ms, `${e.table} : l’entraînement ne finit pas seul, le moteur l’arrête à ${ENTRAINEMENT_MAX_MS / 1000} s`).toBeLessThan(ENTRAINEMENT_MAX_MS);
         }
       });
 

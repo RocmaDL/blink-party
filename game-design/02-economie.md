@@ -1,15 +1,15 @@
 # 02. Économie
 
-Toutes les valeurs sont regroupées dans `apps/server/src/moteur/reglages.json` (moteur) ; `simulation/reglages.json` en est la copie. Ce sont des **valeurs de départ à valider à la partie de test**. La mesure repère les dérives grossières ; elle ne fixe pas un équilibre fin, car les bots ne jouent pas comme des gens. Ce document décrit le Potager de Saturne (78 cases et une place de départ, `05b-plateau-potager-saturne.md`), événements du plateau et attractions compris.
+Toutes les valeurs sont regroupées dans `apps/server/src/moteur/reglages.json` ; `simulation/reglages.json` en est la copie exacte, pour l’ancienne simulation (un essai du serveur vérifie que les deux disent la même chose). Règles revues le 28 décembre 2026 : `docs/superpowers/specs/2026-12-28-retours-soiree.md` fait foi. Ce sont des **valeurs de départ à valider à la partie de test**. La mesure repère les dérives grossières ; elle ne fixe pas un équilibre fin, car les bots ne jouent pas comme des gens. Ce document décrit le Potager de Saturne (78 cases et une place de départ, `05b-plateau-potager-saturne.md`), événements du plateau et attractions compris.
 
-**Deux sources de chiffres.** « Mesure dans le vrai moteur », plus bas, vaut pour le jeu d’aujourd’hui. Les tableaux de la partie « Ancienne simulation » datent d’avant la Clairière et les attractions : ils servent à comparer des leviers, pas à prévoir une partie.
+**Trois sources de chiffres.** « Mesure du 28 décembre » vaut pour le jeu d’aujourd’hui. « Mesure dans le vrai moteur » date du 22 décembre : achat d’office, prix par joueur, plateau ouvert d’un coup. Les tableaux de la partie « Ancienne simulation » datent d’avant la Clairière et les attractions : ils servent à comparer des leviers, pas à prévoir une partie.
 
 ## Valeurs retenues
 
 | Élément | Valeur | Remarque |
 | --- | --- | --- |
 | Pièces de départ (`pieces_depart`) | 0 | Décision du 19 décembre 2026 : tout se gagne en jouant ; le joueur à 0 pièce n’a rien à acheter à la Station (la fenêtre ne s’ouvre pas ; message « Rien à ta portée pour l’instant. »). |
-| Prix du Blink (`prix_blink_par_tours`, `prix_blink`, `prix_blink_hausse`) | Prix de base, **plus une fois ce prix par Blink déjà possédé** : 30, 60, 90, 120 | Règle du 22 décembre 2026 (voir « Prix du Blink »). Prix de base selon la longueur de la partie : 20 jusqu’à 8 tours, 30 jusqu’à 11, 40 au-delà. |
+| Prix du Blink (`prix_blink_paliers`, `prix_blink_portee`) | 20 pièces, puis 30, puis 40 à partir du troisième acheté | Le même prix pour toute la table, quelle que soit la longueur de la partie (voir « Prix du Blink »). |
 | Premier Blink | Case P11 (`blink.initial` dans la simulation) | Décision du 21 décembre 2026 ; auparavant tiré au hasard. Chaque achat le déplace tout de suite sur une case Bleue, à 5 cases au moins devant chaque joueur (`03-cases.md`). |
 | Case Bleue (`cases.bleue`) | +4 pièces | |
 | Case Rouge (`cases.rouge`) | −2 pièces (jamais sous 0) | |
@@ -22,17 +22,17 @@ Toutes les valeurs sont regroupées dans `apps/server/src/moteur/reglages.json` 
 | La Cueillette (`attractions.cueillette`) | 6 pommes dont une véreuse, 3 pièces la pomme | |
 | Le duel de dés (`attractions.duel.mise`) | 5 | |
 | Les paris sur le dé des autres (`paris`) | De 1 pièce à tout : +1 par tranche de 5, la mise, ou 5 fois la mise | Voir « Paris sur le dé ». |
-| Le Crépuscule (`attractions.crepuscule`) | Dernier quart de la partie, deux tours au moins, montants doublés | Bleues, rouges, péages, duels |
+| Le Crépuscule (`attractions.crepuscule`) | Les deux derniers tours (le dernier seul en 6 tours), montants doublés | Bleues, rouges, péages, duels |
 | Événements Chaos | voir `03-cases.md` | |
-| Événements du plateau (`evenements`) | Un tous les 2 tours, à partir du 2e | Voir « Événements du plateau ». |
-| Station | 9 objets, 2 exemplaires chacun, 3 achats par passage, prix de 11 à 22 pièces (`04-objets-et-boutique.md`) | 6 Stations sur 78 cases. On y achète aussi en passant devant, une fois par tour. |
+| Événements du plateau (`evenements`) | Un tous les 2 tours, une fois le Chaos ouvert | Voir « Événements du plateau ». |
+| Station | 3, 6 puis 9 objets au fil de la partie, 2 exemplaires chacun, 3 achats par passage, prix de 11 à 22 pièces (`04-objets-et-boutique.md`) | 6 Stations sur 78 cases. On y achète aussi en passant devant, une fois par tour. |
 | Inventaire (`inventaire_max`) | 3 objets | PRD. |
 | Dé (`des.faces`) | 1 à 6 | |
-| Nombre de tours | `tours_par_defaut` = 12 si aucune durée n’est choisie ; sinon selon la durée (`07-regles-generales.md`) | |
+| Nombre de tours | De 6 à 12, selon la durée et le nombre de joueurs (`07-regles-generales.md`) | |
 
 ### Paris sur le dé
 
-Règle du 25 décembre 2026, à valider en partie. Pendant le tour d’un autre, chacun peut parier ses pièces sur le premier dé.
+Pendant le tour d’un autre, chacun peut parier ses pièces sur le premier dé. Les paris s’ouvrent au quart de la partie.
 
 | Pari | Gain | Série |
 | --- | --- | --- |
@@ -42,22 +42,23 @@ Règle du 25 décembre 2026, à valider en partie. Pendant le tour d’un autre,
 
 - Dès la troisième bonne réponse d’affilée (`serie_des`), chaque nouvelle rapporte 3 pièces de plus (`serie_bonus`). Une erreur remet la série à zéro ; ne pas parier la garde.
 - Une mise perdue coule dans la Citerne. À 0 pièce, une mise de 1 est offerte.
+- **D’avance** : l’onglet « Paris » liste les prochains dés de la manche et de la suivante. Un pari simple rapporte comme ci-dessus. Un **combiné** de 2 à 4 dés demande que tout soit juste : les gains se multiplient, mise de 10 au plus, 80 pièces gagnées au plus. La mise part tout de suite ; elle est rendue si l’on annule ou si le dé n’a pas lieu (`packages/shared/src/paris.ts`).
 - Un bot ne parie pas. `paris.actif: false` coupe les paris et l’attente du dé.
 - Conception, cas particuliers et simulations : `docs/superpowers/specs/2026-12-23-paris-sur-le-de.md`.
 
 ### Prix du Blink
 
-**La règle, en une phrase : « Plus tu as de Blinks, plus le suivant coûte cher. »** Elle répond à la demande de Rocma du 22 décembre 2026 : des Blinks beaucoup plus durs à obtenir, et 4 au grand maximum en fin de partie. Les valeurs restent à valider en test.
+**La règle, en une phrase : « Plus la table achète de Blinks, plus le suivant coûte cher. »** Le prix est le même pour tous et affiché partout (demande de Rocma, 28 décembre 2026).
 
-- L’achat est d’office : qui passe sur le Blink avec assez de pièces le prend, un seul par tour.
-- Chaque joueur a son prix : `prix de base × (1 + Blinks possédés)`. Le prix de base est de 20, 30 ou 40 pièces pour une partie de 60, 90 ou 120 minutes ; à 8 joueurs, moins de tours, donc 20 en 90 minutes et 30 en 120.
-- Le compte est celui des Blinks en main. Un Blink volé fait donc baisser le prix de la victime et monter celui du voleur.
+- L’achat est au choix : qui passe sur le Blink avec assez de pièces le prend ou le laisse, un seul par tour. Un bot l’achète, un absent non.
+- 20 pièces pour le premier Blink acheté dans la partie, 30 pour le deuxième, 40 ensuite (`apps/server/src/moteur/blink-moteur.ts`).
+- Seuls les achats comptent. Un Blink volé, offert, perdu ou filant ne change pas le prix.
 - Un joueur qui a 4 Blinks passe sur le Blink sans le prendre (`BLINKS_MAX`), et ne peut pas en voler un de plus.
 - Aucune bourse ne descend sous 0 : l’achat est refusé dès qu’il manque une pièce (`apps/server/tests/jamais-negatif.test.ts`).
 
 ### Récompenses de mini-jeu par rang
 
-Pièces données par le moteur selon le classement rendu par le mini-jeu (`gains_mini_jeu_par_rang`). Tout le monde gagne quelque chose (leçon R8 de `analyses/super-mario-party-jamboree/14-enseignements-pour-blink-party.md`). Le gagnant reçoit en plus un objet gratuit à choisir parmi 3 (`mini_jeu.objet_gratuit_gagnant`).
+Pièces données par le moteur selon le classement rendu par le mini-jeu (`gains_mini_jeu_par_rang`). Tout le monde gagne quelque chose (leçon R8 de `analyses/super-mario-party-jamboree/14-enseignements-pour-blink-party.md`). Une fois la boutique ouverte, le gagnant reçoit en plus un objet gratuit à choisir parmi 3 (`mini_jeu.objet_gratuit_gagnant`).
 
 | Joueurs | 1er | 2e | 3e | 4e | 5e | 6e | 7e | 8e | Moyenne par joueur |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -68,7 +69,7 @@ Pièces données par le moteur selon le classement rendu par le mini-jeu (`gains
 | 7 | 15 | 13 | 11 | 9 | 7 | 6 | 4 | | 9,3 |
 | 8 | 15 | 14 | 12 | 10 | 9 | 7 | 6 | 4 | 9,6 |
 
-Ces valeurs sont une table explicite (pas une formule) : elles sont lues telles quelles par le moteur. Moyenne par joueur et par manche : 9,3 à 9,6 pièces, soit près d’un tiers d’un premier Blink dans une partie de 90 minutes.
+Ces valeurs sont une table explicite (pas une formule) : elles sont lues telles quelles par le moteur. Moyenne par joueur et par manche : 9,3 à 9,6 pièces, soit près de la moitié d’un premier Blink.
 
 ### Revenu moyen
 
@@ -92,11 +93,11 @@ Mesure de la simulation du 22 décembre 2026 (1 500 parties par ligne) : **99 �
 | Le Blink déménage | Un vote choisit son nouveau quartier | 8 | |
 | Un dé pour tous | Le même dé pour toute la table, jamais un 1 | 8 | 2 à 6 cases |
 
-- Rien au premier ni au dernier tour, jamais deux fois le même dans une partie, un seul à la fois. Une partie de 8 tours en compte 3, une partie de 12 tours en compte 5.
+- Rien au premier ni au dernier tour, jamais deux fois le même dans une partie, un seul à la fois. Depuis le 28 décembre, ils attendent l’ouverture du Chaos : une partie en compte un ou deux.
 - Aucun événement ne donne ni ne prend de Blink, et une perte s’arrête à 0 pièce. Dès qu’un joueur a 3 Blinks (`blinks_max_pour_aide`), la promotion et le déménagement ne sont plus tirés.
 - Chacun se coupe seul (`evenements.liste.<id>.actif`), et tous ensemble avec `evenements.actif`.
 
-**Effet mesuré**, sur les mêmes parties jouées sans puis avec événements (1 500 par ligne) :
+**Effet mesuré avant le 28 décembre**, sur les mêmes parties jouées sans puis avec événements (1 500 par ligne) :
 
 | Partie | Joueurs | Événements | Blinks par joueur | Pièces gagnées par joueur | Parties à plus de 4 Blinks | Le plus fort aux mini-jeux gagne | Vainqueur différent | Repère : un seul dé relancé au tour 2 | Repère : les Blinks filants |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -111,7 +112,7 @@ Mesure de la simulation du 22 décembre 2026 (1 500 parties par ligne) : **99 �
 
 « Vainqueur différent » se lit avec ses deux repères. Relancer un seul dé au tour 2 change déjà le vainqueur dans 29 à 46 % des parties de 8 tours, parce que tout le hasard qui suit se décale. Les trois événements d’une partie de 8 tours ajoutent 2 à 10 points à ce repère, et changent moins souvent le vainqueur que les Blinks filants. Le joueur le plus fort aux mini-jeux gagne aussi souvent, à quatre points près dans un sens ou dans l’autre.
 
-Un tour à événement est plus long. Dans le vrai moteur joué par des bots (60 minutes, 20 parties par effectif), l’annonce du tour passe de 13 s à 21 à 23 s quand un événement tombe ; en moyenne sur la partie, un tour de plateau s’allonge de 4 à 7 s. Les bots répondent tout de suite : à la citrouille et au vote, de vrais joueurs peuvent ajouter jusqu’à 15 s.
+Un tour à événement est plus long. Dans le vrai moteur joué par des bots (60 minutes, 20 parties par effectif), l’annonce du tour passe de 13 s à 21 à 23 s quand un événement tombe ; en moyenne sur la partie, un tour de plateau s’allonge de 4 à 7 s. Les bots répondent tout de suite : à la citrouille et au vote, de vrais joueurs prennent le temps qu’ils veulent.
 
 ## Rattrapage
 
@@ -129,7 +130,59 @@ Désactivable : préréglage « compétition » (rattrapage coupé). L’ordr
 
 Effet mesuré du rattrapage : la mesure du 18 décembre (écart premier-dernier réduit de 3 à 5 %) portait sur l’ancien plateau et n’a pas été refaite sur le Potager. Le levier reste modeste par construction ; à regarder en test si les derniers décrochent.
 
-## Mesure dans le vrai moteur
+## Mesure du 28 décembre
+
+Le jeu d’aujourd’hui, joué par les faux téléphones du simulateur : 400 parties de 60 minutes (80 par effectif) et 200 de 90 minutes (40 par effectif), avec une télé qui répond, sans aucune anomalie relevée. À relancer après tout changement de réglage : `bash outils/lourd.sh npx tsx outils/simulateur/src/equilibre.ts --parties 200 --duree 60`.
+
+**À lire avec prudence.** Les faux joueurs prennent quelques secondes par choix, achètent le Blink neuf fois sur dix quand ils peuvent et laissent le bot de chaque mini-jeu jouer pour eux. Avec 40 ou 80 parties par colonne, un écart de dix points ne veut rien dire.
+
+Partie de 60 minutes :
+
+| Mesure | 3 joueurs | 4 joueurs | 5 joueurs | 6 joueurs | 8 joueurs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Tours de table | 7,0 | 7,0 | 6,0 | 6,0 | 6,0 |
+| Durée de la partie (min) | 46,6 | 52,7 | 51,3 | 56,1 | 66,6 |
+| Tour de table, plateau seul | 99 s | 122 s | 149 s | 172 s | 219 s |
+| Blinks achetés, par partie | 2,1 | 2,1 | 1,7 | 1,7 | 1,8 |
+| Joueurs sans Blink, avant bonus | 40,0 % | 55,0 % | 67,8 % | 73,3 % | 77,8 % |
+| Joueurs sans Blink, à la fin | 9,2 % | 17,5 % | 30,5 % | 43,8 % | 51,9 % |
+| Blinks par joueur, à la fin | 1,7 | 1,3 | 0,9 | 0,8 | 0,6 |
+| Les Blinks filants changent le vainqueur | 17,5 % | 20,0 % | 46,3 % | 33,8 % | 48,8 % |
+| Pièces par joueur, à la fin | 61,4 | 64,7 | 54,1 | 62,2 | 66,2 |
+
+Partie de 90 minutes, celle qui est proposée par défaut :
+
+| Mesure | 3 joueurs | 4 joueurs | 5 joueurs | 6 joueurs | 8 joueurs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Tours de table | 11,0 | 10,0 | 10,0 | 9,0 | 8,0 |
+| Durée de la partie (min) | 69,0 | 72,5 | 81,4 | 81,6 | 87,8 |
+| Tour de table, plateau seul | 95 s | 119 s | 141 s | 168 s | 216 s |
+| Blinks achetés, par partie | 3,9 | 3,2 | 3,3 | 3,2 | 2,8 |
+| Joueurs sans Blink, avant bonus | 17,5 % | 31,2 % | 45,5 % | 53,8 % | 69,1 % |
+| Joueurs sans Blink, à la fin | 5,0 % | 13,1 % | 23,5 % | 27,5 % | 45,9 % |
+| Blinks par joueur, à la fin | 2,3 | 1,6 | 1,3 | 1,0 | 0,7 |
+| Les Blinks filants changent le vainqueur | 17,5 % | 22,5 % | 32,5 % | 30,0 % | 55,0 % |
+| Pièces par joueur, à la fin | 79,6 | 87,6 | 93,4 | 96,7 | 76,2 |
+
+Partie de 120 minutes (100 parties, 20 par effectif) :
+
+| Mesure | 3 joueurs | 4 joueurs | 5 joueurs | 6 joueurs | 8 joueurs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Tours de table | 12,0 | 12,0 | 12,0 | 12,0 | 11,0 |
+| Durée de la partie (min) | 75,7 | 85,1 | 95,7 | 104,2 | 114,5 |
+| Blinks achetés, par partie | 3,8 | 4,4 | 4,4 | 5,0 | 4,7 |
+| Joueurs sans Blink, à la fin | 1,7 % | 8,8 % | 17,0 % | 19,2 % | 31,9 % |
+
+Ce qu’il faut en retenir :
+
+- **On achète peu de Blinks en 60 minutes** : 1,9 par partie en moyenne, contre 3,3 en 90 minutes. Dans les deux cas, il reste en moyenne à chacun de quoi en payer un. Les occasions sont rares : en 60 minutes, un pion passe sur le Blink 3,8 fois par partie à 4 joueurs et 2,9 fois à 6 (20 parties chacun), dont 1,4 fois sans avoir assez de pièces.
+- **À 8 joueurs, les Blinks filants décident une partie sur deux**, en 60 comme en 90 minutes. L’ancienne cible était d’une partie sur trois au plus : elle tient à 3, 4 et 6 joueurs, à peu près, et à 5 joueurs en 90 minutes seulement.
+- **Les paris déplacent beaucoup de pièces sans en créer** : 37 à 38 % des pièces gagnées, 66 à 68 % des pièces perdues ou payées, un bilan proche de zéro. Leur part monte avec le nombre de joueurs : en 60 minutes, 22 % des gains à 3 joueurs, 44 % à 8. Un combiné perd en moyenne 1,0 à 1,3 pièce. Les mini-jeux donnent 42 à 44 % des pièces gagnées.
+- **Le Chaos** tombe 2,4 à 2,5 fois par partie dans les deux formats, avec 49 à 51 % de mauvais tirages. Il pèse 3 à 4 % des pièces gagnées et 5 à 6 % des pièces perdues.
+- **Durée** : à 8 joueurs, une partie de 60 minutes en dure 67, une de 90 en dure 88. À 3 joueurs, 47 et 69. Le plafond de 12 tours écourte les longues parties à peu de joueurs : à 3, choisir 120 minutes au lieu de 90 n’ajoute que 7 minutes. Les faux joueurs choisissent en quelques secondes : la durée avec de vraies personnes reste à mesurer.
+- **Ordre de passage** : sur les 600 parties, celui qui joue en premier en gagne 149, contre 129 attendues au hasard ; le dernier en gagne 110. Soit 25 % et 18 %, pour 21,5 % attendus. Un léger avantage au premier est probable, mais aucun effectif pris seul ne le montre.
+
+## Mesure dans le vrai moteur (22 décembre 2026, anciennes règles)
 
 `apps/server/outils/equilibre.ts` fait jouer de vraies parties du moteur par ses bots, avec une horloge simulée : 300 parties par effectif le 22 décembre 2026 (900 à 8 joueurs pour la partie de 90 minutes). À relancer après tout changement de réglage : `cd apps/server ; npx tsx outils/equilibre.ts --duree 90`.
 
@@ -258,7 +311,7 @@ Même carte et mêmes règles qu’aujourd’hui en 90 minutes, **attractions co
 
 ## Ancienne simulation
 
-> **Remplacée le 22 décembre 2026 par `apps/server/outils/equilibre.ts`.** `simuler.py` réécrivait les règles à part ; il ne connaît ni la Clairière, ni les attractions, ni les duels, ni le Crépuscule. Ses résultats portent sur la carte de 55 cases, sauf mention contraire. Le relancer aujourd’hui mêlerait la nouvelle carte aux anciennes règles.
+> **Remplacée le 22 décembre 2026 par `apps/server/outils/equilibre.ts`.** `simuler.py` réécrivait les règles à part ; il ne connaît ni la Clairière, ni les attractions, ni les duels, ni le Crépuscule. Ses résultats portent sur la carte de 55 cases, sauf mention contraire. Le relancer aujourd’hui mêle la nouvelle carte et les nouveaux prix (20, 30, 40 pour toute la table) aux anciennes règles : il tourne, mais ses chiffres ne valent pas pour le jeu, et il remplace `resultats.json` et `resultats.txt`, qui gardent les mesures du 22 décembre.
 
 Fichiers : `simulation/simuler.py` (Python 3, aucune dépendance), `simulation/reglages.json`, résultats dans `simulation/resultats.json` et `simulation/resultats.txt` (daté, avec sa configuration).
 

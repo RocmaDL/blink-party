@@ -26,7 +26,7 @@ Le plateau compte **78 cases** (40 sur la boucle, 38 à l’écart) et **une pla
 
 **Stations.** Une par quartier sur la boucle (P07, P17, P26, P36) et deux sur la route extérieure (EB2, EC3). Il y a toujours au moins 8 pas de l’une à la suivante, navettes comprises ; `simulation/verifier_plateau.py` le contrôle.
 
-**Blink.** Il n’y en a qu’un à la fois, **sur P11 au début de la partie**. Un joueur qui passe dessus avec assez de pièces l’achète d’office, et le Blink part aussitôt ailleurs. Il peut se poser sur les 36 cases bleues, Clairière et route extérieure comprises, mais jamais sur la case d’un joueur ni à moins de 5 cases devant un joueur (`03-cases.md`).
+**Blink.** Il n’y en a qu’un à la fois, **sur P11 au début de la partie**. Un joueur qui passe dessus avec assez de pièces l’achète ou le laisse ; acheté, le Blink part aussitôt ailleurs. Il peut se poser sur les 36 cases bleues, Clairière et route extérieure comprises, mais jamais sur la case d’un joueur ni à moins de 5 cases devant un joueur (`03-cases.md`).
 
 Pour changer le type d’une case : `python3 simulation/repartir_types.py P07=boutique`, qui met à jour les trois copies du plateau.
 
@@ -128,14 +128,14 @@ Positions exactes, liens, quais et places de départ : `packages/shared/src/pla
 
 ## Tour par tour
 
-Les joueurs jouent **à la suite**, dans l’ordre établi. Chacun peut utiliser ses objets, lance son dé, choisit ses routes et subit sa case d’arrivée. Le Blink et la Station se jouent en passant : le premier s’achète d’office, la seconde ouvre sa fenêtre et le pion finit ensuite ses pas. Le mini-jeu vient quand tout le monde a joué.
+Les joueurs jouent **à la suite**, dans l’ordre établi. Chacun peut utiliser ses objets, lance son dé, choisit ses routes et subit sa case d’arrivée. Le Blink et la Station se jouent en passant : le pion s’arrête, le joueur dit s’il achète le Blink ou s’il entre dans la Station, puis le pion finit ses pas. Tout le plateau n’est pas ouvert dès le premier tour : les cases encore fermées donnent 2 pièces (`01-boucle-de-tour.md`). Le mini-jeu vient quand tout le monde a joué.
 
-Une manche dure environ `18 + N × 29 + 360` secondes (494 s à 4 joueurs, 610 s à 8), plus 420 secondes d’ouverture et de fin :
+Une manche dure environ `18 + N × 35 + 330` secondes (488 s à 4 joueurs, 628 s à 8), plus 420 secondes d’ouverture et de fin. Une partie compte de 6 à 12 tours :
 
 | Durée | 3 joueurs | 4 joueurs | 6 joueurs | 8 joueurs |
 |---|---:|---:|---:|---:|
-| 60 min | 7 | 6 | 6 | 5 |
+| 60 min | 7 | 7 | 6 | 6 |
 | **90 min** | 11 | 10 | 9 | 8 |
-| 120 min | 15 | 14 | 12 | 11 |
+| 120 min | 12 | 12 | 12 | 11 |
 
 Prix, gains, objets et mesures dans le vrai moteur : `02-economie.md`.

@@ -1,13 +1,13 @@
 // Implémentation de l’API d’effets offerte aux modules (cases, Chaos, objets).
-import { RYTHME, type IdJoueur, type IdObjet } from "@blink/shared";
-import { REGISTRE_OBJETS } from "../objets/index.js";
+import { RYTHME, type IdJoueur } from "@blink/shared";
 import type { ApiObjets, EvenementSansId } from "./api.js";
 import { prixBlinkJoueur } from "./blink-moteur.js";
-import { verserCiterne, viderCiterne } from "./citerne-moteur.js";
+import { verserCiterne, verserEnsemble, viderCiterne } from "./citerne-moteur.js";
 import { facteurDuSoir } from "./crepuscule-moteur.js";
-import { presenterNotionSiNouvelle } from "./notions.js";
+import { presenterNotion } from "./notions.js";
 import type { Partie } from "./partie.js";
 import { empechementPousse, planterPousse } from "./pousses-moteur.js";
+import { objetsGratuits } from "./recompenses.js";
 import type { JoueurEtat } from "./types.js";
 
 /** Montant entier et positif : un montant négatif ou aberrant (NaN) ne touche à aucune bourse. */
@@ -47,6 +47,9 @@ export function creerApi(p: Partie): ApiObjets {
     get facteurDuSoir() {
       return facteurDuSoir(p);
     },
+    get dernierTour() {
+      return p.s.tour >= p.s.toursTotal;
+    },
 
     joueur: j,
     actifs: () => p.actifs(),
@@ -68,6 +71,8 @@ export function creerApi(p: Partie): ApiObjets {
       if (perte > 0) verserCiterne(p, id, perte);
       return perte;
     },
+
+    perdreEnsemble: (pertes) => verserEnsemble(p, pertes),
 
     depenser(id, prix, raison) {
       const paye = this.perdrePieces(id, prix, raison);
@@ -99,12 +104,12 @@ export function creerApi(p: Partie): ApiObjets {
     donnerObjetGratuit(id, source) {
       const cible = j(id);
       if (cible.inventaire.length >= p.reglages.inventaire_max) return null;
-      const possibles = p.reglages.objets_gratuits.filter((o) => p.reglages.objets[o]?.actif && REGISTRE_OBJETS.has(o as IdObjet)) as IdObjet[];
+      const possibles = objetsGratuits(p);
       if (possibles.length === 0) return null;
       const objet = p.rng.choisir(possibles);
       cible.inventaire.push(objet);
       p.evenement({ type: "objet_gagne", joueurId: id, source });
-      if (p.s.phase === "tour_joueur" && p.s.etape === "case") presenterNotionSiNouvelle(p, "objets");
+      if (p.s.phase === "tour_joueur" && p.s.etape === "case") presenterNotion(p, "objets");
       return objet;
     },
 
@@ -140,7 +145,7 @@ export function creerApi(p: Partie): ApiObjets {
       const joueur = j(id);
       joueur.tour.presentStation = true;
       if (!p.s.station) {
-        p.s.station = { offres: p.s.offreTour.map((o) => ({ ...o })), presents: [], fenetreFinA: null, ouverte: false };
+        p.s.station = { offres: p.s.offreTour.map((o) => ({ ...o })), presents: [], ouverte: false };
       }
       if (!p.s.station.presents.includes(id)) p.s.station.presents.push(id);
     },
@@ -158,7 +163,7 @@ export function creerApi(p: Partie): ApiObjets {
     recevoirObjet(id, objet, source) {
       j(id).inventaire.push(objet);
       p.evenement({ type: "objet_gagne", joueurId: id, source });
-      presenterNotionSiNouvelle(p, "objets");
+      presenterNotion(p, "objets");
     },
 
     empechementPousse: (caseId) => empechementPousse(p, caseId),

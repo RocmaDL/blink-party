@@ -221,15 +221,22 @@ verifierMiniJeu<VueTelephone__PASCAL__, number>(__CAMEL__, {
   },
 
   temps: {
-    "personne ne répond : chaque question va au bout, et la partie dure ses 5 minutes": (t) => {
+    "personne ne répond : chaque question laisse 60 s, et la partie s’arrête seule après la sixième": (t) => {
       const p = t.partie(3);
-      expect(p.vue<Saisie>("j1").finA - p.maintenant).toBe(20_000);
+      expect(p.vue<Saisie>("j1").finA - p.maintenant).toBe(60_000);
       p.finDeQuestion();
-      expect(p.vue("tele")).toMatchObject({ etape: "revelation", manche: 1 });
+      expect(p.vue("tele")).toMatchObject({ etape: "revelation", manche: 1, manches: 6 });
       p.finir();
-      expect(p.temps).toBeGreaterThanOrEqual(300_000);
-      expect(p.maintenant).toBeLessThanOrEqual(p.finJeuA);
+      expect(p.temps).toBe(6 * 65_000);
+      expect(p.maintenant).toBeLessThan(p.finJeuA);
       expect(new Set(p.classement).size).toBe(3);
+    },
+    "l’entraînement pose une seule question, facile et sans points doubles": (t) => {
+      const p = t.partie(3, { entrainement: true });
+      expect(p.vue("tele")).toMatchObject({ manche: 1, manches: 1, derniere: false });
+      expect(p.vue<Tele<"jeu">>("tele").nombres).toHaveLength(3);
+      p.finir();
+      expect(p.temps).toBe(65_000);
     },
     "phase raccourcie par le moteur : le chrono affiché s’arrête à la vraie fin": (t) => {
       const p = t.partie(3, { dureeJeuMs: 12_000 });

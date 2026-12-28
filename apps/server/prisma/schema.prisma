@@ -39,6 +39,7 @@ model Partie {
   participations Participation[]
   instantanes    Instantane[]
   evenements     Evenement[]
+  souvenirs      Souvenir[]
 
   @@index([code])
   @@index([statut])
@@ -89,4 +90,32 @@ model Evenement {
   creeLe   DateTime @default(now())
 
   @@index([partieId, tour])
+}
+
+/// Un dessin ou un mème gardé pour l’album de la partie (GET /souvenirs/<jeton>).
+model Souvenir {
+  id       Int      @id @default(autoincrement())
+  partieId String
+  partie   Partie   @relation(fields: [partieId], references: [id], onDelete: Cascade)
+  /// Jeton de l’album : le même pour tous les souvenirs d’une partie.
+  jeton    String
+  genre    String
+  titre    String
+  pseudo   String
+  couleur  String
+  /// Mème : coups de cœur reçus.
+  coeurs   Int?
+  donnees  Json
+  creeLe   DateTime @default(now())
+
+  @@index([partieId])
+  @@index([jeton, id])
+}
+
+/// Image de fond d’un mème, téléchargée une seule fois. L’identifiant est le numéro du modèle.
+model ImageFond {
+  id      String   @id
+  type    String
+  contenu Bytes
+  creeLe  DateTime @default(now())
 }

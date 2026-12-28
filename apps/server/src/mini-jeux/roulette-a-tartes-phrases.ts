@@ -21,9 +21,7 @@ const RESERVE = {
     "Une recette de grand-mère. Elle visait bien.",
     "Secouer avant de servir. Voilà, c’est fait.",
   ],
-  manche: ["Nappe propre. Pour dix secondes.", "On essuie la table et on recommence.", "Même canon, mêmes chaises, mêmes rancunes."],
   fournee: ["On vide le frigo\u00a0: tout compte double\u00a0!", "Tout le monde à table, tout compte double\u00a0!", "Four à fond, crème partout\u00a0: tout compte double\u00a0!"],
-  rab: ["Il reste de la crème. Ce serait bête de gâcher.", "Encore un peu de rab\u00a0? Tout compte double.", "Le canon a toujours un petit creux."],
   menace: [
     "{a} tient la manivelle. Courage, les autres.",
     "{a} cherche une tête à tartiner.",
@@ -177,6 +175,17 @@ const RESERVE = {
 
 export type InstantRoulette = keyof typeof RESERVE;
 export const PHRASES_ROULETTE: Readonly<Record<InstantRoulette, readonly string[]>> = RESERVE;
+
+/** L’entraînement : une consigne à la charge, puis une par tir, toujours dans cet ordre. */
+export const ETAPES_ESSAI: Readonly<{ charge: string; tirs: readonly string[] }> = {
+  charge: "Comptez les tartes\u00a0: ensuite, on ne les voit plus.",
+  tirs: [
+    "{a} choisit une cible. Les autres parient.",
+    "Se viser\u00a0: des confettis, et on rejoue avec des points.",
+    "Un gadget en main\u00a0? Il se sort avant de viser.",
+    "Sans vie, trois bons paris de suite font revenir.",
+  ],
+};
 
 /** Le bonimenteur d’une partie. `melanger` : le hasard du jeu. Réserve épuisée : une chaîne vide. */
 export function creerBonimenteur(melanger: <T>(liste: readonly T[]) => T[]): (instant: InstantRoulette, a?: string, c?: string) => string {

@@ -49,6 +49,8 @@ export function decrireEvenement(p: Partie, e: Evenement): string {
       return `Citerne : ${signe(e.delta)}${e.joueurId ? `, perdues par ${qui(e.joueurId)}` : ""}. Total : ${e.total}.`;
     case "paris":
       return `Paris : ${e.resultats.map((r) => `${qui(r.joueurId)} ${signe(r.delta)}${r.bonus > 0 ? ` (${r.serie} d’affilée)` : ""}`).join(", ")}.`;
+    case "pari_avance":
+      return `Pari d’avance de ${qui(e.joueurId)} : ${e.rendu ? "mise rendue" : signe(e.delta)}.`;
     case "citerne_videe":
       return `${qui(e.joueurId)} vide la Citerne : ${e.montant} pièces. Reste : ${e.total}.`;
     case "attraction":
@@ -68,6 +70,8 @@ export function decrireEvenement(p: Partie, e: Evenement): string {
       const des = `${qui(e.attaquantId)} fait ${e.valeurs[e.attaquantId] ?? "?"}, ${qui(e.defenseurId)} fait ${e.valeurs[e.defenseurId] ?? "?"}`;
       return e.gagnantId ? `Duel : ${des}. ${qui(e.gagnantId)} gagne ${e.montant} pièces.` : `Duel : ${des}. Égalité.`;
     }
+    case "nouveaute":
+      return `Nouveauté sur le plateau : ${e.titre}.`;
     case "crepuscule":
       return `Le Crépuscule tombe : ${e.toursRestants} tours comptent double.`;
     case "scene":

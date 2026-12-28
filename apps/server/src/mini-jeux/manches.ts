@@ -1,45 +1,22 @@
-// Un mini-jeu dure au moins 5 minutes, même si tout le monde répond aussitôt : le nombre de manches s’adapte. On
-// enchaîne tant que `ctx.finAuPlusTotA()` n’est pas atteinte, puis la dernière manche se joue en entier. Deux questions,
-// posées au début de chaque manche : « est-ce la dernière ? » et « où en est la partie ? ».
+// Un mini-jeu a un nombre de manches fixe et court (`declaration.manches`), et chaque manche prend son temps : au moins 60 s pour
+// une action laissée au joueur, et elle s’arrête dès que tout le monde a répondu (Rocma, 28/12/2026). Une seule manche à
+// l’entraînement (`ctx.entrainement`).
 import type { ContexteMiniJeu } from "./contrat.js";
 
-type Temps = Pick<ContexteMiniJeu, "horloge" | "finJeuA" | "finAuPlusTotA">;
+/** Temps laissé, au moins, pour une action de joueur. */
+export const ACTION_MIN_MS = 60_000;
 
-export interface DureesDeManche {
-  /** La plus longue manche possible, de son début au début de la suivante (personne ne répond). */
-  mancheMaxMs: number;
-  /** La plus courte dernière manche possible (tout le monde répond dès qu’il le peut), révélation comprise. */
-  finaleMinMs: number;
-  /** La plus longue dernière manche possible. */
-  finaleMaxMs: number;
+/** La manche `numero` (la première est la 1) est-elle la dernière ? */
+export function derniereManche(ctx: Pick<ContexteMiniJeu, "manches">, numero: number): boolean {
+  return numero >= ctx.manches;
 }
 
-/**
- * La manche qui commence est-elle la dernière ? Oui dès que, même jouée au plus vite, elle atteint les 5 minutes. On le
- * sait donc avant de la jouer : l’écran peut l’annoncer et la faire compter plus.
- *
- * `declaration.dureeJeuSecondes` doit laisser la place d’une manche de trop : au moins
- * 300 s + mancheMax + finaleMax − finaleMin. Sinon la finale vient trop tôt, et l’essai `duree-minimale` échoue.
- */
-export function estDerniereManche(ctx: Temps, d: DureesDeManche): boolean {
-  const maintenant = ctx.horloge.maintenant();
-  const auPlusTot = ctx.finAuPlusTotA() ?? maintenant;
-  const fin = ctx.finJeuA() ?? Number.POSITIVE_INFINITY;
-  if (maintenant + d.finaleMinMs >= auPlusTot) return true;
-  // Plus la place d’une manche ordinaire puis d’une finale entière : n’arrive que dans une phase raccourcie par un essai.
-  return maintenant + d.mancheMaxMs + d.finaleMaxMs > fin;
+/** Où en est le jeu au début de cette manche, de 0 (première) à 1 (dernière) : pour des manches qui se corsent. */
+export function avancementManche(ctx: Pick<ContexteMiniJeu, "manches">, numero: number): number {
+  return ctx.manches <= 1 ? 0 : Math.max(0, Math.min(1, (numero - 1) / (ctx.manches - 1)));
 }
 
-/** La durée de jeu à déclarer (secondes) pour que la finale tienne toujours, même quand personne ne répond. */
-export function dureeJeuPour(d: DureesDeManche): number {
-  return Math.ceil((300_000 + d.mancheMaxMs + d.finaleMaxMs - d.finaleMinMs) / 1000);
-}
-
-/**
- * Où en est la partie, de 0 (début) à 1 (5 minutes) : pour des manches qui se corsent. Le nombre de manches change
- * d’une partie à l’autre ; le temps, non.
- */
-export function avancement(ctx: Temps, debutA: number): number {
-  const total = (ctx.finAuPlusTotA() ?? debutA) - debutA;
-  return total <= 0 ? 1 : Math.max(0, Math.min(1, (ctx.horloge.maintenant() - debutA) / total));
+/** `dureeJeuSecondes` à déclarer : toutes les manches au plus long, et 10 s de marge. */
+export function dureeJeuManches(manches: number, mancheMaxMs: number): number {
+  return Math.ceil((manches * mancheMaxMs) / 1000) + 10;
 }

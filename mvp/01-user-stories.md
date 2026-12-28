@@ -44,13 +44,13 @@ Références : PRD, `mvp/00-decisions.md`, `game-design/`, `DESIGN.md`.
 ## 5. Jouer un tour (Télé et Joueurs)
 
 - **US-16. Annonce du tour.** La Télé annonce le numéro du tour, la navette ouverte, l’emplacement du Blink et le classement.
-- **US-17. Objets, puis dé.** Au début de son tour, le joueur actif peut utiliser jusqu’à 2 objets, puis lance son dé ; sans action au bout de 20 s, le dé se lance seul. Il n’y a plus de fenêtre commune.
+- **US-17. Objets, puis dé.** Au début de son tour, le joueur actif peut utiliser jusqu’à 2 objets, puis lance son dé, sans limite de temps ; après 30 s, le Capitaine peut jouer à la place d’un endormi. Il n’y a plus de fenêtre commune.
 - **US-18. Révélation.** La Télé montre les objets utilisés par le joueur actif, puis son dé, avant le déplacement.
-- **US-19. Choisir sa route.** Si mon déplacement passe par un embranchement, mon téléphone me propose les directions ; sans choix en 12 s, la route par défaut est prise.
+- **US-19. Choisir sa route.** Si mon déplacement passe par un embranchement, mon téléphone me propose les directions, et je prends mon temps.
 - **US-20. Voir le pion avancer.** Le pion du joueur actif avance case par case sur le plateau 3D ; plusieurs pions sur une case sont décalés et restent lisibles.
-- **US-21. Acheter un Blink en passant.** Si je passe sur le Blink avec assez de pièces, je l’achète d’office, un seul par tour, et la télé le fête ; mon téléphone ne me demande rien. Mon pion finit ensuite ses pas. Le Blink change de place tout de suite, jamais sur un joueur ni à moins de 5 cases devant un joueur. Au premier tour, il est sur P11.
+- **US-21. Acheter un Blink en passant.** Si je passe sur le Blink avec assez de pièces, mon téléphone me propose de l’acheter ou de le laisser, un seul par tour ; la télé fête l’achat. Mon pion finit ensuite ses pas. Acheté, le Blink change de place tout de suite, jamais sur un joueur ni à moins de 5 cases devant un joueur. Au premier tour, il est sur P11.
 - **US-22. Résoudre les cases.** Les effets des cases (bleue, rouge, Chaos, Cadeau, Vol de Blink, Station) sont appliqués selon les règles et l’ordre du game design. Les petits effets s’affichent ensemble au-dessus des pions (récap express) ; seuls les gros événements ont leur scène, de 8 s au plus.
-- **US-23. Passer à la Station.** Si je passe devant une Station ou si je m’y arrête, et que je peux acheter quelque chose, mon pion fait halte (une fois par tour) et mon téléphone affiche les objets proposés, leur prix (avec la remise de rattrapage s’il y a lieu) et ce que je peux acheter ; « Rien pour moi » ferme la Station, et mon pion finit ses pas.
+- **US-23. Passer à la Station.** Si je passe devant une Station ou si je m’y arrête, et que je peux acheter quelque chose, mon pion fait halte (une fois par tour) et mon téléphone me demande si j’entre ou si je passe. Si j’entre, il affiche les objets proposés, leur prix (avec la remise de rattrapage s’il y a lieu) et ce que je peux acheter ; « Rien pour moi » ferme la Station, et mon pion finit ses pas.
 - **US-24. Rattrapage visible.** Quand un mécanisme de rattrapage s’applique, il est annoncé à l’écran ; il est plafonné selon les réglages.
 
 ## 6. Objets
@@ -63,14 +63,14 @@ Références : PRD, `mvp/00-decisions.md`, `game-design/`, `DESIGN.md`.
 ## 7. Mini-jeu
 
 - **US-29. Brancher un mini-jeu par contrat.** En tant que développeur, j’ajoute un mini-jeu en copiant le modèle : un module serveur qui respecte `game-design/08-contrat-mini-jeu.md`, et deux vues (Télé, téléphone) côté web, sans toucher au plateau ni aux autres mini-jeux.
-- **US-30. Enchaîner plateau et mini-jeu.** Après le plateau, la Télé annonce « Clin d’œil n° X » et le nom du mini-jeu ; intro de 15 s au plus, jeu, résultats de 15 s au plus, plafond de 4 minutes.
+- **US-30. Enchaîner plateau et mini-jeu.** Après le plateau, la Télé annonce « Clin d’œil n° X » et le nom du mini-jeu ; film et entraînement la première fois, rappel de 7 s ensuite, puis le jeu et des résultats de 15 s au plus.
 - **US-31. Récompenses par rang.** Le moteur applique lui-même les gains selon le classement rendu par le mini-jeu (15 à 4 pièces selon le rang et le nombre de joueurs, prime de rattrapage) et donne un objet gratuit au gagnant ; un mini-jeu ne modifie jamais pièces, Blinks ou objets.
 - **US-32. Mini-jeu de démonstration.** « Compte juste » est jouable sur la Télé et les téléphones, et sert de modèle à copier.
 - **US-33. Sélection.** Le moteur écarte un mini-jeu si le nombre de joueurs est sous son minimum et ne tire jamais le même deux tours de suite (quand il y en a plusieurs).
 
 ## 8. Fin de partie
 
-- **US-34. Blinks filants.** Après le dernier tour, la Télé révèle les 2 catégories tirées et attribue 1 Blink à chaque gagnant de catégorie.
+- **US-34. Blinks filants.** Après le dernier tour, la Télé révèle les 3 catégories tirées et attribue 1 Blink à chaque gagnant de catégorie.
 - **US-35. Classement final et podium.** La Télé affiche le podium (Blinks, puis pièces, puis tirage animé en cas d’égalité) et tous les autres joueurs ; chaque téléphone affiche mon rang.
 - **US-36. Rejouer.** Le Capitaine peut relancer une partie avec les mêmes joueurs, sans rescanner.
 - **US-37. Garder l’historique.** La partie, ses réglages, les participants et le classement final sont enregistrés en base.

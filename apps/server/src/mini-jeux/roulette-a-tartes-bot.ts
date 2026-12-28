@@ -5,10 +5,6 @@
 import type { IdJoueur, MessageRoulette, ProjectileRoulette, VueTelephoneRoulette } from "@blink/shared";
 import type { AleaMiniJeu, BotMiniJeu } from "./contrat.js";
 
-/** Temps pour viser, et temps rendu après un gadget. S’il est rogné, la partie finit : plus de gadgets. */
-export const CHOIX_MS = 12_000;
-export const CHOIX_APRES_GADGET_MS = 7_000;
-
 /** Ce que rend `bonneReponse()`. */
 export interface ReponseRoulette {
   projectile: ProjectileRoulette;
@@ -74,9 +70,7 @@ export const botRoulette: BotMiniJeu<VueTelephoneRoulette, MessageRoulette, Repo
     const audace = audaceDe(niveau);
     // Plus c’est incertain, plus on hésite : entre 1,5 et 6 s, moins quand le temps manque.
     const doute = 1 - Math.abs(part - 0.5) * 2;
-    // Après un gadget, tout le monde a déjà réfléchi : le temps donné est plus court, la réponse aussi.
-    const longueur = vue.dureeMs === CHOIX_MS ? 4_500 : 2_500;
-    const hesite = 1_500 + (alea.suivant() * 0.75 + doute * 0.25) * longueur;
+    const hesite = 1_500 + (alea.suivant() * 0.75 + doute * 0.25) * 4_500;
     const pressant = (vue.finA - maintenant) * (0.5 + alea.suivant() * 0.4);
     // Pendant un gadget, `finA` est la fin du gadget, pas celle des paris.
     const apresMs = Math.round(vue.mode === "choix" ? Math.min(hesite, pressant) : hesite);
@@ -89,8 +83,7 @@ export const botRoulette: BotMiniJeu<VueTelephoneRoulette, MessageRoulette, Repo
       return [{ apresMs, message: { coup: vue.coup, pari: tarte ? "tarte" : "confettis" } }];
     }
 
-    const presse = vue.dureeMs !== CHOIX_MS && vue.dureeMs !== CHOIX_APRES_GADGET_MS;
-    const gadget = presse ? null : gadgetDeBot(vue, part, audace, alea);
+    const gadget = vue.gadgetsPermis ? gadgetDeBot(vue, part, audace, alea) : null;
     if (gadget) return [{ apresMs, message: gadget }];
     const autres = vue.cibles.filter((id) => id !== vue.moi.joueurId);
     // Une tête brûlée se vise encore à une chance sur deux ; un prudent, à une sur quatre. Sur sa dernière vie, on se calme.

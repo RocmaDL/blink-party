@@ -1,6 +1,7 @@
 // Contrat de mini-jeu : game-design/08-contrat-mini-jeu.md (sections 5 et 6), repris tel quel.
 // Un mini-jeu JOUE ; le moteur décide de ce que ça rapporte. Il ne touche jamais aux pièces, Blinks, objets ni au plateau.
 
+import type { Souvenir } from "@blink/shared";
 import type { Schema } from "./schema.js";
 
 export type { Schema } from "./schema.js";
@@ -34,11 +35,16 @@ export interface DeclarationMiniJeu {
   /** ≤ 8 */
   joueursMax: number;
   /**
-   * Fin de la phase jeu imposée par le moteur, de 300 à 390 s : la plus longue durée possible. Un mini-jeu dure au moins
-   * 5 minutes : il peut finir de lui-même (`signaler.jeuTermine`) avant cette heure, jamais avant `finAuPlusTotA()`.
+   * Nombre de manches du jeu (absent : 1). C’est lui qui fixe la longueur : peu de manches, chacune prend son temps (Rocma,
+   * 28/12/2026). `./manches.ts` : `derniereManche(ctx, numero)`.
+   */
+  manches?: number;
+  /**
+   * Garde-fou : fin de la phase jeu imposée par le moteur, si personne ne répond jamais. `dureeJeuManches` (manches.ts) la
+   * calcule. De 30 à 900 s ; le jeu finit de lui-même bien avant.
    */
   dureeJeuSecondes: number;
-  /** Intro (15 s) et résultats (15 s) compris, ≤ 420 s. */
+  /** Au moins 30 s de plus que `dureeJeuSecondes` (intro et résultats), ≤ 930 s. */
   dureeMaxSecondes: number;
   retourAutorise: boolean;
   regleDepartage: Traductions;
@@ -106,13 +112,13 @@ export interface ContexteMiniJeu {
    * avant le début du jeu. Connue dès `demarrerJeu` : afficher ce compte à rebours, jamais « maintenant + durée ».
    */
   finJeuA(): number | null;
+  /** Nombre de manches à jouer : `declaration.manches`, ou 1 pendant l’entraînement. */
+  manches: number;
   /**
-   * Heure avant laquelle le jeu ne doit pas se terminer (5 minutes après son début), ou `null` avant le jeu. Tant
-   * qu’elle n’est pas atteinte, on enchaîne une manche de plus : jamais de temps mort pour remplir. `./manches.ts` en
-   * tire les deux questions utiles : « cette manche est-elle la dernière ? » et « où en est la partie ? ». Phase
-   * raccourcie par un essai : elle est avancée dans la même proportion.
+   * Entraînement : une manche pour de faux, avant le vrai jeu, la première fois. Rien n’y compte. La faire courte et facile (30 à
+   * 60 s), puis `signaler.jeuTermine()`. Le moteur jette le résultat et recrée une instance pour le vrai jeu.
    */
-  finAuPlusTotA(): number | null;
+  entrainement: boolean;
   /**
    * Ids des joueurs dont on peut attendre un message : humains connectés (et non partis) et bots. Un bot en panne (son
    * code a levé une exception) en sort. À utiliser pour décider si « tout le monde a joué ». Recalculé à chaque appel.
@@ -128,8 +134,7 @@ export interface ContexteMiniJeu {
   /** Vue d’un téléphone (mêmes règles que pour la télé). */
   telephone: (id: IdJoueur) => { afficher(vue: unknown): void };
   /**
-   * `jeuTermine` : le jeu est fini, place aux résultats. Pas avant `finAuPlusTotA()`, sauf s’il n’y a plus personne à
-   * attendre (`presents()` vide) : le moteur le journalise et l’essai `duree-minimale` échoue.
+   * `jeuTermine` : le jeu est fini, place aux résultats (ou, à l’entraînement, au vrai jeu).
    */
   signaler: { introTerminee(): void; jeuTermine(): void };
 }
@@ -143,6 +148,8 @@ export interface ResultatMiniJeu {
   classement: IdJoueur[];
   stats?: Record<IdJoueur, StatsMiniJeu>;
   faitsMarquants?: string[];
+  /** Dessins et mèmes à garder pour l’album de fin de partie (@blink/shared, souvenirs.ts). 64 Ko au plus chacun. */
+  souvenirs?: Souvenir[];
 }
 
 export interface InstanceMiniJeu {

@@ -26,9 +26,9 @@ function jouer(module: ModuleMiniJeu, joueurs: number, humains: number, graine =
   return { hote, vuesTele, vuesTel, journal, etat: () => dernier ?? hote.etat() };
 }
 
-/** Avance jusqu’à la fin du mini-jeu : cinq minutes de jeu au moins, sept en tout au plus. */
+/** Avance jusqu’à la fin du mini-jeu : quinze minutes et demie au plus, tout compris. */
 function jusquauBout(m: ReturnType<typeof jouer>): void {
-  for (let i = 0; i < 450 && m.etat().sousPhase !== "termine"; i++) m.hote.avancer(1000);
+  for (let i = 0; i < 960 && m.etat().sousPhase !== "termine"; i++) m.hote.avancer(1000);
 }
 
 /** Compte juste : avance jusqu’à cette étape du pot. */

@@ -4,7 +4,7 @@ import { PLATEAU_POTAGER_SATURNE } from "@blink/shared";
 import { libelleChemin } from "../src/moteur/route-moteur.js";
 import { GraphePlateau } from "../src/moteur/plateau.js";
 import { REGLAGES } from "../src/moteur/reglages.js";
-import { avancerJusquaEtape, banc3, creerBanc, evenementsDe, installer, lancerDeImpose } from "./aides.js";
+import { avancerJusquaEtape, banc3, creerBanc, entrerALaHalte, evenementsDe, installer, lancerDeImpose } from "./aides.js";
 
 function versStation(pieces: number) {
   const banc = banc3();
@@ -36,9 +36,9 @@ describe("économie : 0 pièce au départ", () => {
     expect(evenementsDe(banc, "message").some((e) => e.texte === "Rien à ta portée pour l’instant.")).toBe(true);
   });
 
-  it("un joueur qui peut acheter voit toujours la fenêtre", () => {
+  it("un joueur qui peut acheter voit toujours la fenêtre, s’il entre", () => {
     const banc = versStation(30);
-    avancerJusquaEtape(banc, "station", "j1");
+    entrerALaHalte(banc);
     expect(banc.partie.s.station?.ouverte).toBe(true);
     expect(evenementsDe(banc, "message").some((e) => e.texte === "Rien à ta portée pour l’instant.")).toBe(false);
   });

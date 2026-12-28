@@ -18,8 +18,11 @@ import { parserAction } from "../moteur/actions.js";
 import { vueMiniJeuCourante } from "../moteur/mini-jeu-moteur.js";
 import { Partie, type EcouteurPartie, type OptionsPartie } from "../moteur/partie.js";
 import { basculerPause } from "../moteur/secours.js";
+import { oublierSouvenirs } from "../moteur/souvenirs-moteur.js";
 import type { EtatMoteur } from "../moteur/types.js";
 import type { Persistance } from "../persistance/interface.js";
+import { enregistrerAvecReprises } from "../souvenirs/enregistrer.js";
+import type { ImagesFond } from "../souvenirs/images.js";
 import { tailleJson } from "../mini-jeux/schema.js";
 import { MESSAGE_MAX_OCTETS } from "../mini-jeux/verification.js";
 
@@ -32,6 +35,8 @@ export interface DependancesSalle {
   maxMessagesParSeconde?: number;
   /** Parties ouvertes, par code : la salle s’y inscrit et s’en retire. Lu par l’outil de secours (src/secours). */
   parties?: Map<string, Partie>;
+  /** Images de fond des mèmes, à garder dès qu’un souvenir en cite une. */
+  images?: ImagesFond;
 }
 
 interface DonneesClient {
@@ -179,6 +184,14 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
         profil: (appareilId, profil) => {
           deps.persistance.enregistrerProfil(appareilId, profil).catch((e) => console.error("[persistance] profil :", e));
         },
+        souvenirs: (ajout) => {
+          enregistrerAvecReprises(deps.persistance, ajout)
+            .then((garde) => {
+              if (!garde) this.partie.transaction(() => oublierSouvenirs(this.partie, ajout));
+            })
+            .catch((e) => console.error("[souvenirs] album :", e));
+          deps.images?.prechauffer(ajout.souvenirs).catch((e) => console.error("[souvenirs] images :", e));
+        },
       };
     }
 
@@ -231,8 +244,14 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
         this.clientsParJoueur.delete(id);
         client.leave(CODE_FERMETURE_JOUEUR_PARTI, "Tu as quitté la partie.");
       });
-      quand("intro:pret", (_c, id) => this.partie.introPret(id));
+      // L’étape « Tous prêts ? » n’existe plus : un téléphone resté sur l’ancienne page l’envoie encore, sans effet.
+      quand("intro:pret", () => undefined);
       quand("intro:passer", (_c, id) => this.partie.introPasser(id));
+      quand("capitaine:passer", (_c, id) => this.partie.passerAttente(id));
+      quand("passer", (_c, id, m) => {
+        if (!estObjet(m) || typeof m["cle"] !== "string" || m["cle"].length > 80) throw new ErreurJeu("message_invalide", "Message « passer » invalide.");
+        this.partie.passer(id, m["cle"]);
+      });
       quand("lancer", (_c, id) => this.partie.lancer(id));
       quand("rejouer", (_c, id) => this.partie.rejouer(id));
       quand("retour_lobby", (_c, id) => this.partie.retourLobby(id));
@@ -256,6 +275,16 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
           this.partie.teleFini(message["ids"] as string[]);
         }),
       );
+      this.onMessage("tele:presentation", (client: Client, message: unknown) =>
+        this.securise(client, () => {
+          if ((client.userData as DonneesClient | undefined)?.role !== "tele") throw new ErreurJeu("pas_tele", "Seule la télé peut envoyer ce message.");
+          if (!estObjet(message) || typeof message["id"] !== "string" || message["id"].length > 64 || (message["etat"] !== "finie" && message["etat"] !== "absente")) {
+            throw new ErreurJeu("message_invalide", "Message de télé invalide.");
+          }
+          if (message["etat"] === "absente") this.journaliser("connexion", null, `film « ${message["id"]} » illisible, la télé montre son résumé`);
+          this.partie.telePresentation(message["id"], message["etat"]);
+        }),
+      );
       this.onMessage("tele:telephone", (client: Client, message: unknown) =>
         this.securise(client, () => {
           if ((client.userData as DonneesClient | undefined)?.role !== "tele") throw new ErreurJeu("pas_tele", "Seule la télé peut envoyer ce message.");
@@ -276,7 +305,7 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
         }),
       );
       this.onMessage("*", (client, type) => {
-        const connus = ["profil", "reglages", "bot:ajouter", "bot:retirer", "joueur:retirer", "pause", "capitaine:donner", "lancer", "rejouer", "retour_lobby", "action", "miniJeu", "tele:fini", "tele:telephone", "tele:plateau", "intro:pret", "intro:passer"];
+        const connus = ["profil", "reglages", "bot:ajouter", "bot:retirer", "joueur:retirer", "pause", "capitaine:donner", "capitaine:passer", "lancer", "rejouer", "retour_lobby", "action", "miniJeu", "tele:fini", "tele:telephone", "tele:plateau", "tele:presentation", "intro:pret", "intro:passer", "passer"];
         if (!connus.includes(String(type))) this.erreur(client, new ErreurJeu("message_inconnu", "Message non reconnu."));
       });
     }
@@ -287,7 +316,7 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
       const j = this.partie.trouver(joueurId);
       try {
         // Un bot joue à sa place (outil de secours) : le téléphone regarde, mais peut encore quitter la partie.
-        if (j?.confie && ["action", "miniJeu", "intro:pret"].includes(type)) {
+        if (j?.confie && ["action", "miniJeu", "passer"].includes(type)) {
           throw new ErreurJeu("confie", "Un bot joue à ta place pour l’instant. Tu vas reprendre la main.");
         }
         fn();

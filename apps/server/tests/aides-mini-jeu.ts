@@ -12,9 +12,10 @@ export interface OptionsContexte {
   deconnectes?: string[];
   /** Fin de jeu imposée (heure absolue) ; par défaut `null` (avant le jeu). */
   finJeuA?: number | null;
-  /** Fin au plus tôt (heure absolue) ; par défaut, `null` avant le jeu puis dans la même proportion que `finJeuA`. */
-  finAuPlusTotA?: number | null;
   dejaJoue?: boolean;
+  /** Nombre de manches (`ctx.manches`) ; 1 par défaut, comme pendant l’entraînement. */
+  manches?: number;
+  entrainement?: boolean;
 }
 
 export interface ContexteTest {
@@ -25,8 +26,8 @@ export interface ContexteTest {
   joueurs: JoueurMiniJeu[];
   /** Modifiable : ids que `ctx.presents()` renvoie (par défaut les joueurs connectés). */
   presents: Set<string>;
-  /** Fixe la fin du jeu, et la fin au plus tôt (par défaut la même), comme le moteur au début du jeu. */
-  fixerFinJeuA(v: number | null, auPlusTot?: number | null): void;
+  /** Fixe la fin du jeu, comme le moteur au début du jeu. */
+  fixerFinJeuA(v: number | null): void;
 }
 
 export function contexteTest(n: number, options: OptionsContexte = {}): ContexteTest {
@@ -44,7 +45,6 @@ export function contexteTest(n: number, options: OptionsContexte = {}): Contexte
   const graine = options.graine ?? 7;
   const alea = new Alea(graine);
   let finJeuA = options.finJeuA ?? null;
-  let finAuPlusTotA = options.finAuPlusTotA ?? null;
   const ctx: ContexteMiniJeu = {
     joueurs,
     classementActuel: [],
@@ -55,17 +55,18 @@ export function contexteTest(n: number, options: OptionsContexte = {}): Contexte
     numeroTour: 1,
     toursTotal: 5,
     dejaJoue: options.dejaJoue ?? false,
+    manches: options.entrainement ? 1 : (options.manches ?? 1),
+    entrainement: options.entrainement ?? false,
     horloge: { maintenant: () => h.maintenant(), apres: (ms, rappel) => h.apres(ms, rappel) },
     alea: { suivant: () => alea.suivant(), entier: (a, b) => alea.entier(a, b), choisir: (l) => alea.choisir(l) },
     finJeuA: () => finJeuA,
-    finAuPlusTotA: () => finAuPlusTotA,
     presents: () => presents,
     classer: (scores, departage) => classerParScores(joueurs.map((j) => j.id), scores, departage),
     tele: { afficher: (vue) => vues.push({ cible: "tele", vue }) },
     telephone: (id) => ({ afficher: (vue) => vues.push({ cible: id, vue }) }),
     signaler: { introTerminee: () => void signaux.intro++, jeuTermine: () => void signaux.jeu++ },
   };
-  return { ctx, h, vues, signaux, joueurs, presents, fixerFinJeuA: (v, auPlusTot = v) => void ([finJeuA, finAuPlusTotA] = [v, auPlusTot]) };
+  return { ctx, h, vues, signaux, joueurs, presents, fixerFinJeuA: (v) => void (finJeuA = v) };
 }
 
 /** Crée l’instance dans un contexte de test, sans le moteur. */
@@ -76,9 +77,10 @@ export function instanceTest(module: ModuleMiniJeu, n: number, options: OptionsC
 
 /**
  * Banc de moteur forcé sur un mini-jeu : `n` humains, bots inactifs, graine donnée. Le mini-jeu est imposé par
- * `BLINK_MINI_JEU` (restauré par `fin()`). La partie est avancée jusqu’au début de la phase jeu.
+ * `BLINK_MINI_JEU` (restauré par `fin()`). L’ordre de passage est fixé ; `avancerJusquaSousPhase` va jusqu’au jeu.
+ * Sauf demande (`entrainement: true`), le film et l’entraînement comptent comme déjà vus : on va droit au vrai jeu.
  */
-export function bancMiniJeu(id: string, n: number, options: { graine?: number; botsActifs?: boolean; humains?: number } = {}): { banc: Banc; fin: () => void } {
+export function bancMiniJeu(id: string, n: number, options: { graine?: number; botsActifs?: boolean; humains?: number; entrainement?: boolean } = {}): { banc: Banc; fin: () => void } {
   if (!REGISTRE_MINI_JEUX.has(id)) throw new Error(`Mini-jeu inconnu : ${id}`);
   const avant = process.env["BLINK_MINI_JEU"];
   process.env["BLINK_MINI_JEU"] = id;
@@ -90,6 +92,7 @@ export function bancMiniJeu(id: string, n: number, options: { graine?: number; b
     const humains = options.humains ?? n;
     const banc = creerBanc({ humains, bots: n - humains, graine: options.graine ?? 99, partie: { botsActifs: options.botsActifs ?? false } });
     banc.partie.lancer(banc.capitaine);
+    if (!options.entrainement) banc.partie.s.presentationsVues = [id, `entrainement:${id}`];
     jouerOrdrePassage(banc);
     return { banc, fin };
   } catch (e) {
@@ -99,6 +102,6 @@ export function bancMiniJeu(id: string, n: number, options: { graine?: number; b
 }
 
 /** Avance jusqu’à une sous-phase du mini-jeu en cours. */
-export function avancerJusquaSousPhase(banc: Banc, sousPhase: "intro" | "jeu" | "resultats"): void {
+export function avancerJusquaSousPhase(banc: Banc, sousPhase: "intro" | "entrainement" | "jeu" | "resultats"): void {
   avancerJusqua(banc, () => banc.partie.s.phase === "mini_jeu" && banc.partie.s.sousPhase === sousPhase, 6 * 3600_000, 50);
 }

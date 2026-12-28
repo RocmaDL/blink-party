@@ -1,51 +1,68 @@
 #!/usr/bin/env node
-// Catalogues du mini-jeu « Blind test » : des listes de titres avec l’extrait de 30 s de chacun (hébergé par Apple).
-// Sources publiques, sans clé :
-//   - classements Apple Music par pays (flux RSS « most-played ») ;
-//   - API iTunes Lookup (par identifiant) et Search (par artiste et titre), champ previewUrl ;
-//   - listes figées dans scripts/blind-test-listes/*.json (extraites de Wikipédia, source dans chaque fichier).
-// Chaque catalogue devient un module TypeScript de apps/server/src/mini-jeux/blind-test-catalogues/ : le mini-jeu
-// n’ouvre aucune connexion en partie.
+// Catalogue du mini-jeu « Blind test » : des morceaux que presque tout le monde en France reconnaît, chacun retrouvé et
+// contrôlé par l’API de recherche d’Apple (sans clé), qui donne l’extrait de 30 s et la pochette.
 //
-//   npm run blind-test:catalogue                       # tous les catalogues
-//   npm run blind-test:catalogue -- top-fr top-monde   # seulement ceux-là (les autres fichiers restent)
+// Entrée : scripts/blind-test-listes/*.json, écrites à la main. Une entrée = { niveau, titre, artiste, annee } et, au besoin :
+//   apple      noms de l’artiste chez Apple quand ils diffèrent (« GIMS » pour « Maître Gims »), acceptés aussi en jeu
+//   alias      autres noms acceptés en jeu pour l’artiste
+//   titres     autres titres acceptés (« Let It Go ») ; ils servent aussi à la recherche
+//   oeuvre     film, série, émission… : c’est elle qu’on devine, `annee` est la sienne
+//   oeuvres    autres noms acceptés de l’œuvre (« Frozen »)
+//   id         identifiant Apple choisi à la main (musiques d’écran, souvent reprises) : contrôlé, pas cherché
+//   version    expression que doit contenir le titre Apple, pour le rare tube qui EST un remix
+// Sortie : un module TypeScript par liste dans apps/server/src/mini-jeux/blind-test-catalogues/ (le jeu n’ouvre aucune
+// connexion) et un rapport : ce qui ne se trouve pas, ou pas au bon artiste, est retiré, jamais remplacé.
+//
+//   npm run blind-test:catalogue                             # toutes les listes
+//   npm run blind-test:catalogue -- ecrans                   # une seule (les autres fichiers restent)
+//   npm run blind-test:catalogue -- --cache /tmp/apple       # garde les réponses d’Apple : une relance ne redemande rien
+//   npm run blind-test:catalogue -- --sortie /tmp/essai      # écrit ailleurs, pour relire avant de remplacer
 //
 // Conditions d’usage des extraits à relire avant toute diffusion publique (ils servent d’abord à présenter les titres).
 
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ICI = dirname(fileURLToPath(import.meta.url));
-const DOSSIER = resolve(join(ICI, "..", "apps", "server", "src", "mini-jeux", "blind-test-catalogues"));
 const LISTES = join(ICI, "blind-test-listes");
+/** L’API d’Apple accepte environ 20 appels par minute. */
+const PAUSE_MS = 3_100;
 
-/** Pays agrégés pour le « top monde » : Apple ne publie pas de classement mondial. */
-const PAYS_MONDE = ["us", "gb", "de", "fr", "br", "mx", "jp", "kr", "es", "it", "ca", "au", "in", "nl", "se", "pl", "tr", "za", "ar", "id"];
-
-const CATALOGUES = {
-  "top-fr": { nom: "Top 100 France", type: "classement", pays: ["fr"], taille: 100 },
-  "top-monde": { nom: "Top 100 monde", type: "classement", pays: PAYS_MONDE, taille: 100 },
-  "tous-temps-monde": { nom: "Tubes de tous les temps (monde)", type: "liste", fichier: "tous-temps-monde.json" },
-  "tous-temps-france": { nom: "Tubes de tous les temps (France)", type: "liste", fichier: "tous-temps-france.json" },
+const args = process.argv.slice(2);
+/** Lit `--nom valeur` et l’ôte de la ligne de commande. */
+const option = (nom) => {
+  const i = args.indexOf(nom);
+  return i >= 0 ? resolve(args.splice(i, 2)[1]) : null;
 };
+const CACHE = option("--cache");
+const DOSSIER = option("--sortie") ?? resolve(join(ICI, "..", "apps", "server", "src", "mini-jeux", "blind-test-catalogues"));
+if (CACHE) mkdirSync(CACHE, { recursive: true });
 
-const demandes = process.argv.slice(2);
-for (const id of demandes) {
-  if (!CATALOGUES[id]) {
-    console.error(`Catalogue inconnu : ${id}. Connus : ${Object.keys(CATALOGUES).join(", ")}`);
+const toutes = readdirSync(LISTES).filter((f) => f.endsWith(".json")).map((f) => f.replace(/\.json$/, "")).sort();
+for (const id of args) {
+  if (!toutes.includes(id)) {
+    console.error(`Liste inconnue : ${id}. Connues : ${toutes.join(", ")}`);
     process.exit(1);
   }
 }
-const aFaire = demandes.length ? demandes : Object.keys(CATALOGUES);
+const aFaire = args.length ? args : toutes;
 
 const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function json(url, essais = 3) {
+/** Réponse JSON d’Apple, au débit permis. Trop de demandes (403, 429) : on patiente et on recommence. */
+async function apple(url, essais = 4) {
+  const fichier = CACHE && join(CACHE, `${createHash("sha1").update(url).digest("hex")}.json`);
+  if (fichier && existsSync(fichier)) return JSON.parse(readFileSync(fichier, "utf8"));
   for (let i = 1; ; i++) {
-    const r = await fetch(url, { headers: { "User-Agent": "blink-party-catalogue" } });
-    if (r.ok) return r.json();
-    // L’API Search d’iTunes limite le débit (environ 20 appels par minute) : on patiente puis on réessaie.
+    await attendre(PAUSE_MS);
+    const r = await fetch(url, { headers: { "User-Agent": "blind-test-catalogue" } });
+    if (r.ok) {
+      const texte = await r.text();
+      if (fichier) writeFileSync(fichier, texte);
+      return JSON.parse(texte);
+    }
     if (i >= essais || (r.status !== 403 && r.status !== 429 && r.status < 500)) throw new Error(`${url} : HTTP ${r.status}`);
     await attendre(20_000 * i);
   }
@@ -59,194 +76,157 @@ function typo(texte) {
     .replace(/^\u00A0/, "")
     .trim();
 }
-
-/** Retire les mentions qui trahissent ou alourdissent le titre : « (feat. …) », « [From …] », « - Remix ». */
-function titreNet(titre) {
-  return typo(
-    titre
-      .replace(/\s*[([][^)\]]*[)\]]/g, "")
-      .replace(/\s+-\s+.*$/, "")
-      .trim(),
-  );
-}
-
 /** Forme de comparaison : minuscules, sans accents, sans ponctuation ni parenthèses. */
 function cle(texte) {
-  return texte
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/\s*[([][^)\]]*[)\]]/g, "")
-    .replace(/&/g, " and ")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
+  const nu = texte.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const sans = nu.replace(/\s*[([][^)\]]*[)\]]/g, " ").trim();
+  return (sans || nu).replace(/&/g, " and ").replace(/['’.]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 
+const artistesDe = (texte) => texte.split(/, | & | feat\. /);
 const grandePochette = (url) => url.replace("100x100bb", "400x400bb");
 
-/** Invités cités dans le titre brut : « Criminel (feat. SDM) » → ["SDM"]. Ils comptent comme l’artiste en jeu. */
-function invitesDuTitre(nom) {
-  const invites = [];
-  for (const m of nom.matchAll(/[([](?:feat\.?|ft\.?|featuring|with|avec)\s+([^)\]]+)[)\]]/gi)) {
-    for (const n of m[1].split(/,|&| and | et /i)) if (n.trim()) invites.push(typo(n.trim()));
+/** Reprises et imitations : jamais. Le nom de l’album trahit souvent les compilations « à la manière de ». */
+const REPRISE = /karaok|tribute|hommage|\bcovers?\b|made famous|in the style|originally performed|re-?record|playback|instrumental version|workout|lullab|8-?bit|music box|ringtone|as made|nightcore|sped up|slowed/i;
+/** Versions dérivées du même artiste : refusées aussi, sauf demande expresse (`version`). */
+const DERIVEE = /remix|\bmix\b|\blive\b|en direct|en concert|piano|acousti|unplugged|demo\b|symphoni|orchestral|a ?cappella|instrumental|medley|version (?:20\d\d|française|anglaise|espagnole)|(?:french|spanish|english|extended|vacation|alternate|alternative|club|dance|session|new|taylor.s) version|\bedit\b(?<!radio edit)|reprise|bonus|commentary/i;
+
+/** Pourquoi ce résultat d’Apple ne convient pas à cette entrée, ou `null` s’il convient. */
+function refus(e, r) {
+  const nom = `${r.trackName} ${r.collectionName ?? ""}`;
+  if (!r.previewUrl) return "pas d’extrait";
+  if (REPRISE.test(`${nom} ${r.artistName}`)) return "reprise ou imitation";
+  if (e.version) {
+    if (!new RegExp(e.version, "i").test(r.trackName)) return "pas la version demandée";
+  } else if (DERIVEE.test(r.trackName) || /\blive\b|en concert|unplugged|remix(es)?\b/i.test(r.collectionName ?? "")) return "version dérivée";
+  const noms = [artistesDe(e.artiste)[0], ...(e.apple ?? [])].map(cle);
+  if (!noms.some((n) => ` ${cle(r.artistName)} `.includes(` ${n} `))) return `autre artiste (${r.artistName})`;
+  if (!e.id && !titresDe(e).some((t) => { const n = cle(r.trackName.replace(/\s+-\s+.*$/, "")); return n === t || n.replace(/ /g, "") === t.replace(/ /g, ""); })) return `autre titre (${r.trackName})`;
+  const s = (r.trackTimeMillis ?? 0) / 1000;
+  if (s < (e.oeuvre ? 20 : 100) || s > 540) return `durée ${Math.round(s)} s`;
+  return null;
+}
+const titresDe = (e) => [e.titre, ...(e.titres ?? [])].map(cle);
+/** Parenthèses sans conséquence : la même musique, seulement remasterisée ou présentée autrement. */
+const ANODINE = /^[([]\s*(?:\d{4} )?(?:remaster(?:ed|isé)?.*|radio edit|album version|single version|version originale|original.*|feat.*|avec .*|with .*|from .*|de ["«“].*|extrait.*|bande originale.*|g[ée]n[ée]rique.*)$/i;
+/** Suspect sans être refusé : une parenthèse inconnue, ou un autre artiste cité d’abord (souvent un remix). On préfère le même titre sans cela. */
+function suspect(e, r) {
+  const permis = [e.titre, ...(e.titres ?? [])].join(" ").toLowerCase();
+  const parentheses = (r.trackName.match(/[([][^)\]]*[)\]]/g) ?? []).some((p) => !ANODINE.test(p) && !permis.includes(p.toLowerCase()));
+  const premier = [artistesDe(e.artiste)[0], ...(e.apple ?? [])].some((n) => cle(r.artistName).startsWith(cle(n)));
+  return Number(parentheses) + Number(!premier);
+}
+const annee = (r) => Number((r.releaseDate ?? "").slice(0, 4)) || null;
+const mediane = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
+
+/** Les morceaux choisis par identifiant, demandés par paquets : un appel pour cent. */
+const connus = new Map();
+async function parIds(ids) {
+  for (let i = 0; i < ids.length; i += 100) {
+    const rep = await apple(`https://itunes.apple.com/lookup?id=${ids.slice(i, i + 100).join(",")}&country=fr&entity=song`);
+    for (const r of rep.results) if (r.trackId) connus.set(r.trackId, r);
   }
-  return invites;
 }
 
-// ---------- Classements Apple Music ----------
-
-async function classement({ pays, taille }) {
-  // Points à la Borda : 1er = taille points, dernier = 1 point, additionnés sur tous les pays.
-  const points = new Map();
-  const infos = new Map();
-  for (const p of pays) {
-    let flux;
-    try {
-      flux = await json(`https://rss.marketingtools.apple.com/api/v2/${p}/music/most-played/100/songs.json`);
-    } catch (e) {
-      console.warn(`  ${p} ignoré : ${e.message}`);
-      continue;
-    }
-    flux.feed.results.forEach((r, i) => {
-      points.set(r.id, (points.get(r.id) ?? 0) + (100 - i));
-      if (!infos.has(r.id)) infos.set(r.id, { ...r, pays: p });
-    });
+/** Le meilleur résultat d’Apple pour cette entrée : version d’origine, sortie la plus ancienne. */
+async function trouver(e) {
+  if (e.id) {
+    const r = connus.get(e.id);
+    const non = r ? refus(e, r) : "identifiant inconnu d’Apple en France";
+    return non ? { non } : { r, vus: [r] };
   }
-  const ordre = [...points.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
-
-  // Lookup par lots de 50 : d’abord dans la boutique française, puis dans celle du pays d’origine pour le reste.
-  const details = new Map();
-  const chercher = async (ids, boutique) => {
-    for (let i = 0; i < ids.length; i += 50) {
-      const rep = await json(`https://itunes.apple.com/lookup?id=${ids.slice(i, i + 50).join(",")}&country=${boutique}&entity=song`);
-      for (const r of rep.results) if (r.wrapperType === "track" && r.previewUrl) details.set(String(r.trackId), r);
+  const raisons = new Map();
+  const premier = artistesDe(e.artiste)[0];
+  for (const terme of new Set([`${e.apple?.[0] ?? premier} ${e.titre}`, `${premier} ${(e.titres ?? [])[0] ?? e.titre.replace(/\([^)]*\)/g, "")}`])) {
+    const rep = await apple(`https://itunes.apple.com/search?term=${encodeURIComponent(terme.trim())}&entity=song&country=fr&limit=50`);
+    const bons = [];
+    for (const r of rep.results) {
+      const non = refus(e, r);
+      if (non) raisons.set(non, (raisons.get(non) ?? 0) + 1);
+      else bons.push(r);
     }
-  };
-  const candidats = ordre.slice(0, Math.round(taille * 1.5));
-  await chercher(candidats, "fr");
-  const parPays = new Map();
-  for (const id of candidats) {
-    if (details.has(id)) continue;
-    const p = infos.get(id).pays;
-    if (p === "fr") continue;
-    parPays.set(p, [...(parPays.get(p) ?? []), id]);
+    if (!bons.length) continue;
+    // Une version bien plus courte ou plus longue que les autres n’est pas celle que tout le monde a dans la tête.
+    const m = mediane(bons.map((r) => r.trackTimeMillis));
+    const proches = bons.filter((r) => Math.abs(r.trackTimeMillis - m) <= 0.2 * m);
+    proches.sort((a, b) => suspect(e, a) - suspect(e, b) || (a.releaseDate ?? "9").localeCompare(b.releaseDate ?? "9"));
+    return { r: proches[0], vus: bons };
   }
-  for (const [p, ids] of parPays) await chercher(ids, p);
-
-  const morceaux = [];
-  const ecartes = [];
-  const titresVus = new Set();
-  for (const id of candidats) {
-    if (morceaux.length >= taille) break;
-    const r = infos.get(id);
-    const d = details.get(id);
-    if (!d) {
-      ecartes.push(`${r.artistName} — ${r.name} (pas d’extrait)`);
-      continue;
-    }
-    // Un même titre peut porter deux identifiants selon les pays (version, réédition) : on garde le mieux classé.
-    const k = cle(titreNet(r.name));
-    if (titresVus.has(k)) continue;
-    titresVus.add(k);
-    const morceau = { id, titre: titreNet(r.name), artiste: typo(r.artistName), extrait: d.previewUrl, pochette: grandePochette(d.artworkUrl100 ?? r.artworkUrl100) };
-    const invites = invitesDuTitre(r.name);
-    morceaux.push(invites.length ? { ...morceau, invites } : morceau);
-  }
-  const source = pays.length === 1 ? `Apple Music, classement « most-played » (${pays[0].toUpperCase()})` : `Apple Music, classements « most-played » de ${pays.length} pays agrégés (${pays.join(", ")})`;
-  return { morceaux, ecartes, source };
+  return { non: [...raisons].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${k} ×${n}`).join(", ") || "aucun résultat" };
 }
 
-// ---------- Listes figées (Wikipédia), retrouvées par l’API Search ----------
+const ecrire = (id, nom, morceaux) => {
+  const lignes = morceaux.map((m) => `  ${JSON.stringify(m)},`).join("\n");
+  writeFileSync(
+    join(DOSSIER, `${id}.ts`),
+    `// Généré par scripts/blind-test-catalogue.mjs le ${new Date().toISOString().slice(0, 10)}, à partir de scripts/blind-test-listes/${id}.json : ne pas modifier à la main.
+// Chaque morceau a été retrouvé chez Apple : bon artiste, extrait présent, version d’origine.
+import type { MorceauBlindTest } from "./types.js";
 
-const MOTS_A_EVITER = /karaok|tribute|cover|instrumental|made famous|in the style|originally performed|re-?record/i;
-/** Versions dérivées, gardées seulement faute de mieux. */
-const VERSIONS_DERIVEES = /remix|\bmix\b|\blive\b|piano|acoustic|acoustique|unplugged|clean|french version|version française|\bedit\b|radio mix|stars 80|symphonic|orchestral/i;
-
-async function liste({ fichier }) {
-  const donnees = JSON.parse(readFileSync(join(LISTES, fichier), "utf8"));
-  const morceaux = [];
-  const ecartes = [];
-  for (const t of donnees.titres) {
-    const artistePrincipal = cle(t.artiste.split(/,| and | & | featuring | feat\. | et /i)[0] ?? t.artiste);
-    const titreCle = cle(t.titre);
-    let trouve = null;
-    for (const terme of [`${t.artiste} ${t.titre}`, `${artistePrincipal} ${t.titre}`]) {
-      const rep = await json(`https://itunes.apple.com/search?term=${encodeURIComponent(terme)}&entity=song&country=fr&limit=25`);
-      await attendre(3_100); // environ 20 appels par minute au plus
-      // Parmi les résultats du bon artiste et du bon titre, la version d’origine : ni remix, ni live, ni reprise,
-      // titre exact de préférence, puis la sortie la plus ancienne (les compilations viennent après l’original).
-      const candidats = rep.results.filter((r) => {
-        if (!r.previewUrl || MOTS_A_EVITER.test(`${r.trackName} ${r.collectionName ?? ""} ${r.artistName}`)) return false;
-        const nom = cle(r.trackName);
-        return (nom === titreCle || nom.startsWith(`${titreCle} `) || titreCle.startsWith(`${nom} `)) && cle(r.artistName).includes(artistePrincipal);
-      });
-      const note = (r) => (VERSIONS_DERIVEES.test(`${r.trackName} ${r.collectionName ?? ""}`) ? 10 : 0) + (cle(r.trackName) === titreCle ? 0 : 1);
-      candidats.sort((a, b) => note(a) - note(b) || (a.releaseDate ?? "").localeCompare(b.releaseDate ?? ""));
-      trouve = candidats[0] ?? null;
-      if (trouve) break;
-    }
-    if (!trouve) {
-      ecartes.push(`${t.artiste} — ${t.titre} (introuvable sur iTunes)`);
-      continue;
-    }
-    morceaux.push({
-      id: String(trouve.trackId),
-      titre: titreNet(t.titre),
-      artiste: typo(t.artiste.replace(/ featuring /i, " feat. ")),
-      extrait: trouve.previewUrl,
-      pochette: grandePochette(trouve.artworkUrl100),
-    });
-  }
-  return { morceaux, ecartes, source: `${donnees.source} (liste extraite le ${donnees.extraitLe}), extraits iTunes` };
-}
-
-// ---------- Écriture ----------
-
-function nomVariable(id) {
-  return `CATALOGUE_${id.toUpperCase().replace(/-/g, "_")}`;
-}
+export const ${nom}: readonly MorceauBlindTest[] = [
+${lignes}
+];
+`,
+  );
+};
+const nomVariable = (id) => `MORCEAUX_${id.toUpperCase().replace(/-/g, "_")}`;
 
 mkdirSync(DOSSIER, { recursive: true });
-for (const id of aFaire) {
-  const def = CATALOGUES[id];
-  console.log(`${id} : ${def.nom}…`);
-  const { morceaux, ecartes, source } = def.type === "classement" ? await classement(def) : await liste(def);
-  // Titres distincts dans un catalogue (les propositions se reconnaissent au titre).
-  const vus = new Set();
-  const uniques = morceaux.filter((m) => {
-    const k = cle(m.titre);
-    if (vus.has(k)) {
-      ecartes.push(`${m.artiste} — ${m.titre} (titre en double)`);
-      return false;
+for (const liste of aFaire) {
+  const donnees = JSON.parse(readFileSync(join(LISTES, `${liste}.json`), "utf8"));
+  const morceaux = [];
+  const retires = [];
+  const dates = [];
+  await parIds(Object.values(donnees.categories).flat().map((e) => e.id).filter(Boolean));
+  for (const [categorie, entrees] of Object.entries(donnees.categories)) {
+    for (const e of entrees) {
+      const nom = `${categorie} : ${e.oeuvre ? `${e.oeuvre} (${e.artiste}, ${e.titre})` : `${e.artiste}, ${e.titre}`}`;
+      const { r, non, vus } = await trouver(e);
+      if (!r) {
+        retires.push(`${nom} : ${non}`);
+        continue;
+      }
+      // L’année écrite dans la liste fait foi à l’écran (« Année : 2013 ») : on signale tout écart avec la première sortie connue d’Apple.
+      const premiere = Math.min(...vus.map(annee).filter(Boolean));
+      if (!e.oeuvre && Math.abs(premiere - e.annee) > 1) dates.push(`${nom} : liste ${e.annee}, Apple ${premiere}`);
+      const autres = [...(e.apple ?? []), ...(e.alias ?? [])];
+      morceaux.push({
+        id: String(r.trackId),
+        categorie,
+        niveau: e.niveau,
+        titre: typo(e.titre),
+        ...(e.titres ? { autresTitres: e.titres.map((t) => typo(t)) } : {}),
+        artiste: typo(e.artiste),
+        ...(autres.length ? { autresArtistes: autres.map((t) => typo(t)) } : {}),
+        annee: e.annee,
+        ...(e.oeuvre ? { oeuvre: typo(e.oeuvre) } : {}),
+        ...(e.oeuvres ? { autresOeuvres: e.oeuvres.map(typo) } : {}),
+        extrait: r.previewUrl,
+        pochette: grandePochette(r.artworkUrl100),
+      });
+      console.log(`  ok ${nom} → ${r.artistName}, ${r.trackName} [${r.collectionName}] ${annee(r)}, ${Math.round(r.trackTimeMillis / 1000)} s`);
     }
-    vus.add(k);
-    return true;
-  });
-  const contenu = `// Généré par scripts/blind-test-catalogue.mjs le ${new Date().toISOString().slice(0, 10)} : ne pas modifier à la main.
-// Source : ${source}.
-import type { CatalogueBlindTest } from "./types.js";
-
-export const ${nomVariable(id)}: CatalogueBlindTest = ${JSON.stringify({ id, nom: def.nom, morceaux: uniques }, null, 2)};
-`;
-  writeFileSync(join(DOSSIER, `${id}.ts`), contenu);
-  console.log(`  ${uniques.length} morceaux`);
-  if (ecartes.length) console.log(`  Écartés (${ecartes.length}) :\n    ${ecartes.join("\n    ")}`);
+  }
+  ecrire(liste, nomVariable(liste), morceaux);
+  console.log(`${liste} : ${morceaux.length} morceaux retrouvés sur ${morceaux.length + retires.length}`);
+  if (retires.length) console.log(`  Retirés :\n    ${retires.join("\n    ")}`);
+  if (dates.length) console.log(`  Années à contrôler :\n    ${dates.join("\n    ")}`);
 }
 
-// Index : tous les catalogues présents dans le dossier (y compris ceux non régénérés cette fois).
-const presents = readdirSync(DOSSIER)
-  .filter((f) => f.endsWith(".ts") && f !== "index.ts" && f !== "types.ts")
-  .map((f) => f.replace(/\.ts$/, ""))
-  .sort();
+// Index : les listes qui existent encore. Un module sans liste (ancienne version) est supprimé.
+const GARDES = new Set(["index", "types", "categories", ...toutes]);
+for (const f of readdirSync(DOSSIER)) if (f.endsWith(".ts") && !GARDES.has(f.replace(/\.ts$/, ""))) rmSync(join(DOSSIER, f));
+const presents = toutes.filter((id) => existsSync(join(DOSSIER, `${id}.ts`)));
 writeFileSync(
   join(DOSSIER, "index.ts"),
   `// Généré par scripts/blind-test-catalogue.mjs : ne pas modifier à la main.
-import type { CatalogueBlindTest } from "./types.js";
+import type { MorceauBlindTest } from "./types.js";
 ${presents.map((id) => `import { ${nomVariable(id)} } from "./${id}.js";`).join("\n")}
 
-export type { CatalogueBlindTest, MorceauBlindTest } from "./types.js";
+export { CATEGORIES_BLIND_TEST, type IdCategorieBlindTest } from "./categories.js";
+export type { MorceauBlindTest } from "./types.js";
 
-export const CATALOGUES_BLIND_TEST: readonly CatalogueBlindTest[] = [${presents.map(nomVariable).join(", ")}];
+export const MORCEAUX_BLIND_TEST: readonly MorceauBlindTest[] = [${presents.map((id) => `...${nomVariable(id)}`).join(", ")}];
 `,
 );
 console.log(`Index : ${presents.join(", ")}`);

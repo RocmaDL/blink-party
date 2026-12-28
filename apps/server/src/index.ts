@@ -12,7 +12,7 @@ const urlBase = process.env["DATABASE_URL"];
 
 const persistance = await creerPersistance(urlBase);
 const secours = lireOptionsSecours(process.env);
-const jeu = await demarrerServeur({ port, persistance, ...(secours ? { secours } : {}) });
+const jeu = await demarrerServeur({ port, persistance, telechargerImages: fetch, ...(secours ? { secours } : {}) });
 
 const adresse = ipLocale ?? "localhost";
 console.log(`[serveur] Blink Party écoute sur le port ${jeu.port} (ws://${adresse}:${jeu.port}, santé : http://${adresse}:${jeu.port}/sante)`);
