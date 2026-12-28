@@ -11,6 +11,7 @@ import registre from "../composants/registre.json";
 import { IconeObjet } from "../da";
 import { FORMES_CASE, SymboleCase } from "../da/cases";
 import { OBJET } from "../lib/libelles";
+import { apercuModele } from "./apercu-modele";
 import type { Fiche } from "./fiches";
 import type { Fichier, Jeton } from "./inventaire";
 import "./vitrine.css";
@@ -224,6 +225,33 @@ function Visionneuse({ modeles, index, surIndex }: { modeles: DonneesVitrine["fi
   );
 }
 
+/** Image du modèle, rendue quand la carte approche de l’écran (« 3D » en attendant, ou si le rendu échoue). */
+function ApercuModele({ url, octets }: { url: string; octets: number }) {
+  const boite = useRef<HTMLSpanElement>(null);
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    const el = boite.current;
+    if (!el) return;
+    let actif = true;
+    const obs = new IntersectionObserver(([e]) => {
+      if (!e?.isIntersecting) return;
+      obs.disconnect();
+      void apercuModele(url, octets).then((s) => actif && setSrc(s));
+    }, { rootMargin: "400px" });
+    obs.observe(el);
+    return () => {
+      actif = false;
+      obs.disconnect();
+    };
+  }, [url, octets]);
+  return (
+    <span ref={boite} className="vt-apercu-modele">
+      {/* eslint-disable-next-line @next/next/no-img-element -- image produite dans le navigateur (blob:). */}
+      {src ? <img src={src} alt="" className="vt-image" /> : <span className="vt-cube" aria-hidden="true">3D</span>}
+    </span>
+  );
+}
+
 function SectionModeles({ fichiers, mots }: { fichiers: DonneesVitrine["fichiers"]; mots: string[] }) {
   const [index, setIndex] = useState<number | null>(null);
   const liste = fichiers.filter((f) => correspond(mots, f.chemin, f.fiche?.nom, f.fiche?.role, f.fiche?.ou));
@@ -243,7 +271,7 @@ function SectionModeles({ fichiers, mots }: { fichiers: DonneesVitrine["fichiers
                 chemin={`${f.chemin} · ${ko(f.octets)}`}
                 fiche={f.fiche}
                 surClic={() => setIndex(liste.indexOf(f))}
-                apercu={<span className="vt-cube" aria-hidden="true">3D</span>}
+                apercu={<ApercuModele url={f.url} octets={f.octets} />}
               />
             ))}
           </div>
