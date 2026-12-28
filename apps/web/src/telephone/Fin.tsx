@@ -50,6 +50,10 @@ export function RangFinal({ etat, moi, capitaine, envoyer, enDirect }: { etat: E
         {filants.map((b) => (
           <p key={b.categorie} className="fin__filant"><Blink largeur={34} />Blink filant{"\u00A0"}: {b.libelle}</p>
         ))}
+        {etat.souvenirs && etat.souvenirs.nombre > 0 && (
+          // Un autre onglet : la partie reste ouverte ici, prête à rejouer.
+          <a className="bp-bouton bp-bouton--large bp-bouton--secondaire" href={`/souvenirs/${etat.souvenirs.jeton}`} target="_blank" rel="noopener">Nos souvenirs</a>
+        )}
         {capitaine && (
           <>
             <Bouton large onClick={() => envoyer("rejouer")}>Rejouer</Bouton>

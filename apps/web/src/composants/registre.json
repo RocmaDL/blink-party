@@ -2,6 +2,145 @@
   "genere": "Fichier généré par « npm run composants » : ne pas modifier à la main.",
   "composants": [
     {
+      "nom": "BandeauTour",
+      "dossier": "src/composants/bandeau-tour",
+      "classe": "bp-bandeau-tour",
+      "famille": "joueurs",
+      "role": "À qui c’est de jouer, en haut de l’écran d’un mini-jeu, du début à la fin : à la télé comme sur chaque téléphone.",
+      "surfaces": [
+        "tele",
+        "telephone"
+      ],
+      "variantes": {
+        "tour": "Un seul joueur joue. Télé : « Au tour de Léa » sur sa couleur. Téléphone : « À toi ! » avec `moi`, sinon « Au tour de Léa ».",
+        "tous": "Tout le monde joue en même temps, avec le compte des réponses. Au téléphone, `moi` reste vrai tant que ce joueur n’a pas répondu.",
+        "attente": "Personne ne joue : une révélation, un résultat. `consigne` dit ce qui se passe."
+      },
+      "etats": [
+        "repos",
+        "à moi",
+        "tout le monde a répondu"
+      ],
+      "pasPour": "Le nom du mini-jeu ou la question posée (BlocTitre). La liste de ceux qui ont répondu, avec leurs noms (ListeJoueurs).",
+      "motsCles": [
+        "bandeau",
+        "tour de jeu",
+        "à toi",
+        "au tour de"
+      ],
+      "props": [
+        {
+          "nom": "joueur",
+          "type": "JoueurAffiche | null",
+          "requis": false,
+          "role": "Celui qui joue, pour la variante `tour`. Absent : le bandeau dit d’attendre."
+        },
+        {
+          "nom": "moi",
+          "type": "boolean",
+          "requis": false,
+          "role": "Au téléphone seulement : est-ce à ce téléphone de jouer ? Vrai, il dit « À toi ! ». Sur la télé, ne rien passer."
+        },
+        {
+          "nom": "variante",
+          "type": "\"tour\" | \"tous\" | \"attente\"",
+          "requis": false,
+          "defaut": "\"tour\"",
+          "role": "",
+          "valeurs": [
+            "tour",
+            "tous",
+            "attente"
+          ]
+        },
+        {
+          "nom": "repondu",
+          "type": "number",
+          "requis": false,
+          "role": "Variante `tous` : combien ont déjà répondu."
+        },
+        {
+          "nom": "attendus",
+          "type": "number",
+          "requis": false,
+          "role": "Variante `tous` : combien de réponses on attend."
+        },
+        {
+          "nom": "consigne",
+          "type": "ReactNode",
+          "requis": false,
+          "role": "Ce qu’il y a à faire, en quelques mots : « Vise un joueur ». En `attente`, c’est le texte principal."
+        }
+      ],
+      "herite": null,
+      "exemples": [
+        {
+          "nom": "Un joueur joue",
+          "surface": "tele",
+          "variante": "tour",
+          "code": "<BandeauTour joueur={joueur} />"
+        },
+        {
+          "nom": "Un joueur joue, avec la consigne",
+          "surface": "tele",
+          "variante": "tour",
+          "code": "<BandeauTour joueur={joueurs[2]} consigne=\"Il vise quelqu’un\" />"
+        },
+        {
+          "nom": "Tout le monde joue",
+          "surface": "tele",
+          "variante": "tous",
+          "code": "<BandeauTour variante=\"tous\" repondu={2} attendus={joueurs.length} />"
+        },
+        {
+          "nom": "Personne ne joue",
+          "surface": "tele",
+          "variante": "attente",
+          "code": "<BandeauTour variante=\"attente\" consigne=\"On découvre la réponse\" />"
+        },
+        {
+          "nom": "À moi",
+          "surface": "telephone",
+          "variante": "tour",
+          "code": "<BandeauTour joueur={joueur} moi consigne=\"Vise un joueur, ou toi.\" />"
+        },
+        {
+          "nom": "Au tour d’un autre",
+          "surface": "telephone",
+          "variante": "tour",
+          "code": "<BandeauTour joueur={joueurs[0]} moi={false} />"
+        },
+        {
+          "nom": "Tout le monde joue, moi aussi",
+          "surface": "telephone",
+          "variante": "tous",
+          "code": "<BandeauTour variante=\"tous\" moi consigne=\"Écris ton nombre.\" repondu={1} attendus={4} />"
+        },
+        {
+          "nom": "J’ai répondu",
+          "surface": "telephone",
+          "variante": "tous",
+          "code": "<BandeauTour variante=\"tous\" moi={false} repondu={3} attendus={4} />"
+        },
+        {
+          "nom": "Rien à faire",
+          "surface": "telephone",
+          "variante": "attente",
+          "code": "<BandeauTour variante=\"attente\" moi={false} />"
+        }
+      ],
+      "miniJeux": [
+        "balade-mystere",
+        "blind-test",
+        "ca-va-sauter",
+        "compte-juste",
+        "meme-pas-peur",
+        "roulette-a-tartes",
+        "tout-pour-ma-pomme",
+        "trait-pour-trait"
+      ]
+    },
+    {
       "nom": "BlocTitre",
       "dossier": "src/composants/bloc-titre",
       "classe": "bp-bloc-titre",
@@ -101,7 +240,6 @@
       "miniJeux": [
         "balade-mystere",
         "blind-test",
-        "ca-va-sauter",
         "compte-juste",
         "meme-pas-peur",
         "roulette-a-tartes",
@@ -255,6 +393,7 @@
       "miniJeux": [
         "balade-mystere",
         "blind-test",
+        "ca-va-sauter",
         "compte-juste",
         "meme-pas-peur",
         "roulette-a-tartes",
@@ -364,6 +503,85 @@
         "balade-mystere",
         "blind-test"
       ]
+    },
+    {
+      "nom": "CartePlateau",
+      "dossier": "src/composants/carte-plateau",
+      "classe": "bp-carte-plateau",
+      "famille": "media",
+      "role": "Le plateau à explorer du doigt : pincer, glisser, double appui, recentrer sur soi ou sur le Blink, et toucher une case pour en savoir plus.",
+      "surfaces": [
+        "telephone"
+      ],
+      "variantes": {},
+      "etats": [
+        "repos",
+        "geste",
+        "case choisie",
+        "focus"
+      ],
+      "pasPour": "Un aperçu dans un écran déjà plein, ou deux trajets à comparer (MiniCarte) ; la carte du monde d’un mini-jeu.",
+      "motsCles": [
+        "carte-plateau",
+        "explorer",
+        "zoom",
+        "pincer",
+        "parcours"
+      ],
+      "props": [
+        {
+          "nom": "etiquette",
+          "type": "string",
+          "requis": true,
+          "role": "Ce que la carte montre, pour les lecteurs d’écran."
+        },
+        {
+          "nom": "caseChoisie",
+          "type": "string | null",
+          "requis": true,
+          "role": "La case touchée, ou null."
+        },
+        {
+          "nom": "surCase",
+          "type": "(id: string | null) => void",
+          "requis": true,
+          "role": "On touche une case, ou le vide (null)."
+        },
+        {
+          "nom": "reperes",
+          "type": "readonly RepereCarte[]",
+          "requis": false,
+          "defaut": "[]",
+          "role": "Les cases qui comptent, dans l’ordre : des boutons, visibles au clavier seulement."
+        },
+        {
+          "nom": "reprendre",
+          "type": "() => VueGardee | null",
+          "requis": false,
+          "role": "La carte repart de cette vue au lieu de se centrer sur soi. Lue une fois, à l’ouverture."
+        },
+        {
+          "nom": "surVue",
+          "type": "(vue: VueGardee) => void",
+          "requis": false,
+          "role": "Appelée à chaque mouvement : de quoi rouvrir la carte où on l’a laissée."
+        },
+        {
+          "nom": "children",
+          "type": "ReactNode",
+          "requis": false,
+          "role": "La fiche de la case touchée : posée sous la carte, qui se resserre pour lui laisser la place."
+        }
+      ],
+      "herite": null,
+      "exemples": [
+        {
+          "nom": "Explorer le parcours",
+          "surface": "telephone",
+          "code": "const [choisie, setChoisie] = useState<string | null>(null);\nreturn (\n  <div style={{ display: \"flex\", width: \"100%\", maxWidth: 360, height: 460 }}>\n    <CartePlateau\n      plateau={plateau}\n      joueurs={joueurs.map((j, i) => ({ ...j, position: cases[(i * 9 + 2) % cases.length]! }))}\n      moiId={joueur.id}\n      actifId={joueurs[1]?.id}\n      caseBlink={cases[20]!}\n      prixBlink={20}\n      navettes={[1, 2]}\n      tournesol=\"est\"\n      citerne={17}\n      atteignables={new Map([[cases[4]!, [2]], [cases[7]!, [5]]])}\n      caseChoisie={choisie}\n      surCase={setChoisie}\n      reperes={[{ caseId: cases[20]!, libelle: \"Le Blink\" }]}\n      etiquette=\"Le plateau\"\n    />\n  </div>\n);"
+        }
+      ],
+      "miniJeux": []
     },
     {
       "nom": "Champ",
@@ -504,7 +722,8 @@
       "variantes": {
         "rangee": "Des options très courtes côte à côte : 15, 30, 45 min.",
         "cartes": "Deux colonnes, avec une précision sous chaque option.",
-        "reponses": "Des réponses de quiz, une par ligne, avec leur lettre."
+        "reponses": "Des réponses de quiz, une par ligne, avec leur lettre.",
+        "vignettes": "Des images à reconnaître, avec leur numéro dans le coin. Elles remplissent la hauteur donnée : huit au plus."
       },
       "etats": [
         "repos",
@@ -513,13 +732,14 @@
         "désactivée",
         "verrouillée"
       ],
-      "pasPour": "Plus de six options (liste de Ligne). Une action immédiate (Bouton).",
+      "pasPour": "Plus de six options, huit en vignettes (liste de Ligne). Une action immédiate (Bouton).",
       "motsCles": [
         "choix",
         "option",
         "qcm",
         "quiz",
-        "segment"
+        "segment",
+        "vignette"
       ],
       "props": [
         {
@@ -532,7 +752,7 @@
           "nom": "options",
           "type": "readonly OptionChoix<T>[]",
           "requis": true,
-          "role": "Deux à six options."
+          "role": "Deux à six options ; huit au plus pour les vignettes."
         },
         {
           "nom": "valeur",
@@ -548,21 +768,22 @@
         },
         {
           "nom": "variante",
-          "type": "\"rangee\" | \"cartes\" | \"reponses\"",
+          "type": "\"rangee\" | \"cartes\" | \"reponses\" | \"vignettes\"",
           "requis": false,
           "defaut": "\"rangee\"",
           "role": "",
           "valeurs": [
             "rangee",
             "cartes",
-            "reponses"
+            "reponses",
+            "vignettes"
           ]
         },
         {
           "nom": "colonnes",
           "type": "number",
           "requis": false,
-          "role": "Nombre de colonnes. Par défaut : toutes sur une rangée, deux pour les cartes, une pour les réponses."
+          "role": "Nombre de colonnes. Par défaut : toutes sur une rangée, deux pour les cartes et les vignettes, une pour les réponses."
         },
         {
           "nom": "verrouille",
@@ -591,6 +812,12 @@
           "surface": "telephone",
           "variante": "reponses",
           "code": "const [reponse, setReponse] = useState<string | null>(\"b\");\nreturn (\n  <Choix\n    variante=\"reponses\"\n    etiquette=\"Quelle est la capitale de l’Australie ?\"\n    options={[\n      { valeur: \"a\", libelle: \"Sydney\" },\n      { valeur: \"b\", libelle: \"Canberra\" },\n      { valeur: \"c\", libelle: \"Melbourne\" },\n    ]}\n    valeur={reponse}\n    surChoix={setReponse}\n  />\n);"
+        },
+        {
+          "nom": "Images à reconnaître",
+          "surface": "telephone",
+          "variante": "vignettes",
+          "code": "const [image, setImage] = useState<string | null>(\"bouclier\");\nreturn (\n  <div style={{ height: 200 }}>\n    <Choix\n      variante=\"vignettes\"\n      etiquette=\"Ton image préférée\"\n      // eslint-disable-next-line @next/next/no-img-element -- image locale déjà à sa taille, rien à optimiser.\n      options={[\"Ancre\", \"Bouclier\", \"Graine\", \"Paquet\"].map((nom, i) => ({ valeur: nom.toLowerCase(), libelle: <img src={`/objets/${nom.toLowerCase()}.webp`} alt={nom} />, detail: i + 1 }))}\n      valeur={image}\n      surChoix={setImage}\n    />\n  </div>\n);"
         },
         {
           "nom": "Réponse envoyée",
@@ -879,13 +1106,125 @@
       "miniJeux": [
         "balade-mystere",
         "blind-test",
-        "ca-va-sauter",
         "compte-juste",
         "meme-pas-peur",
         "roulette-a-tartes",
         "tout-pour-ma-pomme",
         "trait-pour-trait"
       ]
+    },
+    {
+      "nom": "DemandeAction",
+      "dossier": "src/composants/demande-action",
+      "classe": "bp-demande-action",
+      "famille": "action",
+      "role": "Le jeu attend ce joueur : sa couleur, « À toi ! », une phrase, un gros bouton et un bouton calme. Elle occupe tout l’écran sous l’en-tête.",
+      "surfaces": [
+        "telephone"
+      ],
+      "variantes": {
+        "ample": "Une question simple : un grand dessin, puis oui ou non.",
+        "serree": "Le contenu a besoin de place : une carte, un étal, des joueurs à viser."
+      },
+      "etats": [
+        "repos",
+        "attente",
+        "désactivé",
+        "inerte"
+      ],
+      "pasPour": "Un écran où personne n’est attendu (EcranCentre), un choix pendant un mini-jeu (Choix), une confirmation par-dessus l’écran (Dialogue du téléphone).",
+      "motsCles": [
+        "demande",
+        "a-toi",
+        "appel-joueur",
+        "decision"
+      ],
+      "props": [
+        {
+          "nom": "phrase",
+          "type": "ReactNode",
+          "requis": true,
+          "role": "Une phrase courte : ce qu’on attend du joueur."
+        },
+        {
+          "nom": "titre",
+          "type": "ReactNode",
+          "requis": false,
+          "defaut": "\"À toi\\u00A0!\"",
+          "role": "Ce qui l’interpelle. Par défaut « À toi ! »."
+        },
+        {
+          "nom": "detail",
+          "type": "ReactNode",
+          "requis": false,
+          "role": "Une seconde ligne, plus calme : ce qu’il faut savoir avant de répondre."
+        },
+        {
+          "nom": "variante",
+          "type": "\"ample\" | \"serree\"",
+          "requis": false,
+          "defaut": "\"ample\"",
+          "role": "`ample` : le haut occupe l’écran, avec un grand dessin. `serree` : le haut tient en deux lignes, le contenu a la place.",
+          "valeurs": [
+            "ample",
+            "serree"
+          ]
+        },
+        {
+          "nom": "visuel",
+          "type": "ReactNode",
+          "requis": false,
+          "role": "Le dessin de la demande, en grand."
+        },
+        {
+          "nom": "children",
+          "type": "ReactNode",
+          "requis": false,
+          "role": "Ce qui aide à choisir, juste au-dessus des boutons."
+        },
+        {
+          "nom": "principal",
+          "type": "ReponseDemande",
+          "requis": false,
+          "role": "Le gros bouton. Sans lui, la réponse est dans `children` (un dé, une liste)."
+        },
+        {
+          "nom": "secondaire",
+          "type": "ReponseDemande",
+          "requis": false,
+          "role": "Le bouton calme, dessous : dire non, ou plus tard."
+        },
+        {
+          "nom": "cle",
+          "type": "string",
+          "requis": false,
+          "defaut": "\"\"",
+          "role": "Change à chaque nouvelle demande : les boutons ne répondent qu’après un court instant, contre les doubles appuis."
+        },
+        {
+          "nom": "inerte",
+          "type": "boolean",
+          "requis": false,
+          "defaut": "false",
+          "role": "Hors ligne, ou la télé joue la scène : tout reste lisible, rien ne répond."
+        }
+      ],
+      "herite": null,
+      "exemples": [
+        {
+          "nom": "Oui ou non",
+          "surface": "telephone",
+          "variante": "ample",
+          "code": "<DemandeAction\n  phrase=\"Tu passes devant la Serre.\"\n  detail=\"On y achète une Graine, 5 pièces.\"\n  visuel={<PionJoueur joueur={joueur} taille={96} />}\n  principal={{ libelle: \"Entrer\", surAppui: () => undefined }}\n  secondaire={{ libelle: \"Passer\", surAppui: () => undefined }}\n/>"
+        },
+        {
+          "nom": "Avec du contenu",
+          "surface": "telephone",
+          "variante": "serree",
+          "code": "<DemandeAction variante=\"serree\" phrase=\"Qui vises-tu ?\" secondaire={{ libelle: \"Le garder\", surAppui: () => undefined }}>\n  <div>{joueurs.slice(0, 3).map((j) => <PionJoueur key={j.id} joueur={j} />)}</div>\n</DemandeAction>"
+        }
+      ],
+      "miniJeux": []
     },
     {
       "nom": "EcranCentre",
@@ -1116,7 +1455,7 @@
       "dossier": "src/composants/icone",
       "classe": "bp-icone",
       "famille": "structure",
-      "role": "Une petite icône au trait, dans la couleur du texte : coche, croix, plus, moins, alerte, info, quatre chevrons.",
+      "role": "Une petite icône au trait, dans la couleur du texte : coche, croix, plus, moins, alerte, info, carte, sac, ticket, viser, enregistrer, quatre chevrons.",
       "surfaces": [
         "tele",
         "telephone"
@@ -1137,7 +1476,7 @@
           "nom": "nom",
           "type": "NomIcone",
           "requis": true,
-          "role": "`coche`, `croix`, `plus`, `moins`, `alerte`, `info`, `carte`, `autre`, `bas`, `haut`, `gauche`, `droite`."
+          "role": "`coche`, `croix`, `plus`, `moins`, `alerte`, `info`, `carte`, `autre`, `sac`, `ticket`, `viser`, `enregistrer`, `bas`, `haut`, `gauche`, `droite`."
         },
         {
           "nom": "taille",
@@ -1168,9 +1507,9 @@
       "miniJeux": [
         "balade-mystere",
         "blind-test",
+        "compte-juste",
         "meme-pas-peur",
         "roulette-a-tartes",
-        "tout-pour-ma-pomme",
         "trait-pour-trait"
       ]
     },
@@ -1302,9 +1641,7 @@
           "code": "<Ligne titre=\"Le plus rapide\" fin=\"3,2 s\" />"
         }
       ],
-      "miniJeux": [
-        "roulette-a-tartes"
-      ]
+      "miniJeux": []
     },
     {
       "nom": "ListeJoueurs",
@@ -1317,7 +1654,7 @@
         "telephone"
       ],
       "variantes": {
-        "cartes": "Une rangée par joueur, bien lisible. Le choix par défaut, jusqu’à huit joueurs en hauteur sur la télé.",
+        "cartes": "Une rangée par joueur, bien lisible. Le choix par défaut, jusqu’à huit joueurs en hauteur sur la télé. Un état et des pastilles sur la même ligne : ajouter `chargee`.",
         "compacte": "Sans fond, plus serrée. À côté d’une grande image ou d’une carte.",
         "rangee": "Les pions seuls, côte à côte, avec une coche. Quand l’image doit garder toute la place."
       },
@@ -1358,6 +1695,13 @@
             "compacte",
             "rangee"
           ]
+        },
+        {
+          "nom": "chargee",
+          "type": "boolean",
+          "requis": false,
+          "defaut": "false",
+          "role": "Télé, `cartes` ou `compacte` : la ligne porte beaucoup (un état et des vies, deux pastilles). Textes à 36 px, marges serrées, et un pseudo trop long passe à la ligne : il ne finit jamais par « … »."
         }
       ],
       "herite": null,
@@ -1367,6 +1711,12 @@
           "surface": "tele",
           "variante": "cartes",
           "code": "const repondus = [joueurs[1]?.id, joueurs[2]?.id];\nreturn (\n  <ListeJoueurs\n    etiquette=\"Réponses\"\n    lignes={joueurs.map((joueur) => {\n      const fait = repondus.includes(joueur.id);\n      return { joueur, statut: fait ? \"a répondu\" : \"réfléchit\", accent: fait ? \"fait\" : \"aucun\" };\n    })}\n  />\n);"
+        },
+        {
+          "nom": "Lignes chargées",
+          "surface": "tele",
+          "variante": "cartes",
+          "code": "<ListeJoueurs chargee etiquette=\"Points de l’extrait\" lignes={joueurs.map((joueur, i) => ({ joueur, statut: i ? \"titre\" : \"tout trouvé\", valeur: `+${930 - i * 450}`, accent: i ? \"partiel\" : \"fait\" }))} />"
         },
         {
           "nom": "Points de la manche",
@@ -1390,9 +1740,9 @@
       "miniJeux": [
         "balade-mystere",
         "blind-test",
-        "ca-va-sauter",
         "compte-juste",
         "meme-pas-peur",
+        "roulette-a-tartes",
         "tout-pour-ma-pomme",
         "trait-pour-trait"
       ]
@@ -1481,7 +1831,7 @@
       "dossier": "src/composants/mini-carte",
       "classe": "bp-mini-carte",
       "famille": "media",
-      "role": "Le plateau vu de haut : où sont les pions, le Blink, les attractions et les Pousses, quelles routes sont ouvertes, et où mène chaque trajet.",
+      "role": "Le plateau vu de haut : où sont les pions, le Blink, les attractions et les Pousses, quelles routes sont ouvertes, où mène chaque trajet et jusqu’où va le prochain dé.",
       "surfaces": [
         "telephone"
       ],
@@ -1496,9 +1846,10 @@
         "trajet choisi",
         "quartiers à toucher",
         "quartier choisi",
+        "case choisie",
         "appui"
       ],
-      "pasPour": "Une carte du monde ou une image (CadreMedia) ; l’ordre des joueurs (Classement, ListeJoueurs).",
+      "pasPour": "Une carte à explorer du doigt (CartePlateau) ; une carte du monde ou une image (CadreMedia) ; l’ordre des joueurs (Classement, ListeJoueurs).",
       "motsCles": [
         "mini-carte",
         "minicarte",
@@ -1620,6 +1971,59 @@
           "role": "On touche un trajet. Prévoir aussi un bouton par trajet : la carte seule ne se lit pas au clavier."
         },
         {
+          "nom": "pieges",
+          "type": "readonly PiegeSurCarte[]",
+          "requis": false,
+          "defaut": "[]",
+          "role": "Pièges connus de tous : une peau de banane au bord de la case."
+        },
+        {
+          "nom": "atteignables",
+          "type": "ReadonlyMap<string, readonly number[]>",
+          "requis": false,
+          "role": "Cases où le prochain dé peut m’arrêter, avec les nombres qui y mènent : un anneau clair, et le nombre à côté."
+        },
+        {
+          "nom": "nombres",
+          "type": "boolean",
+          "requis": false,
+          "defaut": "true",
+          "role": "Écrire ces nombres. Faux quand la carte est trop petite pour les lire : il reste les anneaux."
+        },
+        {
+          "nom": "caseChoisie",
+          "type": "string | null",
+          "requis": false,
+          "defaut": "null",
+          "role": "Case touchée : un grand anneau à la couleur du joueur."
+        },
+        {
+          "nom": "sens",
+          "type": "boolean",
+          "requis": false,
+          "defaut": "false",
+          "role": "Un chevron par lien : le sens de la marche."
+        },
+        {
+          "nom": "prixBlink",
+          "type": "number | null",
+          "requis": false,
+          "defaut": "null",
+          "role": "Prix du Blink pour ce joueur, écrit sous lui."
+        },
+        {
+          "nom": "cotePion",
+          "type": "number",
+          "requis": false,
+          "role": "Côté du pion du joueur, en unités du dessin ; les autres en ont les trois quarts. Par défaut, selon la variante."
+        },
+        {
+          "nom": "cadrage",
+          "type": "CadrePlan",
+          "requis": false,
+          "role": "Partie du plan à montrer (`cadreDuPlan`). Par défaut, tout ce que la variante doit montrer."
+        },
+        {
           "nom": "surAppui",
           "type": "() => void",
           "requis": false,
@@ -1672,7 +2076,8 @@
       },
       "etats": [
         "repos",
-        "fin proche"
+        "fin proche",
+        "caché (discret, plus de 10 s)"
       ],
       "pasPour": "Le compte à rebours du haut de la télé : l’hôte du mini-jeu l’affiche déjà.",
       "motsCles": [
@@ -1718,6 +2123,12 @@
           "role": "Seuil de la fin proche. Par défaut 3 s pour la barre, 5 s pour le chiffre."
         },
         {
+          "nom": "discret",
+          "type": "boolean",
+          "requis": false,
+          "role": "Invisible tant qu’il reste plus de 10 s, puis il apparaît (la barre est alors pleine). Sa place reste gardée. Le réglage d’un mini-jeu où le temps n’est pas le jeu."
+        },
+        {
           "nom": "etiquette",
           "type": "string",
           "requis": false,
@@ -1739,6 +2150,12 @@
           "code": "<Minuteur finA={finA} maintenant={maintenant} urgentMs={600_000} />"
         },
         {
+          "nom": "Discret : visible dans les dix dernières secondes",
+          "surface": "telephone",
+          "variante": "barre",
+          "code": "<Minuteur discret finA={finA} maintenant={maintenant} />"
+        },
+        {
           "nom": "Secondes",
           "surface": "telephone",
           "variante": "chiffre",
@@ -1755,6 +2172,12 @@
           "surface": "tele",
           "variante": "chiffre",
           "code": "<Minuteur variante=\"chiffre\" finA={finA} maintenant={maintenant} />"
+        },
+        {
+          "nom": "Secondes discrètes sur la télé",
+          "surface": "tele",
+          "variante": "chiffre",
+          "code": "<Minuteur discret variante=\"chiffre\" finA={finA} maintenant={maintenant} />"
         }
       ],
       "miniJeux": [
@@ -1766,6 +2189,72 @@
         "tout-pour-ma-pomme",
         "trait-pour-trait"
       ]
+    },
+    {
+      "nom": "Onglets",
+      "dossier": "src/composants/onglets",
+      "classe": "bp-onglets",
+      "famille": "structure",
+      "role": "Deux à quatre vues toujours accessibles, en bas du téléphone : la carte, les paris, mes objets.",
+      "surfaces": [
+        "telephone"
+      ],
+      "variantes": {},
+      "etats": [
+        "repos",
+        "ouvert",
+        "appui",
+        "signal",
+        "compte"
+      ],
+      "pasPour": "Une réponse à une question (Choix), une seule vue à ouvrir puis refermer (Bouton).",
+      "motsCles": [
+        "onglets",
+        "barre-bas",
+        "tabs",
+        "navigation"
+      ],
+      "props": [
+        {
+          "nom": "etiquette",
+          "type": "string",
+          "requis": true,
+          "role": "Le nom du groupe, pour les lecteurs d’écran."
+        },
+        {
+          "nom": "onglets",
+          "type": "readonly Onglet[]",
+          "requis": true,
+          "role": "Les onglets, de gauche à droite."
+        },
+        {
+          "nom": "valeur",
+          "type": "string",
+          "requis": true,
+          "role": "L’onglet ouvert."
+        },
+        {
+          "nom": "surChoix",
+          "type": "(valeur: string) => void",
+          "requis": true,
+          "role": "On ouvre un onglet, au doigt ou aux flèches du clavier."
+        },
+        {
+          "nom": "panneau",
+          "type": "string",
+          "requis": false,
+          "role": "`id` de la zone que les onglets changent (elle porte `role=\"tabpanel\"`)."
+        }
+      ],
+      "herite": null,
+      "exemples": [
+        {
+          "nom": "Pendant le parcours",
+          "surface": "telephone",
+          "code": "const [valeur, setValeur] = useState(\"carte\");\nreturn (\n  <Onglets\n    etiquette=\"En attendant ton tour\"\n    valeur={valeur}\n    surChoix={setValeur}\n    onglets={[\n      { valeur: \"carte\", libelle: \"Carte\", icone: <Icone nom=\"carte\" /> },\n      { valeur: \"paris\", libelle: \"Paris\", icone: <Icone nom=\"ticket\" />, signal: \"un dé à parier\" },\n      { valeur: \"objets\", libelle: \"Mes objets\", icone: <Icone nom=\"sac\" />, compte: 2 },\n    ]}\n  />\n);"
+        }
+      ],
+      "miniJeux": []
     },
     {
       "nom": "Panneau",
@@ -1963,7 +2452,6 @@
         "ca-va-sauter",
         "meme-pas-peur",
         "roulette-a-tartes",
-        "tout-pour-ma-pomme",
         "trait-pour-trait"
       ]
     }

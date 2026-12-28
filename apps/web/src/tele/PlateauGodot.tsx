@@ -12,6 +12,7 @@ import type { EtatPublic, Evenement } from "@blink/shared";
 import { controlerAppareil, lireCodePanne, niveauChoisi, niveauSuivant, NOM_NIVEAU, retenirNiveau, TEXTE_REPRISE, texteDePanne, type CodePanne, type NiveauImage, type TextePanne } from "../lib/appareil-plateau";
 import { creerPontPlateau, VERSION_PONT, type MiniJeuPlateau, type PontPlateau } from "../lib/pont-plateau";
 import { creerRelaisPlateau, type RelaisPlateau } from "../lib/relais-plateau";
+import { abonnerFond } from "../lib/sons";
 
 export interface PropsPlateauGodot {
   etat: EtatPublic;
@@ -21,6 +22,8 @@ export interface PropsPlateauGodot {
   /** Godot a fini de jouer ces événements : retire de la file et prévient le serveur (`tele:fini`). */
   confirmerJoues: (ids: string[]) => void;
   visible: boolean;
+  /** Aux Blinks filants et au podium, la page montre tout elle-même, QR code compris : une panne ne s’annonce plus par-dessus. */
+  sansAnnonce?: boolean;
   onDisponibiliteChange: (pret: boolean, erreur: string | null) => void;
   /** Progression du téléchargement de l’export Godot (0 à 1), envoyée par son shell HTML. */
   onChargement?: (progression: number) => void;
@@ -32,6 +35,8 @@ export interface PropsPlateauGodot {
   maintenant?: () => number;
   /** Mini-jeu dont Godot a dessiné la scène ; `null` : aucun. */
   onSceneMiniJeu?: (id: string | null) => void;
+  /** Godot commence à montrer ces événements. */
+  onJoue?: (ids: string[]) => void;
 }
 
 declare global {
@@ -49,7 +54,7 @@ const ANNONCE_NIVEAU_MS = 2500;
 
 const configPour = (niveau: NiveauImage, telephone: boolean) => ({ niveau, telephone });
 
-export function PlateauGodot({ etat, evenementsEnAttente, abonnerEvenements, confirmerJoues, visible, onDisponibiliteChange, onChargement, telephone = false, miniJeu = null, maintenant = Date.now, onSceneMiniJeu }: PropsPlateauGodot) {
+export function PlateauGodot({ etat, evenementsEnAttente, abonnerEvenements, confirmerJoues, visible, sansAnnonce = false, onDisponibiliteChange, onChargement, telephone = false, miniJeu = null, maintenant = Date.now, onSceneMiniJeu, onJoue }: PropsPlateauGodot) {
   const refIframe = useRef<HTMLIFrameElement>(null);
   const refRelais = useRef<RelaisPlateau | null>(null);
   const refEtat = useRef(etat);
@@ -57,6 +62,7 @@ export function PlateauGodot({ etat, evenementsEnAttente, abonnerEvenements, con
   const refConfirmer = useRef(confirmerJoues);
   const refChargement = useRef(onChargement);
   const refSceneMiniJeu = useRef(onSceneMiniJeu);
+  const refJoue = useRef(onJoue);
   const refMiniJeu = useRef<MiniJeuPlateau | null>(null);
   const refPont = useRef<PontPlateau | null>(null);
   const refVisible = useRef(visible);
@@ -81,6 +87,10 @@ export function PlateauGodot({ etat, evenementsEnAttente, abonnerEvenements, con
   useEffect(() => {
     refSceneMiniJeu.current = onSceneMiniJeu;
   }, [onSceneMiniJeu]);
+
+  useEffect(() => {
+    refJoue.current = onJoue;
+  }, [onJoue]);
 
   useEffect(() => {
     onDisponibiliteChange(pret, panne ? texteDePanne(panne).titre : reprise === "longue" ? TEXTE_REPRISE.titre : null);
@@ -117,6 +127,8 @@ export function PlateauGodot({ etat, evenementsEnAttente, abonnerEvenements, con
     const arretChargement = pont.surChargement((p) => refChargement.current?.(p));
     const arretErreur = pont.surErreur((m) => diag.erreurs.push(m));
     const arretMiniJeu = pont.surMiniJeuPret((id) => refSceneMiniJeu.current?.(id));
+    const arretJoue = pont.surJoue((ids) => refJoue.current?.(ids));
+    const arretFond = abonnerFond((baisse) => pont.envoyerVoix(baisse));
     // Le shell HTML de l’export signale une panne avec un `code` (le plateau est perdu), ou sa relance après une perte de la
     // carte graphique. Une `erreur` sans code vient du jeu : un événement mal animé, le plateau continue.
     const surShell = (e: MessageEvent) => {
@@ -148,6 +160,8 @@ export function PlateauGodot({ etat, evenementsEnAttente, abonnerEvenements, con
       arretChargement();
       arretErreur();
       arretMiniJeu();
+      arretJoue();
+      arretFond();
       window.removeEventListener("message", surShell);
       relais.detruire();
       pont.detruire();
@@ -218,8 +232,8 @@ export function PlateauGodot({ etat, evenementsEnAttente, abonnerEvenements, con
         {visible && !pret && !reprise && !panne && <p className="plateau-godot__etat">Chargement du plateau…</p>}
         {visible && reprise === "courte" && !panne && <p className="plateau-godot__etat">Le plateau redémarre…</p>}
       </div>
-      {panne && (visible || annonce) && <Panne texte={texteDePanne(panne)} aCote={!visible} />}
-      {visible && reprise === "longue" && !panne && <Panne texte={TEXTE_REPRISE} aCote={false} />}
+      {panne && !sansAnnonce && (visible || annonce) && <Panne texte={texteDePanne(panne)} aCote={!visible} />}
+      {visible && !sansAnnonce && reprise === "longue" && !panne && <Panne texte={TEXTE_REPRISE} aCote={false} />}
       {niveauAnnonce && <p role="status" style={STYLE_NIVEAU}>Image{"\u00a0"}: {NOM_NIVEAU[niveauAnnonce]}</p>}
     </>
   );

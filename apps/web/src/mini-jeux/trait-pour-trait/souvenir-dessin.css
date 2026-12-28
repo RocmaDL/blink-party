@@ -1,0 +1,3 @@
+/* Trait pour trait : un dessin gardé en souvenir, sur le téléphone. */
+.tpt-souvenir > .tpt-feuille { border-radius: var(--r-champ); }
+.tpt-souvenir__mot { overflow-wrap: anywhere; }

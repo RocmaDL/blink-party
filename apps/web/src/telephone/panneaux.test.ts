@@ -16,6 +16,9 @@ const { rappelEvenement } = (await importer("./commun.tsx")) as typeof import(".
 const { IconeObjet } = (await importer("../da/index.tsx")) as typeof import("../da");
 const { OBJET } = (await importer("../lib/libelles.ts")) as typeof import("../lib/libelles");
 const { debuterSuivi } = (await importer("./carte.ts")) as typeof import("./carte");
+const { AttenteTour } = (await importer("./AttenteTour.tsx")) as typeof import("./AttenteTour");
+const { CarteParcours } = (await importer("./CartePartie.tsx")) as typeof import("./CartePartie");
+const { useParis } = (await importer("./Paris.tsx")) as typeof import("./Paris");
 
 const lire = (id: string) => {
   const s = SCENARIOS[id];
@@ -26,6 +29,12 @@ const lire = (id: string) => {
 const ecran = (id: string): string => {
   const { etat, prive } = lire(id);
   return renderToStaticMarkup(createElement(EcranTelephone, { etat, prive, statut: "connecte", vueMiniJeu: null, erreur: null, envoyer: () => undefined, rejoindre: () => undefined, maintenant: () => Date.now() }));
+};
+/** L’attente avec un autre onglet que la carte déjà ouvert. */
+const attente = (id: string, onglet: "paris" | "objets"): string => {
+  const { etat, prive } = lire(id);
+  const Vue = () => createElement(AttenteTour, { etat, prive, moi: etat.joueurs.find((j) => j.id === prive.joueurId)!, montre: debuterSuivi(etat).montre, memoire: { lire: () => ({ vue: null, choisie: null }), garder: () => undefined }, onglet, surOnglet: () => undefined, paris: useParis(etat, prive, "") });
+  return renderToStaticMarkup(createElement(Vue));
 };
 const texte = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/[ \n]+/g, " ").replaceAll("&#x27;", "'");
 interface Lu { nom: string; bloque: boolean }
@@ -69,9 +78,9 @@ describe("panneaux du plateau", () => {
   });
 
   it("la Cueillette : cueillir d’abord, puis garder ou continuer", () => {
-    assert.deepEqual(boutons(ecran("tel-cueillette")).slice(-2).map((b) => b.nom), ["Passer", "Cueillir"]);
+    assert.deepEqual(boutons(ecran("tel-cueillette")).slice(-2).map((b) => b.nom), ["Cueillir", "Passer"], "le gros bouton d’abord, le calme dessous");
     const suite = ecran("tel-cueillette-suite");
-    assert.deepEqual(boutons(suite).slice(-2).map((b) => b.nom), ["Je garde", "Encore une"]);
+    assert.deepEqual(boutons(suite).slice(-2).map((b) => b.nom), ["Encore une", "Je garde"]);
     assert.match(texte(suite), /4\u00A0pommes, dont une véreuse/);
     assert.match(suite, /Dans ton panier\u00A0: 6\u00A0pièces/);
   });
@@ -81,6 +90,7 @@ describe("panneaux du plateau", () => {
     const { attraction } = prive.actionAttendue as Extract<ActionAttendue, { type: "attraction" }>;
     const html = renderToStaticMarkup(createElement(Attraction, { attraction, etat, moi: etat.joueurs[1]!, montre: debuterSuivi(etat).montre, fige: true }));
     assert.ok(boutons(html).every((b) => b.bloque));
+    assert.match(html, /bp-demande-action__feuille" inert/);
     assert.match(texte(html), /Regarde la télé/);
   });
 
@@ -126,11 +136,71 @@ describe("panneaux du plateau", () => {
   });
 
   it("la Graine est là avant le dé, même quand la case ne va pas", () => {
-    for (const id of ["tel-graine", "tel-graine-refus"]) assert.equal(bouton(ecran(id), "Graine").bloque, false, `${id} : on peut toucher la tuile pour lire la raison`);
+    for (const id of ["tel-graine", "tel-graine-refus"]) assert.equal(bouton(ecran(id), "Graine").bloque, false, `${id} : on peut toucher la fiche pour lire la raison`);
+  });
+
+  it("avant le dé, chaque objet dit à quoi il sert, et le dé reste à l’écran", () => {
+    const html = ecran("tel-mon-tour");
+    for (const id of ["de_double", "bouclier"] as const) assert.ok(texte(html).includes(OBJET[id].effet), id);
+    assert.equal(bouton(html, "Lancer le dé").bloque, false);
+  });
+
+  it("le Blink ne s’achète jamais tout seul : son prix, ce qu’il reste, acheter ou laisser", () => {
+    const html = ecran("tel-blink");
+    assert.match(texte(html), /À toi\u00A0! Tu veux ce Blink pour 30\u00A0pièces\u00A0\?/);
+    assert.match(html, /Tu as 31\u00A0pièces, il t’en restera 1/);
+    assert.deepEqual(boutons(html).slice(-2), [{ nom: "Acheter le Blink, 30\u00A0pièces", bloque: false }, { nom: "Laisser", bloque: false }]);
+  });
+
+  it("une halte se propose avec ce qu’on y trouve, et se passe", () => {
+    for (const [id, lieu] of [["tel-halte-boutique", "Tu passes devant la boutique"], ["tel-halte-pie", "Te voilà devant la Pie"]] as const) {
+      const html = ecran(id);
+      assert.ok(texte(html).includes(lieu), `${id} : ${texte(html)}`);
+      assert.deepEqual(boutons(html).slice(-2).map((b) => b.nom), ["Entrer", "Passer"]);
+    }
+  });
+
+  it("la boutique explique chaque objet et chaque refus", () => {
+    const html = ecran("tel-station");
+    assert.match(bouton(html, "Échangeur").nom, new RegExp(OBJET.echangeur.effet.slice(0, 12)));
+    const pauvre = ecran("tel-station-rien");
+    assert.match(bouton(pauvre, "Ancre").nom, /Il te manque 6\u00A0pièces\./);
+    assert.match(texte(pauvre), /Divise par deux le prochain dé d’un joueur\. Il te manque 6\u00A0pièces\./, "la raison se lit sans ouvrir la fiche");
+    const pleine = ecran("tel-station-pleine");
+    assert.match(texte(pleine), /La boutique Ton sac est plein\u00A0: jette un objet pour en acheter un/, "une seule fois, en tête");
+    assert.match(bouton(pleine, "Ancre").nom, /Ton sac est plein/);
+  });
+
+  it("« 2 ou plus » s’ajoute au pari du moment seulement, et dit pourquoi il s’éteint", () => {
+    const sur = (id: string) => boutons(attente(id, "paris")).filter((b) => b.nom.includes("2\u00A0ou\u00A0plus"));
+    assert.deepEqual(sur("tel-pari"), [{ nom: "Le dé de Léa, 2\u00A0ou\u00A0plus, rapporte 1\u00A0pièce pour 5\u00A0misées", bloque: false }]);
+    assert.equal(sur("tel-pari-peu")[0]?.bloque, true, "3 pièces : il en faut 5");
+    assert.deepEqual(sur("tel-pari-avance"), [], "le dé est parti : rien que des paris d’avance");
+  });
+
+  it("la carte rouverte montre encore la case qu’on y avait touchée", () => {
+    const { etat, prive } = lire("tel-au-tour-de");
+    const rouvrir = (choisie: string | null) => texte(renderToStaticMarkup(createElement(CarteParcours, { etat, montre: debuterSuivi(etat).montre, moi: etat.joueurs.find((j) => j.id === prive.joueurId)!, memoire: { lire: () => ({ vue: null, choisie }), garder: () => undefined } })));
+    assert.match(rouvrir(etat.plateau.caseBlink), /Le Blink est ici/);
+    assert.match(rouvrir(null), /Touche une case\./);
+  });
+
+  it("aucun compte à rebours pendant le parcours, même si le serveur en annonçait un", () => {
+    for (const id of ["tel-mon-tour", "tel-blink", "tel-halte-boutique", "tel-route", "tel-station", "tel-serre", "tel-pie", "tel-duel", "tel-objet-gratuit", "tel-cible"]) {
+      const { etat, prive } = lire(id);
+      const html = renderToStaticMarkup(createElement(EcranTelephone, { etat: { ...etat, phaseFinA: Date.now() + 3000 }, prive, statut: "connecte", vueMiniJeu: null, erreur: null, envoyer: () => undefined, rejoindre: () => undefined, maintenant: () => Date.now() }));
+      assert.doesNotMatch(html, /bp-minuteur|role="timer"/, id);
+    }
+  });
+
+  it("au premier tour, ni paris ni lieu à venir : la carte et mes objets seulement", () => {
+    const html = ecran("tel-premier-tour");
+    assert.deepEqual([...html.matchAll(/role="tab"[^>]*>.*?<span class="bp-onglets__mot">([^<]+)/gs)].map((m) => m[1]), ["Carte", "Mes objets"]);
+    assert.doesNotMatch(texte(html) + html, /Serre|la Pie|la boutique|Observatoire|Chaos/);
   });
 
   it("au Crépuscule, un rappel court", () => {
-    assert.match(texte(ecran("tel-crepuscule")), /À toi de jouer Tout compte double/);
+    assert.match(texte(ecran("tel-crepuscule")), /Lance ton dé .*Tout compte double\./);
     assert.doesNotMatch(texte(ecran("tel-mon-tour-nu")), /compte double/);
   });
 
@@ -141,7 +211,7 @@ describe("panneaux du plateau", () => {
   });
 
   it("la carte dit la Citerne et la route ouverte aux lecteurs d’écran", () => {
-    const carte = /aria-label="(Agrandir la carte[^"]*)"/.exec(ecran("tel-au-tour-de"))?.[1] ?? "";
+    const carte = /aria-label="(Carte du plateau[^"]*)"/.exec(ecran("tel-au-tour-de"))?.[1] ?? "";
     assert.match(carte, /Le Tournesol ouvre la route vers le Verger/);
     assert.match(carte, /17\u00A0pièces dans la Citerne/);
   });
@@ -150,76 +220,54 @@ describe("panneaux du plateau", () => {
     const { etat, prive } = lire("tel-au-tour-de");
     const ancien = { ...etat, plateau: { id: etat.plateau.id, navetteOuverte: 1, caseBlink: "P19", prixBlink: 30 } } as EtatPublic;
     const html = renderToStaticMarkup(createElement(EcranTelephone, { etat: ancien, prive, statut: "connecte", vueMiniJeu: null, erreur: null, envoyer: () => undefined, rejoindre: () => undefined, maintenant: () => Date.now() }));
-    assert.match(texte(html), /Au tour de Léa/);
+    assert.match(texte(html), /Léa lance son dé/);
   });
 });
 
-describe("parier sur le dé d’un autre", () => {
-  const CHOIX = ["2 ou plus", "1, 2, 3", "4, 5, 6", "1\u00A0:", "2\u00A0:", "3\u00A0:", "4\u00A0:", "5\u00A0:", "6\u00A0:"];
-  const rendre = (id: string, surcharge: { etat?: Partial<EtatPublic>; statut?: "connecte" | "reconnexion" } = {}) => {
-    const { etat, prive } = lire(id);
-    return renderToStaticMarkup(createElement(EcranTelephone, { etat: { ...etat, ...surcharge.etat }, prive, statut: surcharge.statut ?? "connecte", vueMiniJeu: null, erreur: null, envoyer: () => undefined, rejoindre: () => undefined, maintenant: () => Date.now() }));
-  };
-
-  it("chaque bouton dit son pari et son gain, pour la mise affichée", () => {
-    const html = ecran("tel-pari");
-    assert.match(texte(html), /Le dé de Léa .*La prochaine rapporte \+3/);
-    assert.deepEqual(CHOIX.slice(0, 4).map((c) => bouton(html, c).nom), ["2 ou plus\u00A0: 1\u00A0pièce à gagner", "1, 2, 3\u00A0: 5\u00A0pièces à gagner", "4, 5, 6\u00A0: 5\u00A0pièces à gagner", "1\u00A0: 25\u00A0pièces à gagner"]);
-    assert.ok(CHOIX.every((c) => !bouton(html, c).bloque));
-    assert.match(texte(html), /Presque sûr, série inchangée/);
+describe("parier sur les dés des autres", () => {
+  it("le dé en cours est ouvert, les suivants sont à portée, chaque choix dit sa cote", () => {
+    const html = attente("tel-pari", "paris");
+    assert.match(texte(html), /Maintenant Léa/);
+    assert.match(texte(html), /Le dé de Samir .*Au prochain tour/);
+    for (const c of ["1\u00A0à\u00A03, rend 2", "4\u00A0à\u00A06, rend 2", "le\u00A04, rend 6"]) assert.equal(bouton(html, `Le dé de Léa, ${c}`).bloque, false, c);
+    assert.match(texte(html), /La prochaine bonne réponse rapporte \+3/);
     assert.equal(bouton(html, "Je passe").bloque, false);
   });
 
-  it("trois pièces : la mise s’y plafonne, le presque sûr dit ce qu’il demande", () => {
-    const html = ecran("tel-pari-peu");
-    assert.deepEqual(bouton(html, "2 ou plus"), { nom: "2 ou plus\u00A0: dès 5\u00A0pièces", bloque: true });
-    assert.deepEqual(["Miser 5", "Miser 10", "Miser plus", "Miser moins", "Tout miser"].map((b) => bouton(html, b).bloque), [true, true, true, false, false]);
-    assert.equal(bouton(html, "4, 5, 6").nom, "4, 5, 6\u00A0: 3\u00A0pièces à gagner");
-    assert.match(texte(html), /Presque sûr, dès 5\u00A0pièces/);
+  it("mise posée : elle se lit, et on peut encore changer", () => assert.match(texte(attente("tel-pari-mise", "paris")), /5\u00A0pièces sur 4\u00A0à\u00A06 \. Tu peux encore changer|5\u00A0pièces sur 4\u00A0à\u00A06\. Tu peux encore changer/));
+
+  it("le dé parti : les suivants restent ouverts aux paris", () => {
+    const html = attente("tel-pari-avance", "paris");
+    assert.match(texte(html), /Le prochain dé Samir/);
+    assert.ok(!boutons(html).some((b) => b.nom === "Je passe"));
   });
 
-  it("aucune pièce : une mise offerte, sans réglage, pour les deux autres paris", () => {
-    const html = ecran("tel-pari-zero");
-    assert.match(texte(html), /cette mise est offerte/);
-    assert.ok(!boutons(html).some((b) => /[Mm]iser/.test(b.nom)));
-    assert.equal(bouton(html, "2 ou plus").bloque, true);
-    assert.equal(bouton(html, "4\u00A0:").nom, "4\u00A0: 5\u00A0pièces à gagner");
+  it("mon onglet ne bouge pas : une bande propose le pari, sans prendre la place de la carte", () => {
+    const html = ecran("tel-pari-appel");
+    assert.match(html, /Carte du plateau/);
+    assert.match(texte(html), /Un pari sur le dé de Léa/);
+    assert.deepEqual(["Parier", "Je passe"].map((b) => bouton(html, b).bloque), [false, false]);
+    assert.ok(!boutons(ecran("tel-pari-passe")).some((b) => b.nom === "Parier"), "déjà répondu");
   });
 
-  it("pari envoyé : la télé, ma mise, et de quoi changer tant que le dé n’est pas parti", () => {
-    const html = ecran("tel-pari-mise");
-    assert.match(texte(html), /Regarde la télé Tu as misé 5\u00A0pièces sur 4,\u00A05,\u00A06/);
-    assert.equal(bouton(html, "Changer de pari").bloque, false);
+  it("les résultats passent par-dessus, avec le signe et la série", () => {
+    assert.match(texte(ecran("tel-pari-gagne")), /Bien vu\u00A0! \+ ?8 5 du pari, 3 de la série\. 3 d’affilée/);
+    assert.match(texte(ecran("tel-pari-perdu")), /Raté − ?5 Bien tenté/);
+    assert.match(texte(ecran("tel-pari-rendu")), /Dé choisi Ta mise t’est rendue/);
+  });
+
+  it("mise envoyée, dé parti : rien ne dit le résultat avant le serveur", () => {
     const { etat, prive } = lire("tel-pari-mise");
     const parti = renderToStaticMarkup(createElement(EcranTelephone, { etat: { ...etat, joueurs: etat.joueurs.map((j) => (j.id === "j5" ? { ...j, pieces: 21 } : j)) }, prive: { ...prive, pari: { ...prive.pari!, ouvert: false } }, statut: "connecte", vueMiniJeu: null, erreur: null, envoyer: () => undefined, rejoindre: () => undefined, maintenant: () => Date.now() }));
-    assert.ok(!boutons(parti).some((b) => b.nom === "Changer de pari"));
-    assert.doesNotMatch(texte(parti), /Bien vu|Raté/, "rien ne dit le résultat avant qu’il soit envoyé");
-  });
-
-  it("passé : l’écran d’attente, avec un retour vers le pari ; fermé sans pari : l’attente seule", () => {
-    assert.match(texte(ecran("tel-pari-passe")), /Au tour de Wilhelmina-W/);
-    assert.equal(bouton(ecran("tel-pari-passe"), "Parier sur ce dé").bloque, false);
-    assert.ok(!boutons(ecran("tel-au-tour-de")).some((b) => b.nom.startsWith("Parier")));
-  });
-
-  it("les trois issues, avec le signe et la série à jour", () => {
-    assert.match(texte(ecran("tel-pari-gagne")), /Bien vu\u00A0! \+8 pièces 5 du pari, 3 de la série 3 d’affilée/);
-    assert.match(texte(ecran("tel-pari-perdu")), /Raté −5 pièces Série à zéro/);
-    assert.match(texte(ecran("tel-pari-rendu")), /Dé choisi Ta mise t’est rendue 2 d’affilée/);
+    assert.doesNotMatch(texte(parti), /Bien vu|Raté/);
   });
 
   it("un pari ne passe jamais devant une action, ni devant le tour d’un autre joueur", () => {
     const { etat, prive } = lire("tel-pari");
     const duel = lire("tel-duel-defenseur");
-    const html = renderToStaticMarkup(createElement(EcranTelephone, { etat: duel.etat, prive: { ...duel.prive, pari: { ...prive.pari!, surJoueurId: "j2" } }, statut: "connecte", vueMiniJeu: null, erreur: null, envoyer: () => undefined, rejoindre: () => undefined, maintenant: () => Date.now() }));
-    assert.match(texte(html), /Duel contre Tom/);
-    assert.match(texte(rendre("tel-pari", { etat: { joueurActifId: "j2" } })), /Au tour de Tom/, "l’état privé est en retard d’un joueur");
-    assert.equal(etat.joueurActifId, "j3");
-  });
-
-  it("hors ligne, les choix sont neutralisés", () => {
-    assert.match(rendre("tel-pari", { statut: "reconnexion" }), /class="pari__bloc" inert/);
-    assert.doesNotMatch(rendre("tel-pari"), /class="pari__bloc" inert/);
+    const rendre = (e: EtatPublic, p: typeof prive) => texte(renderToStaticMarkup(createElement(EcranTelephone, { etat: e, prive: p, statut: "connecte", vueMiniJeu: null, erreur: null, envoyer: () => undefined, rejoindre: () => undefined, maintenant: () => Date.now() })));
+    assert.match(rendre(duel.etat, { ...duel.prive, pari: { ...prive.pari!, surJoueurId: "j2" } }), /Duel contre Tom/);
+    assert.doesNotMatch(rendre({ ...etat, joueurActifId: "j2" }, prive), /Un pari sur/, "l’état privé est en retard d’un joueur");
   });
 
   it("le lanceur dont le dé attend les paris le sait, et ne voit ni dé qui roule ni résultat", () => {
@@ -228,5 +276,28 @@ describe("parier sur le dé d’un autre", () => {
     assert.doesNotMatch(html, /Le dé roule|Ton dé\u00A0:/);
     assert.ok(!boutons(html).some((b) => b.nom.startsWith("Lancer")));
     assert.match(ecran("tel-de-lance"), /Regarde la télé.*Le dé roule/s);
+  });
+});
+
+describe("en attendant son tour", () => {
+  it("mes objets reprennent les mêmes fiches, et ma place dans les Blinks filants", () => {
+    const html = attente("tel-onglet-objets", "objets");
+    assert.ok(texte(html).includes(OBJET.peau_de_banane.effet));
+    assert.match(texte(html), /2 sur 3/);
+    assert.match(texte(html), /Pickpocket En tête/);
+  });
+
+  it("le nombre de tickets et d’objets se lit sur les onglets", () => {
+    const onglets = [...ecran("tel-pari-tickets").matchAll(/role="tab"[^>]*aria-label="([^"]+)"/g)].map((m) => m[1]);
+    assert.deepEqual(onglets, ["Carte", "Paris, 3", "Mes objets, 2"]);
+  });
+
+  it("le miroir de la télé, sans inventaire ni paris, s’affiche quand même", () => {
+    const { etat, prive } = lire("tel-pari");
+    const nu = { ...prive, inventaire: [] };
+    delete nu.blinksFilants;
+    delete nu.parisAvance;
+    const html = renderToStaticMarkup(createElement(EcranTelephone, { miroir: true, etat, prive: nu, statut: "connecte", vueMiniJeu: null, erreur: null, envoyer: () => undefined, rejoindre: () => undefined, maintenant: () => Date.now() }));
+    assert.match(texte(html), /Un pari sur le dé de Léa/);
   });
 });

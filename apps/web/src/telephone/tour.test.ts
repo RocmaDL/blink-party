@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { ActionAttendue, EtatPrive, EtatPublic, OffreStation, Plateau } from "@blink/shared";
+import type { ActionAttendue, EtatPrive, EtatPublic, Plateau } from "@blink/shared";
 
 const T = (await import(new URL("./tour.ts", import.meta.url).href)) as typeof import("./tour");
 
@@ -13,7 +13,7 @@ const route: ActionAttendue = { type: "route", choix: [{ direction: "P6", libell
 
 describe("téléphone au tour par tour", () => {
   it("pas_d_action_hors_de_mon_tour : un téléphone non actif ne reçoit aucune action de tour", () => {
-    for (const a of [monTour, route, { type: "station", offres: [], achatsRestants: 1 } as ActionAttendue, { type: "cible", objet: "ancre", ciblesPossibles: [] } as ActionAttendue, { type: "attraction", attraction: { id: "serre" } } as ActionAttendue]) {
+    for (const a of [monTour, route, { type: "station", offres: [], achatsRestants: 1 } as ActionAttendue, { type: "cible", objet: "ancre", ciblesPossibles: [] } as ActionAttendue, { type: "attraction", attraction: { id: "serre" } } as ActionAttendue, { type: "blink", prix: 20, pieces: 25, reste: 2 } as ActionAttendue, { type: "halte", lieu: "serre", nom: "La Serre", description: "", enPassant: true } as ActionAttendue]) {
       assert.deepEqual(T.actionAffichable(etat(), prive("j2", a)), { type: "attente" }, a.type);
       assert.equal(T.actionAffichable(etat(), prive("j1", a)), a, `${a.type} reste pour le joueur actif`);
     }
@@ -59,6 +59,8 @@ describe("téléphone au tour par tour", () => {
     assert.equal(main({}, monTour), true);
     assert.equal(main({ etape: "deplacement" }, attente), false, "le pion avance à la télé");
     assert.equal(main({ etape: "route" }, route), true);
+    assert.equal(main({ etape: "blink" }, { type: "blink", prix: 20, pieces: 25, reste: 2 }), true);
+    assert.equal(main({ etape: "halte" }, { type: "halte", lieu: "boutique", nom: "La boutique", description: "", enPassant: true }), true);
     assert.equal(main({ etape: "de" }, { ...monTour, deJaLance: true } as ActionAttendue), false, "le dé roule à la télé");
     assert.equal(main({ phase: "recompenses", joueurActifId: null }, { type: "objet_gratuit", propositions: ["ancre"] }, "j2"), true);
     assert.equal(main({ phase: "mini_jeu", joueurActifId: null }, { type: "mini_jeu" }), false, "le mini-jeu a son décompte");
@@ -117,13 +119,13 @@ describe("téléphone au tour par tour", () => {
   const moi = { id: "a", pieces: 12 };
 
   it("une route dit le Blink, les lieux croisés et le choix suivant, sans promettre au-delà", () => {
-    assert.deepEqual(T.notesDeRoute({ etapes: [e("bleue", true), e("boutique"), e("rouge")], certaines: 3 }, { manque: 0 }), ["Tu y prends le Blink", "Passe par la Station"]);
-    assert.deepEqual(T.notesDeRoute({ etapes: [e("bleue"), e("boutique"), e("rouge", true)], certaines: 1 }, { manque: -5 }), ["Tu peux y prendre le Blink", "Autre choix en route"]);
+    assert.deepEqual(T.notesDeRoute({ etapes: [e("bleue", true), e("boutique"), e("rouge")], certaines: 3 }, { manque: 0 }), ["Tu peux y acheter le Blink", "Passe par la boutique"]);
+    assert.deepEqual(T.notesDeRoute({ etapes: [e("bleue"), e("boutique"), e("rouge", true)], certaines: 1 }, { manque: -5 }), ["Peut mener au Blink", "Autre choix en route"]);
     assert.deepEqual(T.notesDeRoute({ etapes: [e("bleue", true)], certaines: 1 }, { manque: 1 }), ["Blink\u00A0: il manque 1\u00A0pièce"]);
-    assert.deepEqual(T.notesDeRoute({ etapes: [e("bleue"), e("boutique")], certaines: 2 }, { manque: 0 }), [], "arriver sur la Station se voit au dessin de l’arrivée");
+    assert.deepEqual(T.notesDeRoute({ etapes: [e("bleue"), e("boutique")], certaines: 2 }, { manque: 0 }), [], "arriver sur la boutique se voit au dessin de l’arrivée");
     const serre = { etapes: [e("serre"), e("vol_blink"), e("boutique"), e("bleue")], certaines: 4 };
-    assert.deepEqual(T.notesDeRoute(serre, { manque: null }), ["Passe par la Serre, la Pie et la Station"]);
-    assert.deepEqual(T.notesDeRoute(serre, { manque: null, nom: "Vers la Serre" }), ["Passe par la Pie et la Station"], "le nom du bouton le dit déjà");
+    assert.deepEqual(T.notesDeRoute(serre, { manque: null }), ["Passe par la Serre, la Pie et la boutique"]);
+    assert.deepEqual(T.notesDeRoute(serre, { manque: null, nom: "Vers la Serre" }), ["Passe par la Pie et la boutique"], "le nom du bouton le dit déjà");
   });
 
   it("une route annonce ce que coûtent les Pousses des autres, jamais la mienne", () => {
@@ -155,30 +157,40 @@ describe("téléphone au tour par tour", () => {
     assert.deepEqual(T.objetsDuTour(action(true, "graine"), ["graine"], null), []);
   });
 
-  it("la Station en passant annonce les cases qui restent, et rien à l’arrêt", () => {
+  it("la boutique en passant annonce les cases qui restent, et rien à l’arrêt", () => {
     assert.equal(T.phraseApresStation(3), "Il te reste 3\u00A0cases après");
     assert.equal(T.phraseApresStation(1), "Il te reste 1\u00A0case après");
     assert.equal(T.phraseApresStation(0), null);
     assert.equal(T.phraseApresStation(null), null);
   });
 
-  it("l’étal montre d’abord ce que le joueur peut payer, jamais plus de six cases devant", () => {
-    const offre = (objet: string, prix: number, raison?: string) => ({ objet, prix, achetable: !raison, ...(raison ? { raison } : {}) }) as OffreStation;
-    const neuf = [11, 13, 22, 11, 20, 11, 13, 11, 13].map((prix, i) => offre(`o${i}`, prix, i === 3 ? "Épuisé" : undefined));
-    const a = T.rangerEtal(neuf, 12);
-    assert.deepEqual(a.devant.map((o) => o.objet), ["o0", "o5", "o7"], "12 pièces : trois objets, l’épuisé derrière");
-    assert.equal(a.derriere.length, 6);
-    const b = T.rangerEtal(neuf, 124);
-    assert.deepEqual([b.devant.length, b.derriere.length], [5, 4], "tout est payable : cinq devant, la case « +4 autres »");
-    assert.deepEqual([T.rangerEtal(neuf, 3).devant.length, T.rangerEtal(neuf, 3).derriere.length], [0, 9]);
-    assert.deepEqual(T.rangerEtal(neuf.slice(0, 3), 124).derriere, [], "trois offres : aucune case de plus");
+  it("phrase_de_passage : combien de joueurs avant moi, au-delà du mini-jeu quand j’ai déjà joué", () => {
+    const e = (joueurActifId: string, tour = 3) => etat({ joueurActifId, tour, reglages: { toursTotal: 8 } as EtatPublic["reglages"] });
+    assert.equal(T.phrasePassage(e("j2"), "j1"), "Tu joues juste après");
+    assert.equal(T.phrasePassage(e("j2"), "j3"), "Encore 2\u00A0joueurs avant toi");
+    assert.equal(T.phrasePassage(e("j3"), "j1"), "Après le mini-jeu, 1\u00A0joueur avant toi");
+    assert.equal(T.phrasePassage(e("j3"), "j2"), "Après le mini-jeu, tu commences");
+    assert.equal(T.phrasePassage(e("j3", 8), "j2"), "Tu as joué ton dernier tour");
+    assert.equal(T.phrasePassage(e("j1"), "j1"), null);
   });
 
-  it("phrase_de_passage", () => {
-    assert.equal(T.phrasePassage(etat({ joueurActifId: "j2" }), "j1"), "Tu joues juste après");
-    assert.equal(T.phrasePassage(etat({ joueurActifId: "j2" }), "j3"), "Encore 2\u00A0joueurs avant toi");
-    assert.equal(T.phrasePassage(etat({ joueurActifId: "j3" }), "j1"), "Tu as déjà joué ce tour");
-    assert.equal(T.phrasePassage(etat({ joueurActifId: "j1" }), "j1"), null);
+  it("l’attente dit ce que fait le joueur dont c’est le tour", () => {
+    const dit = (x: Partial<EtatPublic>) => T.phraseActivite(etat(x), "Léa");
+    assert.equal(dit({ etape: "choix" }), "Léa va lancer son dé");
+    assert.equal(dit({ etape: "deplacement", pasRestants: 3 }), "Léa avance, encore 3\u00A0cases");
+    assert.equal(dit({ etape: "route" }), "Léa choisit sa route");
+    assert.equal(dit({ etape: "blink", blinkPropose: { joueurId: "j1", prix: 20 } }), "Léa hésite devant le Blink");
+    assert.equal(dit({ etape: "halte", halte: { joueurId: "j1", lieu: "pie", nom: "La Pie", caseId: "P3" } }), "Léa hésite devant la Pie");
+    assert.equal(dit({ etape: "fin" }), "Au tour de Léa");
+  });
+
+  it("le Capitaine passe les autres, jamais lui-même", () => {
+    const e = { joueurs: [{ id: "a", pseudo: "Léa" }, { id: "b", pseudo: "Tom" }, { id: "c", pseudo: "Nina" }, { id: "d", pseudo: "Sam" }] } as EtatPublic;
+    assert.equal(T.aPasser(e, ["a"], "d"), "Léa");
+    assert.equal(T.aPasser(e, ["a", "b"], "d"), "Léa et Tom");
+    assert.equal(T.aPasser(e, ["a", "d"], "d"), null, "le serveur répondrait aussi pour lui");
+    assert.equal(T.aPasser(e, ["a", "b", "c"], "d"), "3\u00A0joueurs");
+    assert.equal(T.aPasser(e, ["d"], "d"), null);
   });
 
   it("rang_de_passage", () => {

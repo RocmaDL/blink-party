@@ -1,6 +1,6 @@
 // États d’exemple pour /apercu : aucun serveur n’est nécessaire.
 
-import type { EtapeTourJoueur, EtatPrive, EtatPublic, Evenement, JoueurPublic, Phase, VueTeleCompteJuste, VueTelephoneCompteJuste } from "@blink/shared";
+import { PRESENTATIONS, type EtapeTourJoueur, type EtatPrive, type EtatPublic, type Evenement, type JoueurPublic, type Phase, type VueTeleCompteJuste, type VueTelephoneCompteJuste } from "@blink/shared";
 
 const NOMS: Pick<JoueurPublic, "pseudo" | "astre" | "couleur" | "estBot">[] = [
   { pseudo: "Inès", astre: "comete", couleur: "pomme", estBot: false },
@@ -57,7 +57,7 @@ export function etatBase(phase: Phase, surcharge: Partial<EtatPublic> = {}): Eta
     categoriesBlinksFilants: [
       { id: "objets", libelle: "Le plus d’objets utilisés" },
       { id: "pieces", libelle: "Le plus de pièces gagnées" },
-      { id: "station", libelle: "Le plus d’achats à la Station" },
+      { id: "station", libelle: "Le plus d’achats à la boutique" },
       { id: "chaos", libelle: "Le plus de cases Chaos" },
     ],
     miniJeu: null,
@@ -73,7 +73,7 @@ export function etatTour(etape: EtapeTourJoueur, joueurActifId: string, surcharg
     joueurActifId,
     etape,
     pasRestants: etape === "deplacement" ? 3 : null,
-    phaseFinA: etape === "choix" ? Date.now() + 14000 : etape === "route" || etape === "blink" || etape === "station" ? Date.now() + 6000 : null,
+    phaseFinA: null, // aucun compte à rebours sur le parcours
     ...surcharge,
   });
 }
@@ -89,6 +89,18 @@ export function etatMiniJeu(sous: "intro" | "jeu" | "resultats"): EtatPublic {
   return etatBase("mini_jeu", { sousPhase: sous, miniJeu: { ...MINI_JEU, sousPhase: sous }, phaseFinA: Date.now() + 38000 });
 }
 
+/** La manche d’essai d’un mini-jeu en cours : le même écran, et le vote pour la passer. */
+export function enEntrainement(etat: EtatPublic, passes: string[] = []): EtatPublic {
+  const mj = etat.miniJeu!;
+  return { ...etat, sousPhase: "entrainement", miniJeu: { ...mj, sousPhase: "entrainement", entrainement: { cle: `entrainement:${mj.numero}`, passes, attendus: 4 } } };
+}
+
+/** Un film de présentation par-dessus cet écran. */
+export function enPresentation(etat: EtatPublic, id: string, passes: string[] = []): EtatPublic {
+  const { titre, resume, dureeMs } = PRESENTATIONS[id]!;
+  return { ...etat, presentation: { id, titre, resume, finA: Date.now() + dureeMs + 5000, cle: `presentation:${id}`, passes, attendus: 4 } };
+}
+
 export function etatFin(phase: "bonus_fin" | "podium", ecouleFilantsMs = 0): EtatPublic {
   const base = etatBase(phase);
   const ordre = [...base.joueurs].sort((a, b) => b.blinks - a.blinks || b.pieces - a.pieces);
@@ -101,12 +113,19 @@ export function etatFin(phase: "bonus_fin" | "podium", ecouleFilantsMs = 0): Eta
       blinksFilants: [
         { categorie: "gachette", libelle: "Touche-à-tout", statistique: "Objets utilisés", gagnants: ["j2"], top: [{ joueurId: "j2", valeur: 6 }, { joueurId: "j4", valeur: 4 }, { joueurId: "j1", valeur: 3 }] },
         { categorie: "tirelire", libelle: "Tirelire", statistique: "Pièces en poche à la fin", gagnants: ["j1"], top: [{ joueurId: "j1", valeur: 31 }, { joueurId: "j3", valeur: 22 }, { joueurId: "j6", valeur: 15 }] },
+        { categorie: "voyage", libelle: "Grand voyage", statistique: "Cases parcourues", gagnants: ["j3"], top: [{ joueurId: "j2", valeur: 61 }, { joueurId: "j3", valeur: 58 }, { joueurId: "j5", valeur: 49 }] },
       ],
       tirage: false,
     },
-    // séquence des Blinks filants : 4 s + 2 × 15 s, `ecouleFilantsMs` depuis le début
-    ...(phase === "bonus_fin" ? { phaseFinA: Date.now() + 34_000 - ecouleFilantsMs } : {}),
+    // séquence des Blinks filants : 4 s + 3 × 15 s, `ecouleFilantsMs` depuis le début
+    ...(phase === "bonus_fin" ? { phaseFinA: Date.now() + 49_000 - ecouleFilantsMs } : {}),
   };
+}
+
+/** Pourquoi chacun gagne son Blink filant, comme le serveur l’écrit. Le troisième titre va au deuxième. */
+export function evenementsFilants(): Evenement[] {
+  const phrases = { gachette: "Tom gagne un Blink filant\u00A0: Touche-à-tout.", tirelire: "Inès gagne un Blink filant\u00A0: Tirelire.", voyage: "Léa, deuxième, gagne le Blink filant «\u00A0Grand voyage\u00A0»\u00A0: Tom en a déjà un." };
+  return Object.entries(phrases).map(([categorie, phrase], i) => ({ id: `f${i}`, tour: 12, type: "scene", nom: "blink_filant", dureeMs: 15_000, donnees: { categorie, phrase } }));
 }
 
 export function evenementsRecompenses(): Evenement[] {
@@ -118,6 +137,15 @@ export function evenementsRecompenses(): Evenement[] {
     { id: "r5", tour: 4, type: "pieces", joueurId: "j6", delta: 3, raison: "clin d’œil, rang 5" },
     { id: "r6", tour: 4, type: "pieces", joueurId: "j4", delta: 2, raison: "clin d’œil, rang 6" },
     { id: "r7", tour: 4, type: "objet_gagne", joueurId: "j3", source: "mini_jeu" },
+  ];
+}
+
+/** Trois événements que la télé dit à voix haute, chacun quand le plateau commence à le montrer. */
+export function evenementsParles(): Evenement[] {
+  return [
+    { id: "v1", tour: 9, type: "nouveaute", nouveaute: "chaos", titre: "Les cases Chaos", texte: "Personne ne sait ce qui va tomber.", cases: [], dureeMs: 4000 },
+    { id: "v2", tour: 9, type: "notion", notion: "chaos", texte: "Case Chaos. Bonne chance.", premiere: true, dureeMs: 3000 },
+    { id: "v3", tour: 9, type: "chaos", joueurId: "j1", evenementChaos: "jackpot", libelle: "Jackpot", description: "Vingt-cinq pièces.", bon: true },
   ];
 }
 
@@ -136,12 +164,20 @@ export function privePour(surcharge: Partial<EtatPrive> = {}): EtatPrive {
 }
 
 export function vuesCompteJuste() {
-  const pot = { pot: 4, dernier: false, points: 100, mode: "coup-d-oeil" } as const;
+  const pot = { pot: 2, pots: 5, essai: false, dernier: false, points: 100, mode: "tri" } as const;
   const issue = { gagnant: true, departage: null };
   return {
     tele: {
       intro: { etape: "intro", regle: MINI_JEU.regle, rappel: false },
-      jeu: { etape: "saisie", ...pot, finA: Date.now() + 14_000, depart: null, repondus: ["j1", "j3", "j5"], attendus: ["j2", "j4", "j6"] },
+      jeu: { etape: "saisie", ...pot, finA: Date.now() + 60_000, dureeMs: 60_000, depart: null, repondus: ["j1", "j3", "j5"], attendus: ["j2", "j4", "j6"] },
+      presque: { etape: "saisie", ...pot, finA: Date.now() + 8_000, dureeMs: 60_000, depart: null, repondus: ["j1", "j3", "j5", "j2"], attendus: ["j4", "j6"] },
+      revelation: {
+        etape: "revelation",
+        ...pot,
+        bonNombre: 34,
+        des: 6,
+        reponses: ([["j3", 34, 0, 200], ["j1", 32, 2, 50], ["j5", 37, 3, 25], ["j2", 41, 7, 0], ["j6", 20, 14, 0], ["j4", null, null, 0]] as const).map(([joueurId, valeur, ecart, gain]) => ({ joueurId, valeur, ecart, gain })),
+      },
       resultats: {
         etape: "resultats",
         classement: [
@@ -157,8 +193,8 @@ export function vuesCompteJuste() {
     } satisfies Record<string, VueTeleCompteJuste>,
     telephone: {
       intro: { etape: "intro", regle: MINI_JEU.regle },
-      saisie: { etape: "saisie", ...pot, finA: Date.now() + 14_000, depart: null, min: 0, max: 400, valeurEnvoyee: null },
-      envoye: { etape: "saisie", ...pot, finA: Date.now() + 9_000, depart: null, min: 0, max: 400, valeurEnvoyee: 90 },
+      saisie: { etape: "saisie", ...pot, finA: Date.now() + 60_000, dureeMs: 60_000, depart: null, min: 0, max: 400, valeurEnvoyee: null, brouillon: null },
+      envoye: { etape: "saisie", ...pot, finA: Date.now() + 40_000, dureeMs: 60_000, depart: null, min: 0, max: 400, valeurEnvoyee: 90, brouillon: null },
       resultats: { etape: "resultats", rang: 2, total: 875, justes: 1, issue },
     } satisfies Record<string, VueTelephoneCompteJuste>,
   };

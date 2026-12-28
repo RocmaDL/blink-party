@@ -3,22 +3,17 @@
 // Les choix du tour : quelle route, qui viser, quel objet gagné, et la réponse à un événement du plateau.
 
 import { useContext, useState } from "react";
-import {
-  dureeMs,
-  type ActionAttendue,
-  type EtatPrive,
-  type EtatPublic,
-  type IdObjet,
-  type JoueurPublic,
-} from "@blink/shared";
-import { Bouton, Choix, Icone, Ligne } from "../composants";
+import type { ActionAttendue, EtatPrive, EtatPublic, IdObjet, JoueurPublic } from "@blink/shared";
+import { Choix, DemandeAction, Icone } from "../composants";
 import { Piece, Pion } from "../da";
 import { pluriel, rangOrdinal } from "../lib/format";
 import { OBJET } from "../lib/libelles";
-import { EcranAction, ImageObjet, LienContexte, rappelEvenement, Tuile, useEnvoi, vibrer } from "./commun";
+import { EcranAction, LienContexte, rappelEvenement, Tuile, useEnvoi, vibrer } from "./commun";
+import { FicheObjet } from "./FicheObjet";
 import { IconeCase, NOM_CASE } from "./IconeCase";
-import { CartePartie, navettesAQuai, plateauDe } from "./CartePartie";
+import { CartePartie, plateauDe } from "./CartePartie";
 import type { Cliche } from "./carte";
+import { navettesAQuai } from "./parcours";
 import { actionChoisirRoute, choixDeRoute, notesDeRoute, tracerRoute } from "./tour";
 
 type Action<T extends ActionAttendue["type"]> = Extract<ActionAttendue, { type: T }>;
@@ -30,7 +25,8 @@ const LETTRES = ["A", "B", "C", "D"];
 /** Chaque route sur la carte, avec sa lettre ; dessous, un bouton par route avec la même lettre. On touche l’un ou l’autre. */
 export function Route({ action, etat, moi, montre }: { action: Action<"route">; etat: EtatPublic; moi: JoueurPublic; montre: Cliche }) {
   const { enLigne } = useContext(LienContexte);
-  const { enCours, envoyer } = useEnvoi(`${etat.tour}:${etat.joueurActifId}:${action.choix.map((c) => c.direction).join()}`);
+  const cle = `route:${etat.tour}:${etat.joueurActifId}:${action.choix.map((c) => c.direction).join()}`;
+  const { enCours, envoyer } = useEnvoi(cle);
   const plateau = plateauDe(etat);
   const manque = moi.prixBlink === undefined ? null : moi.prixBlink - moi.pieces;
   const { tournesol, pousses = [], peage, citerne } = etat.plateau;
@@ -48,7 +44,7 @@ export function Route({ action, etat, moi, montre }: { action: Action<"route">; 
     envoyer(id, actionChoisirRoute(route));
   };
   return (
-    <EcranAction titre={"Quelle route\u00A0?"} sousTitre={rappelEvenement(etat)} finA={etat.phaseFinA} dureeMs={dureeMs("route_max")}>
+    <DemandeAction cle={cle} variante="serree" inerte={!enLigne} phrase={"Quelle route\u00A0?"} detail={rappelEvenement(etat)}>
       {moi.position && (
         <div className="carte-route">
           <CartePartie
@@ -85,7 +81,7 @@ export function Route({ action, etat, moi, montre }: { action: Action<"route">; 
           </button>
         );
       })}
-    </EcranAction>
+    </DemandeAction>
   );
 }
 
@@ -98,16 +94,25 @@ function detailCible(objet: IdObjet, j: JoueurPublic) {
 }
 
 export function Cible({ action, etat }: { action: Action<"cible">; etat: EtatPublic }) {
+  const { enLigne } = useContext(LienContexte);
   const joueurs = action.ciblesPossibles.map((id) => etat.joueurs.find((j) => j.id === id)).filter((j): j is JoueurPublic => !!j);
-  const { enCours, envoyer } = useEnvoi(`${etat.tour}:${action.objet}`);
+  const cle = `cible:${etat.tour}:${action.objet}`;
+  const { enCours, envoyer } = useEnvoi(cle);
   return (
-    <EcranAction titre={"Qui vises-tu\u00A0?"} sousTitre={OBJET[action.objet].effet} finA={etat.phaseFinA} dureeMs={dureeMs("choix_max")}>
+    <DemandeAction
+      cle={cle}
+      variante="serree"
+      inerte={!enLigne}
+      phrase={"Qui vises-tu\u00A0?"}
+      detail={OBJET[action.objet].effet}
+      secondaire={{ libelle: "Le garder et lancer le dé", etat: enCours === "de" ? "attente" : "repos", desactivee: enCours !== null, surAppui: () => envoyer("de", { type: "lancer_de" }) }}
+    >
       <div className="cibles" role="group" aria-label="Joueurs">
         {joueurs.map((j) => (
           <Tuile
             key={j.id}
             classe="cible"
-            visuel={<Pion astre={j.astre} couleur={j.couleur} taille={40} vivant={false} />}
+            visuel={<Pion astre={j.astre} couleur={j.couleur} taille={48} vivant={false} />}
             nom={j.pseudo}
             detail={detailCible(action.objet, j)}
             attente={enCours === j.id}
@@ -116,50 +121,46 @@ export function Cible({ action, etat }: { action: Action<"cible">; etat: EtatPub
           />
         ))}
       </div>
-      <Bouton variante="secondaire" taille="moyen" large disabled={enCours !== null} onClick={() => envoyer("de", { type: "lancer_de" })}>
-        Le garder et lancer le dé
-      </Bouton>
-    </EcranAction>
+    </DemandeAction>
   );
 }
 
 // ---------- Objet gratuit du gagnant du mini-jeu ----------
 
+/** L’objet d’abord, expliqué ; puis, si le sac est plein, celui qu’on laisse. Rien ne part sans le gros bouton. */
 export function ObjetGratuit({ action, prive, etat }: { action: Action<"objet_gratuit">; prive: EtatPrive; etat: EtatPublic }) {
-  const [aJeter, setAJeter] = useState<IdObjet | null>(null);
-  const { enCours, envoyer } = useEnvoi(`${etat.tour}:${prive.inventaire.join()}`);
+  const { enLigne } = useContext(LienContexte);
+  const [choisi, setChoisi] = useState(0);
+  const [etape, setEtape] = useState<"prendre" | "laisser">("prendre");
+  const [aJeter, setAJeter] = useState<number | null>(null);
+  const cle = `gratuit:${etat.tour}:${etat.joueurActifId}:${prive.inventaire.join()}`;
+  const { enCours, envoyer } = useEnvoi(cle);
   const plein = !!action.inventairePlein;
-  const etapeJeter = plein && !aJeter;
-  const objets = etapeJeter ? prive.inventaire : action.propositions;
-  const sousTitre = etapeJeter ? "Tu en as déjà 3. Lequel jettes-tu\u00A0?" : "Lequel prends-tu\u00A0?";
+  const laisse = plein && etape === "laisser";
+  const objet = action.propositions[choisi] ?? action.propositions[0];
+  const jete = aJeter === null ? undefined : prive.inventaire[aJeter];
+  if (!objet) return null;
+  const objets = laisse ? prive.inventaire : action.propositions;
   return (
-    <EcranAction titre="Objet gagné" sousTitre={sousTitre} finA={etat.phaseFinA}>
-      <div className="offres" role="group" aria-label={sousTitre}>
+    <DemandeAction
+      cle={`${cle}:${etape}`}
+      variante="serree"
+      inerte={!enLigne}
+      titre={"Objet gagné\u00A0!"}
+      phrase={laisse ? "Ton sac est plein. Lequel laisses-tu\u00A0?" : objets.length > 1 ? "Lequel prends-tu\u00A0?" : "Il est pour toi"}
+      principal={
+        laisse
+          ? { libelle: jete ? `Échanger contre ${OBJET[objet].nom}` : "Choisis lequel laisser", desactivee: !jete || enCours !== null, etat: enCours === objet ? "attente" : "repos", surAppui: () => jete && envoyer(objet, { type: "choisir_objet_gratuit", objet, jeter: jete }) }
+          : { libelle: "Prendre", desactivee: enCours !== null, etat: enCours === objet ? "attente" : "repos", surAppui: () => (plein ? setEtape("laisser") : envoyer(objet, { type: "choisir_objet_gratuit", objet })) }
+      }
+      secondaire={plein ? { libelle: "3\u00A0pièces à la place", desactivee: enCours !== null, etat: enCours === "refus" ? "attente" : "repos", surAppui: () => envoyer("refus", { type: "refuser_objet_gratuit" }) } : undefined}
+    >
+      <div className="objets" role="group" aria-label={laisse ? "Tes objets" : "Objets gagnés"}>
         {objets.map((id, i) => (
-          <Ligne
-            key={`${id}-${i}`}
-            debut={<ImageObjet id={id} />}
-            titre={OBJET[id].nom}
-            detail={OBJET[id].effet}
-            choisie={enCours === id}
-            desactivee={enCours !== null && enCours !== id}
-            surAppui={() => {
-              vibrer(20);
-              if (etapeJeter) setAJeter(id);
-              else envoyer(id, { type: "choisir_objet_gratuit", objet: id, ...(plein && aJeter ? { jeter: aJeter } : {}) });
-            }}
-          />
+          <FicheObjet key={`${id}-${i}`} id={id} ouverte={laisse ? aJeter === i : choisi === i} desactivee={enCours !== null} surAppui={() => (laisse ? setAJeter(i) : setChoisi(i))} />
         ))}
       </div>
-      {plein &&
-        (aJeter ? (
-          <Bouton variante="secondaire" taille="moyen" large disabled={enCours !== null} onClick={() => setAJeter(null)}>Retour</Bouton>
-        ) : (
-          <Bouton variante="secondaire" taille="moyen" large disabled={enCours !== null} onClick={() => envoyer("refus", { type: "refuser_objet_gratuit" })}>
-            Prendre 3{"\u00A0"}pièces
-          </Bouton>
-        ))}
-    </EcranAction>
+    </DemandeAction>
   );
 }
 
@@ -168,22 +169,23 @@ export function ObjetGratuit({ action, prive, etat }: { action: Action<"objet_gr
 /** Écran commun à tous les événements qui demandent un choix : tout vient de `actionAttendue`. */
 export function EvenementChoix({ action, etat }: { action: Action<"evenement">; etat: EtatPublic }) {
   const { enLigne } = useContext(LienContexte);
-  const { enCours, envoyer } = useEnvoi(`${etat.tour}:${action.evenement}`);
+  const cle = `evenement:${etat.tour}:${action.evenement}`;
+  const { enCours, envoyer } = useEnvoi(cle);
   return (
-    <EcranAction titre={action.titre} sousTitre={action.consigne} finA={etat.phaseFinA}>
+    <DemandeAction cle={cle} variante="serree" inerte={!enLigne} titre={action.titre} phrase={action.consigne}>
       <Choix
         etiquette={action.titre}
         variante="cartes"
         colonnes={1}
         options={action.options.map((o) => ({ valeur: o.id, libelle: o.libelle, detail: o.detail }))}
         valeur={enCours}
-        verrouille={enCours !== null || !enLigne}
+        verrouille={enCours !== null}
         surChoix={(option) => {
           vibrer(20);
           envoyer(option, { type: "repondre_evenement", option });
         }}
       />
-    </EcranAction>
+    </DemandeAction>
   );
 }
 

@@ -1,20 +1,45 @@
-/* Mini-jeu « Blind test » : écrans Télé (canevas 1920 × 1080). L’égaliseur ; le reste vient de la bibliothèque. */
+/* Mini-jeu « Blind test », écrans Télé (canevas 1920 × 1080) : l’égaliseur, la pochette cachée, les indices, qui a trouvé quoi. */
 
-.bt-intro { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-7); height: 100%; }
-.bt-ecoute { display: grid; gap: var(--e-7); }
+.bt-intro { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-6); height: 100%; }
+.bt-ecran { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--e-6); align-items: center; }
+.bt-ecoute { display: grid; gap: var(--e-6); }
+/* Sans son, un message en plus : un titre masqué sur deux lignes ne doit pas pousser le temps restant hors de l’écran. */
+.bt-ecoute:has([data-repli]) { gap: var(--e-4); }
+.bt-devinette { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--e-6); align-items: center; }
 
-/* Égaliseur : neuf barres qui glissent derrière le bord du bas (translateY). Jamais scaleY : il écraserait les arrondis. */
-.bt-egaliseur { display: flex; justify-content: space-between; height: 400px; overflow: hidden; }
-.bt-egaliseur i { display: block; width: 64px; height: 100%; border-radius: var(--r-panneau) var(--r-panneau) 0 0; background: var(--c-trait); }
+/* Égaliseur : des barres qui glissent derrière le bord du bas (translateY). Jamais scaleY : il écraserait les arrondis. */
+.bt-egaliseur { display: flex; justify-content: space-between; height: 100%; overflow: hidden; }
+.bt-egaliseur i { display: block; width: 11%; height: 100%; border-radius: var(--r-bouton) var(--r-bouton) 0 0; background: var(--c-trait); }
 .bt-egaliseur--actif i { background: var(--c-lampe); animation: bt-danse 700ms ease-in-out infinite alternate; }
-.bt-intro .bt-egaliseur { width: min(100%, 760px); height: 260px; }
+.bt-intro .bt-egaliseur { width: min(100%, 520px); height: 180px; }
 @keyframes bt-danse { from { transform: translateY(82%); } to { transform: translateY(4%); } }
 
-/* L’indice de mi-écoute, ou pas de musique du tout : les lettres cachées prennent la place de l’égaliseur. */
-.bt-indice { display: grid; align-content: center; gap: var(--e-5); min-height: 400px; }
-.bt-indice__titre { margin: 0; font: 800 64px/1.2 var(--police-titre); letter-spacing: 0.06em; overflow-wrap: anywhere; }
-.bt-indice__artiste { margin: 0; color: var(--texte-doux); font-weight: 700; letter-spacing: 0.06em; }
+/* La pochette, cachée : la musique joue à sa place. À la révélation, deux volets s’écartent dessus, comme des paupières. */
+.bt-pochette { box-sizing: border-box; padding: var(--e-6) var(--e-6) 0; border: var(--trait-panneau); border-radius: var(--r-carte); background: var(--c-nuit); overflow: hidden; }
+.bt-devoile { position: relative; overflow: hidden; border-radius: var(--r-carte); }
+.bt-devoile::before, .bt-devoile::after { content: ""; position: absolute; left: 0; right: 0; height: 51%; background: var(--c-nuit); animation: bt-volet 600ms 250ms var(--courbe-paupiere) both; }
+.bt-devoile::before { top: 0; --vers: -101%; }
+.bt-devoile::after { bottom: 0; --vers: 101%; }
+@keyframes bt-volet { from { transform: none; } to { transform: translateY(var(--vers)); } }
+
+.bt-indices { margin: 0; display: grid; gap: var(--e-5); }
+.bt-indices__un dt { color: var(--texte-doux); font: 700 var(--tv-min)/1.2 var(--police-texte); }
+.bt-indices__un dd { margin: 0; font: 700 var(--tv-texte)/1.2 var(--police-texte); overflow-wrap: anywhere; }
+.bt-indices__un:not(.bt-indices__un--attendu) { animation: bt-indice 360ms var(--courbe-sortie) both; }
+.bt-indices__un--attendu dd { color: var(--texte-doux); font-weight: 400; }
+@keyframes bt-indice { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+
+.bt-moities { display: inline-flex; gap: var(--e-3); font: 700 var(--tv-min)/1 var(--police-texte); }
+.bt-moitie { display: inline-flex; align-items: center; gap: var(--e-1); padding: var(--e-2) var(--e-3); border: 3px dashed var(--trait); border-radius: var(--r-champ); color: var(--texte-doux); }
+.bt-moitie--faite { border-style: solid; border-color: var(--c-lampe); background: var(--c-lampe); color: var(--c-nuit); animation: bt-coche 420ms var(--courbe-rebond) both; }
+@keyframes bt-coche { from { transform: scale(0.7); } to { transform: none; } }
+
+.bt-pas p { margin: 0 0 var(--e-3); font: 800 var(--tv-texte)/1.1 var(--police-titre); }
+.bt-pas ol { margin: 0; padding-left: 1.4em; display: grid; gap: var(--e-3); font: 700 var(--tv-texte)/1.2 var(--police-texte); }
+.bt-pas li[data-fait] { color: var(--texte-doux); }
+.bt-pas li > svg { display: inline-block; margin-left: var(--e-2); vertical-align: -0.1em; }
 
 @media (prefers-reduced-motion: reduce) {
-  .bt-egaliseur--actif i { animation: none; }
+  .bt-egaliseur--actif i, .bt-indices__un:not(.bt-indices__un--attendu), .bt-moitie--faite { animation: none; }
+  .bt-devoile::before, .bt-devoile::after { display: none; }
 }

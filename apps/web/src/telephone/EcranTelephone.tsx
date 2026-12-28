@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { AttractionPublique, EtatPrive, EtatPublic } from "@blink/shared";
+import type { ActionAttendue, AttractionPublique, EtatPrive, EtatPublic, JoueurPublic } from "@blink/shared";
 import Link from "next/link";
 import { Bouton, EcranCentre, Icone, Message } from "../composants";
 import { Mira } from "../da";
@@ -9,21 +9,22 @@ import { trouverMiniJeu } from "../mini-jeux";
 import { prechargerMiniJeux } from "../mini-jeux/rendu";
 import type { StatutSalle, VueMiniJeu, ErreurServeur } from "../lib/salle";
 import { attractionFigee } from "./calculs-attraction";
-import { annoncePari, pariEnJeu, parisAttendus } from "./calculs-pari";
+import { direResultat, pariEnJeu } from "./calculs-pari";
 import { Attraction, Duel } from "./Attraction";
-import { AttenteTour, VueSecondaire, type Vue } from "./AttenteTour";
+import { AttenteTour, PasserAttente, type NomOnglet } from "./AttenteTour";
 import { Cible, EvenementChoix, EvenementRepondu, ObjetGratuit, Route } from "./Choisir";
-import { useCarteSuivie, plateauDe, VueCarte } from "./CartePartie";
+import { useCarteSuivie, useMemoireCarte, plateauDe, VueCarte } from "./CartePartie";
 import { Compteurs, Entete, LienContexte, styleJoueur, type Envoyer, type Lien } from "./commun";
 import { useClavier, useHorsReseau, usePrechargerObjets } from "./ecran";
 import { RangFinal } from "./Fin";
-import { IntroductionTel } from "./Introduction";
 import { FeuilleInvitation, partagerNatif } from "./Invitation";
 import { Attente, Dialogue } from "./Lobby";
 import { MenuBandeau } from "./Menu";
-import { DeOrdre, MonTour, objetsAJouer } from "./MonTour";
-import { Pari, useSuiviPari } from "./Pari";
+import { AchatBlink, Halte } from "./Demandes";
+import { DeOrdre, MonTour } from "./MonTour";
+import { useParis } from "./Paris";
 import { FeuillePleinEcran, usePleinEcran } from "./PleinEcran";
+import { EssaiTel, PresentationTel } from "./PresentationTelephone";
 import { Profil } from "./Profil";
 import { FeuilleRang } from "./RangCapitaine";
 import { Station, useAchatsStation } from "./Station";
@@ -34,6 +35,7 @@ import { candidatsCapitaine } from "../lib/capitaine";
 import { insecables } from "../lib/format";
 import { useDepart } from "../lib/horloge";
 import { OBJET } from "../lib/libelles";
+import { debloquerSon, jouer } from "../lib/son";
 import { fermeeApresLePodium, sansPlace, vueDuMiniJeu } from "../lib/reconnexion";
 
 export interface PropsEcranTelephone {
@@ -45,7 +47,12 @@ export interface PropsEcranTelephone {
   envoyer: Envoyer;
   rejoindre: () => void;
   maintenant: () => number;
+  /** Copie montrée sur la télé : ni vibration, ni son, le vrai téléphone s’en charge. */
+  miroir?: boolean;
 }
+
+/** Les demandes du plateau : on peut y ouvrir la carte, regarder, puis revenir répondre. */
+const AVEC_CARTE: ReadonlySet<ActionAttendue["type"]> = new Set(["mon_tour", "blink", "halte", "route", "station", "cible", "attraction", "duel", "objet_gratuit"]);
 
 const OBJETS = Object.keys(OBJET);
 
@@ -110,8 +117,9 @@ function EcranSimple({ titre, texte, action }: { titre: string; texte?: string; 
   );
 }
 
-export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoyer, rejoindre, maintenant }: PropsEcranTelephone) {
-  const [vue, setVue] = useState<Vue>("jeu");
+export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoyer, rejoindre, maintenant, miroir = false }: PropsEcranTelephone) {
+  const [onglet, setOnglet] = useState<NomOnglet>("carte");
+  const [carteOuverte, setCarteOuverte] = useState(false);
   const [edition, setEdition] = useState(false);
   const [revoila, setRevoila] = useState(false);
   const [coupures, setCoupures] = useState(0);
@@ -191,39 +199,52 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
     }
   }, [coupe, statut]);
 
-  // Vibration de 200 ms chaque fois que la main passe à ce téléphone, au début du tour comme au milieu : on peut garder les
-  // yeux sur la télé. C’est aussi le signal du téléphone posé sur la table, il reste en mouvement réduit.
+  // Le premier appui autorise le son : le navigateur l’interdit avant.
+  useEffect(() => {
+    if (miroir) return;
+    const debloquer = () => void debloquerSon();
+    window.addEventListener("click", debloquer, { once: true });
+    return () => window.removeEventListener("click", debloquer);
+  }, [miroir]);
+
+  // Une vibration de 200 ms et un petit son, une fois, quand la main passe à ce téléphone, au début du tour comme au milieu :
+  // on peut garder les yeux sur la télé. C’est aussi le signal du téléphone posé sur la table, il reste en mouvement réduit.
   const monTour = !!etat && !!prive && estMonTour(etat, prive);
   const appele = !!etat && !!prive && mainAuTelephone(etat, prive, action);
   const vibreur = useRef<Vibreur | null>(null);
   useEffect(() => {
-    vibreur.current ??= creerVibreur(faireVibrer, 200);
+    if (miroir) return;
+    vibreur.current ??= creerVibreur((ms) => {
+      faireVibrer(ms);
+      jouer("clin");
+    }, 200);
     vibreur.current.maj(appele);
-  }, [appele]);
+  }, [appele, miroir]);
 
   // Les paris s’ouvrent sur le dé d’un autre : 60 ms, assez pour lever les yeux de la télé, trop court pour croire que c’est
   // mon tour. Rien de plus après mon pari, ou si j’ai passé.
-  const suiviPari = useSuiviPari(etat, prive);
-  const appelAParier = !!etat && !prive?.confie && parisAttendus(etat, suiviPari?.pari ?? null);
+  const jeton = `${coupures}:${erreur?.n ?? 0}`;
+  const paris = useParis(etat, prive, jeton);
+  const appelAParier = paris?.attendu ?? false;
   const vibreurPari = useRef<Vibreur | null>(null);
   useEffect(() => {
+    if (miroir) return;
     vibreurPari.current ??= creerVibreur(faireVibrer, 60);
     vibreurPari.current.maj(appelAParier);
-  }, [appelAParier]);
+  }, [appelAParier, miroir]);
 
   // Le duel et le dé parié se jouent d’abord à la télé : jusque-là, le compteur garde les pièces d’avant.
   const mesPieces = etat?.joueurs.find((j) => j.id === prive?.joueurId)?.pieces ?? 0;
-  const enSuspens = (etat?.phase === "tour_joueur" && etat.etape === "duel") || pariEnJeu(suiviPari?.pari ?? null);
+  const enSuspens = (etat?.phase === "tour_joueur" && etat.etape === "duel") || pariEnJeu(paris?.pari ?? null);
   const [piecesAvant, setPiecesAvant] = useState(mesPieces);
   if (!enSuspens && mesPieces !== piecesAvant) setPiecesAvant(mesPieces);
 
-  // Une vue secondaire (carte, objets, Blinks filants) ne cache jamais une action : elle se referme quand on m’attend. Un
-  // pari qui s’ouvre aussi, une fois par dé : la carte rouverte ensuite reste ouverte.
-  const attendu = suiviPari?.pari.ouvert ? `pari:${suiviPari.de}` : `${monTour}:${action?.type ?? "attente"}`;
-  const [attenduAvant, setAttenduAvant] = useState(attendu);
-  if (attendu !== attenduAvant) {
-    setAttenduAvant(attendu);
-    if (attendu !== "false:attente") setVue("jeu");
+  // La carte ouverte par-dessus une demande se referme avec elle : elle ne cache jamais la suivante.
+  const demande = `${monTour}:${action?.type ?? "attente"}`;
+  const [demandeAvant, setDemandeAvant] = useState(demande);
+  if (demande !== demandeAvant) {
+    setDemandeAvant(demande);
+    setCarteOuverte(false);
   }
 
   // Entre deux pommes, la télé joue la scène : le téléphone garde la dernière question reçue (voir `attractionFigee`).
@@ -250,8 +271,9 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
   }
 
   const montre = useCarteSuivie(etat);
+  const memoireCarte = useMemoireCarte(phase);
 
-  const lien = useMemo<Lien>(() => ({ enLigne: !coupe, jeton: `${coupures}:${erreur?.n ?? 0}`, envoyer, maintenant }), [coupe, coupures, erreur?.n, envoyer, maintenant]);
+  const lien = useMemo<Lien>(() => ({ enLigne: !coupe, jeton, envoyer, maintenant }), [coupe, jeton, envoyer, maintenant]);
 
   if (fermeeApresLePodium(statut, etat?.phase)) {
     return <EcranSimple titre="La partie est terminée" texte="Pour rejouer, ouvre une nouvelle partie sur la télé." action={<Link className="bp-bouton bp-bouton--large" href="/j">Saisir un code</Link>} />;
@@ -283,13 +305,9 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
   const enJeu = etat.phase !== "lobby";
   const ecranProfil = !moi || action?.type === "profil" || edition;
 
-  // La carte est à l’écran quand j’attends, à une bifurcation et au moment du dé. Ailleurs sur le plateau, un bouton
-  // l’ouvre ; au moment du dé, il ne sert que si mes objets prennent sa place sur un petit écran (`.tour-carte--si-haut`).
-  const serre = action?.type === "mon_tour" && !!moi && objetsAJouer(etat, moi, action, prive).length > 0;
-  // Le pari prend la place de l’écran d’attente, donc de sa carte. Toute autre action passe avant lui.
-  const parie = !!moi && vue === "jeu" && (action === null || action.type === "attente") && suiviPari !== null && suiviPari.ecran !== "attente";
-  const boutonCarte = !prive.confie && plateauDe(etat) !== null && vue !== "carte" && (serre || parie || action?.type === "station" || action?.type === "cible" || action?.type === "objet_gratuit");
+  const carteUtile = enJeu && !prive.confie && !etat.presentation && !!action && AVEC_CARTE.has(action.type) && plateauDe(etat) !== null;
 
+  const attente = (j: JoueurPublic) => <AttenteTour etat={etat} prive={prive} moi={j} montre={montre} memoire={memoireCarte} onglet={onglet} surOnglet={setOnglet} paris={paris} />;
   let corps;
   if (ecranProfil) {
     corps = (
@@ -304,14 +322,14 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
         surValide={() => edition && setTimeout(() => setEdition(false), 300)}
       />
     );
+  } else if (etat.presentation) {
+    corps = <PresentationTel key={etat.presentation.cle} presentation={etat.presentation} moi={moi} confie={!!prive.confie} envoyer={envoyer} />;
   } else if (etat.phase === "podium") {
     corps = <RangFinal etat={etat} moi={moi} capitaine={capitaine} envoyer={envoyer} enDirect={podiumEnDirect} />;
-  } else if (etat.phase === "introduction") {
-    corps = <IntroductionTel etat={etat} moi={moi} capitaine={capitaine} envoyer={envoyer} maintenant={maintenant} />;
   } else if (prive.confie) {
     corps = <ConfieTelephone moi={moi} />;
-  } else if (enJeu && vue === "carte") {
-    corps = <VueCarte etat={etat} montre={montre} moi={moi} action={action} fermer={() => setVue("jeu")} />;
+  } else if (carteUtile && carteOuverte) {
+    corps = <VueCarte etat={etat} montre={montre} moi={moi} memoire={memoireCarte} fermer={() => setCarteOuverte(false)} />;
   } else if (action?.type === "objet_gratuit") {
     corps = <ObjetGratuit action={action} prive={prive} etat={etat} />;
   } else if (action?.type === "cible") {
@@ -319,7 +337,11 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
   } else if (action?.type === "evenement") {
     corps = <EvenementChoix key={action.evenement} action={action} etat={etat} />;
   } else if (action?.type === "mon_tour") {
-    corps = <MonTour etat={etat} prive={prive} moi={moi} action={action} montre={montre} ouvrir={setVue} />;
+    corps = <MonTour etat={etat} prive={prive} moi={moi} action={action} montre={montre} />;
+  } else if (action?.type === "blink") {
+    corps = <AchatBlink action={action} etat={etat} moi={moi} />;
+  } else if (action?.type === "halte") {
+    corps = <Halte action={action} etat={etat} moi={moi} />;
   } else if (action?.type === "route") {
     corps = <Route action={action} etat={etat} moi={moi} montre={montre} />;
   } else if (demandee || figee) {
@@ -337,31 +359,27 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
     ) : mod ? (
       <mod.Telephone vue={vueDuMiniJeu(vueMiniJeu, etat.miniJeu.id)} etat={etat} prive={prive} joueur={moi} maintenant={maintenant} envoyer={(message) => envoyer("miniJeu", { message })} />
     ) : (
-      <AttenteTour etat={etat} prive={prive} moi={moi} montre={montre} ouvrir={setVue} />
+      attente(moi)
     );
   } else if (!enJeu) {
     corps = <Attente etat={etat} moi={moi} capitaine={capitaine} envoyer={envoyer} surInviter={(d) => void inviter(d)} />;
-  } else if (vue === "objets" || vue === "filants") {
-    corps = <VueSecondaire vue={vue} prive={prive} fermer={() => setVue("jeu")} />;
   } else if (etat.phase === "ordre_passage" && etat.ordre.length === 0) {
-    corps = <DeOrdre etat={etat} prive={prive} ouvrir={setVue} />;
+    corps = <DeOrdre etat={etat} prive={prive} />;
   } else if (etat.evenement?.etape === "choix") {
     corps = <EvenementRepondu etat={etat} />;
-  } else if (parie) {
-    corps = <Pari key={suiviPari.de} suivi={suiviPari} etat={etat} moi={moi} />;
   } else {
-    // Passé, mais le dé n’est pas parti : on peut encore changer d’avis.
-    corps = <AttenteTour etat={etat} prive={prive} moi={moi} montre={montre} ouvrir={setVue} parier={suiviPari?.pari.ouvert ? suiviPari.rouvrir : undefined} />;
+    corps = attente(moi);
   }
 
   const ecranPlein = ecranProfil || etat.phase === "podium";
-  const annonce = parie ? annoncePari(suiviPari.pari, suiviPari.ecran, etat.joueurs.find((j) => j.id === suiviPari.pari.surJoueurId)?.pseudo ?? "") : "";
+  const essai = !ecranPlein && !etat.presentation && action?.type === "mini_jeu" && etat.miniJeu?.sousPhase === "entrainement";
+  const annonce = paris?.resultat ? direResultat(paris.resultat) : appelAParier ? `Tu peux parier sur le dé de ${etat.joueurs.find((j) => j.id === paris?.pari?.surJoueurId)?.pseudo ?? "ton voisin"}` : "";
 
   return (
     <LienContexte.Provider value={lien}>
       <main ref={cadre} className={`tel bp-tel ${!enJeu && !ecranPlein ? "tel--lobby" : ""}`} style={styleJoueur(moi?.couleur ?? null)}>
         {/* Région annoncée aux lecteurs d’écran : toujours présente, son texte change quand le tour arrive. */}
-        <p className="sr-only" role="status">{monTour ? "À toi de jouer" : appele ? "Un duel t’attend" : revoila && !coupe && moi ? "Te revoilà\u00A0!" : annonce}</p>
+        <p className="sr-only" role="status">{monTour && appele ? "À toi de jouer" : appele ? "Un duel t’attend" : revoila && !coupe && moi ? "Te revoilà\u00A0!" : annonce}</p>
         {moi && !ecranPlein && (
           <Entete
             joueur={moi}
@@ -369,8 +387,8 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
             compteurs={enJeu ? <Compteurs joueur={moi} pieces={(enSuspens ? piecesAvant : moi.pieces) - achats.depense} /> : undefined}
             actions={
               <>
-              {boutonCarte && (
-                <button type="button" className={`menu-tel__bouton bouton-carte ${serre ? "bouton-carte--si-bas" : ""}`} aria-label="La carte" onClick={() => setVue("carte")}>
+              {carteUtile && !carteOuverte && (
+                <button type="button" className="menu-tel__bouton bouton-carte" aria-label="La carte" onClick={() => setCarteOuverte(true)}>
                   <Icone nom="carte" taille={28} />
                 </button>
               )}
@@ -389,6 +407,8 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
             }
           />
         )}
+        {essai && moi && <EssaiTel vote={etat.miniJeu?.entrainement} moi={moi.id} envoyer={envoyer} />}
+        {moi && !ecranPlein && <PasserAttente etat={etat} prive={prive} />}
         {corps}
         <PauseTelephone etat={etat} moi={moi?.id ?? null} reprendre={() => envoyer("pause", { active: false })} />
         {coupe && <p className="coupure" role="status">Connexion perdue. On te reconnecte…</p>}

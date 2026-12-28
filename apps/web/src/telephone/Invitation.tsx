@@ -1,21 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import QRCode from "qrcode";
+import { useState } from "react";
 import { construireInvitation, type Invitation } from "../lib/invitation";
+import { useQrSvg } from "../lib/use-qr";
 import { Dialogue } from "./Lobby";
-
-function useQrSvg(texte: string): string {
-  const [svg, setSvg] = useState("");
-  useEffect(() => {
-    let actif = true;
-    QRCode.toString(texte, { type: "svg", margin: 4, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#FFFFFF" } })
-      .then((resultat) => { if (actif) setSvg(resultat); })
-      .catch((erreur: unknown) => console.error("Impossible de générer le QR code d’invitation.", erreur));
-    return () => { actif = false; };
-  }, [texte]);
-  return svg;
-}
 
 /** Copie sans l’API du presse-papiers (absente en HTTP sur le réseau local) : champ texte et `execCommand`. */
 function copierRepli(texte: string): boolean {

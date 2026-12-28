@@ -61,7 +61,8 @@ export function Champ({ etiquette, etiquetteMasquee = false, valeur, surChange, 
       <label className={etiquetteMasquee ? "sr-only" : "bp-champ__etiquette"} htmlFor={idChamp}>
         {etiquette}
       </label>
-      {action ? <div className="bp-champ__rangee">{saisie}{action}</div> : saisie}
+      {/* Toujours dans la rangée : un bouton qui arrive avec le clavier ne doit pas recréer le champ, qui perdrait le curseur. */}
+      <div className="bp-champ__rangee">{saisie}{action}</div>
       {note && (
         <p className="bp-champ__note" id={idNote} role={erreur ? "alert" : undefined}>
           {erreur && <Icone nom="alerte" />}

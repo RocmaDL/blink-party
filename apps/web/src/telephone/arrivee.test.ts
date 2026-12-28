@@ -84,6 +84,12 @@ describe("podium", () => {
     assert.doesNotMatch(html, /fin__rang|Rejouer/);
   });
 
+  it("l’album se propose sur chaque téléphone quand la partie en a un, jamais vide", () => {
+    const avec = (nombre: number) => ecran({ etat: { ...etat, souvenirs: { jeton: "abc", nombre } }, prive: { ...prive, estCapitaine: false } });
+    assert.match(avec(4), /<a [^>]*href="\/souvenirs\/abc"[^>]*>Nos souvenirs/);
+    assert.doesNotMatch(avec(0) + ecran({ etat, prive }), /souvenirs/);
+  });
+
   it("page ouverte une fois le podium joué : le résultat tout de suite", () => {
     assert.match(ecran({ etat, prive }), /fin__rang/);
   });

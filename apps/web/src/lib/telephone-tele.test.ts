@@ -30,7 +30,7 @@ test("un stockage interdit ne casse rien", () => {
 /** File de la télé : les événements pas encore joués. */
 const file = (...ids: string[]) => ids.map((id) => ({ id }));
 
-test("l’étal reste devant tant que la télé n’a pas joué l’achat, même si le serveur a quitté la Station", () => {
+test("l’étal reste devant tant que la télé n’a pas joué l’achat, même si le serveur a quitté la boutique", () => {
   let suivi = suivreEtal(null, "station", file("arrivee"));
   suivi = suivreEtal(suivi, "station", file("pieces", "objet"));
   suivi = suivreEtal(suivi, "deplacement", file("pieces", "objet", "pas"));
@@ -45,7 +45,7 @@ test("l’achat joué, l’étal se referme encore : la suite du tour ne le reti
   assert.deepEqual(suivreEtal(suivi, "deplacement", file("pas", "pas-2")), []);
 });
 
-test("ailleurs qu’à la Station, rien ne range le téléphone ; une autre Station recommence", () => {
+test("ailleurs qu’à la boutique, rien ne range le téléphone ; une autre boutique recommence", () => {
   for (const etape of ["choix", "deplacement", "attraction", "case", "fin"] as const) assert.equal(suivreEtal(null, etape, file("a", "b")), null, etape);
   assert.deepEqual(suivreEtal([], "station", file("c")), ["c"]);
 });

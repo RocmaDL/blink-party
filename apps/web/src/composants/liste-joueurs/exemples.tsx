@@ -20,6 +20,12 @@ export const exemples: Exemple[] = [
     },
   },
   {
+    nom: "Lignes chargées",
+    surface: "tele",
+    variante: "cartes",
+    Rendu: ({ joueurs }) => <ListeJoueurs chargee etiquette="Points de l’extrait" lignes={joueurs.map((joueur, i) => ({ joueur, statut: i ? "titre" : "tout trouvé", valeur: `+${930 - i * 450}`, accent: i ? "partiel" : "fait" }))} />,
+  },
+  {
     nom: "Points de la manche",
     surface: "tele",
     variante: "compacte",

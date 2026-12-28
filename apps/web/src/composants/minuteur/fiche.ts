@@ -9,7 +9,7 @@ export const fiche: Fiche = {
     barre: "Une barre qui se vide. Le choix par défaut : elle se lit sans quitter le jeu des yeux.",
     chiffre: "Les secondes en chiffres. Pour une manche dont la durée compte dans la stratégie.",
   },
-  etats: ["repos", "fin proche"],
+  etats: ["repos", "fin proche", "caché (discret, plus de 10 s)"],
   pasPour: "Le compte à rebours du haut de la télé : l’hôte du mini-jeu l’affiche déjà.",
   motsCles: ["minuteur", "chrono", "timer", "rebours"],
 };

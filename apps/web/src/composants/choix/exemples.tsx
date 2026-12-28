@@ -54,6 +54,26 @@ export const exemples: Exemple[] = [
     },
   },
   {
+    nom: "Images à reconnaître",
+    surface: "telephone",
+    variante: "vignettes",
+    Rendu: () => {
+      const [image, setImage] = useState<string | null>("bouclier");
+      return (
+        <div style={{ height: 200 }}>
+          <Choix
+            variante="vignettes"
+            etiquette="Ton image préférée"
+            // eslint-disable-next-line @next/next/no-img-element -- image locale déjà à sa taille, rien à optimiser.
+            options={["Ancre", "Bouclier", "Graine", "Paquet"].map((nom, i) => ({ valeur: nom.toLowerCase(), libelle: <img src={`/objets/${nom.toLowerCase()}.webp`} alt={nom} />, detail: i + 1 }))}
+            valeur={image}
+            surChoix={setImage}
+          />
+        </div>
+      );
+    },
+  },
+  {
     nom: "Réponse envoyée",
     surface: "telephone",
     variante: "reponses",

@@ -45,17 +45,69 @@ export function lignes(texte: string, largeur: number): number {
   return n;
 }
 
+type Place = Pick<ZoneMeme, "l" | "h">;
+
+/** Ce texte tient-il dans sa zone à cette taille (% de la largeur du mème), sans couper un mot ? */
+function tient(texte: string, zone: Place, rapport: number, taille: number): boolean {
+  // Le contour déborde un peu des lettres, et la police de secours est plus large : une petite marge.
+  const largeur = zone.l * 0.95;
+  const plusLong = Math.max(0, ...texte.split(" ").map(largeurTexte));
+  return plusLong * taille <= largeur && lignes(texte, largeur / taille) * INTERLIGNE * taille <= zone.h / rapport;
+}
+
 /**
  * Taille du texte, en % de la largeur du mème (unité `cqi`). `rapport` : largeur / hauteur du modèle. Un mot n’est coupé
  * que s’il ne tient pas à la plus petite taille.
  */
-export function tailleTexte(texte: string, zone: Pick<ZoneMeme, "l" | "h">, rapport: number): number {
-  // Le contour déborde un peu des lettres, et la police de secours est plus large : une petite marge.
-  const largeur = zone.l * 0.95;
-  const hauteur = zone.h / rapport;
-  const plusLong = Math.max(0, ...texte.split(" ").map(largeurTexte));
-  for (let t = TAILLE_MAX; t > TAILLE_MIN; t -= PAS) {
-    if (plusLong * t <= largeur && lignes(texte, largeur / t) * INTERLIGNE * t <= hauteur) return t;
-  }
+export function tailleTexte(texte: string, zone: Place, rapport: number): number {
+  for (let t = TAILLE_MAX; t > TAILLE_MIN; t -= PAS) if (tient(texte, zone, rapport, t)) return t;
   return TAILLE_MIN;
+}
+
+/**
+ * Tous les textes tiennent-ils dans leur zone à `taille` px, dans une case de `largeur` × `hauteur` px ? Sinon, le mème passe
+ * en bandes : mieux vaut sortir des zones que d’écrire trop petit pour le canapé.
+ */
+export function tiennentA(taille: number, textes: readonly string[], zones: readonly Place[], rapport: number, { largeur, hauteur }: { largeur: number; hauteur: number }): boolean {
+  const cote = Math.min(largeur, hauteur * rapport);
+  return zones.every((zone, i) => !textes[i] || tient(textes[i] as string, zone, rapport, (100 * taille) / cote));
+}
+
+/**
+ * Coupe un texte en lignes, pour le dessiner là où aucun navigateur ne le fait (canvas). `mesurer` : largeur d’un texte, dans la
+ * même unité que `largeur`. Les lignes s’équilibrent, comme `text-wrap: balance` à l’écran.
+ */
+export function couper(texte: string, largeur: number, mesurer: (t: string) => number): string[] {
+  const enLignes = (max: number): string[] => {
+    const rendu: string[] = [];
+    let ligne = "";
+    for (const mot of texte.split(" ").filter(Boolean)) {
+      const essai = ligne ? `${ligne} ${mot}` : mot;
+      if (mesurer(essai) <= max) {
+        ligne = essai;
+        continue;
+      }
+      if (ligne) rendu.push(ligne);
+      ligne = "";
+      // Un mot plus long que la place se coupe où il peut.
+      for (const c of mot) {
+        if (ligne && mesurer(ligne + c) > max) {
+          rendu.push(ligne);
+          ligne = "";
+        }
+        ligne += c;
+      }
+    }
+    return ligne ? [...rendu, ligne] : rendu;
+  };
+  const lignesLarges = enLignes(largeur);
+  const plusLong = Math.max(0, ...texte.split(" ").map(mesurer));
+  if (lignesLarges.length < 2 || plusLong > largeur) return lignesLarges;
+  let [bas, haut] = [plusLong, largeur];
+  for (let i = 0; i < 12; i++) {
+    const milieu = (bas + haut) / 2;
+    if (enLignes(milieu).length > lignesLarges.length) bas = milieu;
+    else haut = milieu;
+  }
+  return enLignes(haut);
 }

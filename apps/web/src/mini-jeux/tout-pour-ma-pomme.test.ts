@@ -1,22 +1,30 @@
 // « Tout pour ma pomme » : le secret du choix sur l’écran du téléphone et de la télé, les mots des boutons et du bilan, les
-// cloches de la télé de secours.
+// cloches de la télé de secours, la voix.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import type { ChoixPomme, EtatPrive, VerdictPomme } from "@blink/shared";
+import type { ChoixPomme, EtatPrive, VerdictPomme, VueTelePomme } from "@blink/shared";
 
 const importer = (chemin: string) => import(new URL(chemin, import.meta.url).href);
 await importer("../composants/outils/charger-tsx.mjs");
 const { createElement } = await import("react");
 const { renderToStaticMarkup } = await import("react-dom/server");
 const m = (await importer("./tout-pour-ma-pomme/logique.ts")) as typeof import("./tout-pour-ma-pomme/logique");
+const { voixPomme } = (await importer("./tout-pour-ma-pomme/voix.ts")) as typeof import("./tout-pour-ma-pomme/voix");
 const { toutPourMaPomme } = (await importer("./tout-pour-ma-pomme/index.tsx")) as typeof import("./tout-pour-ma-pomme");
 const { TelephoneDeuxBoutons } = (await importer("./tout-pour-ma-pomme/telephone.tsx")) as typeof import("./tout-pour-ma-pomme/telephone");
 const { etatPomme, vuesPomme } = (await importer("../apercu/tout-pour-ma-pomme.ts")) as typeof import("../apercu/tout-pour-ma-pomme");
 
+type VueJeu = import("./tout-pour-ma-pomme/logique").VueJeu;
+type VueJeuTele = import("./tout-pour-ma-pomme/logique").VueJeuTele;
 const { tele, telephone } = vuesPomme();
-const vueDe = (nom: string): import("./tout-pour-ma-pomme/logique").VueJeu => {
+const vueDe = (nom: string): VueJeu => {
   const v = telephone[nom];
+  assert.ok(v?.etape === "jeu", nom);
+  return v;
+};
+const vueTele = (nom: string): VueJeuTele => {
+  const v = tele[nom];
   assert.ok(v?.etape === "jeu", nom);
   return v;
 };
@@ -27,10 +35,11 @@ const ecran = (vue: unknown) => {
 };
 const ecranTele = (vue: unknown) => renderToStaticMarkup(createElement(toutPourMaPomme.Tele, { vue, etat: etatPomme("jeu"), maintenant: () => 0, envoyer: () => undefined }));
 const texte = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/[ \n]+/g, " ");
+const autre = (c: ChoixPomme): ChoixPomme => (c === "partage" ? "rafle" : "partage");
+const inverser = (v: VerdictPomme): VerdictPomme => ({ ...v, issue: "personne", titre: "?", detail: "?", mains: v.mains.map((x) => ({ ...x, choix: autre(x.choix), gain: 99 })) });
 
 describe("Tout pour ma pomme : le secret", () => {
-  const manches = ["choix", "choix-trois", "choix-duo", "choix-silence", "choix-derniere"];
-  for (const nom of manches) {
+  for (const nom of ["choix", "choix-huit", "choix-derniere", "essai-choix"]) {
     it(`${nom} : « Choix enregistré » est la même page, partagé ou raflé`, () => {
       const [a, b] = (["partage", "rafle"] as ChoixPomme[]).map((monChoix) => ecran({ ...vueDe(nom), monChoix }));
       assert.match(a!, /Choix enregistré/);
@@ -38,11 +47,6 @@ describe("Tout pour ma pomme : le secret", () => {
       assert.doesNotMatch(a!, /partag|rafl/i);
     });
   }
-
-  it("le coup « fuite » ne montre pas le compte des mains : il bougerait avec mon choix", () => {
-    const v = { ...vueDe("choix-trois"), monChoix: "rafle", manche: { ...vueDe("choix-trois").manche, coup: "fuite" } };
-    assert.equal(ecran({ ...v, fuite: 0 }), ecran({ ...v, fuite: 3 }));
-  });
 
   it("les deux boutons se présentent pareil : aucun n’est déjà enfoncé", () => {
     const html = ecran({ ...vueDe("choix"), monChoix: null });
@@ -52,126 +56,127 @@ describe("Tout pour ma pomme : le secret", () => {
 
   it("revenir sur son choix ne rappelle pas l’ancien", () => {
     const [a, b] = (["partage", "rafle"] as ChoixPomme[]).map((monChoix) =>
-      renderToStaticMarkup(createElement(TelephoneDeuxBoutons, { v: { ...vueDe("choix"), monChoix }, nomDe, minuteur: null, dejaChoisi: true, perdu: false, choisir: () => undefined })));
+      renderToStaticMarkup(createElement(TelephoneDeuxBoutons, { v: { ...vueDe("choix"), monChoix }, minuteur: null, dejaChoisi: true, perdu: false, choisir: () => undefined })));
     assert.match(a!, /ton choix reste/);
     assert.equal(a, b);
   });
 
   it("pendant la révélation, le téléphone ne dit rien : la télé d’abord", () => {
-    const v = vueDe("cloches");
-    const inverse = v.verdicts.map((x) => ({ ...x, devoiles: x.devoiles.map((d) => ({ ...d, choix: d.choix === "partage" ? "rafle" : "partage" })) }));
-    assert.equal(ecran(v), ecran({ ...v, verdicts: inverse, monChoix: v.monChoix === "rafle" ? "partage" : "rafle", gain: 99 }));
+    const v = vueDe("revelation");
+    assert.equal(ecran(v), ecran({ ...v, verdict: inverser(v.verdict!), monChoix: autre(v.monChoix ?? "partage"), gain: 99 }));
   });
 
-  it("la télé de secours ne montre aucun choix avant la première cloche", () => {
-    const v = tele["revelation"];
-    assert.ok(v?.etape === "jeu");
-    const inverse = v.verdicts.map((x) => ({ ...x, issue: "partage", devoiles: x.devoiles.map((d) => ({ ...d, choix: d.choix === "partage" ? "rafle" : "partage", gain: 0 })) }));
-    assert.equal(ecranTele(v), ecranTele({ ...v, verdicts: inverse }));
+  it("la télé de secours ne montre aucun choix avant la première cloche, puis seulement ceux des cloches levées", () => {
+    const v = vueTele("revelation");
+    const a = (vue: VueJeuTele, ms: number) => ecranTele({ ...vue, finA: vue.dureeMs - ms });
+    const autrement = { ...v, verdict: inverser(v.verdict!) };
+    assert.equal(a(v, v.verdict!.mains[0]!.leveeMs - 100), a(autrement, v.verdict!.mains[0]!.leveeMs - 100));
+    const [premiere, ...suite] = v.verdict!.mains;
+    const suiteInversee = { ...v, verdict: { ...inverser(v.verdict!), mains: [premiere!, ...suite.map((x) => ({ ...x, choix: autre(x.choix), gain: 99 }))] } };
+    assert.equal(a(v, suite[0]!.leveeMs - 100), a(suiteInversee, suite[0]!.leveeMs - 100));
+    assert.notEqual(a(v, suite[0]!.leveeMs + 100), a(suiteInversee, suite[0]!.leveeMs + 100));
   });
 
-  it("ce jeu ne fait jamais vibrer le téléphone", () => {
+  it("ce jeu ne fait jamais vibrer le téléphone, et plus rien n’y parle de promesse", () => {
     const dossier = new URL("./tout-pour-ma-pomme/", import.meta.url);
-    for (const f of readdirSync(dossier)) assert.doesNotMatch(readFileSync(new URL(f, dossier), "utf8"), /\.vibrate\b/, f);
+    for (const f of readdirSync(dossier)) assert.doesNotMatch(readFileSync(new URL(f, dossier), "utf8"), /\.vibrate\b|promesse|promet/i, f);
   });
 });
 
 describe("Tout pour ma pomme : les mots", () => {
-  it("les boutons donnent les montants de la vue, et nomment l’autre à deux", () => {
-    const table = { ...vueDe("choix"), siTousPartagent: 13, siSeulARafler: 104 };
-    assert.deepEqual(m.optionsChoix(table, nomDe).flatMap((o) => [o.detail, o.risque]), ["+13 si tout le monde partage", "Rien si une seule main rafle", "+104 si personne d’autre ne rafle", "Rien si une autre main rafle"]);
-    const duo = { ...vueDe("choix-duo"), siTousPartagent: 9, siSeulARafler: 18 };
-    const autre = nomDe(m.autresDuCoffre(duo)[0]!);
-    assert.deepEqual(m.optionsChoix(duo, nomDe).flatMap((o) => [o.detail, o.risque]), [`+9 si ${autre} partage aussi`, `Rien si ${autre} rafle`, `+18 si ${autre} partage`, `Rien si ${autre} rafle aussi`]);
+  it("les boutons donnent les montants de la vue", () => {
+    assert.deepEqual(m.optionsChoix({ coffre: 104, part: 13 }).map((o) => o.detail), ["Si tous partagent\u00a0: 13\u00a0pièces chacun", "Seul à rafler\u00a0: tu prends les 104\u00a0pièces"]);
+    assert.equal(m.optionsChoix({ coffre: 8, part: 1 })[0].detail, "Si tous partagent\u00a0: 1\u00a0pièce chacun");
+    assert.match(texte(ecran({ ...vueDe("choix"), monChoix: null, mise: 7 })), /À plusieurs à rafler\u00a0: 7\u00a0pièces de moins/);
+    for (const f of ["logique.ts", "telephone.tsx", "tele.tsx"]) assert.doesNotMatch(readFileSync(new URL(`./tout-pour-ma-pomme/${f}`, import.meta.url), "utf8").replace(/\/\*[^]*?\*\/|\/\/.*/g, ""), /["`>][^"`<]*\d+\s?pièce/, f);
   });
 
-  it("le dernier coffre est annoncé double, même sans coup de théâtre", () => {
-    const manche = { numero: 6, titre: "Dernier coffre", format: "table", coup: null } as const;
-    assert.equal(m.coupDe({ ...manche, derniere: true })?.nom, "Coffre double");
-    assert.equal(m.coupDe({ ...manche, derniere: false }), null);
-  });
-
-  const verdict = (choix: Record<string, ChoixPomme>): VerdictPomme[] => {
-    const mains = Object.values(choix).filter((c) => c === "rafle").length;
-    return [{ membres: Object.keys(choix), coffre: 30, issue: mains === 0 ? "partage" : mains === 1 ? "rafle" : "bagarre", reste: 0, devoiles: Object.entries(choix).map(([joueurId, c]) => ({ joueurId, choix: c, promesse: "partage", tenue: c === "partage", gain: 0 })) }];
+  const bilan = (choix: Record<string, ChoixPomme | null>, gain = 0, derniere = false) => {
+    const voleurs = Object.values(choix).filter((c) => c === "rafle").length;
+    const issue = voleurs === 0 ? "partage" : voleurs === 1 ? "rafle" : voleurs === Object.keys(choix).length ? "personne" : "voleurs";
+    const verdict: VerdictPomme = { issue, titre: "", detail: "", reste: 0, mains: Object.entries(choix).map(([joueurId, c]) => ({ joueurId, choix: c ?? "partage", aChoisi: c !== null, leveeMs: 0, gain: 0 })) };
+    const v = vueDe("bilan-partage");
+    return m.bilanDe({ ...v, manche: { ...v.manche, derniere }, moi: { joueurId: "j1", pieces: 0, rafles: 0 }, gain, verdict }, nomDe);
   };
-  const bilan = (choix: Record<string, ChoixPomme>) => m.bilanDe({ ...vueDe("bilan-rafle-moi"), moi: { joueurId: "j1", pieces: 0, rafles: 0, mensonges: 0 }, monChoix: choix["j1"] ?? null, maPromesse: "partage", verdicts: verdict(choix) }, nomDe);
 
   it("un seul rafle : il a tout, les autres savent qui", () => {
-    assert.equal(bilan({ j1: "rafle", j2: "partage", j3: "partage" }).titre, "Tout pour ta pomme\u00a0!");
+    assert.equal(bilan({ j1: "rafle", j2: "partage", j3: "partage" }, 6).titre, "Tout pour ta pomme\u00a0!");
     assert.equal(bilan({ j1: "partage", j2: "rafle", j3: "partage" }).texte, "Tom a tout raflé.");
   });
 
-  it("une bagarre se dit autrement à qui a raflé et à qui a partagé", () => {
-    assert.match(bilan({ j1: "rafle", j2: "rafle", j3: "partage" }).texte, /^2 mains.*échappe/);
-    assert.match(bilan({ j1: "partage", j2: "rafle", j3: "rafle" }).texte, /ramasses ta part/);
+  it("trop de voleurs se dit autrement à qui a raflé et à qui a partagé", () => {
+    assert.equal(bilan({ j1: "rafle", j2: "rafle", j3: "partage" }, -2).texte, "Vous étiez 2 à rafler.");
+    assert.match(bilan({ j1: "rafle", j2: "rafle", j3: "partage" }, 0).texte, /Tu n’avais rien à perdre/);
+    assert.equal(bilan({ j1: "partage", j2: "rafle", j3: "rafle" }, 6).titre, "Le coffre est pour toi");
+    assert.match(bilan({ j1: "rafle", j2: "rafle", j3: "rafle" }, -2).titre, /Tout le monde a raflé/);
   });
 
-  it("promesse tenue, promesse rompue", () => {
-    assert.equal(bilan({ j1: "partage", j2: "partage" }).tenue, true);
-    assert.equal(bilan({ j1: "rafle", j2: "partage" }).tenue, false);
+  it("à deux à partager, « le coffre est pour toi » serait faux", () => {
+    assert.equal(bilan({ j1: "partage", j2: "rafle", j3: "rafle", j4: "partage" }, 4).titre, "Le coffre est pour les honnêtes");
   });
 
-  it("la prime suit la promesse et la manche : aucun montant n’est écrit dans l’écran", () => {
-    const primes = { partage: 37, rafle: 5 };
-    const parole = texte(ecran({ ...vueDe("parole"), primes }));
-    assert.match(parole, /Je partage \+37 si tu tiens parole/);
-    assert.match(parole, /Je rafle \+5 si tu tiens parole/);
-    assert.match(texte(ecran({ ...vueDe("choix"), monChoix: null, maPromesse: "partage", primes })), /Partage promis\. Parole tenue\u00a0: \+37\./);
-    assert.match(texte(ecran({ ...vueDe("choix"), monChoix: null, maPromesse: "rafle", primes })), /Rafle promise\. Parole tenue\u00a0: \+5\./);
-    assert.match(texte(ecran({ ...vueDe("bilan-rafle-autre"), primes })), /Promesse tenue\u00a0: \+37/);
-    for (const f of ["logique.ts", "telephone.tsx", "tele.tsx"]) assert.doesNotMatch(readFileSync(new URL(`./tout-pour-ma-pomme/${f}`, import.meta.url), "utf8").replace(/\/\*[^]*?\*\/|\/\/.*/g, ""), /["`>][^"`<]*\+\d/, f);
+  it("pas de choix : on dit où est passée sa part", () => {
+    assert.equal(bilan({ j1: null, j2: "partage", j3: "partage" }).texte, "Ta part va dans le coffre suivant.");
+    assert.equal(bilan({ j1: null, j2: "partage", j3: "partage" }, 0, true).texte, "Ta part reste au fond du coffre.");
+    assert.equal(bilan({ j1: null, j2: "rafle", j3: "partage" }).texte, "Tom a tout raflé.");
   });
 
-  it("promettre de rafler puis partager : la phrase ne félicite pas une parole rompue", () => {
-    const html = texte(ecran(vueDe("bilan-duo-partage")));
-    assert.match(html, /Promesse rompue/);
-    assert.match(html, /partage aussi\. Une part chacun/);
-  });
-
-  it("ni promesse ni choix : on dit où est passée sa part", () => {
-    const html = texte(ecran(vueDe("bilan-absent")));
-    assert.match(html, /Tu n’as pas choisi\u00a0?.*ta part va dans le prochain coffre/);
-    assert.doesNotMatch(html, /Promesse/);
+  it("une perte se voit : signe moins, et le ton de la perte", () => {
+    const html = ecran(vueDe("bilan-voleurs-moi"));
+    assert.match(texte(html), /−2/);
+    assert.match(html, /perte/);
   });
 });
 
-describe("Tout pour ma pomme : le temps qui reste", () => {
-  it("la jauge est juste dès la première image : elle ne se remplit pas d’un coup après un choix", () => {
-    const quatreDixiemes = { finA: 4_000, dureeMs: 10_000 };
-    for (const monChoix of [null, "partage", "rafle"]) assert.match(ecran({ ...vueDe("choix"), monChoix, ...quatreDixiemes }), /aria-valuenow="40".*scaleX\(0\.4\)/, `téléphone, ${monChoix}`);
-    assert.match(ecranTele({ ...tele["choix"], ...quatreDixiemes }), /aria-valuenow="40".*scaleX\(0\.4\)/, "télé");
-  });
-
-  it("une télé qui arrive en pleine révélation montre tout de suite les cloches déjà levées", () => {
-    const v = tele["revelation"];
-    assert.ok(v?.etape === "jeu");
-    const n = v.joueurs.length;
-    const dureeMs = 2300 + 1200 * n;
-    const premier = v.verdicts.flatMap((x) => x.devoiles)[0]!;
-    const pseudo = etatPomme("jeu").joueurs.find((j) => j.id === premier.joueurId)!.pseudo;
-    assert.match(texte(ecranTele({ ...v, dureeMs, finA: dureeMs - 1900 })), new RegExp(`${pseudo} ${premier.choix}`));
-    assert.match(texte(ecranTele({ ...v, dureeMs, finA: dureeMs })), /Les cloches se lèvent/);
-  });
-});
-
-describe("Tout pour ma pomme : les cloches de la télé de secours", () => {
-  it("première à 1,8 s, puis une toutes les 1,2 s, toutes levées avant la fin", () => {
-    for (const total of [3, 8]) {
-      const duree = 2300 + 1200 * total;
-      const a = (ms: number) => m.clochesLevees(total, 1 - ms / duree, duree);
-      assert.equal(a(0), 0);
-      assert.equal(a(1700), 0);
-      assert.equal(a(1850), 1);
-      assert.equal(a(3050), 2);
-      assert.equal(a(duree - 1600), total);
-      assert.equal(a(duree), total);
+describe("Tout pour ma pomme : le temps", () => {
+  it("aucun compte à rebours avant les dix dernières secondes, ni au téléphone ni à la télé", () => {
+    for (const [reste, vu] of [[42_000, false], [9_000, true]] as const) {
+      const heure = { finA: reste, dureeMs: 60_000 };
+      for (const monChoix of [null, "partage", "rafle"]) assert.equal(/progressbar/.test(ecran({ ...vueDe("choix"), monChoix, ...heure })), vu, `téléphone, ${monChoix}, ${reste}`);
+      assert.equal(/progressbar/.test(ecranTele({ ...vueTele("choix"), ...heure })), vu, `télé, ${reste}`);
     }
   });
 
-  it("une révélation raccourcie montre quand même tout", () => {
-    assert.equal(m.clochesLevees(8, 0, 2000), 8);
-    assert.equal(m.clochesLevees(0, 0, 2000), 0);
+  it("à qui de jouer : les deux surfaces le disent, et comptent les réponses", () => {
+    assert.match(texte(ecran({ ...vueDe("choix"), monChoix: null })), /À toi\u00a0!/);
+    assert.match(texte(ecran({ ...vueDe("choix"), monChoix: "rafle", ontChoisi: ["j1"], attendus: 4 })), /On attend les autres/);
+    assert.match(texte(ecranTele({ ...vueTele("choix"), ontChoisi: ["j2"], attendus: 4 })), /Tout le monde joue .*1 sur 4/);
+    for (const nom of ["annonce", "revelation", "bilan-partage"]) assert.match(texte(ecran(vueDe(nom))), /Regarde la télé/, nom);
+  });
+
+  it("les cloches se lèvent à l’heure du serveur, et toutes avant la fin", () => {
+    const { verdict, dureeMs } = vueTele("revelation-huit");
+    const a = (ms: number) => m.mainsOuvertes(verdict!.mains, 1 - ms / dureeMs, dureeMs).length;
+    assert.equal(a(0), 0);
+    verdict!.mains.forEach((x, i) => {
+      assert.equal(a(x.leveeMs - 20), i);
+      assert.equal(a(x.leveeMs + 20), i + 1);
+    });
+    assert.equal(a(dureeMs), 8);
+  });
+});
+
+describe("Tout pour ma pomme : la voix", () => {
+  const dit = (v: VueTelePomme, avant: VueTelePomme | null) => voixPomme(v, avant);
+  const avant = tele["intro"]!;
+  it("une réplique par instant, celle qui dit ce qu’on voit", () => {
+    assert.deepEqual(dit(vueTele("annonce"), avant), [{ id: "pomme.coffre" }]);
+    assert.deepEqual(dit(vueTele("annonce-derniere"), vueTele("bilan-personne")), [{ id: "commun.derniere_manche" }]);
+    assert.deepEqual(dit(vueTele("essai-annonce"), avant), [{ id: "pomme.coffre" }]);
+    assert.deepEqual(dit({ ...vueTele("choix"), dureeMs: 60_000 }, vueTele("annonce")), [{ id: "commun.temps", dansMs: 50_000 }]);
+    assert.deepEqual(dit(vueTele("revelation"), vueTele("choix")), [{ id: "pomme.revelation", urgente: true }]);
+    const bilans = { "bilan-partage": "pomme.partage", "bilan-rafle": "pomme.seul", "bilan-voleurs": "pomme.plusieurs" };
+    for (const [nom, id] of Object.entries(bilans)) assert.deepEqual(dit(vueTele(nom), vueTele("revelation")), [{ id }], nom);
+  });
+  it("silence quand aucune réplique ne dirait vrai, quand rien n’a changé, et pour une télé rechargée", () => {
+    for (const nom of ["bilan-personne", "bilan-personne-la"]) assert.deepEqual(dit(vueTele(nom), vueTele("revelation")), [], nom);
+    assert.deepEqual(dit({ ...vueTele("choix"), ontChoisi: ["j1", "j2"] }, vueTele("choix")), []);
+    assert.deepEqual(dit(vueTele("choix"), null), []);
+    assert.deepEqual(dit(tele["resultats"]!, vueTele("bilan-partage")), []);
+  });
+  it("chaque réplique existe dans la liste enregistrée", () => {
+    const connues = readFileSync(new URL("../../../../outils/voix/repliques.json", import.meta.url), "utf8");
+    for (const id of ["pomme.coffre", "pomme.revelation", "pomme.partage", "pomme.seul", "pomme.plusieurs", "commun.temps", "commun.derniere_manche"]) assert.ok(connues.includes(`"${id}"`), id);
   });
 });
 

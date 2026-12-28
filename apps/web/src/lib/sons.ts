@@ -108,7 +108,35 @@ function baisserMusique(c: AudioContext, db: number, dureeS: number): void {
   }
 }
 
-const volumeBoucle = (cle: string): number => (manifeste[cle]?.volume ?? 1) * 0.6;
+/** Ce qui parle par-dessus la musique (« voix », « film »), et la part de volume qu’il lui laisse. */
+const fonds = new Map<string, number>();
+const abonnesFond = new Set<(baisse: boolean) => void>();
+
+const volumeBoucle = (cle: string): number => (manifeste[cle]?.volume ?? 1) * 0.6 * Math.min(1, ...fonds.values());
+
+/** La musique s’efface tant que `qui` parle, puis remonte en douceur (`null`). Le plateau Godot est prévenu par `abonnerFond`. */
+export function baisserFond(qui: "voix" | "film", part: number | null): void {
+  const avant = fonds.size > 0;
+  if (part === null) fonds.delete(qui);
+  else fonds.set(qui, part);
+  if (typeof window !== "undefined" && boucles.size > 0) {
+    const c = contexte();
+    if (c) for (const [cle, { gain }] of boucles) {
+      gain.gain.cancelScheduledValues(c.currentTime);
+      gain.gain.setTargetAtTime(volumeBoucle(cle), c.currentTime, part === null ? 0.35 : 0.08);
+    }
+  }
+  if (avant !== fonds.size > 0) abonnesFond.forEach((cb) => cb(!avant));
+}
+
+/** Prévient quand le fond sonore doit baisser ou remonter, et dit tout de suite où l’on en est. */
+export function abonnerFond(cb: (baisse: boolean) => void): () => void {
+  abonnesFond.add(cb);
+  cb(fonds.size > 0);
+  return () => {
+    abonnesFond.delete(cb);
+  };
+}
 
 /**
  * Boucle de fond (musique du lobby, d’un mini-jeu) : silencieuse sans manifeste. Un seul démarrage par clé. Si le navigateur attend un

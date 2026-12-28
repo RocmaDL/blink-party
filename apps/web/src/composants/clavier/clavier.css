@@ -1,9 +1,10 @@
-/* Le clavier maison, au téléphone. À poser en bas d’une colonne flex, sur toute la largeur.
+/* Le clavier maison, au téléphone. À poser en bas d’une colonne flex, sur toute la largeur. Il cède en
+   premier quand la place manque, mais jamais sous 254 px : les lettres font 60 px de haut au moins. Ensuite, le reste se serre.
    Dix touches par rangée : 36 à 42 px de large, tout l’écran. Les zones d’appui se touchent, bords compris (aucun appui dans le vide) :
    l’exception « clavier maison » de docs/mini-jeux/normes.md en dépend ;
    seul le dessin des touches laisse un joint. */
 .bp-clavier {
-  flex: 0 1 304px; min-height: 226px; margin-top: auto; box-sizing: border-box; display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(54px, 1fr)) minmax(60px, 1.1fr);
+  flex: 0 20 304px; min-height: 254px; margin-top: auto; box-sizing: border-box; display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(60px, 1fr)) minmax(60px, 1.1fr);
   padding: var(--e-1) 0 calc(var(--e-2) + var(--bas-sur, 0px)); background: var(--c-rue);
   touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
 }

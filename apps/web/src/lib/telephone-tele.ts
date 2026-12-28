@@ -34,7 +34,7 @@ export function retenirTelephoneMontre(montre: boolean, stockage: Pick<Storage, 
 }
 
 /**
- * L’étal de la Station est-il encore à l’écran ? Le serveur en part avant la télé : il lui reste l’achat à jouer, puis le volet à
+ * L’étal de la boutique est-il encore à l’écran ? Le serveur en part avant la télé : il lui reste l’achat à jouer, puis le volet à
  * passer. Rend les événements que l’étal attend encore, `[]` quand il se referme, null quand il n’y en a pas (ou plus).
  * `file` : les événements que la télé n’a pas fini de jouer (`useSalle().evenements`).
  */

@@ -22,12 +22,14 @@ import { Ciel } from "./Ciel";
 import { Echelle } from "./Echelle";
 import { EcranJeu } from "./EcranJeu";
 import { BlinksFilants, Podium, Recompenses } from "./Fin";
-import { IntroductionTele, QuiJoueEnPremier } from "./Introduction";
+import { QuiJoueEnPremier } from "./Introduction";
 import { Lobby } from "./Lobby";
 import { HoteMiniJeu, MiniJeuParLePlateau, TransitionClin } from "./MiniJeuTele";
 import { useJournal } from "./mise-en-scene";
 import { PlateauGodot } from "./PlateauGodot";
+import { PresentationTele } from "./PresentationTele";
 import { TelephoneIncruste, useEtalOuvert, useTelephoneMontre } from "./TelephoneIncruste";
+import { useVoixTele } from "./VoixTele";
 import { AnnoncesSecours, PauseTele } from "../secours/Pause";
 
 type Groupe = "lobby" | "introduction" | "jeu" | "clin" | "mini_jeu" | "recompenses" | "filants" | "podium";
@@ -174,9 +176,11 @@ export interface PropsEcranTele {
   statut?: StatutSalle;
   /** Le plateau 3D manque pour de bon (panne qui dure, navigateur trop ancien, chargement sans fin), ou revient. */
   onPlateau?: (present: boolean) => void;
+  /** Le film de présentation est fini, ou ne peut pas être joué. */
+  onPresentation?: (id: string, etat: "finie" | "absente") => void;
 }
 
-export function EcranTele({ etat, evenements, confirmerJoues, abonnerEvenements, maintenant, urlPublique, vueMiniJeu, telephone, statut = "connecte", onPlateau }: PropsEcranTele) {
+export function EcranTele({ etat, evenements, confirmerJoues, abonnerEvenements, maintenant, urlPublique, vueMiniJeu, telephone, statut = "connecte", onPlateau, onPresentation }: PropsEcranTele) {
   const journal = useJournal(abonnerEvenements, etat.tour);
   const secondes = useCompteARebours(etat.phaseFinA, maintenant);
   const groupe = groupeDe(etat);
@@ -193,8 +197,6 @@ export function EcranTele({ etat, evenements, confirmerJoues, abonnerEvenements,
   const sansPlateau = godotErreur !== null || chargement.jamaisVenu;
   useEffect(() => onPlateau?.(!sansPlateau), [sansPlateau, onPlateau]);
   const etalOuvert = useEtalOuvert(etat.etape, evenements, plateauPret);
-  // Introduction : règles et « Tous prêts ? » sur le ciel (plateau masqué) ; pendant la visite, le plateau Godot seul.
-  const visiteGuidee = affiche === "introduction" && etat.introduction?.etape === "visite";
   // Podium, puis Blinks filants : Godot les joue en 3D ; sans lui, la page affiche les siens.
   const finEn3D = finJoueeParLePlateau(affiche, plateauPret);
   // Un mini-jeu joué par le plateau : visible dès l’intro, sous l’écran de la page, puis seul une fois sa scène dessinée.
@@ -208,7 +210,10 @@ export function EcranTele({ etat, evenements, confirmerJoues, abonnerEvenements,
     plateauPret,
     scenePrete,
   });
-  const visibilitePlateau = affiche === "jeu" || visiteGuidee || (affiche === "lobby" && plateauPret) || finEn3D || scene.visible;
+  // Le film attend que les paupières aient changé d’écran. Le plateau ne dessine plus sous lui, sauf pour préparer un mini-jeu.
+  const film = affiche === groupe ? (etat.presentation ?? null) : null;
+  const surJoue = useVoixTele({ etat, ecran: affiche, evenements, abonnerEvenements, plateauPret, sansPlateau, finEn3D, vue });
+  const visibilitePlateau = (affiche === "jeu" && !film) || (affiche === "lobby" && plateauPret) || finEn3D || scene.visible;
   const signalerDisponibiliteGodot = useCallback((pret: boolean, erreur: string | null) => {
     setGodotPret(pret);
     setGodotErreur(erreur);
@@ -219,10 +224,9 @@ export function EcranTele({ etat, evenements, confirmerJoues, abonnerEvenements,
   const sonCoupe = sonCoupeDepuis(etat.reglages);
   const musique = musiqueDeLaPage({
     ecran: affiche,
-    introduction: etat.introduction?.etape ?? null,
     musiqueMiniJeu: etat.miniJeu ? trouverMiniJeu(etat.miniJeu.id)?.musique : undefined,
     sousPhase: etat.miniJeu?.sousPhase ?? etat.sousPhase,
-    plateauPret,
+    pause: Boolean(etat.pause),
   });
   useEffect(() => reglerSonCoupe(sonCoupe), [sonCoupe]);
   useEffect(() => {
@@ -246,25 +250,25 @@ export function EcranTele({ etat, evenements, confirmerJoues, abonnerEvenements,
   return (
     <>
       <Ciel />
-      <PlateauGodot etat={etat} evenementsEnAttente={evenements} abonnerEvenements={abonnerEvenements} confirmerJoues={confirmerJoues} visible={visibilitePlateau} onDisponibiliteChange={signalerDisponibiliteGodot} onChargement={chargement.surChargement} telephone={telephone !== undefined} miniJeu={scene.id !== null && vue !== null ? { id: scene.id, vue, pause: Boolean(etat.pause) } : null} maintenant={maintenant} onSceneMiniJeu={setScenePrete} />
+      <PlateauGodot etat={etat} evenementsEnAttente={evenements} abonnerEvenements={abonnerEvenements} confirmerJoues={confirmerJoues} visible={visibilitePlateau} sansAnnonce={affiche === "podium" || affiche === "filants"} onDisponibiliteChange={signalerDisponibiliteGodot} onChargement={chargement.surChargement} telephone={telephone !== undefined} miniJeu={scene.id !== null && vue !== null ? { id: scene.id, vue, pause: Boolean(etat.pause) } : null} maintenant={maintenant} onSceneMiniJeu={setScenePrete} onJoue={surJoue} />
       {affiche === "lobby" && <Lobby etat={etat} urlPublique={urlPublique} godotPret={plateauPret} />}
-      {affiche === "introduction" && <IntroductionTele etat={etat} maintenant={maintenant} />}
       {affiche === "jeu" && <EcranJeu etat={etat} secondes={secondes} plateauPret={plateauPret} />}
-      {affiche === "jeu" && calqueOrdreVisible(etat) && <QuiJoueEnPremier etat={etat} secondes={secondes} maintenant={maintenant} />}
+      {affiche === "jeu" && calqueOrdreVisible(etat) && <QuiJoueEnPremier etat={etat} />}
       {telephone !== undefined && <TelephoneIncruste etat={etat} prive={telephone} maintenant={maintenant} visible={affiche === "jeu" && !calqueOrdreVisible(etat) && !etalOuvert} />}
       {affiche === "clin" && <TransitionClin etat={etat} />}
       {/* En pause, l’écran du mini-jeu est démonté : musique et vidéo se taisent. Il revient à l’heure du jeu, comme après
           un rechargement de la télé. */}
-      {affiche === "mini_jeu" && !etat.pause && (scene.seul ? <MiniJeuParLePlateau etat={etat} vue={vue} /> : <HoteMiniJeu etat={etat} vue={vue} maintenant={maintenant} />)}
+      {affiche === "mini_jeu" && !etat.pause && !film && (scene.seul ? <MiniJeuParLePlateau etat={etat} vue={vue} /> : <HoteMiniJeu etat={etat} vue={vue} maintenant={maintenant} />)}
       {affiche === "recompenses" && <Recompenses etat={etat} journal={journal} />}
-      {affiche === "filants" && <BlinksFilants etat={etat} maintenant={maintenant} parLePlateau={finEn3D} />}
-      {affiche === "podium" && <Podium etat={etat} plateauPret={finEn3D} />}
+      {affiche === "filants" && <BlinksFilants etat={etat} journal={journal} maintenant={maintenant} parLePlateau={finEn3D} />}
+      {affiche === "podium" && <Podium etat={etat} urlPublique={urlPublique} plateauPret={finEn3D} />}
+      {film && <PresentationTele key={film.cle} presentation={film} etat={etat} vue={vue} maintenant={maintenant} surFin={onPresentation} />}
       <PauseTele etat={etat} />
       <AnnoncesSecours etat={etat} />
       {chargement.actif && <Chargement progression={chargement.progression} />}
       <div className={`paupieres ${rideau || chargement.rideau}`} aria-hidden="true" />
       {finie
-        ? <Link className="btn-tele podium__nouvelle" href="/">Nouvelle partie</Link>
+        ? <Link className={`btn-tele podium__nouvelle ${etat.souvenirs?.nombre ? "podium__nouvelle--gauche" : ""}`} href="/">Nouvelle partie</Link>
         : statut !== "connecte" && <div className="reconnexion" role="status">Reconnexion…</div>}
     </>
   );
@@ -301,6 +305,7 @@ export function Tele({ code }: { code: string }) {
     if (!plateau || !plateauAnnonce.current) envoyer("tele:plateau", { present: plateau });
     plateauAnnonce.current = plateau;
   }, [statut, plateau, envoyer]);
+  const surPresentation = useCallback((id: string, fin: "finie" | "absente") => envoyer("tele:presentation", { id, etat: fin }), [envoyer]);
   const contenu = useMemo(() => {
     if (statut === "refuse") {
       return (
@@ -350,9 +355,10 @@ export function Tele({ code }: { code: string }) {
         telephone={telephoneMontre ? salle.telephone : undefined}
         statut={statut}
         onPlateau={setPlateau}
+        onPresentation={surPresentation}
       />
     );
-  }, [etat, statut, code, salle.evenements, salle.confirmerJoues, salle.abonnerEvenements, salle.maintenant, urlPublique, salle.vueMiniJeu, salle.telephone, telephoneMontre]);
+  }, [etat, statut, code, salle.evenements, salle.confirmerJoues, salle.abonnerEvenements, salle.maintenant, urlPublique, salle.vueMiniJeu, salle.telephone, telephoneMontre, surPresentation]);
 
   return (
     <Echelle>

@@ -12,6 +12,12 @@ function useMonte(): boolean {
   return useSyncExternalStore(() => () => undefined, () => true, () => false);
 }
 
+/** Trace lue par les vérifications automatiques, comme les envois du téléphone. */
+function tracerPresentation(id: string, etat: string) {
+  const f = window as Window & { __envois?: unknown[] };
+  (f.__envois ??= []).push(["tele:presentation", { id, etat }]);
+}
+
 function ApercuTele({ s }: { s: ScenarioTele }) {
   const [etat] = useState(s.etat);
   const [lot] = useState(() => s.evenements?.() ?? []);
@@ -36,6 +42,7 @@ function ApercuTele({ s }: { s: ScenarioTele }) {
         urlPublique="http://192.168.1.20:3000"
         statut={s.statut ?? "connecte"}
         vueMiniJeu={s.vue ? { miniJeuId: etat?.miniJeu?.id ?? "compte-juste", vue } : null}
+        onPresentation={tracerPresentation}
       />
     </Echelle>
   );
@@ -53,9 +60,18 @@ function ApercuTel({ s }: { s: ScenarioTel }) {
     return () => ids.forEach(clearTimeout);
   }, [suite, suitePrive]);
   useEffect(() => {
-    // Au tour de boucle suivant : en développement, React monte deux fois, et un second appui annulerait le premier.
-    const id = setTimeout(() => toucher?.forEach((nom) => [...document.querySelectorAll("button")].find((b) => (b.ariaLabel ?? b.textContent) === nom)?.click()));
-    return () => clearTimeout(id);
+    // Un appui après l’autre, dès que son bouton est là : chacun peut ouvrir ce que touche le suivant. En développement,
+    // React monte deux fois, et un second passage annulerait le premier : seul le dernier montage appuie.
+    const reste = [...(toucher ?? [])];
+    const id = setInterval(() => {
+      const bouton = [...document.querySelectorAll("button")].find((b) => (b.ariaLabel ?? b.textContent) === reste[0]);
+      if (bouton) {
+        bouton.click();
+        reste.shift();
+      }
+      if (reste.length === 0) clearInterval(id);
+    }, 80);
+    return () => clearInterval(id);
   }, [toucher]);
   const envoyer = useCallback<ComponentProps<typeof EcranTelephone>["envoyer"]>(
     (type, message) => {

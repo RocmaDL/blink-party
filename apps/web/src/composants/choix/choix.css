@@ -22,6 +22,19 @@
 .bp-choix--reponses .bp-choix__option[aria-pressed="true"] { background: var(--joueur); }
 .bp-choix__lettre { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: var(--r-champ); background: var(--c-nuit); color: var(--c-lampe); font: 800 18px/1 var(--police-titre); }
 
+/* Des images à reconnaître : `libelle` est l’image, qui remplit sa touche, `detail` l’étiquette posée dans le coin. Les rangées
+   se partagent toute la hauteur donnée : huit vignettes tiennent sans défiler. */
+.bp-choix--vignettes { height: 100%; grid-auto-rows: minmax(56px, 1fr); }
+.bp-choix--vignettes .bp-choix__option { position: relative; padding: 0; overflow: hidden; background: var(--c-nuit); }
+.bp-choix--vignettes .bp-choix__texte { position: absolute; inset: 0; display: block; }
+.bp-choix--vignettes .bp-choix__texte > span, .bp-choix--vignettes .bp-choix__texte > span > img, .bp-choix--vignettes .bp-choix__texte > span > video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.bp-choix--vignettes .bp-choix__texte > small {
+  position: absolute; left: 0; bottom: 0; display: flex; align-items: center; gap: var(--e-1); min-width: 20px; min-height: 28px; padding: 0 var(--e-2);
+  border-radius: 0 var(--r-champ) 0 0; background: var(--c-nuit); color: var(--texte); font: 800 18px/1 var(--police-titre);
+}
+.bp-choix--vignettes .bp-choix__option[aria-pressed="true"] { border-color: var(--joueur); }
+.bp-choix--vignettes .bp-choix__option[aria-pressed="true"] small { background: var(--joueur); color: var(--joueur-texte); }
+
 @media (prefers-reduced-motion: reduce) {
   .bp-choix__option { transition: none; }
 }

@@ -8,9 +8,12 @@
 import { useEffect, useState } from "react";
 import type { ExtraitBlindTest } from "@blink/shared";
 import { abonnerSon, lireSonCoupe } from "../../lib/son";
+import { abonnerFond } from "../../lib/sons";
 
 const cache = new Map<string, HTMLAudioElement>();
 const VOLUME = 0.9;
+/** Part du volume gardée quand la voix off parle (à la révélation). */
+const SOUS_VOIX = 0.3;
 
 function element(url: string): HTMLAudioElement {
   let a = cache.get(url);
@@ -43,8 +46,8 @@ export function arreterTout(): void {
 export type EtatLecture = "attente" | "lecture" | "bloque" | "erreur" | "muet";
 
 /**
- * Joue `extrait` à son heure et le laisse tourner jusqu’au prochain extrait (la révélation se fait en musique).
- * `null` ne coupe pas : seul un nouvel extrait ou le démontage arrête la lecture en cours.
+ * Joue `extrait` à son heure et le laisse tourner tant qu’on le lui donne (la révélation se fait en musique). `null` l’arrête.
+ * Il baisse pendant qu’une voix parle.
  */
 export function useLecteurExtrait(extrait: ExtraitBlindTest | null, maintenant: () => number): EtatLecture {
   const [etat, setEtat] = useState<EtatLecture>("attente");
@@ -80,10 +83,15 @@ export function useLecteurExtrait(extrait: ExtraitBlindTest | null, maintenant: 
       setEtat((e) => (e === "lecture" || e === "muet" ? (a.muted ? "muet" : "lecture") : e));
     });
 
+    const desabonnerFond = abonnerFond((baisse) => {
+      a.volume = baisse ? VOLUME * SOUS_VOIX : VOLUME;
+    });
+
     return () => {
       if (minuteur) clearTimeout(minuteur);
       a.removeEventListener("error", surErreur);
       desabonner();
+      desabonnerFond();
       a.pause();
     };
   }, [url, debutA, maintenant]);

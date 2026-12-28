@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Evenement, EtatPublic, JoueurPublic } from "@blink/shared";
 import { Blink, Mira, Piece, Pion } from "../da";
-import { nombre, signe } from "../lib/format";
-import { dureeFilantsMs, etapeFilants, marchesVisibles } from "../lib/filants";
+import { insecables, nombre, pluriel, signe } from "../lib/format";
+import { dureeFilantsMs, etapeFilants, marchesVisibles, phrasesFilants } from "../lib/filants";
 import { jouerSon } from "../lib/sons";
+import { useQrSvg } from "../lib/use-qr";
 
 // ---------- Récompenses du mini-jeu ----------
 
@@ -59,9 +60,9 @@ export function Recompenses({ etat, journal }: { etat: EtatPublic; journal: Even
 // phrase de règle, le podium des trois premiers et le gagnant (+1 Blink, ajouté au même instant par le serveur).
 
 /** Comme le podium : jouée en 3D par Godot (`parLePlateau`), la page n’en garde que le texte, sans un son. */
-export function BlinksFilants({ etat, maintenant, parLePlateau = false }: { etat: EtatPublic; maintenant: () => number; parLePlateau?: boolean }) {
+export function BlinksFilants({ etat, journal, maintenant, parLePlateau = false }: { etat: EtatPublic; journal: Evenement[]; maintenant: () => number; parLePlateau?: boolean }) {
   const liste = etat.fin?.blinksFilants ?? [];
-  return <SceneFilants key={liste.map((b) => b.categorie).join("|")} etat={etat} maintenant={maintenant} parLePlateau={parLePlateau} />;
+  return <SceneFilants key={liste.map((b) => b.categorie).join("|")} etat={etat} journal={journal} maintenant={maintenant} parLePlateau={parLePlateau} />;
 }
 
 function useEcoule(debutMs: number | null, maintenant: () => number): number {
@@ -74,8 +75,9 @@ function useEcoule(debutMs: number | null, maintenant: () => number): number {
   return ecoule;
 }
 
-function SceneFilants({ etat, maintenant, parLePlateau }: { etat: EtatPublic; maintenant: () => number; parLePlateau: boolean }) {
+function SceneFilants({ etat, journal, maintenant, parLePlateau }: { etat: EtatPublic; journal: Evenement[]; maintenant: () => number; parLePlateau: boolean }) {
   const liste = etat.fin?.blinksFilants ?? [];
+  const phrases = useMemo(() => phrasesFilants(journal), [journal]);
   const total = dureeFilantsMs(liste.length, etat.fin?.tirage ?? false);
   const debut = etat.phaseFinA === null ? null : etat.phaseFinA - total;
   const etape = etapeFilants(useEcoule(debut, maintenant), liste.length);
@@ -94,6 +96,9 @@ function SceneFilants({ etat, maintenant, parLePlateau }: { etat: EtatPublic; ma
     const j = joueur(t.joueurId);
     return j ? [{ j, valeur: t.valeur }] : [];
   });
+  // Au gagnant, la règle laisse la place à la raison : il n’est pas toujours le premier de la catégorie.
+  const pourquoi = etape.moment === "gagnant" && courante ? phrases.get(courante.categorie) : undefined;
+  const sousTitre = pourquoi ? insecables(pourquoi) : courante?.statistique;
   const visibles = etape.moment === "podium" ? marchesVisibles(etape.dansMoment, top.length) : top.length;
 
   return (
@@ -103,7 +108,7 @@ function SceneFilants({ etat, maintenant, parLePlateau }: { etat: EtatPublic; ma
           <>
             <h1 className="filant__titre">Les Blinks filants</h1>
             <p className="t-consigne filant__regle">
-              {liste.length > 0 ? `${liste.length === 1 ? "Une catégorie offre" : `${liste.length} catégories offrent`} un Blink de plus au meilleur joueur.` : "Aucune catégorie ce soir."}
+              {liste.length > 0 ? `${pluriel(liste.length, "catégorie", "catégories")}, ${pluriel(liste.length, "Blink", "Blinks")}` : "Aucune catégorie ce soir"}
             </p>
           </>
         ) : (
@@ -112,7 +117,7 @@ function SceneFilants({ etat, maintenant, parLePlateau }: { etat: EtatPublic; ma
               Blink filant {etape.index + 1} sur {liste.length}
             </p>
             <h1 className={`filant__titre ${etape.moment === "regle" ? "" : "filant__titre--petit"}`}>{courante.libelle}</h1>
-            {courante.statistique && <p className="t-consigne filant__regle">{courante.statistique}</p>}
+            {sousTitre && <p className={`t-consigne filant__regle ${pourquoi ? "filant__pourquoi" : ""}`}>{sousTitre}</p>}
             {etape.moment === "podium" && (
               <ol className="filant__podium" aria-label="Les trois premiers">
                 {top.map(({ j, valeur }, k) => (
@@ -151,7 +156,7 @@ function SceneFilants({ etat, maintenant, parLePlateau }: { etat: EtatPublic; ma
 
 /** Le podium est joué en 3D par Godot (`scene_podium.gd`), avec sa fanfare : la page n’en garde alors que le texte, pour
  * les lecteurs d’écran. Sans Godot, elle l’affiche elle-même. */
-export function Podium({ etat, plateauPret = false }: { etat: EtatPublic; plateauPret?: boolean }) {
+export function Podium({ etat, urlPublique, plateauPret = false }: { etat: EtatPublic; urlPublique: string; plateauPret?: boolean }) {
   const fin = etat.fin;
   useEffect(() => {
     if (!plateauPret) jouerSon("podium_fanfare");
@@ -165,12 +170,16 @@ export function Podium({ etat, plateauPret = false }: { etat: EtatPublic; platea
   const autres = rangs.slice(3);
   const ordreMarches = [second, premier, troisieme];
   // Au-delà de six joueurs, les suivants prennent deux ou trois rangées : les marches, moins hautes, se posent juste au-dessus.
+  // Elles laissent la place d’un titre de deux lignes et de l’égalité dessous.
   const serre = autres.length > 3;
-  const hauteurs = serre ? [170, 190, 150] : [200, 280, 150];
+  const hauteurs = serre ? [130, 150, 112] : [200, 280, 150];
+  const album = etat.souvenirs && etat.souvenirs.nombre > 0 ? etat.souvenirs : null;
 
   return (
+    <>
+    {album && <QrSouvenirs bas={serre && !plateauPret} adresse={`${urlPublique.replace(/\/$/, "")}/souvenirs/${album.jeton}`} />}
     <div className={plateauPret ? "sr-only" : "tele-ecran tele-ecran--releve"}>
-      <div className={`podium ${serre ? "podium--serre" : ""}`}>
+      <div className={`podium ${serre ? "podium--serre" : ""} ${album ? "podium--album" : ""}`}>
         <div className="podium__titre">
           <h1 className="t-titre">
             {premier ? <>L’Étoile de la soirée, c’est {premier.j.pseudo}</> : "Fin de la partie"}
@@ -184,7 +193,7 @@ export function Podium({ etat, plateauPret = false }: { etat: EtatPublic; platea
             const gagnant = rang === 1;
             return (
               <div key={m.j.id} className="marche">
-                <Pion astre={m.j.astre} couleur={m.j.couleur} taille={!gagnant ? 160 : serre ? 180 : 240} />
+                <Pion astre={m.j.astre} couleur={m.j.couleur} taille={serre ? (gagnant ? 156 : 136) : gagnant ? 240 : 160} />
                 <span className="marche__nom">{m.j.pseudo}</span>
                 <span className="marche__score">
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><Blink largeur={50} />{m.c.blinks}</span>
@@ -214,5 +223,17 @@ export function Podium({ etat, plateauPret = false }: { etat: EtatPublic; platea
         </div>
       </div>
     </div>
+    </>
+  );
+}
+
+/** Les dessins et les mèmes de la partie, à retrouver sur son téléphone. Il attend que le gagnant soit couronné. */
+function QrSouvenirs({ adresse, bas }: { adresse: string; bas: boolean }) {
+  const qr = useQrSvg(adresse);
+  return (
+    <aside className={`qr-souvenirs ${bas ? "qr-souvenirs--bas" : ""}`}>
+      <p>Nos souvenirs</p>
+      <div className="qr-souvenirs__code" role="img" aria-label={`QR code de l’album\u00A0: ${adresse}`} dangerouslySetInnerHTML={{ __html: qr }} />
+    </aside>
   );
 }

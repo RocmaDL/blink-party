@@ -6,6 +6,7 @@ import "../styles/mouvement.css";
 import "../styles/globals.css";
 import "../styles/tele.css";
 import "../styles/telephone.css";
+import "../styles/parcours.css";
 
 export const metadata: Metadata = {
   title: "Blink Party",

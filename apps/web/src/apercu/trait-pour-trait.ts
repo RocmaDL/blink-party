@@ -26,39 +26,44 @@ export function etatTrait(nombre: number, sous: "intro" | "jeu" | "resultats" = 
 const TRAITS: TraitDessine[] = DESSIN_EXEMPLE.map((t) => ({ ...t, points: encoderPoints(t.points) }));
 /** « _ » : lettre cachée ; une majuscule : lettre dévoilée ; le reste sépare deux mots. */
 const cases = (motif: string): CaseMot[] => [...motif].map((l) => (l === "_" ? { lettre: null } : /[A-Z]/.test(l) ? { lettre: l } : { lettre: l, separateur: true }));
-const tour = (dessinateurId = "j2") => ({ tour: 3, titre: "Dessin 3 sur 8", fois: 1, dessinateurId });
-const temps = (reste: number, duree = 60) => ({ finA: Date.now() + reste * 1000, dureeMs: duree * 1000 });
+const tour = (dessinateurId = "j2") => ({ tour: 3, titre: "Dessin 3 sur 8", dessinateurId, essai: false });
+const ESSAI = { tour: 1, titre: "Dessin d’essai", essai: true };
+const temps = (reste: number, duree = 90) => ({ finA: Date.now() + reste * 1000, dureeMs: duree * 1000 });
 const table = (nombre: number, trouves: Record<string, number> = {}) => TABLE.slice(0, nombre).map((_, i) => ({ joueurId: `j${i + 1}`, points: POINTS[i]!, trouve: trouves[`j${i + 1}`] ?? null }));
 
 export function vuesTeleTrait() {
   return {
     intro: { etape: "intro", regle: REGLE },
-    choix: { ...tour(), etape: "jeu", mode: "choix", joueurs: table(8), ...temps(7, 8) },
-    blanche: { ...tour(), etape: "jeu", mode: "dessin", joueurs: table(3), traits: [], theme: "Dans le ciel", cases: cases("_______"), essais: [], ...temps(59) },
-    trois: { ...tour(), etape: "jeu", mode: "dessin", joueurs: table(3), traits: TRAITS, theme: "Dans le ciel", cases: cases("__T__N_"), essais: [{ id: 4, joueurId: "j1", mot: "GRENIER" }], ...temps(31) },
+    choix: { ...tour(), etape: "jeu", mode: "choix", joueurs: table(8), ...temps(52, 60) },
+    essai: { ...tour(), ...ESSAI, etape: "jeu", mode: "choix", joueurs: table(3).map((j) => ({ ...j, points: 0 })), ...temps(22, 25) },
+    passe: { ...tour(), etape: "jeu", mode: "passe", joueurs: table(8) },
+    blanche: { ...tour(), etape: "jeu", mode: "dessin", joueurs: table(3), traits: [], cases: cases("_______"), essais: [], ...temps(84) },
+    trois: { ...tour(), etape: "jeu", mode: "dessin", joueurs: table(3), traits: TRAITS, cases: cases("__T__N_"), essais: [{ id: 4, joueurId: "j1", mot: "GRENIER" }], ...temps(31) },
     huit: {
-      ...tour(), titre: "Dernier dessin, points doublés", fois: 2, etape: "jeu", mode: "dessin", joueurs: table(8, { j3: 1, j6: 2 }), traits: TRAITS, theme: "À la campagne", cases: cases("P_M__ _E T____"),
-      essais: [{ id: 4, joueurId: "j1", mot: "TARTE AU CITRON" }, { id: 5, joueurId: "j8", mot: "MONTGOLFIERES" }, { id: 6, joueurId: "j5", mot: "SOUCOUPE" }], ...temps(18),
+      ...tour(), titre: "Dessin 8 sur 8", etape: "jeu", mode: "dessin", joueurs: table(8, { j3: 1, j6: 2 }), traits: TRAITS, cases: cases("P_M__ _E T____"),
+      essais: [{ id: 4, joueurId: "j1", mot: "TARTE AU CITRON" }, { id: 5, joueurId: "j8", mot: "MONTGOLFIERES" }, { id: 6, joueurId: "j5", mot: "SOUCOUPE" }], ...temps(8),
     },
-    revelation: { ...tour(), etape: "jeu", mode: "revelation", joueurs: table(8, { j3: 1, j6: 2, j1: 3 }), traits: TRAITS, mot: "POMME DE TERRE", gains: [{ joueurId: "j3", gain: 120 }, { joueurId: "j6", gain: 95 }, { joueurId: "j2", gain: 90 }, { joueurId: "j1", gain: 70 }], ...temps(5, 5) },
+    revelation: { ...tour(), etape: "jeu", mode: "revelation", joueurs: table(8, { j3: 1, j6: 2, j1: 3 }), traits: TRAITS, mot: "POMME DE TERRE", gains: [{ joueurId: "j3", gain: 95 }, { joueurId: "j6", gain: 83 }, { joueurId: "j1", gain: 70 }, { joueurId: "j2", gain: 35 }], ...temps(5, 5) },
     personne: { ...tour(), etape: "jeu", mode: "revelation", joueurs: table(3), traits: TRAITS, mot: "SATURNE", gains: [], ...temps(5, 5) },
-    resultats: { etape: "resultats", classement: table(8).map((j, i) => ({ joueurId: j.joueurId, points: j.points * 2, trouves: 7 - i })), meilleur: { dessinateurId: "j2", mot: "SATURNE", traits: TRAITS }, issue: { gagnant: true, departage: null } },
+    resultats: { etape: "resultats", classement: table(8).map((j, i) => ({ joueurId: j.joueurId, points: j.points, trouves: 7 - i })), meilleur: { dessinateurId: "j2", mot: "SATURNE", traits: TRAITS }, issue: { gagnant: true, departage: null } },
   } satisfies Record<string, VueTeleTrait>;
 }
 
 export function vuesTelephoneTrait() {
-  const devine = { ...tour(), etape: "devine" as const, commence: true, traits: TRAITS, theme: "Dans le ciel", cases: cases("__T__N_"), essai: null, trouve: null, gain: 0, ...temps(41) };
+  const devine = { ...tour(), etape: "devine" as const, commence: true, traits: TRAITS, cases: cases("__T__N_"), dernier: null, trouve: null, gain: 0, ...temps(41) };
   return {
-    choix: { ...tour("j1"), etape: "choix", mots: [{ mot: "CAROTTE", theme: "Au potager" }, { mot: "MONTGOLFIERE", theme: "Dans le ciel" }, { mot: "TIR A L’ARC", theme: "Sports" }], ...temps(8, 8) },
-    attente: { ...tour(), etape: "choix", mots: null, ...temps(8, 8) },
-    feuille: { ...tour("j1"), etape: "dessine", mot: "MONTGOLFIERE", traits: [], trouves: 0, sur: 7, ...temps(59) },
+    choix: { ...tour("j1"), etape: "choix", mots: ["CAROTTE", "MONTGOLFIERE", "TIR A L’ARC"], ...temps(52, 60) },
+    essai: { ...tour("j1"), ...ESSAI, etape: "choix", mots: ["ESCARGOT", "SOLEIL", "BATEAU"], ...temps(22, 25) },
+    attente: { ...tour(), etape: "choix", mots: null, ...temps(52, 60) },
+    passe: { ...tour(), etape: "passe" },
+    feuille: { ...tour("j1"), etape: "dessine", mot: "MONTGOLFIERE", traits: [], trouves: 0, sur: 7, ...temps(84) },
     reprise: { ...tour("j1"), etape: "dessine", mot: "SATURNE", traits: TRAITS, trouves: 2, sur: 7, ...temps(40) },
     clavier: devine,
-    long: { ...devine, cases: cases("P____ _E T____"), commence: false, traits: [], theme: "À la campagne" },
-    faux: { ...devine, essai: { id: 3, mot: "COMETES", verdict: "faux" } },
-    presque: { ...devine, essai: { id: 4, mot: "SATURNA", verdict: "presque" } },
-    trouve: { ...devine, essai: { id: 5, mot: "SATURNE", verdict: "juste" }, traits: [], trouve: 2, gain: 95 },
+    long: { ...devine, cases: cases("P____ _E T____"), commence: false, traits: [] },
+    faux: { ...devine, dernier: { id: 3, mot: "COMETES", verdict: "faux" } },
+    presque: { ...devine, dernier: { id: 4, mot: "SATURNA", verdict: "presque" } },
+    trouve: { ...devine, dernier: { id: 5, mot: "SATURNE", verdict: "juste" }, traits: [], trouve: 2, gain: 95 },
     revelation: { ...tour(), etape: "revelation", mot: "POMME DE TERRE", gain: 95, points: 515, rang: 2 },
-    resultats: { etape: "resultats", rang: 2, points: 840, issue: { gagnant: true, departage: null } },
+    resultats: { etape: "resultats", rang: 2, points: 515, issue: { gagnant: true, departage: null } },
   } satisfies Record<string, VueTelephoneTrait>;
 }

@@ -3,6 +3,12 @@ import { describe, it } from "node:test";
 
 const m = (await import(new URL("./filants.ts", import.meta.url).href)) as typeof import("./filants");
 
+it("la raison du gain se lit dans la scène du serveur, une par catégorie", () => {
+  const scene = (nom: string, donnees?: Record<string, unknown>) => ({ id: "x", tour: 12, type: "scene" as const, nom, dureeMs: 1, ...(donnees ? { donnees } : {}) });
+  const lues = m.phrasesFilants([scene("tirage", { joueurId: "j1" }), scene("blink_filant", { categorie: "voyage", rang: 2, phrase: "Léa, deuxième, gagne." }), scene("blink_filant", { categorie: "vieux" }), scene("blink_filant")]);
+  assert.deepEqual([...lues], [["voyage", "Léa, deuxième, gagne."]]);
+});
+
 describe("séquence des Blinks filants", () => {
   it("dure comme la phase du serveur : 4 s puis 15 s par catégorie, plus le tirage", () => {
     assert.equal(m.dureeFilantsMs(2, false), 34_000);

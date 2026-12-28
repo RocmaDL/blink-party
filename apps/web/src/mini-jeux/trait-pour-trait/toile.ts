@@ -15,10 +15,11 @@ export class Toile {
     this.pointe = pointe;
   }
 
-  /** Cale les canvas sur les vrais pixels de l’écran (mise à l’échelle de la télé comprise). Vrai : tout est à repeindre. */
-  dimensionner(): boolean {
-    const cote = Math.round(this.fond.getBoundingClientRect().width * Math.min(3, window.devicePixelRatio || 1));
-    const style = getComputedStyle(this.fond);
+  /** Cale les canvas sur les vrais pixels de l’écran (mise à l’échelle de la télé comprise), ou sur `pixels` pour une feuille hors
+   *  de la page. Vrai : tout est à repeindre. */
+  dimensionner(pixels?: number): boolean {
+    const cote = pixels ?? Math.round(this.fond.getBoundingClientRect().width * Math.min(3, window.devicePixelRatio || 1));
+    const style = getComputedStyle(this.fond.isConnected ? this.fond : document.documentElement);
     this.encres = JETONS.map((j) => style.getPropertyValue(j).trim());
     if (cote === 0 || cote === this.fond.width) return false;
     for (const c of [this.fond, this.pointe]) {

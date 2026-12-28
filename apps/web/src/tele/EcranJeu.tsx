@@ -1,8 +1,8 @@
 "use client";
 
 // Calque Next posé sur le plateau Godot : le compte à rebours de l’étape en cours, dans ses dernières secondes.
-// Tout le reste (scores, carte du joueur, étal de la Station et son temps restant) est dessiné par Godot.
-// Sans Godot, la Station garde ici un panneau de secours.
+// Tout le reste (scores, carte du joueur, étal de la boutique et son temps restant) est dessiné par Godot.
+// Sans Godot, la boutique garde ici un panneau de secours.
 
 import type { EtatPublic } from "@blink/shared";
 import { Piece } from "../da";
@@ -33,7 +33,7 @@ function StationDeSecours({ etat }: { etat: EtatPublic }) {
   if (!station) return null;
   return (
     <div className="revelation station-tele" role="status">
-      <h2>La Station</h2>
+      <h2>La boutique</h2>
       <div className="station-tele__offres">
         {station.offres.map((o) => (
           <div key={o.objet} className="station-tele__offre">

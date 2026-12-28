@@ -20,12 +20,14 @@ export interface PropsListeJoueurs {
   /** Nom de la liste pour les lecteurs d’écran : « Réponses ». */
   etiquette: string;
   variante?: "cartes" | "compacte" | "rangee";
+  /** Télé, `cartes` ou `compacte` : la ligne porte beaucoup (un état et des vies, deux pastilles). Textes à 36 px, marges serrées, et un pseudo trop long passe à la ligne : il ne finit jamais par « … ». */
+  chargee?: boolean;
 }
 
 /** Les joueurs et leur état pendant une manche. L’ordre vient du serveur : rien n’est trié ici. */
-export function ListeJoueurs({ lignes, etiquette, variante = "cartes" }: PropsListeJoueurs) {
+export function ListeJoueurs({ lignes, etiquette, variante = "cartes", chargee = false }: PropsListeJoueurs) {
   return (
-    <ul className={classes("bp-liste-joueurs", variante !== "cartes" && `bp-liste-joueurs--${variante}`)} aria-label={etiquette}>
+    <ul className={classes("bp-liste-joueurs", variante !== "cartes" && `bp-liste-joueurs--${variante}`, chargee && "bp-liste-joueurs--chargee")} aria-label={etiquette}>
       {lignes.map(({ joueur, statut, valeur, accent }, i) => (
         <li key={joueur.id ?? joueur.pseudo}>
           {variante === "rangee" ? (

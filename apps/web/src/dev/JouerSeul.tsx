@@ -21,6 +21,8 @@ interface Reglages {
   humains: number;
   graine: number;
   dejaJoue: boolean;
+  /** Une manche pour de faux, comme la première fois dans une partie. */
+  entrainement: boolean;
 }
 
 const VITESSES = [1, 2, 4] as const;
@@ -48,13 +50,14 @@ function CadreTele({ largeur, children }: { largeur: number; children: React.Rea
   );
 }
 
-function Telephone({ id, hote, module, etat, vue, refus, scale }: { id: string; hote: HoteLocal; module: ModuleMiniJeu; etat: EtatHoteLocal; vue: unknown; refus: { texte: string; n: number } | null; scale: number }) {
+function Telephone({ id, hote, module, etat, votes, passer, vue, refus, scale }: { id: string; votes: readonly string[] | undefined; passer: (id: string) => void; hote: HoteLocal; module: ModuleMiniJeu; etat: EtatHoteLocal; vue: unknown; refus: { texte: string; n: number } | null; scale: number }) {
   const j = etat.joueurs.find((x) => x.id === id);
   const maintenant = useCallback(() => hote.maintenant(), [hote]);
-  const pub = useMemo(() => etatPublic(module, etat, hote.maintenant()), [module, etat, hote]);
+  const pub = useMemo(() => etatPublic(module, etat, hote.maintenant(), votes), [module, etat, hote, votes]);
   const prive: EtatPrive = useMemo(() => privePour({ joueurId: id, actionAttendue: { type: "mini_jeu" }, estCapitaine: id === "j1" }), [id]);
   const envoyer: PropsEcranTelephone["envoyer"] = useCallback(
     (type, message) => {
+      if (type === "passer") passer(id);
       if (type !== "miniJeu") return;
       try {
         hote.envoyer(id, (message as { message: unknown }).message);
@@ -63,7 +66,7 @@ function Telephone({ id, hote, module, etat, vue, refus, scale }: { id: string; 
         window.dispatchEvent(new CustomEvent("dev-refus", { detail: { id, texte: e.message } }));
       }
     },
-    [hote, id],
+    [hote, id, passer],
   );
   if (!j) return null;
   const decale: CSSProperties = { width: 390 * scale, height: 844 * scale, position: "relative", borderRadius: 18, border: "2px solid #6D78C8", overflow: "hidden", flex: "none" };
@@ -101,6 +104,7 @@ function Banc({ module, reglages, vitesse, onVitesse, relancer }: { module: Modu
   const [refus, setRefus] = useState<Record<string, { texte: string; n: number }>>({});
   const vitesseRef = useRef<Vitesse>(vitesse);
   const connectes = useRef<Record<string, boolean>>({});
+  const [passes, setPasses] = useState<string[]>([]);
 
   useEffect(() => {
     vitesseRef.current = vitesse;
@@ -118,6 +122,7 @@ function Banc({ module, reglages, vitesse, onVitesse, relancer }: { module: Modu
         humains: reglages.humains,
         graine: reglages.graine,
         dejaJoue: reglages.dejaJoue,
+        entrainement: reglages.entrainement,
         ecouteur: {
           vueTele: (v) => setVueTele(v),
           vueTelephone: (id, v) => {
@@ -157,6 +162,13 @@ function Banc({ module, reglages, vitesse, onVitesse, relancer }: { module: Modu
   }, [module, reglages]);
 
   const maintenant = useCallback(() => hote?.maintenant() ?? Date.now(), [hote]);
+  const passer = useCallback((id: string) => setPasses((p) => (p.includes(id) ? p : [...p, id])), []);
+  // Tous les téléphones connectés veulent passer l’entraînement : comme le serveur, on arrête la manche.
+  const enEssai = reglages.entrainement && etat?.sousPhase === "jeu";
+  const unanimes = enEssai && passes.length > 0 && etat.joueurs.every((j) => !j.humain || !j.connecte || passes.includes(j.id));
+  useEffect(() => {
+    if (unanimes) hote?.forcerFin();
+  }, [unanimes, hote]);
 
   if (!hote || !etat) {
     return (
@@ -166,7 +178,8 @@ function Banc({ module, reglages, vitesse, onVitesse, relancer }: { module: Modu
     );
   }
 
-  const pub = etatPublic(module, etat, hote.maintenant());
+  const votes = reglages.entrainement ? passes : undefined;
+  const pub = etatPublic(module, etat, hote.maintenant(), votes);
   const humains = etat.joueurs.filter((j) => j.humain);
   const fini = etat.sousPhase === "termine" || etat.sousPhase === "annule";
   const pseudo = (id: string) => etat.joueurs.find((j) => j.id === id)?.pseudo ?? id;
@@ -175,7 +188,7 @@ function Banc({ module, reglages, vitesse, onVitesse, relancer }: { module: Modu
     <div style={{ display: "grid", gap: 16 }}>
       <section aria-label="Commandes" style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
         <strong style={{ fontSize: 16 }}>
-          Phase : {etat.sousPhase} <Compte finA={etat.finA} maintenant={maintenant} />
+          Phase : {enEssai ? "entraînement" : etat.sousPhase} <Compte finA={etat.finA} maintenant={maintenant} />
         </strong>
         <span style={{ display: "flex", gap: 6 }} role="group" aria-label="Vitesse de l’horloge">
           {VITESSES.map((v) => (
@@ -215,7 +228,7 @@ function Banc({ module, reglages, vitesse, onVitesse, relancer }: { module: Modu
             <h2 style={{ margin: 0, font: "700 16px system-ui, sans-serif" }}>
               Téléphone de {j.pseudo} {j.connecte ? "" : "(déconnecté)"}
             </h2>
-            <Telephone id={j.id} hote={hote} module={module} etat={etat} vue={vuesTel[j.id] ?? null} refus={refus[j.id] ?? null} scale={0.8} />
+            <Telephone id={j.id} hote={hote} module={module} etat={etat} votes={votes} passer={passer} vue={vuesTel[j.id] ?? null} refus={refus[j.id] ?? null} scale={0.8} />
           </div>
         ))}
       </div>
@@ -262,14 +275,15 @@ export function JouerSeul({ id }: { id: string }) {
 
 function Page({ module }: { module: ModuleMiniJeu }) {
   const d = module.declaration;
-  const [reglages, setReglages] = useState<Reglages>(() => ({ joueurs: Math.max(d.joueursMin, Math.min(5, d.joueursMax)), humains: 2, graine: 12345, dejaJoue: false }));
+  const [reglages, setReglages] = useState<Reglages>(() => ({ joueurs: Math.max(d.joueursMin, Math.min(5, d.joueursMax)), humains: 2, graine: 12345, dejaJoue: false, entrainement: false }));
   const [saisie, setSaisie] = useState<Reglages>(reglages);
   const [vitesse, setVitesse] = useState<Vitesse>(1);
   // chaque relance remonte le banc : vues, refus et connexions de l’essai précédent ne réapparaissent pas
   const [essai, setEssai] = useState(0);
   const maj = <K extends keyof Reglages>(k: K, v: Reglages[K]) => setSaisie((s) => ({ ...s, [k]: v }));
-  const appliquer = () => {
-    setReglages({ ...saisie, humains: Math.min(saisie.humains, saisie.joueurs) });
+  const lancer = (r: Reglages) => {
+    setSaisie(r);
+    setReglages({ ...r, humains: Math.min(r.humains, r.joueurs) });
     setEssai((n) => n + 1);
   };
   return (
@@ -296,7 +310,8 @@ function Page({ module }: { module: ModuleMiniJeu }) {
           <input type="checkbox" checked={saisie.dejaJoue} style={{ width: 20 }} onChange={(e) => maj("dejaJoue", e.target.checked)} />
           Déjà joué (rappel court)
         </label>
-        <button type="button" className="dev-bouton" onClick={appliquer}>Appliquer et relancer</button>
+        <button type="button" className="dev-bouton" onClick={() => lancer(saisie)}>Appliquer et relancer</button>
+        <button type="button" className="dev-bouton" aria-pressed={reglages.entrainement} onClick={() => lancer({ ...saisie, entrainement: !reglages.entrainement })}>Entraînement</button>
       </section>
       <Banc key={essai} module={module} reglages={reglages} vitesse={vitesse} onVitesse={setVitesse} relancer={() => setEssai((n) => n + 1)} />
     </main>

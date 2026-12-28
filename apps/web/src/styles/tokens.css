@@ -35,7 +35,8 @@
   --c-case-bleue: #3F86FF; /* 4,15:1 sur outremer */
   --c-case-rouge: var(--c-store);
   --c-boutique: #33D69F;   /* 7,70:1 */
-  --c-chaos: #FF6FD8;      /* 5,83:1 */
+  --c-chaos: #FF2E3E;      /* bord de la case Chaos : 3,91:1 */
+  --c-chaos-fond: #1A0509; /* son cœur noir, sous la tête de mort crème (17,8:1) */
   --c-serre: #C8F290;      /* case Serre : achat d’une Graine */
   --c-lunette: var(--c-lampe);    /* case Lunette : envoyer le Blink dans un quartier */
   --c-cueillette: #FF9A3D; /* case Cueillette : le pommier */
@@ -107,9 +108,9 @@
   --tv-code: calc(150px * var(--tv-echelle));    /* code court du lobby */
 
   /* Téléphone (portrait, une main) */
-  --tel-min: 15px;
+  --tel-min: 16px;
   --tel-texte: 17px;
-  --tel-label: 15px;
+  --tel-label: 16px;
   --tel-bouton: 20px;
   --tel-titre: 28px;
   --tel-chiffre: 30px;

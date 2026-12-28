@@ -11,6 +11,10 @@ describe("mini-jeu joué par le plateau Godot", () => {
     assert.deepEqual(part(), { id: ID, visible: true, seul: true });
   });
 
+  it("entraînement : la même scène que le vrai jeu", () => {
+    assert.deepEqual(part({ sousPhase: "entrainement" }), { id: ID, visible: true, seul: true });
+  });
+
   it("scène pas encore dessinée : la vue de secours, le plateau visible dessous", () => {
     assert.deepEqual(part({ scenePrete: null }), { id: ID, visible: true, seul: false });
     assert.deepEqual(part({ scenePrete: "autre" }).seul, false);

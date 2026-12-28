@@ -1,12 +1,12 @@
 // Règles d’affichage du téléphone au tour par tour : qui peut agir, quand vibrer, comment lire une route.
 // Fonctions pures (testées avec `node --test`), sans React ni navigateur.
 
-import type { ActionAttendue, ActionJoueur, CoteTournesol, EtatPrive, EtatPublic, IdCase, IdObjet, JoueurPublic, OffreStation, Plateau, PoussePublique, TypeCase } from "@blink/shared";
+import type { ActionAttendue, ActionJoueur, CoteTournesol, EtatPrive, EtatPublic, IdCase, IdObjet, JoueurPublic, LieuHalte, Plateau, PoussePublique, TypeCase } from "@blink/shared";
 import { pluriel, signe } from "../lib/format.ts";
 import { estOuvert } from "./carte.ts";
 
 /** Actions que seul le joueur actif peut avoir pendant un tour. */
-const ACTIONS_DE_TOUR: ReadonlySet<ActionAttendue["type"]> = new Set(["mon_tour", "route", "station", "cible", "attraction"]);
+const ACTIONS_DE_TOUR: ReadonlySet<ActionAttendue["type"]> = new Set(["mon_tour", "route", "blink", "halte", "station", "cible", "attraction"]);
 
 /** Vrai quand c’est à ce téléphone de jouer son tour. */
 export function estMonTour(etat: EtatPublic, prive: EtatPrive): boolean {
@@ -29,7 +29,7 @@ export function actionAffichable(etat: EtatPublic, prive: EtatPrive): ActionAtte
 
 /**
  * Faut-il regarder ce téléphone maintenant ? Vrai à l’annonce de son tour, puis à chaque fois que la main y revient : route,
- * Station, attraction, objet à choisir… Faux pendant que la télé joue. Le mini-jeu a son propre décompte.
+ * Blink, halte, Station, attraction, objet à choisir… Faux pendant que la télé joue. Le mini-jeu a son propre décompte.
  */
 export function mainAuTelephone(etat: EtatPublic, prive: EtatPrive, action: ActionAttendue | null): boolean {
   if (etat.pause) return false;
@@ -39,6 +39,8 @@ export function mainAuTelephone(etat: EtatPublic, prive: EtatPrive, action: Acti
     case "duel":
       return !action.deJaLance;
     case "route":
+    case "blink":
+    case "halte":
     case "station":
     case "cible":
     case "attraction":
@@ -143,7 +145,7 @@ export function tracerRoute(plateau: Plateau | null, chemin: IdCase[], caseBlink
 }
 
 /** Les lieux du plateau, tels qu’on les nomme dans une phrase. */
-export const NOM_LIEU = { boutique: "la Station", serre: "la Serre", lunette: "la Lunette", vol_blink: "la Pie", cueillette: "la Cueillette", citerne: "la Citerne" } as const satisfies Partial<Record<TypeCase, string>>;
+export const NOM_LIEU = { boutique: "la boutique", serre: "la Serre", lunette: "la Lunette", vol_blink: "la Pie", cueillette: "la Cueillette", citerne: "la Citerne" } as const satisfies Partial<Record<TypeCase, string>>;
 
 export interface ContexteRoute {
   /** Pièces qui manquent pour le Blink (0 ou moins : assez), null si le prix est inconnu. */
@@ -165,7 +167,7 @@ export function notesDeRoute({ etapes, certaines }: TraceRoute, { manque, nom = 
   const blink = etapes.findIndex((e) => e.blink);
   if (blink >= 0 && manque !== null) {
     if (manque > 0) notes.push(`Blink\u00A0: il manque ${pluriel(manque, "pièce", "pièces")}`);
-    else notes.push(blink < certaines ? "Tu y prends le Blink" : "Tu peux y prendre le Blink");
+    else notes.push(blink < certaines ? "Tu peux y acheter le Blink" : "Peut mener au Blink");
   }
   if (arrivee?.type === "citerne" && citerne > 0) notes.push(`Tu vides la Citerne\u00A0: ${signe(citerne)}\u00A0pièces`);
   const dues = pousses.filter((p) => p.joueurId !== moi?.id && sures.some((e) => e.id === p.caseId));
@@ -209,30 +211,53 @@ export function rangDePassage(etat: EtatPublic, joueurId: string): number | null
   return i >= 0 ? i + 1 : null;
 }
 
-/** « Tu joues juste après », « Encore 2 joueurs avant toi », « Tu as déjà joué ce tour » ; null si l’ordre est inconnu. */
+/** Dans combien de tours c’est à lui : « Tu joues juste après », « Encore 2 joueurs avant toi », et au-delà du mini-jeu. Null si l’ordre est inconnu. */
 export function phrasePassage(etat: EtatPublic, joueurId: string): string | null {
   const moi = etat.ordre.indexOf(joueurId);
   const actif = etat.joueurActifId === null ? -1 : etat.ordre.indexOf(etat.joueurActifId);
   if (moi < 0 || actif < 0 || moi === actif) return null;
-  if (moi < actif) return "Tu as déjà joué ce tour";
-  const avant = moi - actif;
-  return avant === 1 ? "Tu joues juste après" : `Encore ${avant}\u00A0joueurs avant toi`;
+  if (moi > actif) return moi - actif === 1 ? "Tu joues juste après" : `Encore ${moi - actif}\u00A0joueurs avant toi`;
+  if (etat.tour >= etat.reglages.toursTotal) return "Tu as joué ton dernier tour";
+  return moi === 0 ? "Après le mini-jeu, tu commences" : `Après le mini-jeu, ${pluriel(moi, "joueur", "joueurs")} avant toi`;
 }
 
-/** À la Station en passant : le pion repart ensuite. Null à l’arrêt, il n’y a rien à annoncer. */
+/** Ce que fait le joueur dont c’est le tour, en une phrase : « Léa choisit sa route ». */
+export function phraseActivite(etat: EtatPublic, nom: string): string {
+  switch (etat.etape) {
+    case "choix":
+      return `${nom} va lancer son dé`;
+    case "de":
+      return `${nom} lance son dé`;
+    case "deplacement":
+      return etat.pasRestants ? `${nom} avance, encore ${pluriel(etat.pasRestants, "case", "cases")}` : `${nom} avance`;
+    case "route":
+      return `${nom} choisit sa route`;
+    case "blink":
+      return etat.blinkPropose ? `${nom} hésite devant le Blink` : `${nom} est devant le Blink`;
+    case "halte":
+      return etat.halte ? `${nom} hésite devant ${NOM_LIEU[LIEU_DE_HALTE[etat.halte.lieu]]}` : `${nom} avance`;
+    case "station":
+      return `${nom} fait ses courses`;
+    case "case":
+      return `${nom} découvre sa case`;
+    default:
+      return `Au tour de ${nom}`;
+  }
+}
+
+/** Qui le Capitaine peut passer : « Léa », « Léa et Tom ». Null si on l’attend aussi : le serveur répondrait à sa place. */
+export function aPasser(etat: Pick<EtatPublic, "joueurs">, attendus: readonly string[], moiId: string): string | null {
+  if (attendus.includes(moiId)) return null;
+  const noms = attendus.flatMap((id) => etat.joueurs.find((j) => j.id === id)?.pseudo ?? []);
+  if (noms.length === 0) return null;
+  return noms.length > 2 ? `${noms.length}\u00A0joueurs` : noms.join(" et ");
+}
+
+/** Le lieu d’une halte, tel qu’il est écrit sur le plateau. */
+export const LIEU_DE_HALTE = { boutique: "boutique", serre: "serre", lunette: "lunette", pie: "vol_blink", cueillette: "cueillette" } as const satisfies Record<LieuHalte, keyof typeof NOM_LIEU>;
+
+/** En passant devant un lieu : le pion repart ensuite. Null à l’arrêt, il n’y a rien à annoncer. */
 export function phraseApresStation(pasRestants: number | null): string | null {
   if (!pasRestants || pasRestants < 1) return null;
   return `Il te reste ${pasRestants}\u00A0${pasRestants > 1 ? "cases" : "case"} après`;
-}
-
-/** Au plus six cases à l’écran : cinq objets et « +N autres », ou six objets. */
-export const PAR_PAGE = 6;
-
-/** D’abord ce que le joueur peut payer ; le reste derrière une tuile. L’ordre est celui de la télé. */
-export function rangerEtal(offres: OffreStation[], bourse: number): { devant: OffreStation[]; derriere: OffreStation[] } {
-  const aPortee = offres.filter((o) => o.raison !== "Épuisé" && o.prix <= bourse);
-  const reste = offres.filter((o) => !aPortee.includes(o));
-  if (offres.length <= PAR_PAGE && reste.length <= 1) return { devant: offres, derriere: [] };
-  if (reste.length === 0 && aPortee.length <= PAR_PAGE) return { devant: aPortee, derriere: [] };
-  return { devant: aPortee.slice(0, PAR_PAGE - 1), derriere: [...aPortee.slice(PAR_PAGE - 1), ...reste] };
 }

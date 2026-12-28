@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type { EtatPrive, EtatPublic, JoueurPublic } from "@blink/shared";
+import type { VoixDuJeu } from "../lib/voix-regles";
 
 /** Ce que reçoit la vue Télé d’un mini-jeu. */
 export interface PropsMiniJeuTele {
@@ -40,6 +41,10 @@ export interface ModuleMiniJeu {
   musique?: string;
   /** Le jeu commence sur les téléphones, pas à la télé : le « 3, 2, 1 » de l’intro le dit. À poser dans le registre. */
   departAuTelephone?: boolean;
+  /** Ce que dit la voix off, vue après vue : `(vue, avant) => [{ id, dansMs?, urgente? }]`. Fonction pure, à poser dans le
+   *  registre : la page l’appelle que la scène soit en 3D ou de secours. `avant` vaut `null` à la première vue reçue. Une liste
+   *  non vide remplace les répliques de ce jeu encore programmées ; une liste vide ne change rien (voir `VoixDuJeu`). */
+  voix?: VoixDuJeu;
   /** Rendu déclaré (information : la page de développement l’affiche). Absent = `react`. */
   rendu?: RenduDeclare;
 }

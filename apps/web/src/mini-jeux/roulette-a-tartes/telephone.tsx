@@ -5,13 +5,13 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ROULETTE_PARIS_POUR_REVENIR, type JoueurPublic, type JoueurRoulette, type ProjectileRoulette, type VueTelephoneRoulette } from "@blink/shared";
-import { Bouton, EcranCentre, Icone, Minuteur, PionJoueur } from "../../composants";
-import { nombre, pluriel, rangOrdinal, signe } from "../../lib/format";
+import { BandeauTour, Bouton, EcranCentre, Icone, Minuteur, PionJoueur } from "../../composants";
+import { insecables, nombre, pluriel, rangOrdinal, signe } from "../../lib/format";
 import type { PropsMiniJeuTelephone } from "../types";
 import { useApresLaTele } from "../apres-la-tele";
 import { lireVue } from "../vue";
 import { DessinCanon, DessinGadget, DessinProjectile, Eclaboussure, NOM_PROJECTILE, prechargerGadgets, ViesTarte } from "./dessins";
-import { actionPrete, attente, GADGETS, pariMontre, phraseRetour, reaction, RIEN, selectionValide, toucherCible, toucherGadget, vibrationPour, type PariTouche, type Selection, type VueJeu } from "./logique";
+import { actionPrete, attente, consignePari, GADGETS, pariMontre, phraseRetour, reaction, RIEN, selectionValide, toucherCible, toucherGadget, vibrationPour, type PariTouche, type Selection, type VueJeu } from "./logique";
 import "./telephone-tartes.css";
 
 /** Sans réponse du serveur au bout de ce temps, le choix peut repartir. */
@@ -48,7 +48,7 @@ export function Telephone({ vue, etat, joueur, maintenant, envoyer }: PropsMiniJ
   if (!v || v.etape === "intro") {
     return (
       <EcranCentre variante="intro" joueur={joueur} titre="La roulette à tartes" note="Quand ce n’est pas ton tour, tu paries.">
-        <p>{v?.regle ?? "Vise la personne de ton choix, ou toi : tarte ou confettis, personne ne sait ce qui va sortir."}</p>
+        <p>{insecables(v?.regle ?? "Vise la personne de ton choix, ou toi : tarte ou confettis, personne ne sait ce qui va sortir.")}</p>
       </EcranCentre>
     );
   }
@@ -62,7 +62,7 @@ export function Telephone({ vue, etat, joueur, maintenant, envoyer }: PropsMiniJ
   }
   if (v.etape === "manche") {
     return (
-      <EcranCentre surtitre={v.manche.titre} geant={rangOrdinal(v.place)} note={v.derniere ? "Place aux résultats." : "On nettoie la table, et on recommence."}>
+      <EcranCentre surtitre={v.manche.titre} geant={rangOrdinal(v.place)} note={v.derniere ? "Place aux résultats." : "Tout le monde revient, et tout compte double."}>
         <p><b>{signe(v.gain)}</b>, tu en es à {points(v.points)}</p>
       </EcranCentre>
     );
@@ -115,14 +115,10 @@ function TelephoneTour({ v, joueurDe, nomDe, maintenant, envoyer }: PropsJeu) {
 
   return (
     <div className="rlt-tour" inert={attend || undefined} aria-busy={attend || undefined}>
-      <p className="sr-only" role="status">{`À toi de jouer. ${action.consigne}`}</p>
-      <div className="rlt-bandeau rlt-bandeau--moi">
-        <h1 className="rlt-bandeau__titre">À toi{"\u00a0"}!</h1>
-        <ViesTarte vies={v.moi.vies} viesMax={v.moi.viesMax} className="rlt-vies--sur-couleur" />
-      </div>
-      <div className="rlt-temps"><Minuteur finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} /></div>
+      <BandeauTour moi consigne={action.consigne} />
+      <div className="rlt-temps"><Minuteur discret finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} /></div>
 
-      {(v.moi.gadgets.length > 0 || v.vu) && (
+      {((v.gadgetsPermis && v.moi.gadgets.length > 0) || v.vu) && (
         <div className="rlt-gadgets" role="group" aria-label="Tes gadgets">
           {v.vu && (
             <p className="rlt-gadget rlt-gadget--vu">
@@ -130,7 +126,7 @@ function TelephoneTour({ v, joueurDe, nomDe, maintenant, envoyer }: PropsJeu) {
               <span className="rlt-gadget__texte"><b>{NOM_PROJECTILE[v.vu]}</b><span>vu à la loupe</span></span>
             </p>
           )}
-          {v.moi.gadgets.map((g, i) => (
+          {v.gadgetsPermis && v.moi.gadgets.map((g, i) => (
             // biblio-ok: une tuile de gadget porte un dessin, un nom et un effet ; ni Choix ni Bouton n’ont de dessin
             <button key={`${g}-${i}`} type="button" className="rlt-gadget" aria-pressed={s.gadget === i} aria-label={`${GADGETS[g].nom}. ${GADGETS[g].detail}`} onClick={() => setChoix(toucherGadget(s, i))}>
               <DessinGadget quoi={g} />
@@ -139,8 +135,6 @@ function TelephoneTour({ v, joueurDe, nomDe, maintenant, envoyer }: PropsJeu) {
           ))}
         </div>
       )}
-
-      <p className={`rlt-consigne ${s.gadget !== null ? "rlt-consigne--gadget" : ""}`}>{action.consigne}</p>
 
       <div className={`rlt-cibles ${autres.length === 7 ? "rlt-cibles--huit" : ""}`} style={{ "--rangs": autres.length === 7 ? 4 : Math.ceil(autres.length / 2) + 1 } as CSSProperties} role="group" aria-label={ficelle ? "Qui ficelles-tu ?" : "Qui vises-tu ?"}>
         {autres.map((id) => {
@@ -163,7 +157,7 @@ function TelephoneTour({ v, joueurDe, nomDe, maintenant, envoyer }: PropsJeu) {
         {v.cibles.includes(moi) && (
           // biblio-ok: même tuile que les autres cibles, à ma couleur et avec ce que le risque rapporte
           <button type="button" className="rlt-cible rlt-cible--moi" aria-pressed={s.cible === moi} disabled={ficelle} aria-label={`Moi. Si ce sont des confettis\u00a0: ${points(v.gainSoi)} et je rejoue.`} onClick={() => setChoix(toucherCible(s, v, moi))}>
-            <span className="rlt-cible__soi">Moi</span>
+            <span className="rlt-cible__soi">Moi<ViesTarte vies={v.moi.vies} viesMax={v.moi.viesMax} className="rlt-vies--sur-couleur" /></span>
             <span className="rlt-cible__texte"><b>{signe(v.gainSoi)} si confettis</b><span className="rlt-cible__suite">et tu rejoues</span></span>
           </button>
         )}
@@ -192,16 +186,11 @@ function TelephonePari({ v, joueurDe, nomDe, maintenant, envoyer }: PropsJeu) {
     envoyer({ coup: v.coup, pari: valeur });
     navigator.vibrate?.(20);
   };
-  const actif = joueurDe(v.actifId);
-  const { titre } = attente(v, nomDe);
   return (
     <div className="rlt-pari">
-      <p className="sr-only" role="status">{`${titre}. Devine ce qui va sortir.`}</p>
-      <div className="rlt-bandeau">
-        {v.mode === "gadget" && v.gadget ? <DessinGadget quoi={v.gadget.type} taille={44} /> : actif && <PionTarte joueur={actif} taille={44} tartes={v.joueurs.find((j) => j.joueurId === v.actifId)?.tartes ?? 0} />}
-        <p className="rlt-bandeau__qui">{titre}</p>
-      </div>
-      <div className="rlt-temps"><Minuteur finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} /></div>
+      <BandeauTour joueur={joueurDe(v.actifId)} moi={false} consigne={consignePari({ ...v, pari }, nomDe)} />
+      {/* Pendant un gadget, `finA` est la fin du gadget, pas celle des paris : rien à presser. */}
+      <div className="rlt-temps">{v.mode === "choix" && <Minuteur discret finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} />}</div>
       <h1 className="rlt-pari__question">Que va-t-il sortir{"\u00a0"}?</h1>
       <div className="rlt-paris" role="group" aria-label="Ton pari">
         {(["tarte", "confettis"] as const).map((quoi) => (
@@ -253,6 +242,7 @@ function TelephoneRegarde({ v, joueurDe, nomDe }: PropsJeu) {
   const cible = v.mode === "tir" && v.cibleId ? joueurDe(v.cibleId) : undefined;
   return (
     <div className={`rlt-regarde ${vise ? "rlt-regarde--vise" : ""}`}>
+      <BandeauTour variante="attente" moi={false} />
       <div className="rlt-scene" key={`${v.mode}-${v.actifId}-${v.gadget?.type ?? ""}`}>
         <span className={`rlt-scene__image ${montre ? "rlt-scene__image--grande" : ""}`}>
           {montre ? <DessinProjectile quoi={montre} /> : v.mode === "gadget" && v.gadget ? <DessinGadget quoi={v.gadget.type} /> : cible ? <PionTarte joueur={cible} taille={132} tartes={v.joueurs.find((j) => j.joueurId === cible.id)?.tartes ?? 0} /> : <DessinCanon />}
@@ -260,7 +250,7 @@ function TelephoneRegarde({ v, joueurDe, nomDe }: PropsJeu) {
         <div role="status">
           {v.mode === "charge" && <p className="rlt-scene__manche">{v.manche.titre}</p>}
           <h1 className="rlt-scene__titre">{titre}</h1>
-          <p className="rlt-scene__texte">{texte}</p>
+          {texte && <p className="rlt-scene__texte">{texte}</p>}
         </div>
       </div>
       {v.pari && v.mode === "tir" && <p className="rlt-rappel"><DessinProjectile quoi={v.pari} taille={36} />Ton pari{"\u00a0"}: {NOM_PROJECTILE[v.pari].toLowerCase()}</p>}
@@ -281,9 +271,10 @@ function TelephoneVerdict(props: PropsJeu) {
   // Le coup part à la télé. Ni vies ni tartes ici : elles diraient déjà le résultat.
   return (
     <div className="rlt-regarde">
+      <BandeauTour variante="attente" moi={false} />
       <div className="rlt-scene">
         <span className="rlt-scene__image"><DessinCanon /></span>
-        <div role="status"><h1 className="rlt-scene__titre">Le coup part…</h1><p className="rlt-scene__texte">Regarde la télé.</p></div>
+        <div role="status"><h1 className="rlt-scene__titre">Le coup part…</h1></div>
       </div>
     </div>
   );
@@ -296,6 +287,7 @@ function TelephoneReaction({ v, joueurDe, nomDe }: PropsJeu) {
   const surMoi = v.verdict?.cibleId === v.moi.joueurId;
   return (
     <div className={`rlt-verdict rlt-verdict--${r.image}`}>
+      <BandeauTour variante="attente" moi={false} />
       {r.image === "confettis" && (
         <span className="rlt-pluie" aria-hidden="true">
           {PAPIERS.map(([x, couleur, duree, delai]) => <i key={x} style={{ left: `${x}%`, background: `var(--j-${couleur})`, animationDuration: `${duree}s`, animationDelay: `${delai}s` } as CSSProperties} />)}

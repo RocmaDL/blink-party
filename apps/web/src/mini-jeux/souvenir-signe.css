@@ -1,0 +1,4 @@
+/* Un souvenir de la partie, sur le téléphone. Il prend la largeur qu’on lui donne. */
+.souvenir-signe { margin: 0; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--e-2); }
+.souvenir-signe figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-1) var(--e-3); font: 700 var(--tel-texte)/1.2 var(--police-texte); }
+.souvenir-signe b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: var(--e-1) var(--e-3); border-radius: var(--r-pastille); background: var(--joueur); color: var(--c-nuit); }

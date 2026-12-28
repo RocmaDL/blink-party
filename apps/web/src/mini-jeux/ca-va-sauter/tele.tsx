@@ -1,294 +1,286 @@
 "use client";
 
-// « Ça va sauter » à la télé : la bombe au centre, les joueurs en cercle, le mot tapé en direct sous celui qui cherche.
-// Texte de 36 px au moins ; mouvement en transform et opacity seulement (voir DESIGN.md).
+// « Ça va sauter » à la télé : la bombe au centre, les joueurs en cercle, le mot tapé en direct dans un cartouche qui ne bouge pas.
+// Tout s’affole par paliers (`data-palier`), sauf ce qu’il faut lire : le bandeau, les lettres, le mot.
+// Texte de 36 px au moins ; mouvement en transform et opacity seulement (voir DESIGN.md). La voix : voix.ts.
 
-import { useRef, useState, type CSSProperties } from "react";
-import type { FaitSauter, JoueurSauter, RefusSauter, VueTeleCaVaSauter } from "@blink/shared";
-import { BlocTitre, Classement, Colonnes, ListeJoueurs, PionJoueur, type JoueurAffiche } from "../../composants";
-import { nombre, pluriel, rangOrdinal, signe } from "../../lib/format";
+import { useEffect, useState, type CSSProperties } from "react";
+import type { JoueurSauter, VueTeleCaVaSauter } from "@blink/shared";
+import { BandeauTour, Classement, PionJoueur, type JoueurAffiche } from "../../composants";
+import { pluriel, rangOrdinal } from "../../lib/format";
 import type { PropsMiniJeuTele } from "../types";
 import { lireVue } from "../vue";
-import { Bombe, Eclat } from "./bombe";
-import { Coeur, Mot, Vies } from "./dessins";
-import { angleSuivant, bondVers, CERCLE, chaleur, decalageDuMot, DUEL, ecarter, enHaut, finAuTemps, gonfle, hauteurBombe, placesDuCercle, placesDuDuel, rayonAiguille, tailleDesLettres, tailleDuMot, type Place } from "./logique";
-import { MecheTele, useMeche, type MecheVive } from "./meche";
+import { Bombe } from "./bombe";
+import { Mot } from "./dessins";
+import { angleSuivant, BOMBE, bondVers, DUEL, dureeDuVol, FIGE_MS, gonfle, grosPlan, placesDuCercle, placesDuDuel, raisonCourte, rayonAiguille, tailleDesLettres, tailleDuMot, type Palier, type Place } from "./logique";
+import { usePalier } from "./palier";
 import { useSonBombe } from "./son-bombe";
+import { TeleChampignon, TeleDecor, TeleInstruments, TeleParticules } from "./tele-decor";
 import "./tele-sauter.css";
 
 type VueJeu = Extract<VueTeleCaVaSauter, { etape: "jeu" }>;
-const LARGEUR = CERCLE.x * 2;
 
-export function Tele({ vue, etat, maintenant }: PropsMiniJeuTele) {
-  const v = lireVue<VueTeleCaVaSauter>(vue, ["intro", "jeu", "manche", "resultats"]);
+export function Tele({ vue, etat }: PropsMiniJeuTele) {
+  const v = lireVue<VueTeleCaVaSauter>(vue, ["intro", "jeu", "resultats"]);
   const joueur = (id: string) => etat.joueurs.find((j) => j.id === id);
 
   if (!v || v.etape === "intro") {
     const { lettres, mot } = v?.exemple ?? { lettres: "TAB", mot: "TABLEAU" };
     return (
       <div className="cvs-tele-intro">
-        <div className="cvs-tele-bombe"><MecheTele allumee depart={0.3} /><Bombe angle={90} /><p className="cvs-tele-lettres" style={{ ["--taille" as string]: `${tailleDesLettres(lettres)}px` }}>{lettres}</p></div>
+        <div className="cvs-tele-bombe"><Bombe angle={90} /><p className="cvs-tele-lettres" style={{ ["--taille" as string]: `${tailleDesLettres(lettres)}px` }}>{lettres}</p></div>
         <p className="cvs-tele-intro__mot"><Mot mot={mot} lettres={lettres} /></p>
       </div>
     );
   }
 
-  if (v.etape === "manche") {
-    const gagnant = joueur(v.gagnantId);
-    const temps = finAuTemps(v.joueurs.map((j) => j.vies));
-    const raison = temps && `Temps écoulé\u00a0: ${temps === "vies" ? "il lui restait le plus de vies" : "à vies égales, les mots départagent"}. `;
-    return (
-      <Colonnes
-        gauche={
-          <BlocTitre
-            surtitre={v.manche.double ? `${v.manche.titre}, points doublés` : v.manche.titre}
-            media={gagnant && <span aria-hidden="true"><PionJoueur joueur={gagnant} taille={260} /></span>}
-            titre={gagnant ? `${gagnant.pseudo} gagne la manche` : "Manche finie"}
-            sousTitre={`${raison ?? ""}${v.derniere ? "C’était la dernière manche." : "La suivante arrive."}`}
-          />
-        }
-        droite={
-          <ListeJoueurs
-            etiquette="Points de la manche"
-            lignes={v.gains.flatMap(({ joueurId, gain, mots }) => {
-              const j = joueur(joueurId);
-              const total = v.joueurs.find((x) => x.joueurId === joueurId)?.points ?? 0;
-              return j ? [{ joueur: j, statut: mots > 0 ? `total\u00a0: ${nombre(total)}` : "aucun mot", valeur: gain > 0 ? signe(gain) : "0", accent: joueurId === v.gagnantId ? ("fait" as const) : ("aucun" as const) }] : [];
-            })}
-          />
-        }
-      />
-    );
-  }
-
   if (v.etape === "resultats") {
-    const froid = v.classement.reduce((a, b) => (b.sangFroid > a.sangFroid ? b : a));
-    const long = v.classement.reduce((a, b) => (b.plusLong.length > a.plusLong.length ? b : a), { joueurId: "", plusLong: "" });
+    const rien = { joueurId: "", mots: 0, plusLong: "", sangFroid: 0 };
+    const froid = v.classement.reduce((a, b) => (b.sangFroid > a.sangFroid ? b : a), rien);
+    const long = v.classement.reduce((a, b) => (b.plusLong.length > a.plusLong.length ? b : a), rien);
+    const par = (id: string) => joueur(id)?.pseudo ?? "quelqu’un";
     return (
       <Classement
         variante="ecran"
-        surtitre={froid.sangFroid > 0 ? `Sang-froid\u00a0: ${joueur(froid.joueurId)?.pseudo ?? "quelqu’un"}, ${pluriel(froid.sangFroid, "mot", "mots")} in extremis` : long.plusLong && `Mot le plus long\u00a0: ${long.plusLong}, par ${joueur(long.joueurId)?.pseudo ?? "quelqu’un"}`}
+        surtitre={froid.sangFroid > 0 ? `Sang-froid\u00a0: ${par(froid.joueurId)}, ${pluriel(froid.sangFroid, "mot trouvé", "mots trouvés")} en pleine panique` : long.plusLong && `Mot le plus long\u00a0: ${long.plusLong}, par ${par(long.joueurId)}`}
         issue={v.issue}
-        unite="pts"
         lignes={v.classement.flatMap((c) => {
           const j = joueur(c.joueurId);
-          return j ? [{ joueur: j, detail: pluriel(c.mots, "mot", "mots"), valeur: nombre(c.points) }] : [];
+          return j ? [{ joueur: j, detail: c.plusLong, valeur: pluriel(c.mots, "mot", "mots") }] : [];
         })}
       />
     );
   }
 
-  return <TeleCercle key={v.manche.numero} v={v} joueur={joueur} maintenant={maintenant} />;
+  // L’essai et le vrai jeu numérotent leurs explosions depuis 1 : sans repère, la première vraie explosion sauterait son image figée.
+  return <TeleScene key={v.entrainement ? "essai" : "jeu"} v={v} joueur={joueur} />;
 }
 
-// ---------- Le cercle ----------
+/** L’image figée, puis le souffle. `null` hors de l’explosion. */
+function useExplosion(n: number | null): "fige" | "souffle" | null {
+  const [soufflee, setSoufflee] = useState<number | null>(null);
+  useEffect(() => {
+    if (n === null) return;
+    const id = window.setTimeout(() => setSoufflee(n), FIGE_MS);
+    return () => window.clearTimeout(id);
+  }, [n]);
+  return n === null ? null : soufflee === n ? "souffle" : "fige";
+}
 
-const REFUS: Record<RefusSauter, (lettres: string) => string> = {
-  lettres: (lettres) => `sans ${lettres}`,
-  inconnu: () => "mot inconnu",
-  deja_dit: () => "déjà dit",
-};
+/** Le souffle d’un éliminé, une seule fois : ni celui déjà là quand l’écran s’ouvre (pause, télé rechargée), ni celui d’avant une explosion. */
+function useVentNeuf(n: number | null, explose: boolean): number | null {
+  const [vu, setVu] = useState(n);
+  if (explose && vu !== n) setVu(n);
+  return explose || n === vu ? null : n;
+}
 
-/** L’écran où l’on tremble : la bombe, la mèche, le cercle. Les quatre temps (`data-temps`) commandent tout le style. */
-function TeleCercle({ v, joueur, maintenant }: { v: VueJeu; joueur: (id: string) => JoueurAffiche | undefined; maintenant: () => number }) {
+/** La victime vient au milieu, devant le champignon ; celui qui était assis là se pousse. */
+const VICTIME: Place = { x: 864, y: 770, angle: 180 };
+const POUSSE = 340;
+const PION_VICTIME = 200;
+
+function TeleScene({ v, joueur }: { v: VueJeu; joueur: (id: string) => JoueurAffiche | undefined }) {
   const { fait } = v;
   const boum = v.mode === "boum" && fait?.type === "boum" ? fait : null;
-  const cercle = placesDuCercle(v.joueurs.length, CERCLE);
-  const vivants = v.joueurs.flatMap((j, i) => (j.vies > 0 || j.joueurId === boum?.joueurId ? [i] : []));
+  const phase = useExplosion(boum?.n ?? null);
+  const souffle = phase === "souffle";
+  // Le dernier mot déjà là quand l’écran s’ouvre (pause, télé rechargée) ne vole pas une deuxième fois.
+  const [dejaVole] = useState(fait?.n ?? null);
+  const vent = useVentNeuf(v.souffle?.n ?? null, phase !== null);
+  const sautes = v.joueurs.filter((j) => j.place !== null).length;
+  const palier = usePalier(v.tension, sautes, v.mode === "boum");
+  useSonBombe(v, palier);
+
+  const cercle = placesDuCercle(v.joueurs.length);
+  const debout = v.joueurs.flatMap((j, i) => (j.place === null || j.joueurId === boum?.joueurId ? [i] : []));
   // Le duel s’installe après l’explosion qui l’a créé, pas pendant.
-  const duel = vivants.length === 2;
-  const places = duel ? placesDuDuel(cercle, vivants as [number, number], CERCLE) : cercle;
-  const indice = v.joueurs.findIndex((j) => j.joueurId === v.actifId);
-  const chez = places[indice];
-  const cible = chez?.angle ?? null;
-  // L’aiguille tourne toujours dans le sens du jeu : son angle s’accumule d’un passage à l’autre.
-  // Mise à jour pendant le rendu (motif React « état dérivé d’une prop »), sans effet.
-  const [aiguille, setAiguille] = useState(cible ?? 0);
-  const voulu = cible === null ? aiguille : angleSuivant(aiguille, cible);
+  const duel = debout.length === 2 && !v.entrainement;
+  const places = duel ? placesDuDuel(cercle, debout as [number, number]) : cercle;
+  const chez = places[v.joueurs.findIndex((j) => j.joueurId === v.actifId)];
+  const enJeu = v.mode !== "depart";
+  // L’aiguille tourne toujours dans le sens du jeu : son angle s’accumule d’un passage à l’autre (état dérivé, sans effet).
+  const [aiguille, setAiguille] = useState(chez?.angle ?? 0);
+  const voulu = chez ? angleSuivant(aiguille, chez.angle) : aiguille;
   if (voulu !== aiguille) setAiguille(voulu);
 
-  // Une seule courbe : ce qui reste de mèche. Elle gonfle et rougit la bombe, et resserre l’ombre, à chaque image.
-  const meche = useRef<MecheVive>(null);
-  const corps = useRef<HTMLDivElement>(null);
-  const rouge = useRef<SVGCircleElement>(null);
-  const ombre = useRef<HTMLDivElement>(null);
-  const temps = useMeche(v.mode === "tour" ? v.meche : null, boum ? 0 : 1, maintenant, (reste) => {
-    const peur = chaleur(reste);
-    meche.current?.bruler(reste);
-    if (corps.current) corps.current.style.transform = `scale(${gonfle(reste).toFixed(3)})`;
-    rouge.current?.setAttribute("opacity", (peur * 0.92).toFixed(2));
-    if (ombre.current) {
-      ombre.current.style.transform = `scale(${(5 - 2.05 * peur).toFixed(3)})`;
-      ombre.current.style.opacity = (0.8 * peur).toFixed(3);
-    }
-  });
-  useSonBombe(v.mode === "tour" ? v.meche : null, maintenant, fait);
-
-  const pion = v.joueurs.length <= 4 ? 132 : v.joueurs.length <= 6 ? 124 : 112;
-  const centreY = duel ? DUEL.bombe : hauteurBombe(v.joueurs.length);
-  const enJeu = v.mode !== "depart";
-  const bond = !enJeu || !chez ? { x: 0, y: 0 } : duel ? { x: Math.sign(chez.x - CERCLE.x) * DUEL.bond, y: 0 } : bondVers(chez, v.joueurs.length, CERCLE);
-  const bombe = { x: CERCLE.x + bond.x, y: centreY + bond.y };
-  const vol = fait?.type === "valide" ? places[v.joueurs.findIndex((j) => j.joueurId === fait.joueurId)] : undefined;
+  const bond = !enJeu || !chez ? { x: 0, y: 0 } : duel ? { x: Math.sign(chez.x - BOMBE.x) * DUEL.bond, y: 0 } : bondVers(chez);
+  const bombe = { x: BOMBE.x + bond.x, y: BOMBE.y + bond.y };
   const actif = v.actifId ? joueur(v.actifId) : undefined;
-  const precision = [duel && enJeu && "Duel", v.manche.double && "points doublés"].filter(Boolean).join(", ");
   const parite = v.tour % 2 ? "a" : "b";
-  return (
-    <div className={`cvs-tele-scene${boum ? " cvs-tele-scene--boum" : ""}`} data-temps={enJeu ? temps : "calme"} style={{ ["--pion" as string]: `${pion}px` }}>
-      {enJeu && <p className="cvs-tele-manche">{v.manche.titre}{precision && <span>{precision}</span>}</p>}
-      <p className="sr-only" role="status">{v.mode === "tour" && actif ? `${actif.pseudo} cherche un mot avec ${[...v.lettres].join(" ")}` : ""}</p>
+  const pion = v.joueurs.length <= 4 ? 132 : v.joueurs.length <= 6 ? 124 : 112;
+  const affole = enJeu ? palier : "calme";
+  const grave = (affole === "alerte" || affole === "panique") && !souffle;
+  const rafale = vent === null ? "cvs-tele-rafale" : vent % 2 ? "cvs-tele-rafale cvs-tele-rafale--a" : "cvs-tele-rafale cvs-tele-rafale--b";
+  const style = { ["--pion" as string]: `${pion}px`, ["--tension" as string]: v.tension, ["--vol" as string]: `${dureeDuVol(v.combo)}ms` } as CSSProperties;
 
-      {/* Le noir se resserre entre la bombe et celui qui l’a. */}
-      <div className="cvs-tele-fond" aria-hidden="true">
-        {v.manche.double && <div className="cvs-tele-fond__sombre" />}
-        <div className="cvs-tele-ombre" style={{ transform: `translate(${Math.round((bombe.x + (chez?.x ?? bombe.x)) / 2)}px, ${Math.round((bombe.y + (chez?.y ?? bombe.y)) / 2)}px)` }}><div ref={ombre} /></div>
+  return (
+    <div className={`cvs-tele-scene${phase ? ` cvs-tele-scene--${phase}` : ""}`} data-palier={souffle ? "calme" : affole} style={style}>
+      <TeleDecor palier={souffle ? "calme" : affole} />
+      {souffle && <div className="cvs-tele-eclair" aria-hidden="true" />}
+      {souffle ? <TeleParticules genre="cendres" /> : grave && <TeleParticules genre="braises" />}
+
+      {/* Un souffle secoue une fois ; la tension tremble sans arrêt. Deux boîtes : les deux se cumulent. */}
+      <div className={rafale}>
+        <div className="cvs-tele-tremble">
+          {souffle && <TeleChampignon />}
+          {grave && <TeleInstruments tension={v.tension} />}
+          <ul className="cvs-tele-cercle" aria-label="Joueurs">
+            {v.joueurs.map((j, i) => {
+              const affiche = joueur(j.joueurId);
+              const assis = places[i];
+              if (!affiche || !assis) return null;
+              const victime = souffle && boum?.joueurId === j.joueurId;
+              const gene = souffle && !duel && Math.abs(assis.x - VICTIME.x) < 100;
+              const place = victime ? VICTIME : gene ? { ...assis, x: assis.x - POUSSE } : assis;
+              const role: Role = victime ? "victime" : duel ? (debout.includes(i) ? "duel" : "spectateur") : "cercle";
+              return <TeleJoueur key={j.joueurId} j={j} affiche={affiche} place={place} role={role} pion={pion} palier={affole} bombe={bombe} tient={v.mode !== "depart" && !souffle && j.joueurId === v.actifId} souffle={vent !== null && v.souffle?.joueurId === j.joueurId ? vent : null} delai={(i * 0.3) % 1} />;
+            })}
+          </ul>
+        </div>
       </div>
 
-      <div className="cvs-tele-centre" style={{ transform: `translate(${bombe.x}px, ${bombe.y}px)` }}>
-        {v.mode === "tour" && (
-          <svg className="cvs-tele-aiguille" viewBox="-44 -48 88 56" style={{ transform: `rotate(${voulu}deg) translateY(-${rayonAiguille(voulu)}px)` }} aria-hidden="true">
-            <path d="M0-40 36 0Q0-14-36 0Z" fill="var(--c-lampe)" stroke="var(--c-nuit)" strokeWidth="8" strokeLinejoin="round" />
-          </svg>
-        )}
-        {/* Deux noms pour la même animation : elle se rejoue à chaque passage sans recréer la bombe. */}
-        <div className={`cvs-tele-saut${v.mode === "tour" ? ` cvs-tele-saut--${parite}` : ""}`}>
-          <div className="cvs-tele-frisson">
-            <div ref={corps} className="cvs-tele-bombe">
-              <MecheTele ref={meche} allumee={enJeu} />
-              <Bombe angle={enJeu ? voulu : null} temps={enJeu ? temps : "calme"} rouge={rouge} />
-              {enJeu ? (
-                <p className="cvs-tele-lettres" style={{ ["--taille" as string]: `${tailleDesLettres(v.lettres)}px` }}>{v.lettres}</p>
-              ) : (
-                <p className="cvs-tele-lettres cvs-tele-lettres--titre" style={{ ["--taille" as string]: v.manche.titre.length > 8 && !v.manche.titre.includes(" ") ? "40px" : "50px" }}>{v.manche.titre}</p>
-              )}
+      {!souffle && (
+        <div className="cvs-tele-centre" style={{ transform: `translate(${bombe.x}px, ${bombe.y}px)` }}>
+          {enJeu && (
+            <svg className="cvs-tele-aiguille" viewBox="-44 -48 88 56" style={{ transform: `rotate(${voulu}deg) translateY(-${rayonAiguille(voulu)}px)` }} aria-hidden="true">
+              <path d="M0-40 36 0Q0-14-36 0Z" fill="var(--c-lampe)" stroke="var(--c-nuit)" strokeWidth="8" strokeLinejoin="round" />
+            </svg>
+          )}
+          {/* Deux noms pour la même animation : elle se rejoue à chaque passage sans recréer la bombe. */}
+          <div className={v.mode === "tour" ? `cvs-tele-saut cvs-tele-saut--${parite}` : "cvs-tele-saut"}>
+            <div className="cvs-tele-bombe" style={{ transform: `scale(${enJeu ? gonfle(v.tension) : 0.9})` }}>
+              {affole === "panique" && <><div className="cvs-tele-spectre cvs-tele-spectre--a"><Bombe angle={0} spectre="var(--c-store)" /></div><div className="cvs-tele-spectre cvs-tele-spectre--b"><Bombe angle={0} spectre="var(--c-citerne)" /></div></>}
+              <div className="cvs-tele-frisson"><Bombe angle={enJeu ? voulu : null} palier={affole} /></div>
+              <p className="cvs-tele-lettres" style={{ ["--taille" as string]: enJeu ? `${tailleDesLettres(v.lettres)}px` : "66px" }}>{enJeu ? v.lettres : v.entrainement ? "Essai" : v.duel ? "Duel" : "Prêts\u00a0?"}</p>
             </div>
           </div>
         </div>
-        {v.mode === "tour" && <div className={`cvs-tele-poussiere cvs-tele-poussiere--${parite}`} aria-hidden="true"><i /><i /><i /><i /></div>}
-        {!enJeu && v.manche.double && <p className="cvs-tele-double">Points doublés</p>}
-        {boum && (
-          <div key={boum.n} className="cvs-tele-boum">
-            <Eclat />
-            <p className="cvs-tele-boum__cri">Boum{"\u00a0"}!</p>
-          </div>
+      )}
+
+      {!souffle && <TeleMot v={v} />}
+      {v.combo > 1 && v.mode === "tour" && <p key={`combo-${v.combo}`} className="cvs-tele-combo" data-cote={bombe.x > BOMBE.x ? "gauche" : "droite"} data-fort={v.combo >= 5 || undefined}>{`×${v.combo}\u00a0!`}</p>}
+      {fait?.type === "valide" && fait.n !== dejaVole && v.mode === "tour" && (
+        <p key={`vol-${fait.n}`} className="cvs-tele-vol" aria-hidden="true" style={{ ["--taille" as string]: `${tailleDuMot(fait.mot.length)}px` }}><Mot mot={fait.mot} lettres="" /></p>
+      )}
+
+      {boum && souffle && (
+        <>
+          <p className="cvs-tele-cri">Boum{"\u00a0"}!</p>
+          {boum.exemple && <p className="cvs-tele-exemple">On pouvait dire <b>{boum.exemple}</b></p>}
+        </>
+      )}
+      {vent !== null && <TeleVent key={`vent-${vent}`} />}
+
+      <div className="cvs-tele-bandeau">
+        {boum && souffle ? (
+          <BandeauTour variante="attente" consigne={v.entrainement ? "Pour de faux, tout le monde va bien" : `${actif?.pseudo ?? "Quelqu’un"} a sauté\u00a0!`} />
+        ) : (
+          <BandeauTour joueur={actif} consigne={v.entrainement ? "Essai, pour de faux" : duel ? "Duel" : `Encore ${debout.length} debout`} />
         )}
       </div>
-
-      {/* La fumée, derrière les noms. */}
-      {boum && (
-        <div key={`fumee-${boum.n}`} className="cvs-tele-fumee" style={{ transform: `translate(${bombe.x}px, ${bombe.y}px)` }} aria-hidden="true">
-          {FUMEE.map(([x, y, t], i) => <i key={i} style={{ ["--x" as string]: `${x}px`, ["--y" as string]: `${y}px`, ["--t" as string]: t }} />)}
-        </div>
-      )}
-      <ul className="cvs-tele-cercle" aria-label="Joueurs">
-        {v.joueurs.map((j, i) => {
-          const affiche = joueur(j.joueurId);
-          const tient = j.joueurId === v.actifId && enJeu;
-          const place = places[i] && (duel || !enJeu ? places[i] : ecarter(places[i], bombe));
-          if (!affiche || !place) return null;
-          const role: Role = duel ? (vivants.includes(i) ? "duel" : "spectateur") : "cercle";
-          return <TeleJoueur key={j.joueurId} j={j} affiche={affiche} place={place} role={role} bombe={bombe} pion={pion} tient={tient} v={v} fait={fait?.joueurId === j.joueurId ? fait : null} delai={(i * 0.3) % 1} />;
-        })}
-      </ul>
-
-      {fait?.type === "valide" && vol && (
-        <p key={fait.n} className="cvs-tele-vol" aria-hidden="true" style={{ left: vol.x, top: vol.y, ["--dx" as string]: `${bombe.x - vol.x}px`, ["--dy" as string]: `${bombe.y - vol.y - 80}px`, ["--taille" as string]: `${tailleDuMot(fait.mot.length)}px` }}>
-          <Mot mot={fait.mot} lettres="" />
-        </p>
-      )}
-
-      <div className="cvs-tele-bord" aria-hidden="true" />
-      {boum && <div key={boum.n} className="cvs-tele-eclair" aria-hidden="true" />}
     </div>
   );
 }
 
-/** Dans le cercle, face à face, ou en bas à regarder le duel. */
-type Role = "cercle" | "duel" | "spectateur";
+// ---------- Le mot, toujours à la même place ----------
+
+function TeleMot({ v }: { v: VueJeu }) {
+  const { fait } = v;
+  if (v.mode === "depart") {
+    return <div className="cvs-tele-mot"><p className="cvs-tele-mot__attente">{v.entrainement ? "Un mot chacun, et personne n’est éliminé." : v.duel ? "Plus que deux. Respirez." : "Une seule vie. Le dernier debout gagne."}</p></div>;
+  }
+  const refus = v.mode === "tour" && fait?.type === "refus" && fait.joueurId === v.actifId && (v.frappe === fait.mot || v.frappe === "") ? fait : null;
+  const mot = v.frappe || refus?.mot || "";
+  const passe = v.mode === "tour" && fait?.type === "passe" && !mot ? fait : null;
+  const ouf = v.mode === "tour" && fait?.type === "valide" && fait.inExtremis && !mot ? fait : null;
+  return (
+    <div className="cvs-tele-mot" style={{ ["--taille" as string]: `${tailleDuMot(mot.length)}px` }}>
+      {mot ? (
+        <p key={refus?.n ?? "frappe"} className={refus ? "cvs-tele-frappe cvs-tele-frappe--refus" : "cvs-tele-frappe"}><Mot mot={mot} lettres={v.lettres} /></p>
+      ) : (
+        <p className="cvs-tele-mot__attente">Un mot avec <b>{v.lettres}</b></p>
+      )}
+      {refus && <p key={`r${refus.n}`} className="cvs-tele-raison">{raisonCourte(refus.raison, refus.lettres)}</p>}
+      {passe && <p key={`p${passe.n}`} className="cvs-tele-raison cvs-tele-raison--passe">{passe.pourquoi === "temps" ? `On pouvait dire ${passe.exemple}` : "Joueur parti, la bombe passe"}</p>}
+      {ouf && <p key={`o${ouf.n}`} className="cvs-tele-raison cvs-tele-raison--ouf">In extremis{"\u00a0"}!</p>}
+    </div>
+  );
+}
+
+/** Le souffle d’un éliminé : trois traits de vent, une fois. */
+function TeleVent() {
+  return (
+    <svg className="cvs-tele-vent" viewBox="0 0 1728 520" fill="none" stroke="var(--c-lampe)" strokeWidth="12" strokeLinecap="round" aria-hidden="true">
+      <path d="M40 120H820c90 0 100-104 20-104-60 0-70 74-14 78" />
+      <path d="M220 262H1240c100 0 112 116 24 116-66 0-76-80-14-86" />
+      <path d="M90 420H700c70 0 80 76 18 76-44 0-52-50-14-56" />
+    </svg>
+  );
+}
+
+// ---------- Les joueurs ----------
+
+/** Dans le cercle, face à face, en bas à regarder le duel, ou noirci devant le champignon. */
+type Role = "cercle" | "duel" | "spectateur" | "victime";
 
 interface PropsTeleJoueur {
   j: JoueurSauter;
   affiche: JoueurAffiche;
   place: Place;
   role: Role;
+  /** Côté du pion au repos, en pixels. */
+  pion: number;
+  palier: Palier;
   /** Où est la bombe : on la suit des yeux, on s’en écarte. */
   bombe: { x: number; y: number };
-  /** Côté du pion, en pixels. */
-  pion: number;
-  /** Il a la bombe, ou elle vient de sauter chez lui. */
+  /** Il a la bombe. */
   tient: boolean;
-  v: VueJeu;
-  /** Ce qui vient d’arriver à ce joueur. */
-  fait: FaitSauter | null;
+  /** Le numéro de son souffle, si c’est lui qui vient de souffler : il gonfle les joues. */
+  souffle: number | null;
   delai: number;
 }
 
-/** Un joueur : son pion, ses vies à côté, son pseudo ; dessous, ce qu’il tape ou ce qui vient de lui arriver. */
-function TeleJoueur({ j, affiche, place, role, bombe, pion, tient, v, fait, delai }: PropsTeleJoueur) {
-  const boum = v.mode === "boum" && fait?.type === "boum" ? fait : null;
-  const actif = tient && v.mode === "tour";
-  const elimine = j.vies === 0;
-  const refus = actif && fait?.type === "refus" && (v.frappe === fait.mot || v.frappe === "") ? fait : null;
-  const mot = v.frappe || refus?.mot || "";
-  const etat = actif ? " cvs-tele-joueur--actif" : boum ? " cvs-tele-joueur--touche" : elimine ? " cvs-tele-joueur--elimine" : "";
+function TeleJoueur({ j, affiche, place, role, pion, palier, bombe, tient, souffle, delai }: PropsTeleJoueur) {
+  const saute = j.place !== null && role !== "victime";
+  const vise = tient && (palier === "alerte" || palier === "panique");
+  // En duel, tout est déjà en gros : la panique n’ajoute qu’un cran.
+  const plan = !tient ? 1 : role === "duel" ? (palier === "panique" ? 1.25 : 1.1) : palier === "panique" ? grosPlan(place, pion) : Math.min(1.28, grosPlan(place, pion));
+  const base = role === "victime" ? PION_VICTIME / pion : role === "duel" ? 1.5 : role === "spectateur" ? 0.62 : 1;
   const dx = bombe.x - place.x;
   const dy = bombe.y - 60 - place.y;
   const loin = Math.hypot(dx, dy) || 1;
   const style = {
     transform: `translate(${place.x}px, ${place.y}px)`,
     ["--joueur" as string]: `var(--j-${affiche.couleur})`,
-    ["--taille" as string]: `${tailleDuMot(mot.length)}px`,
-    ["--decale" as string]: `${decalageDuMot(place.x, mot.length, LARGEUR, enHaut(place) ? bombe.x : null)}px`,
-    ["--ech" as string]: (role === "duel" ? 1.5 : role === "spectateur" ? 0.62 : 1) * (tient ? 1.28 : 1),
+    ["--ech" as string]: Math.round(base * plan * 100) / 100,
     // Sens de la bombe, vu d’ici : les pupilles y vont, le corps s’en écarte.
     ["--vx" as string]: (dx / loin).toFixed(2),
     ["--vy" as string]: (dy / loin).toFixed(2),
   } as CSSProperties;
-  const montre = role !== "spectateur";
+  const etat = tient ? " cvs-tele-joueur--actif" : saute ? " cvs-tele-joueur--saute" : "";
+  const classe = `cvs-tele-joueur cvs-tele-joueur--${role}${etat}`;
+  const frisson = role === "victime" || saute ? "cvs-tele-joueur__frisson cvs-tele-joueur__frisson--suie" : "cvs-tele-joueur__frisson";
   return (
-    <li className={`cvs-tele-joueur cvs-tele-joueur--${role}${etat}`} style={style}>
+    <li className={classe} style={style}>
       <span className="cvs-tele-joueur__pion">
-        <span className="cvs-tele-joueur__corps">
-          <span className="cvs-tele-joueur__frisson">
-            <PionJoueur joueur={affiche} taille={pion} delai={delai} statut={elimine ? "hors jeu" : undefined} />
-            {boum && <span key={boum.n} className="cvs-tele-joueur__suie" aria-hidden="true"><PionJoueur joueur={affiche} taille={pion} /></span>}
+        {vise && (
+          <svg className="cvs-tele-viseur" viewBox="-60 -60 120 120" fill="none" stroke="var(--c-lampe)" strokeWidth="5" strokeLinecap="round" aria-hidden="true">
+            <circle r="46" strokeDasharray="22 14.1" /><path d="M0-58V-38M0 58V38M-58 0H-38M58 0H38" />
+          </svg>
+        )}
+        <span key={souffle ?? 0} className={souffle === null ? "cvs-tele-joueur__corps" : "cvs-tele-joueur__corps cvs-tele-joueur__corps--souffle"}>
+          <span className={frisson}>
+            <PionJoueur joueur={affiche} delai={delai} statut={saute ? "hors jeu" : undefined} />
           </span>
         </span>
+        {vise && (
+          <svg className="cvs-tele-sueur" viewBox="0 0 100 100" fill="var(--j-ciel)" stroke="var(--c-nuit)" strokeWidth="2.5" aria-hidden="true">
+            <path d="M8 18c-5 9-7 13-7 17a7 7 0 0 0 14 0c0-4-2-8-7-17ZM92 10c-5 9-7 13-7 17a7 7 0 0 0 14 0c0-4-2-8-7-17Z" />
+          </svg>
+        )}
+        {role === "victime" && <span className="cvs-tele-fumee" aria-hidden="true"><i /><i /><i /></span>}
       </span>
-      {montre && (
-        <span className="cvs-tele-joueur__cote">
-          {elimine ? !boum && j.place !== null && <b>{rangOrdinal(j.place)}</b> : <Vies vies={j.vies} className="cvs-tele-joueur__vies" />}
-          {boum && <span key={boum.n} className="cvs-tele-joueur__tombe"><Coeur /></span>}
-        </span>
-      )}
-      {montre && <span className="cvs-tele-joueur__nom" aria-hidden="true">{affiche.pseudo}</span>}
-
-      {actif && (
-        <span className="cvs-tele-joueur__dessous">
-          {mot ? (
-            <span key={refus?.n ?? "frappe"} className={refus ? "cvs-tele-frappe cvs-tele-frappe--refus" : "cvs-tele-frappe"}><Mot mot={mot} lettres={v.lettres} /></span>
-          ) : (
-            <span className="cvs-tele-cherche">cherche un mot</span>
-          )}
-          {refus && <span className="cvs-tele-raison">{REFUS[refus.raison](v.lettres)}</span>}
-        </span>
-      )}
-      {boum && <span className="cvs-tele-joueur__dessous cvs-tele-joueur__sort"><span className="cvs-tele-raison">{boum.elimine ? "hors jeu" : "une vie en moins"}</span></span>}
-      {fait?.type === "valide" && (fait.vie || fait.inExtremis) && !actif && (
-        <span key={fait.n} className="cvs-tele-joueur__dessous cvs-tele-fete">
-          {fait.inExtremis && <span className="cvs-tele-fete__texte cvs-tele-fete__texte--froid">In extremis{"\u00a0"}!</span>}
-          {fait.vie && <span className="cvs-tele-fete__texte"><Coeur /> +1 vie</span>}
-          {fait.vie && CONFETTIS.map(([x, y, tour], i) => <i key={i} style={{ ["--x" as string]: `${x}px`, ["--y" as string]: `${y}px`, ["--tour" as string]: `${tour}deg` }} />)}
-        </span>
-      )}
-      {fait?.type === "valide" && fait.inExtremis && !actif && (
-        <svg key={`goutte-${fait.n}`} className="cvs-tele-goutte" viewBox="0 0 24 36" aria-hidden="true"><path d="M12 3C5 15 2 20 2 25a10 9 0 0 0 20 0c0-5-3-10-10-22Z" fill="var(--j-ciel)" stroke="var(--c-nuit)" strokeWidth="3" strokeLinejoin="round" /></svg>
-      )}
+      {role !== "spectateur" && <span className="cvs-tele-joueur__nom" aria-hidden="true">{affiche.pseudo}{j.place !== null && <b>{rangOrdinal(j.place)}</b>}</span>}
     </li>
   );
 }
-
-/** Arrivée de chaque confetti : distances et angles inégaux, réglés à la main. */
-const CONFETTIS = [[-170, -150, 140], [-122, -232, -80], [-64, -196, 210], [-18, -262, 60], [38, -214, -150], [84, -248, 110], [136, -176, -60], [178, -120, 190], [-196, -72, -120], [190, -46, 75]] as const;
-/** La fumée de l’explosion : où va chaque boule, et sa taille. */
-const FUMEE = [[-330, -90, 1.1], [-215, -235, 0.8], [-40, -290, 1], [170, -250, 1.2], [335, -120, 0.9], [300, 110, 1.1], [90, 190, 0.8], [-190, 165, 1.2], [-360, 60, 0.7]] as const;

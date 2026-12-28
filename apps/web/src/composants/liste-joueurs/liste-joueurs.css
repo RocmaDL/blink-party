@@ -14,5 +14,11 @@
 .bp-tele .bp-liste-joueurs--compacte .bp-liste-joueurs__valeur { font-size: var(--tv-texte); }
 .bp-tele .bp-liste-joueurs--rangee { gap: var(--e-5); }
 .bp-tele .bp-liste-joueurs--rangee .bp-pion-joueur { --cote: 56px; }
+/* Lignes chargées : le pseudo garde sa place à côté d’un état et de deux pastilles. Trop large quand même (douze W), il passe
+   à la ligne au lieu d’être coupé. Interligne en pixels entiers : la mesure du banc arrondit les hauteurs. */
+.bp-tele .bp-liste-joueurs--chargee .bp-ligne { gap: var(--e-4); padding-right: var(--e-4); font-size: var(--tv-min); line-height: 40px; }
+.bp-tele .bp-liste-joueurs--chargee .bp-ligne--nue { padding-right: 0; }
+.bp-tele .bp-liste-joueurs--chargee .bp-ligne__fin { gap: var(--e-4); font-size: var(--tv-min); }
+.bp-tele .bp-liste-joueurs--chargee .bp-ligne__titre { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
 /* Jusqu’à quatre joueurs, les lignes grandissent : la colonne ne flotte pas au milieu d’un écran vide. */
 .bp-tele .bp-liste-joueurs:not(.bp-liste-joueurs--compacte, .bp-liste-joueurs--rangee, :has(> :nth-child(5))) .bp-ligne { min-height: 116px; }
