@@ -13,8 +13,7 @@ import { HoteLocal, RefusHoteLocal, type EtatHoteLocal, type ModuleMiniJeu } fro
 import { privePour } from "../apercu/fixtures";
 import { HoteMiniJeu } from "../tele/MiniJeuTele";
 import { EcranTelephone, type PropsEcranTelephone } from "../telephone/EcranTelephone";
-// Extension écrite : `Catalogue.tsx` et `catalogue.ts` ne diffèrent que par la casse, l’assembleur les confond.
-import { trouverModule } from "./catalogue.ts";
+import { trouverModule } from "./catalogue-mini-jeux";
 import { etatPublic } from "./etat-essai";
 
 /** Les plus longs pseudos permis (12 caractères) : le pire cas pour la mise en page. */

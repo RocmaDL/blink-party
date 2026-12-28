@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { catalogue } from "./catalogue";
+import { catalogue } from "./catalogue-mini-jeux";
 
 /** Page de développement : liste des mini-jeux jouables seuls (registre + exemples). */
 export function ListeMiniJeux() {

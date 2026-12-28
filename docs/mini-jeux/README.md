@@ -48,7 +48,7 @@ L’export Godot n’est pas versionné (`apps/web/exemples/godot-*/` est dans `
 
 Page de développement : `/dev/mini-jeu` (liste), puis `/dev/mini-jeu/<id>`. Lancer le site (`npm run dev` à la racine, ou `npm run dev -w @blink/web`) ; rien n’est nécessaire côté serveur. Les fichiers de ces pages portent l’extension `dev.tsx` : `next.config.ts` ne les compile pas en production.
 
-La liste contient le registre réel (donc aussi les jeux créés par le générateur) et les exemples (`apps/web/src/dev/catalogue.ts`). La page (`apps/web/src/dev/JouerSeul.tsx`) fait tourner le **vrai module serveur dans le navigateur**, piloté par l’hôte local (`apps/server/src/mini-jeux/hote-local.ts`), avec les vrais écrans : `HoteMiniJeu` pour la télé, `EcranTelephone` pour chaque téléphone.
+La liste contient le registre réel (donc aussi les jeux créés par le générateur) et les exemples (`apps/web/src/dev/catalogue-mini-jeux.ts`). La page (`apps/web/src/dev/JouerSeul.tsx`) fait tourner le **vrai module serveur dans le navigateur**, piloté par l’hôte local (`apps/server/src/mini-jeux/hote-local.ts`), avec les vrais écrans : `HoteMiniJeu` pour la télé, `EcranTelephone` pour chaque téléphone.
 
 Réglages (bouton « Appliquer et relancer ») :
 

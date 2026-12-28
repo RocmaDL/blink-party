@@ -13,7 +13,7 @@ import { fixerVitesseHorloge } from "../mini-jeux/hotes/HoteIframe";
 import { HoteMiniJeu, TransitionClin } from "../tele/MiniJeuTele";
 import { EcranTelephone, type PropsEcranTelephone } from "../telephone/EcranTelephone";
 import { useCompteARebours } from "../lib/horloge";
-import { trouverModule } from "./catalogue";
+import { trouverModule } from "./catalogue-mini-jeux";
 import { etatPublic } from "./etat-essai";
 
 interface Reglages {
