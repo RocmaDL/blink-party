@@ -94,13 +94,13 @@ func jouer_tour_joueur(id: String, valeur: int, choix: Dictionary) -> void:
 	actif_id = id
 	# 1. annonce
 	maquette.camera.suivre(pion)
-	interface.annoncer(str(j["pseudo"]), j["couleur"], Rythme.duree("annonce_joueur"))
+	interface.annoncer(str(j["pseudo"]), j["couleur"], PictosPions.texture(str(j["astre"]), j["couleur"]))
 	interface.cartes.afficher(joueurs, id)
 	pion.afficher_pseudo(true)
 	pion.attente(true)
 	await _attendre(Rythme.duree("annonce_joueur"))
 	# 2. choix objet ou dé (la démo n’attend que 1,2 s)
-	interface.message("À toi de jouer !", 1.2)
+	interface.recit("À toi de jouer !")
 	await _attendre(1.2)
 	# 3. dé
 	de.position = pion.position + Vector3(0, pion.hauteur + 1.9, 0)
@@ -159,7 +159,7 @@ func _sauter(pion: Pion, positions: Array[Vector3], ids: PackedStringArray, rest
 
 
 func _embranchement(pion: Pion, case_id: String, choisie: String) -> void:
-	interface.message("Quelle route ?", Rythme.duree("effet_case"))
+	interface.recit("Quelle route ?")
 	for s: String in maquette.donnees.suivants(case_id):
 		(maquette.cases[s] as CasePlateau).arret()
 	await _attendre(1.2)
@@ -394,7 +394,7 @@ func _jouer_evenement(ev: Dictionary) -> void:
 			var j: Dictionary = _joueur(jid)
 			actif_id = jid
 			maquette.camera.suivre(pion)
-			interface.annoncer(str(j["pseudo"]), j["couleur"], Rythme.duree("annonce_joueur"))
+			interface.annoncer(str(j["pseudo"]), j["couleur"], PictosPions.texture(str(j["astre"]), j["couleur"]))
 			interface.cartes.afficher(joueurs, jid)
 			pion.afficher_pseudo(true)
 			_replacer_toutes(true)
@@ -437,7 +437,7 @@ func _jouer_evenement(ev: Dictionary) -> void:
 			c["pieces"] = maxi(int(c["pieces"]) + delta, 0)
 			await _etiquette_effet(pion, ("+%d" % delta) if delta >= 0 else ("−%d" % absi(delta)), Color("FFF3D6") if delta >= 0 else Color("FF6B4A"))
 		"message":
-			interface.message(str(ev.get("texte", "")), Rythme.duree("effet_case"))
+			interface.recit(str(ev.get("texte", "")))
 			await _attendre(Rythme.duree("effet_case"))
 		_:
 			pass   # type inconnu : ignoré sans erreur

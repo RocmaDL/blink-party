@@ -1,0 +1,121 @@
+/* La roulette à tartes, écrans du téléphone. Référence : 375 × 547 (iPhone SE, barres de Safari dépliées), environ 490 px
+   sous le bandeau du joueur, avec huit joueurs et trois gadgets. Plus de place : les tuiles grandissent. */
+.rlt-tour, .rlt-pari, .rlt-regarde, .rlt-verdict {
+  position: relative; flex: 1; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+  font: 400 var(--tel-texte)/1.3 var(--police-texte); color: var(--texte);
+}
+
+/* ---------- Bandeau : à qui le tour ---------- */
+.rlt-bandeau { flex: none; min-height: 44px; display: flex; align-items: center; gap: var(--e-3); padding: 2px var(--tel-marge) 6px; }
+.rlt-bandeau--moi {
+  justify-content: space-between; padding-top: 0; border-bottom: 3px solid var(--c-nuit);
+  background: var(--joueur); color: var(--joueur-texte); animation: rlt-allume 320ms var(--courbe-sortie);
+}
+.tel .rlt-bandeau__titre { font-size: 26px; }
+.rlt-bandeau--moi .rlt-vies { font-size: 24px; }
+.rlt-bandeau__qui { min-width: 0; font: 400 var(--tel-texte)/1.2 var(--police-texte); overflow-wrap: anywhere; }
+.rlt-temps { flex: none; padding: 6px var(--tel-marge) 0; }
+
+/* ---------- À moi : les gadgets ---------- */
+.rlt-gadgets { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--e-2); padding: var(--e-2) var(--tel-marge) 0; }
+.rlt-gadget {
+  box-sizing: border-box; min-width: 0; min-height: 70px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0; padding: 3px 2px 4px;
+  border: 3px solid transparent; border-radius: var(--r-bouton); background: var(--c-releve); color: var(--c-lampe); text-align: center; cursor: pointer;
+  font: 400 var(--tel-min)/17px var(--police-texte); transition: transform var(--d-instant) var(--courbe-sortie);
+}
+.rlt-gadget .rlt-dessin { font-size: 38px; margin-block: -4px; }
+.rlt-gadget:active { transform: scale(0.95); }
+.rlt-gadget[aria-pressed="true"] { border-color: var(--c-lampe); background: var(--c-rue); transform: translateY(-2px); }
+.rlt-gadget__texte { min-width: 0; display: grid; letter-spacing: -0.02em; white-space: nowrap; }
+.rlt-gadget__texte span { color: var(--c-brume); }
+/* Un ou deux gadgets : le dessin à gauche, plus grand. */
+.rlt-gadgets:not(:has(> :nth-child(3))) .rlt-gadget { flex-direction: row; gap: var(--e-2); min-height: 58px; text-align: left; }
+.rlt-gadgets:not(:has(> :nth-child(3))) .rlt-dessin { font-size: 48px; }
+.rlt-gadget--vu { border: 3px dashed var(--c-lampe); background: transparent; cursor: default; }
+
+/* ---------- À moi : viser ---------- */
+.rlt-consigne { flex: none; padding: 6px var(--tel-marge); font: 800 17px/1.2 var(--police-titre); letter-spacing: var(--approche-titre); }
+.rlt-consigne--gadget { font: 700 var(--tel-texte)/1.2 var(--police-texte); letter-spacing: 0; }
+/* Les rangées se partagent la hauteur qui reste, de 50 à 84 px chacune. Un pseudo sur deux lignes n’agrandit que la sienne. */
+.rlt-cibles { flex: 1 0 calc(var(--rangs) * 58px - 8px); max-height: calc(var(--rangs) * 92px); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(50px, auto); gap: var(--e-2); padding: 0 var(--tel-marge); }
+.rlt-cible {
+  box-sizing: border-box; min-width: 0; min-height: 50px; display: flex; align-items: center; gap: 7px; margin: 0; padding: 3px 6px;
+  border: 3px solid transparent; border-radius: var(--r-bouton); background: var(--c-releve); color: var(--c-lampe); text-align: left; cursor: pointer;
+  font: 400 var(--tel-min)/17px var(--police-texte); transition: transform var(--d-instant) var(--courbe-sortie);
+}
+.rlt-cible:active { transform: scale(0.96); }
+.rlt-cible[aria-pressed="true"] { border-color: var(--c-lampe); background: var(--c-rue); }
+.rlt-cible__texte { min-width: 0; display: grid; gap: 1px; }
+.rlt-cible__texte b { overflow-wrap: anywhere; letter-spacing: -0.02em; }
+.rlt-cible__etat { display: inline-flex; align-items: center; gap: 6px; }
+.rlt-cible__etat .rlt-vies { font-size: 16px; }
+/* Moi : bien à part, à ma couleur, avec ce que l’audace rapporte. */
+.rlt-cible--moi { grid-column: 1 / -1; justify-content: center; gap: var(--e-3); border-color: var(--c-nuit); background: var(--joueur); color: var(--joueur-texte); }
+.rlt-cible--moi[aria-pressed="true"] { border-color: var(--c-lampe); background: var(--joueur); }
+.rlt-cible--moi[disabled] { border: 3px dashed var(--c-trait); background: transparent; color: var(--c-brume); cursor: not-allowed; transform: none; }
+.rlt-cible__soi { flex: none; font: 800 var(--tel-bouton)/1 var(--police-titre); }
+/* Huit joueurs : je prends la place qui reste à côté du septième. */
+.rlt-cibles--huit .rlt-cible { gap: 4px; padding-inline: 3px; }
+.rlt-cibles--huit .rlt-cible--moi { grid-column: auto; }
+.rlt-cibles--huit .rlt-cible__soi { font-size: 17px; }
+.rlt-cibles--huit .rlt-cible__suite { display: none; }
+/* Collé en bas : si un pseudo très large fait défiler les joueurs, le bouton reste visible. */
+.rlt-bas { position: sticky; bottom: 0; z-index: 1; flex: none; margin-top: auto; background: var(--fond-profond); padding: 8px var(--tel-marge) calc(14px + var(--bas-sur, 0px)); }
+
+/* ---------- Au tour d’un autre : le pari ---------- */
+.tel .rlt-pari__question { flex: none; padding: var(--e-3) var(--tel-marge) 0; font-size: 24px; text-align: center; }
+.rlt-paris { flex: 1 1 200px; min-height: 180px; max-height: 340px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e-3); padding: var(--e-4) var(--tel-marge) var(--e-2); }
+.rlt-carte {
+  position: relative; container-type: size; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-3); margin: 0; padding: var(--e-2) 4px;
+  border: 4px solid var(--c-nuit); border-radius: var(--r-panneau); background: var(--c-releve); color: var(--c-lampe); box-shadow: var(--ombre-relief); cursor: pointer;
+  transition: transform var(--d-instant) var(--courbe-sortie);
+}
+.rlt-carte:active { transform: translateY(4px); box-shadow: var(--ombre-relief-presse); }
+.rlt-carte[aria-pressed="true"] { background: var(--joueur); color: var(--joueur-texte); }
+.rlt-carte__dessin { font-size: min(90cqw, 66cqh); transition: transform var(--d-court) var(--courbe-rebond); }
+.rlt-carte--tarte .rlt-carte__dessin { rotate: -6deg; }
+.rlt-carte--confettis .rlt-carte__dessin { rotate: 4deg; }
+.rlt-carte[aria-pressed="true"] .rlt-carte__dessin { transform: scale(1.12) rotate(-4deg); }
+.rlt-carte__nom { font: 800 19px/1 var(--police-titre); letter-spacing: -0.03em; }
+.rlt-carte__coche { position: absolute; top: -10px; right: -6px; width: 40px; height: 40px; display: grid; place-items: center; box-sizing: border-box; border: 3px solid var(--c-nuit); border-radius: 50%; background: var(--c-lampe); color: var(--c-nuit); animation: rlt-surgit 220ms var(--courbe-rebond); }
+.rlt-pari__note { flex: none; padding: var(--e-2) var(--tel-marge) 0; color: var(--texte-doux); text-align: center; }
+
+/* ---------- En bas, quand on attend ---------- */
+.rlt-bilan { flex: none; margin-top: auto; min-height: 48px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: var(--e-3); padding: var(--e-3) var(--tel-marge) calc(var(--e-4) + var(--bas-sur, 0px)); text-align: left; }
+.rlt-bilan p { font-weight: 700; text-wrap: balance; }
+.rlt-bilan .rlt-vies { font-size: 26px; }
+.rlt-serie { flex: none; display: inline-flex; gap: 6px; }
+.rlt-serie__fait, .rlt-serie__manque { width: 30px; height: 30px; box-sizing: border-box; display: grid; place-items: center; border: 3px dashed var(--c-trait); border-radius: 50%; }
+.rlt-serie__fait { border: 3px solid var(--c-lampe); background: var(--c-lampe); color: var(--c-nuit); }
+
+/* ---------- Regarder, puis le verdict ---------- */
+.rlt-scene { position: relative; z-index: 1; flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-4); padding: var(--e-4) var(--tel-marge); text-align: center; }
+.rlt-scene__image { font-size: clamp(112px, 24vh, 168px); line-height: 0; animation: rlt-surgit 420ms var(--courbe-rebond); }
+.rlt-scene__image--grande { font-size: clamp(150px, 32vh, 230px); }
+.rlt-scene .rlt-scene__manche { margin-bottom: var(--e-1); font-weight: 700; color: var(--texte-doux); }
+.tel .rlt-scene__titre { overflow-wrap: anywhere; }
+.tel .rlt-scene__titre--grand { font-size: 38px; }
+.tel .rlt-scene__titre--perte { color: var(--perte); }
+.rlt-scene .rlt-scene__texte { max-width: 30ch; margin-top: var(--e-2); text-wrap: balance; }
+.rlt-regarde--vise .rlt-scene__image { animation: rlt-tremble 700ms ease-in-out infinite alternate; }
+.rlt-rappel { flex: none; align-self: center; display: inline-flex; align-items: center; gap: var(--e-2); padding: 6px var(--e-4) 6px 10px; border: 3px solid var(--c-trait); border-radius: var(--r-pastille); font-weight: 700; }
+.rlt-scene .rlt-gain { margin-top: var(--e-3); display: grid; gap: var(--e-1); justify-items: center; }
+.rlt-gain b { font: 800 26px/1.1 var(--police-titre); font-variant-numeric: tabular-nums; }
+.rlt-gain span { color: var(--texte-doux); }
+.rlt-verdict--creme .rlt-scene__image { animation: rlt-recul 520ms var(--courbe-sortie); }
+.rlt-verdict--creme .rlt-creme { animation: rlt-splatch 260ms 60ms var(--courbe-rebond) backwards; }
+.rlt-pluie { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.rlt-pluie i { position: absolute; top: -24px; width: 11px; height: 17px; border: 2px solid var(--c-nuit); animation: rlt-tombe 2s linear both; }
+
+@keyframes rlt-allume { from { transform: translateY(-24px); } to { transform: none; } }
+@keyframes rlt-surgit { from { transform: scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes rlt-tremble { 0% { transform: rotate(-3deg); } 35% { transform: rotate(2deg) translateX(3px); } 70% { transform: rotate(-2deg) translateX(-2px); } 100% { transform: rotate(3deg); } }
+@keyframes rlt-recul { 0% { transform: none; } 25% { transform: translateY(-10px) rotate(-14deg) scale(0.94); } 100% { transform: none; } }
+@keyframes rlt-splatch { from { transform: scale(1.9); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes rlt-tombe { from { transform: translateY(0) rotate(0); } to { transform: translateY(105vh) rotate(540deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .rlt-bandeau--moi, .rlt-carte__coche, .rlt-scene__image, .rlt-regarde--vise .rlt-scene__image, .rlt-verdict--creme .rlt-scene__image, .rlt-verdict--creme .rlt-creme { animation: none; }
+  .rlt-gadget, .rlt-cible, .rlt-carte, .rlt-carte__dessin { transition: none; }
+  .rlt-pluie { display: none; }
+}

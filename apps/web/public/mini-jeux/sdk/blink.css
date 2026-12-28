@@ -1,0 +1,574 @@
+/* Fichier généré par « npm run composants » : ne pas modifier à la main.
+   Pour un mini-jeu en iframe (HTML, canvas) : <link rel="stylesheet" href="/mini-jeux/sdk/blink.css">
+   Polices, jetons de tokens.css et classes de la bibliothèque. Guide : docs/mini-jeux/protocole-blink-hote.md */
+@font-face { font-family: "Unbounded"; src: url("polices/Unbounded-wght.woff2") format("woff2"); font-style: normal; font-weight: 200 900; font-display: swap; }
+@font-face { font-family: "Atkinson Hyperlegible Next"; src: url("polices/AtkinsonHyperlegibleNext-Roman.woff2") format("woff2"); font-style: normal; font-weight: 200 800; font-display: swap; }
+@font-face { font-family: "Atkinson Hyperlegible Mono"; src: url("polices/AtkinsonHyperlegibleMono-wght.woff2") format("woff2"); font-style: normal; font-weight: 200 800; font-display: swap; }
+:root {
+  --c-outremer: #14206E;
+  --c-nuit: #0E1652;
+  --c-rue: #080D3A;
+  --c-releve: #1C2A86;
+  --c-trait: #6D78C8;
+  --c-lampe: #FFF3D6;
+  --c-brume: #B9C2F0;
+  --c-store: #FF6B4A;
+  --c-vitrine: #FFE9A8;
+  --c-blink: #FFD23F;
+  --c-argent: #DCE3FF;
+  --c-argent-fonce: #8C97D6;
+  --c-case-bleue: #3F86FF;
+  --c-case-rouge: var(--c-store);
+  --c-boutique: #33D69F;
+  --c-chaos: #FF6FD8;
+  --c-serre: #C8F290;
+  --c-lunette: var(--c-lampe);
+  --c-cueillette: #FF9A3D;
+  --c-citerne: #3FE6E6;
+  --c-feuille: #2FBF8C;
+  --c-generique: var(--c-brume);
+  --c-anneau-bleue: #A9C9FF;
+  --c-anneau-rouge: #FFB4A3;
+  --c-anneau-boutique: #A6F0D4;
+  --d-ambre: #E9A35C;
+  --d-terre: #C96F45;
+  --d-braise: #B8563A;
+  --d-allee: #2A3794;
+  --j-tomate: #FF3D2E;
+  --j-ciel: #7AB4FF;
+  --j-pomme: #C8F290;
+  --j-lilas: #9670FF;
+  --j-mandarine: #FFA114;
+  --j-lagon: #3FE6E6;
+  --j-rose: #F7699F;
+  --j-lune: #F4F1E4;
+  --fond: var(--c-outremer);
+  --fond-profond: var(--c-nuit);
+  --surface: var(--c-releve);
+  --texte: var(--c-lampe);
+  --texte-doux: var(--c-brume);
+  --trait: var(--c-trait);
+  --trait-discret: rgb(185 194 240 / 0.22);
+  --joueur: var(--j-ciel);
+  --joueur-texte: var(--c-nuit);
+  --gain: var(--c-lampe);
+  --perte: var(--c-store);
+  --erreur: var(--c-store);
+  --focus: var(--c-lampe);
+  --selection-fond: var(--c-lampe);
+  --selection-texte: var(--c-nuit);
+  --police-titre: "Unbounded", "Arial Black", system-ui, sans-serif;
+  --police-texte: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --police-code: "Atkinson Hyperlegible Mono", ui-monospace, "Cascadia Mono", monospace;
+  --tv-echelle: 1;
+  --tv-min: calc(36px * var(--tv-echelle));
+  --tv-texte: calc(44px * var(--tv-echelle));
+  --tv-chiffre: calc(56px * var(--tv-echelle));
+  --tv-titre: calc(80px * var(--tv-echelle));
+  --tv-affiche: calc(136px * var(--tv-echelle));
+  --tv-code: calc(150px * var(--tv-echelle));
+  --tel-min: 15px;
+  --tel-texte: 17px;
+  --tel-label: 15px;
+  --tel-bouton: 20px;
+  --tel-titre: 28px;
+  --tel-chiffre: 30px;
+  --tel-geant: 64px;
+  --interligne-titre: 1.08;
+  --interligne-texte: 1.5;
+  --approche-titre: -0.02em;
+  --approche-capitales: 0.12em;
+  --e-1: 4px;
+  --e-2: 8px;
+  --e-3: 12px;
+  --e-4: 16px;
+  --e-5: 24px;
+  --e-6: 32px;
+  --e-7: 48px;
+  --e-8: 64px;
+  --e-9: 96px;
+  --tv-marge-x: 96px;
+  --tv-marge-y: 54px;
+  --tel-marge: 20px;
+  --r-champ: 8px;
+  --r-bouton: 16px;
+  --r-carte: 22px;
+  --r-panneau: 32px;
+  --r-pastille: 999px;
+  --trait-pion: 6px;
+  --trait-panneau: 3px solid var(--c-trait);
+  --ombre-relief: 0 6px 0 var(--c-rue);
+  --ombre-relief-presse: 0 2px 0 var(--c-rue);
+  --tv-pion: 88px;
+  --tv-case: 96px;
+  --tv-case-blink: 128px;
+  --tv-etiquette-h: 52px;
+  --tel-cible-min: 48px;
+  --tel-bouton-h: 64px;
+  --tel-bouton-de: 200px;
+  --d-instant: 120ms;
+  --d-court: 200ms;
+  --d-moyen: 360ms;
+  --d-long: 700ms;
+  --d-clin: 470ms;
+  --d-paupiere: 600ms;
+  --d-gain: 900ms;
+  --d-achat-blink: 2400ms;
+  --d-evenement-max: 15000ms;
+  --courbe-sortie: cubic-bezier(0.22, 1, 0.36, 1);
+  --courbe-paupiere: cubic-bezier(0.65, 0, 0.35, 1);
+  --courbe-rebond: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --z-plateau: 0;
+  --z-pions: 10;
+  --z-etiquettes: 20;
+  --z-hud: 100;
+  --z-scene: 200;
+  --z-paupieres: 1000;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --d-clin: 1ms;
+    --d-paupiere: 1ms;
+    --d-gain: 1ms;
+  }
+}
+::selection { background: var(--selection-fond); color: var(--selection-texte); }
+*, *::before, *::after { box-sizing: border-box; }
+button, input { font: inherit; color: inherit; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.bp-tele, .bp-tel {
+  font-family: var(--police-texte);
+  color: var(--texte);
+  -webkit-font-smoothing: antialiased;
+  font-synthesis: none;
+}
+.bp-tele { background: var(--fond); font-size: var(--tv-texte); line-height: 1.25; }
+.bp-tel { background: var(--fond-profond); font-size: var(--tel-texte); line-height: var(--interligne-texte); }
+.bp-titre { font-family: var(--police-titre); font-weight: 800; line-height: var(--interligne-titre); letter-spacing: var(--approche-titre); text-wrap: balance; }
+.bp-chiffre { font-family: var(--police-titre); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.bp-tel :focus-visible, .bp-tele :focus-visible { outline: 4px solid var(--focus); outline-offset: 3px; }
+.bp-bouton-de {
+  width: var(--tel-bouton-de); height: var(--tel-bouton-de);
+  border-radius: 50%; border: 4px solid var(--c-nuit);
+  background: var(--joueur); color: var(--joueur-texte);
+  box-shadow: 0 10px 0 var(--c-rue);
+  display: grid; place-items: center; gap: var(--e-2);
+  font: 800 24px/1 var(--police-titre);
+  transition-property: transform, box-shadow; transition-duration: var(--d-instant);
+}
+.bp-bouton-de:active { transform: translateY(8px); box-shadow: 0 2px 0 var(--c-rue); }
+.bp-entete {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--e-3);
+  padding: var(--e-3) var(--tel-marge);
+  background: var(--joueur); color: var(--joueur-texte);
+  border-bottom: 3px solid var(--c-nuit);
+}
+.bp-entete--bouton {
+  width: 100%; border: 0; text-align: left; font: inherit; cursor: pointer;
+}
+.bp-entete__pseudo { font: 800 20px/1.1 var(--police-titre); }
+.bp-entete__tour { font: 700 var(--tel-label)/1 var(--police-texte); }
+.bp-compteur { display: inline-flex; align-items: center; gap: var(--e-2); }
+.bp-compteur svg { width: 1.5em; height: auto; flex: none; }
+.bp-compteur__valeur { font: 800 var(--tel-chiffre)/1 var(--police-titre); font-variant-numeric: tabular-nums; }
+.bp-compteur__nom { font-size: var(--tel-label); color: var(--texte-doux); }
+.bp-objets { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--e-3); }
+.bp-objet {
+  min-height: 104px; padding: var(--e-3) var(--e-2);
+  border: 3px solid var(--c-trait); border-radius: var(--r-carte);
+  background: var(--surface);
+  display: grid; justify-items: center; align-content: center; gap: var(--e-2);
+  font: 700 var(--tel-label)/1.15 var(--police-texte); text-align: center; color: var(--texte);
+}
+.bp-objet[aria-pressed="true"] { border-color: var(--joueur); box-shadow: inset 0 0 0 3px var(--joueur); }
+.bp-objet--vide { border-style: dashed; background: transparent; color: var(--texte-doux); }
+.bp-chrono { height: 12px; border-radius: var(--r-pastille); background: var(--surface); overflow: hidden; }
+.bp-chrono > i { display: block; height: 100%; background: var(--joueur); transform-origin: left; animation: bp-chrono 10s linear forwards; }
+@keyframes bp-chrono { to { transform: scaleX(0); } }
+.bp-etiquette {
+  display: inline-block; height: var(--tv-etiquette-h); padding: 0 18px;
+  border: 4px solid var(--c-nuit); border-radius: var(--r-pastille);
+  background: var(--joueur); color: var(--c-nuit);
+  font: 700 var(--tv-min)/44px var(--police-texte);
+  white-space: nowrap; max-width: 12ch; overflow: hidden; text-overflow: ellipsis;
+}
+.bp-code { font: 700 var(--tv-code)/1 var(--police-code); letter-spacing: 0.08em; color: var(--c-lampe); }
+.bp-bandeau {
+  display: inline-flex; align-items: center; gap: 18px;
+  padding: 14px 28px; border-radius: var(--r-pastille);
+  background: var(--c-lampe); color: var(--c-nuit);
+  font: 700 var(--tv-texte)/1.1 var(--police-texte);
+  box-shadow: 0 6px 0 var(--c-rue);
+}
+.bp-bloc-titre { display: grid; gap: var(--e-4); min-width: 0; }
+.bp-bloc-titre p { margin: 0; }
+.bp-bloc-titre__corps { display: grid; gap: var(--e-3); justify-items: start; min-width: 0; }
+.bp-bloc-titre .bp-bloc-titre__titre { margin: 0; max-width: 100%; font: 800 var(--tv-titre)/var(--interligne-titre) var(--police-titre); letter-spacing: var(--approche-titre); text-wrap: balance; overflow-wrap: anywhere; }
+.bp-bloc-titre__surtitre { font: 700 var(--tv-texte)/1.1 var(--police-texte); color: var(--texte-doux); }
+.bp-bloc-titre__sous-titre { font: 700 var(--tv-texte)/1.2 var(--police-texte); color: var(--texte-doux); }
+.bp-bloc-titre__corps > .bp-cadre-media { margin-bottom: var(--e-3); }
+.bp-bloc-titre--reponse .bp-bloc-titre__corps, .bp-bloc-titre--chiffre .bp-bloc-titre__corps { animation: bp-bloc-titre-arrivee 420ms var(--courbe-rebond) both; }
+.bp-bloc-titre--centre, .bp-bloc-titre--centre .bp-bloc-titre__corps { justify-items: center; text-align: center; }
+.bp-bloc-titre--long .bp-bloc-titre__titre { font-size: calc(var(--tv-titre) * 0.8); }
+.bp-bloc-titre--chiffre { gap: var(--e-2); }
+.bp-bloc-titre--chiffre .bp-bloc-titre__titre { font-size: var(--tv-affiche); line-height: 1; font-variant-numeric: tabular-nums; }
+@keyframes bp-bloc-titre-arrivee { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .bp-bloc-titre .bp-bloc-titre__corps { animation: none; }
+}
+.bp-bouton {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--e-3);
+  min-height: var(--tel-bouton-h); min-width: var(--tel-cible-min);
+  padding: 0 var(--e-6);
+  border: 3px solid var(--c-nuit); border-radius: var(--r-bouton);
+  background: var(--joueur); color: var(--joueur-texte);
+  font: 800 var(--tel-bouton)/1.1 var(--police-titre);
+  text-align: center; text-decoration: none;
+  box-shadow: var(--ombre-relief);
+  transition: transform var(--d-instant) var(--courbe-sortie);
+  cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.bp-bouton:active { transform: translateY(4px); box-shadow: var(--ombre-relief-presse); }
+.bp-bouton[disabled] { background: var(--surface); color: var(--texte-doux); box-shadow: none; transform: none; cursor: not-allowed; }
+.bp-bouton--large { width: 100%; padding: 0 var(--e-3); }
+.bp-bouton--secondaire { background: transparent; color: var(--texte); border-color: var(--trait); box-shadow: none; }
+.bp-bouton--secondaire:active { transform: translateY(2px); box-shadow: none; }
+.bp-bouton--secondaire[disabled] { background: transparent; border-style: dashed; }
+.bp-bouton--blink { background: var(--c-blink); color: var(--c-nuit); }
+.bp-bouton--moyen { min-height: 52px; padding: 0 var(--e-4); font-size: var(--tel-texte); }
+.bp-bouton--compact { min-height: var(--tel-cible-min); padding: 0 var(--e-3); font-size: var(--tel-texte); box-shadow: none; }
+.bp-bouton--compact:active { transform: translateY(2px); box-shadow: none; }
+.bp-bouton--carre { width: 52px; min-height: 52px; padding: 0; font-size: var(--tel-titre); }
+.bp-bouton--fait[disabled] { color: var(--texte); cursor: default; }
+.bp-bouton__points { display: inline-flex; gap: var(--e-1); }
+.bp-bouton__points i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: bp-bouton-point 900ms var(--courbe-paupiere) infinite alternate; }
+.bp-bouton__points i:nth-child(2) { animation-delay: 170ms; }
+.bp-bouton__points i:nth-child(3) { animation-delay: 310ms; }
+@keyframes bp-bouton-point { from { opacity: 0.25; } to { opacity: 1; } }
+.bp-tele .bp-bouton { min-height: 84px; padding: 0 44px; background: var(--c-lampe); color: var(--c-nuit); font-size: var(--tv-texte); }
+.bp-tele .bp-bouton--secondaire { background: transparent; color: var(--texte); }
+.bp-tele .bp-bouton--blink { background: var(--c-blink); }
+.bp-tele .bp-bouton--carre { width: 84px; padding: 0; }
+.bp-tele .bp-bouton[disabled] { background: var(--surface); color: var(--texte-doux); }
+@media (prefers-reduced-motion: reduce) {
+  .bp-bouton { transition: none; }
+  .bp-bouton__points i { animation: none; }
+}
+.bp-cadre-media { margin: 0; min-width: 0; display: grid; gap: var(--e-2); }
+.bp-cadre-media__cadre { box-sizing: border-box; position: relative; max-width: 100%; border: var(--trait-panneau); border-radius: var(--r-carte); background: var(--c-nuit); overflow: hidden; }
+.bp-cadre-media__cadre > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.bp-cadre-media__repli { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--e-3); text-align: center; color: var(--texte-doux); font: 700 var(--tel-label)/1.3 var(--police-texte); }
+.bp-cadre-media__legende { color: var(--texte-doux); font: 400 var(--tel-label)/1.3 var(--police-texte); }
+.bp-cadre-media--libre { width: 100%; }
+.bp-tele .bp-cadre-media { gap: var(--e-3); }
+.bp-tele .bp-cadre-media--libre > .bp-cadre-media__cadre { border-radius: var(--r-panneau); }
+.bp-tele .bp-cadre-media__repli, .bp-tele .bp-cadre-media__legende { font-size: var(--tv-min); }
+.bp-champ { display: flex; flex-direction: column; gap: var(--e-2); width: 100%; text-align: left; }
+.bp-champ__etiquette { font: 700 var(--tel-label)/1.2 var(--police-texte); color: var(--texte-doux); }
+.bp-champ__rangee { display: flex; align-items: center; gap: var(--e-2); }
+.bp-champ__saisie {
+  width: 100%; min-width: 0; height: 56px; padding: 0 var(--e-4);
+  border: 3px solid var(--trait); border-radius: var(--r-champ);
+  background: var(--c-rue); color: var(--texte);
+  font: 700 22px/1.2 var(--police-texte);
+}
+.bp-champ__saisie::placeholder { color: var(--texte-doux); font-weight: 400; opacity: 1; }
+.bp-champ__saisie:focus-visible { border-color: var(--joueur); outline: none; }
+.bp-champ__saisie[disabled] { border-style: dashed; color: var(--texte-doux); cursor: not-allowed; }
+.bp-champ__note { display: flex; align-items: center; gap: var(--e-2); margin: 0; font: 400 var(--tel-label)/1.3 var(--police-texte); color: var(--texte-doux); }
+.bp-champ--erreur .bp-champ__saisie { border-color: var(--erreur); }
+.bp-champ--erreur .bp-champ__note { color: var(--texte); font-weight: 700; }
+.bp-champ--erreur .bp-champ__note .bp-icone { color: var(--erreur); }
+.bp-champ--nombre { text-align: center; }
+.bp-champ--nombre .bp-champ__saisie { height: 88px; text-align: center; font: 800 48px/1 var(--police-titre); font-variant-numeric: tabular-nums; }
+.bp-champ--nombre .bp-champ__saisie::placeholder { font-weight: 800; opacity: 0.55; }
+.bp-champ--nombre .bp-champ__note { justify-content: center; }
+.bp-choix { display: grid; gap: var(--e-2); width: 100%; }
+.bp-choix__option {
+  box-sizing: border-box; min-width: 0; min-height: 56px; display: flex; align-items: center; justify-content: center; gap: var(--e-3); padding: var(--e-2);
+  border: 3px solid var(--trait); border-radius: var(--r-bouton); background: transparent; color: var(--texte);
+  font: 800 18px/1.15 var(--police-titre); text-align: center;
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transition: transform var(--d-instant) var(--courbe-sortie);
+}
+.bp-choix__option:active { transform: translateY(2px); }
+.bp-choix__option[aria-pressed="true"] { border-color: var(--c-nuit); background: var(--joueur); color: var(--joueur-texte); }
+.bp-choix__option[disabled] { cursor: not-allowed; transform: none; }
+.bp-choix__option[disabled]:not([aria-pressed="true"]) { border-style: dashed; color: var(--texte-doux); }
+.bp-choix__texte { min-width: 0; display: grid; gap: var(--e-1); overflow-wrap: anywhere; }
+.bp-choix__texte small { font: 400 var(--tel-label)/1.2 var(--police-texte); }
+.bp-choix--cartes .bp-choix__option { min-height: 76px; justify-content: flex-start; padding: var(--e-3); font: 700 var(--tel-texte)/1.15 var(--police-texte); text-align: left; }
+.bp-choix--cartes .bp-choix__option:not([aria-pressed="true"]) small { color: var(--texte-doux); }
+.bp-choix--reponses { gap: var(--e-3); }
+.bp-choix--reponses .bp-choix__option { min-height: var(--tel-bouton-h); justify-content: flex-start; padding: var(--e-2) var(--e-4) var(--e-2) var(--e-2); background: var(--surface); font: 700 var(--tel-texte)/1.2 var(--police-texte); text-align: left; }
+.bp-choix--reponses .bp-choix__option[aria-pressed="true"] { background: var(--joueur); }
+.bp-choix__lettre { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: var(--r-champ); background: var(--c-nuit); color: var(--c-lampe); font: 800 18px/1 var(--police-titre); }
+@media (prefers-reduced-motion: reduce) {
+  .bp-choix__option { transition: none; }
+}
+.bp-classement { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--e-2); }
+.bp-classement__ligne {
+  box-sizing: border-box; display: flex; align-items: center; gap: var(--e-3); min-width: 0; min-height: 56px;
+  padding: 0 var(--e-3); border: 3px solid transparent; border-radius: var(--r-bouton); background: var(--surface);
+  animation: bp-classement-arrivee var(--d-moyen) var(--courbe-rebond) both;
+}
+.bp-classement__ligne--premier { min-height: 72px; border-color: var(--c-lampe); }
+.bp-classement__ligne--moi { border-color: var(--joueur); }
+.bp-classement__rang { flex: none; min-width: 1.4ch; font: 800 22px/1 var(--police-titre); font-variant-numeric: tabular-nums; text-align: center; }
+.bp-classement__pion { flex: none; display: flex; justify-content: center; }
+.bp-classement__nom { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 var(--tel-texte)/1.2 var(--police-texte); }
+.bp-classement__detail { flex: none; font: 400 var(--tel-label)/1.2 var(--police-texte); color: var(--texte-doux); font-variant-numeric: tabular-nums; }
+.bp-classement__valeur { flex: none; font: 800 20px/1 var(--police-titre); font-variant-numeric: tabular-nums; text-align: right; }
+.bp-classement__nombre { display: inline-block; min-width: calc(var(--chiffres) * 1ch); }
+.bp-classement__valeur small { font: 700 var(--tel-label)/1 var(--police-texte); color: var(--texte-doux); }
+.bp-classement-insere { display: grid; gap: var(--e-3); }
+.bp-classement__departage { margin: 0; font: 700 var(--tel-label)/1.3 var(--police-texte); color: var(--texte); text-wrap: balance; }
+.bp-tele .bp-classement__departage { font-size: var(--tv-min); }
+.bp-classement-ecran { display: grid; gap: var(--e-4); align-content: center; }
+.bp-classement-ecran__surtitre, .bp-classement-ecran__note { margin: 0; color: var(--texte-doux); }
+.bp-tele .bp-classement-ecran { box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: var(--e-5); height: 100%; max-width: 1400px; margin: 0 auto; padding-top: var(--e-4); }
+.bp-tele .bp-classement-ecran > p { flex: none; }
+.bp-tele .bp-classement-ecran > .bp-classement { display: flex; flex-direction: column; min-height: 0; }
+.bp-tele .bp-classement-ecran .bp-classement__ligne { flex: 0 1 var(--haut); min-height: 64px; }
+.bp-tele .bp-classement-ecran .bp-classement__ligne--premier { flex-basis: var(--haut-premier); min-height: 92px; }
+.bp-tele .bp-classement-ecran__surtitre { font-weight: 700; }
+.bp-tele .bp-classement-ecran__note { font-size: var(--tv-min); }
+.bp-tele .bp-classement { --haut: 84px; --haut-premier: 116px; gap: 10px; }
+.bp-tele .bp-classement__ligne { gap: var(--e-5); min-height: var(--haut); padding: 0 var(--e-6) 0 var(--e-5); border-radius: var(--r-carte); background: var(--c-nuit); }
+.bp-tele .bp-classement__ligne--premier { min-height: var(--haut-premier); background: var(--c-releve); }
+.bp-tele .bp-classement__rang { min-width: 64px; font-size: var(--tv-chiffre); }
+.bp-tele .bp-classement__pion { width: 88px; }
+.bp-tele .bp-classement__ligne--premier .bp-pion-joueur { --cote: 88px; }
+.bp-tele .bp-classement__nom { font-size: var(--tv-texte); }
+.bp-tele .bp-classement__detail { font-size: var(--tv-texte); font-weight: 700; }
+.bp-tele .bp-classement__valeur { min-width: 120px; font-size: var(--tv-chiffre); }
+.bp-tele .bp-classement__valeur small { font-size: var(--tv-texte); }
+.bp-tele .bp-classement:not(:has(> :nth-child(5))) { --haut: 116px; --haut-premier: 156px; }
+.bp-tele .bp-classement:not(:has(> :nth-child(4))) { --haut: 140px; --haut-premier: 184px; }
+@keyframes bp-classement-arrivee { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .bp-classement__ligne { animation: none; }
+}
+.bp-clavier {
+  flex: 0 1 304px; min-height: 226px; margin-top: auto; box-sizing: border-box; display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(54px, 1fr)) minmax(60px, 1.1fr);
+  padding: var(--e-1) 0 calc(var(--e-2) + var(--bas-sur, 0px)); background: var(--c-rue);
+  touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+}
+.bp-clavier__touche {
+  grid-column: span 2; position: relative; display: block; min-width: 0; margin: 0; padding: 3px 2px; border: 0; background: none; color: var(--c-lampe);
+  touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; cursor: pointer;
+}
+.tel .bp-clavier__touche { touch-action: none; }
+.bp-clavier__touche--decalee { grid-column: 1 / span 5; padding-left: calc(60% + 2px); }
+.bp-clavier__touche--effacer { grid-column: span 5; }
+.bp-clavier__touche--envoyer { grid-column: 1 / -1; padding: 5px 4px 0; }
+.bp-clavier__cap {
+  position: relative; box-sizing: border-box; display: grid; place-items: center; width: 100%; height: 100%; border-radius: var(--r-champ);
+  background: var(--c-releve); font: 700 23px/1 var(--police-texte); pointer-events: none;
+}
+.bp-clavier__signe { position: absolute; top: 4px; right: 3px; width: 10px; height: 10px; color: var(--c-brume); }
+.bp-clavier__signe svg { display: block; width: 100%; height: 100%; }
+.bp-clavier__touche--effacer .bp-clavier__cap { background: var(--d-allee); font-size: var(--tel-texte); }
+.bp-clavier__touche--envoyer .bp-clavier__cap { border-radius: var(--r-bouton); background: var(--joueur); color: var(--joueur-texte); font: 800 var(--tel-bouton)/1 var(--police-titre); }
+.bp-clavier__touche--envoyer[aria-disabled="true"] .bp-clavier__cap { background: var(--c-releve); color: var(--texte-doux); }
+.bp-clavier__touche:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.bp-clavier__touche[data-appui] { z-index: 2; }
+.bp-clavier__touche[data-appui] .bp-clavier__cap { background: var(--c-lampe); color: var(--c-nuit); }
+.bp-clavier__touche--lettre[data-appui] .bp-clavier__cap { transform: translateY(-34px) scale(1.3); }
+.bp-clavier__touche--envoyer[data-appui] .bp-clavier__cap { transform: translateY(2px); }
+@media (prefers-reduced-motion: reduce) {
+  .bp-clavier__touche--lettre[data-appui] .bp-clavier__cap { transform: none; }
+}
+.bp-colonnes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e-8); align-items: center; width: 100%; height: 100%; }
+.bp-colonnes--etroite { grid-template-columns: 480px minmax(0, 1fr); gap: var(--e-7); }
+.bp-colonnes--large { grid-template-columns: minmax(0, 1fr) 744px; gap: var(--e-7); }
+.bp-colonnes--classement { grid-template-columns: minmax(0, 1fr) 920px; gap: var(--e-7); }
+.bp-colonnes__cote { display: grid; gap: var(--e-5); align-content: center; min-width: 0; }
+.bp-ecran-centre {
+  box-sizing: border-box; flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: var(--e-3);
+  padding: var(--e-5) var(--tel-marge); overflow-y: auto; text-align: center;
+  font: 400 var(--tel-texte)/var(--interligne-texte) var(--police-texte); color: var(--texte);
+}
+.bp-ecran-centre p { margin: 0; }
+.bp-ecran-centre__texte { max-width: 34ch; text-wrap: pretty; }
+.bp-ecran-centre .bp-ecran-centre__texte > p + p { margin-top: var(--e-2); }
+.bp-ecran-centre .bp-ecran-centre__doux { max-width: 34ch; color: var(--texte-doux); }
+.bp-ecran-centre .bp-ecran-centre__titre { margin: 0; font: 800 var(--tel-titre)/var(--interligne-titre) var(--police-titre); letter-spacing: var(--approche-titre); text-wrap: balance; }
+.bp-ecran-centre__geant { max-width: 100%; font: 800 var(--tel-geant)/1 var(--police-titre); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.bp-ecran-centre__geant--perte { color: var(--perte); }
+.bp-tele .bp-ecran-centre { height: 100%; gap: var(--e-5); font-size: var(--tv-texte); }
+.bp-tele .bp-ecran-centre .bp-ecran-centre__titre { font-size: var(--tv-titre); }
+.bp-tele .bp-ecran-centre__geant { font-size: var(--tv-affiche); }
+.bp-ecran-centre--envoye .bp-ecran-centre__pion { animation: bp-ecran-centre-saut 520ms var(--courbe-rebond) both; }
+.bp-ecran-centre--envoye .bp-ecran-centre__geant, .bp-ecran-centre--resultat .bp-ecran-centre__geant { animation: bp-ecran-centre-arrivee var(--d-moyen) var(--courbe-rebond) both; }
+@keyframes bp-ecran-centre-saut { 0% { transform: scale(0.8); } 45% { transform: translateY(-14px) scale(1.06, 0.98); } 100% { transform: none; } }
+@keyframes bp-ecran-centre-arrivee { from { opacity: 0; transform: scale(0.7); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .bp-ecran-centre__pion, .bp-ecran-centre .bp-ecran-centre__geant { animation: none; }
+}
+.bp-gabarit {
+  box-sizing: border-box; flex: 1; min-height: 0; width: 100%; display: grid; grid-template-rows: minmax(15%, auto) minmax(0, 1fr) minmax(auto, 30%); gap: var(--e-3);
+  padding: var(--e-5) var(--tel-marge) calc(var(--e-5) + var(--bas-sur, env(safe-area-inset-bottom, 0px))); overflow-y: auto;
+  font: 400 var(--tel-texte)/var(--interligne-texte) var(--police-texte); color: var(--texte);
+}
+.bp-gabarit p { margin: 0; }
+.bp-gabarit__haut { display: flex; flex-direction: column; gap: var(--e-2); }
+.bp-gabarit__consigne { text-wrap: pretty; }
+.bp-gabarit__milieu { min-height: 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-3); text-align: center; }
+.bp-gabarit__bas { display: flex; flex-direction: column; gap: var(--e-3); justify-content: flex-end; }
+.bp-gabarit__bas > p { color: var(--texte-doux); }
+.bp-gabarit--plein, .bp-gabarit--clavier { grid-template-rows: auto minmax(0, 1fr) auto; }
+.bp-gabarit--plein .bp-gabarit__milieu { align-items: stretch; justify-content: flex-start; }
+.bp-gabarit--clavier .bp-gabarit__milieu { align-items: stretch; justify-content: flex-start; gap: var(--e-4); padding-top: var(--e-3); }
+.bp-gabarit .bp-ecran-centre { padding: 0; }
+.bp-gabarit:has(.bp-champ__saisie:focus) { grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--e-2); padding-block: var(--e-3); }
+.bp-gabarit:has(.bp-champ__saisie:focus) .bp-gabarit__consigne, .bp-gabarit:has(.bp-champ__saisie:focus) .bp-gabarit__bas > p { display: none; }
+.bp-gabarit:has(.bp-champ__saisie:focus) .bp-gabarit__milieu { gap: var(--e-2); padding-top: 0; }
+.bp-gabarit .bp-champ--nombre .bp-champ__saisie:focus { height: 64px; }
+.bp-icone { flex: none; display: block; }
+.bp-ligne {
+  box-sizing: border-box; display: flex; align-items: center; gap: var(--e-3); width: 100%; min-width: 0; min-height: 64px;
+  padding: var(--e-1) var(--e-3);
+  border: 3px solid transparent; border-radius: var(--r-bouton);
+  background: var(--surface); color: var(--texte); text-align: left;
+  font: 700 var(--tel-texte)/1.15 var(--police-texte);
+  transition: transform var(--d-court) var(--courbe-rebond);
+}
+.bp-ligne__texte { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bp-ligne__titre { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.bp-ligne__detail { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font-size: var(--tel-label); font-weight: 400; color: var(--texte-doux); }
+.bp-ligne__fin { flex: none; display: inline-flex; align-items: center; gap: var(--e-2); color: var(--texte-doux); font-variant-numeric: tabular-nums; }
+.bp-ligne--partiel .bp-ligne__fin, .bp-ligne--fait .bp-ligne__fin { color: var(--texte); }
+.bp-ligne--fait { border-color: var(--c-lampe); }
+.bp-ligne--nue { min-height: 48px; padding: 0; border: 0; background: transparent; }
+button.bp-ligne { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button.bp-ligne:active { transform: scale(0.98); }
+button.bp-ligne[aria-pressed="true"] { border-color: var(--joueur); background: var(--c-rue); }
+button.bp-ligne[disabled] { border: 3px dashed var(--trait); background: transparent; color: var(--texte-doux); cursor: not-allowed; transform: none; }
+.bp-tele .bp-ligne { gap: 20px; min-height: 84px; padding: 0 var(--e-6) 0 var(--e-4); border-radius: var(--r-carte); background: var(--c-nuit); font-size: var(--tv-texte); line-height: 1.1; }
+.bp-tele .bp-ligne__titre { display: block; white-space: nowrap; text-overflow: ellipsis; }
+.bp-tele .bp-ligne__detail { font-size: var(--tv-min); }
+.bp-tele .bp-ligne__fin { gap: var(--e-5); font-size: var(--tv-texte); white-space: nowrap; }
+.bp-tele .bp-ligne--partiel, .bp-tele .bp-ligne--fait { background: var(--c-releve); }
+.bp-tele .bp-ligne--fait { transform: scale(1.015); }
+.bp-tele .bp-ligne--nue { gap: var(--e-4); min-height: 60px; padding: 0; background: transparent; font-size: var(--tv-texte); transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .bp-ligne { transition: none; }
+}
+.bp-liste-joueurs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--e-2); align-content: center; }
+.bp-liste-joueurs > li { min-width: 0; }
+.bp-liste-joueurs__pion { flex: none; display: flex; }
+.bp-liste-joueurs__valeur { color: var(--texte); font-weight: 800; }
+.bp-liste-joueurs--compacte { gap: 0; }
+.bp-liste-joueurs--rangee { display: flex; flex-wrap: wrap; gap: var(--e-3); }
+.bp-tele .bp-liste-joueurs { gap: 10px; }
+.bp-tele .bp-liste-joueurs--compacte { gap: 0; }
+.bp-tele .bp-liste-joueurs--compacte .bp-pion-joueur { --cote: 52px; }
+.bp-tele .bp-liste-joueurs--compacte .bp-ligne__fin { gap: var(--e-4); font-size: var(--tv-min); }
+.bp-tele .bp-liste-joueurs--compacte .bp-liste-joueurs__valeur { font-size: var(--tv-texte); }
+.bp-tele .bp-liste-joueurs--rangee { gap: var(--e-5); }
+.bp-tele .bp-liste-joueurs--rangee .bp-pion-joueur { --cote: 56px; }
+.bp-tele .bp-liste-joueurs:not(.bp-liste-joueurs--compacte, .bp-liste-joueurs--rangee, :has(> :nth-child(5))) .bp-ligne { min-height: 116px; }
+.bp-message {
+  box-sizing: border-box; display: flex; align-items: center; gap: var(--e-3); width: 100%; margin: 0; padding: var(--e-3) var(--e-4);
+  border: 3px solid var(--trait); border-radius: var(--r-champ); background: var(--surface); color: var(--texte); text-align: left;
+  font: 700 var(--tel-texte)/1.3 var(--police-texte);
+  animation: bp-message-arrivee 240ms var(--courbe-sortie) both;
+}
+.bp-message--info > .bp-icone { color: var(--texte-doux); }
+.bp-message--succes { border-color: var(--c-lampe); }
+.bp-message--erreur { border-color: var(--erreur); }
+.bp-message--erreur > .bp-icone { color: var(--erreur); }
+.bp-tele .bp-message { width: auto; gap: var(--e-4); padding: var(--e-4) var(--e-5); border-radius: var(--r-carte); background: var(--c-nuit); font-size: var(--tv-texte); line-height: 1.2; }
+@keyframes bp-message-arrivee { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .bp-message { animation: none; }
+}
+.bp-mini-carte { position: relative; display: block; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; border-radius: var(--r-carte); background: var(--c-nuit); color: var(--c-lampe); overflow: hidden; }
+button.bp-mini-carte { cursor: pointer; touch-action: manipulation; }
+button.bp-mini-carte:active .bp-mini-carte__dessin { transform: scale(0.98); }
+.bp-mini-carte__dessin { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.bp-mini-carte__loupe { position: absolute; right: 8px; bottom: 8px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--c-lampe); color: var(--c-nuit); }
+.bp-mini-carte__route { fill: none; stroke: var(--c-trait); stroke-width: 7; stroke-linecap: round; }
+.bp-mini-carte__navette { fill: none; stroke: var(--c-argent); stroke-width: 5; stroke-dasharray: 2 13; stroke-linecap: round; }
+.bp-mini-carte__case > path:first-child { stroke: var(--c-nuit); stroke-width: 2.5; }
+.bp-mini-carte__case--perle circle { fill: var(--c-brume); stroke: var(--c-nuit); stroke-width: 2; }
+.bp-mini-carte__case--hors { opacity: 0.25; }
+.bp-mini-carte__route--ouverte { stroke: var(--c-lampe); }
+.bp-mini-carte__route--fermee { stroke-dasharray: 0.1 12; stroke-width: 5; opacity: 0.7; }
+.bp-mini-carte__case--fermee { opacity: 0; }
+.bp-mini-carte__citerne rect { fill: var(--c-nuit); stroke: var(--c-citerne); stroke-width: 2.5; }
+.bp-mini-carte__citerne circle { fill: var(--c-argent); }
+.bp-mini-carte__citerne text { fill: var(--c-lampe); font: 800 21px/1 var(--police-titre); font-variant-numeric: tabular-nums; }
+.bp-mini-carte__zone { fill: none; stroke: var(--c-trait); stroke-width: 50; stroke-linecap: round; stroke-linejoin: round; opacity: 0.45; }
+.bp-mini-carte__zone--choisie { stroke: var(--joueur); opacity: 0.6; }
+.bp-mini-carte__quartier { cursor: pointer; outline: none; }
+.bp-mini-carte__nom { fill: var(--c-lampe); stroke: var(--c-nuit); stroke-width: 3; }
+.bp-mini-carte__quartier text { fill: var(--c-nuit); font: 800 23px/1 var(--police-titre); }
+.bp-mini-carte__quartier--choisi .bp-mini-carte__nom { fill: var(--joueur); stroke: var(--c-lampe); }
+.bp-mini-carte__quartier:focus-visible .bp-mini-carte__nom { stroke: var(--focus); stroke-width: 6; }
+.bp-mini-carte__repere { fill: var(--c-lampe); stroke: var(--c-nuit); stroke-width: 3; stroke-linejoin: round; }
+.bp-mini-carte__anneau { fill: none; stroke: var(--pion); stroke-width: 4; }
+.bp-mini-carte__onde { fill: none; stroke: var(--pion); stroke-width: 4; transform-box: fill-box; transform-origin: center; animation: bp-mini-carte-onde 1.8s ease-out infinite; }
+@keyframes bp-mini-carte-onde { from { transform: scale(1); opacity: 0.9; } 70%, to { transform: scale(1.55); opacity: 0; } }
+.bp-mini-carte__trajet path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.bp-mini-carte__trajet--pale { opacity: 0.25; }
+.bp-mini-carte__bord { stroke: var(--c-nuit); stroke-width: 36; }
+.bp-mini-carte__bande { stroke: var(--trajet); stroke-width: 29; }
+.bp-mini-carte__creux { display: none; stroke: var(--c-nuit); stroke-width: 19; }
+.bp-mini-carte__trajet--2 .bp-mini-carte__creux { display: inline; }
+.bp-mini-carte__trajet--3 .bp-mini-carte__bande { stroke-dasharray: 1 30; }
+.bp-mini-carte__trajet .bp-mini-carte__suite { stroke: var(--trajet); stroke-width: 29; opacity: 0.4; }
+.bp-mini-carte__cible { cursor: pointer; }
+.bp-mini-carte__touche { fill: none; stroke: transparent; stroke-width: 44; stroke-linecap: round; stroke-linejoin: round; pointer-events: stroke; }
+.bp-mini-carte__lettre { fill: var(--trajet); stroke: var(--c-nuit); stroke-width: 4; }
+.bp-mini-carte__cible text { fill: var(--c-nuit); font: 800 20px/1 var(--police-titre); }
+@media (prefers-reduced-motion: reduce) {
+  .bp-mini-carte__onde { animation: none; opacity: 0; }
+  button.bp-mini-carte:active .bp-mini-carte__dessin { transform: none; }
+}
+.bp-minuteur { flex: none; width: 100%; height: 12px; border-radius: var(--r-pastille); background: var(--surface); overflow: hidden; transition: transform var(--d-court) var(--courbe-sortie); }
+.bp-minuteur > i { display: block; height: 100%; background: var(--joueur); transform-origin: left; transition: transform 100ms linear; }
+.bp-minuteur--urgent { transform: scaleY(1.5); }
+.bp-minuteur--urgent > i { background: var(--c-store); }
+.bp-minuteur-chiffre { display: inline-block; min-width: 2ch; font: 800 var(--tel-chiffre)/1 var(--police-titre); font-variant-numeric: tabular-nums; text-align: right; }
+.bp-minuteur-chiffre--urgent { color: var(--c-store); animation: bp-minuteur-battement 1s var(--courbe-sortie) infinite; }
+@keyframes bp-minuteur-battement { from { transform: scale(1.14); } 40%, to { transform: none; } }
+.bp-tele .bp-minuteur { height: 20px; background: var(--c-nuit); }
+.bp-tele .bp-minuteur:not(.bp-minuteur--urgent) > i { background: var(--c-lampe); }
+.bp-tele .bp-minuteur-chiffre { font-size: var(--tv-chiffre); }
+@media (prefers-reduced-motion: reduce) {
+  .bp-minuteur, .bp-minuteur > i { transition: none; }
+  .bp-minuteur-chiffre--urgent { animation: none; }
+}
+.bp-panneau { box-sizing: border-box; display: flex; flex-direction: column; gap: var(--e-3); min-width: 0; padding: var(--e-4); border: var(--trait-panneau); border-radius: var(--r-carte); background: var(--surface); color: var(--texte); }
+.bp-panneau--serre { gap: var(--e-2); padding: var(--e-3); }
+.bp-panneau--nuit { background: var(--c-nuit); }
+.bp-tel .bp-panneau--nuit { background: var(--c-rue); }
+.bp-panneau--contour { background: transparent; }
+.bp-panneau__titre { margin: 0; font: 800 22px/var(--interligne-titre) var(--police-titre); letter-spacing: var(--approche-titre); text-wrap: balance; }
+.bp-tele .bp-panneau { gap: var(--e-5); padding: var(--e-6); border-radius: var(--r-panneau); }
+.bp-tele .bp-panneau--serre { gap: var(--e-3); padding: var(--e-5); }
+.bp-tele .bp-panneau__titre { font-size: var(--tv-chiffre); }
+.bp-pion-joueur { --cote: var(--pion, 40px); display: inline-flex; align-items: center; gap: var(--e-2); min-width: 0; }
+.bp-tele .bp-pion-joueur { --cote: var(--pion, 64px); gap: var(--e-3); }
+.bp-pion-joueur__pion { position: relative; flex: none; display: block; width: var(--cote); height: var(--cote); transition: transform var(--d-court) var(--courbe-rebond); }
+.bp-pion-joueur__pion > .pion-boite { width: 100% !important; height: 100% !important; }
+.bp-pion-joueur--coche .bp-pion-joueur__pion { transform: translateY(-6%); }
+.bp-pion-joueur__coche {
+  position: absolute; right: -12%; bottom: -10%; width: 50%; height: 50%; display: grid; place-items: center;
+  border-radius: 50%; background: var(--c-lampe); color: var(--c-nuit); outline: 3px solid var(--c-nuit);
+  animation: bp-pion-joueur-coche 260ms var(--courbe-rebond) both;
+}
+.bp-pion-joueur__coche .bp-icone { width: 76%; height: 76%; stroke-width: 4; }
+@keyframes bp-pion-joueur-coche { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: none; } }
+.bp-pion-joueur__nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 var(--tel-texte)/1.2 var(--police-texte); }
+.bp-tele .bp-pion-joueur__nom { font-size: var(--tv-texte); }
+.bp-pion-joueur--pastille .bp-pion-joueur__nom { padding: var(--e-1) var(--e-3); border-radius: var(--r-pastille); background: var(--joueur); color: var(--c-nuit); }
+.bp-tele .bp-pion-joueur--pastille .bp-pion-joueur__nom { padding: var(--e-1) 18px; font-size: var(--tv-min); }
+.bp-pion-joueur--colonne { flex-direction: column; text-align: center; }
+.bp-pion-joueur--colonne .bp-pion-joueur__nom { max-width: 100%; }
+@media (prefers-reduced-motion: reduce) {
+  .bp-pion-joueur__pion { transition: none; }
+  .bp-pion-joueur__coche { animation: none; }
+}

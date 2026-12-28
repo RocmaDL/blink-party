@@ -1,0 +1,38 @@
+/* Le clavier maison, au téléphone. À poser en bas d’une colonne flex, sur toute la largeur.
+   Dix touches par rangée : 36 à 42 px de large, tout l’écran. Les zones d’appui se touchent, bords compris (aucun appui dans le vide) :
+   l’exception « clavier maison » de docs/mini-jeux/normes.md en dépend ;
+   seul le dessin des touches laisse un joint. */
+.bp-clavier {
+  flex: 0 1 304px; min-height: 226px; margin-top: auto; box-sizing: border-box; display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(54px, 1fr)) minmax(60px, 1.1fr);
+  padding: var(--e-1) 0 calc(var(--e-2) + var(--bas-sur, 0px)); background: var(--c-rue);
+  touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+}
+.bp-clavier__touche {
+  grid-column: span 2; position: relative; display: block; min-width: 0; margin: 0; padding: 3px 2px; border: 0; background: none; color: var(--c-lampe);
+  touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; cursor: pointer;
+}
+.tel .bp-clavier__touche { touch-action: none; }
+/* Le vide à gauche du W répond pour lui ; sa touche reste dessinée à sa place d’AZERTY. */
+.bp-clavier__touche--decalee { grid-column: 1 / span 5; padding-left: calc(60% + 2px); }
+.bp-clavier__touche--effacer { grid-column: span 5; }
+.bp-clavier__touche--envoyer { grid-column: 1 / -1; padding: 5px 4px 0; }
+.bp-clavier__cap {
+  position: relative; box-sizing: border-box; display: grid; place-items: center; width: 100%; height: 100%; border-radius: var(--r-champ);
+  background: var(--c-releve); font: 700 23px/1 var(--police-texte); pointer-events: none;
+}
+.bp-clavier__signe { position: absolute; top: 4px; right: 3px; width: 10px; height: 10px; color: var(--c-brume); }
+.bp-clavier__signe svg { display: block; width: 100%; height: 100%; }
+.bp-clavier__touche--effacer .bp-clavier__cap { background: var(--d-allee); font-size: var(--tel-texte); }
+.bp-clavier__touche--envoyer .bp-clavier__cap { border-radius: var(--r-bouton); background: var(--joueur); color: var(--joueur-texte); font: 800 var(--tel-bouton)/1 var(--police-titre); }
+.bp-clavier__touche--envoyer[aria-disabled="true"] .bp-clavier__cap { background: var(--c-releve); color: var(--texte-doux); }
+.bp-clavier__touche:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+/* À l’appui : la lettre monte au-dessus du pouce, sans délai. */
+.bp-clavier__touche[data-appui] { z-index: 2; }
+.bp-clavier__touche[data-appui] .bp-clavier__cap { background: var(--c-lampe); color: var(--c-nuit); }
+.bp-clavier__touche--lettre[data-appui] .bp-clavier__cap { transform: translateY(-34px) scale(1.3); }
+.bp-clavier__touche--envoyer[data-appui] .bp-clavier__cap { transform: translateY(2px); }
+
+/* Mouvement réduit : la touche change de couleur, elle ne monte plus. */
+@media (prefers-reduced-motion: reduce) {
+  .bp-clavier__touche--lettre[data-appui] .bp-clavier__cap { transform: none; }
+}

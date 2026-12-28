@@ -2,17 +2,29 @@
   "name": "blink-party",
   "private": true,
   "type": "module",
-  "workspaces": ["apps/*", "packages/*"],
-  "engines": { "node": ">=22" },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "bash scripts/demarrer.sh",
     "e2e": "node tests/e2e/lancer.mjs",
     "nouveau-mini-jeu": "node scripts/nouveau-mini-jeu.mjs",
+    "verifier-mini-jeu": "node scripts/mini-jeu/verifier.mjs",
+    "composants": "node apps/web/scripts/composants.mjs",
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "build": "npm run build --workspaces --if-present",
     "soiree": "bash scripts/soiree.sh",
-    "plateau:exporter": "bash apps/plateau-godot/outils/exporter.sh"
+    "sauvegarder": "bash scripts/sauvegarder.sh",
+    "plateau:exporter": "bash apps/plateau-godot/outils/exporter.sh",
+    "blind-test:catalogue": "node scripts/blind-test-catalogue.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0"
   }
 }

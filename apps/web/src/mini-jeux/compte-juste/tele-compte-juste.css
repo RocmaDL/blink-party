@@ -1,0 +1,77 @@
+/* Mini-jeu « Compte juste » : écrans Télé (canevas 1920 × 1080). L’établi, le bocal, sa toile et ses pièces ; le reste vient de la bibliothèque. */
+
+/* Le décor remplit l’écran, derrière la zone de jeu (150 px en haut, marges sûres sur les autres bords). */
+.cj-decor { position: absolute; left: calc(-1 * var(--tv-marge-x)); right: calc(-1 * var(--tv-marge-x)); bottom: calc(-1 * var(--tv-marge-y)); height: 1080px; }
+.cj-decor > img, .cj-decor > svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+.cj-decor--question::after, .cj-decor--classement::after { content: ""; position: absolute; inset: 0; background: var(--c-nuit); opacity: 0.4; }
+.cj-decor--classement::after { opacity: 0.8; }
+.cj-decor ~ * { position: relative; }
+
+.cj-score { display: inline-block; }
+.cj-unite { display: inline-block; min-width: 2.75ch; text-align: left; }
+
+/* Dans le cadre de l’introduction, il s’arrête aux coins du cadre (24 px de marge intérieure). */
+.cj-intro { position: relative; width: calc(100% + 48px); height: calc(100% + 48px); margin: -24px; border-radius: var(--r-panneau); overflow: hidden; }
+.cj-intro .cj-decor { inset: 0; height: auto; }
+.cj-intro .cj-bocal { left: 50%; bottom: 36px; transform: translateX(-50%) scale(0.66); transform-origin: bottom; }
+
+.cj-montre, .cj-cote { position: relative; width: 100%; height: 100%; }
+.cj-cote { height: 876px; } /* design-ok: la hauteur de la zone de jeu, pour poser le bocal sur l’établi */
+.cj-minuteur { width: 100%; position: absolute; left: 0; bottom: 0; }
+
+/* Le bocal est posé sur l’établi, au même endroit d’un écran à l’autre. */
+.cj-bocal { position: absolute; bottom: 66px; left: 0; }
+.cj-montre .cj-bocal { left: 50%; transform: translateX(-50%); }
+.cj-trace { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.cj-objet { position: absolute; display: block; line-height: 0; }
+.cj-image { display: block; background-size: 900% 100%; background-repeat: no-repeat; }
+
+/* La toile s’enroule dans le bourrelet du col quand le pot s’ouvre, et retombe. */
+.cj-toile { position: absolute; inset: 0; transform-origin: 50% 66px; }
+.cj-toile--bouge { animation: cj-leve 320ms var(--courbe-paupiere) both, cj-tombe 320ms var(--courbe-paupiere) forwards; }
+.cj-toile--leve { animation: cj-leve 320ms var(--courbe-paupiere) both; }
+@keyframes cj-leve { from { transform: none; } to { transform: scale(0.72, 0); } }
+@keyframes cj-tombe { from { transform: scale(0.72, 0); } to { transform: none; } }
+
+.cj-etiquette { position: absolute; left: 50%; top: 54%; box-sizing: border-box; width: max-content; max-width: 84%; margin: 0; padding: 14px 32px 18px; border: 6px solid var(--c-nuit); border-radius: var(--r-carte); background: var(--c-lampe); color: var(--c-nuit); text-align: center; text-wrap: balance; font: 800 48px/1.12 var(--police-titre); transform: translate(-50%, -50%) rotate(-2deg); } /* design-ok: une étiquette cousue sur la toile */
+.cj-etiquette[data-troue] { top: 44%; font-size: 44px; } /* le trou reste visible dessous */
+.cj-etiquette[data-bouge] { animation: cj-efface 120ms linear both; }
+@keyframes cj-efface { to { opacity: 0; } }
+
+/* À la révélation, les pièces s’allument du fond vers le haut ; les réponses arrivent ensuite. */
+.cj-vague { position: absolute; inset: 0; animation: cj-allume 160ms var(--courbe-sortie) both; }
+.cj-objet--eteint { opacity: 0.4; }
+@keyframes cj-allume { from { opacity: 0.4; } to { opacity: 1; } }
+.cj-apres { animation: cj-arrive 240ms var(--courbe-sortie) 1480ms both; }
+@keyframes cj-arrive { from { opacity: 0; } to { opacity: 1; } }
+
+/* Les pièces qui entrent par le col, ou qui jaillissent du trou et tombent de l’établi. */
+.cj-chute { position: absolute; inset: 0; }
+.cj-piece { position: absolute; margin-left: -56px; line-height: 0; animation-duration: 640ms; animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.6); animation-fill-mode: both; } /* design-ok: une chute accélère, aucune courbe des jetons ne le fait */
+.cj-piece--entre { top: 80px; animation-name: cj-entre; }
+.cj-piece--sort { bottom: 66px; animation-name: cj-sort; animation-duration: 760ms; animation-timing-function: linear; }
+@keyframes cj-entre { 0% { opacity: 0; transform: translateY(-330px); } 12% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+@keyframes cj-sort {
+  0% { opacity: 0; transform: scale(0.5); }
+  8% { opacity: 1; }
+  20% { transform: translate(calc(var(--cj-x) * 0.2), -56px); }
+  40% { transform: translate(calc(var(--cj-x) * 0.4), -62px); }
+  60% { transform: translate(calc(var(--cj-x) * 0.6), -18px); }
+  80% { transform: translate(calc(var(--cj-x) * 0.8), 76px); }
+  96% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--cj-x), 260px); }
+}
+
+/* Sur le téléphone, le même pot fermé, en petit : c’est lui qu’il faut regarder à la télé. */
+.cj-mini { position: relative; display: block; width: 186px; height: 126px; margin: var(--e-5) auto 0; }
+.cj-mini .cj-bocal { bottom: 0; transform: scale(0.3); transform-origin: 0 100%; }
+
+/* Version calme : rien ne se déplace. Chaque pièce apparaît au col ou devant le trou, assez longtemps pour être comptée. */
+@media (prefers-reduced-motion: reduce) {
+  .cj-piece { animation-name: cj-calme; animation-duration: 420ms !important; animation-timing-function: linear; }
+  .cj-piece--entre { transform: translateY(-190px); }
+  .cj-piece--sort { transform: translate(calc(var(--cj-x) * 0.4), 40px); }
+  .cj-apres { animation-delay: 0ms; }
+  .cj-vague { animation: none; }
+}
+@keyframes cj-calme { 0%, 100% { opacity: 0; } 15%, 85% { opacity: 1; } }

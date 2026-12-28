@@ -2,12 +2,14 @@ extends Node
 ## Aide de capture (hors production) : actif seulement si l’on passe `-- --capture=<png>`
 ## en arguments utilisateur. Attend `--apres=<secondes>` puis enregistre l’image rendue
 ## par la caméra du jeu et quitte. Ne jamais lancer avec --headless (rendu factice).
+## `--sans-hud` cache toute l’interface : fond pour dessiner une maquette de HUD.
 
 var _sortie: String = ""
 var _delai: float = 3.0
 var _ecoule: float = 0.0
 var _images: Array[String] = []
 var _instants: Array[float] = []
+var _sans_hud: bool = false
 
 
 func _ready() -> void:
@@ -22,11 +24,17 @@ func _ready() -> void:
 			_sortie = morceaux[0]
 			for t: String in morceaux[1].split(","):
 				_instants.append(float(t))
+	_sans_hud = OS.get_cmdline_user_args().has("--sans-hud")
 	set_process(_sortie != "")
 
 
 func _process(delta: float) -> void:
 	_ecoule += delta
+	if _sans_hud:
+		for n: Node in get_tree().root.find_children("*", "CanvasLayer", true, false):
+			(n as CanvasLayer).visible = false
+		for n: Node in get_tree().root.find_children("*", "Label3D", true, false):
+			(n as Label3D).visible = false
 	if _instants.size() > 0:
 		if _ecoule >= _instants[0]:
 			_enregistrer("%s-%02d.png" % [_sortie, int(_instants[0] * 10)])

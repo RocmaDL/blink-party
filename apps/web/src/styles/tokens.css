@@ -36,6 +36,11 @@
   --c-case-rouge: var(--c-store);
   --c-boutique: #33D69F;   /* 7,70:1 */
   --c-chaos: #FF6FD8;      /* 5,83:1 */
+  --c-serre: #C8F290;      /* case Serre : achat d’une Graine */
+  --c-lunette: var(--c-lampe);    /* case Lunette : envoyer le Blink dans un quartier */
+  --c-cueillette: #FF9A3D; /* case Cueillette : le pommier */
+  --c-citerne: #3FE6E6;    /* case Citerne : les pièces perdues par tous */
+  --c-feuille: #2FBF8C;    /* feuille de la pomme (décor de la case) */
   --c-generique: var(--c-brume);
   --c-anneau-bleue: #A9C9FF;      /* anneau intérieur des cases (décor) */
   --c-anneau-rouge: #FFB4A3;

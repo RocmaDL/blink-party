@@ -10,7 +10,6 @@ export const caseChaos: ModuleCase = {
   declencheur: "arret",
   poids: "petit",
   dureeSceneSecondes: 6,
-  texteTele: ({ joueur }) => `${joueur.pseudo} tombe sur le Chaos.`,
   resoudre({ api, joueur }) {
     const r = api.reglages;
     const enRattrapage = api.estEnRattrapage(joueur.id);

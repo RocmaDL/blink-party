@@ -5,6 +5,11 @@ uniform vec3 fond : source_color = vec3(0.0784, 0.1255, 0.4314);
 uniform vec3 fond_bas : source_color = vec3(0.0549, 0.0863, 0.3216);
 uniform vec3 etoile : source_color = vec3(1.0, 0.953, 0.839);
 
+// Crépuscule : lueur du couchant au bas de l’image. La caméra regarde toujours vers le bas, un dégradé selon la direction
+// du regard ne se verrait donc pas.
+uniform float soir : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 lueur : source_color = vec3(0.847, 0.420, 0.373);
+
 float hash(vec3 p) {
 	p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
 	p *= 17.0;
@@ -14,6 +19,7 @@ float hash(vec3 p) {
 void sky() {
 	vec3 d = normalize(EYEDIR);
 	vec3 col = mix(fond_bas, fond, smoothstep(-0.5, 0.6, d.y));
+	col = mix(col, lueur, soir * smoothstep(0.25, 1.15, SCREEN_UV.y));
 	float total = 0.0;
 	for (int i = 0; i < 3; i++) {
 		float echelle = 38.0 + float(i) * 34.0;

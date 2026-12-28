@@ -1,189 +1,305 @@
 class_name Quartier
 extends Node3D
-## Un quartier du plateau (Potager, Observatoire, Port spatial, Verger d’astéroïdes).
-## La classe de base fournit les outils de pose du décor ; chaque quartier surcharge
-## `_decorer()`. Le décor haut reste derrière le chemin vu de la caméra (qui regarde
-## toujours vers l’extérieur de la boucle) pour ne jamais cacher une case.
+## Un quartier du plateau (Potager, Observatoire, Port spatial, Verger d’astéroïdes, Clairière).
+## La classe de base cherche les lieux et pose les objets ; chaque quartier surcharge `_attractions()` et `_decorer()`.
+##
+## Le décor n’est pas semé au hasard : il est composé en petites scènes (une serre et ses cultures, une parabole et ses
+## cristaux…), éloignées les unes des autres pour laisser des zones calmes. Chaque objet déclare sa place à
+## l’`Occupation` partagée : rien ne se superpose, rien ne cache une case ni un pion depuis la caméra de suivi.
 
-const K: String = "res://assets/tiers/kenney/"
-const NAT: String = K + "nature-kit/"
-const ESP: String = K + "space-kit/"
-const PLA: String = K + "platformer-kit/"
-const LAMPE: Color = Color("FFF3D6")
-const BOIS: Color = Color("B77A4A")
-## Direction (plan) qui s’éloigne de la caméra, par quartier : « derrière » le chemin.
-const AXE_VUE: Dictionary = {
-	"potager": Vector2(0, -1), "observatoire": Vector2(1, 0),
-	"port": Vector2(0, 1), "verger": Vector2(-1, 0),
+const Formes = preload("res://scripts/plateau/formes.gd")
+const Occupation = preload("res://scripts/plateau/occupation.gd")
+const MODELES: String = "res://assets/modeles/"
+const EPAISSEUR_TRAIT: float = 3.0
+## Rayon au sol et hauteur des modèles Blender, à l’échelle 1 (mètres).
+const GABARITS: Dictionary = {
+	"arbre": Vector2(1.35, 4.0), "pommier": Vector2(1.35, 3.6), "carotte": Vector2(0.92, 2.0), "navet": Vector2(0.92, 1.6),
+	"chou": Vector2(0.88, 0.9), "citrouille": Vector2(0.90, 1.5), "rocher": Vector2(1.05, 1.1), "cristaux": Vector2(0.85, 1.6),
+	"parabole": Vector2(1.10, 2.8),
 }
+## Amplitude du balancement par modèle (voir `shaders/vent.gdshaderinc`) ; absent : l’objet ne bouge pas.
+const VENT: Dictionary = {"arbre": 0.018, "pommier": 0.018, "carotte": 0.045, "navet": 0.045, "chou": 0.02}
+const VENT_PLANTE: float = 0.10
+## Emprise de la Station : trois disques côte à côte (x vers la droite de la caméra, z vers elle, rayon).
+const EMPRISE_STATION: Array = [Vector3(-0.85, 0.1, 0.95), Vector3(0.15, 0.1, 0.95), Vector3(1.15, 0.1, 0.80)]
+const ECHELLE_STATION: float = 0.86
+const HAUT_STATION: float = 3.4
+## Deux Stations voisines partagent une devanture : pas deux boutiques à moins de cela (m).
+const ECART_STATIONS: float = 7.5
 
 var nom: String = ""
 var donnees: DonneesPlateau
 var terrain: Terrain
+var occupation: Occupation
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+## Angle de la caméra de suivi dans ce quartier (degrés) : les façades lui font face.
+var yaw_camera: float = 0.0
+var stations: Array[Vector2] = []      # centres des Stations posées
+var attractions: Dictionary = {}       # « serre », « pie »… -> Node3D au pied du modèle, avant (+Z) vers la caméra
 var _cases_q: Array[String] = []
-var _centre_ring: Vector2 = Vector2(15, 15)
+var _scenes: Array[Vector2] = []       # centres des petites scènes déjà posées
 
 
-## Coroutine : le décor se pose par tranches (voir `Tranches`).
-func construire(q: String, d: DonneesPlateau, t: Terrain) -> void:
+## Coroutine (voir `Tranches`). D’abord ce qui a une place imposée : l’attraction et les Stations, près de leur case.
+## `decorer` vient ensuite, quand tous les quartiers ont pris ces places.
+func preparer(q: String, d: DonneesPlateau, t: Terrain, o: Occupation, yaw: float) -> void:
 	nom = q
 	donnees = d
 	terrain = t
+	occupation = o
+	yaw_camera = yaw
 	rng.seed = 20261218 + hash(q)
 	for cid: String in d.ordre_ids:
 		if d.quartier(cid) == q and d.navette_de_case(cid) == 0:
 			_cases_q.append(cid)
+	await _attractions()
+	await _stations()
+
+
+## Coroutine : le reste du décor.
+func decorer() -> void:
 	await _decorer()
+
+
+## Coroutine : l’attraction du quartier, près de sa case.
+func _attractions() -> void:
+	for id: String in Attractions.CASES:
+		for cid: String in _cases_q:
+			if donnees.type_case(cid) == str(Attractions.CASES[id]):
+				await _attraction(id, cid)
 
 
 func _decorer() -> void:
 	pass
 
 
-## Boîte englobante (plan) des cases du quartier, élargie de `marge`.
-func zone(marge: float = 8.0) -> Rect2:
-	var mini: Vector2 = Vector2(1e9, 1e9)
-	var maxi: Vector2 = Vector2(-1e9, -1e9)
-	for cid: String in _cases_q:
-		var p: Vector3 = donnees.position_case(cid)
-		mini = mini.min(Vector2(p.x, p.z))
-		maxi = maxi.max(Vector2(p.x, p.z))
-	return Rect2(mini - Vector2(marge, marge), (maxi - mini) + Vector2(marge, marge) * 2.0)
+# ---------------------------------------------------------------- repères et lieux
+
+## Du repère de la caméra (x à droite, z vers elle) au plan du plateau.
+func vers_plan(local: Vector2) -> Vector2:
+	var a: float = deg_to_rad(yaw_camera)
+	return Vector2(cos(a), -sin(a)) * local.x + Vector2(sin(a), cos(a)) * local.y
 
 
-func _derriere(p: Vector2, haut: float) -> bool:
-	if haut < 1.2:
-		return true
-	var q: String = terrain.case_proche(p)
-	var pc: Vector3 = donnees.position_case(q)
-	var axe: Vector2 = AXE_VUE.get(nom, Vector2(0, -1))
-	return (p - Vector2(pc.x, pc.z)).dot(axe) > 0.6 + haut * 0.25
+## Vrai si toute l’emprise tient autour de `p` : place libre, et aucune case cachée.
+func tient(p: Vector2, emprise: Array, haut: float) -> bool:
+	for e: Vector3 in emprise:
+		var c: Vector2 = p + vers_plan(Vector2(e.x, e.y))
+		if not occupation.libre(c, e.z):
+			return false
+		if haut > 0.5 and occupation.masque(c, e.z, terrain.hauteur_sol(c.x, c.y) + haut):
+			return false
+	return true
 
 
-## Point libre dans le quartier : entre `dmin` et `dmax` du chemin, sur l’île.
-func point_libre(dmin: float, dmax: float, haut: float = 0.0, marge_bord: float = 1.0, essais: int = 400) -> Variant:
-	var z: Rect2 = zone()
-	for _i: int in range(essais):
-		var p: Vector2 = Vector2(rng.randf_range(z.position.x, z.end.x), rng.randf_range(z.position.y, z.end.y))
-		if terrain.sdf(p) > -marge_bord:
-			continue
-		if terrain.quartier_au_point(p) != nom:
-			continue
-		var d: float = terrain.distance_chemin(p)
+## Lieu d’une nouvelle scène : la place qui tient et qui s’éloigne le plus des autres scènes, à `repos` mètres au moins.
+## `dmin`, `dmax` : distance au chemin. Renvoie null si le quartier est plein.
+## `denivele` : pente tolérée sous un objet plat (m).
+func lieu(emprise: Array, haut: float, repos: float, dmin: float = 1.5, dmax: float = 6.0, denivele: float = 9.0) -> Variant:
+	await Tranches.ceder(self)
+	var choix: Variant = null
+	var mieux: float = 0.0
+	var liste: Array = occupation.places.get(nom, [])
+	for place: Array in liste:
+		var d: float = place[1]
 		if d < dmin or d > dmax:
 			continue
-		if not _derriere(p, haut):
+		var p: Vector2 = place[0]
+		var ecart: float = 30.0
+		for s: Vector2 in _scenes:
+			ecart = minf(ecart, p.distance_to(s))
+		if ecart < repos:
 			continue
-		return p
-	return null
+		var note: float = minf(ecart, repos * 1.7) + rng.randf() * repos * 0.5
+		if note > mieux and tient(p, emprise, haut) and (denivele > 5.0 or terrain_penche(p) < denivele):
+			mieux = note
+			choix = p
+	if choix != null:
+		_scenes.append(choix)
+	return choix
 
 
-func semer(chemin: String, nombre: int, dmin: float, dmax: float, echelle: float, variation: float = 0.25, contour: bool = true, teinte: Color = Color.WHITE, haut: float = 0.0, dy: float = -0.04) -> Array[Node3D]:
-	var res: Array[Node3D] = []
-	for _k: int in range(nombre):
-		await Tranches.ceder(self)
-		var p: Variant = point_libre(dmin, dmax, haut)
-		if p == null:
-			continue
-		var pp: Vector2 = p
-		var n: Node3D = _modele(chemin, contour, 2.5, teinte)
-		n.scale = Vector3.ONE * echelle * (1.0 + rng.randf_range(-variation, variation))
-		n.rotation.y = rng.randf() * TAU
-		n.position = Vector3(pp.x, terrain.hauteur_sol(pp.x, pp.y) + dy, pp.y)
-		add_child(n)
-		res.append(n)
-	return res
+## Altitude où poser un objet de rayon `r` : presque au point le plus bas de son emprise, pour qu’il ne flotte pas. Un
+## objet dont le socle descend profond se pose plus haut (`part` proche de 1), pour que la pente n’en couvre rien.
+func altitude(p: Vector2, r: float, part: float = 0.2) -> float:
+	var bas: float = terrain.hauteur_maillage(p.x, p.y)
+	var haut: float = bas
+	for i: int in range(6):
+		var q: Vector2 = p + Vector2.from_angle(TAU * i / 6.0) * r * 0.8
+		var h: float = terrain.hauteur_maillage(q.x, q.y)
+		bas = minf(bas, h)
+		haut = maxf(haut, h)
+	return lerpf(bas, haut, part)
 
 
-func poser(chemin: String, p: Vector2, echelle: float, rot_deg: float = 0.0, dy: float = 0.0, contour: bool = true, teinte: Color = Color.WHITE) -> Node3D:
+func hasard(mini: float, maxi: float) -> float:
+	return rng.randf_range(mini, maxi)
+
+
+# ---------------------------------------------------------------- pose
+
+## Pose un modèle Blender (`assets/modeles/`) si sa place est libre ; `rot` : degrés, par rapport à la caméra.
+func modele(fichier: String, p: Vector2, echelle: float = 1.0, rot: float = 0.0) -> Node3D:
+	var g: Vector2 = GABARITS.get(fichier, Vector2(0.8, 1.0)) * echelle
+	if not tient(p, [Vector3(0, 0, g.x)], g.y):
+		return null
 	await Tranches.ceder(self)
-	var n: Node3D = _modele(chemin, contour, 3.0, teinte)
+	var n: Node3D = OutilsMesh.modele(MODELES + fichier + ".glb", true, EPAISSEUR_TRAIT, Color.WHITE, float(VENT.get(fichier, 0.0)))
 	n.scale = Vector3.ONE * echelle
-	n.rotation_degrees.y = rot_deg
-	n.position = Vector3(p.x, terrain.hauteur_sol(p.x, p.y) + dy, p.y)
-	add_child(n)
+	_installer(n, p, g.x, rot)
 	return n
 
 
-func _modele(chemin: String, contour: bool, ep: float, teinte: Color) -> Node3D:
-	if chemin.contains("space-kit"):
-		return OutilsMesh.modele_centre(chemin, contour, ep, teinte)
-	return OutilsMesh.modele(chemin, contour, ep, teinte)
-
-
-func boite(taille: Vector3) -> BoxMesh:
-	var b: BoxMesh = BoxMesh.new()
-	b.size = taille
-	return b
-
-
-func prim(mesh: Mesh, couleur: Color, pos: Vector3, parent: Node3D = null, contour: bool = true) -> MeshInstance3D:
-	var m: MeshInstance3D = OutilsMesh.primitive(mesh, couleur, contour, 2.8)
-	m.position = pos
-	(parent if parent != null else self).add_child(m)
-	return m
-
-
-func sphere(r: float) -> SphereMesh:
-	var s: SphereMesh = SphereMesh.new()
-	s.radius = r
-	s.height = r * 2.0
-	s.radial_segments = 14
-	s.rings = 8
-	return s
-
-
-func cylindre(r: float, h: float, seg: int = 18) -> CylinderMesh:
-	var c: CylinderMesh = CylinderMesh.new()
-	c.top_radius = r
-	c.bottom_radius = r
-	c.height = h
-	c.radial_segments = seg
-	return c
-
-
-## Direction (plan) du centre de la boucle vers la case : « dehors ».
-func dehors(case_id: String) -> Vector2:
-	var p: Vector3 = donnees.position_case(case_id)
-	var v: Vector2 = Vector2(p.x, p.z) - _centre_ring
-	return v.normalized() if v.length() > 0.01 else Vector2(0, -1)
-
-
-## Devanture de la Station près d’une case « boutique » : auvent rayé, vitrine, enseigne.
-## Elle se place derrière la case, hors du chemin, et regarde vers le centre de la boucle.
-func station(case_id: String) -> void:
+## Pose un objet de `Formes` si sa place est libre (`r`, `haut` à l’échelle 1).
+func forme(maillage: Mesh, p: Vector2, r: float, haut: float, echelle: float = 1.0, rot: float = 0.0, contour: bool = true, vent: float = 0.0) -> MeshInstance3D:
+	if not tient(p, [Vector3(0, 0, r * echelle)], haut * echelle):
+		return null
 	await Tranches.ceder(self)
-	var p: Vector3 = donnees.position_case(case_id)
-	var base: Vector2 = AXE_VUE.get(nom, dehors(case_id))
-	var centre: Vector2 = Vector2(p.x, p.z)
-	var choisi: Variant = null
-	for ang: float in [0.0, 35.0, -35.0, 70.0, -70.0]:
-		var d: Vector2 = base.rotated(deg_to_rad(ang))
-		var q: Vector2 = centre + d * 3.4
-		if terrain.sdf(q) < -1.3 and terrain.distance_chemin(q) > 2.3 and _derriere(q, 2.5):
-			choisi = d
-			break
-	if choisi == null:
+	var n: MeshInstance3D = piece(maillage, contour, vent)
+	n.scale = Vector3.ONE * echelle
+	_installer(n, p, r * echelle, rot)
+	return n
+
+
+## Pose un disque plat (aire, cadran) en suivant la pente du terrain, sans que le sol le recouvre.
+func dalle(maillage: Mesh, p: Vector2, r: float, rot: float = 0.0) -> MeshInstance3D:
+	if not tient(p, [Vector3(0, 0, r)], 0.0):
+		return null
+	await Tranches.ceder(self)
+	var n: MeshInstance3D = piece(maillage, true)
+	_installer(n, p, r, rot)
+	var gx: float = (terrain.hauteur_maillage(p.x + r, p.y) - terrain.hauteur_maillage(p.x - r, p.y)) / (2.0 * r)
+	var gz: float = (terrain.hauteur_maillage(p.x, p.y + r) - terrain.hauteur_maillage(p.x, p.y - r)) / (2.0 * r)
+	var haut: Vector3 = Vector3(-gx, 1.0, -gz).normalized()
+	n.quaternion = Quaternion(Vector3.UP, haut) * n.quaternion
+	# le disque monte juste assez pour qu’aucune bosse ne dépasse
+	var centre: float = terrain.hauteur_maillage(p.x, p.y)
+	var bosse: float = 0.0
+	for rayon: float in [0.5, 1.0]:
+		for i: int in range(12):
+			var q: Vector2 = Vector2.from_angle(TAU * i / 12.0) * r * rayon
+			bosse = maxf(bosse, terrain.hauteur_maillage(p.x + q.x, p.y + q.y) - (centre + gx * q.x + gz * q.y))
+	n.position.y = centre + maxf(bosse - 0.06, 0.0)
+	return n
+
+
+func _installer(n: Node3D, p: Vector2, r: float, rot: float) -> void:
+	n.position = Vector3(p.x, altitude(p, r), p.y)
+	n.rotation_degrees.y = yaw_camera + rot
+	add_child(n)
+	occupation.occuper(p, r)
+
+
+static var _matieres: Dictionary = {}
+
+
+## Maillage coloré par sommet, sans le poser (pièce d’un objet composé). Le matériau est partagé.
+static func piece(maillage: Mesh, contour: bool = true, vent: float = 0.0) -> MeshInstance3D:
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.mesh = OutilsMesh.avec_normales_lissees(maillage) if contour and OutilsMesh.contours_actifs else maillage
+	mi.material_override = matiere(contour, vent)
+	return mi
+
+
+## Le matériau de tout ce qui est coloré par sommet au même trait : un seul pour tout le plateau.
+static func matiere(contour: bool = true, vent: float = 0.0) -> ShaderMaterial:
+	var avec: bool = contour and OutilsMesh.contours_actifs
+	var cle: String = "%s|%.3f" % [str(avec), vent]
+	if not _matieres.has(cle):
+		var mat: ShaderMaterial = OutilsMesh.toon(Color.WHITE, avec, null, EPAISSEUR_TRAIT)
+		mat.set_shader_parameter("couleur_sommet", true)
+		if vent > 0.0:
+			OutilsMesh.balancer(mat, vent)
+		_matieres[cle] = mat
+	return _matieres[cle]
+
+
+## Fond de scène : petites plantes basses, sans contour, qui adoucissent le pied des objets et le bord du chemin.
+func plantes(centre: Vector2, etendue: float, nombre: int, sortes: Array) -> void:
+	for i: int in range(nombre):
+		var p: Vector2 = centre + Vector2.from_angle(TAU * (float(i) + hasard(-0.3, 0.3)) / nombre) * hasard(0.55, 1.0) * etendue
+		await forme(sortes[i % sortes.size()], p, 0.38, 0.6, hasard(0.8, 1.2), hasard(0, 360), false, VENT_PLANTE)
+
+
+# ---------------------------------------------------------------- Stations
+
+## La meilleure place à `portee` mètres au plus de la case, de préférence derrière elle vue de la caméra, où toute
+## l’`emprise` tient sans rien cacher. `loin` : points à tenir à distance (m). Renvoie null si rien ne va.
+func pres_de(cid: String, emprise: Array, haut: float, portee: float, loin: Array[Vector2] = [], distance: float = 0.0) -> Variant:
+	await Tranches.ceder(self)
+	var p3: Vector3 = donnees.position_case(cid)
+	var c: Vector2 = Vector2(p3.x, p3.z)
+	var derriere: Vector2 = vers_plan(Vector2(0, -1))
+	var choix: Variant = null
+	var mieux: float = 1e9
+	for place: Array in occupation.places.get(nom, []):
+		var p: Vector2 = place[0]
+		var ecart: float = p.distance_to(c)
+		if ecart > portee:
+			continue
+		var note: float = ecart - 1.4 * (p - c).normalized().dot(derriere) + terrain_penche(p) * 1.5
+		if note >= mieux:
+			continue
+		var proche: bool = false
+		for s: Vector2 in loin:
+			proche = proche or s.distance_to(p) < distance
+		if not proche and tient(p, emprise, haut):
+			mieux = note
+			choix = p
+	return choix
+
+
+## Pose l’attraction `id` derrière la case `cid`, son avant (+Z) vers la caméra.
+func _attraction(id: String, cid: String) -> void:
+	var emprise: Array = Attractions.EMPRISES.get(id, [Vector3(0, 0, Attractions.RAYON)])
+	var p: Variant = await pres_de(cid, emprise, Attractions.HAUTEURS[id], 7.0)
+	if p == null:
+		push_warning("Pas de place pour l’attraction « %s » près de %s" % [id, cid])
 		return
-	var ext: Vector2 = choisi
-	var racine: Node3D = Node3D.new()
-	racine.position = Vector3(p.x + ext.x * 3.4, terrain.hauteur_sol(p.x + ext.x * 3.4, p.z + ext.y * 3.4) - 0.1, p.z + ext.y * 3.4)
-	var vue: Vector2 = AXE_VUE.get(nom, base)
-	racine.rotation.y = atan2(-vue.x, -vue.y)    # la façade (+Z local) fait face à la caméra
-	racine.scale = Vector3.ONE * 0.66
-	add_child(racine)
-	var mur: MeshInstance3D = OutilsMesh.primitive(boite(Vector3(3.2, 2.4, 1.9)), Color("A9B4E8"), true, 3.0)
-	mur.position = Vector3(0, 1.2, 0)
-	racine.add_child(mur)
-	for i: int in range(6):
-		var b: MeshInstance3D = OutilsMesh.primitive(boite(Vector3(0.55, 0.14, 1.4)), Color("33D69F") if i % 2 == 0 else LAMPE, false)
-		b.position = Vector3(-1.38 + 0.55 * i, 2.15, 1.4)
-		b.rotation_degrees.x = 18.0
-		racine.add_child(b)
-	var vitrine: MeshInstance3D = OutilsMesh.primitive(boite(Vector3(2.2, 1.0, 0.1)), Color("14206E"), false)
-	vitrine.position = Vector3(0, 0.95, 0.96)
-	racine.add_child(vitrine)
-	var enseigne: MeshInstance3D = OutilsMesh.primitive(boite(Vector3(1.8, 0.5, 0.14)), Color("33D69F"), true, 2.5)
-	enseigne.position = Vector3(0, 2.75, 0.5)
-	racine.add_child(enseigne)
+	var pp: Vector2 = p
+	var n: Node3D = Node3D.new()
+	n.name = id.capitalize()
+	n.position = Vector3(pp.x, altitude(pp, 1.6, 0.9), pp.y)
+	n.rotation_degrees.y = yaw_camera
+	add_child(n)
+	Attractions.garnir(id, n)
+	attractions[id] = n
+	_scenes.append(pp)
+	for e: Vector3 in emprise:
+		occupation.occuper(pp + vers_plan(Vector2(e.x, e.y)), e.z)
+
+
+## Une Station par case « boutique », de préférence derrière elle, façade et enseigne vers la caméra.
+func _stations() -> void:
+	var emprise: Array = []
+	for e: Vector3 in EMPRISE_STATION:
+		emprise.append(e * ECHELLE_STATION)
+	for cid: String in _cases_q:
+		if donnees.type_case(cid) != "boutique":
+			continue
+		var choix: Variant = await pres_de(cid, emprise, HAUT_STATION * ECHELLE_STATION, 5.2, stations, ECART_STATIONS)
+		if choix == null:
+			continue
+		var lieu_: Vector2 = choix
+		stations.append(lieu_)
+		_scenes.append(lieu_)
+		var n: Node3D = OutilsMesh.modele(MODELES + "station.glb", true, EPAISSEUR_TRAIT)
+		n.name = "Station_%s" % cid
+		n.scale = Vector3.ONE * ECHELLE_STATION
+		n.position = Vector3(lieu_.x, altitude(lieu_, 1.3), lieu_.y)
+		n.rotation_degrees.y = yaw_camera + hasard(-5.0, 5.0)
+		add_child(n)
+		for e: Vector3 in emprise:
+			occupation.occuper(lieu_ + vers_plan(Vector2(e.x, e.y)), e.z)
+
+
+## Dénivelé (m) sous un disque de 1,3 m : une bâtisse préfère le plat.
+func terrain_penche(p: Vector2) -> float:
+	var bas: float = 1e9
+	var haut: float = -1e9
+	for i: int in range(4):
+		var q: Vector2 = p + Vector2.from_angle(TAU * i / 4.0) * 1.3
+		var h: float = terrain.hauteur_maillage(q.x, q.y)
+		bas = minf(bas, h)
+		haut = maxf(haut, h)
+	return haut - bas

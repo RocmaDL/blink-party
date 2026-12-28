@@ -78,7 +78,7 @@ if ! command -v ss >/dev/null 2>&1; then
 fi
 # Si Blink Party tourne déjà, les ports sont pris par nos propres conteneurs : on ne bloque pas.
 deja_lance=$(docker compose ps -q web server 2>/dev/null || true)
-for port in 3000 2567; do
+for port in 3000 2567 2568; do
   if [[ -z "$deja_lance" ]] && ss -H -ltn "sport = :$port" | grep -q .; then
     printf 'Le port %s est déjà utilisé. Libérez-le avant de démarrer Blink Party.\n' "$port" >&2
     exit 1
@@ -97,6 +97,11 @@ if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q '^Status: 
   if ! command -v systemctl >/dev/null 2>&1 || ! systemctl is-active --quiet ufw 2>/dev/null; then
     printf 'Attention : ufw est actif et peut bloquer les connexions. Si nécessaire, lancez vous-même : sudo ufw allow 3000/tcp && sudo ufw allow 2567/tcp\n'
   fi
+fi
+
+# Outil de secours (outils/secours) : installé une fois, il laisse Claude dépanner une partie en cours.
+if [[ ! -d outils/secours/node_modules ]] && command -v npm >/dev/null 2>&1; then
+  npm ci --prefix outils/secours --no-audit --no-fund >/dev/null || printf 'Attention : l’outil de secours n’est pas installé (npm ci --prefix outils/secours). Le jeu fonctionne sans lui.\n' >&2
 fi
 
 docker compose up -d

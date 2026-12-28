@@ -2,6 +2,46 @@
 
 Toute modification doit rester compatible avec le web et le serveur. Noter ici la date, ce qui change et pourquoi.
 
+- 2026-12-25 (paris sur le dé des autres) : ajouts uniquement, compatibles. Conception : `docs/superpowers/specs/2026-12-23-paris-sur-le-de.md`.
+  - `paris.ts` : `CHOIX_PARI`, `BaremePari`, `MonPari`, `ResultatPari`, `PariPrive`, et les fonctions `pariGagnant`, `gainPari`, `allongeSerie`, communes au serveur et au téléphone.
+  - `EtatPrive.pari?: PariPrive` : absent pour le joueur actif, un bot, et quand il n’y a pas de pari sur ce dé. `resultat` n’arrive qu’une fois le dé arrêté à la télé.
+  - `ActionJoueur` : `parier` (`choix`, `mise`), `passer_pari`.
+  - Événement `de` : `paris?: { tout }`, présent si des paris sont en jeu. Nouvel événement `paris` : nouveaux totaux de chaque parieur et de la Citerne ; le serveur ne l’attend pas.
+  - `rythme.json` : `paris_min`, 5 s. Un dé frappé plus tôt attend jusque-là, ou que tous aient répondu.
+- 2026-12-23 (retours de la première partie) : ajouts uniquement, compatibles.
+  - Messages du Capitaine : `pause` (`{ active }`) et `capitaine:donner` (`{ joueurId }`). `PausePublique.par?` dit qui a posé la pause : un téléphone ne lève que celle du Capitaine.
+  - `EtatPublic.objetAChoisir?` : le gagnant du mini-jeu qui choisit encore son objet. La télé le montre, et il a 15 s.
+  - Trait pour trait, vue « devine » : `traits`, le dessin en petit sur le téléphone de ceux qui cherchent (vide une fois le mot trouvé).
+  - Blind test, vue « saisie » : `indice`, `null` jusqu’à l’heure où la télé le montre.
+  - `rythme.json` : `achat_max` 12 → 18 s, `attraction_max` 12 → 16 s. La question d’une attraction ne s’ouvre qu’après l’arrivée jouée à la télé.
+- 2026-12-22 (durées de partie) : `DUREES_MINUTES` passe de 30, 60, 90 à 60, 90, 120 ; ajout de `DUREE_MINUTES_DEFAUT` (90). Un mini-jeu dure désormais au moins 5 minutes : 30 minutes ne suffisaient plus aux 4 tours minimum.
+- 2026-12-22 (Clairière et attractions) : ajouts dans les types, données du Potager de Saturne étendues à 78 cases et la place de départ. Conception : `docs/superpowers/specs/2026-12-22-plateau-carrefours-et-attractions.md`.
+  - Plateau : cinquième quartier `clairiere` (`C0`, `CS1`, `CS2`, `CN1` à `CN3`, `CE1` à `CE3`, `CO1` à `CO3`), traverse `CV1`, `CV2` et route extérieure (`EA*`, `EB*`, `EC*`). `LienPlateau.aiguillage?` : les deux sorties de `C0`, dont une seule est ouverte. `tournesolAuTour(tour)`, `CoteTournesol`.
+  - `TYPES_CASE` : `serre`, `lunette`, `cueillette`, `citerne`. `vol_blink` devient la Pie. `OBJETS` : `graine`, jamais vendue à la Station.
+  - `EtapeTourJoueur` : `attraction`, `duel`. `EtatPublic` : `attraction?`, `duel?`, et `plateau.{tournesol,citerne,pousses,peage,crepuscule}?`.
+  - `ActionAttendue` : `attraction`, `duel` ; `prix?` et `aiguillage?` sur un choix de route. `ActionJoueur` : `choisir_attraction`. Le duel se joue avec `lancer_de`.
+  - `Plateau.nomsRoutes?` : nom de chaque sortie d’un embranchement (`"P02>B1a"` : « Vers la Serre »), 24 signes au plus, fourches à reculons comprises. Même mot sur la flèche de la télé et sur le téléphone.
+  - `objet_gagne.source` : ajout de `"serre"`.
+  - Événements : `tournesol`, `citerne`, `citerne_videe`, `attraction`, `cueillette`, `pie`, `pousse`, `peage`, `duel`, `duel_resultat`, `crepuscule`. Une télé qui les ignore les acquitte sans rien montrer.
+- 2026-12-22 (outil de secours) : ajouts uniquement, compatibles. Voir `outils/secours`.
+  - `EtatPublic.pause?: PausePublique | null` : la partie est en pause. `maintenantServeur` et `phaseFinA` sont en temps de jeu, qui ne passe pas pendant une pause : le client fige son horloge (`HeureServeur`, `apps/web/src/lib/heure-serveur.ts`).
+  - `EtatPublic.annoncesSecours?: string[]` : phrases à montrer à la télé par-dessus tout écran. Le serveur les retire.
+  - `EtatPrive.confie?: true` : un bot joue à la place de ce joueur pour l’instant ; son téléphone attend.
+  - Erreurs nouvelles : `partie_en_pause`, `confie`. Un client qui ignore ces champs montre l’erreur et continue.
+- 2026-12-22 (événements aléatoires du plateau) : ajouts uniquement, compatibles. Conception : `docs/superpowers/specs/2026-12-22-evenements-aleatoires.md`.
+  - `EtatPublic.evenement?: EvenementPublic | null` : l’événement en cours ou annoncé (nom, phrase, rappel court, étape, quartier, cases, joueurs, valeur, réponses reçues). Aucune phase nouvelle : tout se passe dans `annonce_tour`.
+  - `ActionAttendue` : `{ type: "evenement"; evenement; titre; consigne; options }`. `ActionJoueur` : `{ type: "repondre_evenement"; option }`. Un téléphone qui l’ignore reste sur « Regarde la télé » ; le serveur joue le choix par défaut après 15 s.
+  - Événement `scene` de nom « evenement », `donnees: DonneesSceneEvenement` (temps `annonce`, `resultat`, `effet`). Une télé plus ancienne l’acquitte sans rien montrer.
+  - `objet_gagne.source` : ajout de `"evenement"`.
+  - Types exportés : `IdEvenement`, `EvenementPublic`, `OptionEvenement`, `DonneesSceneEvenement`, `QuartierPlateau`.
+- 2026-12-22 (plateau : place de départ et vaisseaux à quai) : ajouts dans les types, données du Potager de Saturne remplacées.
+  - Plateau : 55 cases et la place de départ `D0` (première de `cases`). Les neuf cases suspendues `N1a` à `N3c` n’existent plus : une navette est un seul lien direct (P03 → P24, P13 → P34, P23 → P04), donc un seul pas. L’identifiant du plateau ne change pas ; le serveur replace les pions des parties sauvegardées.
+  - `TYPES_CASE` : ajout de `"depart"`. `LienPlateau.sensUnique?` : lien jamais pris à reculons (sortie de `D0`, trajet d’une navette).
+  - `plateau.ts` : ajout de `navettesOuvertesAuTour(tour, combien)` ; `navetteOuverteAuTour` ne change pas.
+  - `EtatPublic.plateau.navettesOuvertes?` : toutes les navettes ouvertes, `navetteOuverte` en premier. Une Télé qui l’ignore n’en montre qu’une.
+  - `rythme.json` : ajout de `vol_navette`, durée d’un trajet en navette, comptée dans l’attente du serveur. D’abord 4,5 s pour un vol, puis 5,6 s le même jour : les navettes plongent maintenant dans la planète. Elle est la somme de cinq clés lues par la Télé seulement : `navette_embarquement`, `navette_plongee`, `navette_camera`, `navette_sortie`, `navette_depose`.
+- 2026-12-22 (Station à la télé) : ajout uniquement, compatible. `StationPublic.offres[].prixRemise?` : prix payé par l’acheteur présent quand la remise de rattrapage s’applique ; `prix` reste le prix de base. La télé affiche l’étal complet.
+- 2026-12-22 (économie des Blinks) : ajout uniquement, compatible. `JoueurPublic.prixBlink?` donne le prix du prochain Blink **de ce joueur** : le Blink coûte désormais le prix de base, plus une fois ce prix par Blink possédé. `plateau.prixBlink` garde sa forme et devient le prix de base ; `prix` dans l’action `blink` est le prix du joueur qui décide.
 - 2026-12-19 (lot E, quitter) : ajout du message client `quitter` et du code de fermeture `CODE_FERMETURE_JOUEUR_PARTI` (4003), pour que le téléphone n’essaie pas de se reconnecter après un départ volontaire.
 - 2026-12-19 (lot C, lobby téléphone) : ajout du message client `joueur:retirer` (Capitaine, lobby seulement) et du code de fermeture `CODE_FERMETURE_JOUEUR_RETIRE` pour signaler au téléphone qu’il doit attendre un clic avant de rejoindre à nouveau.
 - 2026-12-18 : version initiale (constantes, plateau Anneau et navettes, protocole temps réel).

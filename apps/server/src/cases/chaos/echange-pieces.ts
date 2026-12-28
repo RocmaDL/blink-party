@@ -15,6 +15,6 @@ export const echangePieces: ModuleChaos = {
     if (delta > 0) api.transfererPieces(autre.id, joueur.id, delta, "échange de pièces");
     else if (delta < 0) api.transfererPieces(joueur.id, autre.id, -delta, "échange de pièces");
     api.scene("echange_pieces", 8000, { joueurId: joueur.id, autreId: autre.id, delta });
-    return `${joueur.pseudo} et ${autre.pseudo} échangent leurs bourses.`;
+    return `${joueur.pseudo} et ${autre.pseudo} échangent leurs pièces, ${plafond} au plus.`;
   },
 };

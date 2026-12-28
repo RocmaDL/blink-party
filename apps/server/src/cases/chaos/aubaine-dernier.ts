@@ -11,6 +11,6 @@ export const aubaineDernier: ModuleChaos = {
     const dernier = classement[classement.length - 1];
     const estDernier = dernier?.id === joueur.id;
     api.gagnerPieces(joueur.id, nombre(params, estDernier ? "dernier" : "autre"), "aubaine du dernier");
-    return "Les derniers sont les rois !";
+    return estDernier ? `${joueur.pseudo} est dernier : gros lot.` : `${joueur.pseudo} n’est pas dernier : petit lot.`;
   },
 };

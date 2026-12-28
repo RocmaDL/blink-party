@@ -1,0 +1,11 @@
+/* Panneau : aplat et bordure, aucune ombre. */
+.bp-panneau { box-sizing: border-box; display: flex; flex-direction: column; gap: var(--e-3); min-width: 0; padding: var(--e-4); border: var(--trait-panneau); border-radius: var(--r-carte); background: var(--surface); color: var(--texte); }
+.bp-panneau--serre { gap: var(--e-2); padding: var(--e-3); }
+.bp-panneau--nuit { background: var(--c-nuit); }
+.bp-tel .bp-panneau--nuit { background: var(--c-rue); }
+.bp-panneau--contour { background: transparent; }
+.bp-panneau__titre { margin: 0; font: 800 22px/var(--interligne-titre) var(--police-titre); letter-spacing: var(--approche-titre); text-wrap: balance; }
+
+.bp-tele .bp-panneau { gap: var(--e-5); padding: var(--e-6); border-radius: var(--r-panneau); }
+.bp-tele .bp-panneau--serre { gap: var(--e-3); padding: var(--e-5); }
+.bp-tele .bp-panneau__titre { font-size: var(--tv-chiffre); }

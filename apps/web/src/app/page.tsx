@@ -17,7 +17,8 @@ export default function Accueil() {
   useEffect(() => {
     let ok = true;
     creerPartieTele()
-      .then((code) => ok && router.replace(`/tele/${code}`))
+      // `?telephone=1` et `?qualite=…` restent dans l’adresse : ils valent aussi pour la partie créée ici.
+      .then((code) => ok && router.replace(`/tele/${code}${location.search}`))
       .catch((e) => {
         console.warn("[accueil] création impossible", e);
         if (ok) setEchec(true);

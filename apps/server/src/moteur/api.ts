@@ -16,6 +16,8 @@ export interface ApiEffets {
   readonly rng: Alea;
   readonly plateau: GraphePlateau;
   readonly caseBlink: IdCase;
+  /** 2 pendant le Crépuscule, 1 sinon : multiplie cases bleues et rouges, péages et duels. */
+  readonly facteurDuSoir: number;
 
   joueur(id: IdJoueur): JoueurEtat;
   /** Joueurs qui jouent ce tour (ni retirés, ni en attente d’entrée). */
@@ -28,12 +30,23 @@ export interface ApiEffets {
 
   /** Ajoute des pièces ; renvoie le gain réel. */
   gagnerPieces(id: IdJoueur, n: number, raison: string): number;
-  /** Retire des pièces sans descendre sous 0 ; renvoie la perte réelle. */
+  /**
+   * Retire des pièces sans descendre sous 0 ; renvoie la perte réelle. Elles vont « à la banque » : elles coulent dans la
+   * Citerne. Toute perte qui n’enrichit personne passe par ici, et par nulle part ailleurs.
+   */
   perdrePieces(id: IdJoueur, n: number, raison: string): number;
+  /** Prix payé à la banque (Tournesol, Serre, Lunette) : comme `perdrePieces`, et compté dans les dépenses du joueur. */
+  depenser(id: IdJoueur, prix: number, raison: string): number;
+  /** Prix d’un Blink ou d’un objet : dépensé, mais il ne coule pas dans la Citerne. */
+  payer(id: IdJoueur, prix: number, raison: string): number;
+  /** Arrêt pile sur la Citerne : tout est pour ce joueur. */
+  viderCiterne(id: IdJoueur): void;
   /** Déplace des pièces d’un joueur à un autre (borné par ce que possède le donneur) ; renvoie le montant. */
   transfererPieces(de: IdJoueur, vers: IdJoueur, n: number, raison: string): number;
   /** Donne un objet gratuit tiré au hasard ; renvoie null si l’inventaire est plein (le module décide du repli). */
-  donnerObjetGratuit(id: IdJoueur, source: "cadeau" | "chaos" | "mini_jeu"): IdObjet | null;
+  donnerObjetGratuit(id: IdJoueur, source: "cadeau" | "chaos" | "mini_jeu" | "evenement"): IdObjet | null;
+  /** Prix du prochain Blink pour ce joueur (il monte avec les Blinks qu’il possède). */
+  prixBlink(id: IdJoueur): number;
   transfererBlink(de: IdJoueur, vers: IdJoueur): void;
   /** Le Blink changera de place à la fin du tour du joueur (étape « case »). */
   envolerBlink(): void;
@@ -52,6 +65,11 @@ export interface ApiEffets {
 }
 
 export interface ApiObjets extends ApiEffets {
+  /** Donne cet objet (la place a été vérifiée par le module). */
+  recevoirObjet(id: IdJoueur, objet: IdObjet, source: "serre"): void;
+  /** Pourquoi une Graine ne peut pas être plantée sur cette case, ou null. */
+  empechementPousse(caseId: IdCase | null): string | null;
+  planterPousse(id: IdJoueur, caseId: IdCase): void;
   modif(id: IdJoueur): ModifTour;
   /** Vrai si l’effet passe ; faux si un Bouclier de la cible l’annule (il est alors consommé). */
   passeBouclier(cible: IdJoueur): boolean;

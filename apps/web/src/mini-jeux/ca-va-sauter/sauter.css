@@ -1,0 +1,7 @@
+/* Ça va sauter : ce que la télé et le téléphone partagent. */
+.cvs-coeur { display: block; width: 1em; height: 1em; fill: var(--c-lampe); stroke: var(--c-nuit); stroke-width: 2; stroke-linejoin: round; overflow: visible; }
+.cvs-coeur--vide { fill: none; stroke: var(--c-trait); }
+
+.cvs-mot { display: inline-flex; align-items: center; white-space: nowrap; font-weight: 700; letter-spacing: 0.02em; }
+/* Les lettres imposées : fond clair, encre nuit. Le contraste s’inverse, la couleur ne porte rien à elle seule. */
+.cvs-mot__cle { padding: 0 0.12em; margin: 0 0.04em; border-radius: var(--r-champ); background: var(--c-lampe); color: var(--c-nuit); font-weight: 700; }

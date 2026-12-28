@@ -112,27 +112,27 @@ describe("objets qui modifient son déplacement", () => {
 
   it("Clé de navette : ouvre les 3 navettes pour ce joueur seulement", () => {
     const banc = banc3();
-    installer(banc, { j1: { position: "A10", inventaire: ["cle_navette"] }, j2: { position: "A10" } });
+    installer(banc, { j1: { position: "A18", inventaire: ["cle_navette"] }, j2: { position: "A18" } });
     utiliser(banc, "j1", "cle_navette");
     lancerDeImpose(banc, 2);
     avancerJusquaEtape(banc, "route", "j1");
-    // Tour 1 : la navette 1 est ouverte, pas la 2. Seul j1 a le choix à la fourche A11.
-    expect(banc.partie.joueur("j1").position).toBe("A11");
-    expect(banc.partie.joueur("j1").tour.routes.map((r) => r.chemin.join(">")).sort()).toEqual(["A12", "N2a"]);
+    // Tour 1 : les navettes 1 et 2 sont ouvertes, pas la 3. Seul j1 a le choix à la fourche A19.
+    expect(banc.partie.joueur("j1").position).toBe("A19");
+    expect(banc.partie.joueur("j1").tour.routes.map((r) => r.chemin.join(">")).sort()).toEqual(["A20", "N3a"]);
     const attendu = banc.partie.etatPrive("j1")?.actionAttendue;
     expect(attendu).toMatchObject({ type: "route", parDefaut: expect.any(String) });
-    expect(attendu && attendu.type === "route" ? attendu.choix.map((c) => c.direction).sort() : []).toEqual(["A12", "N2a"]);
+    expect(attendu && attendu.type === "route" ? attendu.choix.map((c) => c.direction).sort() : []).toEqual(["A20", "N3a"]);
     expect(banc.partie.etatPrive("j2")?.actionAttendue?.type).toBe("attente");
-    banc.partie.agir("j1", { type: "choisir_route", direction: "N2a" });
+    banc.partie.agir("j1", { type: "choisir_route", direction: "N3a" });
     avancerJusquaTour(banc, "j2");
-    // Le pion a emprunté la navette 2 (fermée sans la clé) : son dernier pas est sur N2a.
-    expect(evenementsDe(banc, "pas").filter((e) => e.joueurId === "j1").map((e) => e.vers)).toEqual(["A11", "N2a"]);
+    // Le pion a emprunté la navette 3 (fermée sans la clé) : son dernier pas est sur N3a.
+    expect(evenementsDe(banc, "pas").filter((e) => e.joueurId === "j1").map((e) => e.vers)).toEqual(["A19", "N3a"]);
     // j2 n’a pas la clé : pas de choix, il continue sur l’anneau.
     lancerDeImpose(banc, 2);
     let etapes = "";
     avancerJusqua(banc, () => { etapes += banc.partie.s.etape ?? ""; return banc.partie.s.joueurActifId === "j3"; }, undefined, 50);
     expect(etapes).not.toContain("route");
-    expect(evenementsDe(banc, "pas").filter((e) => e.joueurId === "j2").map((e) => e.vers)).toEqual(["A11", "A12"]);
+    expect(evenementsDe(banc, "pas").filter((e) => e.joueurId === "j2").map((e) => e.vers)).toEqual(["A19", "A20"]);
   });
 });
 

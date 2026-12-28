@@ -1,10 +1,11 @@
-// Une case = un test : bleue, rouge, Blink, Station, Chaos (14 événements), Cadeau, Vol de Blink.
+// Une case = un test : bleue, rouge, Blink, Station, Chaos (14 événements), Cadeau, Vol de Blink (attractions coupées).
+// Citerne, Serre, Lunette, Pie et Cueillette : attractions.test.ts.
 import { describe, expect, it } from "vitest";
 import { REGISTRE_CASES } from "../src/cases/index.js";
 import { REGISTRE_CHAOS } from "../src/cases/chaos/index.js";
 import type { ReglagesChaos } from "../src/moteur/reglages.js";
 import { REGLAGES } from "../src/moteur/reglages.js";
-import { banc3, evenementsDe, installer, type Banc } from "./aides.js";
+import { banc3, evenementsDe, installer, sansAttractions, type Banc } from "./aides.js";
 
 function resoudre(banc: Banc, type: Parameters<typeof REGISTRE_CASES.get>[0], joueurId: string): void {
   const j = banc.partie.joueur(joueurId);
@@ -12,8 +13,8 @@ function resoudre(banc: Banc, type: Parameters<typeof REGISTRE_CASES.get>[0], jo
 }
 
 describe("cases du plateau", () => {
-  it("le registre contient les 7 types de case", () => {
-    expect([...REGISTRE_CASES.keys()].sort()).toEqual(["bleue", "blink", "boutique", "cadeau", "chaos", "rouge", "vol_blink"]);
+  it("le registre contient les 8 types de case qui ont un effet à l’arrivée", () => {
+    expect([...REGISTRE_CASES.keys()].sort()).toEqual(["bleue", "blink", "boutique", "cadeau", "chaos", "citerne", "rouge", "vol_blink"]);
   });
 
   it("bleue : +4 pièces", () => {
@@ -62,9 +63,11 @@ describe("cases du plateau", () => {
     expect(banc.partie.joueur("j2").pieces).toBe(11);
   });
 
-  describe("Vol de Blink", () => {
+  describe("Vol de Blink, quand les attractions sont coupées (sinon : la Pie)", () => {
+    const sans = { partie: { reglages: sansAttractions() } };
+
     it("vole 1 Blink au premier s’il en a strictement plus, et le protège 2 tours", () => {
-      const banc = banc3();
+      const banc = banc3(sans);
       installer(banc, { j1: { blinks: 4 }, j2: { blinks: 1 } });
       resoudre(banc, "vol_blink", "j2");
       expect(banc.partie.joueur("j1").blinks).toBe(3);
@@ -79,7 +82,7 @@ describe("cases du plateau", () => {
     });
 
     it("rien à voler sans écart ou sans Blink : +3 pièces de consolation", () => {
-      const banc = banc3();
+      const banc = banc3(sans);
       installer(banc, { j1: { blinks: 1, pieces: 10 }, j2: { blinks: 1, pieces: 8 }, j3: { blinks: 0, pieces: 5 } });
       resoudre(banc, "vol_blink", "j2"); // égalité de Blinks avec le premier
       expect(banc.partie.joueur("j2").pieces).toBe(11);
@@ -89,7 +92,7 @@ describe("cases du plateau", () => {
     });
 
     it("le premier lui-même touche la consolation", () => {
-      const banc = banc3();
+      const banc = banc3(sans);
       installer(banc, { j1: { blinks: 2, pieces: 10 } });
       resoudre(banc, "vol_blink", "j1");
       expect(banc.partie.joueur("j1").blinks).toBe(2);

@@ -9,23 +9,29 @@
     "start": "next start -H 0.0.0.0 -p 3000",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "node --test src/lib/*.test.ts src/telephone/*.test.ts"
+    "composants": "node scripts/composants.mjs",
+    "test": "node --test src/lib/*.test.ts src/telephone/*.test.ts src/mini-jeux/*.test.ts src/mini-jeux/hotes/*.test.ts src/composants/*.test.ts ../../scripts/*.test.mjs"
   },
   "dependencies": {
     "@blink/shared": "*",
     "@colyseus/sdk": "^0.18.10",
+    "d3-geo": "^3.1.2",
     "next": "^16.5.3",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "qrcode": "^1.5.4"
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
   },
   "devDependencies": {
-    "typescript": "^5",
+    "@types/d3-geo": "^3.1.1",
     "@types/node": "^22",
+    "@types/qrcode": "^1.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@types/qrcode": "^1.5",
+    "@types/topojson-client": "^3.1.5",
     "eslint": "^9",
-    "eslint-config-next": "^16.5.3"
+    "eslint-config-next": "^16.5.3",
+    "typescript": "^5"
   }
 }

@@ -19,6 +19,5 @@ export interface ModuleCase {
   /** petit = bulle du récap, gros = scène propre. */
   poids: "petit" | "gros";
   dureeSceneSecondes: number;
-  texteTele(ctx: ContexteCase): string;
   resoudre(ctx: ContexteCase): void;
 }

@@ -1,0 +1,13 @@
+/* La pause (Capitaine ou outil de secours) et les corrections annoncées. Tout le reste vient des composants. */
+
+/* Sous les paupières et le bandeau « Reconnexion… », au-dessus de tout écran de jeu. */
+.secours-pause-tele { position: absolute; inset: 0; z-index: calc(var(--z-paupieres) - 2); padding: var(--tv-marge-y) var(--tv-marge-x); background: var(--c-outremer); }
+/* En haut, entre le classement du plateau et le minuteur d’un mini-jeu : le bas de la télé dit qui joue. */
+.secours-annonces { position: absolute; left: 640px; right: 230px; top: var(--tv-marge-y); z-index: calc(var(--z-paupieres) - 1); display: flex; flex-direction: column; align-items: center; gap: var(--e-3); pointer-events: none; }
+.secours-annonces--pause { left: var(--tv-marge-x); right: var(--tv-marge-x); top: auto; bottom: var(--tv-marge-y); }
+
+/* Au téléphone, le bandeau du joueur reste au-dessus : son menu permet encore de quitter. */
+.secours-pause-tel { position: absolute; inset: 0; z-index: 45; display: flex; flex-direction: column; background: var(--c-nuit); }
+.secours-pause-tel__texte { flex: 1; min-height: 0; display: flex; }
+.secours-pause-tel__bas { padding: var(--e-4) var(--e-4) calc(var(--e-5) + env(safe-area-inset-bottom)); }
+.tel:has(> .secours-pause-tel) > .bp-entete--menu { z-index: 46; }

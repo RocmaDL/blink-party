@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import QRCode from "qrcode";
-import type { EtatPublic } from "@blink/shared";
+import { JOUEURS_MIN, type EtatPublic } from "@blink/shared";
 import { Casquette, Logo, Pion } from "../da";
 import { jouerSon } from "../lib/sons";
 import { ligneEtatLobby, morceauxReglagesLobby } from "../lib/lobby";
@@ -53,10 +53,11 @@ export function Lobby({ etat, urlPublique, godotPret }: { etat: EtatPublic; urlP
   const base = urlPublique.replace(/\/$/, "");
   const lien = `${base}/j/${etat.code}`;
   const adresseCourte = `${urlPublique.replace(/^https?:\/\//, "").replace(/\/$/, "")}/j`;
-  const tailleAdresse = 660 / (adresseCourte.length * 0.64);
+  const tailleAdresse = 576 / (adresseCourte.length * 0.62);
   const qr = useQrSvg(lien);
   // Comme le serveur (participantsPrevus) : les joueurs en orbite ne comptent pas.
-  const nb = etat.joueurs.filter((j) => j.estBot || j.connecte).length;
+  const aBord = etat.joueurs.filter((j) => j.estBot || j.connecte);
+  const nb = aBord.length;
   const connus = useRef(new Set(etat.joueurs.map((j) => j.id)));
 
   useEffect(() => {
@@ -69,13 +70,18 @@ export function Lobby({ etat, urlPublique, godotPret }: { etat: EtatPublic; urlP
   const reglages = morceauxReglagesLobby(etat.reglages.dureeMinutes, etat.reglages.preset, etat.heureFinEstimee);
   const capitaine = etat.joueurs.find((j) => j.id === etat.capitaineId);
 
+  // Deux lignes, comme la carte vedette du plateau : qui, puis quoi.
+  const ligne = ligneEtatLobby(nb, capitaine?.pseudo ?? null);
+  const coupe = Math.max(ligne.lastIndexOf(" pour "), ligne.lastIndexOf(" peut "));
+  const vedette = nb >= JOUEURS_MIN ? capitaine : undefined;
+
   return (
     <div className="tele-ecran lobby">
-      <div className="lobby__gauche">
-        <div className="lobby__logo">
-          <Logo variante="horizontal" largeur={360} />
-        </div>
-        <section className="lobby__carte" aria-label="Rejoindre la partie">
+      <div className="lobby__logo">
+        <Logo variante="horizontal" largeur={360} />
+      </div>
+      <section className="lobby__carte" aria-label="Rejoindre la partie">
+        <div className="lobby__scan">
           <h1 className="lobby__consigne">Scanne pour embarquer</h1>
           <div className="lobby__qr">
             {qr ? (
@@ -89,26 +95,50 @@ export function Lobby({ etat, urlPublique, godotPret }: { etat: EtatPublic; urlP
               <div className="lobby__qr-svg" aria-hidden="true" />
             )}
           </div>
-          <span className="lobby__code-invite">Sinon, dans ton navigateur :</span>
+        </div>
+        <div className="lobby__secours">
+          <span className="lobby__code-invite">Sinon, dans ton navigateur{"\u00A0"}:</span>
           <span className="lobby__adresse" style={{ fontSize: `clamp(var(--tv-min), ${tailleAdresse}px, var(--tv-texte))` }}>{adresseCourte}</span>
           <span className="lobby__code-invite">puis tape le code</span>
           <span className="bp-code lobby__code" role="img" aria-label={`Code ${etat.code.split("").join(" ")}`}>{etat.code}</span>
-        </section>
+        </div>
+      </section>
+
+      <div className="lobby__etat" style={vedette ? ({ "--teinte": `var(--j-${vedette.couleur})` } as CSSProperties) : undefined}>
+        <span className="lobby__bloc" aria-hidden="true">
+          {vedette ? (
+            <Pion astre={vedette.astre} couleur={vedette.couleur} taille={92} vivant={false} />
+          ) : (
+            <span className="lobby__voyants">
+              {Array.from({ length: JOUEURS_MIN }, (_, i) => {
+                const couleur = aBord[i]?.couleur;
+                return (
+                  <i
+                    key={i}
+                    className={`lobby__voyant${couleur ? " lobby__voyant--allume" : ""}`}
+                    style={couleur ? ({ "--teinte": `var(--j-${couleur})` } as CSSProperties) : undefined}
+                  />
+                );
+              })}
+            </span>
+          )}
+        </span>
+        <p className="lobby__phrase" role="status">
+          <span className="lobby__qui">{ligne.slice(0, coupe)}</span>{" "}
+          <span className="lobby__quoi">{ligne.slice(coupe + 1)}</span>
+        </p>
       </div>
 
-      <div className="lobby__bandeau">
-        <p className="lobby__etat" role="status">{ligneEtatLobby(nb, capitaine?.pseudo ?? null)}</p>
-        <div className="lobby__reglages" role="group" aria-label="Réglages de la partie">
-          <ValeurAnimee texte={reglages.duree} />
-          <span aria-hidden="true"> · </span>
-          <ValeurAnimee texte={reglages.esprit} />
-          {reglages.fin !== null && (
-            <>
-              <span aria-hidden="true"> · </span>
-              <ValeurAnimee texte={reglages.fin} />
-            </>
-          )}
-        </div>
+      <div className="lobby__reglages" role="group" aria-label="Réglages de la partie">
+        <ValeurAnimee texte={reglages.duree} />
+        <span aria-hidden="true"> · </span>
+        <ValeurAnimee texte={reglages.esprit} />
+        {reglages.fin !== null && (
+          <>
+            <span aria-hidden="true"> · </span>
+            <ValeurAnimee texte={reglages.fin} />
+          </>
+        )}
       </div>
 
       {!godotPret && (

@@ -1,0 +1,248 @@
+// Chaque attraction du plateau, le Tournesol, la Citerne, une Pousse, le duel, le Crépuscule et la Station, joués sur de vrais
+// téléphones, avec le téléphone du joueur montré dans le coin de la télé.
+// Le scénario a son propre serveur (serveur-prive.mjs) : avant chaque lancer, l’outil de secours pose le pion à la porte du
+// lieu à voir et donne un « Dé choisi » ; tout le reste passe par les écrans.
+import { captureEtapes, jouerAction, jouerAvecSession, ouvrirTele, ouvrirTelephone, passerIntroduction } from "../outils.mjs";
+import { demarrerServeurPrive } from "../serveur-prive.mjs";
+
+const TOURS = 3;
+const ATTENTE = 90_000;
+/** Le site de développement recharge toutes les pages quand on y modifie un écran : un choix de douze secondes peut expirer
+ * pendant ce temps. Un échec survenu après un tel rechargement fait repartir l’essai de zéro ; tout autre échec compte. */
+const ESSAIS = 3;
+/** Loin de tous les trajets du scénario, et sur trois cases différentes : personne ne se croise par hasard. */
+const A_L_ECART = ["P05", "P30", "P34"];
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export async function executer(browser) {
+  for (let essai = 1; ; essai++) {
+    const serveur = await demarrerServeurPrive({ toursMax: TOURS });
+    let rechargements = 0;
+    try {
+      return await jouerAvecSession("attractions", browser, (s) => jouer(s, serveur, () => rechargements++));
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      if (rechargements === 0 || essai === ESSAIS) throw new Error(`${message}\nPages rechargées en cours de partie : ${rechargements}\nJournal du serveur :\n${serveur.journal().slice(-1500)}`);
+      console.log(`    essai ${essai} abandonné : le site a rechargé ${rechargements} page(s) en cours de partie (${message.split("\n")[0]})`);
+    } finally {
+      await serveur.arreter();
+    }
+  }
+}
+
+async function jouer(s, { port, secours }, surRechargement) {
+  s.portServeur = port;
+  const { page: tele, code } = await ouvrirTele(s, { telephone: true });
+  const telephones = [];
+  for (const nom of ["Alba", "Basile", "Chloé"]) telephones.push(await ouvrirTelephone(s, code, nom));
+  await telephones[0].page.getByRole("button", { name: "Lancer la partie" }).click();
+  await passerIntroduction(telephones[0].page);
+  for (const page of [tele, ...telephones.map((t) => t.page)]) page.on("load", surRechargement);
+
+  const voir = () => secours("voir");
+  const fiche = async (pseudo) => (await voir()).joueurs.find((j) => j.pseudo === pseudo);
+  const bouton = (qui, nom) => qui.page.getByRole("button", { name: nom }).first();
+  const titre = (qui, nom) => qui.page.getByRole("heading", { name: nom, exact: true }).first().waitFor({ timeout: ATTENTE });
+  const texte = (qui, motif) => qui.page.getByText(motif).first().waitFor({ timeout: ATTENTE });
+  const verifier = (vrai, phrase) => { if (!vrai) throw new Error(phrase); };
+
+  /** Attend qu’un téléphone ait la main, en répondant à tout le reste sauf au dé, qui attend sa préparation ; les mini-jeux sont passés, ils ont leurs scénarios. */
+  async function aQui(dernier) {
+    const limite = Date.now() + 4 * ATTENTE;
+    while (Date.now() < limite) {
+      const etat = await voir();
+      const actif = etat.joueurs.find((j) => j.aLaMain);
+      const cle = `${etat.moment}`;
+      if (actif && cle !== dernier) {
+        const qui = telephones.find((t) => t.pseudo === actif.pseudo);
+        if (await bouton(qui, /^Lancer le dé$/).isVisible()) return { qui, cle, autres: telephones.filter((t) => t !== qui) };
+      } else {
+        if (etat.miniJeu) await secours("passer", { facon: "sauter" }).catch(() => undefined);
+        for (let i = 0; i < telephones.length; i++) await jouerAction(telephones[i].page, i, { sansDe: true }).catch(() => false);
+      }
+      await pause(300);
+    }
+    throw new Error("Aucun téléphone n’a la main.");
+  }
+
+  /** Pose les pions, règle la bourse, puis lance la valeur voulue avec un « Dé choisi ». */
+  async function preparer({ qui, autres }, { depart, pieces }) {
+    const libres = A_L_ECART.filter((c) => c !== depart);
+    for (const [i, autre] of autres.entries()) await poser(autre, libres[i]);
+    await poser(qui, depart, pieces);
+  }
+  async function poser({ pseudo }, ou, pieces) {
+    const f = await fiche(pseudo);
+    const ecart = pieces === undefined ? 0 : pieces - f.pieces;
+    if (f.case !== ou || ecart !== 0) await secours("corriger", { joueur: pseudo, ...(f.case !== ou ? { case: ou } : {}), ...(ecart !== 0 ? { pieces: ecart } : {}) });
+  }
+  async function lancer(qui, valeur) {
+    const { objets } = await fiche(qui.pseudo);
+    if (!objets.includes("Dé choisi")) await secours("corriger", { joueur: qui.pseudo, objetsAjoutes: ["Dé choisi"] });
+    await bouton(qui, /^Dé choisi/).click({ timeout: ATTENTE });
+    await qui.page.getByRole("radio", { name: String(valeur), exact: true }).or(qui.page.getByRole("button", { name: String(valeur), exact: true })).first().click({ timeout: ATTENTE });
+    await bouton(qui, /^Utiliser Dé choisi/).click({ timeout: ATTENTE });
+    await bouton(qui, /^Lancer le dé$/).click({ timeout: ATTENTE });
+  }
+
+  /** Le téléphone et la télé au même moment : le choix ne dure que douze secondes. */
+  const photos = (qui, nom) => Promise.all([s.capture(qui.page, nom), s.capture(tele, `${nom}-tele`)]);
+
+  const vus = [];
+  let acheteur = null;
+  const etapes = [
+    ["Serre", async (tour) => {
+      await preparer(tour, { depart: "CV2", pieces: 20 });
+      await lancer(tour.qui, 1);
+      await titre(tour.qui, "La Serre");
+      await bouton(tour.qui, "Passer").waitFor();
+      await texte(tour.autres[0], "Regarde la télé");
+      await photos(tour.qui, "serre");
+      await bouton(tour.qui, /^Acheter une Graine/).click();
+      await attendre(async () => (await fiche(tour.qui.pseudo)).objets.includes("Graine"), "la Graine n’est pas arrivée dans le sac");
+      acheteur = tour.qui;
+    }],
+    ["Lunette", async (tour) => {
+      await preparer(tour, { depart: "EA3", pieces: 20 });
+      const avant = (await voir()).blink;
+      await lancer(tour.qui, 3);
+      await titre(tour.qui, "La Lunette");
+      verifier(!await bouton(tour.qui, /^Envoyer le Blink/).isEnabled(), "Lunette : le bouton doit attendre un quartier.");
+      await tour.qui.page.locator(".bp-mini-carte [role=button]").first().click({ timeout: ATTENTE });
+      await photos(tour.qui, "lunette");
+      await bouton(tour.qui, /^Envoyer le Blink/).click();
+      await attendre(async () => (await voir()).blink !== avant, "le Blink n’a pas bougé");
+      await s.capture(tele, "lunette-tele-effet");
+    }],
+    ["Pie", async (tour) => {
+      await preparer(tour, { depart: "EB3", pieces: 5 });
+      const [victime] = tour.autres;
+      await poser(victime, (await fiche(victime.pseudo)).case, 12);
+      await lancer(tour.qui, 3);
+      await titre(tour.qui, "La Pie");
+      verifier(!await bouton(tour.qui, /Un Blink/).isEnabled(), "Pie : le Blink est hors de prix, il doit être grisé.");
+      await photos(tour.qui, "pie-quoi");
+      await bouton(tour.qui, /Des pièces/).click();
+      await s.capture(tour.qui.page, "pie-qui");
+      await tour.qui.page.locator("button.cible", { hasText: victime.pseudo }).click({ timeout: ATTENTE });
+      await attendre(async () => (await fiche(victime.pseudo)).pieces === 7, "la Pie n’a pas pris 5 pièces");
+      await s.capture(tele, "pie-tele-effet");
+    }],
+    ["Cueillette", async (tour) => {
+      await preparer(tour, { depart: "EC3", pieces: 5 });
+      await lancer(tour.qui, 2);
+      await titre(tour.qui, "La Cueillette");
+      await photos(tour.qui, "cueillette");
+      await bouton(tour.qui, "Cueillir").click();
+      // Une pomme sur six est véreuse : soit on garde le panier, soit la halte est finie.
+      const garder = bouton(tour.qui, "Je garde");
+      await attendre(async () => (await garder.isVisible() && await garder.isEnabled()) || !await tour.qui.page.getByRole("heading", { name: "La Cueillette" }).isVisible(), "la Cueillette ne répond pas");
+      if (await garder.isVisible()) {
+        await garder.click();
+        await attendre(async () => (await fiche(tour.qui.pseudo)).pieces >= 8, "le panier n’est pas arrivé");
+      } else vus.push("(pomme véreuse)");
+    }],
+    ["Tournesol", async (tour) => {
+      await preparer(tour, { depart: "CN3", pieces: 20 });
+      await lancer(tour.qui, 3);
+      await titre(tour.qui, "Quelle route\u00A0?");
+      const payante = bouton(tour.qui, /Tourner le Tournesol, 5\spièces/);
+      await payante.waitFor({ timeout: ATTENTE });
+      await s.capture(tour.qui.page, "tournesol");
+      await payante.click();
+      await attendre(async () => (await fiche(tour.qui.pseudo)).pieces <= 15, "le Tournesol n’a rien coûté");
+      await attendre(async () => /^C[EO]/.test((await fiche(tour.qui.pseudo)).case), "le pion n’a pas pris la route payée");
+    }],
+    ["Duel", async (tour) => {
+      await preparer(tour, { depart: "P20", pieces: 20 });
+      const [rival] = tour.autres;
+      await poser(rival, "P21", 20);
+      await lancer(tour.qui, 1);
+      for (const [un, autre] of [[tour.qui, rival], [rival, tour.qui]]) {
+        await titre(un, new RegExp(`^Duel contre ${autre.pseudo}`));
+        await bouton(un, "Lancer le dé du duel").waitFor({ timeout: ATTENTE });
+      }
+      await captureEtapes(s, tele, telephones, "duel");
+      for (const un of [rival, tour.qui]) await bouton(un, "Lancer le dé du duel").click().catch(() => undefined);
+    }],
+    ["Crépuscule et Citerne", async (tour) => {
+      await texte(tour.qui, /Tout compte double/);
+      await preparer(tour, { depart: "CN3", pieces: 10 });
+      await secours("plateau", { citerne: 23 });
+      await lancer(tour.qui, 1);
+      await attendre(async () => (await voir()).plateau.citerne === 5, "la Citerne n’a pas été vidée");
+      const { pieces } = await fiche(tour.qui.pseudo);
+      verifier(pieces >= 33, `la Citerne devait verser 23 pièces, ${tour.qui.pseudo} en a ${pieces}.`);
+    }],
+    ["Station", async (tour) => {
+      await preparer(tour, { depart: "P16", pieces: 40 });
+      await lancer(tour.qui, 1);
+      await titre(tour.qui, "La Station");
+      await tele.evaluate(guetterLeRetourDuTelephone);
+      await tour.qui.page.locator(".tuiles--etal button.tuile:not(.tuile--eteinte):not(.tuile--suite)").first().click({ timeout: ATTENTE });
+      await bouton(tour.qui, /^Acheter ./).click();
+      await photos(tour.qui, "station");
+      // Le temps imparti a pu fermer la Station avant nous : l’achat demandé compte quand même.
+      await bouton(tour.qui, /^(J’ai fini|Continuer)$/).click({ timeout: 5000 }).catch(() => undefined);
+      await attendre(async () => (await fiche(tour.qui.pseudo)).pieces < 40, "l’achat n’a pas été payé");
+      await s.capture(tele, "station-tele-achat");
+      await attendre(() => tele.evaluate(() => window.__etal.retourA !== null), "le téléphone n’est pas revenu dans le coin de la télé");
+      const { nonJoues, retourA, joueA } = await tele.evaluate(() => window.__etal);
+      await s.capture(tele, "station-tele-retour");
+      verifier(nonJoues === 0, `Le téléphone est revenu avec ${nonJoues} événement(s) de la Station encore à jouer.`);
+      verifier(retourA - joueA >= 1000, `Le téléphone est revenu ${Math.round(retourA - joueA)} ms après l’achat : l’étal se referme encore.`);
+      console.log(`    téléphone revenu ${Math.round(retourA - joueA)} ms après le dernier événement de la Station`);
+    }],
+  ];
+
+  let cle = null;
+  let plantee = false;
+  for (let i = 0; i < TOURS * telephones.length; i++) {
+    const tour = await aQui(cle);
+    cle = tour.cle;
+    const [nom, faire] = etapes[i] ?? [null, null];
+    if (acheteur === tour.qui && !plantee) {
+      await poser(tour.qui, "P11");
+      await bouton(tour.qui, /^Graine/).click({ timeout: ATTENTE });
+      await s.capture(tour.qui.page, "graine");
+      await bouton(tour.qui, "Planter Graine").click({ timeout: ATTENTE });
+      await attendre(async () => (await voir()).plateau.pousses.includes(`P11 : ${tour.qui.pseudo}`), "la Pousse n’est pas plantée");
+      plantee = true;
+      vus.push("Pousse");
+    }
+    if (!faire) break;
+    await faire(tour);
+    vus.push(nom);
+    console.log(`    ${nom} : vu`);
+  }
+  verifier(plantee, "L’acheteur de la Graine n’a jamais pu la planter.");
+  await captureEtapes(s, tele, telephones, "fin");
+  return `vus : ${vus.join(", ")}`;
+}
+
+/** Dans la page de la télé : note quand Godot a joué le dernier événement de la Station, et quand le téléphone revient. */
+function guetterLeRetourDuTelephone() {
+  const releve = (window.__etal = { attendus: [], joueA: null, retourA: null, nonJoues: null });
+  const minuteur = setInterval(() => {
+    const { etat, envoyesA, finis } = window.__plateauTele;
+    if (etat.etape === "station") {
+      releve.attendus = Object.keys(envoyesA).filter((id) => !finis.includes(id));
+      return;
+    }
+    const nonJoues = releve.attendus.filter((id) => !finis.includes(id)).length;
+    if (nonJoues === 0) releve.joueA ??= performance.now();
+    if (!document.querySelector(".telephone-tele--visible")) return;
+    Object.assign(releve, { retourA: performance.now(), nonJoues });
+    clearInterval(minuteur);
+  }, 30);
+}
+
+/** Attend qu’une condition lue sur le serveur ou à l’écran devienne vraie. */
+async function attendre(condition, sinon) {
+  const limite = Date.now() + ATTENTE;
+  while (Date.now() < limite) {
+    if (await condition()) return;
+    await pause(300);
+  }
+  throw new Error(`Attendu en vain : ${sinon}.`);
+}

@@ -7,8 +7,7 @@ export const caseBleue: ModuleCase = {
   declencheur: "arret",
   poids: "petit",
   dureeSceneSecondes: 0,
-  texteTele: ({ joueur }) => `${joueur.pseudo} ramasse 3 pièces.`,
   resoudre({ api, joueur }) {
-    api.gagnerPieces(joueur.id, api.reglages.cases.bleue, "case bleue");
+    api.gagnerPieces(joueur.id, api.reglages.cases.bleue * api.facteurDuSoir, "case bleue");
   },
 };

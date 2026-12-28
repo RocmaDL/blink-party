@@ -1,0 +1,20 @@
+/* Mini-jeu « Blind test » : écrans Télé (canevas 1920 × 1080). L’égaliseur ; le reste vient de la bibliothèque. */
+
+.bt-intro { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-7); height: 100%; }
+.bt-ecoute { display: grid; gap: var(--e-7); }
+
+/* Égaliseur : neuf barres qui glissent derrière le bord du bas (translateY). Jamais scaleY : il écraserait les arrondis. */
+.bt-egaliseur { display: flex; justify-content: space-between; height: 400px; overflow: hidden; }
+.bt-egaliseur i { display: block; width: 64px; height: 100%; border-radius: var(--r-panneau) var(--r-panneau) 0 0; background: var(--c-trait); }
+.bt-egaliseur--actif i { background: var(--c-lampe); animation: bt-danse 700ms ease-in-out infinite alternate; }
+.bt-intro .bt-egaliseur { width: min(100%, 760px); height: 260px; }
+@keyframes bt-danse { from { transform: translateY(82%); } to { transform: translateY(4%); } }
+
+/* L’indice de mi-écoute, ou pas de musique du tout : les lettres cachées prennent la place de l’égaliseur. */
+.bt-indice { display: grid; align-content: center; gap: var(--e-5); min-height: 400px; }
+.bt-indice__titre { margin: 0; font: 800 64px/1.2 var(--police-titre); letter-spacing: 0.06em; overflow-wrap: anywhere; }
+.bt-indice__artiste { margin: 0; color: var(--texte-doux); font-weight: 700; letter-spacing: 0.06em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bt-egaliseur--actif i { animation: none; }
+}

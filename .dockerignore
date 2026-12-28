@@ -18,12 +18,23 @@ apps/server/src/generated
 # Documentation et conception : inutiles pour construire les images.
 analyses/
 catalogue-mini-jeux/
-# Seule exception : la liste de mots lue par le serveur (Passager clandestin).
-contenu/*
-!contenu/mot-de-travers.json
+contenu/
 direction-artistique/
 game-design/
 mvp/
 outils/
 tests/
 *.md
+# Inutiles aux images
+apps/plateau-godot/.godot/
+outils/mini-jeu-godot/.godot/
+assets-son/
+docs/
+sauvegardes/
+.secours/
+bugs-a-corriger/
+.github/
+.claude/
+.vscode/
+.idea/
+**/.env

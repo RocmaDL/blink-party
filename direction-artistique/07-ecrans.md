@@ -13,7 +13,7 @@ Personne ne touche la télé : elle affiche, les téléphones commandent.
 - **À gauche** (60 % de la largeur) : logo empilé (l’œil cligne toutes les 4,8 s), puis « Scanne pour embarquer » (80 px) et le QR code sur une carte lampe : 420 px de côté au moins, modules noirs sur blanc, marge blanche de 4 modules. On ne colore pas le QR code et on ne pose pas le logo dedans : il doit se lire du premier coup, même depuis le fond de la pièce.
 - **Sous le QR code** : « ou tape ce code » et le code en Atkinson Mono 150 px (`K7PX`), plus l’adresse courte du site (à choisir).
 - **À droite** : la liste des joueurs embarqués, un par ligne (pion 72 px, pseudo 44 px, casquette du Capitaine pour le premier). Les places libres sont des cercles pointillés numérotés de 1 à 8.
-- **En bas** : durée choisie par le Capitaine et heure de fin estimée (« 60 min · fin vers 23 h 40 »), catégories de Blinks filants annoncées dès le début (PRD).
+- **En bas** : durée choisie par le Capitaine et heure de fin estimée (« 90 min · fin vers 23 h 40 »), catégories de Blinks filants annoncées dès le début (PRD).
 - **Arrivée d’un joueur** : son pion tombe dans sa ligne avec un rebond (360 ms) et cligne des yeux.
 
 ### Plateau
@@ -65,7 +65,7 @@ Le téléphone prend la couleur de son joueur dès que le profil est choisi. Fon
 ### Attente
 
 - Le pion du joueur en 160 px qui cligne, « Tu es à bord » et la liste des autres.
-- Pour le Capitaine : réglages (durée 30, 60 ou 90 min) et « Lancer la partie », grisé tant qu’il y a moins de 3 joueurs.
+- Pour le Capitaine : réglages (durée 60, 90 ou 120 min) et « Lancer la partie », grisé tant qu’il y a moins de 3 joueurs.
 
 ### Lancer de dé et objets
 
@@ -81,7 +81,7 @@ Voir la planche. Pièces disponibles, Coup de pouce annoncé si le joueur est de
 
 ### Achat d’un Blink
 
-Écran plein, Blink de 160 px qui cligne, « Le Blink est là. 20 pièces ? », bouton jaune « Acheter le Blink » (seul bouton jaune du jeu) et « Garder mes pièces ». Si le joueur n’a pas assez : « Il te manque 6 pièces ».
+Écran plein, Blink de 160 px qui cligne, « Le Blink est là. 30 pièces ? », bouton jaune « Acheter le Blink » (seul bouton jaune du jeu) et « Garder mes pièces ». Si le joueur n’a pas assez : « Il te manque 6 pièces ».
 
 ### Interface type d’un mini-jeu
 

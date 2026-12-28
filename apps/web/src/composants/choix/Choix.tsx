@@ -1,0 +1,50 @@
+import type { ReactNode } from "react";
+import { classes } from "../classes";
+
+export interface OptionChoix<T extends string | number> {
+  valeur: T;
+  libelle: ReactNode;
+  /** Précision sous le libellé. */
+  detail?: ReactNode;
+  desactivee?: boolean;
+}
+
+export interface PropsChoix<T extends string | number> {
+  /** Ce qu’on choisit, pour les lecteurs d’écran : « Durée ». */
+  etiquette: string;
+  /** Deux à six options. */
+  options: readonly OptionChoix<T>[];
+  /** L’option choisie, ou `null`. */
+  valeur: T | null;
+  /** Reçoit la valeur touchée. */
+  surChoix: (valeur: T) => void;
+  variante?: "rangee" | "cartes" | "reponses";
+  /** Nombre de colonnes. Par défaut : toutes sur une rangée, deux pour les cartes, une pour les réponses. */
+  colonnes?: number;
+  /** La réponse est partie : le choix reste visible, on ne peut plus en changer. */
+  verrouille?: boolean;
+}
+
+const LETTRES = "ABCDEF";
+
+/** Une réponse à prendre parmi quelques-unes. */
+export function Choix<T extends string | number>({ etiquette, options, valeur, surChoix, variante = "rangee", colonnes, verrouille = false }: PropsChoix<T>) {
+  const n = colonnes ?? (variante === "rangee" ? options.length : variante === "cartes" ? 2 : 1);
+  return (
+    <div className={classes("bp-choix", `bp-choix--${variante}`, verrouille && "bp-choix--verrouille")} role="group" aria-label={etiquette} style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
+      {options.map((o, i) => (
+        <button key={o.valeur} type="button" className="bp-choix__option" aria-pressed={valeur === o.valeur} disabled={o.desactivee || verrouille} onClick={() => surChoix(o.valeur)}>
+          {variante === "reponses" && (
+            <span className="bp-choix__lettre" aria-hidden="true">
+              {LETTRES[i]}
+            </span>
+          )}
+          <span className="bp-choix__texte">
+            <span>{o.libelle}</span>
+            {o.detail && <small>{o.detail}</small>}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}

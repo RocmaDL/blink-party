@@ -1,6 +1,6 @@
 "use client";
 
-// Effets sonores de la Télé, générés en Web Audio (aucun fichier). Désactivables ; mémorisé dans localStorage.
+// Effets sonores de la Télé, générés en Web Audio (aucun fichier). Le muet vient du Capitaine (réglage « Son de la télé »).
 // Intentions de direction-artistique/09-son.md : sons courts, ronds, sans agressivité.
 
 export type Effet =
@@ -16,28 +16,23 @@ export type Effet =
   | "arrivee"
   | "chaos";
 
-const CLE = "blink:sonCoupe";
 let ctx: AudioContext | null = null;
+// Muet commandé par le Capitaine (`etat.reglages.sonTele`) : plus aucun réglage local sur la télé.
 let coupe = false;
 const ecouteurs = new Set<() => void>();
 
+/** Vrai si le Capitaine a coupé le son de la télé (absent = son actif, serveur plus ancien). */
+export function sonCoupeDepuis(reglages: { sonTele?: boolean } | undefined): boolean {
+  return reglages?.sonTele === false;
+}
+
 export function lireSonCoupe(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    coupe = window.localStorage.getItem(CLE) === "1";
-  } catch {
-    /* ignore */
-  }
   return coupe;
 }
 
 export function reglerSonCoupe(valeur: boolean): void {
+  if (coupe === valeur) return;
   coupe = valeur;
-  try {
-    window.localStorage.setItem(CLE, valeur ? "1" : "0");
-  } catch {
-    /* ignore */
-  }
   ecouteurs.forEach((cb) => cb());
 }
 

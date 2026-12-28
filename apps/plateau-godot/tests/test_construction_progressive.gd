@@ -20,7 +20,7 @@ func test_le_plateau_finit_par_etre_complet() -> void:
 	await wait_for_signal(plateau.construit, DELAI_MAX_S)
 	assert_true(plateau.complet)
 	assert_eq(plateau.cases.size(), plateau.donnees.ordre_ids.size())
-	assert_eq(plateau.quartiers.size(), 4)
+	assert_eq(plateau.quartiers.size(), 5)
 	assert_false(plateau._racine_decor.visible, "le plateau reste invisible pendant le lobby")
 
 

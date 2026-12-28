@@ -1,20 +1,25 @@
 "use client";
 
-// Calque Next posé sur le plateau Godot : tout ce que Godot ne dessine pas (compte à rebours de
-// l’étape en cours, offre de la Station). Les cartes des joueurs, les bannières « Au tour de … »
-// et « Tour N / M » sont dessinées par Godot.
+// Calque Next posé sur le plateau Godot : le compte à rebours de l’étape en cours, dans ses dernières secondes.
+// Tout le reste (scores, carte du joueur, étal de la Station et son temps restant) est dessiné par Godot.
+// Sans Godot, la Station garde ici un panneau de secours.
 
 import type { EtatPublic } from "@blink/shared";
-import { IconeObjet, Pion } from "../da";
 import { Piece } from "../da";
+import { ImageObjet } from "../da/objet";
 import { OBJET } from "../lib/libelles";
 
-export function EcranJeu({ etat, secondes }: { etat: EtatPublic; secondes: number | null }) {
+/** Le compte à rebours n’apparaît qu’à la fin : avant, il n’aide personne et charge l’écran. */
+const COMPTE_VISIBLE_S = 10;
+
+export function EcranJeu({ etat, secondes, plateauPret }: { etat: EtatPublic; secondes: number | null; plateauPret: boolean }) {
   const enStation = etat.phase === "tour_joueur" && etat.etape === "station" && !!etat.station;
+  // l’étal en 3D a sa propre barre de temps
+  const compte = secondes !== null && secondes <= COMPTE_VISIBLE_S && etat.phase === "tour_joueur" && !(enStation && plateauPret);
   return (
     <div className="jeu-calque">
-      {enStation && <StationTele etat={etat} />}
-      {secondes !== null && etat.phase === "tour_joueur" && (
+      {enStation && !plateauPret && <StationDeSecours etat={etat} />}
+      {compte && (
         <span className={`jeu__compte jeu-calque__compte ${secondes <= 3 ? "jeu__compte--urgent" : ""}`} aria-label={`${secondes} secondes`}>
           {secondes}
         </span>
@@ -23,29 +28,21 @@ export function EcranJeu({ etat, secondes }: { etat: EtatPublic; secondes: numbe
   );
 }
 
-function StationTele({ etat }: { etat: EtatPublic }) {
+function StationDeSecours({ etat }: { etat: EtatPublic }) {
   const station = etat.station;
   if (!station) return null;
-  const presents = station.presents.map((id) => etat.joueurs.find((j) => j.id === id)).filter((j) => !!j);
   return (
     <div className="revelation station-tele" role="status">
       <h2>La Station</h2>
       <div className="station-tele__offres">
         {station.offres.map((o) => (
           <div key={o.objet} className="station-tele__offre">
-            <IconeObjet id={o.objet} taille={88} />
+            <ImageObjet id={o.objet} taille={112} />
             <span className="station-tele__nom">{OBJET[o.objet].nom}</span>
-            <span className="prix-tele"><Piece taille={52} />{o.prix}</span>
-            <span className="t-doux station-tele__stock">{o.stock > 0 ? `${o.stock} en stock` : "épuisé"}</span>
+            {o.stock > 0 ? <span className="prix-tele"><Piece taille={44} />{o.prixRemise ?? o.prix}</span> : <span className="prix-tele t-doux">Épuisé</span>}
           </div>
         ))}
       </div>
-      {presents.length > 0 && (
-        <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-          <span className="t-doux station-tele__stock">{"Devant la Station :"}</span>
-          {presents.map((j) => j && <Pion key={j.id} astre={j.astre} couleur={j.couleur} taille={72} />)}
-        </div>
-      )}
     </div>
   );
 }

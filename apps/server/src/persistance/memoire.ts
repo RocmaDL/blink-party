@@ -9,6 +9,9 @@ interface LignePartie {
   termineLe: Date | null;
 }
 
+/** Événements gardés par partie en mémoire : au-delà, les plus anciens sont oubliés (pas d’historique durable ici). */
+export const EVENEMENTS_GARDES_MEMOIRE = 2000;
+
 /** Persistance en mémoire : pour les tests et pour démarrer sans base. Rien ne survit à l’arrêt du processus. */
 export class PersistanceMemoire implements Persistance {
   readonly profils = new Map<string, ProfilAppareil>();
@@ -41,6 +44,7 @@ export class PersistanceMemoire implements Persistance {
   async enregistrerEvenements(partieId: string, evenements: Evenement[]): Promise<void> {
     const l = this.evenements.get(partieId) ?? [];
     l.push(...evenements);
+    if (l.length > EVENEMENTS_GARDES_MEMOIRE) l.splice(0, l.length - EVENEMENTS_GARDES_MEMOIRE);
     this.evenements.set(partieId, l);
   }
 
@@ -77,6 +81,10 @@ export class PersistanceMemoire implements Persistance {
         })),
       }));
   }
+
+  async verifier(): Promise<void> {}
+
+  async attendre(_partieId: string): Promise<void> {}
 
   async fermer(): Promise<void> {}
 }

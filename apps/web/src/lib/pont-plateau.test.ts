@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it, type TestContext } from "node:test";
 import type { EtatPublic, Evenement } from "@blink/shared";
 
 // Importé dynamiquement : Node exige l’extension .ts, pas TypeScript du projet.
@@ -26,7 +26,35 @@ const etat = { phase: "tour_joueur", tour: 1 } as unknown as EtatPublic;
 const evt = (id: string): Evenement => ({ id, tour: 1, type: "message", texte: id }) as Evenement;
 const pret = { type: "pret", version: 1, donnees: {} };
 
+/** Montre du navigateur, avancée à la main. */
+function montre(t: TestContext) {
+  let ms = 1000;
+  t.mock.method(performance, "now", () => ms);
+  return { avancer: (de: number) => void (ms += de) };
+}
+const heures = (recus: { type: string; donnees: unknown }[]) => recus.filter((r) => r.type === "etat").map((r) => (r.donnees as EtatPublic).maintenantServeur);
+
 describe("pont du plateau", () => {
+  it("pret_tardif : l’état gardé part avec l’heure de son envoi, pas celle de sa réception", (t) => {
+    const m = monde();
+    const temps = montre(t);
+    m.pont.envoyerEtat({ ...etat, maintenantServeur: 50_000 });
+    temps.avancer(6000); // Godot se charge
+    m.emettre(m.contentWindow, pret);
+    temps.avancer(2000); // puis l’iframe se recharge
+    m.emettre(m.contentWindow, pret);
+    assert.deepEqual(heures(m.recus), [56_000, 58_000]);
+  });
+
+  it("pret_tardif_en_pause : l’heure du jeu est figée, rien ne s’ajoute", (t) => {
+    const m = monde();
+    const temps = montre(t);
+    m.pont.envoyerEtat({ ...etat, maintenantServeur: 50_000, pause: {} } as unknown as EtatPublic);
+    temps.avancer(6000);
+    m.emettre(m.contentWindow, pret);
+    assert.deepEqual(heures(m.recus), [50_000]);
+  });
+
   it("rejoue_apres_pret : etat puis les deux lots, dans l’ordre", () => {
     const m = monde();
     m.pont.envoyerEvenements([evt("e1")]);

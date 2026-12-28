@@ -7,9 +7,8 @@ export const caseRouge: ModuleCase = {
   declencheur: "arret",
   poids: "petit",
   dureeSceneSecondes: 0,
-  texteTele: ({ joueur }) => `${joueur.pseudo} perd 3 pièces.`,
   resoudre({ api, joueur }) {
     joueur.stats.casesRouges += 1;
-    api.perdrePieces(joueur.id, api.reglages.cases.rouge, "case rouge");
+    api.perdrePieces(joueur.id, api.reglages.cases.rouge * api.facteurDuSoir, "case rouge");
   },
 };

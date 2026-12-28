@@ -1,9 +1,10 @@
 // Aides de test : parties pilotées par une horloge simulée, sans réseau ni base de données.
-import { PLATEAU_ANNEAU_NAVETTES, type Evenement, type EtatPublic, type EtatPrive, type IdJoueur } from "@blink/shared";
+import { PLATEAU_ANNEAU_NAVETTES, PLATEAU_POTAGER_SATURNE, type Evenement, type EtatPublic, type EtatPrive, type IdJoueur } from "@blink/shared";
 import { HorlogeSimulee, type Horloge, type Minuteur } from "../src/moteur/horloge.js";
+import { NOTIONS } from "../src/moteur/notions.js";
 import { GraphePlateau } from "../src/moteur/plateau.js";
-import { REGISTRE_MINI_JEUX } from "../src/mini-jeux/index.js";
 import { Partie, type EcouteurPartie, type OptionsPartie } from "../src/moteur/partie.js";
+import { REGLAGES, type Reglages } from "../src/moteur/reglages.js";
 
 export interface Enregistrement {
   etats: EtatPublic[];
@@ -37,8 +38,31 @@ export interface Banc {
   capitaine: IdJoueur;
 }
 
-/** Crée une partie en lobby avec `humains` joueurs connectés (profil validé) et `bots` bots. */
-export function creerBanc(options: { humains?: number; bots?: number; graine?: number; partie?: Partial<OptionsPartie> } = {}): Banc {
+/** Réglages du jeu sans les événements du plateau (une règle ne dépend pas d’un tirage) ni les paris (le dé part tout de suite). */
+export function sansEvenements(r: Reglages = REGLAGES): Reglages {
+  return { ...r, evenements: { ...r.evenements, actif: false }, paris: { ...r.paris, actif: false } };
+}
+
+/** Règles d’avant la Clairière : ni Tournesol, ni Citerne, ni attractions, ni duel, ni Crépuscule. */
+export function sansAttractions(r: Reglages = sansEvenements()): Reglages {
+  return { ...r, attractions: { ...r.attractions, actif: false } };
+}
+
+/** Réglages où un seul événement peut être tiré, au tour voulu, avec des montants au choix. */
+export function seulEvenement(id: string, options: { tour?: number; params?: Record<string, number> } = {}): Reglages {
+  const r = structuredClone(REGLAGES);
+  r.evenements.premier_tour = options.tour ?? 1;
+  r.evenements.tous_les = 99;
+  for (const [cle, e] of Object.entries(r.evenements.liste)) e.actif = cle === id;
+  Object.assign(r.evenements.liste[id]!, options.params);
+  return r;
+}
+
+/**
+ * Crée une partie en lobby avec `humains` joueurs connectés (profil validé) et `bots` bots. Les événements du plateau
+ * sont coupés, sauf si le test donne ses propres réglages (`partie.reglages`).
+ */
+export function creerBanc(options: { humains?: number; bots?: number; graine?: number; introduction?: boolean; partie?: Partial<OptionsPartie> } = {}): Banc {
   const horloge = new HorlogeSimulee();
   const { ecouteur, rec } = enregistreur();
   const partie = new Partie({
@@ -47,8 +71,11 @@ export function creerBanc(options: { humains?: number; bots?: number; graine?: n
     graine: options.graine ?? 12345,
     ecouteur,
     plateau: new GraphePlateau(PLATEAU_ANNEAU_NAVETTES),
+    reglages: sansEvenements(),
     ...options.partie,
   });
+  // Les tests de moteur partent du dé d’ordre : l’introduction est désactivée sauf demande (`introduction: true`).
+  partie.s.introductionActive = options.introduction === true;
   let capitaine = "";
   const humains = options.humains ?? 0;
   for (let i = 0; i < humains; i++) {
@@ -119,12 +146,24 @@ export function lancerDeImpose(banc: Banc, valeur: number): void {
  * Partie lancée à `humains` joueurs (sans bots actifs). L’ordre de passage est tiré puis fixé à j1, j2, j3… ;
  * on s’arrête au début de l’étape « choix » du premier joueur au tour 1.
  */
-export function banc3(options: { humains?: number; graine?: number; partie?: Partial<OptionsPartie> } = {}): Banc {
+export function banc3(options: { humains?: number; graine?: number; notions?: boolean; partie?: Partial<OptionsPartie> } = {}): Banc {
   const banc = creerBanc({ humains: options.humains ?? 3, graine: options.graine ?? 99, partie: { botsActifs: false, ...options.partie } });
   banc.partie.lancer(banc.capitaine);
+  // Les notions sont déjà vues (sauf demande) : les tests de tour ne comptent pas les pauses de lecture.
+  if (options.notions !== true) banc.partie.s.notionsVues = Object.keys(NOTIONS);
   jouerOrdrePassage(banc);
   banc.partie.s.ordre = banc.partie.s.joueurs.map((j) => j.id);
   avancerJusquaTour(banc, "j1");
+  return banc;
+}
+
+/**
+ * `banc3` sur le Potager de Saturne, Blink rangé loin des essais (P20). Les joueurs partent de D0 : `installer` les place.
+ */
+export function bancPotager(options: Parameters<typeof banc3>[0] = {}): Banc {
+  const banc = banc3({ ...options, partie: { plateau: new GraphePlateau(PLATEAU_POTAGER_SATURNE), ...options.partie } });
+  banc.partie.s.caseBlink = "P20";
+  banc.rec.evenements.length = 0;
   return banc;
 }
 
@@ -165,12 +204,4 @@ export class HorlogeAcceleree implements Horloge {
     const id = setTimeout(rappel, Math.max(0, ms) / this.facteur);
     return { annuler: () => clearTimeout(id) };
   }
-}
-
-/** Ne laisse tirer que ces mini-jeux (le registre est partagé : à restaurer avec la fonction rendue, en afterAll). */
-export function forcerMiniJeux(ids: string[]): () => void {
-  const registre = REGISTRE_MINI_JEUX as Map<string, (typeof REGISTRE_MINI_JEUX extends ReadonlyMap<string, infer M> ? M : never)>;
-  const retires = [...registre].filter(([id]) => !ids.includes(id));
-  for (const [id] of retires) registre.delete(id);
-  return () => retires.forEach(([id, m]) => registre.set(id, m));
 }

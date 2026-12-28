@@ -1,8 +1,11 @@
 node_modules/
 .next/
+.next-*/
 dist/
 coverage/
 .env
+.env.*
+!.env.example
 *.log
 .DS_Store
 postgres-data/
@@ -11,3 +14,18 @@ playwright-report/
 
 apps/web/public/plateau/
 apps/plateau-godot/.godot/
+
+# Exemple Godot (télé) : projet d’outils et export web des exemples
+outils/mini-jeu-godot/.godot/
+apps/web/exemples/godot-*/
+
+# Sauvegardes de la base (scripts/sauvegarder.sh)
+sauvegardes/
+
+# Outil de secours : jeton d’accès du serveur en cours, et bugs notés pendant les parties. Les bugs portent les pseudos de
+# vraies personnes et l’état complet de leur partie : une liste de travail pour ce PC, pas pour l’historique du dépôt.
+.secours/
+bugs-a-corriger/
+
+# Python
+__pycache__/

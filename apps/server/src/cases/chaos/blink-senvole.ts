@@ -8,6 +8,6 @@ export const blinkSenvole: ModuleChaos = {
   dureeSceneSecondes: 6,
   resoudre({ api }) {
     api.envolerBlink();
-    return "Le Blink s’envole !";
+    return "Il se pose ailleurs sur le plateau.";
   },
 };

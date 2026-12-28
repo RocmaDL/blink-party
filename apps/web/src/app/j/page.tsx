@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ALPHABET_CODE, LONGUEUR_CODE } from "@blink/shared";
 import { Logo } from "../../da";
+import { useClavier } from "../../telephone/ecran";
 
 /** Saisie du code en 4 cases : les caractères ambigus (O, 0, I, 1, L, S, 5, B, 8, Z, 2) sont refusés. */
 export default function SaisieCode() {
@@ -11,6 +12,8 @@ export default function SaisieCode() {
   const [cases, setCases] = useState<string[]>(Array(LONGUEUR_CODE).fill(""));
   const [refuse, setRefuse] = useState(false);
   const refs = useRef<(HTMLInputElement | null)[]>([]);
+  const cadre = useRef<HTMLElement>(null);
+  useClavier(cadre);
 
   const nettoyer = (t: string) => t.toUpperCase().split("").filter((c) => ALPHABET_CODE.includes(c));
 
@@ -24,6 +27,12 @@ export default function SaisieCode() {
       suite[debut + k] = c;
     });
     setCases(suite);
+    // Code complet : le clavier se referme et découvre « Embarquer ».
+    if (suite.every(Boolean)) {
+      refs.current[LONGUEUR_CODE - 1]?.focus();
+      refs.current[LONGUEUR_CODE - 1]?.blur();
+      return;
+    }
     const prochain = Math.min(LONGUEUR_CODE - 1, debut + bons.length);
     refs.current[prochain]?.focus();
   };
@@ -32,10 +41,10 @@ export default function SaisieCode() {
   const complet = code.length === LONGUEUR_CODE;
 
   return (
-    <main className="tel bp-tel">
-      <div className="tel__corps" style={{ justifyContent: "center" }}>
+    <main ref={cadre} className="tel bp-tel">
+      <div className="tel__corps" style={{ justifyContent: "safe center" }}>
         <div className="tel__centre">
-          <Logo variante="empile" largeur={180} />
+          <Logo variante="empile" largeur={150} />
           <h1>Tape le code de la télé</h1>
         </div>
         <form

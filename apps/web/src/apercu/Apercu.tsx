@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useState, useSyncExternalStore, type ReactNode } from "react";
-import type { Evenement } from "@blink/shared";
+import { useCallback, useEffect, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
+import type { ActionJoueur, Evenement } from "@blink/shared";
 import { EcranTele } from "../tele/Tele";
 import { Echelle } from "../tele/Echelle";
 import { EcranTelephone } from "../telephone/EcranTelephone";
@@ -34,31 +34,53 @@ function ApercuTele({ s }: { s: ScenarioTele }) {
         abonnerEvenements={abonner}
         maintenant={maintenant}
         urlPublique="http://192.168.1.20:3000"
-        vueMiniJeu={s.vue ? { miniJeuId: "compte-juste", vue } : null}
+        statut={s.statut ?? "connecte"}
+        vueMiniJeu={s.vue ? { miniJeuId: etat?.miniJeu?.id ?? "compte-juste", vue } : null}
       />
     </Echelle>
   );
 }
 
 function ApercuTel({ s }: { s: ScenarioTel }) {
-  const [etat] = useState(s.etat);
-  const [prive] = useState(s.prive);
+  const [etat, setEtat] = useState(s.etat);
+  const [prive, setPrive] = useState(s.prive);
+  const [erreur, setErreur] = useState(() => (s.erreur ? { code: "apercu", message: s.erreur, n: 1 } : null));
   const [vue] = useState(() => s.vue?.() ?? null);
   const maintenant = useCallback(() => Date.now(), []);
+  const { repondre, refuser, suite, suitePrive, toucher } = s;
+  useEffect(() => {
+    const ids = [...(suite ?? []).map(([ms, suivant]) => setTimeout(() => setEtat(suivant), ms)), ...(suitePrive ?? []).map(([ms, suivant]) => setTimeout(() => setPrive(suivant), ms))];
+    return () => ids.forEach(clearTimeout);
+  }, [suite, suitePrive]);
+  useEffect(() => {
+    // Au tour de boucle suivant : en développement, React monte deux fois, et un second appui annulerait le premier.
+    const id = setTimeout(() => toucher?.forEach((nom) => [...document.querySelectorAll("button")].find((b) => (b.ariaLabel ?? b.textContent) === nom)?.click()));
+    return () => clearTimeout(id);
+  }, [toucher]);
+  const envoyer = useCallback<ComponentProps<typeof EcranTelephone>["envoyer"]>(
+    (type, message) => {
+      // Trace lue par les vérifications automatiques : un double appui ne doit envoyer qu’une action.
+      const f = window as Window & { __envois?: unknown[] };
+      (f.__envois ??= []).push([type, message]);
+      if (type === "action" && repondre) setTimeout(() => setPrive((p) => repondre(p, message as ActionJoueur)), 250);
+      if (type === "action" && refuser) setTimeout(() => setErreur((e) => ({ code: "apercu", message: refuser, n: (e?.n ?? 0) + 1 })), 250);
+    },
+    [repondre, refuser],
+  );
   return (
-    <>
+    <div className={s.bandeau ? "tel-pile" : undefined}>
       {s.bandeau && <BandeauNavigateur />}
       <EcranTelephone
-        etat={etat}
-        prive={prive}
+        etat={s.sansEtat ? null : etat}
+        prive={s.sansEtat ? null : prive}
         statut={s.statut ?? "connecte"}
-        vueMiniJeu={vue ? { miniJeuId: "compte-juste", vue } : null}
-        erreur={null}
-        envoyer={() => undefined}
+        vueMiniJeu={vue ? { miniJeuId: etat?.miniJeu?.id ?? "compte-juste", vue } : null}
+        erreur={erreur}
+        envoyer={envoyer}
         rejoindre={() => undefined}
         maintenant={maintenant}
       />
-    </>
+    </div>
   );
 }
 

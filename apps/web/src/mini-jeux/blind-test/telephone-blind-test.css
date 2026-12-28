@@ -1,0 +1,3 @@
+/* Blind test, écran du téléphone : l’indice de la télé, recopié au-dessus du champ. */
+.bt-tel-indice { margin: 0; font: 400 var(--tel-bouton)/1.25 var(--police-texte); letter-spacing: 0.04em; overflow-wrap: anywhere; }
+.bt-tel-indice span { color: var(--texte-doux); }

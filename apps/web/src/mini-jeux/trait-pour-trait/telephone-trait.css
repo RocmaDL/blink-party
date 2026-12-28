@@ -1,0 +1,76 @@
+/* Trait pour trait, écrans du téléphone. Référence : 375 × 547 (iPhone SE, barres de Safari dépliées), environ 490 px sous
+   le bandeau du joueur. La hauteur vient de `.tel` (100svh) : elle ne change pas quand les barres se replient. */
+.tpt-tel-mot { font: 800 var(--taille)/1.15 var(--police-texte); letter-spacing: 0.02em; white-space: nowrap; }
+
+/* ---------- Dessiner ----------
+   Le mot en haut, la feuille aussi grande que possible, les outils sous le pouce. Rien ne défile, rien ne se sélectionne. */
+.tpt-dessin {
+  flex: 1; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--e-2); padding: 6px var(--e-2) calc(var(--e-2) + var(--bas-sur, 0px)); overflow: hidden;
+  container-type: size; touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+}
+.tpt-dessin__haut { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--e-2); min-height: 34px; padding: 0 var(--e-1); }
+.tpt-dessin__mot { min-width: 0; display: flex; align-items: baseline; gap: 6px; }
+.tpt-dessin__mot > span { font: 400 var(--tel-min)/1 var(--police-texte); color: var(--texte-doux); }
+.tpt-dessin__trouves { flex: none; display: inline-flex; align-items: center; gap: 5px; font: 700 var(--tel-min)/1 var(--police-texte); color: var(--texte-doux); font-variant-numeric: tabular-nums; }
+.tpt-dessin__place { flex: 1; min-height: 0; display: grid; place-items: center; container-type: size; }
+.tpt-dessin__feuille { position: relative; width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); border-radius: var(--r-champ); background: var(--c-lampe); overflow: hidden; touch-action: none; cursor: crosshair; }
+.tpt-dessin__feuille { display: grid; }
+.tpt-dessin__feuille canvas { grid-area: 1 / 1; width: 100%; height: 100%; pointer-events: none; }
+.tpt-dessin__usure { position: absolute; left: 50%; top: 10px; width: max-content; max-width: calc(100% - 24px); box-sizing: border-box; padding: 7px 14px; border-radius: var(--r-bouton); background: var(--c-nuit); color: var(--c-lampe); font: 700 var(--tel-min)/1.25 var(--police-texte); text-align: center; pointer-events: none; transform: translateX(-50%); animation: tpt-dire 4200ms both; }
+.tpt-dessin__usure--reste { animation: none; }
+
+/* Cinq colonnes : crayons et gomme, crayons et annuler, épaisseurs et tout effacer. */
+.tpt-outils { flex: none; display: grid; grid-template-columns: repeat(5, minmax(48px, 1fr)); gap: var(--e-2); }
+.tpt-outil { box-sizing: border-box; min-width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; padding: 0; border: 0; border-radius: var(--r-champ); background: var(--c-releve); color: var(--c-lampe); font: 700 var(--tel-min)/17px var(--police-texte); overflow: hidden; cursor: pointer; }
+.tpt-outil > svg { flex: none; display: block; width: 48px; height: 48px; }
+.tpt-outil[aria-pressed="true"] { background: var(--c-lampe); color: var(--c-nuit); }
+.tpt-outil[aria-disabled="true"] { background: var(--c-rue); color: var(--texte-doux); }
+.tpt-outil:active:not([aria-disabled="true"]) { transform: translateY(2px); }
+.tpt-outil:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.tpt-outil--effacer { grid-column: span 2; }
+.tpt-outil--effacer { gap: 0; }
+.tpt-outil--effacer > svg { width: 42px; margin: 0 -6px 0 -8px; }
+.tpt-outil--tour { display: none; }
+/* Planté : on ne voit que la mine. Choisi : le crayon sort de terre. */
+.tpt-mine { transform: translateY(12px); transition: transform var(--d-court) var(--courbe-rebond); }
+.tpt-outil[aria-pressed="true"] .tpt-mine { transform: translateY(-1px); }
+
+/* Écran court : deux rangées de six, l’épaisseur dans une seule case. La feuille y gagne 56 px. */
+@container (max-height: 560px) {
+  .tpt-outils { grid-template-columns: repeat(6, minmax(48px, 1fr)); }
+  .tpt-outil--taille, .tpt-outil--effacer > span { display: none; }
+  .tpt-outil--tour { display: flex; }
+  .tpt-outil--effacer { grid-column: auto; }
+}
+
+/* ---------- Deviner ---------- */
+.tpt-devine { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-top: var(--e-2); overflow: hidden; -webkit-touch-callout: none; }
+/* Le dessin en petit à gauche, ce qu’il faut savoir à droite : le regard reste sur le téléphone le temps d’écrire. */
+.tpt-devine__haut { flex: none; display: grid; grid-template-columns: clamp(116px, 23svh, 200px) minmax(0, 1fr); gap: var(--e-3); padding: 0 var(--e-3); }
+.tpt-devine__dessin > .tpt-feuille { border-radius: var(--r-champ); }
+.tpt-devine__cote { min-width: 0; display: flex; flex-direction: column; gap: var(--e-1); font: 400 var(--tel-texte)/1.2 var(--police-texte); }
+.tpt-devine__qui { display: flex; align-items: center; gap: var(--e-1); color: var(--texte-doux); }
+/* Écran étroit et pseudo long : deux lignes, rien de coupé. */
+.tpt-devine__qui > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+/* Un mot en deux rangées garde sa place : c’est le clavier qui rend quelques pixels. */
+.tpt-devine__cases { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 10px var(--e-3); }
+.tpt-devine__cases[data-verdict="faux"] { animation: tpt-non 340ms ease-in-out; }
+.tpt-devine__rangee { display: flex; justify-content: center; gap: 4px; }
+.tpt-case { box-sizing: border-box; flex: 0 1 42px; min-width: 0; height: 46px; display: grid; place-items: center; border: 2px solid var(--c-trait); border-radius: var(--r-champ); background: var(--c-rue); color: var(--c-brume); font: 700 var(--taille)/1 var(--police-texte); }
+.tpt-devine__rangee:not(:only-child) .tpt-case { height: 38px; }
+.tpt-case--indice { border-style: dashed; }
+.tpt-case--tapee { border-color: var(--c-lampe); background: var(--c-lampe); color: var(--c-nuit); }
+.tpt-case--signe { flex-basis: 16px; border: 0; background: none; color: var(--texte); }
+.tpt-devine__retour { flex: 1; min-height: 0; display: grid; align-items: center; }
+.tpt-devine__retour > p { overflow-wrap: anywhere; }
+.tpt-devine__retour svg { display: inline-block; vertical-align: -0.12em; }
+.tpt-devine__retour > [data-verdict] { font-weight: 700; }
+.tpt-devine__retour > [data-verdict="faux"] { color: var(--perte); }
+
+@keyframes tpt-non { 0%, 100% { transform: none; } 25% { transform: translateX(-8px); } 55% { transform: translateX(7px); } 80% { transform: translateX(-3px); } }
+@keyframes tpt-dire { 0% { opacity: 0; transform: translateX(-50%) translateY(-8px); } 7% { opacity: 1; transform: translateX(-50%); } 88% { opacity: 1; transform: translateX(-50%); } 100% { opacity: 0; transform: translateX(-50%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .tpt-devine__cases[data-verdict="faux"], .tpt-dessin__usure { animation: none; }
+  .tpt-mine { transition: none; }
+}

@@ -1,0 +1,27 @@
+/* Écran de jeu du téléphone : consigne en haut, jeu au milieu, action sous le pouce. */
+.bp-gabarit {
+  box-sizing: border-box; flex: 1; min-height: 0; width: 100%; display: grid; grid-template-rows: minmax(15%, auto) minmax(0, 1fr) minmax(auto, 30%); gap: var(--e-3);
+  padding: var(--e-5) var(--tel-marge) calc(var(--e-5) + var(--bas-sur, env(safe-area-inset-bottom, 0px))); overflow-y: auto;
+  font: 400 var(--tel-texte)/var(--interligne-texte) var(--police-texte); color: var(--texte);
+}
+.bp-gabarit p { margin: 0; }
+.bp-gabarit__haut { display: flex; flex-direction: column; gap: var(--e-2); }
+.bp-gabarit__consigne { text-wrap: pretty; }
+.bp-gabarit__milieu { min-height: 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-3); text-align: center; }
+.bp-gabarit__bas { display: flex; flex-direction: column; gap: var(--e-3); justify-content: flex-end; }
+.bp-gabarit__bas > p { color: var(--texte-doux); }
+
+/* Le jeu prend toute la place : une carte, un dessin. */
+.bp-gabarit--plein, .bp-gabarit--clavier { grid-template-rows: auto minmax(0, 1fr) auto; }
+.bp-gabarit--plein .bp-gabarit__milieu { align-items: stretch; justify-content: flex-start; }
+/* Le clavier du téléphone couvre le bas : le champ et son bouton restent en haut. */
+.bp-gabarit--clavier .bp-gabarit__milieu { align-items: stretch; justify-content: flex-start; gap: var(--e-4); padding-top: var(--e-3); }
+
+.bp-gabarit .bp-ecran-centre { padding: 0; }
+
+/* Un champ est actif, donc le clavier est ouvert : il reste environ 225 px au jeu sur un iPhone SE. Le champ, son bouton
+   et le temps passent devant ; la consigne et la note reviennent quand le clavier se ferme. */
+.bp-gabarit:has(.bp-champ__saisie:focus) { grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--e-2); padding-block: var(--e-3); }
+.bp-gabarit:has(.bp-champ__saisie:focus) .bp-gabarit__consigne, .bp-gabarit:has(.bp-champ__saisie:focus) .bp-gabarit__bas > p { display: none; }
+.bp-gabarit:has(.bp-champ__saisie:focus) .bp-gabarit__milieu { gap: var(--e-2); padding-top: 0; }
+.bp-gabarit .bp-champ--nombre .bp-champ__saisie:focus { height: 64px; }

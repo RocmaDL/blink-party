@@ -1,29 +1,69 @@
 // Salle Colyseus « partie » : adaptateur mince entre le réseau et le moteur (src/moteur). Aucune règle de jeu ici :
 // la salle reçoit des messages, les valide en surface, les confie au moteur et diffuse ce que le moteur émet.
-import { ALPHABET_CODE, CODE_FERMETURE_JOUEUR_PARTI, CODE_FERMETURE_JOUEUR_RETIRE, LONGUEUR_CODE, type MessagesClient, type MessagesServeur } from "@blink/shared";
+import {
+  ALPHABET_CODE,
+  CODE_FERMETURE_AUTRE_ONGLET,
+  CODE_FERMETURE_JOUEUR_PARTI,
+  CODE_FERMETURE_JOUEUR_RETIRE,
+  CODE_REFUS_JETON_TELE,
+  LONGUEUR_CODE,
+  type MessagesClient,
+  type MessagesServeur,
+} from "@blink/shared";
+import { timingSafeEqual } from "node:crypto";
 import { Room, ServerError, matchMaker, type Client } from "colyseus";
 import type { Horloge } from "../moteur/horloge.js";
 import { ErreurJeu } from "../moteur/erreurs.js";
 import { parserAction } from "../moteur/actions.js";
 import { vueMiniJeuCourante } from "../moteur/mini-jeu-moteur.js";
 import { Partie, type EcouteurPartie, type OptionsPartie } from "../moteur/partie.js";
+import { basculerPause } from "../moteur/secours.js";
 import type { EtatMoteur } from "../moteur/types.js";
 import type { Persistance } from "../persistance/interface.js";
+import { tailleJson } from "../mini-jeux/schema.js";
+import { MESSAGE_MAX_OCTETS } from "../mini-jeux/verification.js";
 
 export interface DependancesSalle {
   persistance: Persistance;
   horloge: Horloge;
   /** Options du moteur (réglages, durées…) : surtout utile aux tests. */
   optionsPartie?: Partial<OptionsPartie>;
+  /** Messages par seconde et par client au-delà desquels Colyseus coupe le client (défaut : 30). */
+  maxMessagesParSeconde?: number;
+  /** Parties ouvertes, par code : la salle s’y inscrit et s’en retire. Lu par l’outil de secours (src/secours). */
+  parties?: Map<string, Partie>;
 }
 
 interface DonneesClient {
   role: "tele" | "joueur" | "spectateur";
   joueurId?: string;
+  /** Télé qui a dit ne plus avoir son plateau 3D (`tele:plateau`). */
+  sansPlateau?: boolean;
 }
 
 const INACTIVITE_LOBBY_MS = 60 * 60 * 1000;
 const INACTIVITE_PARTIE_MS = 6 * 60 * 60 * 1000;
+/**
+ * Lobby ou podium sans aucune activité (message, arrivée, départ) depuis ce délai : la salle ferme même si une télé
+ * reste branchée (une télé allumée toute la nuit ne garde pas une salle ouverte indéfiniment).
+ */
+export const INACTIVITE_MAX_AVEC_TELE_MS = 30 * 60 * 1000;
+/**
+ * Partie reprise après un redémarrage : elle reste suspendue (rien n’avance) tant qu’aucun humain n’est revenu. Si
+ * personne ne revient dans ce délai, la salle ferme et la partie est marquée abandonnée.
+ */
+export const REPRISE_SANS_RETOUR_MS = 30 * 60 * 1000;
+/** Débit maximal de messages d’un client (Colyseus `maxMessagesPerSecond`) : au-delà, le client est coupé. */
+export const MESSAGES_PAR_SECONDE_MAX = 30;
+
+/** Pourquoi une connexion s’est fermée, en clair pour le journal : un départ voulu, une page quittée ou une liaison perdue. */
+function causeFermeture(code: number | undefined): string {
+  if (code === 4000) return "départ demandé";
+  if (code === 1001) return "page fermée ou rechargée";
+  if (code === 1005) return "fermé par la page du jeu";
+  if (code === 1006) return "liaison perdue\u00A0: écran éteint, autre application ou Wi-Fi";
+  return `code ${code ?? "inconnu"}`;
+}
 
 function genererCode(): string {
   let code = "";
@@ -43,32 +83,68 @@ function estObjet(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
+/** Comparaison à temps constant de deux jetons. */
+function memesJetons(a: string, b: string): boolean {
+  const ba = Buffer.from(a);
+  const bb = Buffer.from(b);
+  return ba.length === bb.length && timingSafeEqual(ba, bb);
+}
+
 /** Fabrique la classe de salle liée à ses dépendances (persistance, horloge). */
 export function creerClasseSalle(deps: DependancesSalle): new () => Room {
   class SallePartie extends Room {
     maxClients = 40; // 8 joueurs, plusieurs Télés et des spectateurs
     autoDispose = false; // la partie vit même si tout le monde est déconnecté
+    maxMessagesPerSecond = deps.maxMessagesParSeconde ?? MESSAGES_PAR_SECONDE_MAX;
     partie!: Partie;
     private clientsParJoueur = new Map<string, Client>();
     private enArret = false;
     private derniereActivite = Date.now();
+    /** Dernier moment où la partie n’attendait pas le retour d’un humain après un redémarrage. */
+    private vuePartieA = Date.now();
     private veille?: ReturnType<typeof setInterval>;
     private fileEvenementsDb = Promise.resolve();
+    /** Vrai entre la création (par une télé) et l’entrée de cette télé créatrice : elle seule entre sans jeton. */
+    private teleCreatriceAttendue = false;
 
-    async onCreate(options: { restaurer?: EtatMoteur }): Promise<void> {
+    async onCreate(options: { restaurer?: EtatMoteur; role?: string }): Promise<void> {
       const ecouteur = this.creerEcouteur(options?.restaurer?.partieId);
       if (options?.restaurer) {
         this.roomId = options.restaurer.code;
-        this.partie = Partie.restaurer({ code: options.restaurer.code, horloge: deps.horloge, ecouteur, ...deps.optionsPartie }, options.restaurer);
+        // La partie reprise reste suspendue tant qu’aucun humain n’est revenu (REPRISE_SANS_RETOUR_MS).
+        this.partie = Partie.restaurer({ code: options.restaurer.code, horloge: deps.horloge, ecouteur, ...deps.optionsPartie }, options.restaurer, {
+          attendreRetourHumain: true,
+        });
+        if (!this.partie.s.jetonTele) {
+          console.warn(`[salle] partie ${this.roomId} reprise d’une version sans jeton de télé : toute télé sera acceptée.`);
+        }
+        this.chargerSauvegardes();
       } else {
+        this.teleCreatriceAttendue = options?.role === "tele";
         const code = await codeLibre();
         this.roomId = code;
         this.partie = new Partie({ code, horloge: deps.horloge, ecouteur, ...deps.optionsPartie });
         this.partie.transaction(() => this.partie.snapshot());
       }
+      deps.parties?.set(this.roomId, this.partie);
       this.brancherMessages();
       this.veille = setInterval(() => this.surveillerInactivite(), 60_000);
       this.veille.unref?.();
+    }
+
+    /** Sauvegardes d’avant le redémarrage : l’outil de secours peut encore y revenir. */
+    private chargerSauvegardes(): void {
+      deps.persistance
+        .sauvegardes?.(this.partie.s.partieId)
+        .then((l) => this.partie.chargerSauvegardes(l))
+        .catch((e) => console.error("[persistance] sauvegardes :", e));
+    }
+
+    /** Ligne du journal de la partie (outil de secours). */
+    private journaliser(genre: "action" | "refus" | "connexion", joueurId: string | null, texte: string): void {
+      const j = joueurId ? this.partie.trouver(joueurId) : undefined;
+      const qui = joueurId ? j?.pseudo || joueurId : "Télé";
+      this.partie.journaliser({ a: Date.now(), genre, texte: `${qui} : ${texte}` });
     }
 
     // ---------- Sorties du moteur vers le réseau ----------
@@ -77,6 +153,9 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
       return {
         etat: (e) => this.broadcast("etat", e),
         prive: (id, e) => this.clientsParJoueur.get(id)?.send("prive", e),
+        miroir: (e) => {
+          for (const c of this.clients) if ((c.userData as DonneesClient | undefined)?.role === "tele") c.send("tele:telephone", e);
+        },
         evenements: (evts) => {
           this.broadcast("evenements", evts);
           const partieId = this.partie?.s.partieId ?? partieIdAvantInitialisation;
@@ -110,9 +189,9 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
         this.onMessage(type, (client: Client, message: unknown) => this.securise(client, () => {
           const donnees = client.userData as DonneesClient | undefined;
           if (donnees?.role !== "joueur" || !donnees.joueurId) {
-            throw new ErreurJeu("pas_joueur", donnees?.role === "spectateur" ? "Tu regardes la partie : tu ne peux pas jouer." : "Seul un joueur peut faire ça.");
+            throw new ErreurJeu("pas_joueur", donnees?.role === "spectateur" ? "Tu regardes la partie : tu ne peux pas jouer." : "Seul un joueur peut faire ça.");
           }
-          traiter(client, donnees.joueurId, message);
+          this.traiterJoueur(type, donnees.joueurId, message, () => traiter(client, donnees.joueurId as string, message));
         }));
       };
       quand("profil", (_c, id, m) => {
@@ -121,9 +200,11 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
       });
       quand("reglages", (_c, id, m) => {
         if (!estObjet(m)) throw new ErreurJeu("message_invalide", "Message de réglages invalide.");
-        if (m["dureeMinutes"] === undefined && m["preset"] === undefined) throw new ErreurJeu("message_invalide", "Message de réglages invalide.");
+        if (m["dureeMinutes"] === undefined && m["preset"] === undefined && m["sonTele"] === undefined && m["introduction"] === undefined) throw new ErreurJeu("message_invalide", "Message de réglages invalide.");
         if (m["dureeMinutes"] !== undefined) this.partie.definirDuree(id, m["dureeMinutes"]);
         if (m["preset"] !== undefined) this.partie.definirPreset(id, m["preset"]);
+        if (m["sonTele"] !== undefined) this.partie.definirSonTele(id, m["sonTele"]);
+        if (m["introduction"] !== undefined) this.partie.definirIntroduction(id, m["introduction"]);
       });
       quand("bot:ajouter", (_c, id) => this.partie.ajouterBot(id));
       quand("bot:retirer", (_c, id) => this.partie.retirerBot(id));
@@ -139,18 +220,28 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
           retire.leave(CODE_FERMETURE_JOUEUR_RETIRE, "Le Capitaine t’a retiré de la partie.");
         }
       });
+      quand("pause", (_c, id, m) => basculerPause(this.partie, id, estObjet(m) ? m["active"] : undefined));
+      quand("capitaine:donner", (_c, id, m) => {
+        if (!estObjet(m) || typeof m["joueurId"] !== "string") throw new ErreurJeu("message_invalide", "Message de rang invalide.");
+        this.partie.donnerCapitaine(id, m["joueurId"]);
+      });
       quand("quitter", (client, id) => {
         this.partie.quitter(id);
         // Départ volontaire : la connexion est fermée avec un code dédié, le téléphone ne se reconnecte pas.
         this.clientsParJoueur.delete(id);
         client.leave(CODE_FERMETURE_JOUEUR_PARTI, "Tu as quitté la partie.");
       });
+      quand("intro:pret", (_c, id) => this.partie.introPret(id));
+      quand("intro:passer", (_c, id) => this.partie.introPasser(id));
       quand("lancer", (_c, id) => this.partie.lancer(id));
       quand("rejouer", (_c, id) => this.partie.rejouer(id));
       quand("retour_lobby", (_c, id) => this.partie.retourLobby(id));
       quand("action", (_c, id, m) => this.partie.agir(id, parserAction(m)));
       quand("miniJeu", (_c, id, m) => {
         if (!estObjet(m) || !("message" in m)) throw new ErreurJeu("message_invalide", "Message de mini-jeu invalide.");
+        // Rejet au plus tôt d’un message trop gros (le détail — schéma, débit — est vérifié par le moteur).
+        const taille = tailleJson(m["message"]);
+        if (taille === null || taille > MESSAGE_MAX_OCTETS) throw new ErreurJeu("message_invalide", "Message de mini-jeu trop gros ou invalide.");
         this.partie.envoyerMiniJeu(id, m["message"]);
       });
       // La télé (et elle seule) annonce qu’elle a fini de jouer des événements : le serveur passe à l’étape suivante.
@@ -165,10 +256,46 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
           this.partie.teleFini(message["ids"] as string[]);
         }),
       );
+      this.onMessage("tele:telephone", (client: Client, message: unknown) =>
+        this.securise(client, () => {
+          if ((client.userData as DonneesClient | undefined)?.role !== "tele") throw new ErreurJeu("pas_tele", "Seule la télé peut envoyer ce message.");
+          if (!estObjet(message) || typeof message["affiche"] !== "boolean") throw new ErreurJeu("message_invalide", "Message de télé invalide.");
+          this.partie.montrerTelephone(message["affiche"]);
+        }),
+      );
+      this.onMessage("tele:plateau", (client: Client, message: unknown) =>
+        this.securise(client, () => {
+          const donnees = client.userData as DonneesClient | undefined;
+          if (donnees?.role !== "tele") throw new ErreurJeu("pas_tele", "Seule la télé peut envoyer ce message.");
+          if (!estObjet(message) || typeof message["present"] !== "boolean") throw new ErreurJeu("message_invalide", "Message de télé invalide.");
+          const sansPlateau = !message["present"];
+          if (sansPlateau === Boolean(donnees.sansPlateau)) return;
+          donnees.sansPlateau = sansPlateau;
+          this.journaliser("connexion", null, sansPlateau ? "plateau 3D perdu, la partie continue sans lui" : "plateau 3D revenu");
+          this.partie.telePlateau(!sansPlateau);
+        }),
+      );
       this.onMessage("*", (client, type) => {
-        const connus = ["profil", "reglages", "bot:ajouter", "bot:retirer", "joueur:retirer", "lancer", "rejouer", "retour_lobby", "action", "miniJeu", "tele:fini"];
+        const connus = ["profil", "reglages", "bot:ajouter", "bot:retirer", "joueur:retirer", "pause", "capitaine:donner", "lancer", "rejouer", "retour_lobby", "action", "miniJeu", "tele:fini", "tele:telephone", "tele:plateau", "intro:pret", "intro:passer"];
         if (!connus.includes(String(type))) this.erreur(client, new ErreurJeu("message_inconnu", "Message non reconnu."));
       });
+    }
+
+    /** Message d’un joueur : exécuté, et noté au journal avec le refus éventuel (sauf le flot des mini-jeux, noté si refusé). */
+    private traiterJoueur(type: string, joueurId: string, message: unknown, fn: () => void): void {
+      const quoi = `${type} ${(JSON.stringify(message) ?? "").slice(0, 120)}`;
+      const j = this.partie.trouver(joueurId);
+      try {
+        // Un bot joue à sa place (outil de secours) : le téléphone regarde, mais peut encore quitter la partie.
+        if (j?.confie && ["action", "miniJeu", "intro:pret"].includes(type)) {
+          throw new ErreurJeu("confie", "Un bot joue à ta place pour l’instant. Tu vas reprendre la main.");
+        }
+        fn();
+        if (type !== "miniJeu") this.journaliser("action", joueurId, quoi);
+      } catch (e) {
+        this.journaliser("refus", joueurId, `${quoi} refusé (${e instanceof Error ? e.message : String(e)})`);
+        throw e;
+      }
     }
 
     /** Exécute un traitement ; toute erreur de jeu devient un message `erreur` en français pour ce client. */
@@ -193,7 +320,10 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
 
     onAuth(_client: Client, options: unknown): boolean {
       const o = estObjet(options) ? options : {};
-      if (o["role"] === "tele") return true;
+      if (o["role"] === "tele") {
+        this.verifierJetonTele(o["jetonTele"]);
+        return true;
+      }
       if (o["role"] === "joueur") {
         const id = o["appareilId"];
         if (typeof id !== "string" || id.length < 4 || id.length > 100) {
@@ -201,13 +331,36 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
         }
         return true;
       }
-      throw new ServerError(400, "Rôle inconnu : choisis « tele » ou « joueur ».");
+      throw new ServerError(400, "Rôle inconnu : choisis « tele » ou « joueur ».");
+    }
+
+    /**
+     * Rôle télé : la télé créatrice entre sans jeton (une seule fois, juste après la création) ; toute autre entrée
+     * présente le jeton reçu par `tele:jeton`. Une partie reprise d’une version sans jeton accepte toute télé.
+     */
+    private verifierJetonTele(jeton: unknown): void {
+      if (this.teleCreatriceAttendue) {
+        this.teleCreatriceAttendue = false;
+        return;
+      }
+      const attendu = this.partie.s.jetonTele;
+      if (!attendu) {
+        console.warn(`[salle] partie ${this.roomId} sans jeton de télé (ancienne version) : télé acceptée sans contrôle.`);
+        return;
+      }
+      if (typeof jeton !== "string" || !memesJetons(jeton, attendu)) {
+        throw new ServerError(CODE_REFUS_JETON_TELE, "Seule la télé qui a créé la partie peut l’afficher.");
+      }
     }
 
     async onJoin(client: Client, options: { role: "tele" | "joueur"; appareilId?: string }): Promise<void> {
       this.derniereActivite = Date.now();
       if (options.role === "tele") {
         client.userData = { role: "tele" } satisfies DonneesClient;
+        this.journaliser("connexion", null, "connectée");
+        // Le jeton (à garder par la télé) : envoyé à chaque entrée acceptée, avant l’état.
+        const jeton = this.partie.s.jetonTele;
+        if (jeton) client.send("tele:jeton", { jeton } satisfies MessagesServeur["tele:jeton"]);
         this.partie.teleArrivee();
         // Une télé qui arrive ou revient reprend à l’étape en cours (état public : joueur actif, étape, pas restants).
         client.send("etat", this.partie.etatPublic());
@@ -232,7 +385,7 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
       if (entree.joueurId === null || entree.spectateur) {
         client.userData = { role: "spectateur" } satisfies DonneesClient;
         client.send("etat", this.partie.etatPublic());
-        client.send("erreur", { code: "spectateur", message: "La partie est déjà bien avancée : tu la regardes, sans jouer." });
+        client.send("erreur", { code: "spectateur", message: "La partie est déjà bien avancée : tu la regardes, sans jouer." });
         return;
       }
       const id = entree.joueurId;
@@ -240,7 +393,8 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
       const ancien = this.clientsParJoueur.get(id);
       this.clientsParJoueur.set(id, client);
       client.userData = { role: "joueur", joueurId: id } satisfies DonneesClient;
-      if (ancien && ancien !== client) ancien.leave(4001, "Reconnecté depuis un autre onglet.");
+      this.journaliser("connexion", id, "téléphone connecté");
+      if (ancien && ancien !== client) ancien.leave(CODE_FERMETURE_AUTRE_ONGLET, "Reconnecté depuis un autre onglet.");
       client.send("etat", this.partie.etatPublic());
       const prive = this.partie.etatPrive(id);
       if (prive) client.send("prive", prive);
@@ -252,7 +406,8 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
       this.derniereActivite = Date.now();
       const donnees = client.userData as DonneesClient | undefined;
       if (donnees?.role === "tele") {
-        this.partie.teleDepart();
+        this.journaliser("connexion", null, `déconnectée (${causeFermeture(code)})`);
+        this.partie.teleDepart(!donnees.sansPlateau);
         return;
       }
       if (donnees?.role !== "joueur" || !donnees.joueurId) return;
@@ -260,15 +415,26 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
       if (this.clientsParJoueur.get(donnees.joueurId) !== client) return;
       this.clientsParJoueur.delete(donnees.joueurId);
       const volontaire = code === 4000; // CloseCode.CONSENTED
+      this.journaliser("connexion", donnees.joueurId, `téléphone déconnecté (${causeFermeture(code)})`);
       this.partie.deconnecter(donnees.joueurId, volontaire);
     }
 
     private surveillerInactivite(): void {
+      const maintenant = Date.now();
       const vide = this.clients.length === 0;
-      const inactif = Date.now() - this.derniereActivite;
+      const inactif = maintenant - this.derniereActivite;
       const phase = this.partie.s.phase;
       const limite = phase === "lobby" ? INACTIVITE_LOBBY_MS : INACTIVITE_PARTIE_MS;
+      // Une partie en pause attend l’outil de secours, pas un joueur : le délai de retour ne court pas.
+      if (!this.partie.repriseEnAttente || this.partie.enPause) this.vuePartieA = maintenant;
       if (vide && inactif > limite) void this.disconnect();
+      // Lobby ou podium oubliés devant une télé allumée : la salle ferme quand même.
+      else if ((phase === "lobby" || phase === "podium") && inactif > INACTIVITE_MAX_AVEC_TELE_MS) void this.disconnect();
+      // Partie reprise où aucun humain n’est revenu : abandonnée (onDispose la marque « abandonnée »).
+      else if (this.partie.repriseEnAttente && maintenant - this.vuePartieA > REPRISE_SANS_RETOUR_MS) {
+        console.warn(`[salle] partie ${this.roomId} reprise sans retour d’aucun humain : abandonnée.`);
+        void this.disconnect();
+      }
     }
 
     onBeforeShutdown(): void {
@@ -280,11 +446,15 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
 
     async onDispose(): Promise<void> {
       if (this.veille) clearInterval(this.veille);
+      if (deps.parties?.get(this.roomId) === this.partie) deps.parties.delete(this.roomId);
       this.partie.arreter();
       if (!this.enArret && this.partie.s.phase !== "podium") {
         await deps.persistance.marquerAbandonnee(this.partie.s.partieId).catch((e) => console.error("[persistance] abandon :", e));
       }
+      // Toutes les écritures de la partie (événements, instantanés, dont celui de l’arrêt) avant de rendre la main :
+      // à l’arrêt du serveur, la persistance n’est fermée qu’ensuite (server.onShutdown).
       await this.fileEvenementsDb;
+      await deps.persistance.attendre(this.partie.s.partieId).catch((e) => console.error("[persistance] attente des écritures :", e));
     }
   }
   return SallePartie;

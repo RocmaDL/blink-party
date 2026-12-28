@@ -1,14 +1,32 @@
 // Registre des mini-jeux côté web : identifiant du mini-jeu (celui du module serveur) → ses deux vues.
+// Chaque entrée déclare, par surface, un rendu (`react` chargé en différé, ou `iframe`) : voir rendu.tsx.
 // Ajouter un mini-jeu : voir README.md dans ce dossier.
 
 import type { ModuleMiniJeu } from "./types";
-import { compteJuste } from "./compte-juste";
-import { passagerClandestin } from "./passager-clandestin";
+import { modulePourManifeste, parLePlateau, reactDiffere } from "./rendu";
+import { blindTest } from "./blind-test";
+import { teleEntiere } from "./meme-pas-peur/entiere";
+import { teleEntiere as sauterEntiere } from "./ca-va-sauter/entiere";
+import { teleEntiere as traitEntiere } from "./trait-pour-trait/entiere";
 
 export const MINI_JEUX: Record<string, ModuleMiniJeu> = {
-  "compte-juste": compteJuste,
-  "passager-clandestin": passagerClandestin,
+  "compte-juste": { ...modulePourManifeste(reactDiffere(() => import("./compte-juste").then((m) => m.compteJuste))), musique: "musique_compte_juste" },
+  "balade-mystere": modulePourManifeste(reactDiffere(() => import("./balade-mystere").then((m) => m.baladeMystere))),
+  "blind-test": blindTest,
+  "roulette-a-tartes": modulePourManifeste(parLePlateau(reactDiffere(() => import("./roulette-a-tartes").then((m) => m.rouletteATartes)))),
+  "tout-pour-ma-pomme": modulePourManifeste(parLePlateau(reactDiffere(() => import("./tout-pour-ma-pomme").then((m) => m.toutPourMaPomme)))),
+  "meme-pas-peur": { ...modulePourManifeste(reactDiffere(() => import("./meme-pas-peur").then((m) => m.memePasPeur))), teleEntiere, departAuTelephone: true },
+  "ca-va-sauter": { ...modulePourManifeste(reactDiffere(() => import("./ca-va-sauter").then((m) => m.caVaSauter))), teleEntiere: sauterEntiere },
+  "trait-pour-trait": { ...modulePourManifeste(reactDiffere(() => import("./trait-pour-trait").then((m) => m.traitPourTrait))), teleEntiere: traitEntiere },
 };
+
+// Exemples de la documentation (iframe) : réservés au développement, absents du build de production.
+// `require` dans une branche constante : webpack supprime la branche (et le module) du build de production,
+// ce qu’un `import` statique ne ferait pas.
+if (process.env.NODE_ENV !== "production") {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  Object.assign(MINI_JEUX, (require("./exemples") as typeof import("./exemples")).MINI_JEUX_EXEMPLES);
+}
 
 export function trouverMiniJeu(id: string): ModuleMiniJeu | null {
   return MINI_JEUX[id] ?? MINI_JEUX[id.replace(/_/g, "-")] ?? null;

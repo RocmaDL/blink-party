@@ -24,6 +24,11 @@ if [[ "$tout_effacer" == true ]]; then
     printf 'Annulé : les services et les données sont conservés.\n'
     exit 0
   fi
+  printf 'Sauvegarde de la base avant effacement…\n'
+  if ! bash scripts/sauvegarder.sh --silencieux-si-absente; then
+    printf 'La sauvegarde a échoué : rien n’est effacé.\n' >&2
+    exit 1
+  fi
   docker compose down --volumes
 else
   docker compose down

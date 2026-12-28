@@ -1,0 +1,413 @@
+{
+  "clic": {
+    "fichier": "clic.ogg",
+    "duree_s": 0.2,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Appui sur un bouton ou une carte (téléphone et télé).",
+    "categorie": "interface"
+  },
+  "clic_retour": {
+    "fichier": "clic_retour.ogg",
+    "duree_s": 0.2,
+    "boucle": false,
+    "volume": 0.9,
+    "usage": "Retour, annulation, fermeture d’un panneau.",
+    "categorie": "interface"
+  },
+  "rejoindre": {
+    "fichier": "rejoindre.ogg",
+    "duree_s": 0.7,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Un joueur entre dans le lobby (son générique).",
+    "categorie": "interface"
+  },
+  "rejoindre_1": {
+    "fichier": "rejoindre_1.ogg",
+    "duree_s": 0.55,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Embarquement de l’astre n° 1 : une note de la gamme, de do à mi aigu.",
+    "categorie": "interface"
+  },
+  "rejoindre_2": {
+    "fichier": "rejoindre_2.ogg",
+    "duree_s": 0.55,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Embarquement de l’astre n° 2 : une note de la gamme, de do à mi aigu.",
+    "categorie": "interface"
+  },
+  "rejoindre_3": {
+    "fichier": "rejoindre_3.ogg",
+    "duree_s": 0.55,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Embarquement de l’astre n° 3 : une note de la gamme, de do à mi aigu.",
+    "categorie": "interface"
+  },
+  "rejoindre_4": {
+    "fichier": "rejoindre_4.ogg",
+    "duree_s": 0.55,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Embarquement de l’astre n° 4 : une note de la gamme, de do à mi aigu.",
+    "categorie": "interface"
+  },
+  "rejoindre_5": {
+    "fichier": "rejoindre_5.ogg",
+    "duree_s": 0.55,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Embarquement de l’astre n° 5 : une note de la gamme, de do à mi aigu.",
+    "categorie": "interface"
+  },
+  "rejoindre_6": {
+    "fichier": "rejoindre_6.ogg",
+    "duree_s": 0.55,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Embarquement de l’astre n° 6 : une note de la gamme, de do à mi aigu.",
+    "categorie": "interface"
+  },
+  "rejoindre_7": {
+    "fichier": "rejoindre_7.ogg",
+    "duree_s": 0.55,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Embarquement de l’astre n° 7 : une note de la gamme, de do à mi aigu.",
+    "categorie": "interface"
+  },
+  "rejoindre_8": {
+    "fichier": "rejoindre_8.ogg",
+    "duree_s": 0.55,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Embarquement de l’astre n° 8 : une note de la gamme, de do à mi aigu.",
+    "categorie": "interface"
+  },
+  "pret": {
+    "fichier": "pret.ogg",
+    "duree_s": 1.0,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Un joueur se déclare prêt : petit arpège montant.",
+    "categorie": "interface"
+  },
+  "de_roule": {
+    "fichier": "de_roule.ogg",
+    "duree_s": 1.15,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Le dé roule (cliquetis de bois qui ralentit), 1,1 s, dans la fenêtre du dé.",
+    "categorie": "effet"
+  },
+  "de_stop": {
+    "fichier": "de_stop.ogg",
+    "duree_s": 0.5,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Le dé s’immobilise : « toc » de bois et petite cloche.",
+    "categorie": "interface"
+  },
+  "saut_case": {
+    "fichier": "saut_case.ogg",
+    "duree_s": 0.4,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Un saut de case (0,40 s, tient dans les 0,45 s du rythme). Utiliser de préférence saut_case_1 à saut_case_4 selon le numéro du pas.",
+    "categorie": "interface",
+    "variantes": [
+      "saut_case_1",
+      "saut_case_2",
+      "saut_case_3",
+      "saut_case_4"
+    ]
+  },
+  "saut_case_1": {
+    "fichier": "saut_case_1.ogg",
+    "duree_s": 0.4,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Saut de case, variante 1/4 : hauteur montante (do, ré, mi, sol).",
+    "categorie": "interface"
+  },
+  "saut_case_2": {
+    "fichier": "saut_case_2.ogg",
+    "duree_s": 0.4,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Saut de case, variante 2/4 : hauteur montante (do, ré, mi, sol).",
+    "categorie": "interface"
+  },
+  "saut_case_3": {
+    "fichier": "saut_case_3.ogg",
+    "duree_s": 0.4,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Saut de case, variante 3/4 : hauteur montante (do, ré, mi, sol).",
+    "categorie": "interface"
+  },
+  "saut_case_4": {
+    "fichier": "saut_case_4.ogg",
+    "duree_s": 0.4,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Saut de case, variante 4/4 : hauteur montante (do, ré, mi, sol).",
+    "categorie": "interface"
+  },
+  "compteur_tic": {
+    "fichier": "compteur_tic.ogg",
+    "duree_s": 0.12,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Tic de bois léger pendant qu’un compteur de pièces ou d’étoiles défile.",
+    "categorie": "interface",
+    "variantes": [
+      "compteur_tic_1",
+      "compteur_tic_2",
+      "compteur_tic_3"
+    ]
+  },
+  "compteur_tic_1": {
+    "fichier": "compteur_tic_1.ogg",
+    "duree_s": 0.12,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Tic de compteur, variante 1/3 (hauteur légèrement différente).",
+    "categorie": "interface"
+  },
+  "compteur_tic_2": {
+    "fichier": "compteur_tic_2.ogg",
+    "duree_s": 0.12,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Tic de compteur, variante 2/3 (hauteur légèrement différente).",
+    "categorie": "interface"
+  },
+  "compteur_tic_3": {
+    "fichier": "compteur_tic_3.ogg",
+    "duree_s": 0.12,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Tic de compteur, variante 3/3 (hauteur légèrement différente).",
+    "categorie": "interface"
+  },
+  "case_bleue": {
+    "fichier": "case_bleue.ogg",
+    "duree_s": 0.9,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Case bleue, gain : deux notes montantes et un tintement de pièces.",
+    "categorie": "effet"
+  },
+  "case_rouge": {
+    "fichier": "case_rouge.ogg",
+    "duree_s": 0.9,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Case rouge, perte : deux notes descendantes et un « bloup ».",
+    "categorie": "effet"
+  },
+  "case_chaos": {
+    "fichier": "case_chaos.ogg",
+    "duree_s": 1.8,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Case Chaos : roulement de petits tambours qui accélère, puis ressort.",
+    "categorie": "effet"
+  },
+  "case_cadeau": {
+    "fichier": "case_cadeau.ogg",
+    "duree_s": 1.5,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Case cadeau : cascade de cloches scintillantes.",
+    "categorie": "effet"
+  },
+  "blink_apparait": {
+    "fichier": "blink_apparait.ogg",
+    "duree_s": 0.7,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Le Blink apparaît : « tink » cristallin puis « pop » sourd.",
+    "categorie": "effet"
+  },
+  "blink_achat": {
+    "fichier": "blink_achat.ogg",
+    "duree_s": 1.8,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Achat d’un Blink : arpège de cloches, « tink » et « pop ».",
+    "categorie": "effet"
+  },
+  "blink_vol": {
+    "fichier": "blink_vol.ogg",
+    "duree_s": 3.0,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Vol de pièces : sifflet à coulisse puis pièces qui tombent une à une.",
+    "categorie": "effet"
+  },
+  "blink_filant": {
+    "fichier": "blink_filant.ogg",
+    "duree_s": 1.6,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Blink filant : traînée scintillante qui descend et « pop ».",
+    "categorie": "effet"
+  },
+  "station_ouvre": {
+    "fichier": "station_ouvre.ogg",
+    "duree_s": 1.8,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "La Station s’ouvre : souffle de sas et accord de cloches.",
+    "categorie": "effet"
+  },
+  "achat_objet": {
+    "fichier": "achat_objet.ogg",
+    "duree_s": 1.0,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Achat d’un objet à la Station : deux notes de marimba et pièces.",
+    "categorie": "effet"
+  },
+  "objet_utilise": {
+    "fichier": "objet_utilise.ogg",
+    "duree_s": 0.9,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Utilisation d’un objet : balayage magique et étincelles.",
+    "categorie": "effet"
+  },
+  "piege": {
+    "fichier": "piege.ogg",
+    "duree_s": 1.1,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Piège déclenché : notes de travers et « bwomp » grave.",
+    "categorie": "effet"
+  },
+  "tour_joueur": {
+    "fichier": "tour_joueur.ogg",
+    "duree_s": 0.7,
+    "boucle": false,
+    "volume": 0.6,
+    "usage": "Début de tour d’un joueur (discret) : deux notes douces.",
+    "categorie": "interface"
+  },
+  "a_toi": {
+    "fichier": "a_toi.ogg",
+    "duree_s": 1.1,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "C’est ton tour (téléphone du joueur actif, aussi sur la télé) : signature sol – do – mi à l’octave, reconnaissable tout de suite.",
+    "categorie": "interface"
+  },
+  "annonce_tour": {
+    "fichier": "annonce_tour.ogg",
+    "duree_s": 2.0,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Annonce du tour sur la télé : souffle et accord qui s’ouvre.",
+    "categorie": "effet"
+  },
+  "transition": {
+    "fichier": "transition.ogg",
+    "duree_s": 0.9,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Transition paupières : souffle qui se ferme, clic doux dans le noir.",
+    "categorie": "effet"
+  },
+  "mini_jeu_intro": {
+    "fichier": "mini_jeu_intro.ogg",
+    "duree_s": 2.3,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Entrée en mini-jeu : montée de marimba et accord sec.",
+    "categorie": "effet"
+  },
+  "mini_jeu_fin": {
+    "fichier": "mini_jeu_fin.ogg",
+    "duree_s": 2.0,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Fin d’un mini-jeu : trois notes qui retombent sur un accord de résolution.",
+    "categorie": "effet"
+  },
+  "victoire_manche": {
+    "fichier": "victoire_manche.ogg",
+    "duree_s": 3.0,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Résultat d’une manche : arpège de marimba et accord chaleureux.",
+    "categorie": "effet"
+  },
+  "podium_fanfare": {
+    "fichier": "podium_fanfare.ogg",
+    "duree_s": 5.0,
+    "boucle": false,
+    "volume": 0.9,
+    "usage": "Étoile de la soirée : fanfare douce, sans trompettes.",
+    "categorie": "effet"
+  },
+  "erreur_douce": {
+    "fichier": "erreur_douce.ogg",
+    "duree_s": 0.5,
+    "boucle": false,
+    "volume": 0.9,
+    "usage": "Action refusée : deux notes voilées qui descendent.",
+    "categorie": "interface"
+  },
+  "notification": {
+    "fichier": "notification.ogg",
+    "duree_s": 0.7,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Notification (message de Mira, événement) : deux cloches.",
+    "categorie": "interface"
+  },
+  "minuteur_fin": {
+    "fichier": "minuteur_fin.ogg",
+    "duree_s": 3.2,
+    "boucle": false,
+    "volume": 1.0,
+    "usage": "Trois dernières secondes d’un minuteur : tic-tac qui accélère puis « pop ».",
+    "categorie": "effet"
+  },
+  "ambiance_plateau": {
+    "fichier": "ambiance_plateau.ogg",
+    "duree_s": 32.0,
+    "boucle": true,
+    "volume": 0.3,
+    "usage": "Nappe de nuit d’été sous le plateau (boucle de 32 s).",
+    "categorie": "ambiance"
+  },
+  "musique_lobby": {
+    "fichier": "musique_lobby.ogg",
+    "duree_s": 35.556,
+    "boucle": true,
+    "volume": 0.5,
+    "usage": "Musique du lobby : marimba enjoué, 108 bpm (boucle).",
+    "categorie": "musique"
+  },
+  "musique_plateau": {
+    "fichier": "musique_plateau.ogg",
+    "duree_s": 41.739,
+    "boucle": true,
+    "volume": 0.4,
+    "usage": "Musique du plateau : piano électrique et cloches, 92 bpm, discrète (boucle). Jouer à 40 % des effets.",
+    "categorie": "musique"
+  },
+  "musique_podium": {
+    "fichier": "musique_podium.ogg",
+    "duree_s": 21.7,
+    "boucle": false,
+    "volume": 0.7,
+    "usage": "Musique de l’écran de fin (une seule lecture, finit sur un accord tenu).",
+    "categorie": "musique"
+  }
+}

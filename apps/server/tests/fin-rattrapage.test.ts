@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { entrerBonusFin } from "../src/moteur/fin-moteur.js";
+import { REVELATION_GAGNANT_MS, entrerBonusFin } from "../src/moteur/fin-moteur.js";
+import { REGLAGES } from "../src/moteur/reglages.js";
+import { toursDeRappelFilants } from "../src/moteur/phases.js";
 import { entrerRecompenses } from "../src/moteur/recompenses.js";
 import { acheterStation, fermerStation, offresPourJoueur } from "../src/moteur/station-moteur.js";
-import { construireEtatPublic } from "../src/moteur/vues.js";
+import { construireEtatPrive, construireEtatPublic } from "../src/moteur/vues.js";
 import { avancerJusqua, banc3, creerBanc, installer } from "./aides.js";
 
 function partiePourFin() {
@@ -58,7 +60,7 @@ describe("classement final", () => {
 });
 
 describe("Blinks filants", () => {
-  it("annonce les catégories au lobby, en tire deux et applique le départage de catégorie au podium", () => {
+  it("annonce les catégories au lobby, en tire deux à trois joueurs et applique le départage de catégorie au podium", () => {
     const banc = creerBanc({ humains: 3, partie: { botsActifs: false } });
     const annonce = construireEtatPublic(banc.partie);
     expect(annonce.phase).toBe("lobby");
@@ -67,9 +69,9 @@ describe("Blinks filants", () => {
     banc.partie.s.phase = "bonus_fin";
 
     installer(banc, {
-      j1: { blinks: 3, pieces: 20 },
+      j1: { blinks: 3, pieces: 40 },
       j2: { blinks: 2, pieces: 5 },
-      j3: { blinks: 2, pieces: 40 },
+      j3: { blinks: 2, pieces: 20 },
     });
     banc.partie.joueur("j1").stats.objetsAchetes = 2;
     banc.partie.joueur("j3").stats.objetsAchetes = 2;
@@ -82,13 +84,118 @@ describe("Blinks filants", () => {
     expect(new Set(fin.blinksFilants.map((b) => b.categorie)).size).toBe(2);
     expect(fin.blinksFilants.every((b) => b.gagnants.length === 1)).toBe(true);
     expect(parCategorie.get("collectionneur")?.gagnants).toEqual(["j3"]);
-    expect(parCategorie.get("tirelire")?.gagnants).toEqual(["j3"]);
+    expect(parCategorie.get("tirelire")?.gagnants).toEqual(["j1"]);
     expect(parCategorie.get("collectionneur")?.top?.slice(0, 2).map((j) => j.joueurId)).toEqual(["j3", "j1"]);
-    expect(fin.classement[0]?.joueurId).toBe("j3");
-    expect(fin.classement.map((j) => j.blinks)).toEqual([4, 3, 2]);
+    expect(fin.classement.map((j) => [j.joueurId, j.blinks])).toEqual([["j1", 4], ["j3", 3], ["j2", 2]]);
 
     banc.horloge.avancer(60_000);
     expect(banc.partie.s.phase).toBe("podium");
+  });
+
+  /** Fin de partie avec ces réserves de Blinks : chacun est premier d’une catégorie, sauf j1, premier de deux. */
+  function finAvec(blinks: number[], categories: string[]) {
+    const banc = creerBanc({ humains: 3, partie: { botsActifs: false } });
+    banc.partie.s.tour = 1;
+    banc.partie.s.phase = "bonus_fin";
+    installer(banc, Object.fromEntries(blinks.map((b, i) => [`j${i + 1}`, { blinks: b, pieces: 40 - 10 * i }])));
+    banc.partie.joueur("j1").stats.objetsAchetes = 5;
+    banc.partie.joueur("j2").stats.objetsUtilises = 5;
+    banc.partie.joueur("j3").stats.chaosVisites = 5;
+    banc.partie.s.categoriesBlinksFilants = categories;
+    return calculerFin(banc).blinksFilants.map((b) => b.gagnants[0]);
+  }
+
+  it("un Blink filant au plus par joueur : une catégorie déjà gagnée par lui n’est pas tirée", () => {
+    for (let essai = 0; essai < 10; essai++) {
+      const gagnants = finAvec([1, 0, 0], ["collectionneur", "tirelire", "gachette"]);
+      expect([...gagnants].sort()).toEqual(["j1", "j2"]);
+    }
+  });
+
+  it("jamais un cinquième Blink : le joueur qui en a quatre laisse la catégorie", () => {
+    expect([...finAvec([4, 0, 0], ["collectionneur", "tirelire", "gachette", "casse_cou"])].sort()).toEqual(["j2", "j3"]);
+    expect(finAvec([4, 0, 0], ["collectionneur", "tirelire"])).toEqual([]);
+  });
+
+  it("plus de joueurs, plus de Blinks filants, et toujours moins que de joueurs", () => {
+    const tirees = [3, 4, 5, 6, 7, 8].map((n) => REGLAGES.bonus_fin.categories_tirees[String(n)] ?? 0);
+    expect([...tirees].sort((a, b) => a - b)).toEqual(tirees);
+    tirees.forEach((t, i) => {
+      expect(t).toBeGreaterThanOrEqual(2);
+      expect(t).toBeLessThan(i + 3);
+    });
+  });
+});
+
+describe("Blinks filants : séquence de fin (lot P3)", () => {
+  function preparer() {
+    const banc = creerBanc({ humains: 3, partie: { botsActifs: false } });
+    banc.partie.s.tour = 1;
+    banc.partie.s.phase = "bonus_fin";
+    installer(banc, { j1: { blinks: 3, pieces: 20 }, j2: { blinks: 1, pieces: 40 }, j3: { blinks: 2, pieces: 5 } });
+    banc.partie.joueur("j1").stats.objetsAchetes = 2;
+    banc.partie.joueur("j3").stats.objetsAchetes = 2;
+    banc.partie.s.categoriesBlinksFilants = ["collectionneur", "tirelire"];
+    return banc;
+  }
+
+  it("la phrase de règle part avec chaque catégorie, au lobby comme à la fin", () => {
+    const banc = preparer();
+    expect(construireEtatPublic(banc.partie).categoriesBlinksFilants.every((c) => typeof c.statistique === "string" && c.statistique.length > 0)).toBe(true);
+    const fin = calculerFin(banc);
+    expect(fin.blinksFilants.map((b) => b.statistique)).toEqual(expect.arrayContaining(["Objets achetés", "Pièces en poche à la fin"]));
+  });
+
+  it("le +1 Blink s’ajoute au compteur à la révélation du gagnant, pas avant ; le classement final le compte déjà", () => {
+    const banc = preparer();
+    const fin = calculerFin(banc);
+    expect(fin.classement.map((c) => [c.joueurId, c.blinks])).toEqual([["j1", 3], ["j3", 3], ["j2", 2]]);
+    // j3 gagne « Belle collection », j2 « Tirelire » ; l’ordre des deux catégories est tiré au sort.
+    const gagnants = fin.blinksFilants.map((b) => banc.partie.joueur(b.gagnants[0] ?? ""));
+    const gagnes = () => gagnants.map((j) => j.blinks - (j.id === "j3" ? 2 : 1));
+    expect(new Set(gagnants.map((j) => j.id))).toEqual(new Set(["j2", "j3"]));
+    banc.horloge.avancer(banc.partie.durees.bonusIntroMs + REVELATION_GAGNANT_MS - 100);
+    expect(gagnes()).toEqual([0, 0]);
+    banc.horloge.avancer(200);
+    expect(gagnes()).toEqual([1, 0]);
+    banc.horloge.avancer(banc.partie.durees.bonusParCategorieMs);
+    expect(gagnes()).toEqual([1, 1]);
+    banc.horloge.avancer(60_000);
+    expect(banc.partie.s.phase).toBe("podium");
+    expect(gagnes()).toEqual([1, 1]);
+  });
+
+  it("chaque catégorie dure 15 s après une introduction de 4 s", () => {
+    const banc = preparer();
+    calculerFin(banc);
+    expect(banc.partie.durees.bonusIntroMs).toBe(4000);
+    expect(banc.partie.durees.bonusParCategorieMs).toBe(15_000);
+    expect(banc.partie.s.phaseFinA).toBe(banc.horloge.maintenant() + 4000 + 2 * 15_000);
+  });
+
+  it("le téléphone reçoit sa place dans chaque catégorie annoncée (0 : pas encore éligible)", () => {
+    const banc = preparer();
+    banc.partie.s.phase = "tour_joueur";
+    const places = (id: string) => new Map((construireEtatPrive(banc.partie, banc.partie.joueur(id)).blinksFilants ?? []).map((c) => [c.id, c]));
+    expect(places("j1").get("tirelire")).toMatchObject({ rang: 2, sur: 3 }); // 20 pièces, derrière j2 (40)
+    expect(places("j3").get("tirelire")?.rang).toBe(0); // 5 pièces : sous le minimum de la catégorie
+    banc.partie.s.phase = "lobby";
+    expect(construireEtatPrive(banc.partie, banc.partie.joueur("j2")).blinksFilants).toBeUndefined();
+  });
+
+  it("la télé suit les mêmes durées (apps/web/src/lib/filants.ts)", async () => {
+    const web = await import("../../web/src/lib/filants.js");
+    const banc = preparer();
+    expect(web.FILANTS_INTRO_MS).toBe(banc.partie.durees.bonusIntroMs);
+    expect(web.FILANTS_PAR_CATEGORIE_MS).toBe(banc.partie.durees.bonusParCategorieMs);
+    expect(web.FILANTS_TIRAGE_MS).toBe(banc.partie.durees.tirageMs);
+    expect(web.FILANTS_GAGNANT_MS).toBe(REVELATION_GAGNANT_MS);
+  });
+
+  it("rappels à mi-partie et à l’avant-dernier tour", () => {
+    expect(toursDeRappelFilants(8)).toEqual([5, 7]);
+    expect(toursDeRappelFilants(4)).toEqual([3]);
+    expect(toursDeRappelFilants(2)).toEqual([]);
   });
 });
 
@@ -110,6 +217,8 @@ describe("rattrapage", () => {
 
     const offre = offresPourJoueur(banc.partie, j).find((o) => o.objet === "de_choisi");
     expect(offre).toMatchObject({ prix: 14, prixInitial: 20, achetable: true });
+    // la télé montre le même prix que le téléphone, à côté du prix de base
+    expect(construireEtatPublic(banc.partie).station?.offres).toEqual([{ objet: "de_choisi", prix: 20, stock: 2, prixRemise: 14 }]);
 
     banc.partie.transaction(() => {
       acheterStation(banc.partie, j, "de_choisi");

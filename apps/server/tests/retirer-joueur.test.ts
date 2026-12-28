@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ErreurJeu } from "../src/moteur/erreurs.js";
+import { toursPour } from "../src/moteur/reglages.js";
 import { creerBanc } from "./aides.js";
 
 describe("retirer un joueur du lobby", () => {
@@ -24,12 +25,13 @@ describe("retirer un joueur du lobby", () => {
     const bot = banc.partie.s.joueurs.find((j) => j.estBot)!;
     const humain = banc.partie.s.joueurs.find((j) => !j.estBot && j.id !== banc.capitaine)!;
     const joueursAvant = banc.partie.s.joueurs.length;
-    const toursAvant = banc.partie.s.toursTotal;
+    // Valeur impossible : seul un vrai recalcul la remplace, même si deux effectifs donnent le même nombre de tours.
+    banc.partie.s.toursTotal = -1;
 
     banc.partie.retirerJoueur(banc.capitaine, bot.id);
     expect(banc.partie.s.joueurs.some((j) => j.id === bot.id)).toBe(false);
     expect(banc.partie.s.joueurs).toHaveLength(joueursAvant - 1);
-    expect(banc.partie.s.toursTotal).not.toBe(toursAvant);
+    expect(banc.partie.s.toursTotal).toBe(toursPour(banc.partie.s.dureeMinutes, banc.partie.s.joueurs.length));
 
     banc.partie.retirerJoueur(banc.capitaine, humain.id);
     expect(banc.partie.s.joueurs.some((j) => j.id === humain.id)).toBe(false);

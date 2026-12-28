@@ -1,0 +1,130 @@
+extends GutTest
+## Phrases du récit : complètes, accordées, avec le nom et la cause.
+
+const NOMS: Dictionary = {"a": "Léa", "b": "Inès", "c": "Tom"}
+
+
+func _p(id: String, delta: int, raison: String) -> Dictionary:
+	return {"id": "e", "type": "pieces", "joueurId": id, "delta": delta, "raison": raison}
+
+
+func _dit(groupe: Array, attendu: String) -> void:
+	assert_eq(Recit.pieces(groupe, NOMS).replace(Recit.NBSP, " "), attendu)
+
+
+func test_gains_et_pertes() -> void:
+	_dit([_p("a", 4, "case bleue")], "Case bleue : Léa gagne 4 pièces.")
+	_dit([_p("a", -1, "case rouge")], "Case rouge : Léa perd 1 pièce.")
+	_dit([_p("a", -5, "peau de banane")], "Léa glisse sur une peau de banane et perd 5 pièces.")
+	_dit([_p("a", 3, "lot de consolation")], "Aucun Blink à chiper : Léa gagne 3 pièces.")
+	_dit([_p("a", 3, "cadeau (inventaire plein)")], "Sac plein : Léa reçoit 3 pièces à la place.")
+
+
+func test_transferts() -> void:
+	_dit([_p("a", -4, "taxe du premier"), _p("b", 4, "taxe du premier")], "Taxe du premier : Léa donne 4 pièces à Inès.")
+	_dit([_p("a", -6, "main baladeuse"), _p("b", 6, "main baladeuse")], "Main baladeuse : Inès chipe 6 pièces à Léa.")
+	_dit([_p("b", -1, "pot commun"), _p("a", 1, "pot commun"), _p("c", -1, "pot commun"), _p("a", 1, "pot commun")], "Pot commun : Léa reçoit 2 pièces des autres joueurs.")
+	_dit([_p("a", -1, "tournée générale"), _p("b", 1, "tournée générale"), _p("a", -1, "tournée générale"), _p("c", 1, "tournée générale")], "Tournée générale : Léa offre 1 pièce à 2 joueurs.")
+
+
+func test_mini_jeu_et_primes() -> void:
+	_dit([_p("a", 15, "mini-jeu, rang 1"), _p("b", 9, "mini-jeu, rang 2")], "Mini-jeu : chacun gagne des pièces, Léa en tête avec 15.")
+	_dit([_p("a", 2, "prime de rattrapage")], "Rattrapage : Léa gagne 2 pièces de plus.")
+	_dit([_p("a", 2, "prime de rattrapage"), _p("b", 2, "prime de rattrapage")], "Rattrapage : Léa et Inès gagnent 2 pièces de plus.")
+
+
+func test_elision_et_accords() -> void:
+	assert_eq(Recit.de("Inès"), "d’Inès")
+	assert_eq(Recit.de("Léa"), "de Léa")
+	assert_eq(Recit.n_cases(1), "1 case")
+	assert_eq(Recit.resultat_de("Léa", [5], 5).replace(Recit.NBSP, " "), "Léa avance de 5 cases.")
+	assert_eq(Recit.resultat_de("Léa", [5, 2], 7).replace(Recit.NBSP, " "), "Léa fait 5 et 2 : 7 cases à parcourir.")
+
+
+func test_jamais_de_vide_pour_une_raison_inconnue() -> void:
+	_dit([_p("a", 2, "raison nouvelle")], "Raison nouvelle : Léa gagne 2 pièces.")
+	assert_eq(Recit.pieces([], NOMS), "")
+
+
+func test_sujet_de_la_phrase() -> void:
+	assert_eq(Recit.sujet(Recit.typo("Case bleue : Léa gagne 4 pièces."), NOMS), "a")
+	assert_eq(Recit.sujet("Inès lance le dé.", NOMS), "b")
+	assert_eq(Recit.sujet(Recit.typo("Taxe du premier : Léa donne 4 pièces à Inès."), NOMS), "a", "celui qui agit, pas celui qui reçoit")
+	assert_eq(Recit.sujet("Léa et Tom changent de place.", NOMS), "")
+	assert_eq(Recit.sujet("Un nouveau Blink apparaît au Port.", NOMS), "")
+
+
+func test_blink_hors_de_prix() -> void:
+	assert_eq(Recit.blink_trop_cher("Léa", 60, 12).replace(Recit.NBSP, " "), "Blink à 60 pièces : Léa n’en a que 48.")
+	assert_eq(Recit.blink_trop_cher("Léa", 30, 30).replace(Recit.NBSP, " "), "Blink à 30 pièces : Léa n’a aucune pièce.")
+
+
+func test_trajet_en_navette() -> void:
+	var d: DonneesPlateau = DonneesPlateau.charger("res://donnees/potager-saturne.json")
+	assert_eq(Recit.repart("Léa", d, "P03", "P24"), "Léa prend la navette vers le Port.")
+	assert_eq(Recit.repart("Léa", d, "P23", "P04"), "Léa prend la navette vers le Potager.")
+
+
+func _nu(t: String) -> String:
+	return t.replace(Recit.NBSP, " ")
+
+
+func test_routes_de_la_clairiere() -> void:
+	var d: DonneesPlateau = DonneesPlateau.charger("res://donnees/potager-saturne.json")
+	assert_eq(Recit.route(d, "C0", d.route_du_tournesol("est")[1]), "vers l’Observatoire")
+	assert_eq(Recit.route(d, "C0", d.route_du_tournesol("ouest")[1]), "vers le Verger")
+	assert_eq(_nu(Recit.repart("Léa", d, "C0", d.route_du_tournesol("ouest")[1])), "Léa part vers le Verger.")
+	assert_true(Recit.au_bout(d, "vers le Verger", "P36"))
+	assert_false(Recit.au_bout(d, "vers le Verger", "CO2"))
+	assert_true(Recit.au_bout(d, "vers la Pie", "B3c"))
+	assert_false(Recit.au_bout(d, "route principale", "P05"), "la route principale n’a pas de bout")
+	assert_eq(Recit.tournesol("ouest"), "Le Tournesol ouvre la route du Verger.")
+	assert_eq(Recit.tournesol_paye("Léa", "est").replace("\u00a0", " "), "Tournesol : Léa ouvre la route de l’Observatoire.")
+	# chaque fourche du plateau a un nom différent par route : deux flèches ne disent jamais la même chose
+	for cid: String in d.ordre_ids:
+		var noms: Array = []
+		for s: String in d.suivants(cid):
+			var n: String = Recit.route(d, cid, s)
+			assert_false(noms.has(n), "%s : deux routes « %s »" % [cid, n])
+			assert_true(n != "", cid)
+			noms.append(n)
+
+
+func test_attractions_et_pousses() -> void:
+	assert_eq(Recit.attraction("Léa", "pie"), "Léa arrive chez la Pie.")
+	assert_eq(_nu(Recit.pomme("Léa", true, 9)), "Cueillette : Léa cueille une bonne pomme, panier à 9 pièces.")
+	assert_eq(_nu(Recit.pomme("Léa", false, 0)), "Cueillette : Léa tombe sur la pomme véreuse !")
+	assert_eq(_nu(Recit.fin_cueillette("Léa", 9, true)), "Cueillette : Léa garde son panier et gagne 9 pièces.")
+	assert_eq(_nu(Recit.fin_cueillette("Léa", 0, false)), "Cueillette : Léa perd tout son panier.")
+	assert_eq(_nu(Recit.pie("Léa", "Samir", 5)), "Pie : Léa fait chiper 5 pièces à Samir.")
+	assert_eq(_nu(Recit.pie("Léa", "Samir", 0)), "Pie : Samir n’a aucune pièce à chiper, Léa repart sans rien.")
+	assert_eq(_nu(Recit.lunette("Léa", 10, "port")), "Lunette : Léa paie 10 pièces et envoie le Blink au Port.")
+	assert_eq(_nu(Recit.peage("Léa", "Inès", 3)), "Pousse d’Inès : Léa donne 3 pièces.")
+	assert_eq(_nu(Recit.pousse_plantee("Léa", 3)), "Léa plante une Pousse : passer dessus coûtera 3 pièces aux autres.")
+
+
+func test_duel() -> void:
+	assert_eq(_nu(Recit.duel("Léa", "Samir", 5)), "Duel : Léa défie Samir, le plus grand dé gagne 5 pièces.")
+	assert_eq(_nu(Recit.duel_attente("Léa", "Samir", ["Léa"])), "Duel : on attend le dé de Samir.")
+	assert_eq(_nu(Recit.duel_resultat("Samir", "Léa", 6, 2, 5)), "Duel : Samir gagne 6 à 2 et prend 5 pièces à Léa.")
+	assert_eq(_nu(Recit.duel_resultat("", "", 4, 4, 0)), "Duel : égalité à 4, personne ne paie.")
+	assert_eq(_nu(Recit.duel_resultat("Samir", "Léa", 6, 2, 0)), "Duel : Samir gagne 6 à 2, Léa n’a aucune pièce à donner.")
+
+
+func test_prix_paye_et_crepuscule() -> void:
+	_dit([_p("a", -5, "Grand Tournesol")], "Grand Tournesol : Léa paie 5 pièces.")
+	_dit([_p("a", -5, "Duel"), _p("b", 5, "Duel")], "Duel : Léa donne 5 pièces à Inès.")
+	assert_eq(_nu(Recit.pieces([_p("a", 8, "case bleue")], NOMS, true)), "Case bleue ×2 : Léa gagne 8 pièces.")
+	assert_eq(_nu(Recit.crepuscule(2)), "Crépuscule : tout compte double pendant les 2 derniers tours.")
+	assert_eq(_nu(Recit.crepuscule(1)), "Crépuscule : tout compte double pendant le dernier tour.")
+
+
+## Le Chaos « Échange de pièces » est plafonné : le texte le dit, avec le nombre du serveur.
+func test_l_echange_est_plafonne() -> void:
+	assert_eq(_nu(Recit.echange("Léa", "Samir", 8)), "Léa et Samir échangent leurs pièces, 8 au plus.")
+	var chemin: String = ProjectSettings.globalize_path("res://").path_join("../server/src/moteur/reglages.json")
+	if not FileAccess.file_exists(chemin):
+		return
+	for c: Dictionary in (JSON.parse_string(FileAccess.get_file_as_string(chemin)) as Dictionary)["chaos"]:
+		if c["id"] == "echange_pieces":
+			assert_eq(int(c["plafond"]), AnimateurPlateau.PLAFOND_ECHANGE)

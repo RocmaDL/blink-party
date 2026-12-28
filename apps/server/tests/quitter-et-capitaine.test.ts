@@ -1,6 +1,7 @@
 // Lot E : « à bord » seulement après « Embarquer », quitter la partie, Capitaine stable.
 import { describe, expect, it } from "vitest";
 import { ErreurJeu } from "../src/moteur/erreurs.js";
+import { toursPour } from "../src/moteur/reglages.js";
 import { construireEtatPrive, construireEtatPublic } from "../src/moteur/vues.js";
 import { avancerJusqua, avancerJusquaEtape, creerBanc } from "./aides.js";
 
@@ -40,10 +41,11 @@ describe("« à bord » seulement après « Embarquer »", () => {
     expect(construireEtatPrive(banc.partie, second).astresPris).toHaveLength(3);
 
     expect(() => banc.partie.lancer(banc.capitaine)).not.toThrow(ErreurJeu);
-    const ids = banc.partie.s.joueurs.map((j) => j.id);
-    expect(ids).not.toContain(indecis.id);
-    expect(ids).not.toContain(second.id);
-    expect(ids).toHaveLength(3);
+    // Les non-validés connectés restent comme arrivants en retard : ni actifs, ni dans le dé d’ordre.
+    expect(banc.partie.actifs().map((j) => j.id)).toHaveLength(3);
+    expect(banc.partie.actifs().map((j) => j.id)).not.toContain(indecis.id);
+    expect(banc.partie.s.ordreAttendus).not.toContain(second.id);
+    expect(banc.partie.trouver(indecis.id)?.profilValide).toBe(false);
   });
 
   it("il manque toujours de vrais joueurs validés : pas assez de joueurs", () => {
@@ -57,11 +59,12 @@ describe("quitter la partie", () => {
   it("dans le lobby : le joueur est retiré et les réglages recalculés", () => {
     const banc = creerBanc({ humains: 3, bots: 1 });
     const parti = banc.partie.s.joueurs.find((j) => !j.estBot && j.id !== banc.capitaine)!;
-    const toursAvant = banc.partie.s.toursTotal;
+    // Valeur impossible : seul un vrai recalcul la remplace, même si deux effectifs donnent le même nombre de tours.
+    banc.partie.s.toursTotal = -1;
     banc.partie.quitter(parti.id);
     expect(banc.partie.s.joueurs.some((j) => j.id === parti.id)).toBe(false);
     expect(banc.rec.etats.at(-1)?.joueurs.map((j) => j.id)).not.toContain(parti.id);
-    expect(banc.partie.s.toursTotal).not.toBe(toursAvant);
+    expect(banc.partie.s.toursTotal).toBe(toursPour(banc.partie.s.dureeMinutes, banc.partie.s.joueurs.length));
   });
 
   it("en partie : un bot prend sa place avec tout ce qu’il avait, et la partie avance sans attendre le chrono", () => {

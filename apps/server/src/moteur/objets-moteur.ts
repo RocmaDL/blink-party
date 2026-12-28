@@ -11,7 +11,7 @@ const OBJETS_PAR_TOUR_MAX = 2;
 
 /** Vrai pendant l’étape « choix » du joueur actif, tant que son dé n’est pas lancé. */
 export function fenetreObjetsOuverte(p: Partie, j: JoueurEtat): boolean {
-  return p.s.phase === "tour_joueur" && p.s.joueurActifId === j.id && p.s.etape === "choix" && j.tour.de === null;
+  return p.s.phase === "tour_joueur" && p.s.joueurActifId === j.id && p.s.etape === "choix" && j.tour.de === null && !j.tour.lancerDemande;
 }
 
 /** Cibles valides pour un objet : joueurs actifs, autres que soi, ni en veille. */
@@ -24,7 +24,11 @@ export function objetsUtilisables(p: Partie, j: JoueurEtat): IdObjet[] {
   if (!fenetreObjetsOuverte(p, j) || j.tour.utilisations.length >= OBJETS_PAR_TOUR_MAX) return [];
   const dejaJoues = new Set(j.tour.utilisations.map((u) => u.objet));
   const uniques = [...new Set(j.inventaire)];
-  return uniques.filter((o) => !dejaJoues.has(o) && REGISTRE_OBJETS.has(o) && p.reglages.objets[o]?.actif !== false);
+  return uniques.filter((o) => {
+    const module = REGISTRE_OBJETS.get(o);
+    if (!module || dejaJoues.has(o) || p.reglages.objets[o]?.actif === false) return false;
+    return !module.jouable?.({ api: p.api, utilisateur: j });
+  });
 }
 
 export function utiliserObjet(
@@ -43,6 +47,9 @@ export function utiliserObjet(
   if (j.tour.utilisations.length >= OBJETS_PAR_TOUR_MAX) throw new ErreurJeu("limite_objets", "Tu as déjà utilisé 2 objets ce tour-ci.");
   if (j.tour.utilisations.some((u) => u.objet === action.objet)) throw new ErreurJeu("objet_deja_utilise", "Tu as déjà utilisé cet objet ce tour-ci.");
 
+  const empechement = module.jouable?.({ api: p.api, utilisateur: j });
+  if (empechement) throw new ErreurJeu("objet_invalide", empechement);
+
   let cible: JoueurEtat | null = null;
   if (module.cible === "joueur") {
     if (action.cible === undefined) {
@@ -51,7 +58,7 @@ export function utiliserObjet(
       return;
     }
     if (!ciblesPossibles(p, j).includes(action.cible)) {
-      throw new ErreurJeu("cible_invalide", "Cette cible n’est pas valide : choisis un autre joueur.");
+      throw new ErreurJeu("cible_invalide", "Cette cible n’est pas valide : choisis un autre joueur.");
     }
     cible = p.joueur(action.cible);
   }

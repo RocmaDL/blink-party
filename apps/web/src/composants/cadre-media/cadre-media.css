@@ -1,0 +1,11 @@
+/* Cadre d’une image, d’une carte ou d’une vidéo. */
+.bp-cadre-media { margin: 0; min-width: 0; display: grid; gap: var(--e-2); }
+.bp-cadre-media__cadre { box-sizing: border-box; position: relative; max-width: 100%; border: var(--trait-panneau); border-radius: var(--r-carte); background: var(--c-nuit); overflow: hidden; }
+.bp-cadre-media__cadre > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.bp-cadre-media__repli { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--e-3); text-align: center; color: var(--texte-doux); font: 700 var(--tel-label)/1.3 var(--police-texte); }
+.bp-cadre-media__legende { color: var(--texte-doux); font: 400 var(--tel-label)/1.3 var(--police-texte); }
+.bp-cadre-media--libre { width: 100%; }
+
+.bp-tele .bp-cadre-media { gap: var(--e-3); }
+.bp-tele .bp-cadre-media--libre > .bp-cadre-media__cadre { border-radius: var(--r-panneau); }
+.bp-tele .bp-cadre-media__repli, .bp-tele .bp-cadre-media__legende { font-size: var(--tv-min); }

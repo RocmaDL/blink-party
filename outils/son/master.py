@@ -9,7 +9,7 @@ import numpy as np
 from synth import SR
 
 # cible de loudness (LUFS) par catégorie : mesure sur le son répété bout à bout (≥ 3 s)
-CIBLES = {"interface": -18.0, "effet": -18.0, "musique": -16.0, "ambiance": -22.0}
+CIBLES = {"interface": -18.0, "effet": -18.0, "musique": -16.0, "ambiance": -24.0}
 PLAFOND_TP = -1.5  # dBTP visé avant encodage (marge pour Vorbis)
 
 
@@ -118,4 +118,76 @@ def masteriser(x, cat, boucle):
         if tp <= PLAFOND_TP:
             break
         plaf -= (tp - PLAFOND_TP) + 0.3
+    return z
+
+
+# ------------------------------------------------------- musiques, version 3
+TIERS = 63.0 * 2 ** (np.arange(0, 24) / 3)          # centres des tiers d’octave, 63 Hz à 12,8 kHz
+PENTE_VISEE = -2.6                                  # dB par octave, énergie par tiers d’octave, au-dessus de 125 Hz
+
+
+def profil(x) -> np.ndarray:
+    """Énergie par tiers d’octave (dB, relative au total)."""
+    P = (np.abs(np.fft.rfft(x, axis=1)) ** 2).sum(axis=0)
+    f = np.fft.rfftfreq(x.shape[1], 1 / SR)
+    tot = P[(f > 30) & (f < 16000)].sum()
+    return np.array([10 * np.log10(P[(f >= c * 2 ** (-1 / 6)) & (f < c * 2 ** (1 / 6))].sum() / tot + 1e-12) for c in TIERS])
+
+
+def equilibrer(x, force=0.55, limite=4.0):
+    """Rapproche doucement le spectre d’une pente naturelle : ni bosse de grave, ni trou de médium, ni aigus éteints.
+    La correction est lissée sur une octave, dosée à `force` et bornée à ± `limite` dB."""
+    p = profil(x)
+    o = np.log2(TIERS / 125)
+    vise = np.where(o >= 0, PENTE_VISEE * o, 1.5 * o)
+    ecart = vise - p
+    ecart -= np.average(ecart, weights=10 ** (p / 20))
+    lisse = np.convolve(np.pad(ecart, 2, mode="edge"), [0.1, 0.22, 0.36, 0.22, 0.1], "valid")
+    c = np.clip(lisse * force, -limite, limite)
+    f = np.maximum(np.fft.rfftfreq(x.shape[1], 1 / SR), 1.0)
+    g = 10 ** (np.interp(np.log2(f), np.log2(TIERS), c) / 20)
+    g *= np.sqrt((f / 32) ** 4 / (1 + (f / 32) ** 4))
+    m = (f > 14500) & (f < 17500)
+    g[m] *= 0.5 * (1 + np.cos(np.pi * (f[m] - 14500) / 3000))
+    g[f >= 17500] = 0
+    return np.fft.irfft(np.fft.rfft(x, axis=1) * g, x.shape[1], axis=1)
+
+
+def tenir_mono(x, mini=0.5):
+    """Resserre les côtés si la corrélation gauche-droite descend sous `mini` : une télé ou un téléphone mono n’y perd rien."""
+    mi, co = (x[0] + x[1]) / 2, (x[0] - x[1]) / 2
+    r = np.mean(co ** 2) / (np.mean(mi ** 2) + 1e-20)
+    vise = (1 - mini) / (1 + mini)
+    if r > vise:
+        co = co * np.sqrt(vise / r)
+    return np.stack([mi + co, mi - co])
+
+
+def masteriser_musique(x, cible, boucle, equilibre=0.55):
+    """Équilibre des timbres, colle de bus légère, chaleur, puis sonie visée sous le plafond de crête réelle.
+    Une boucle n’a aucun fondu : tout est circulaire, le raccord est continu par construction."""
+    from mixage import chauffer, compresser as colle
+    x = tenir_mono(equilibrer(x - x.mean(axis=1, keepdims=True), equilibre))
+    x = colle(x, 1.45, seuil_sous_rms=-1.0, att=0.030, rel=0.22, boucle=boucle)
+    x = chauffer(x, 0.12)
+    f = np.fft.rfftfreq(x.shape[1], 1 / SR)
+    X = np.fft.rfft(x, axis=1)
+    X[:, f >= 17500] = 0
+    x = np.fft.irfft(X, x.shape[1], axis=1)
+    if not boucle:
+        a, s = int(0.002 * SR), int(0.9 * SR)
+        x[:, :a] *= np.linspace(0, 1, a)
+        x[:, -s:] *= np.cos(np.linspace(0, np.pi / 2, s)) ** 2
+    # la sonie d’une boucle se mesure sur deux tours, comme elle s’entend
+    mesure = (lambda y: ebur(np.tile(y, (1, 2)) if boucle else y))
+    g, plaf, z = cible - mesure(x)[0], -2.0, x
+    for _ in range(6):
+        z = limiter(x * 10 ** (g / 20), plaf, boucle)
+        i, tp = mesure(z)
+        if tp > PLAFOND_TP:
+            plaf -= (tp - PLAFOND_TP) + 0.1
+        elif abs(i - cible) > 0.25:
+            g += cible - i
+        else:
+            break
     return z

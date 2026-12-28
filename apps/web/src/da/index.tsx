@@ -148,6 +148,9 @@ export function IconeObjet({ id, taille = 56 }: { id: IdObjet; taille?: number }
     case "bouclier":
       formes = <path d="M24 6l14 5v12c0 9-6 15-14 19C16 38 10 32 10 23V11Z" {...TRAIT} />;
       break;
+    case "graine":
+      formes = <path d="M24 40V22M24 26C14 26 9 20 10 11 19 11 24 17 24 26ZM24 22C24 13 30 8 39 9 39 17 34 22 24 22ZM12 40H36" {...TRAIT} />;
+      break;
   }
   return (
     <svg viewBox="0 0 48 48" width={taille} height={taille} aria-hidden="true" className="icone-objet">

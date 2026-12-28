@@ -1,25 +1,28 @@
 import type { EtatPublic, Evenement } from "@blink/shared";
+import type { NiveauImage } from "./appareil-plateau";
+import { garderEtat } from "./heure-serveur.ts";
 
 /**
  * Pont entre la page télé (Next) et l’iframe Godot du plateau (`postMessage`).
  * Messages versionnés `{ type, version: 1, donnees }`.
  *
- * Next → Godot : `config`, `etat`, `evenements`.
+ * Next → Godot : `config`, `etat`, `evenements`, `miniJeu` (`{ id, vue, maintenant, pause }`, puis `{ id: null }` à la fin).
  * Godot → Next : `pret`, `fini` (ids des événements joués), `erreur`, `chargement`
- * (`{ progression: 0..1 }`, envoyé par le shell HTML de l’export pendant le téléchargement).
+ * (`{ progression: 0..1 }`, envoyé par le shell HTML de l’export pendant le téléchargement), `miniJeuPret`
+ * (`{ id }` : la scène de ce mini-jeu est dessinée ; `{ id: null }` : elle ne peut plus l’être).
  * Un type inconnu est ignoré sans erreur.
  *
  * Godot met plusieurs secondes à charger : avant `pret`, le pont garde la dernière
  * `config`, le dernier `etat` et la file des `evenements`, puis les rejoue dans l’ordre
  * dès que Godot est prêt. Si l’iframe est rechargée (nouveau `pret`), il renvoie la
- * config et l’état courants (sans rejouer les événements déjà transmis).
+ * config, l’état et le mini-jeu courants (sans rejouer les événements déjà transmis).
  */
 
 export const VERSION_PONT = 1;
 
 export interface ConfigPlateau {
-  /** « haute » : ombres et contours ; « basse » : appareil faible. */
-  qualite: "haute" | "basse";
+  /** Qualité d’image demandée ; « auto » : Godot la choisit d’après l’appareil (scripts/outils/qualite.gd). */
+  niveau: NiveauImage;
   [cle: string]: unknown;
 }
 
@@ -29,10 +32,22 @@ export interface MessagePont {
   donnees: unknown;
 }
 
+/** Un mini-jeu joué par le plateau : la vue de la télé, et de quoi dire l’heure au moment de l’envoi. */
+export interface MiniJeuPlateau {
+  id: string;
+  vue: unknown;
+  pause: boolean;
+  maintenant: () => number;
+}
+
 export interface PontPlateau {
   envoyerConfig(config: ConfigPlateau): void;
   envoyerEtat(etat: EtatPublic): void;
   envoyerEvenements(lot: Evenement[]): void;
+  /** `null` : le mini-jeu est fini, Godot rend le plateau. */
+  envoyerMiniJeu(miniJeu: MiniJeuPlateau | null): void;
+  /** Mini-jeu dont la scène est dessinée ; `null` : aucune (scène en panne, iframe rechargée, mini-jeu fini). */
+  surMiniJeuPret(cb: (id: string | null) => void): () => void;
   /** Appelé quand Godot a joué un lot : renvoie les identifiants des événements joués. */
   surFini(cb: (ids: string[]) => void): () => void;
   surPret(cb: () => void): () => void;
@@ -81,8 +96,10 @@ export function creerPontPlateau(iframe: HTMLIFrameElement, options: OptionsPont
 
   let pret = false;
   let config: ConfigPlateau | null = null;
-  let dernierEtat: EtatPublic | null = null;
+  let dernierEtat: (() => EtatPublic) | null = null;
   let fileEvenements: Evenement[][] = [];
+  let miniJeu: (() => unknown) | null = null;
+  const auxMiniJeu = new Set<(id: string | null) => void>();
   const auxFini = new Set<(ids: string[]) => void>();
   const auxPret = new Set<() => void>();
   const auxErreur = new Set<(message: string) => void>();
@@ -105,7 +122,9 @@ export function creerPontPlateau(iframe: HTMLIFrameElement, options: OptionsPont
       const premier = !pret;
       pret = true;
       if (config) poster("config", config);
-      if (dernierEtat) poster("etat", dernierEtat);
+      if (dernierEtat) poster("etat", dernierEtat());
+      auxMiniJeu.forEach((cb) => cb(null));
+      if (miniJeu) poster("miniJeu", miniJeu());
       if (premier) {
         const lots = fileEvenements;
         fileEvenements = [];
@@ -116,6 +135,9 @@ export function creerPontPlateau(iframe: HTMLIFrameElement, options: OptionsPont
       const d = m.donnees as { ids?: unknown } | null;
       const ids = Array.isArray(d?.ids) ? (d.ids as unknown[]).filter((x): x is string => typeof x === "string") : [];
       auxFini.forEach((cb) => cb(ids));
+    } else if (m.type === "miniJeuPret") {
+      const d = m.donnees as { id?: unknown } | null;
+      auxMiniJeu.forEach((cb) => cb(miniJeu && typeof d?.id === "string" ? d.id : null));
     } else if (m.type === "chargement") {
       const d = m.donnees as { progression?: unknown } | null;
       const p = d?.progression;
@@ -136,13 +158,28 @@ export function creerPontPlateau(iframe: HTMLIFrameElement, options: OptionsPont
       if (pret) poster("config", c);
     },
     envoyerEtat(e) {
-      dernierEtat = e;
+      dernierEtat = garderEtat(e);
       if (pret) poster("etat", e);
     },
     envoyerEvenements(lot) {
       if (lot.length === 0) return;
       if (pret) poster("evenements", lot);
       else fileEvenements.push(lot);
+    },
+    envoyerMiniJeu(m) {
+      if (m) {
+        const { id, vue, pause, maintenant } = m;
+        miniJeu = () => ({ id, vue, pause, maintenant: maintenant() });
+        if (pret) poster("miniJeu", miniJeu());
+      } else if (miniJeu) {
+        miniJeu = null;
+        auxMiniJeu.forEach((cb) => cb(null));
+        if (pret) poster("miniJeu", { id: null });
+      }
+    },
+    surMiniJeuPret(cb) {
+      auxMiniJeu.add(cb);
+      return () => auxMiniJeu.delete(cb);
     },
     surFini(cb) {
       auxFini.add(cb);
@@ -163,6 +200,7 @@ export function creerPontPlateau(iframe: HTMLIFrameElement, options: OptionsPont
     estPret: () => pret,
     detruire() {
       fenetre.removeEventListener("message", surMessage);
+      auxMiniJeu.clear();
       auxFini.clear();
       auxPret.clear();
       auxErreur.clear();

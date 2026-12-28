@@ -1,0 +1,35 @@
+/* « Tout pour ma pomme », écrans du téléphone. Référence : 375 × 547 (iPhone SE, barres de Safari dépliées), environ 490 px
+   sous le bandeau du joueur. Plus de place : les options grandissent. */
+.pom-doux { color: var(--texte-doux); }
+.pom-note { color: var(--texte-doux); text-align: center; }
+.pom-titre { font: 800 var(--tel-titre)/var(--interligne-titre) var(--police-titre); letter-spacing: var(--approche-titre); text-wrap: balance; }
+
+/* ---------- Annonce ---------- */
+.pom-image { display: inline-block; font-size: clamp(104px, 21vh, 176px); line-height: 0; }
+.pom-face { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--e-2); margin-top: var(--e-2); }
+
+/* ---------- Promesse et choix : des rangées égales, sous le pouce ---------- */
+.pom-options { flex: 1; min-height: 0; max-height: 520px; margin-top: auto; display: grid; }
+/* Même hauteur pour toutes, même si un texte passe à la ligne : aucune option ne doit attirer plus que l’autre. */
+.pom-options > * { grid-auto-rows: 1fr; }
+.pom-option { display: flex; align-items: center; gap: var(--e-4); }
+.pom-option .pom-dessin { font-size: clamp(56px, 11vh, 84px); }
+.pom-option__texte { min-width: 0; display: grid; gap: var(--e-1); font-weight: 400; line-height: 1.25; text-wrap: balance; }
+.pom-option__nom { font: 800 22px/1.1 var(--police-titre); letter-spacing: var(--approche-titre); }
+
+/* ---------- Choix enregistré : rien ne change selon ce qui est caché ---------- */
+.pom-sous-cloche { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-2); }
+/* Une ligne toujours présente : ouvrir l’œil ne déplace rien. */
+.pom-secret { min-height: 1.5em; font-weight: 700; text-align: center; }
+/* Le doigt reste posé : ni défilement, ni menu du navigateur. */
+.tel .pom-oeil { text-wrap: balance; touch-action: none; -webkit-touch-callout: none; }
+.pom-oeil .pom-dessin { font-size: 36px; }
+
+/* ---------- Bilan ---------- */
+.pom-geste { display: inline-block; font-size: clamp(72px, 15vh, 120px); line-height: 0; }
+.pom-raison { text-wrap: balance; }
+.pom-tampon { display: inline-flex; align-items: center; gap: var(--e-2); margin-top: var(--e-2); padding: var(--e-2) var(--e-4); border: 3px solid currentColor; border-radius: var(--r-champ); font: 800 17px/1.1 var(--police-titre); transform: rotate(-3deg); animation: pom-tampon 260ms 420ms var(--courbe-rebond) backwards; }
+.pom-tampon--rompue { color: var(--perte); }
+@keyframes pom-tampon { from { opacity: 0; transform: rotate(-9deg) scale(1.7); } to { opacity: 1; transform: rotate(-3deg); } }
+
+@media (prefers-reduced-motion: reduce) { .pom-tampon { animation: none; } }

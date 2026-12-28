@@ -22,4 +22,11 @@ describe("manifeste des sons", () => {
     assert.equal(m.musique_lobby?.boucle, true);
     assert.equal(m.musique_lobby?.volume, 1);
   });
+  it("lit_la_baisse_de_la_musique_et_refuse_les_valeurs_folles", () => {
+    const m = lireManifeste({ a: { fichier: "a.ogg", baisse_db: 7, duree_s: 1.5 }, b: { fichier: "b.ogg", baisse_db: 400 }, c: { fichier: "c.ogg", baisse_db: -3 } });
+    assert.equal(m.a?.baisseDb, 7);
+    assert.equal(m.a?.dureeS, 1.5);
+    assert.equal(m.b?.baisseDb, undefined);
+    assert.equal(m.c?.baisseDb, undefined);
+  });
 });

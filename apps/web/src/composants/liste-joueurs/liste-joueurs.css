@@ -1,0 +1,18 @@
+/* Les joueurs et leur état pendant une manche. */
+.bp-liste-joueurs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--e-2); align-content: center; }
+.bp-liste-joueurs > li { min-width: 0; }
+.bp-liste-joueurs__pion { flex: none; display: flex; }
+.bp-liste-joueurs__valeur { color: var(--texte); font-weight: 800; }
+
+.bp-liste-joueurs--compacte { gap: 0; }
+.bp-liste-joueurs--rangee { display: flex; flex-wrap: wrap; gap: var(--e-3); }
+
+.bp-tele .bp-liste-joueurs { gap: 10px; }
+.bp-tele .bp-liste-joueurs--compacte { gap: 0; }
+.bp-tele .bp-liste-joueurs--compacte .bp-pion-joueur { --cote: 52px; }
+.bp-tele .bp-liste-joueurs--compacte .bp-ligne__fin { gap: var(--e-4); font-size: var(--tv-min); }
+.bp-tele .bp-liste-joueurs--compacte .bp-liste-joueurs__valeur { font-size: var(--tv-texte); }
+.bp-tele .bp-liste-joueurs--rangee { gap: var(--e-5); }
+.bp-tele .bp-liste-joueurs--rangee .bp-pion-joueur { --cote: 56px; }
+/* Jusqu’à quatre joueurs, les lignes grandissent : la colonne ne flotte pas au milieu d’un écran vide. */
+.bp-tele .bp-liste-joueurs:not(.bp-liste-joueurs--compacte, .bp-liste-joueurs--rangee, :has(> :nth-child(5))) .bp-ligne { min-height: 116px; }

@@ -29,9 +29,18 @@ export interface Persistance {
   enregistrerEvenements(partieId: string, evenements: Evenement[]): Promise<void>;
   /** Dernier instantané de chaque partie en cours (lobby ou en_cours), pour la reprise après redémarrage. */
   chargerPartiesEnCours(): Promise<EtatMoteur[]>;
+  /**
+   * Instantanés gardés d’une partie, du plus ancien au plus récent, avec leur heure : l’outil de secours y revient après un
+   * redémarrage. Facultatif : sans lui, seules les sauvegardes faites depuis le démarrage servent.
+   */
+  sauvegardes?(partieId: string): Promise<{ heure: number; etat: EtatMoteur }[]>;
   marquerAbandonnee(partieId: string): Promise<void>;
   /** Historique des parties terminées, les plus récentes d’abord. */
   historique(limite?: number): Promise<ResumePartie[]>;
+  /** Vérifie que la base répond (route /sante) ; lève une erreur sinon. Toujours vrai en mémoire. */
+  verifier(): Promise<void>;
+  /** Attend la fin des écritures en file de cette partie (instantanés et événements), sans jamais lever. */
+  attendre(partieId: string): Promise<void>;
   fermer(): Promise<void>;
 }
 

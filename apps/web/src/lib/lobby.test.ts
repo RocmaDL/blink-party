@@ -25,8 +25,8 @@ describe("ligne d’état du lobby", () => {
 describe("ligne des réglages du lobby", () => {
   const h1151 = new Date(2026, 11, 19, 11, 51).getTime();
 
-  it("affiche la durée 30, 60 et 90", () => {
-    assert.equal(ligneReglagesLobby(30, "fete", h1151), `30 min · Fête · fin vers ${formaterHeure(h1151)}`);
+  it("affiche la durée 60, 90 et 120", () => {
+    assert.equal(ligneReglagesLobby(120, "fete", h1151), `120 min · Fête · fin vers ${formaterHeure(h1151)}`);
     assert.equal(ligneReglagesLobby(60, "fete", null), "60 min · Fête");
     assert.equal(ligneReglagesLobby(90, "fete", null), "90 min · Fête");
   });

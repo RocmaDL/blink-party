@@ -12,7 +12,7 @@ describe.skipIf(!url)("persistance Prisma", () => {
       await db.enregistrerProfil("appareil-prisma-1", { pseudo: "Test", astre: "comete", couleur: "pomme" });
       expect((await db.profilAppareil("appareil-prisma-1"))?.astre).toBe("comete");
       const banc = creerBanc({ humains: 2, bots: 1 });
-      banc.partie.definirDuree(banc.capitaine, 30);
+      banc.partie.definirDuree(banc.capitaine, 60);
       banc.partie.lancer(banc.capitaine);
       // Reproduit un identifiant vide non enregistré et des appareils humains encore absents de la base.
       const joueurSansAppareil = banc.partie.s.joueurs.find((j) => !j.estBot);

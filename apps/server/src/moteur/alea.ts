@@ -11,6 +11,11 @@ export class Alea {
     return this.etat;
   }
 
+  /** Repart d’un état sauvegardé : les mêmes tirages ressortent. */
+  poserEtat(etat: number): void {
+    this.etat = etat | 0;
+  }
+
   /** Nombre réel dans [0, 1[. */
   suivant(): number {
     this.etat = (this.etat + 0x6d2b79f5) | 0;

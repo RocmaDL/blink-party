@@ -1,0 +1,15 @@
+/* Dessins de la roulette à tartes, au téléphone et sur la vue de secours de la télé. */
+.rlt-dessin { display: block; flex: none; width: 1em; height: 1em; overflow: visible; }
+/* Rendu 3D : ses bords sont vides, il lui faut un peu plus de place qu’un dessin. */
+.rlt-gadget-image { object-fit: contain; }
+.rlt-vies { flex: none; display: inline-flex; gap: 2px; font-size: 18px; }
+.rlt-vies svg { display: block; width: 1em; height: 1em; }
+.rlt-vies__pleine { fill: var(--c-store); }
+/* Vide : seulement le contour, la forme le dit autant que la couleur. */
+.rlt-vies__vide { fill: none; stroke: var(--c-trait); stroke-width: 2; }
+.rlt-vies--sur-couleur .rlt-vies__pleine { fill: var(--c-nuit); }
+.rlt-vies--sur-couleur .rlt-vies__vide { stroke: var(--c-nuit); }
+
+/* La crème se pose sur un pion : même boîte de 120 que lui. */
+.rlt-pion { position: relative; display: inline-block; flex: none; }
+.rlt-pion .rlt-creme { position: absolute; inset: 0; width: 100%; height: 100%; }

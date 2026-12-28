@@ -1,0 +1,77 @@
+/* Trait pour trait, écran de la télé : 1728 × 972 px, sans la ligne du haut (entiere.ts).
+   La feuille est plantée à gauche, sur toute la hauteur ; tout le reste tient dans la colonne de droite. */
+.tpt-tele { display: grid; grid-template-columns: 972px 712px; justify-content: space-between; height: 100%; }
+.tpt-tele p, .tpt-tele-meilleur p { margin: 0; }
+
+/* ---------- La feuille ---------- */
+.tpt-feuille { position: relative; box-sizing: border-box; width: 100%; aspect-ratio: 1; border-radius: var(--r-panneau); background: var(--c-lampe); overflow: hidden; }
+.tpt-feuille canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tpt-feuille__milieu { position: absolute; inset: 0; display: grid; place-items: center; color: var(--c-nuit); }
+.tpt-tele-attente { display: grid; justify-items: center; gap: var(--e-6); max-width: 800px; text-align: center; font: 800 56px/1.12 var(--police-titre); letter-spacing: var(--approche-titre); text-wrap: balance; }
+
+/* ---------- La colonne ---------- */
+.tpt-tele-colonne { display: flex; flex-direction: column; justify-content: space-between; gap: var(--e-4); min-width: 0; height: 100%; }
+.tpt-tele-tete { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--e-5); height: 60px; font: 700 var(--tv-min)/40px var(--police-texte); color: var(--texte-doux); }
+.tpt-tele-tete > :last-child:not(p) { color: var(--texte); }
+.tpt-tele-consigne { font: 700 var(--tv-texte)/1.25 var(--police-texte); text-wrap: balance; }
+.tpt-tele-qui { display: flex; align-items: center; gap: 20px; }
+.tpt-tele-qui p { display: grid; gap: var(--e-1); font: 400 var(--tv-min)/1.15 var(--police-texte); color: var(--texte-doux); }
+.tpt-tele-qui b { font: 700 var(--tv-texte)/1.1 var(--police-texte); color: var(--texte); text-wrap: balance; }
+
+/* « au crayon », à la place des points du dessinateur. */
+.tpt-tele-crayon { display: block; font: 700 var(--tv-texte)/48px var(--police-texte); color: var(--texte-doux); }
+
+/* ---------- Le sillon ----------
+   Chaque case est un trou dans la terre ; la lettre y tombe depuis le haut de l’écran. */
+.tpt-sillon { display: grid; gap: 26px; padding-top: 22px; }
+.tpt-sillon__rangee { position: relative; isolation: isolate; display: flex; gap: var(--ecart); justify-self: start; padding-bottom: 14px; }
+/* La terre passe devant le pied des lettres : elles sont plantées, pas posées. */
+.tpt-sillon__rangee::after { content: ""; position: absolute; z-index: 4; left: -6px; right: -6px; bottom: 0; height: 18px; border-radius: var(--r-pastille); background: var(--d-braise); }
+.tpt-sillon__trou { position: relative; box-sizing: border-box; width: var(--cote); height: calc(var(--cote) * 1.12); min-height: 60px; border: 3px solid var(--c-trait); border-bottom: 0; border-radius: var(--r-champ) var(--r-champ) 0 0; background: var(--c-nuit); }
+.tpt-sillon__signe { width: var(--cote); display: grid; place-items: center; font: 800 max(36px, calc(var(--cote) * 0.6))/1 var(--police-titre); color: var(--texte); }
+.tpt-lettre { position: absolute; z-index: 1; inset: -3px; display: grid; place-items: center; border-radius: var(--r-champ) var(--r-champ) 0 0; background: var(--c-lampe); color: var(--c-nuit); font: 800 max(36px, calc(var(--cote) * 0.62))/1 var(--police-titre); transform-origin: 50% 100%; }
+.tpt-lettre--tombe { z-index: 3; animation: tpt-tombe 860ms both; }
+/* Trois éclats de terre dans un seul dessin : une animation par lettre au lieu de trois. */
+.tpt-motte { position: absolute; z-index: 5; left: calc(50% - 60px); bottom: -8px; width: 120px; height: 56px; fill: var(--d-braise); opacity: 0; transform-origin: 50% 100%; animation: tpt-motte 420ms var(--courbe-sortie); }
+.tpt-pousse { position: absolute; z-index: 4; left: calc(50% - 20px); bottom: calc(100% - 2px); width: 40px; height: 30px; overflow: visible; transform-origin: 50% 100%; animation: tpt-pousse 460ms var(--courbe-rebond) both; }
+
+/* ---------- Les réponses fausses ----------
+   La bulle ne prend aucune place : elle passe devant la ligne de son auteur, sa queue tournée vers son pion. */
+.tpt-bulle { position: relative; display: block; width: 0; height: 0; }
+.tpt-bulle > span { position: absolute; right: 0; top: -26px; padding: 0 var(--e-5); border-radius: var(--r-bouton); background: var(--c-lampe); color: var(--c-nuit); font: 700 var(--tv-min)/52px var(--police-texte); white-space: nowrap; transform-origin: 0 50%; animation: tpt-bulle 4600ms both; }
+.tpt-bulle > span::before { content: ""; position: absolute; left: -11px; top: 15px; width: 22px; height: 22px; background: var(--c-lampe); transform: rotate(45deg); }
+
+/* ---------- La révélation ---------- */
+.tpt-tele-verdict { position: relative; animation: tpt-arrive var(--d-moyen) var(--courbe-rebond) both; }
+.tpt-feuillage { position: absolute; left: 42px; top: 44px; width: 22px; height: 14px; border-radius: 0 var(--r-pastille); background: var(--c-feuille); opacity: 0; animation: tpt-envol 1300ms var(--courbe-sortie) both; }
+.tpt-feuillage:nth-child(3n) { background: var(--j-pomme); }
+
+/* ---------- Les résultats et l’introduction ---------- */
+.tpt-tele-meilleur { display: grid; justify-items: center; gap: var(--e-4); }
+.tpt-tele-meilleur > .tpt-feuille { width: 600px; }
+.tpt-tele-meilleur p { display: grid; justify-items: center; gap: var(--e-2); font: 700 var(--tv-texte)/1.1 var(--police-texte); color: var(--texte-doux); text-align: center; }
+.tpt-tele-meilleur b { font: 800 var(--taille)/1.05 var(--police-titre); letter-spacing: var(--approche-titre); color: var(--texte); }
+.tpt-tele-intro { display: grid; grid-template-columns: 324px 350px; gap: 34px; align-items: center; }
+.tpt-tele-intro .tpt-feuille { border-radius: var(--r-carte); }
+.tpt-tele-intro .tpt-lettre { font-family: var(--police-texte); }
+
+@keyframes tpt-tombe {
+  0% { opacity: 0; transform: translateY(-300px) rotate(-12deg); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.55); }
+  8% { opacity: 1; }
+  56% { opacity: 1; transform: none; animation-timing-function: ease-out; }
+  62% { transform: scale(1.1, 0.84); animation-timing-function: ease-out; }
+  76% { transform: translateY(-30px) rotate(5deg); animation-timing-function: ease-in; }
+  89% { transform: scale(1.04, 0.94); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes tpt-motte { 0% { opacity: 1; transform: scale(0.3); } 70% { opacity: 1; } 100% { opacity: 0; transform: none; } }
+@keyframes tpt-pousse { from { opacity: 0; transform: scale(0.2); } to { opacity: 1; transform: none; } }
+@keyframes tpt-bulle { 0% { opacity: 0; transform: scale(0.6); } 6% { opacity: 1; transform: scale(1.04); } 9% { transform: none; } 92% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(18px); } }
+@keyframes tpt-arrive { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
+@keyframes tpt-envol { 0% { opacity: 0; transform: none; } 14% { opacity: 1; } 60% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--tour)); } }
+
+/* Mouvement réduit : la lettre est là, plantée ; la bulle reste jusqu’à la suivante. */
+@media (prefers-reduced-motion: reduce) {
+  .tpt-lettre--tombe, .tpt-pousse, .tpt-bulle > span, .tpt-tele-verdict { animation: none; }
+  .tpt-motte, .tpt-feuillage { display: none; }
+}

@@ -1,16 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { cadrerTele, type CadreTele } from "@/lib/cadre-tele";
 
 /** Canevas 1920 × 1080 (DESIGN.md) mis à l’échelle de la fenêtre : toutes les tailles de la DA restent exactes. */
 export function Echelle({ children, fixe }: { children: ReactNode; fixe?: { largeur: number; hauteur: number } }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [echelle, setEchelle] = useState(0);
+  const [cadre, setCadre] = useState<CadreTele | null>(null);
   useEffect(() => {
     const calc = () => {
       const l = fixe?.largeur ?? window.innerWidth;
       const h = fixe?.hauteur ?? window.innerHeight;
-      setEchelle(Math.min(l / 1920, h / 1080));
+      setCadre(cadrerTele(l, h));
     };
     calc();
     window.addEventListener("resize", calc);
@@ -22,7 +23,7 @@ export function Echelle({ children, fixe }: { children: ReactNode; fixe?: { larg
     <div className="tele-fenetre bp-tele" ref={ref}>
       <div
         className="tele-toile"
-        style={echelle ? { transform: `translate(${-960 * echelle}px, ${-540 * echelle}px) scale(${echelle})` } : undefined}
+        style={cadre ? { left: 0, top: 0, transform: `translate(${cadre.x}px, ${cadre.y}px) scale(${cadre.echelle})` } : undefined}
       >
         {children}
       </div>
