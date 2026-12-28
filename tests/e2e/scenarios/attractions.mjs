@@ -1,17 +1,21 @@
-// Chaque attraction du plateau, le Tournesol, la Citerne, une Pousse, le duel, le Crépuscule et la Station, joués sur de vrais
-// téléphones, avec le téléphone du joueur montré dans le coin de la télé.
+// L’achat du Blink, chaque attraction du plateau, le Tournesol, la Citerne, une Pousse, le duel, le Crépuscule et la boutique,
+// joués sur de vrais téléphones, avec le téléphone du joueur montré dans le coin de la télé. Le plateau évolue : chaque lieu est
+// vu au tour où il est ouvert (`tourNouveaute`, packages/shared/src/evolution.ts), et jamais avant.
 // Le scénario a son propre serveur (serveur-prive.mjs) : avant chaque lancer, l’outil de secours pose le pion à la porte du
 // lieu à voir et donne un « Dé choisi » ; tout le reste passe par les écrans.
 import { captureEtapes, jouerAction, jouerAvecSession, ouvrirTele, ouvrirTelephone, passerIntroduction } from "../outils.mjs";
 import { demarrerServeurPrive } from "../serveur-prive.mjs";
 
-const TOURS = 3;
+/** À quatre tours : la boutique s’ouvre au deuxième, les attractions et les duels au troisième, le Crépuscule tombe au dernier. */
+const TOURS = 4;
 const ATTENTE = 90_000;
-/** Le site de développement recharge toutes les pages quand on y modifie un écran : un choix de douze secondes peut expirer
- * pendant ce temps. Un échec survenu après un tel rechargement fait repartir l’essai de zéro ; tout autre échec compte. */
+/** Le site de développement recharge toutes les pages quand on y modifie un écran : une fiche ouverte se referme alors, un
+ * choix à moitié fait se perd. Un échec survenu après un tel rechargement fait repartir l’essai de zéro ; tout autre échec compte. */
 const ESSAIS = 3;
-/** Loin de tous les trajets du scénario, et sur trois cases différentes : personne ne se croise par hasard. */
-const A_L_ECART = ["P05", "P30", "P34"];
+/** Loin de tous les trajets du scénario, et sur des cases différentes : personne ne se croise par hasard. */
+const A_L_ECART = ["P05", "P30", "P34", "P14"];
+/** Là où le Blink ne gêne aucun trajet : sur une route, il poserait sa question avant celle du lieu à voir. */
+const BLINK_A_L_ECART = "P37";
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function executer(browser) {
@@ -34,9 +38,9 @@ async function jouer(s, { port, secours }, surRechargement) {
   s.portServeur = port;
   const { page: tele, code } = await ouvrirTele(s, { telephone: true });
   const telephones = [];
-  for (const nom of ["Alba", "Basile", "Chloé"]) telephones.push(await ouvrirTelephone(s, code, nom));
+  for (const nom of ["Alba", "Basile", "Chloé", "Dario"]) telephones.push(await ouvrirTelephone(s, code, nom));
   await telephones[0].page.getByRole("button", { name: "Lancer la partie" }).click();
-  await passerIntroduction(telephones[0].page);
+  await passerIntroduction(telephones);
   for (const page of [tele, ...telephones.map((t) => t.page)]) page.on("load", surRechargement);
 
   const voir = () => secours("voir");
@@ -65,11 +69,13 @@ async function jouer(s, { port, secours }, surRechargement) {
     throw new Error("Aucun téléphone n’a la main.");
   }
 
-  /** Pose les pions, règle la bourse, puis lance la valeur voulue avec un « Dé choisi ». */
+  /** Pose les pions et le Blink, puis règle la bourse. */
   async function preparer({ qui, autres }, { depart, pieces }) {
     const libres = A_L_ECART.filter((c) => c !== depart);
     for (const [i, autre] of autres.entries()) await poser(autre, libres[i]);
     await poser(qui, depart, pieces);
+    // En dernier : le Blink ne se pose jamais sur un pion.
+    if ((await voir()).blink !== BLINK_A_L_ECART) await secours("blink", { case: BLINK_A_L_ECART });
   }
   async function poser({ pseudo }, ou, pieces) {
     const f = await fiche(pseudo);
@@ -85,15 +91,46 @@ async function jouer(s, { port, secours }, surRechargement) {
     await bouton(qui, /^Lancer le dé$/).click({ timeout: ATTENTE });
   }
 
-  /** Le téléphone et la télé au même moment : le choix ne dure que douze secondes. */
+  /** Le lieu demande d’abord si l’on entre. Rien ne presse : la partie attend la réponse. */
+  async function devant(qui, lieu, reponse) {
+    await texte(qui, new RegExp(`^(Te voilà|Tu passes) devant ${lieu}`));
+    await bouton(qui, reponse).click({ timeout: ATTENTE });
+  }
+
+  /** Le téléphone et la télé au même moment. */
   const photos = (qui, nom) => Promise.all([s.capture(qui.page, nom), s.capture(tele, `${nom}-tele`)]);
 
   const vus = [];
   let acheteur = null;
-  const etapes = [
-    ["Serre", async (tour) => {
+  const LIEUX = {
+    Citerne: async (tour) => {
+      await preparer(tour, { depart: "CN3", pieces: 10 });
+      await secours("plateau", { citerne: 23 });
+      await lancer(tour.qui, 1);
+      await attendre(async () => (await voir()).plateau.citerne === 5, "la Citerne n’a pas été vidée");
+      const { pieces } = await fiche(tour.qui.pseudo);
+      verifier(pieces >= 33, `la Citerne devait verser 23 pièces, ${tour.qui.pseudo} en a ${pieces}.`);
+    },
+    "Blink laissé": async (tour) => {
+      await preparer(tour, { depart: "P36", pieces: 25 });
+      await lancer(tour.qui, 1);
+      await texte(tour.qui, /^Tu veux ce Blink pour 20\spièces/);
+      await photos(tour.qui, "blink");
+      await bouton(tour.qui, "Laisser").click();
+      await attendre(async () => !(await fiche(tour.qui.pseudo)).aLaMain, "le tour ne s’est pas terminé");
+      verifier((await fiche(tour.qui.pseudo)).blinks === 0 && (await voir()).blink === BLINK_A_L_ECART, "Un Blink laissé doit rester à sa place.");
+    },
+    "Blink acheté": async (tour) => {
+      await preparer(tour, { depart: "P36", pieces: 25 });
+      await lancer(tour.qui, 1);
+      await bouton(tour.qui, /^Acheter le Blink, 20\spièces/).click({ timeout: ATTENTE });
+      await attendre(async () => (await fiche(tour.qui.pseudo)).blinks === 1, "le Blink payé n’est pas arrivé");
+      await s.capture(tele, "blink-tele-achat");
+    },
+    Serre: async (tour) => {
       await preparer(tour, { depart: "CV2", pieces: 20 });
       await lancer(tour.qui, 1);
+      await devant(tour.qui, "la Serre", "Entrer");
       await titre(tour.qui, "La Serre");
       await bouton(tour.qui, "Passer").waitFor();
       await texte(tour.autres[0], "Regarde la télé");
@@ -101,11 +138,12 @@ async function jouer(s, { port, secours }, surRechargement) {
       await bouton(tour.qui, /^Acheter une Graine/).click();
       await attendre(async () => (await fiche(tour.qui.pseudo)).objets.includes("Graine"), "la Graine n’est pas arrivée dans le sac");
       acheteur = tour.qui;
-    }],
-    ["Lunette", async (tour) => {
+    },
+    Lunette: async (tour) => {
       await preparer(tour, { depart: "EA3", pieces: 20 });
       const avant = (await voir()).blink;
       await lancer(tour.qui, 3);
+      await devant(tour.qui, "la Lunette", "Entrer");
       await titre(tour.qui, "La Lunette");
       verifier(!await bouton(tour.qui, /^Envoyer le Blink/).isEnabled(), "Lunette : le bouton doit attendre un quartier.");
       await tour.qui.page.locator(".bp-mini-carte [role=button]").first().click({ timeout: ATTENTE });
@@ -113,24 +151,27 @@ async function jouer(s, { port, secours }, surRechargement) {
       await bouton(tour.qui, /^Envoyer le Blink/).click();
       await attendre(async () => (await voir()).blink !== avant, "le Blink n’a pas bougé");
       await s.capture(tele, "lunette-tele-effet");
-    }],
-    ["Pie", async (tour) => {
+    },
+    Pie: async (tour) => {
       await preparer(tour, { depart: "EB3", pieces: 5 });
       const [victime] = tour.autres;
       await poser(victime, (await fiche(victime.pseudo)).case, 12);
       await lancer(tour.qui, 3);
+      await devant(tour.qui, "la Pie", "Entrer");
       await titre(tour.qui, "La Pie");
       verifier(!await bouton(tour.qui, /Un Blink/).isEnabled(), "Pie : le Blink est hors de prix, il doit être grisé.");
       await photos(tour.qui, "pie-quoi");
       await bouton(tour.qui, /Des pièces/).click();
       await s.capture(tour.qui.page, "pie-qui");
       await tour.qui.page.locator("button.cible", { hasText: victime.pseudo }).click({ timeout: ATTENTE });
+      await bouton(tour.qui, /^Chiper /).click({ timeout: ATTENTE });
       await attendre(async () => (await fiche(victime.pseudo)).pieces === 7, "la Pie n’a pas pris 5 pièces");
       await s.capture(tele, "pie-tele-effet");
-    }],
-    ["Cueillette", async (tour) => {
+    },
+    Cueillette: async (tour) => {
       await preparer(tour, { depart: "EC3", pieces: 5 });
       await lancer(tour.qui, 2);
+      await devant(tour.qui, "la Cueillette", "Entrer");
       await titre(tour.qui, "La Cueillette");
       await photos(tour.qui, "cueillette");
       await bouton(tour.qui, "Cueillir").click();
@@ -141,31 +182,31 @@ async function jouer(s, { port, secours }, surRechargement) {
         await garder.click();
         await attendre(async () => (await fiche(tour.qui.pseudo)).pieces >= 8, "le panier n’est pas arrivé");
       } else vus.push("(pomme véreuse)");
-    }],
-    ["Tournesol", async (tour) => {
+    },
+    Tournesol: async (tour) => {
       await preparer(tour, { depart: "CN3", pieces: 20 });
       await lancer(tour.qui, 3);
-      await titre(tour.qui, "Quelle route\u00A0?");
+      await texte(tour.qui, /^Quelle route\s\?/);
       const payante = bouton(tour.qui, /Tourner le Tournesol, 5\spièces/);
       await payante.waitFor({ timeout: ATTENTE });
       await s.capture(tour.qui.page, "tournesol");
       await payante.click();
       await attendre(async () => (await fiche(tour.qui.pseudo)).pieces <= 15, "le Tournesol n’a rien coûté");
       await attendre(async () => /^C[EO]/.test((await fiche(tour.qui.pseudo)).case), "le pion n’a pas pris la route payée");
-    }],
-    ["Duel", async (tour) => {
+    },
+    Duel: async (tour) => {
       await preparer(tour, { depart: "P20", pieces: 20 });
       const [rival] = tour.autres;
       await poser(rival, "P21", 20);
       await lancer(tour.qui, 1);
       for (const [un, autre] of [[tour.qui, rival], [rival, tour.qui]]) {
-        await titre(un, new RegExp(`^Duel contre ${autre.pseudo}`));
+        await texte(un, new RegExp(`^Duel contre ${autre.pseudo}`));
         await bouton(un, "Lancer le dé du duel").waitFor({ timeout: ATTENTE });
       }
       await captureEtapes(s, tele, telephones, "duel");
       for (const un of [rival, tour.qui]) await bouton(un, "Lancer le dé du duel").click().catch(() => undefined);
-    }],
-    ["Crépuscule et Citerne", async (tour) => {
+    },
+    "Crépuscule et Citerne": async (tour) => {
       await texte(tour.qui, /Tout compte double/);
       await preparer(tour, { depart: "CN3", pieces: 10 });
       await secours("plateau", { citerne: 23 });
@@ -173,17 +214,17 @@ async function jouer(s, { port, secours }, surRechargement) {
       await attendre(async () => (await voir()).plateau.citerne === 5, "la Citerne n’a pas été vidée");
       const { pieces } = await fiche(tour.qui.pseudo);
       verifier(pieces >= 33, `la Citerne devait verser 23 pièces, ${tour.qui.pseudo} en a ${pieces}.`);
-    }],
-    ["Station", async (tour) => {
+    },
+    Station: async (tour) => {
       await preparer(tour, { depart: "P16", pieces: 40 });
       await lancer(tour.qui, 1);
-      await titre(tour.qui, "La Station");
+      await devant(tour.qui, "la boutique", "Entrer");
+      await titre(tour.qui, "La boutique");
       await tele.evaluate(guetterLeRetourDuTelephone);
-      await tour.qui.page.locator(".tuiles--etal button.tuile:not(.tuile--eteinte):not(.tuile--suite)").first().click({ timeout: ATTENTE });
+      await tour.qui.page.getByRole("group", { name: "Les objets de la boutique" }).locator(".objet:not(.objet--refuse) .objet__tete").first().click({ timeout: ATTENTE });
       await bouton(tour.qui, /^Acheter ./).click();
       await photos(tour.qui, "station");
-      // Le temps imparti a pu fermer la Station avant nous : l’achat demandé compte quand même.
-      await bouton(tour.qui, /^(J’ai fini|Continuer)$/).click({ timeout: 5000 }).catch(() => undefined);
+      await bouton(tour.qui, /^J’ai fini$/).click({ timeout: ATTENTE });
       await attendre(async () => (await fiche(tour.qui.pseudo)).pieces < 40, "l’achat n’a pas été payé");
       await s.capture(tele, "station-tele-achat");
       await attendre(() => tele.evaluate(() => window.__etal.retourA !== null), "le téléphone n’est pas revenu dans le coin de la télé");
@@ -192,15 +233,30 @@ async function jouer(s, { port, secours }, surRechargement) {
       verifier(nonJoues === 0, `Le téléphone est revenu avec ${nonJoues} événement(s) de la Station encore à jouer.`);
       verifier(retourA - joueA >= 1000, `Le téléphone est revenu ${Math.round(retourA - joueA)} ms après l’achat : l’étal se referme encore.`);
       console.log(`    téléphone revenu ${Math.round(retourA - joueA)} ms après le dernier événement de la Station`);
-    }],
-  ];
+    },
+    "Station passée": async (tour) => {
+      await preparer(tour, { depart: "P16", pieces: 40 });
+      await lancer(tour.qui, 2);
+      await devant(tour.qui, "la boutique", "Passer");
+      await attendre(async () => (await fiche(tour.qui.pseudo)).case === "P18", "le pion n’est pas reparti");
+      verifier((await tele.evaluate(() => window.__plateauTele.etat.etape)) !== "station", "La Station s’ouvre à qui a répondu « Passer ».");
+    },
+  };
+
+  /** Par tour de table, dans l’ordre des joueurs. `null` : un tour ordinaire. Le quatrième tour est aussi celui de la Graine. */
+  const etapes = [
+    ["Citerne", "Blink laissé", "Blink acheté", null],
+    ["Station", "Station passée", null, null],
+    ["Serre", "Lunette", "Pie", "Cueillette"],
+    ["Tournesol", "Duel", "Crépuscule et Citerne"],
+  ].flat();
 
   let cle = null;
   let plantee = false;
   for (let i = 0; i < TOURS * telephones.length; i++) {
     const tour = await aQui(cle);
     cle = tour.cle;
-    const [nom, faire] = etapes[i] ?? [null, null];
+    const nom = etapes[i];
     if (acheteur === tour.qui && !plantee) {
       await poser(tour.qui, "P11");
       await bouton(tour.qui, /^Graine/).click({ timeout: ATTENTE });
@@ -210,8 +266,13 @@ async function jouer(s, { port, secours }, surRechargement) {
       plantee = true;
       vus.push("Pousse");
     }
-    if (!faire) break;
-    await faire(tour);
+    if (nom === undefined) break;
+    if (nom === null) {
+      await preparer(tour, { depart: "P28", pieces: 10 });
+      await bouton(tour.qui, /^Lancer le dé$/).click({ timeout: ATTENTE });
+      continue;
+    }
+    await LIEUX[nom](tour);
     vus.push(nom);
     console.log(`    ${nom} : vu`);
   }

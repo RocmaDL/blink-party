@@ -35,6 +35,8 @@ export async function creerSession(nom, browser) {
   const dossier = path.join(SORTIE, nom);
   await mkdir(dossier, { recursive: true });
   const erreurs = [];
+  /** Voix et films arrivés sur les écrans : comptés dans le résumé. */
+  const sonores = new Set();
   const pages = new Map();
   const contextes = [];
 
@@ -42,7 +44,13 @@ export async function creerSession(nom, browser) {
     pages.set(page, etiquette);
     page.on("pageerror", (e) => erreurs.push(`${etiquette} pageerror: ${e.message}`));
     page.on("console", (message) => {
-      if (message.type() === "error") erreurs.push(`${etiquette} console: ${message.text()}`);
+      if (message.type() !== "error") return;
+      const { url } = message.location();
+      erreurs.push(`${etiquette} console: ${message.text()} ${url}`);
+    });
+    page.on("response", (reponse) => {
+      const fichier = /\/(voix|presentations)\/[^/?]+\.(ogg|mp4)/.exec(reponse.url())?.[0];
+      if (fichier && reponse.ok()) sonores.add(fichier);
     });
     return page;
   }
@@ -60,6 +68,11 @@ export async function creerSession(nom, browser) {
     return fichier;
   }
 
+  /** Tous les écrans encore ouverts, quand le scénario échoue : l’erreur seule ne dit pas ce que la page montrait. */
+  async function photographier() {
+    for (const [page, etiquette] of pages) if (!page.isClosed()) await capture(page, `echec-${etiquette}`).catch(() => undefined);
+  }
+
   async function fermer() {
     await Promise.all(contextes.map((ctx) => ctx.close().catch((e) => erreurs.push(`fermeture contexte: ${e.message}`))));
   }
@@ -69,7 +82,7 @@ export async function creerSession(nom, browser) {
   }
 
   // E2E_PORT_SERVEUR : posé par lancer.mjs quand les scénarios jouent sur leur propre serveur (E2E_SERVEUR_PRIVE).
-  const session = { portServeur: Number(process.env.E2E_PORT_SERVEUR) || null, nom, browser, dossier, erreurs, contextes, contexte, suivre, capture, fermer, verifierErreurs };
+  const session = { portServeur: Number(process.env.E2E_PORT_SERVEUR) || null, nom, browser, dossier, erreurs, contextes, contexte, suivre, capture, photographier, fermer, verifierErreurs, sonores };
   return session;
 }
 
@@ -151,9 +164,42 @@ export async function cliquerDisponible(page, nom) {
   return false;
 }
 
-/** Une action disponible par téléphone à chaque passage, avec gestion du mini-jeu. `sansDe` : ne lance pas le dé du tour. */
-export async function jouerAction(page, index = 0, { sansDe = false } = {}) {
+/** Vote « Passer » de ce téléphone : un film de présentation, ou la manche d’entraînement d’un mini-jeu. */
+export async function voterPasser(page) {
+  const bouton = page.locator("button.passer-vote:not([disabled])").first();
+  if (!await bouton.count()) return false;
+  return bouton.click({ timeout: 1000 }).then(() => true, () => false);
+}
+
+/** Le dé en cours, déplié dans l’onglet « Paris ». Les dés suivants se parient aussi, mais d’avance. */
+const DE_EN_COURS = ".de-a-parier--ouvert:has-text('Maintenant')";
+
+/** Le dé attend la réponse de ce téléphone : l’onglet « Paris », ou l’encart des autres onglets, propose « Je passe ». */
+export const doitParier = async (page) => await page.getByRole("button", { name: "Je passe", exact: true }).count() > 0;
+
+/**
+ * Parie sur le dé en cours, comme au doigt : l’onglet « Paris », un choix, la mise, puis « Parier ». `tout` : le jeton « Tout ».
+ * Lève si les paris se ferment en route.
+ */
+export async function parier(page, choix = CHOIX.grand, { tout = false } = {}) {
+  const ouvrir = page.locator(".appel-pari").getByRole("button", { name: "Parier", exact: true });
+  if (await ouvrir.count()) await ouvrir.click({ timeout: 2000 });
+  await page.locator(DE_EN_COURS).getByRole("button", { name: choix }).first().click({ timeout: 2000 });
+  if (tout) await page.getByRole("button", { name: /^Miser tout,/ }).click({ timeout: 2000 });
+  await page.getByRole("button", { name: /^Parier(,|\s\d)/ }).first().click({ timeout: 2000 });
+}
+
+/** Les deux moitiés du dé, telles que le bouton se nomme : « Le dé de Rose, 4 à 6, rend 2 fois la mise ». */
+export const CHOIX = { petit: /, 1\sà\s3, rend/, grand: /, 4\sà\s6, rend/ };
+
+/**
+ * Une action disponible par téléphone à chaque passage, avec gestion du mini-jeu. `sansDe` : ne lance pas le dé du tour ;
+ * `sansPari` : ne répond pas aux paris. Sur le plateau, la partie attend chaque réponse sans limite de temps : toute question du
+ * jeu doit avoir la sienne ici.
+ */
+export async function jouerAction(page, index = 0, { sansDe = false, sansPari = false } = {}) {
   if (page.isClosed()) return false;
+  if (await voterPasser(page)) return true;
   const champ = page.getByLabel("Ton compte");
   if (await champ.count()) {
     const n = Math.min(90, 30 + index * 17);
@@ -178,19 +224,22 @@ export async function jouerAction(page, index = 0, { sansDe = false } = {}) {
   }
 
   // Les paris sur le dé d’un autre : un téléphone sur deux parie, l’autre passe, pour que le dé n’attende pas cinq secondes.
-  if (await page.locator(".pari").count()) {
-    if (index % 2 === 0) return cliquerDisponible(page, "Je passe");
-    try {
-      await page.locator(".pari__choix button:not([disabled])").nth(1).click({ timeout: 1000 });
-      return true;
-    } catch {
-      return false;
-    }
+  if (await doitParier(page)) {
+    if (sansPari) return false;
+    return index % 2 === 0 ? cliquerDisponible(page, "Je passe") : parier(page).then(() => true, () => false);
+  }
+
+  // Le Blink et la Pie : le bouton dit le prix. Celui de la Pie reste grisé tant que personne n’est choisi.
+  for (const nom of [/^Acheter le Blink,/, /^Chiper /]) {
+    const bouton = page.getByRole("button", { name: nom }).first();
+    if (await bouton.count() && await bouton.isEnabled().catch(() => false)) return bouton.click({ timeout: 1000 }).then(() => true, () => false);
   }
 
   const selecteurs = [
-    "button.cible",
-    ".offres button",
+    "button.cible:not([disabled])",
+    ".offres button:not([disabled])",
+    // Un événement du plateau : la première réponse.
+    ".bp-demande-action .bp-choix--cartes .bp-choix__option:not([disabled])",
   ];
   for (const selecteur of selecteurs) {
     const bouton = page.locator(selecteur).first();
@@ -208,13 +257,17 @@ export async function jouerAction(page, index = 0, { sansDe = false } = {}) {
     ...(sansDe ? [] : ["Lancer le dé"]),
     "Lancer le dé d’ordre",
     "Lancer le dé du duel",
-    "Lancer",
+    // Un lieu sur la route : on y entre, pour voir la scène.
+    "Entrer",
     // La Cueillette : une pomme, puis on garde.
     "Je garde",
     "Cueillir",
-    "Je suis prêt",
+    // La Station, selon qu’on a acheté ou que le pion ne fait que passer.
     "Rien pour moi",
     "Continuer",
+    "J’ai fini",
+    // L’objet du gagnant : les pièces à la place quand le sac est plein.
+    "3\u00A0pièces à la place",
     "Prendre",
   ]) {
     if (await cliquerDisponible(page, nom)) return true;
@@ -317,13 +370,8 @@ export async function piloterTour(session, tele, telephones, conditionFin, { del
     `Délai maximal de pilotage dépassé (${Math.round(delai / 1000)} s) ; dernier progrès il y a ${Math.round((Date.now() - dernierProgres) / 1000)} s.`);
 }
 
-export async function attendreTour(tele, numero, timeout = 60_000) {
-  await tele.waitForFunction(
-    (n) => Number(document.querySelector(".jeu__tour")?.textContent?.match(/Tour\s+(\d+)/)?.[1] ?? 0) >= n,
-    numero,
-    { timeout },
-  );
-}
+/** Condition de fin pour `piloterTour` : tous les pions ont joué, le mini-jeu du tour est là. */
+export const miniJeuCommence = (_texte, tele) => tele.evaluate(() => window.__plateauTele?.etat?.phase === "mini_jeu");
 
 export function resume(nom, texte) {
   console.log(`  ${nom} : ${texte}`);
@@ -334,15 +382,48 @@ export async function jouerAvecSession(nom, browser, action) {
   try {
     const resultat = await action(session);
     session.verifierErreurs();
-    resume(nom, resultat ?? "terminé");
+    const films = [...session.sonores].filter((f) => f.endsWith(".mp4")).length;
+    resume(nom, `${resultat ?? "terminé"} (voix : ${session.sonores.size - films}, films : ${films})`);
+  } catch (e) {
+    await session.photographier();
+    throw e;
   } finally {
     await session.fermer();
   }
 }
 
-/** Le Capitaine passe l’introduction (règles, « Tous prêts ? », visite) pour aller droit au dé d’ordre. */
-export async function passerIntroduction(page) {
-  await page.getByRole("button", { name: "Passer l’introduction" }).click({ timeout: 20_000 });
+/** Le fichier des films n’arrive jamais : la télé montre titre et résumé, puis renonce. L’essai ne dépend plus de la lecture du MP4. */
+export const priverDeFilms = (ctx) => ctx.route("**/presentations/*.mp4", () => undefined);
+
+/** Passe le mini-jeu en cours, s’il y en a un. Seulement sur un serveur privé : sans lui, le mini-jeu se joue. */
+export async function sauterMiniJeu(serveur, code) {
+  if (serveur && (await serveur.secours("voir", { partie: code })).miniJeu) await serveur.secours("passer", { partie: code, facon: "sauter" }).catch(() => undefined);
+}
+
+/** Nombre de tours fixé par le serveur au lancement (BLINK_TOURS_MAX le plafonne). Au lobby, ce n’est encore qu’une estimation. */
+export async function toursDeLaPartie(tele) {
+  const tours = await tele.waitForFunction(() => {
+    const etat = window.__plateauTele?.etat;
+    return etat && etat.phase !== "lobby" ? etat.reglages.toursTotal : null;
+  }, undefined, { timeout: 30_000 });
+  return tours.jsonValue();
+}
+
+/** « Qui commence ? » : le dé d’ordre attend ce téléphone, ou il attend les autres. */
+export const quiCommence = (page) => page.getByText("Qui commence\u00A0?", { exact: true }).first();
+
+/**
+ * Passe le film du début et attend le dé d’ordre. Chaque téléphone vote : il faut l’accord de tous les joueurs connectés. Le
+ * Chromium de Playwright ne lit pas toujours le MP4 ; la télé le dit alors au serveur, qui laisse seulement le temps de lire.
+ */
+export async function passerIntroduction(telephones) {
+  const limite = Date.now() + 60_000;
+  while (Date.now() < limite) {
+    for (const { page } of telephones) await voterPasser(page);
+    if (await quiCommence(telephones[0].page).count()) return;
+    await telephones[0].page.waitForTimeout(200);
+  }
+  throw new Error(`Le film du début n’a pas laissé la place au dé d’ordre (écran : ${await textePage(telephones[0].page)}).`);
 }
 
 /** Vérifie que le site et le serveur de jeu répondent ; renvoie la liste des problèmes (vide si tout va bien). `serveurPrive` : le scénario a son serveur, celui de développement peut dormir. */

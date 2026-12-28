@@ -1,4 +1,7 @@
-import { jouerAvecSession, ouvrirTele, ouvrirTelephone, piloterTour, passerIntroduction } from "../outils.mjs";
+import { jouerAvecSession, ouvrirTele, ouvrirTelephone, piloterTour, passerIntroduction, sauterMiniJeu, toursDeLaPartie } from "../outils.mjs";
+
+/** Le temps que le podium 3D couronne l’Étoile et que le QR code des souvenirs s’affiche (8,5 s après l’arrivée de la page). */
+const ATTENTE_PODIUM_MS = 14_000;
 
 export async function executer(browser, serveur) {
   // E2E_SAUTER_MINI_JEUX=1, avec un serveur privé : ses mini-jeux sont passés, pour vérifier le plateau et la fin en quelques minutes.
@@ -12,10 +15,8 @@ export async function executer(browser, serveur) {
     }
     await s.capture(tele, "lobby-trois-joueurs");
     await telephones[0].page.getByRole("button", { name: "Lancer la partie" }).click();
-    // Tour par tour : la Télé n’affiche plus « Tour n / N » ; le serveur est lancé avec BLINK_TOURS_MAX=2.
-    const total = Number(process.env.E2E_TOURS ?? 2);
-    await passerIntroduction(telephones[0].page);
-    await telephones[0].page.getByRole("heading", { name: "Qui commence\u00A0?" }).waitFor({ timeout: 30_000 });
+    await passerIntroduction(telephones);
+    const total = await toursDeLaPartie(tele);
 
     const categoriesFilantes = new Set();
     // Les Blinks filants ne durent que quelques secondes : un observateur dans la page les relève en continu
@@ -36,12 +37,14 @@ export async function executer(browser, serveur) {
     await tele.addInitScript(observer);
     await tele.evaluate(observer);
     const fin = await piloterTour(s, tele, telephones, async (texte) => {
-      if (sauter && (await serveur.secours("voir")).miniJeu) await serveur.secours("passer", { facon: "sauter" }).catch(() => undefined);
+      if (sauter) await sauterMiniJeu(serveur, code);
       for (const categorie of await tele.evaluate(() => window.__filants ?? []).catch(() => [])) {
         if (!/^Les Blinks filants/.test(categorie)) categoriesFilantes.add(categorie);
       }
       return /L’Étoile de la soirée/.test(texte);
     }, { delai: Math.max(12 * 60 * 1000, total * 11 * 60 * 1000), capturePhases: true });
+    // Le texte du podium arrive avant son image : le voile se lève, les pions montent, puis le QR code des souvenirs se pose.
+    await tele.waitForTimeout(ATTENTE_PODIUM_MS);
     await s.capture(tele, "podium");
     await s.capture(telephones[0].page, "rang-final");
     const texte = await tele.locator("body").textContent();
@@ -63,8 +66,8 @@ export async function executer(browser, serveur) {
     if (!premier || !texte.includes(`L’Étoile de la soirée, c’est ${premier.pseudo}`)) {
       throw new Error(`L’annonce de l’Étoile ne correspond pas au classement final (${premier?.pseudo ?? "aucun premier"}).`);
     }
-    // Sur une partie courte, une seule catégorie peut être éligible (« Roi des mini-jeux » exige deux victoires).
-    if (categoriesFilantes.size < 1) throw new Error(`Aucune catégorie de Blinks filants observée (${[...categoriesFilantes].join(", ") || "aucun"}).`);
+    // Toujours trois Blinks filants, même dans une partie courte. Sans les mini-jeux, presque aucune catégorie n’a de quoi être tirée.
+    if (sauter ? categoriesFilantes.size < 1 || categoriesFilantes.size > 3 : categoriesFilantes.size !== 3) throw new Error(`${categoriesFilantes.size} catégorie(s) de Blinks filants vue(s) au lieu de 3 (${[...categoriesFilantes].join(", ") || "aucune"}).`);
     return `partie complète (${total} tours${sauter ? ", mini-jeux sautés" : ""}) en ${Math.round(fin.dureeMs / 1000)} s ; classement vérifié ; catégories filantes : ${[...categoriesFilantes].join(" / ")}`;
   });
 }

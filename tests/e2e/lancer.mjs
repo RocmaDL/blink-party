@@ -5,6 +5,7 @@ const noms = [
   "partie-complete",
   "attractions",
   "paris",
+  "souvenirs",
   "introduction",
   "bots",
   "reconnexion-telephone",

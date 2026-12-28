@@ -21,14 +21,15 @@ function portLibre() {
   });
 }
 
-/** Démarre le serveur. `toursMax` : longueur de la partie. Rend le port, `secours(commande, données)` et `arreter()`. */
-export async function demarrerServeurPrive({ toursMax }) {
+/** Démarre le serveur. `toursMax` : longueur de la partie. `miniJeu` : id du seul mini-jeu à tirer. Rend le port, `secours(commande, données)` et `arreter()`. */
+export async function demarrerServeurPrive({ toursMax, miniJeu }) {
   const dossier = await mkdtemp(path.join(tmpdir(), "blink-e2e-"));
   const port = await portLibre();
   const portSecours = await portLibre();
   // Colyseus charge le `.env` du dossier courant et des dossiers au-dessus : lancé à la racine du dépôt, ce serveur reprendrait
   // les parties de la vraie base. D’où deux barrières : une adresse vide, qu’un `.env` ne remplace pas, et un dossier sans `.env`.
   const env = { ...process.env, NODE_ENV: "development", PORT: String(port), DATABASE_URL: "", BLINK_TOURS_MAX: String(toursMax), SECOURS_PORT: String(portSecours), SECOURS_DOSSIER: dossier };
+  if (miniJeu) env.BLINK_MINI_JEU = miniJeu;
   delete env.SECOURS_HOTE;
   const processus = spawn(process.execPath, ["--import", import.meta.resolve("tsx"), path.join(RACINE, "apps/server/src/index.ts")], { cwd: dossier, env, stdio: ["ignore", "pipe", "pipe"] });
   let journal = "";
