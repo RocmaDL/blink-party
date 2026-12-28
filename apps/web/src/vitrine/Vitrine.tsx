@@ -1,0 +1,404 @@
+"use client";
+
+// Vitrine (/dev/vitrine) : tout ce que voient et entendent les joueurs, sur une page, chaque élément avec sa fiche.
+// Les données viennent du disque (page.dev.tsx) ; ce composant ne fait que les montrer. Règle : DESIGN.md, « Vitrine ».
+
+import Link from "next/link";
+import { createElement, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import type { IdObjet, TypeCase } from "@blink/shared";
+import { Icone, NOMS_ICONES } from "../composants";
+import registre from "../composants/registre.json";
+import { IconeObjet } from "../da";
+import { FORMES_CASE, SymboleCase } from "../da/cases";
+import { OBJET } from "../lib/libelles";
+import type { Fiche } from "./fiches";
+import type { Fichier, Jeton } from "./inventaire";
+import "./vitrine.css";
+
+export interface DonneesVitrine {
+  jetons: (Jeton & { finale: string; contrastes: { outremer: number | null; nuit: number | null }; fiche: Fiche | null })[];
+  fichiers: (Fichier & { fiche: Fiche | null })[];
+  fichesIcones: Record<string, Fiche>;
+  ecrans: { id: string; type: "tele" | "tel"; titre: string; famille: string }[];
+}
+
+const SECTIONS = [
+  ["couleurs", "Couleurs, polices, contours, mouvement"],
+  ["icones", "Icônes et pictos"],
+  ["objets", "Objets"],
+  ["modeles", "Modèles 3D"],
+  ["composants", "Composants"],
+  ["ecrans", "Écrans, modales, alertes"],
+  ["images", "Images des mini-jeux"],
+  ["sons", "Sons"],
+] as const;
+
+const sansAccent = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const correspond = (mots: string[], ...textes: (string | undefined)[]) => {
+  const t = sansAccent(textes.join(" "));
+  return mots.every((m) => t.includes(m));
+};
+const ko = (octets: number) => (octets < 1024 * 1024 ? `${Math.max(1, Math.round(octets / 1024))} Ko` : `${(octets / 1024 / 1024).toFixed(1).replace(".", ",")} Mo`);
+
+function Carte({ apercu, fiche, chemin, copies = [], large = false, surClic }: { apercu: ReactNode; fiche: Fiche | null; chemin: string; copies?: string[]; large?: boolean; surClic?: () => void }) {
+  const corps = (
+    <>
+      <div className={`vt-carte__apercu${large ? " vt-carte__apercu--large" : ""}`}>{apercu}</div>
+      {fiche ? (
+        <>
+          <h3>{fiche.nom}</h3>
+          <p>{fiche.role}</p>
+          {fiche.ou && <p className="vt-doux">Où{"\u00a0"}: {fiche.ou}</p>}
+        </>
+      ) : (
+        <p className="vt-manque">Fiche manquante{"\u00a0"}: l’ajouter dans <code>apps/web/src/vitrine/fiches.ts</code></p>
+      )}
+      <code className="vt-chemin">{chemin}</code>
+      {copies.length > 0 && <small className="vt-doux">Copies identiques{"\u00a0"}: {copies.join(", ")}</small>}
+    </>
+  );
+  return surClic ? (
+    <button type="button" className={`vt-carte vt-carte--bouton${fiche ? "" : " vt-carte--sans-fiche"}`} onClick={surClic}>{corps}</button>
+  ) : (
+    <article className={`vt-carte${fiche ? "" : " vt-carte--sans-fiche"}`}>{corps}</article>
+  );
+}
+
+function ApercuJeton({ j }: { j: DonneesVitrine["jetons"][number] }) {
+  const v = `var(${j.nom})`;
+  if (/^(#|rgb)/.test(j.finale)) return <span className="vt-pastille" style={{ background: v }} />;
+  if (j.nom.startsWith("--police")) return <span style={{ fontFamily: v, fontSize: 28 }}>Blink Party 0123</span>;
+  if (j.nom.startsWith("--ombre")) return <span className="vt-boite" style={{ boxShadow: v }} />;
+  if (j.nom.startsWith("--r-")) return <span className="vt-boite" style={{ borderRadius: v }} />;
+  if (j.nom === "--trait-panneau") return <span className="vt-boite" style={{ border: v }} />;
+  if (j.nom === "--trait-pion") return <span className="vt-boite" style={{ border: `${v} solid var(--c-nuit)`, background: "var(--j-ciel)" }} />;
+  if (/^--(tv|tel)-(min|texte|chiffre|titre|affiche|code|label|bouton|geant)$/.test(j.nom)) return <span className="vt-texte-taille" style={{ fontSize: v }}>Aa 36</span>;
+  if (/(ms|cubic-bezier\(.*\))$/.test(j.finale)) {
+    const style = j.nom.startsWith("--courbe") ? { transitionTimingFunction: v, transitionDuration: "900ms" } : { transitionDuration: v };
+    return <span className="vt-mouvement" title="Survoler pour lancer"><span style={style} /></span>;
+  }
+  if (/^\d+px$/.test(j.finale)) return <span className="vt-barre" style={{ width: `min(${v}, 100%)` }} />;
+  return <code className="vt-valeur">{j.finale}</code>;
+}
+
+function SectionJetons({ jetons, mots }: { jetons: DonneesVitrine["jetons"]; mots: string[] }) {
+  const groupes = [...new Set(jetons.map((j) => j.groupe))];
+  return groupes.map((g) => {
+    const liste = jetons.filter((j) => j.groupe === g && correspond(mots, j.nom, j.valeur, j.fiche?.nom, j.fiche?.role, j.fiche?.ou));
+    if (liste.length === 0) return null;
+    return (
+      <div key={g} className="vt-groupe">
+        <h3 className="vt-sous-titre">{g}</h3>
+        <div className="vt-grille">
+          {liste.map((j) => (
+            <Carte
+              key={j.nom}
+              chemin={`${j.nom}: ${j.valeur}`}
+              fiche={j.fiche}
+              apercu={
+                <div className="vt-jeton">
+                  <ApercuJeton j={j} />
+                  {(j.contrastes.outremer !== null || j.contrastes.nuit !== null) && (
+                    <small>
+                      {j.finale.toUpperCase()} · contraste {j.contrastes.outremer?.toFixed(2).replace(".", ",")}:1 sur outremer, {j.contrastes.nuit?.toFixed(2).replace(".", ",")}:1 sur nuit
+                    </small>
+                  )}
+                </div>
+              }
+            />
+          ))}
+        </div>
+      </div>
+    );
+  });
+}
+
+/** Image d’un fichier, chargée seulement quand elle approche de l’écran. */
+function ImageFichier({ src, fond }: { src: string; fond?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element -- fichiers de développement servis tels quels.
+  return <img src={src} alt="" loading="lazy" decoding="async" className="vt-image" style={fond ? { background: fond } : undefined} />;
+}
+
+function Grille({ fichiers, mots, apercu, large }: { fichiers: DonneesVitrine["fichiers"]; mots: string[]; apercu: (f: DonneesVitrine["fichiers"][number]) => ReactNode; large?: boolean }) {
+  const liste = fichiers.filter((f) => correspond(mots, f.chemin, f.fiche?.nom, f.fiche?.role, f.fiche?.ou));
+  if (liste.length === 0) return <p className="vt-doux">Rien ne correspond.</p>;
+  return (
+    <div className={`vt-grille${large ? " vt-grille--large" : ""}`}>
+      {liste.map((f) => <Carte key={f.chemin} chemin={f.chemin} copies={f.copies} fiche={f.fiche} apercu={apercu(f)} large={large} />)}
+    </div>
+  );
+}
+
+function SectionIcones({ fichiers, fiches, mots }: { fichiers: DonneesVitrine["fichiers"]; fiches: Record<string, Fiche>; mots: string[] }) {
+  const glyphes = NOMS_ICONES.filter((n) => correspond(mots, n, fiches[`icone:${n}`]?.nom, fiches[`icone:${n}`]?.role));
+  const objets = Object.entries(OBJET).filter(([id, o]) => correspond(mots, id, o.nom, o.effet, "objet"));
+  const cases = (Object.keys(FORMES_CASE) as TypeCase[]).filter((t) => correspond(mots, t, "case"));
+  return (
+    <>
+      <h3 className="vt-sous-titre">Composant Icone (au trait, couleur du texte)</h3>
+      <div className="vt-grille">
+        {glyphes.map((n) => (
+          <Carte key={n} chemin={`<Icone nom="${n}" />`} fiche={fiches[`icone:${n}`] ?? null} apercu={<Icone nom={n} taille={56} />} />
+        ))}
+      </div>
+      <h3 className="vt-sous-titre">Icônes d’objets dessinées en code (src/da, IconeObjet)</h3>
+      <div className="vt-grille">
+        {objets.map(([id, o]) => (
+          <Carte key={id} chemin={`<IconeObjet id="${id}" />`} fiche={{ nom: o.nom, role: o.effet, ou: "Téléphone, quand l’image de l’objet manque" }} apercu={<IconeObjet id={id as IdObjet} taille={64} />} />
+        ))}
+      </div>
+      <h3 className="vt-sous-titre">Cases dessinées en code (src/da/cases.tsx)</h3>
+      <div className="vt-grille">
+        {cases.map((t) => (
+          <Carte
+            key={t}
+            chemin={`FORMES_CASE.${t}`}
+            fiche={{ nom: `Case ${t}`, role: "Forme, couleur et symbole nuit de la case (DESIGN.md, section 7).", ou: "Téléphone : carte du plateau, icônes de case" }}
+            apercu={
+              <svg viewBox="-16 -16 32 32" width={72} height={72} aria-hidden="true">
+                <path d={FORMES_CASE[t].d} fill={FORMES_CASE[t].fond} stroke="var(--c-nuit)" strokeWidth={1.6} />
+                <SymboleCase type={t} />
+              </svg>
+            }
+          />
+        ))}
+      </div>
+      <h3 className="vt-sous-titre">Fichiers SVG et icônes d’app</h3>
+      <Grille fichiers={fichiers} mots={mots} apercu={(f) => <span style={{ color: "var(--j-ciel)" }}><ImageFichier src={f.url} /></span>} />
+    </>
+  );
+}
+
+function Visionneuse({ modeles, index, surIndex }: { modeles: DonneesVitrine["fichiers"]; index: number | null; surIndex: (i: number | null) => void }) {
+  const dialogue = useRef<HTMLDialogElement>(null);
+  const [pret, setPret] = useState(false);
+  useEffect(() => {
+    if (index === null) return;
+    // Chargé à la première ouverture seulement : le reste du site ne le télécharge jamais.
+    void import("@google/model-viewer").then(() => setPret(true));
+    if (!dialogue.current?.open) dialogue.current?.showModal();
+  }, [index]);
+  const m = index === null ? null : modeles[index];
+  const aller = (pas: number) => index !== null && surIndex((index + pas + modeles.length) % modeles.length);
+  return (
+    <dialog
+      ref={dialogue}
+      className="vt-visionneuse"
+      onClose={() => surIndex(null)}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowRight") aller(1);
+        if (e.key === "ArrowLeft") aller(-1);
+      }}
+    >
+      {m && (
+        <>
+          <div className="vt-visionneuse__tete">
+            <strong>{m.fiche?.nom ?? m.chemin}</strong>
+            <span className="vt-doux">{index! + 1} sur {modeles.length}</span>
+            <button type="button" onClick={() => aller(-1)} aria-label="Modèle précédent"><Icone nom="gauche" /></button>
+            <button type="button" onClick={() => aller(1)} aria-label="Modèle suivant"><Icone nom="droite" /></button>
+            <button type="button" onClick={() => dialogue.current?.close()} aria-label="Fermer"><Icone nom="croix" /></button>
+          </div>
+          {pret ? (
+            createElement("model-viewer", {
+              key: m.url,
+              src: m.url,
+              alt: m.fiche?.nom ?? m.chemin,
+              "camera-controls": "",
+              "auto-rotate": "",
+              "touch-action": "pan-y",
+              "shadow-intensity": "1",
+              exposure: "1.1",
+              className: "vt-modele",
+            })
+          ) : (
+            <p className="vt-modele">Chargement de la visionneuse…</p>
+          )}
+          <p>{m.fiche?.role}</p>
+          {m.fiche?.ou && <p className="vt-doux">Où{"\u00a0"}: {m.fiche.ou}</p>}
+          <p className="vt-doux">Glisser pour tourner, pincer ou molette pour zoomer. Flèches du clavier{"\u00a0"}: modèle suivant ou précédent.</p>
+          <code className="vt-chemin">{m.chemin} · {ko(m.octets)}</code>
+        </>
+      )}
+    </dialog>
+  );
+}
+
+function SectionModeles({ fichiers, mots }: { fichiers: DonneesVitrine["fichiers"]; mots: string[] }) {
+  const [index, setIndex] = useState<number | null>(null);
+  const liste = fichiers.filter((f) => correspond(mots, f.chemin, f.fiche?.nom, f.fiche?.role, f.fiche?.ou));
+  const groupes: [string, DonneesVitrine["fichiers"]][] = [
+    ["Modèles de Blink Party (outils/blender/modeles)", liste.filter((f) => !f.chemin.includes("/tiers/"))],
+    ["Modèles tiers (kits Kenney, CC0)", liste.filter((f) => f.chemin.includes("/tiers/"))],
+  ];
+  return (
+    <>
+      {groupes.map(([titre, groupe]) => (
+        <div key={titre} className="vt-groupe">
+          <h3 className="vt-sous-titre">{titre} · {groupe.length}</h3>
+          <div className="vt-grille">
+            {groupe.map((f) => (
+              <Carte
+                key={f.chemin}
+                chemin={`${f.chemin} · ${ko(f.octets)}`}
+                fiche={f.fiche}
+                surClic={() => setIndex(liste.indexOf(f))}
+                apercu={<span className="vt-cube" aria-hidden="true">3D</span>}
+              />
+            ))}
+          </div>
+        </div>
+      ))}
+      <Visionneuse modeles={liste} index={index} surIndex={setIndex} />
+    </>
+  );
+}
+
+/** Vignette d’un écran : la vraie page /apercu dans une iframe réduite, montée seulement quand elle est à l’écran. */
+function Vignette({ url, type, titre }: { url: string; type: "tele" | "tel"; titre: string }) {
+  const boite = useRef<HTMLAnchorElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const obs = new IntersectionObserver(([e]) => setVisible(Boolean(e?.isIntersecting)), { rootMargin: "300px 0px" });
+    if (boite.current) obs.observe(boite.current);
+    return () => obs.disconnect();
+  }, []);
+  const [l, h, echelle] = type === "tele" ? [1920, 1080, 0.17] : [390, 844, 0.42];
+  return (
+    <a ref={boite} href={url} target="_blank" rel="noreferrer" className="vt-vignette" title="Ouvrir en grand">
+      <span className="vt-vignette__cadre" style={{ width: l * echelle, height: h * echelle } as CSSProperties}>
+        {visible && <iframe src={url} title={titre} width={l} height={h} loading="lazy" tabIndex={-1} style={{ transform: `scale(${echelle})` }} />}
+      </span>
+      <span>{titre}</span>
+    </a>
+  );
+}
+
+function SectionEcrans({ ecrans, mots }: { ecrans: DonneesVitrine["ecrans"]; mots: string[] }) {
+  const [surface, setSurface] = useState<"toutes" | "tele" | "tel">("toutes");
+  const liste = ecrans.filter((e) => (surface === "toutes" || e.type === surface) && correspond(mots, e.id, e.titre, e.famille));
+  const familles = [...new Set(liste.map((e) => e.famille))];
+  return (
+    <>
+      <p>
+        Chaque écran est un scénario de <Link href="/apercu">/apercu</Link> (<code>apps/web/src/apercu/scenarios.ts</code>) : un état figé, sans serveur. Un nouvel écran, une modale ou une alerte s’y ajoute en scénario et apparaît ici tout seul.
+      </p>
+      <div className="vt-onglets" role="group" aria-label="Surface">
+        {(["toutes", "tele", "tel"] as const).map((s) => (
+          <button key={s} type="button" aria-pressed={surface === s} onClick={() => setSurface(s)}>{s === "toutes" ? "Tous" : s === "tele" ? "Télé" : "Téléphone"}</button>
+        ))}
+      </div>
+      {familles.map((fam) => (
+        <div key={fam} className="vt-groupe">
+          <h3 className="vt-sous-titre">{fam} · {liste.filter((e) => e.famille === fam).length}</h3>
+          <div className="vt-vignettes">
+            {liste.filter((e) => e.famille === fam).map((e) => <Vignette key={e.id} url={`/apercu/${e.id}`} type={e.type} titre={e.titre} />)}
+          </div>
+        </div>
+      ))}
+      {correspond(mots, "hors ligne page secours") && surface !== "tele" && (
+        <div className="vt-groupe">
+          <h3 className="vt-sous-titre">Hors du jeu</h3>
+          <div className="vt-vignettes">
+            <Vignette url="/hors-ligne.html" type="tel" titre="Téléphone : page hors ligne (service worker, public/hors-ligne.html)" />
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function SectionComposants({ mots }: { mots: string[] }) {
+  const liste = registre.composants.filter((c) => correspond(mots, c.nom, c.role, c.famille, ...c.motsCles));
+  return (
+    <>
+      <p>
+        Les composants partagés ont déjà leur fiche (<code>fiche.ts</code>) et leurs exemples sur <Link href="/dev/composants">/dev/composants</Link>. Un nouveau composant suit la procédure de <code>apps/web/src/composants/CLAUDE.md</code>.
+      </p>
+      <div className="vt-grille">
+        {liste.map((c) => (
+          <a key={c.nom} className="vt-carte vt-carte--lien" href={`/dev/composants#${c.nom}`}>
+            <h3>{c.nom}</h3>
+            <p>{c.role}</p>
+            <p className="vt-doux">Où{"\u00a0"}: {c.surfaces.map((s) => (s === "tele" ? "télé" : "téléphone")).join(" et ")} · famille {c.famille}{c.miniJeux.length > 0 ? ` · mini-jeux : ${c.miniJeux.join(", ")}` : ""}</p>
+            <code className="vt-chemin">apps/web/src/composants/{c.dossier}</code>
+          </a>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function SectionSons({ fichiers, mots }: { fichiers: DonneesVitrine["fichiers"]; mots: string[] }) {
+  const liste = fichiers.filter((f) => correspond(mots, f.chemin, f.fiche?.nom, f.fiche?.role, f.fiche?.ou));
+  return (
+    <>
+      <p>Fiche d’un son{"\u00a0"}: son entrée dans <code>apps/web/public/son/manifeste.json</code> (champ <code>usage</code>).</p>
+      <div className="vt-grille vt-grille--large">
+        {liste.map((f) => (
+          <Carte key={f.chemin} chemin={`${f.chemin} · ${ko(f.octets)}`} fiche={f.fiche} apercu={<audio controls preload="none" src={f.url} />} />
+        ))}
+      </div>
+    </>
+  );
+}
+
+export function Vitrine({ donnees }: { donnees: DonneesVitrine }) {
+  const [recherche, setRecherche] = useState("");
+  const mots = useMemo(() => sansAccent(recherche).split(/\s+/).filter(Boolean), [recherche]);
+  const de = (s: string) => donnees.fichiers.filter((f) => f.section === s);
+  const manquantes = donnees.jetons.filter((j) => !j.fiche).length + donnees.fichiers.filter((f) => !f.fiche).length;
+  const nombres: Record<string, number> = {
+    couleurs: donnees.jetons.length,
+    icones: NOMS_ICONES.length + Object.keys(OBJET).length + Object.keys(FORMES_CASE).length + de("icones").length,
+    objets: de("objets").length,
+    modeles: de("modeles").length,
+    composants: registre.composants.length,
+    ecrans: donnees.ecrans.length + 1,
+    images: de("images").length,
+    sons: de("sons").length,
+  };
+  const contenu: Record<string, ReactNode> = {
+    couleurs: <SectionJetons jetons={donnees.jetons} mots={mots} />,
+    icones: <SectionIcones fichiers={de("icones")} fiches={donnees.fichesIcones} mots={mots} />,
+    objets: <Grille fichiers={de("objets")} mots={mots} apercu={(f) => <ImageFichier src={f.url} />} />,
+    modeles: <SectionModeles fichiers={de("modeles")} mots={mots} />,
+    composants: <SectionComposants mots={mots} />,
+    ecrans: <SectionEcrans ecrans={donnees.ecrans} mots={mots} />,
+    images: <Grille fichiers={de("images")} mots={mots} apercu={(f) => <ImageFichier src={f.url} />} large />,
+    sons: <SectionSons fichiers={de("sons")} mots={mots} />,
+  };
+  return (
+    <div className="vt bp-tel">
+      <nav className="vt-nav" aria-label="Sections">
+        <strong>Vitrine</strong>
+        {SECTIONS.map(([id, titre]) => (
+          <a key={id} href={`#${id}`}>{titre} <small>{nombres[id]}</small></a>
+        ))}
+        <hr />
+        <Link href="/dev/composants">Bibliothèque de composants</Link>
+        <Link href="/apercu">Aperçu des écrans</Link>
+        <Link href="/dev/mini-jeu">Jouer un mini-jeu seul</Link>
+      </nav>
+      <main className="vt-page">
+        <header className="vt-tete">
+          <h1>Vitrine de Blink Party</h1>
+          <p>
+            Tout ce que voient et entendent les joueurs, avec sa fiche{"\u00a0"}: nom, rôle, où le joueur le voit, fichier. Tout est relu sur le disque à chaque affichage. Règle{"\u00a0"}: <code>DESIGN.md</code>, section «{"\u00a0"}Vitrine{"\u00a0"}».
+          </p>
+          {manquantes > 0 && <p className="vt-manque">{manquantes} élément{manquantes > 1 ? "s" : ""} sans fiche (cartes encadrées en rouge).</p>}
+          <label className="vt-recherche">
+            Chercher
+            <input type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="blink, pion, station, roulette…" />
+          </label>
+        </header>
+        {SECTIONS.map(([id, titre]) => (
+          <section key={id} id={id} className="vt-section">
+            <h2>{titre}</h2>
+            {contenu[id]}
+          </section>
+        ))}
+      </main>
+    </div>
+  );
+}

@@ -10,11 +10,12 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "composants": "node scripts/composants.mjs",
-    "test": "node --test src/lib/*.test.ts src/telephone/*.test.ts src/mini-jeux/*.test.ts src/mini-jeux/hotes/*.test.ts src/composants/*.test.ts ../../scripts/*.test.mjs"
+    "test": "node --test src/lib/*.test.ts src/telephone/*.test.ts src/mini-jeux/*.test.ts src/mini-jeux/hotes/*.test.ts src/composants/*.test.ts src/vitrine/*.test.ts ../../scripts/*.test.mjs"
   },
   "dependencies": {
     "@blink/shared": "*",
     "@colyseus/sdk": "^0.18.10",
+    "@google/model-viewer": "^4.4.0",
     "d3-geo": "^3.1.2",
     "next": "^16.5.3",
     "qrcode": "^1.5.4",
