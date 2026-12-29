@@ -40,7 +40,7 @@ function dessiner(numerique: string) {
   const cadre = Math.min(CADRE_MAX, Math.max(CADRE_MIN, Math.min(rayon * 3, rayon + 15)));
   const projection = geoAzimuthalEqualArea()
     .rotate([-centre[0], -centre[1]])
-    .clipAngle(Math.min(170, cadre * 2.2))
+    .clipAngle(Math.min(179, cadre * 2.4))
     .fitExtent([[0, 0], [LARGEUR, HAUTEUR]], geoCircle().center(centre).radius(cadre)());
   const chemin = geoPath(projection);
   const point = projection(centre);

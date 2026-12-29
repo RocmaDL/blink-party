@@ -404,6 +404,7 @@ verifierMiniJeu<VueTelephoneGrandQuiz, ReponseGrandQuiz>(grandQuiz, {
       const ecran = await p.ecran("tele");
       expect(ecran).toContain(ouverte(p).enonce);
       expect(ecran).toContain(ouverte(p).categorie);
+      expect(ouverte(p).choix.some((c) => "texte" in c)).toBe(true);
       for (const c of ouverte(p).choix) if ("texte" in c) expect(ecran).toContain(c.texte);
     },
     "téléphone, question ouverte : l’énoncé, puis la réponse envoyée": async (t) => {

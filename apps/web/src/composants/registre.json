@@ -737,7 +737,7 @@
         "rangee": "Des options très courtes côte à côte : 15, 30, 45 min.",
         "cartes": "Deux colonnes, avec une précision sous chaque option.",
         "reponses": "Des réponses de quiz, une par ligne, avec leur lettre.",
-        "vignettes": "Des images à reconnaître, avec leur numéro dans le coin. Elles remplissent la hauteur donnée : huit au plus."
+        "vignettes": "Des images à reconnaître, avec leur numéro dans le coin. Elles remplissent la hauteur donnée : huit au plus. Avec `remplir` à « contenir », elles se montrent en entier, sans être rognées (un drapeau carré)."
       },
       "etats": [
         "repos",
@@ -805,6 +805,17 @@
           "requis": false,
           "defaut": "false",
           "role": "La réponse est partie : le choix reste visible, on ne peut plus en changer."
+        },
+        {
+          "nom": "remplir",
+          "type": "\"couvrir\" | \"contenir\"",
+          "requis": false,
+          "defaut": "\"couvrir\"",
+          "role": "Vignettes : `couvrir` remplit la touche quitte à rogner l’image ; `contenir` la montre en entier (un drapeau carré).",
+          "valeurs": [
+            "couvrir",
+            "contenir"
+          ]
         }
       ],
       "herite": null,
@@ -832,6 +843,12 @@
           "surface": "telephone",
           "variante": "vignettes",
           "code": "const [image, setImage] = useState<string | null>(\"bouclier\");\nreturn (\n  <div style={{ height: 200 }}>\n    <Choix\n      variante=\"vignettes\"\n      etiquette=\"Ton image préférée\"\n      // eslint-disable-next-line @next/next/no-img-element -- image locale déjà à sa taille, rien à optimiser.\n      options={[\"Ancre\", \"Bouclier\", \"Graine\", \"Paquet\"].map((nom, i) => ({ valeur: nom.toLowerCase(), libelle: <img src={`/objets/${nom.toLowerCase()}.webp`} alt={nom} />, detail: i + 1 }))}\n      valeur={image}\n      surChoix={setImage}\n    />\n  </div>\n);"
+        },
+        {
+          "nom": "Images à montrer en entier",
+          "surface": "telephone",
+          "variante": "vignettes",
+          "code": "const [pays, setPays] = useState<string | null>(null);\nreturn (\n  <div style={{ height: 200 }}>\n    <Choix\n      variante=\"vignettes\"\n      remplir=\"contenir\"\n      etiquette={\"Quel est le drapeau de la Suisse\\u00a0?\"}\n      // eslint-disable-next-line @next/next/no-img-element -- drapeau SVG local, rien à optimiser.\n      options={[\"ch\", \"va\", \"np\", \"fr\"].map((iso, i) => ({ valeur: iso, libelle: <img src={`/mini-jeux/grand-quiz/drapeaux/${iso}.svg`} alt=\"\" />, detail: \"ABCD\"[i] }))}\n      valeur={pays}\n      surChoix={setPays}\n    />\n  </div>\n);"
         },
         {
           "nom": "Réponse envoyée",

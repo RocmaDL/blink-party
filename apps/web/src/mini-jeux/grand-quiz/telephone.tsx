@@ -73,7 +73,7 @@ function TelephoneQuestion({ v, maintenant, envoyer }: { v: Question } & Pick<Pr
   const options = v.choix.map((c, i) => {
     const valeur = i as IndexChoixQuiz;
     // eslint-disable-next-line @next/next/no-img-element -- drapeau SVG local, à sa taille : rien à optimiser.
-    if ("drapeau" in c) return { valeur, libelle: <img src={drapeau(c.drapeau)} alt={`Drapeau\u00a0${LETTRES[i]}`} />, detail: LETTRES[i] };
+    if ("drapeau" in c) return { valeur, libelle: <img src={drapeau(c.drapeau)} alt="" />, detail: LETTRES[i] };
     return { valeur, libelle: c.texte };
   });
 
@@ -88,7 +88,7 @@ function TelephoneQuestion({ v, maintenant, envoyer }: { v: Question } & Pick<Pr
       >
         {drapeaux ? (
           <div className="gq-vignettes">
-            <Choix<IndexChoixQuiz> variante="vignettes" etiquette={v.enonce} valeur={choisie} surChoix={choisir} verrouille={choisie !== null} options={options} />
+            <Choix<IndexChoixQuiz> variante="vignettes" remplir="contenir" etiquette={v.enonce} valeur={choisie} surChoix={choisir} verrouille={choisie !== null} options={options} />
           </div>
         ) : (
           <Choix<IndexChoixQuiz> variante="reponses" etiquette={v.enonce} valeur={choisie} surChoix={choisir} verrouille={choisie !== null} options={options} />

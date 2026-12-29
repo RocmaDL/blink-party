@@ -23,15 +23,17 @@ export interface PropsChoix<T extends string | number> {
   colonnes?: number;
   /** La réponse est partie : le choix reste visible, on ne peut plus en changer. */
   verrouille?: boolean;
+  /** Vignettes : `couvrir` remplit la touche quitte à rogner l’image ; `contenir` la montre en entier (un drapeau carré). */
+  remplir?: "couvrir" | "contenir";
 }
 
 const LETTRES = "ABCDEF";
 
 /** Une réponse à prendre parmi quelques-unes. */
-export function Choix<T extends string | number>({ etiquette, options, valeur, surChoix, variante = "rangee", colonnes, verrouille = false }: PropsChoix<T>) {
+export function Choix<T extends string | number>({ etiquette, options, valeur, surChoix, variante = "rangee", colonnes, verrouille = false, remplir = "couvrir" }: PropsChoix<T>) {
   const n = colonnes ?? (variante === "rangee" ? options.length : variante === "reponses" ? 1 : 2);
   return (
-    <div className={classes("bp-choix", `bp-choix--${variante}`, verrouille && "bp-choix--verrouille")} role="group" aria-label={etiquette} style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
+    <div className={classes("bp-choix", `bp-choix--${variante}`, verrouille && "bp-choix--verrouille", remplir === "contenir" && "bp-choix--contenir")} role="group" aria-label={etiquette} style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
       {options.map((o, i) => (
         <button key={o.valeur} type="button" className="bp-choix__option" aria-pressed={valeur === o.valeur} disabled={o.desactivee || verrouille} onClick={() => surChoix(o.valeur)}>
           {variante === "reponses" && (

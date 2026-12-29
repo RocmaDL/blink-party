@@ -249,7 +249,7 @@ Mots-clés : choix, option, qcm, quiz, segment, vignette.
 - `rangee` : Des options très courtes côte à côte : 15, 30, 45 min.
 - `cartes` : Deux colonnes, avec une précision sous chaque option.
 - `reponses` : Des réponses de quiz, une par ligne, avec leur lettre.
-- `vignettes` : Des images à reconnaître, avec leur numéro dans le coin. Elles remplissent la hauteur donnée : huit au plus.
+- `vignettes` : Des images à reconnaître, avec leur numéro dans le coin. Elles remplissent la hauteur donnée : huit au plus. Avec `remplir` à « contenir », elles se montrent en entier, sans être rognées (un drapeau carré).
 
 | Prop | Type | Défaut | Rôle |
 | --- | --- | --- | --- |
@@ -260,6 +260,7 @@ Mots-clés : choix, option, qcm, quiz, segment, vignette.
 | `variante?` | `"rangee" \| "cartes" \| "reponses" \| "vignettes"` | `"rangee"` |  |
 | `colonnes?` | `number` |  | Nombre de colonnes. Par défaut : toutes sur une rangée, deux pour les cartes et les vignettes, une pour les réponses. |
 | `verrouille?` | `boolean` | `false` | La réponse est partie : le choix reste visible, on ne peut plus en changer. |
+| `remplir?` | `"couvrir" \| "contenir"` | `"couvrir"` | Vignettes : `couvrir` remplit la touche quitte à rogner l’image ; `contenir` la montre en entier (un drapeau carré). |
 
 ```tsx
 // Options courtes (telephone)

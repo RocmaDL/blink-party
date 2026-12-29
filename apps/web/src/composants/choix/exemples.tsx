@@ -74,6 +74,27 @@ export const exemples: Exemple[] = [
     },
   },
   {
+    nom: "Images à montrer en entier",
+    surface: "telephone",
+    variante: "vignettes",
+    Rendu: () => {
+      const [pays, setPays] = useState<string | null>(null);
+      return (
+        <div style={{ height: 200 }}>
+          <Choix
+            variante="vignettes"
+            remplir="contenir"
+            etiquette={"Quel est le drapeau de la Suisse\u00a0?"}
+            // eslint-disable-next-line @next/next/no-img-element -- drapeau SVG local, rien à optimiser.
+            options={["ch", "va", "np", "fr"].map((iso, i) => ({ valeur: iso, libelle: <img src={`/mini-jeux/grand-quiz/drapeaux/${iso}.svg`} alt="" />, detail: "ABCD"[i] }))}
+            valeur={pays}
+            surChoix={setPays}
+          />
+        </div>
+      );
+    },
+  },
+  {
     nom: "Réponse envoyée",
     surface: "telephone",
     variante: "reponses",

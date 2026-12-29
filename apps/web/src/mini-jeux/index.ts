@@ -17,7 +17,7 @@ import { teleEntiere as traitEntiere } from "./trait-pour-trait/entiere";
 import { voixTrait } from "./trait-pour-trait/voix";
 import { voixPomme } from "./tout-pour-ma-pomme/voix";
 import { voixTartes } from "./roulette-a-tartes/voix";
-import { grandQuiz } from "./grand-quiz";
+import { teleEntiere as quizEntiere } from "./grand-quiz/entiere";
 
 export const MINI_JEUX: Record<string, ModuleMiniJeu> = {
   "compte-juste": { ...modulePourManifeste(reactDiffere(() => import("./compte-juste").then((m) => m.compteJuste))), teleEntiere: compteEntiere, voix: voixCompte, musique: "musique_compte_juste" },
@@ -29,7 +29,7 @@ export const MINI_JEUX: Record<string, ModuleMiniJeu> = {
   "ca-va-sauter": { ...modulePourManifeste(reactDiffere(() => import("./ca-va-sauter").then((m) => m.caVaSauter))), teleEntiere: sauterEntiere, musique: musiqueSauter },
   "trait-pour-trait": { ...modulePourManifeste(reactDiffere(() => import("./trait-pour-trait").then((m) => m.traitPourTrait))), teleEntiere: traitEntiere, voix: voixTrait, musique: "musique_plateau+couche_verger" },
   "passager-clandestin": modulePourManifeste(reactDiffere(() => import("./passager-clandestin").then((m) => m.passagerClandestin))),
-  "grand-quiz": grandQuiz,
+  "grand-quiz": { ...modulePourManifeste(reactDiffere(() => import("./grand-quiz").then((m) => m.grandQuiz))), teleEntiere: quizEntiere },
 };
 
 // Exemples de la documentation (iframe) : réservés au développement, absents du build de production.

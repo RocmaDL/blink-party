@@ -374,6 +374,7 @@ button, input { font: inherit; color: inherit; }
   position: absolute; left: 0; bottom: 0; display: flex; align-items: center; gap: var(--e-1); min-width: 20px; min-height: 28px; padding: 0 var(--e-2);
   border-radius: 0 var(--r-champ) 0 0; background: var(--c-nuit); color: var(--texte); font: 800 18px/1 var(--police-titre);
 }
+.bp-choix--vignettes.bp-choix--contenir .bp-choix__texte > span > img, .bp-choix--vignettes.bp-choix--contenir .bp-choix__texte > span > video { object-fit: contain; }
 .bp-choix--vignettes .bp-choix__option[aria-pressed="true"] { border-color: var(--joueur); }
 .bp-choix--vignettes .bp-choix__option[aria-pressed="true"] small { background: var(--joueur); color: var(--joueur-texte); }
 @media (prefers-reduced-motion: reduce) {
