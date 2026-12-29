@@ -99,6 +99,37 @@ describe("Grand quiz : questions générées", () => {
     expect(enonces).toEqual(new Set(["Qu", "De"]));
   });
 
+  it("drapeaux : les ressemblants passent en tête au difficile, pas au moyen", () => {
+    const part = (niveau: Niveau): number => {
+      const alea = new Alea(77);
+      let avecGroupe = 0;
+      let auMoinsDeux = 0;
+      for (let i = 0; i < 3000; i++) {
+        const q = genererQuestion("drapeaux", niveau, alea, VIDE, {}) as QuestionQuiz;
+        const pays = paysDe(q);
+        const groupe = DRAPEAUX_VOISINS.find((g) => g.includes(pays.iso2));
+        if (!groupe || groupe.length < 3) continue;
+        avecGroupe++;
+        const isoChoix = q.choix.map((c) => ("drapeau" in c ? c.drapeau : PAYS.find((p) => p.nom === c.texte)?.iso2));
+        if (isoChoix.filter((iso) => iso !== pays.iso2 && groupe.includes(iso ?? "")).length >= 2) auMoinsDeux++;
+      }
+      return auMoinsDeux / avecGroupe;
+    };
+    const difficile = part("difficile");
+    expect(difficile).toBeGreaterThan(0.9);
+    expect(part("moyen")).toBeLessThan(difficile / 2);
+  });
+
+  it("maths : aucun choix à quatre chiffres", () => {
+    const alea = new Alea(11);
+    for (const niveau of NIVEAUX) {
+      for (let i = 0; i < 2000; i++) {
+        const q = genererQuestion("maths", niveau, alea, VIDE, {}) as QuestionQuiz;
+        for (const c of q.choix) expect(Number(valeur(c))).toBeLessThan(1000);
+      }
+    }
+  });
+
   it("une catégorie épuisée rend null", () => {
     const alea = new Alea(9);
     const deja = new Set(PAYS.map((p) => `carte:${p.iso2}`));

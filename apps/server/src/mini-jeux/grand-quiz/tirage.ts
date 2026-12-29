@@ -1,8 +1,8 @@
 // Grand quiz : le niveau de chaque question et le tirage de sa catégorie (uniforme parmi celles qui ont encore une
 // question du niveau voulu, jamais la même deux fois de suite).
 import type { AleaMiniJeu } from "../contrat.js";
-import { melanger } from "../blind-test-tirage.js";
 import { CATEGORIES_QUIZ, genererQuestion } from "./categories.js";
+import { melanger } from "./generateurs.js";
 import { ECRITES } from "./ecrites/index.js";
 import type { IdCategorieQuiz, Niveau, QuestionQuiz, QuestionsEcrites } from "./question.js";
 
@@ -19,7 +19,7 @@ export function tirerQuestion(numero: number, total: number, alea: AleaMiniJeu, 
     const question = genererQuestion(categorie, niveau, alea, dejaPosees, ecrites);
     if (question) return question;
   }
-  // Ne peut arriver que si tout est épuisé : les maths ont toujours un calcul neuf.
+  // Repli si tout le reste est épuisé (inatteignable en pratique) : peut alors suivre une question de maths.
   const question = genererQuestion("maths", niveau, alea, dejaPosees, ecrites);
   if (!question) throw new Error("Grand quiz : plus aucune question à poser.");
   return question;

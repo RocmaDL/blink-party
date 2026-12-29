@@ -1,7 +1,6 @@
 // Grand quiz : questions générées à partir des pays (drapeaux, capitales, carte) et des calculs (maths), plus le tirage
 // d’une question écrite. Tout le hasard vient de l’aléa passé.
 import type { AleaMiniJeu } from "../contrat.js";
-import { melanger } from "../blind-test-tirage.js";
 import { DRAPEAUX_VOISINS } from "./drapeaux-voisins.js";
 import { PAYS, type Continent, type Pays } from "./pays.js";
 import type { ChoixQuiz, IdCategorieQuiz, Niveau, QuestionEcrite, QuestionQuiz, SupportQuiz } from "./question.js";
@@ -15,6 +14,16 @@ const VOISINS_CONTINENT: Record<Continent, readonly Continent[]> = {
   "amerique-nord": ["amerique-sud"],
   "amerique-sud": ["amerique-nord"],
 };
+
+/** Mélange de Fisher-Yates sur une copie. */
+export function melanger<T>(liste: readonly T[], alea: Pick<AleaMiniJeu, "entier">): T[] {
+  const copie = [...liste];
+  for (let i = copie.length - 1; i > 0; i--) {
+    const j = alea.entier(0, i);
+    [copie[i], copie[j]] = [copie[j] as T, copie[i] as T];
+  }
+  return copie;
+}
 
 /** Assemble une question : la bonne réponse et trois leurres, dans un ordre mélangé. */
 function assembler(
@@ -67,9 +76,8 @@ export function questionDrapeaux(niveau: Niveau, alea: AleaMiniJeu, dejaPosees: 
   const pays = choisirPays("drapeaux", niveau, alea, dejaPosees, () => true);
   if (!pays) return null;
   const groupe = DRAPEAUX_VOISINS.find((g) => g.includes(pays.iso2)) ?? [];
-  const ressemblants = niveau === "facile" ? [] : PAYS.filter((p) => p !== pays && groupe.includes(p.iso2));
-  // Au difficile, un seul drapeau ressemblant est garanti : le reste suit l’élargissement normal.
-  const prioritaires = niveau === "difficile" ? melanger(ressemblants, alea).slice(0, 1) : ressemblants;
+  // Au difficile seulement, les drapeaux ressemblants passent en tête des leurres ; au moyen, le même continent suffit.
+  const prioritaires = niveau === "difficile" ? PAYS.filter((p) => p !== pays && groupe.includes(p.iso2)) : [];
   const leurres = leurresPays(pays, niveau, alea, () => true, (p) => p.nom, prioritaires);
   if (!leurres) return null;
   const base = { cle: `drapeaux:${pays.iso2}`, categorie: "drapeaux" as const, niveau };
@@ -98,7 +106,7 @@ export function questionCapitales(niveau: Niveau, alea: AleaMiniJeu, dejaPosees:
   }
   const leurres = leurresPays(pays, niveau, alea, () => true, (p) => p.nom);
   if (!leurres) return null;
-  return assembler({ ...base, enonce: `De quel pays ${pays.capitale} est-elle la capitale\u00a0?` }, { texte: pays.nom }, leurres.map((p) => ({ texte: p.nom })), alea);
+  return assembler({ ...base, enonce: `De quel pays ${pays.capitale} est la capitale\u00a0?` }, { texte: pays.nom }, leurres.map((p) => ({ texte: p.nom })), alea);
 }
 
 /** Carte : un pays surligné sur la carte du monde. */
@@ -180,10 +188,10 @@ export function questionMaths(niveau: Niveau, alea: AleaMiniJeu, dejaPosees: Rea
     const calcul = calculDuNiveau(niveau, alea);
     const cle = `maths:${calcul.texte}`;
     if (dejaPosees.has(cle)) continue;
-    // Leurres : erreurs typiques, positives et distinctes ; à défaut, des voisins du résultat.
+    // Leurres : erreurs typiques, positives, sous 1000 (affichées sans séparateur) et distinctes ; à défaut, des voisins du résultat.
     const leurres: number[] = [];
     const prendre = (x: number): void => {
-      if (leurres.length < 3 && Number.isInteger(x) && x > 0 && x !== calcul.resultat && !leurres.includes(x)) leurres.push(x);
+      if (leurres.length < 3 && Number.isInteger(x) && x > 0 && x < 1000 && x !== calcul.resultat && !leurres.includes(x)) leurres.push(x);
     };
     melanger(calcul.erreurs, alea).forEach(prendre);
     for (let d = 1; leurres.length < 3; d++) prendre(calcul.resultat + (alea.suivant() < 0.5 ? d : -d));
