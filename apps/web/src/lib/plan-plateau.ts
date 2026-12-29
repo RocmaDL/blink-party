@@ -4,8 +4,8 @@
 import type { Plateau } from "@blink/shared";
 import type { PointCarte } from "./gestes-carte.ts";
 
-/** Unités du dessin par unité du plateau. Une case ordinaire a 11 de rayon, sa voisine est à 30 au moins. */
-export const ECHELLE_PLAN = 10;
+/** Unités du dessin par unité du plateau. Une case ordinaire a 11 de rayon, sa voisine est à 39 au moins : 17 de vide entre deux cases, environ 16 px au zoom de départ de la carte. */
+export const ECHELLE_PLAN = 13;
 
 /** Rayon de toucher d’une case, en pixels de l’écran : 44 px de large, quel que soit le zoom. */
 const RAYON_TOUCHER_PX = 22;
