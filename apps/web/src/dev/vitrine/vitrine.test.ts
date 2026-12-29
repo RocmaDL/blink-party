@@ -13,7 +13,7 @@ const { NOMS_ICONES } = (await importer("../../composants/icone/Icone.tsx")) as 
 
 const racine = fileURLToPath(new URL("../../../../../", import.meta.url));
 const fichiers = inventaire(racine);
-const jetons = lireJetons(readFileSync(new URL("../styles/tokens.css", import.meta.url), "utf8"));
+const jetons = lireJetons(readFileSync(new URL("../../styles/tokens.css", import.meta.url), "utf8"));
 const liste = (titre: string, elements: string[]) => (elements.length ? `\n${titre} (${elements.length}) :\n  ${elements.join("\n  ")}\n` : "");
 const FICHIER_FICHES = "apps/web/src/dev/vitrine/fiches.ts";
 
