@@ -41,7 +41,7 @@ Joueurs (ordre d’attribution par défaut). Chaque couleur va avec une forme d�
 | `--j-lune` | `#F4F1E4` | Fusée |
 
 Règles :
-- Le jaune `#FFD23F` ne sert qu’au Blink (icône, case Blink, bouton « Acheter un Blink »). Les pièces sont argentées.
+- Le jaune `#FFD23F` ne sert qu’au Blink (icône, case Blink, bouton « Acheter un Blink », et, sur la carte du téléphone, le chemin qui y mène). Les pièces sont argentées.
 - La couleur ne porte jamais seule une information : toujours une forme, un signe (+, −) ou un mot avec elle.
 - Texte sur une couleur de joueur ou de case : `--c-nuit`, jamais blanc.
 - Aucun dégradé décoratif, aucun néon, aucun violet en fond.
@@ -164,6 +164,13 @@ Une nouvelle case reprend le gabarit générique : une forme encore libre (l’
 ## 8. Mouvement
 
 On n’anime que `transform` et `opacity` (et `scale`, `alpha`, `position` côté PixiJS). Pas de filtre, de flou ni de mode de fusion. Délais irréguliers. Tout s’arrête sous `prefers-reduced-motion` : l’état final s’affiche.
+
+Une exception, voulue par Rocma le 28/12/2026 : la panique de « Ça va sauter » a le droit d’abîmer l’image. L’écran perd le signal par à-coups de 0,1 à 0,3 s (bandes décalées, rouge séparé, neige), la caméra tangue et se resserre, la vitre se fend et garde ses impacts d’une bombe à l’autre, l’image se fige en négatif 0,4 s avant l’explosion. L’explosion elle-même est un seul éclair, qui va du blanc au noir, puis un séisme de toute l’image ; elle grandit à chaque bombe. Une bête approche derrière la colline ; une fois par bombe au plus, tout s’éteint 0,7 s, puis ses mâchoires claquent sur l’écran : une fausse fin. Quatre limites :
+
+- les lettres à placer, le mot tapé et le bandeau se lisent toujours, sauf dans l’image figée ; le mot et le bandeau restent hors de la caméra ;
+- pas plus de trois éclairs par seconde, même dans les dernières secondes, sauf sur de petites zones (2 % de l’écran au plus) ;
+- rien de tout ça sous `prefers-reduced-motion` ;
+- sur le téléphone, le clavier ne bouge jamais.
 
 | Moment | Durée |
 | --- | --- |

@@ -103,6 +103,13 @@ Ce que voit le salon :
 - Navette ouverte : le vaisseau est posé, son feu est allumé, un anneau turquoise entoure la case où l’on embarque. Navette fermée : le quai est vide, son feu est éteint. Au changement de tour, les vaisseaux sortent d’une trappe ou s’y enfoncent.
 - Trajet : le pion saute à bord, la trappe s’ouvre, le vaisseau s’enfonce, la caméra glisse jusqu’au quai d’arrivée, le vaisseau ressort et le pion saute sur sa case. L’ensemble dure 5,6 s (`vol_navette` dans `rythme.json`, somme des cinq durées `navette_*`), et le serveur attend cette durée.
 
+Ce que montre le téléphone (retour du 28 décembre 2026 : les raccourcis ne se voyaient pas) :
+
+- Chaque navette ouverte est une courbe fléchée. Le chemin le plus court jusqu’au Blink est en jaune, et passe par la navette si elle fait gagner.
+- Sous la carte, un bouton par raccourci : « −16 cases », « Pas plus court » ou « À 12 cases ». Le toucher cadre le départ et l’arrivée, et dit le dé qu’il faut.
+- Seules comptent les navettes que le prochain dé peut atteindre : plus loin, le quai aura changé. Quand le joueur a déjà joué, la carte montre les navettes et le Tournesol de la manche suivante.
+- À une fourche, chaque route dit à combien de cases est le Blink, et laquelle est la plus courte. Avant de lancer, une ligne annonce le raccourci à portée.
+
 ## Schéma de parcours
 
 ```text

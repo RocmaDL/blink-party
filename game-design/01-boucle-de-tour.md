@@ -22,7 +22,7 @@ La durée estimée d’une manche est :
 
 | Étape | Durée de `RYTHME` | Déroulement |
 |---|---:|---|
-| Annonce de manche | `debut_tour` : 10 s | Annonce « Tour X / Y », le Tournesol change de côté, survol du plateau, présentation des navettes ouvertes et du Blink, puis caméra vers le joueur actif. Une nouveauté ouverte ce tour-ci est montrée en plus, puis expliquée en une phrase. Au premier tour du Crépuscule, 6 s de plus (`crepuscule`). |
+| Annonce de manche | `debut_tour` : 10 s | Annonce « Tour X / Y », le Tournesol change de côté, le plateau entier avec les navettes ouvertes, puis une descente lente vers le Blink, sans jamais tourner (retour du 28 décembre 2026), puis caméra vers le joueur actif. Une nouveauté ouverte ce tour-ci est montrée en plus, puis expliquée en une phrase. Au premier tour du Crépuscule, 6 s de plus (`crepuscule`). |
 | Événement du plateau | 7 à 8 s, un tour sur deux | Une phrase, la caméra sur les lieux, puis une marque posée sur le plateau tant que l’effet dure. Deux événements demandent une réponse au téléphone, sans limite de temps. |
 | Annonce du joueur | `annonce_joueur` : 2,5 s | Caméra sur le pion, carte du joueur mise en avant, téléphone averti que c’est son tour. |
 | Choix | Sans limite | Le joueur peut utiliser ses objets, puis lancer le dé. |
@@ -83,6 +83,8 @@ Après le tour du dernier joueur, la page Next.js prend le relais : transition,
 Un joueur absent ne bloque pas la manche : le serveur lance son dé et choisit les options par défaut. Les étapes qui attendent ce joueur sont automatisées après 1,5 seconde. Les bots prennent leurs propres décisions. Un absent n’achète pas le Blink, ne fait halte ni devant une Station ni devant une attraction, et ne paie jamais pour tourner le Tournesol. Un joueur connecté qui ne répond pas n’est pas un absent : la table l’attend, et le Capitaine peut jouer pour lui après 30 s (`apps/server/src/moteur/attente-moteur.ts`).
 
 Un joueur qui revient avant que le serveur ait joué pour lui retrouve la question en cours. Si le serveur redémarre, le point de reprise est le début du tour du joueur actif : celui-ci rejoue son tour depuis son état d’avant-tour, sans faire rejouer les joueurs précédents de la manche.
+
+Après un redémarrage, le premier téléphone revenu relance la partie, et les autres ont 15 secondes pour revenir avant que le serveur joue à leur place. Un mini-jeu, lui, recommence à son début et ne repart que lorsque toute la table est là, ou 15 secondes après le premier retour : la télé dit « On attend que tout le monde revienne. »
 
 ## Synchronisation avec la télé
 

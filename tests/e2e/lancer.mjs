@@ -7,6 +7,8 @@ const noms = [
   "paris",
   "souvenirs",
   "introduction",
+  "films",
+  "sons",
   "bots",
   "reconnexion-telephone",
   "rechargement-tele",

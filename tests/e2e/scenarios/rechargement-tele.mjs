@@ -1,4 +1,4 @@
-import { jouerAvecSession, ouvrirTele, ouvrirTelephone, passerIntroduction } from "../outils.mjs";
+import { jouerAvecSession, miniJeuCommence, ouvrirTele, ouvrirTelephone, passerIntroduction, piloterTour, priverDeFilms } from "../outils.mjs";
 
 export async function executer(browser) {
   await jouerAvecSession("rechargement-tele", browser, async (s) => {
@@ -19,6 +19,18 @@ export async function executer(browser) {
       { timeout: 30_000 },
     );
     await s.capture(teleData.page, "apres-rechargement");
-    return `Télé rechargée en cours du tour ; code ${teleData.code} conservé`;
+
+    // En plein mini-jeu : la page le dessine seule. Le plateau, long à revenir, ne doit pas le cacher.
+    await priverDeFilms(teleData.ctx);
+    await piloterTour(s, teleData.page, [tel1, tel2], miniJeuCommence);
+    await teleData.page.reload({ waitUntil: "domcontentloaded" });
+    await teleData.page.waitForFunction(() => window.__plateauTele?.etat?.phase === "mini_jeu", undefined, { timeout: 15_000 });
+    const debut = Date.now();
+    await teleData.page.waitForFunction(() => !document.querySelector(".chargement"), undefined, { timeout: 3_000 }).catch(() => {
+      throw new Error("L’écran de chargement cache encore le mini-jeu 3 s après le rechargement de la télé.");
+    });
+    const attente = Date.now() - debut;
+    await s.capture(teleData.page, "apres-rechargement-mini-jeu");
+    return `Télé rechargée en cours du tour, puis en plein mini-jeu (${attente} ms de chargement) ; code ${teleData.code} conservé`;
   });
 }

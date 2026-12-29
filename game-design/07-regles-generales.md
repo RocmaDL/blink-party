@@ -70,7 +70,8 @@ Statuts d’un joueur : connecté, déconnecté, en veille.
 | Retour | Il reprend la main à l’étape en cours, profil, pièces, Blinks et objets intacts. Retour pendant un mini-jeu : voir le contrat. |
 | Objet utilisé contre lui | Autorisé (`01-boucle-de-tour.md`). |
 | 2 tours consécutifs d’absence | « En veille » : il n’est plus ciblable par les objets ; son pion reste. |
-| 4 tours consécutifs d’absence | Le chef peut le retirer de la partie ; son pion disparaît à la fin du tour et son rang est fixé. S’il revient ensuite, il devient spectateur. |
+| 4 tours consécutifs d’absence | Il est retiré de la partie : son pion disparaît à la fin du tour et son rang est fixé. S’il revient ensuite, il devient spectateur. S’il ne devait plus rester que deux joueurs, un bot prend sa place, comme après « Quitter » : à deux, aucun mini-jeu ne se joue. |
+| À trois, un absent depuis un tour entier | Pas de mini-jeu ce tour-ci, et la télé dit pourquoi. Joué à deux, il serait annulé à la fin. |
 | Retrait sans retour | Les joueurs restants ne reçoivent pas de compensation. |
 
 Moins de 3 joueurs connectés pendant plus de 2 minutes : le chef voit une alerte et peut terminer la partie. La partie continue sinon.

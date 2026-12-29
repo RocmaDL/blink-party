@@ -101,7 +101,7 @@ Un mini-jeu **n’a pas le droit** de :
 5. utiliser un hasard non dérivé de la graine ;
 6. attendre indéfiniment un joueur (dépendance bloquante) ;
 7. exiger plus de 8 joueurs ou moins de 3 ;
-8. dépendre de réflexes (PRD : « aucun jeu nerveux ») ;
+8. dépendre de réflexes (PRD : « aucun jeu de réflexes ») ;
 9. envoyer au téléphone une information privée d’un autre joueur ;
 10. écrire dans l’état global de la partie en dehors de son propre espace.
 

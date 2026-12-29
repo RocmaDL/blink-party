@@ -32,6 +32,10 @@ Le scénario « paris » a lui aussi son serveur. Trois téléphones parient sur
 
 Le scénario « souvenirs » a aussi son serveur : un tour, « Trait pour trait » d’office, un téléphone et deux bots qui dessinent. Au podium, il attend le QR code, ouvre l’album à cette adresse sur un autre téléphone, y compte les dessins et en enregistre un. Il échoue s’il en manque ou si l’image n’est pas un vrai PNG.
 
+Le scénario « films » lance chaque film de présentation (`packages/shared/src/presentations.json`) dans une vraie partie, une par film et chacune avec son serveur : le but du jeu, la boutique à son ouverture, la règle de chaque mini-jeu. Il laisse le film aller au bout et échoue s’il ne part pas, s’arrête, reste sans voix ou se fait remplacer par la carte de repli. `E2E_FILMS=intro,blind-test` n’en regarde que certains.
+
+Le scénario « sons » joue une partie par mini-jeu avec des bots et mesure dix fois par seconde ce que la télé fait sortir : la page, le plateau, les extraits. Il échoue si un jeu se tait plus de 4 s (`E2E_SILENCE_MAX_S`), et enregistre une image de chaque silence. Rien ne passe par les haut-parleurs. `E2E_JEUX=ca-va-sauter,blind-test` n’en écoute que certains. Dans le Chrome des essais, YouTube ne joue pas : « Balade ministère » y est mesurée avec ses indices de secours.
+
 Le scénario « panne-3d » tue le processus graphique de Chrome en pleine partie, une fois puis deux. Il échoue si le plateau ne revient pas tout seul, si la partie s’arrête ou ralentit en attendant, ou si recharger la page ne le rend pas plus vite. Compter trois à quatre minutes : après deux pannes, Chrome refuse la 3D pendant deux minutes. Il ouvre ses propres navigateurs, car celui des autres scénarios en resterait abîmé. À lancer avec `E2E_ANGLE=gl-egl` et `E2E_SERVEUR_PRIVE=3` : le mini-jeu, où le plateau se tait, est alors passé.
 
 Le scénario « introduction » joue le début deux fois : le film « Le but du jeu » se passe quand tous les joueurs connectés ont voté « Passer », puis le dé d’ordre attend chacun ; sans aucun vote, le film s’efface tout seul.
