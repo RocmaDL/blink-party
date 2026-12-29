@@ -1,13 +1,12 @@
 "use client";
 
 // Vitrine (/dev/vitrine) : tout ce que voient et entendent les joueurs, sur une page, chaque élément avec sa fiche.
-// Les données viennent du disque (page.dev.tsx) ; ce composant ne fait que les montrer. Règle : DESIGN.md, « Vitrine ».
+// Les données viennent du disque (donnees.ts) ; ce composant ne fait que les montrer. Règle : DESIGN.md, « Vitrine ».
 
 import Link from "next/link";
 import { createElement, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { IdObjet, TypeCase } from "@blink/shared";
 import { Icone, NOMS_ICONES } from "../composants";
-import registre from "../composants/registre.json";
 import { IconeObjet } from "../da";
 import { FORMES_CASE, SymboleCase } from "../da/cases";
 import { OBJET } from "../lib/libelles";
@@ -28,7 +27,6 @@ const SECTIONS = [
   ["icones", "Icônes et pictos"],
   ["objets", "Objets"],
   ["modeles", "Modèles 3D"],
-  ["composants", "Composants"],
   ["ecrans", "Écrans, modales, alertes"],
   ["images", "Images des mini-jeux"],
   ["sons", "Sons"],
@@ -302,6 +300,18 @@ function Vignette({ url, type, titre }: { url: string; type: "tele" | "tel"; tit
   );
 }
 
+const A_PART = "Pages d’aperçu à part";
+const ancre = (famille: string) => `ecrans-${sansAccent(famille).replace(/[^a-z0-9]+/g, "-")}`;
+
+/** Pages d’aperçu qui ne sont pas des scénarios de scenarios.ts. */
+const HORS_SCENARIOS: { url: string; type: "tele" | "tel"; titre: string }[] = [
+  { url: "/hors-ligne.html", type: "tel", titre: "Téléphone : page hors ligne (service worker, public/hors-ligne.html)" },
+  { url: "/apercu/plateau-godot", type: "tele", titre: "Télé : plateau Godot piloté par une suite scénarisée" },
+  { url: "/apercu/plein-ecran?plateforme=ios-safari", type: "tel", titre: "Téléphone : feuille plein écran (iPhone, Safari)" },
+  { url: "/apercu/plein-ecran?plateforme=android-chrome", type: "tel", titre: "Téléphone : bouton plein écran (Android, Chrome)" },
+  { url: "/apercu/souvenirs", type: "tel", titre: "Téléphone : album de souvenirs de fin de partie" },
+];
+
 function SectionEcrans({ ecrans, mots }: { ecrans: DonneesVitrine["ecrans"]; mots: string[] }) {
   const [surface, setSurface] = useState<"toutes" | "tele" | "tel">("toutes");
   const liste = ecrans.filter((e) => (surface === "toutes" || e.type === surface) && correspond(mots, e.id, e.titre, e.famille));
@@ -317,42 +327,21 @@ function SectionEcrans({ ecrans, mots }: { ecrans: DonneesVitrine["ecrans"]; mot
         ))}
       </div>
       {familles.map((fam) => (
-        <div key={fam} className="vt-groupe">
+        <div key={fam} id={ancre(fam)} className="vt-groupe">
           <h3 className="vt-sous-titre">{fam} · {liste.filter((e) => e.famille === fam).length}</h3>
           <div className="vt-vignettes">
             {liste.filter((e) => e.famille === fam).map((e) => <Vignette key={e.id} url={`/apercu/${e.id}`} type={e.type} titre={e.titre} />)}
           </div>
         </div>
       ))}
-      {correspond(mots, "hors ligne page secours") && surface !== "tele" && (
-        <div className="vt-groupe">
-          <h3 className="vt-sous-titre">Hors du jeu</h3>
+      {HORS_SCENARIOS.some((e) => (surface === "toutes" || e.type === surface) && correspond(mots, e.url, e.titre)) && (
+        <div id={ancre(A_PART)} className="vt-groupe">
+          <h3 className="vt-sous-titre">{A_PART}</h3>
           <div className="vt-vignettes">
-            <Vignette url="/hors-ligne.html" type="tel" titre="Téléphone : page hors ligne (service worker, public/hors-ligne.html)" />
+            {HORS_SCENARIOS.filter((e) => (surface === "toutes" || e.type === surface) && correspond(mots, e.url, e.titre)).map((e) => <Vignette key={e.url} {...e} />)}
           </div>
         </div>
       )}
-    </>
-  );
-}
-
-function SectionComposants({ mots }: { mots: string[] }) {
-  const liste = registre.composants.filter((c) => correspond(mots, c.nom, c.role, c.famille, ...c.motsCles));
-  return (
-    <>
-      <p>
-        Les composants partagés ont déjà leur fiche (<code>fiche.ts</code>) et leurs exemples sur <Link href="/dev/composants">/dev/composants</Link>. Un nouveau composant suit la procédure de <code>apps/web/src/composants/CLAUDE.md</code>.
-      </p>
-      <div className="vt-grille">
-        {liste.map((c) => (
-          <a key={c.nom} className="vt-carte vt-carte--lien" href={`/dev/composants#${c.nom}`}>
-            <h3>{c.nom}</h3>
-            <p>{c.role}</p>
-            <p className="vt-doux">Où{"\u00a0"}: {c.surfaces.map((s) => (s === "tele" ? "télé" : "téléphone")).join(" et ")} · famille {c.famille}{c.miniJeux.length > 0 ? ` · mini-jeux : ${c.miniJeux.join(", ")}` : ""}</p>
-            <code className="vt-chemin">apps/web/src/composants/{c.dossier}</code>
-          </a>
-        ))}
-      </div>
     </>
   );
 }
@@ -371,7 +360,9 @@ function SectionSons({ fichiers, mots }: { fichiers: DonneesVitrine["fichiers"];
   );
 }
 
-export function Vitrine({ donnees }: { donnees: DonneesVitrine }) {
+/** « ressources » : /dev/vitrine, tout sauf les écrans (les composants ont leur onglet, /dev/composants) ; « ecrans » : /dev/ecrans. */
+export function Vitrine({ donnees, onglet }: { donnees: DonneesVitrine; onglet: "ressources" | "ecrans" }) {
+  const sections = SECTIONS.filter(([id]) => (onglet === "ecrans") === (id === "ecrans"));
   const [recherche, setRecherche] = useState("");
   const mots = useMemo(() => sansAccent(recherche).split(/\s+/).filter(Boolean), [recherche]);
   const de = (s: string) => donnees.fichiers.filter((f) => f.section === s);
@@ -381,8 +372,7 @@ export function Vitrine({ donnees }: { donnees: DonneesVitrine }) {
     icones: NOMS_ICONES.length + Object.keys(OBJET).length + Object.keys(FORMES_CASE).length + de("icones").length,
     objets: de("objets").length,
     modeles: de("modeles").length,
-    composants: registre.composants.length,
-    ecrans: donnees.ecrans.length + 1,
+    ecrans: donnees.ecrans.length + HORS_SCENARIOS.length,
     images: de("images").length,
     sons: de("sons").length,
   };
@@ -391,7 +381,6 @@ export function Vitrine({ donnees }: { donnees: DonneesVitrine }) {
     icones: <SectionIcones fichiers={de("icones")} fiches={donnees.fichesIcones} mots={mots} />,
     objets: <Grille fichiers={de("objets")} mots={mots} apercu={(f) => <ImageFichier src={f.url} />} />,
     modeles: <SectionModeles fichiers={de("modeles")} mots={mots} />,
-    composants: <SectionComposants mots={mots} />,
     ecrans: <SectionEcrans ecrans={donnees.ecrans} mots={mots} />,
     images: <Grille fichiers={de("images")} mots={mots} apercu={(f) => <ImageFichier src={f.url} />} large />,
     sons: <SectionSons fichiers={de("sons")} mots={mots} />,
@@ -399,30 +388,30 @@ export function Vitrine({ donnees }: { donnees: DonneesVitrine }) {
   return (
     <div className="vt bp-tel">
       <nav className="vt-nav" aria-label="Sections">
-        <strong>Vitrine</strong>
-        {SECTIONS.map(([id, titre]) => (
-          <a key={id} href={`#${id}`}>{titre} <small>{nombres[id]}</small></a>
-        ))}
-        <hr />
-        <Link href="/dev/composants">Bibliothèque de composants</Link>
-        <Link href="/apercu">Aperçu des écrans</Link>
-        <Link href="/dev/mini-jeu">Jouer un mini-jeu seul</Link>
+        <strong>{onglet === "ecrans" ? "Écrans" : "Vitrine"}</strong>
+        {onglet === "ecrans"
+          ? [...new Set(donnees.ecrans.map((e) => e.famille)), A_PART].map((fam) => (
+              <a key={fam} href={`#${ancre(fam)}`}>{fam} <small>{fam === A_PART ? HORS_SCENARIOS.length : donnees.ecrans.filter((e) => e.famille === fam).length}</small></a>
+            ))
+          : sections.map(([id, titre]) => (
+              <a key={id} href={`#${id}`}>{titre} <small>{nombres[id]}</small></a>
+            ))}
       </nav>
       <main className="vt-page">
         <header className="vt-tete">
-          <h1>Vitrine de Blink Party</h1>
-          <p>
+          <h1>{onglet === "ecrans" ? "Écrans, modales, alertes" : "Vitrine de Blink Party"}</h1>
+          {onglet === "ressources" && <p>
             Tout ce que voient et entendent les joueurs, avec sa fiche{"\u00a0"}: nom, rôle, où le joueur le voit, fichier. Tout est relu sur le disque à chaque affichage. Règle{"\u00a0"}: <code>DESIGN.md</code>, section «{"\u00a0"}Vitrine{"\u00a0"}».
-          </p>
-          {manquantes > 0 && <p className="vt-manque">{manquantes} élément{manquantes > 1 ? "s" : ""} sans fiche (cartes encadrées en rouge).</p>}
+          </p>}
+          {onglet === "ressources" && manquantes > 0 && <p className="vt-manque">{manquantes} élément{manquantes > 1 ? "s" : ""} sans fiche (cartes encadrées en rouge).</p>}
           <label className="vt-recherche">
             Chercher
             <input type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="blink, pion, station, roulette…" />
           </label>
         </header>
-        {SECTIONS.map(([id, titre]) => (
+        {sections.map(([id, titre]) => (
           <section key={id} id={id} className="vt-section">
-            <h2>{titre}</h2>
+            {onglet === "ressources" && <h2>{titre}</h2>}
             {contenu[id]}
           </section>
         ))}

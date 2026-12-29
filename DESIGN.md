@@ -203,6 +203,8 @@ Courbes : sortie `cubic-bezier(0.22, 1, 0.36, 1)`, paupière `cubic-bezier(0.65
 
 La base visuelle du jeu : tout ce que voient et entendent les joueurs, sur une page de développement, chaque élément avec sa fiche (nom, rôle, où le joueur le voit, fichier). Couleurs et autres jetons, icônes, objets, modèles 3D (qu’on fait tourner), composants, écrans, modales et alertes, images des mini-jeux, sons.
 
+Les pages de développement partagent une barre d’onglets (`/dev` ouvre la première) : **Vitrine** (`/dev/vitrine` : jetons, icônes, objets, modèles 3D, images, sons), **Écrans** (`/dev/ecrans` : chaque scénario `/apercu` en vignette, plus les pages d’aperçu à part), **Composants** (`/dev/composants`) et **Mini-jeux** (`/dev/mini-jeu` : jouer un mini-jeu seul). Une nouvelle page d’aperçu hors `scenarios.ts` s’ajoute à `HORS_SCENARIOS` dans `apps/web/src/vitrine/Vitrine.tsx`.
+
 Règle : tout nouvel asset ou élément d’interface visible par les joueurs (modèle 3D, icône, image, son, jeton, composant, état d’écran, modale, alerte) apparaît dans la vitrine avec sa fiche.
 
 - Fichier ou jeton : sa fiche dans `apps/web/src/vitrine/fiches.ts` ; un son, son entrée `usage` dans `apps/web/public/son/manifeste.json`. Un nouveau dossier d’assets s’ajoute aux `SOURCES` de `apps/web/src/vitrine/inventaire.ts`.

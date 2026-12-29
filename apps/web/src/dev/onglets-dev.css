@@ -1,0 +1,10 @@
+/* Barre d’onglets des pages /dev/** ; chaque page garde son propre défilement sous la barre. */
+.dev-cadre { height: 100dvh; display: flex; flex-direction: column; }
+.dev-contenu { flex: 1; min-height: 0; }
+/* Les pages prévues pour tout l’écran (height: 100dvh) prennent la place restante. */
+.dev-contenu > * { height: 100% !important; }
+.dev-onglets { display: flex; align-items: center; gap: 4px; padding: 0 16px; min-height: 48px; background: #fff; border-bottom: 1px solid #d8dbe8; font-family: var(--police-texte); }
+.dev-onglets strong { margin-right: 16px; color: #14183a; font: 800 16px/1 var(--police-titre); }
+.dev-onglets a { padding: 8px 14px; border-radius: 8px; color: #14183a; text-decoration: none; font-size: 15px; }
+.dev-onglets a:hover { background: #f4f5fa; }
+.dev-onglets a[aria-current="page"] { background: #2d3fc4; color: #fff; font-weight: 700; }

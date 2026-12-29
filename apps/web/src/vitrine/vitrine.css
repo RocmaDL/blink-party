@@ -7,7 +7,7 @@
 .vt h1, .vt h2 { margin: 0; font-family: var(--police-titre); line-height: var(--interligne-titre); letter-spacing: var(--approche-titre); }
 .vt h2 { font-size: var(--tel-titre); }
 
-.vt-nav { position: sticky; top: 0; height: 100dvh; box-sizing: border-box; overflow-y: auto; display: flex; flex-direction: column; gap: var(--e-2); padding: var(--e-5); background: var(--vt-nav); border-right: 1px solid var(--vt-trait); }
+.vt-nav { position: sticky; top: 0; height: 100%; box-sizing: border-box; overflow-y: auto; display: flex; flex-direction: column; gap: var(--e-2); padding: var(--e-5); background: var(--vt-nav); border-right: 1px solid var(--vt-trait); }
 .vt-nav strong { font: 800 22px/1.1 var(--police-titre); margin-bottom: var(--e-3); }
 .vt-nav a { display: flex; justify-content: space-between; gap: var(--e-2); min-height: 32px; text-decoration: none; }
 .vt-nav a:hover { text-decoration: underline; }
