@@ -39,6 +39,9 @@ const REGARD_DEPART: Vector3 = Vector3(-0.6, 1.0, 0.0)
 const DISTANCE_QUAI: float = 17.0
 const PART_QUAI_DEVANT: float = 0.36
 const PART_QUAI_DERRIERE: float = 0.74
+## Ouverture d’un tour : assez haut pour voir par-dessus le décor de tous les quartiers sans changer d’angle.
+const ELEVATION_PRESENTATION: float = 54.0
+const DISTANCE_BLINK: float = 30.0
 const COULEURS_JOUEUR: Dictionary = {
 	"tomate": Color("FF3D2E"), "ciel": Color("7AB4FF"), "pomme": Color("C8F290"), "lilas": Color("9670FF"),
 	"mandarine": Color("FFA114"), "lagon": Color("3FE6E6"), "rose": Color("F7699F"), "lune": Color("F4F1E4"),
@@ -1026,23 +1029,24 @@ func _oeil_pour(point: Vector3, yaw: float, distance: float, elevation: float) -
 	return point + (plat - camera.decalage_regard).rotated(Vector3.UP, deg_to_rad(yaw))
 
 
-## Survol de début de manche : la caméra traverse les cinq quartiers puis le Blink.
-func survoler_quartiers(duree: float) -> void:
-	var pts: Array[Vector3] = []
-	var yaws: Array[float] = []
-	for q: String in ["potager", "observatoire", "port", "verger", "clairiere"]:
-		var somme: Vector3 = Vector3.ZERO
-		var n: int = 0
-		for cid: String in donnees.ordre_ids:
-			if donnees.quartier(cid) == q and donnees.navette_de_case(cid) == 0 and cid != donnees.depart:
-				somme += donnees.position_case(cid)
-				n += 1
-		pts.append(somme / maxf(n, 1))
-		yaws.append(float(YAW_QUARTIER[q]))
+## Ouverture d’un tour : tout le plateau, immobile, puis une seule descente lente vers le Blink. La caméra ne tourne pas : elle
+## faisait avant le tour des cinq quartiers, plus de 400° en six secondes, et la table avait le tournis (28/12/2026).
+## `avant` : ce qu’on montre d’abord au lieu de tout le plateau (les quais ouverts), pendant `lecture` secondes.
+func presenter_tour(duree: float, avant: Array[Vector3] = [], lecture: float = 0.0) -> void:
+	var ecran: Vector2 = get_viewport().get_visible_rect().size
+	var place: Rect2 = Cadrage.libre(true, false, ecran)
+	var etapes: Array[Dictionary] = []
+	if avant.is_empty():
+		etapes.append(camera.cadre_ensemble(donnees.centre()))
+	else:
+		etapes.append(Cadrage.cadre(avant, place, ecran, camera.fov, 0.0, ELEVATION_PRESENTATION, DISTANCE_BLINK, 60.0))
+	etapes[0]["s"] = duree
 	if case_blink != "" and donnees.a_case(case_blink):
-		pts.append(donnees.position_case(case_blink))
-		yaws.append(yaw_pour_case(case_blink))
-	camera.survoler(pts, duree, yaws, 30.0, 48.0)
+		etapes[0]["s"] = lecture if lecture > 0.0 else duree * 0.5
+		var blink: Array[Vector3] = [donnees.position_case(case_blink) + Vector3(0, 0.6, 0)]
+		etapes.append(Cadrage.cadre(blink, place, ecran, camera.fov, 0.0, ELEVATION_PRESENTATION, DISTANCE_BLINK))
+		etapes[1]["s"] = duree - float(etapes[0]["s"])
+	camera.presenter(etapes)
 
 
 func cacher_titre_si_besoin() -> void:

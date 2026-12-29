@@ -57,6 +57,12 @@ var _yaw_voulu: float = 0.0
 var _libre: bool = false
 var _tween: Tween = null
 var _survol_actif: bool = false
+## Présentation (`presenter`) : part de chaque étape passée à bouger, et durée maximale d’un trajet (s). Le reste est immobile.
+const PART_TRAJET: float = 0.5
+const TRAJET_MAX_S: float = 2.6
+## Au-delà de cet écart d’angle (degrés), une présentation commence par une coupe : se retrouver du bon côté se lit mieux
+## qu’un demi-tour du plateau.
+const COUPE_DEG: float = 25.0
 ## Volumes que la caméra ne doit pas traverser (quais et vaisseaux).
 ## Pendant le suivi, la caméra raccourcit son bras (distance) juste avant d’en toucher un, comme un bras à ressort :
 ## sans cela, elle passait dans les anciennes cases suspendues et un grand aplat vert cachait l’écran.
@@ -206,6 +212,11 @@ func ensemble(centre: Vector3) -> void:
 	_elevation_voulue = elevation_ensemble_deg
 
 
+## La vue d’ensemble, de face, pour une étape de `presenter`.
+func cadre_ensemble(centre: Vector3) -> Dictionary:
+	return {"regard": centre + DECALAGE_ENSEMBLE, "distance": distance_ensemble, "elevation": elevation_ensemble_deg}
+
+
 ## Survol : la caméra passe d’un point à l’autre pendant `duree` secondes
 ## (`yaws` : angle voulu à chaque point, en degrés).
 func survoler(points: Array[Vector3], duree: float, yaws: Array[float] = [], distance: float = 40.0, elevation: float = 46.0) -> void:
@@ -226,6 +237,35 @@ func survoler(points: Array[Vector3], duree: float, yaws: Array[float] = [], dis
 		_tween.tween_property(self, "_regard_voulu", points[i], par_point).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		if i < yaws.size():
 			_tween.parallel().tween_callback(regler_yaw.bind(yaws[i]))
+	_tween.tween_callback(_terminer_survol)
+
+
+## Présentation posée : la caméra va d’un cadrage au suivant, lentement et sans jamais tourner, puis reste immobile le temps de
+## lire. Une étape : {"regard": Vector3, "distance": float, "elevation": float, "s": secondes}. `survol_fini` à la fin.
+func presenter(etapes: Array[Dictionary], yaw: float = 0.0) -> void:
+	if etapes.is_empty():
+		survol_fini.emit()
+		return
+	_arreter_tween()
+	_liberer()
+	_yaw_voulu = deg_to_rad(yaw)
+	if absf(wrapf(_yaw_voulu - _yaw, -PI, PI)) > deg_to_rad(COUPE_DEG):
+		_regard_voulu = etapes[0]["regard"]
+		_distance_voulue = etapes[0]["distance"]
+		_elevation_voulue = etapes[0]["elevation"]
+		snap()
+	else:
+		_regard_voulu = _regard
+		_distance_voulue = _distance
+		_elevation_voulue = _elevation
+	_survol_actif = true
+	_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	for e: Dictionary in etapes:
+		var trajet: float = minf(float(e["s"]) * PART_TRAJET, TRAJET_MAX_S)
+		_tween.tween_property(self, "_regard_voulu", e["regard"] as Vector3, trajet)
+		_tween.parallel().tween_property(self, "_distance_voulue", float(e["distance"]), trajet)
+		_tween.parallel().tween_property(self, "_elevation_voulue", float(e["elevation"]), trajet)
+		_tween.tween_interval(maxf(float(e["s"]) - trajet, 0.01))
 	_tween.tween_callback(_terminer_survol)
 
 

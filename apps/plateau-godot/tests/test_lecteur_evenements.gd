@@ -231,6 +231,38 @@ func test_survol_interrompu_emet_survol_fini() -> void:
 	assert_signal_emit_count(cam, "survol_fini", 1, "pas d’émission en dehors d’un survol")
 
 
+## L’ouverture d’un tour ne donne pas le tournis : même angle du début à la fin.
+func test_presentation_sans_rotation() -> void:
+	var cam: CameraSuivi = CameraSuivi.new()
+	add_child_autofree(cam)
+	watch_signals(cam)
+	var etapes: Array[Dictionary] = [
+		{"regard": Vector3(8, 0, 18), "distance": 70.0, "elevation": 58.0, "s": 1.2},
+		{"regard": Vector3(26, 0, 4), "distance": 30.0, "elevation": 54.0, "s": 1.2},
+	]
+	cam.presenter(etapes)
+	var debut: int = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - debut < 1500:
+		await wait_process_frames(1)
+		assert_almost_eq(cam._yaw, 0.0, 0.001, "la caméra ne tourne pas")
+	assert_signal_not_emitted(cam, "survol_fini", "la seconde étape a son temps")
+	await wait_seconds(1.3)
+	assert_signal_emit_count(cam, "survol_fini", 1)
+	assert_almost_eq(cam._regard.x, 26.0, 2.0, "elle finit sur le second cadrage")
+
+
+## Partie d’un autre côté du plateau, la présentation commence par une coupe, pas par un demi-tour.
+func test_presentation_coupe_au_lieu_de_tourner() -> void:
+	var cam: CameraSuivi = CameraSuivi.new()
+	add_child_autofree(cam)
+	cam.regler_yaw(180.0)
+	cam.snap()
+	var etapes: Array[Dictionary] = [{"regard": Vector3(8, 0, 18), "distance": 70.0, "elevation": 58.0, "s": 0.5}]
+	cam.presenter(etapes)
+	assert_almost_eq(cam._yaw, 0.0, 0.001)
+	assert_eq(cam._regard, Vector3(8, 0, 18))
+
+
 func test_second_parcours_emet_parcours_fini() -> void:
 	var pion: Pion = Pion.new()
 	add_child_autofree(pion)

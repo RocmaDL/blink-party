@@ -880,7 +880,7 @@ func _tour_saute(texte: String) -> void:
 
 
 ## Début de manche, dans l’ordre où on en a besoin : le numéro du tour et la route qu’ouvre le Tournesol, les navettes ouvertes
-## (la caméra passe de l’une à l’autre), puis où est le Blink.
+## (d’un quai à l’autre, dans une seule image), puis où est le Blink. La caméra ne tourne pas.
 func _debut_de_manche(n: int, total: int, navette: int, fleurs: Array = []) -> void:
 	var duree: float = Rythme.duree("debut_tour")
 	var titre: String = "Tour %d sur %d" % [n, total]
@@ -895,29 +895,22 @@ func _debut_de_manche(n: int, total: int, navette: int, fleurs: Array = []) -> v
 	if not fleurs.is_empty() and navettes != "":
 		var lecture: float = minf(Rythme.lecture(navettes) + 0.4, duree * 0.62)
 		plateau.interface.titre_scene(titre, navettes, TURQUOISE, lecture)
-		_survoler_les_navettes(duree, lecture)
+		plateau.presenter_tour(duree, _quais_ouverts(), lecture)
 	else:
 		plateau.interface.titre_scene(titre, navettes, TURQUOISE, duree * 0.45)
-		plateau.survoler_quartiers(duree)
+		plateau.presenter_tour(duree)
 	await _attendre_signal(plateau.camera.survol_fini, duree + MARGE_ATTENTE_S)
 	plateau.cacher_titre_si_besoin()
 
 
-## Les vaisseaux à quai pendant qu’on lit leur nom, puis le Blink pendant que la carte vedette dit où il est.
-func _survoler_les_navettes(duree: float, lecture: float) -> void:
+## Les navettes ouvertes, du quai de départ au quai d’arrivée : tout tient dans une seule image, on voit d’où à où elles mènent.
+func _quais_ouverts() -> Array[Vector3]:
 	var d: DonneesPlateau = plateau.donnees
 	var points: Array[Vector3] = []
-	var yaws: Array[float] = []
 	for k: int in d.navettes_ouvertes:
-		points.append(plateau.navettes.poste(plateau.navettes.quai_depart(k)))
-		yaws.append(float(Plateau.YAW_QUARTIER.get(d.quai(k, "quaiDepart"), 0.0)))
-	var pas: float = lecture / maxf(points.size(), 1)
-	if d.a_case(plateau.case_blink):
-		# le Blink compte pour tout le temps qui reste
-		for i: int in range(maxi(roundi((duree - lecture) / pas), 1)):
-			points.append(d.position_case(plateau.case_blink))
-			yaws.append(plateau.yaw_pour_case(plateau.case_blink))
-	plateau.camera.survoler(points, duree, yaws, 25.0, 46.0)
+		for bout: String in ["quaiDepart", "quaiArrivee"]:
+			points.append(plateau.navettes.poste(d.quai(k, bout)))
+	return points
 
 
 func _scene(ev: Dictionary) -> void:

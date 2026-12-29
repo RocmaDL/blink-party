@@ -80,13 +80,18 @@ func test_chaque_nouveaute_ouvre_ses_cases() -> void:
 	assert_false(_types().has("petite") and _p.donnees.case_de_type("petite") == "", "tout est ouvert à la fin")
 
 
-func test_trois_arrets_au_plus() -> void:
+## Un seul arrêt, dans un quartier vu de face dès qu’il y en a un : la caméra n’a pas à tourner.
+func test_un_seul_arret_vu_de_face() -> void:
 	for id: String in Evolution.NOUVEAUTES:
 		var cases: Array[String] = MomentsNouveaute._liste(_p.donnees, id, null)
-		var a: Array[String] = MomentsNouveaute.arrets(_p.donnees, cases)
-		assert_lte(a.size(), MomentsNouveaute.ARRETS_MAX, id)
-		if not cases.is_empty():
-			assert_gt(a.size(), 0, id)
+		var cid: String = MomentsNouveaute.arret(_p.donnees, cases)
+		if cases.is_empty():
+			assert_eq(cid, "", id)
+			continue
+		assert_has(cases, cid, id)
+		var de_face: bool = cases.any(func(c: String) -> bool: return _p.yaw_pour_case(c) == 0.0)
+		if de_face:
+			assert_eq(_p.yaw_pour_case(cid), 0.0, "%s : %s" % [id, cid])
 
 
 ## La nuit s’annonce une fois : l’événement `crepuscule` du même tour ne la rejoue pas.

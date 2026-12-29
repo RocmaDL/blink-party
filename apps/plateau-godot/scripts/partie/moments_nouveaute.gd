@@ -1,17 +1,15 @@
 class_name MomentsNouveaute
 extends RefCounted
 ## Le plateau évolue sous les yeux de la table (événement `nouveaute`, voir `Evolution`) : titre en grand et phrase courte pendant
-## toute l’annonce ; la caméra va voir trois endroits au plus, où les cases se retournent ; puis une vue large, et les autres
-## suivent en cascade depuis le centre. Le serveur a réglé `dureeMs` sur la voix : on tient cette durée, ni plus ni moins.
+## toute l’annonce ; la caméra va voir un endroit, où les cases se retournent ; puis une vue large, et les autres suivent en
+## cascade depuis le centre. Un seul endroit, et vu de face quand c’est possible : passer d’un quartier à l’autre donnait le tournis. Le serveur a réglé `dureeMs` sur la voix : on tient cette durée, ni plus ni moins.
 
 const ROUGE: Color = Color("FF6B4A")
 const SANG: Color = Color("FF2E3E")
 const TURQUOISE: Color = Color("7BFFE8")
 const LAMPE: Color = Color("FFF3D6")
-const ARRETS_MAX: int = 3
-## Part de l’annonce passée de près, et durée minimale d’un arrêt (s) : en dessous, la caméra n’a pas le temps d’arriver.
-const PART_DE_PRES: float = 0.62
-const ARRET_MIN_S: float = 1.05
+## Part de l’annonce passée de près.
+const PART_DE_PRES: float = 0.5
 const DISTANCE: float = 16.0
 const ELEVATION: float = 44.0
 ## Les cases à moins de cela de l’arrêt se retournent avec lui (m).
@@ -63,49 +61,42 @@ static func _liste(d: DonneesPlateau, id: String, brutes: Variant) -> Array[Stri
 	return res
 
 
-## Où la caméra s’arrête : au plus trois cases, chacune dans un quartier différent tant qu’il y en a.
-static func arrets(d: DonneesPlateau, cases: Array[String]) -> Array[String]:
-	var res: Array[String] = []
-	var vus: Array[String] = []
-	for neuf: bool in [true, false]:
-		for cid: String in cases:
-			if res.size() < ARRETS_MAX and not res.has(cid) and vus.has(d.quartier(cid)) != neuf:
-				res.append(cid)
-				vus.append(d.quartier(cid))
-	return res
+## Où la caméra s’arrête : la première case d’un quartier vu de face (la caméra n’a pas à tourner), sinon la première.
+static func arret(d: DonneesPlateau, cases: Array[String]) -> String:
+	for cid: String in cases:
+		if float(Plateau.YAW_QUARTIER.get(d.quartier(cid), 0.0)) == 0.0:
+			return cid
+	return "" if cases.is_empty() else cases[0]
 
 
 static func _cases(a: AnimateurPlateau, id: String, cases: Array[String], duree: float) -> void:
 	var p: Plateau = a.plateau
 	var d: DonneesPlateau = p.donnees
 	var reste: Array[String] = cases.duplicate()
-	var lieux: Array[String] = arrets(d, cases)
-	if id == "navettes":
-		lieux = _quais(p)
-	lieux = lieux.slice(0, clampi(floori(duree * PART_DE_PRES / ARRET_MIN_S), 1, ARRETS_MAX))
-	var pas: float = duree * PART_DE_PRES / maxf(lieux.size(), 1)
+	var cid: String = arret(d, _quais(p) if id == "navettes" else cases)
+	var pas: float = duree * PART_DE_PRES
 	if id == "chaos":
 		p.ciel_rouge(true, 0.7)
-	for i: int in range(lieux.size()):
-		var cid: String = lieux[i]
+	if cid != "":
 		var recul: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(p.yaw_pour_case(cid))) * float(RECUL.get(id, 0.0))
 		Cadrage.viser(p, d.position_case(cid) + recul + Vector3(0, 0.6, 0), Cadrage.centre(true, false, p.get_viewport().get_visible_rect().size), p.yaw_pour_case(cid), DISTANCE, ELEVATION)
-		await a._attendre(pas * 0.5)
-		Sons.jouer(str(SONS.get(id, "case_bleue")), i)
-		if i == 0:
-			if id == "navettes":    # les vaisseaux sortent du hangar ; l’état d’avant pouvait n’en compter aucun
-				p.navettes_par_tour = maxi(p.navettes_par_tour, 1)
-				p.afficher_navette_ouverte(maxi(p.navette_ouverte, 1))
-			else:
-				p.baches.decouvrir(id, duree * 0.3)
-		if id == "chaos":
-			p.camera.secouer(0.22, 0.7)
-		var groupe: Array = reste.filter(func(c: String) -> bool: return d.position_case(c).distance_to(d.position_case(cid)) < VOISINAGE)
-		groupe.sort_custom(func(x: String, y: String) -> bool: return d.position_case(x).distance_to(d.position_case(cid)) < d.position_case(y).distance_to(d.position_case(cid)))
+	await a._attendre(pas * 0.5)
+	Sons.jouer(str(SONS.get(id, "case_bleue")))
+	if id == "navettes":    # les vaisseaux sortent du hangar ; l’état d’avant pouvait n’en compter aucun
+		p.navettes_par_tour = maxi(p.navettes_par_tour, 1)
+		p.afficher_navette_ouverte(maxi(p.navette_ouverte, 1))
+	else:
+		p.baches.decouvrir(id, duree * 0.3)
+	if id == "chaos":
+		p.camera.secouer(0.22, 0.7)
+	if cid != "":
+		var ici: Vector3 = d.position_case(cid)
+		var groupe: Array = reste.filter(func(c: String) -> bool: return d.position_case(c).distance_to(ici) < VOISINAGE)
+		groupe.sort_custom(func(x: String, y: String) -> bool: return d.position_case(x).distance_to(ici) < d.position_case(y).distance_to(ici))
 		for k: int in range(groupe.size()):
 			_retourner(a, groupe[k], 0.1 * k)
 			reste.erase(groupe[k])
-		await a._attendre(pas * 0.5)
+	await a._attendre(pas * 0.5)
 	# vue large : le reste du plateau change en cascade, du centre vers les bords
 	p.camera.regler_yaw(0.0)
 	p.camera.ensemble(d.centre())
