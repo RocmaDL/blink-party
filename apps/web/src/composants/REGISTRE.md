@@ -699,6 +699,7 @@ Mots-clés : mini-carte, minicarte, bifurcation, trajet, quartier, attraction, 
 | `sens?` | `boolean` | `false` | Un chevron par lien : le sens de la marche. |
 | `prixBlink?` | `number \| null` | `null` | Prix du Blink pour ce joueur, écrit sous lui. |
 | `cotePion?` | `number` |  | Côté du pion du joueur, en unités du dessin ; les autres en ont les trois quarts. Par défaut, selon la variante. |
+| `echelle?` | `number` | `E` | Unités du dessin par unité du plateau : plus grand, les cases s’écartent sans grossir. Par défaut ECHELLE_PLAN. |
 | `cadrage?` | `CadrePlan` |  | Partie du plan à montrer (`cadreDuPlan`). Par défaut, tout ce que la variante doit montrer. |
 | `surAppui?` | `() => void` |  | La carte devient un bouton, par exemple pour ouvrir la grande. |
 | `etiquette?` | `string` | `"Carte du plateau"` | Ce que la carte montre, pour les lecteurs d’écran. |

@@ -4,8 +4,8 @@
 import type { Plateau } from "@blink/shared";
 import type { PointCarte } from "./gestes-carte.ts";
 
-/** Unités du dessin par unité du plateau. Une case ordinaire a 11 de rayon, sa voisine est à 39 au moins : 17 de vide entre deux cases, environ 16 px au zoom de départ de la carte. */
-export const ECHELLE_PLAN = 13;
+/** Unités du dessin par unité du plateau. Une case ordinaire a 11 de rayon, sa voisine est à 30 au moins. */
+export const ECHELLE_PLAN = 10;
 
 /** Rayon de toucher d’une case, en pixels de l’écran : 44 px de large, quel que soit le zoom. */
 const RAYON_TOUCHER_PX = 22;
@@ -21,7 +21,7 @@ export interface CadrePlan {
 
 export type Points = ReadonlyMap<string, PointCarte>;
 
-export const pointsDuPlan = (cases: Plateau["cases"]): Map<string, PointCarte> => new Map(cases.map((c) => [c.id, { x: c.x * ECHELLE_PLAN, y: c.y * ECHELLE_PLAN }]));
+export const pointsDuPlan = (cases: Plateau["cases"], echelle = ECHELLE_PLAN): Map<string, PointCarte> => new Map(cases.map((c) => [c.id, { x: c.x * echelle, y: c.y * echelle }]));
 
 /** Le cadre qui contient tout le plateau, avec la place des pions, qui se dressent au-dessus de leur case. */
 export function cadreDuPlan(points: Points, marge = 40, haut = 62): CadrePlan {

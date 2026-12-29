@@ -93,6 +93,8 @@ export interface PropsMiniCarte {
   prixBlink?: number | null;
   /** Côté du pion du joueur, en unités du dessin ; les autres en ont les trois quarts. Par défaut, selon la variante. */
   cotePion?: number;
+  /** Unités du dessin par unité du plateau : plus grand, les cases s’écartent sans grossir. Par défaut ECHELLE_PLAN. */
+  echelle?: number;
   /** Partie du plan à montrer (`cadreDuPlan`). Par défaut, tout ce que la variante doit montrer. */
   cadrage?: CadrePlan;
   /** La carte devient un bouton, par exemple pour ouvrir la grande. */
@@ -215,9 +217,9 @@ function PionSurCarte({ joueur, x, y, points, liens, cote, moi, actif, hors }: P
 }
 
 /** Le plateau vu de haut : où sont les pions, le Blink et les navettes à quai, et où mène chaque trajet. */
-export function MiniCarte({ plateau, joueurs, moiId, actifId = null, caseBlink, navettes = [], gains, itineraire = null, variante = "petite", trajets = [], trajetChoisi = null, surTrajet, tournesol = null, citerne = null, pousses = [], quartiers = [], quartierChoisi = null, surQuartier, pieges = [], atteignables, nombres = true, caseChoisie = null, sens = false, prixBlink = null, cotePion, cadrage, surAppui, etiquette = "Carte du plateau" }: PropsMiniCarte) {
+export function MiniCarte({ plateau, joueurs, moiId, actifId = null, caseBlink, navettes = [], gains, itineraire = null, variante = "petite", trajets = [], trajetChoisi = null, surTrajet, tournesol = null, citerne = null, pousses = [], quartiers = [], quartierChoisi = null, surQuartier, pieges = [], atteignables, nombres = true, caseChoisie = null, sens = false, prixBlink = null, cotePion, cadrage, echelle = E, surAppui, etiquette = "Carte du plateau" }: PropsMiniCarte) {
   const { points, chemins, zones, sorties, fleches } = useMemo(() => {
-    const pts = new Map(plateau.cases.map((c) => [c.id, { x: c.x * E, y: c.y * E }]));
+    const pts = new Map(plateau.cases.map((c) => [c.id, { x: c.x * echelle, y: c.y * echelle }]));
     const entre = (l: { de: string; vers: string }) => ligne([pts.get(l.de), pts.get(l.vers)].filter((p): p is Point => !!p));
     const sols = plateau.liens.filter((l) => l.navette === undefined);
     const quartier = new Map(plateau.cases.map((c) => [c.id, c.quartier]));
@@ -237,7 +239,7 @@ export function MiniCarte({ plateau, joueurs, moiId, actifId = null, caseBlink, 
       zones: parQuartier,
       fleches: chevrons(sols, pts),
     };
-  }, [plateau]);
+  }, [plateau, echelle]);
   const lire = (ids: readonly string[]) => ids.map((id) => points.get(id)).filter((p): p is Point => !!p);
   const vols = useMemo(() => new Map(plateau.liens.flatMap((l) => {
     const [a, b] = [points.get(l.de), points.get(l.vers)];
@@ -407,7 +409,7 @@ export function MiniCarte({ plateau, joueurs, moiId, actifId = null, caseBlink, 
         </g>
       ))}
       {citerne !== null && citerne > 0 && !viser && reservoir && (!compare || surTrajets.has(reservoir.id)) && (
-        <g className="bp-mini-carte__citerne" transform={`translate(${reservoir.x * E} ${reservoir.y * E + (compare ? 25 : 37)})`}>
+        <g className="bp-mini-carte__citerne" transform={`translate(${reservoir.x * echelle} ${reservoir.y * echelle + (compare ? 25 : 37)})`}>
           <rect x={-larg / 2} y={-13} width={larg} height={26} rx={13} />
           <circle cx={-larg / 2 + 14} r={7.5} />
           <text x={larg / 2 - 9} dy="0.36em" textAnchor="end">{citerne}</text>

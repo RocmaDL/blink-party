@@ -2049,6 +2049,13 @@
           "role": "Côté du pion du joueur, en unités du dessin ; les autres en ont les trois quarts. Par défaut, selon la variante."
         },
         {
+          "nom": "echelle",
+          "type": "number",
+          "requis": false,
+          "defaut": "E",
+          "role": "Unités du dessin par unité du plateau : plus grand, les cases s’écartent sans grossir. Par défaut ECHELLE_PLAN."
+        },
+        {
           "nom": "cadrage",
           "type": "CadrePlan",
           "requis": false,

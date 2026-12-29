@@ -43,6 +43,8 @@ const K_MAX = 2.8;
 /** Largeur du plateau montrée au départ, en unités du dessin : six ou sept cases autour de soi. */
 const LARGEUR_DEPART = 300;
 const DUREE_MS = 320;
+/** Cases écartées pour qu’on les lise au doigt : une voisine à 75 au moins, soit environ 60 px de vide au zoom de départ. */
+const ECHELLE_CARTE = 25;
 /** Place des boutons à droite de la carte, et marge autour de ce qu’on cadre (px). */
 const OUTILS_PX = 72;
 const MARGE_PX = 40;
@@ -58,7 +60,7 @@ const limites = (l: number, h: number) => (cadre: { largeur: number; hauteur: nu
 export function CartePlateau({ etiquette, caseChoisie, surCase, reperes = [], reprendre, surVue, aMontrer = null, children, ...carte }: PropsCartePlateau) {
   const { plateau, joueurs, moiId, caseBlink } = carte;
   const plan = useMemo(() => {
-    const points = pointsDuPlan(plateau.cases);
+    const points = pointsDuPlan(plateau.cases, ECHELLE_CARTE);
     return { points, cadre: cadreDuPlan(points) };
   }, [plateau.cases]);
   const { points, cadre } = plan;
@@ -175,7 +177,7 @@ export function CartePlateau({ etiquette, caseChoisie, surCase, reperes = [], re
       <div className="bp-carte-plateau__cadre">
         <div ref={fenetre} className="bp-carte-plateau__fenetre">
           <div ref={feuille} className="bp-carte-plateau__feuille">
-            <MiniCarte {...carte} variante="grande" sens cadrage={cadre} cotePion={cote} nombres={cote < 60} caseChoisie={caseChoisie} etiquette={etiquette} />
+            <MiniCarte {...carte} variante="grande" echelle={ECHELLE_CARTE} sens cadrage={cadre} cotePion={cote} nombres={cote < 60} caseChoisie={caseChoisie} etiquette={etiquette} />
           </div>
         </div>
         <div className="bp-carte-plateau__outils">
