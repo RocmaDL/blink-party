@@ -18,7 +18,7 @@ import { caVaSauter } from "../src/mini-jeux/ca-va-sauter.js";
 import { courantsAvec, enCapitales, existe, LETTRES } from "../src/mini-jeux/ca-va-sauter-dico/index.js";
 import { MOTS_COURANTS } from "../src/mini-jeux/ca-va-sauter-dico/courants.js";
 import { NOMBRE_DE_MOTS } from "../src/mini-jeux/ca-va-sauter-dico/mots.js";
-import { CADENCE_MAX, cadence, tension, tirerHumeur } from "../src/mini-jeux/ca-va-sauter-tension.js";
+import { avantNonRetour, CADENCE_MAX, cadence, chauffe, tensionMontante, tensionPanique, tirerHumeur } from "../src/mini-jeux/ca-va-sauter-tension.js";
 import type { ModuleMiniJeu } from "../src/mini-jeux/contrat.js";
 import { RACINE } from "./conformite/criteres.js";
 import { PartieEssai, verifierMiniJeu } from "./conformite/verifier.js";
@@ -58,6 +58,18 @@ function passages(p: PartieEssai): { tour: number; id: string; lettres: string; 
       if (v.mode === "tour") dernier.tensions.push({ t: v.tension, a: v.a });
       else if (v.mode === "boum" && !dernier.saute) [dernier.finA, dernier.saute] = [v.a, true];
     }
+  }
+  return liste;
+}
+
+/** Chaque bombe, de son premier passage à son explosion : les vues de la télé tant que quelqu’un cherche. */
+function bombes(p: PartieEssai): { vues: (Jeu & { a: number })[]; boumA: number }[] {
+  const liste: ReturnType<typeof bombes> = [];
+  let vues: (Jeu & { a: number })[] = [];
+  let sautee = false;
+  for (const v of vuesJeu(p)) {
+    if (v.mode === "tour") vues.push(v), (sautee = false);
+    else if (v.mode === "boum" && !sautee) liste.push({ vues, boumA: v.a }), (vues = []), (sautee = true);
   }
   return liste;
 }
@@ -104,7 +116,7 @@ verifierMiniJeu<VueTelephoneCaVaSauter, string>(caVaSauter, {
   parfait: ({ vue, reponse, maintenant }) =>
     vue.etape !== "jeu" ? null : vue.aMoi ? { tour: vue.tour, mot: reponse } : vue.place !== null && maintenant % SAUTER_SOUFFLE_MS < 100 ? { souffle: true } : null,
   choixPublics: "Chacun tape devant tout le monde : la télé et les téléphones montrent la frappe en direct, comme à voix haute.",
-  delaisCourts: "La bombe qui saute sans prévenir EST le jeu : un joueur a de 5 à 24 secondes pour trouver un mot, et la peur vient de là.",
+  delaisCourts: "La bombe qui saute sans prévenir EST le jeu : une fois la panique lancée, il reste de 5 à 13 secondes et personne ne sait combien. La peur vient de là.",
 
   regle: {
     "mot accepté : la bombe passe au suivant du cercle, avec d’autres lettres": (t) => {
@@ -196,6 +208,44 @@ verifierMiniJeu<VueTelephoneCaVaSauter, string>(caVaSauter, {
         expect(debout(tele(p))).toHaveLength(n);
         expect(jusquaMode(p, "boum").fait).toMatchObject({ elimine: true });
       }
+    },
+    "la tension ne redescend jamais, et chaque bombe finit en panique, tout près de 1": (t) => {
+      const [paliers, finales]: [number[], number[]] = [[], []];
+      for (const n of [3, 4, 6, 8]) for (let graine = 1; graine <= 8; graine++) {
+        const p = t.partie(n, { humains: 0, graine });
+        p.finir();
+        for (const { vues } of bombes(p)) {
+          vues.forEach((v, i) => expect(v.tension, `n=${n} graine=${graine}`).toBeGreaterThanOrEqual(vues[i - 1]?.tension ?? 0));
+          paliers.push(new Set(vues.map((v) => v.tension)).size);
+          finales.push(vues.at(-1)!.tension);
+        }
+      }
+      expect(Math.min(...finales)).toBeGreaterThanOrEqual(0.95);
+      expect(moyenne(paliers)).toBeGreaterThan(20);
+    },
+    "un mot trouvé en pleine panique refile la bombe sans la calmer : elle reste perdue": (t) => {
+      const p = t.partie(4);
+      jouer(p, () => faits(p).length >= 4);
+      p.jusqua(() => tele(p).tension >= SAUTER_PANIQUE, "la panique");
+      const [avant, a] = [tele(p), p.maintenant];
+      expect(envoyerMot(p)).toBeNull();
+      expect(tele(p)).toMatchObject({ mode: "tour", fait: { type: "valide", inExtremis: true } });
+      expect(tele(p).tension).toBeGreaterThanOrEqual(avant.tension);
+      expect(tele(p).actifId).not.toBe(avant.actifId);
+      jusquaMode(p, "boum");
+      expect(p.maintenant - a).toBeLessThan(13_500);
+    },
+    "qui sèche chauffe la bombe plus vite que qui répond": (t) => {
+      const restes = [2_000, 9_000].map((delai) => {
+        const p = t.partie(4, { graine: 3 });
+        jouer(p, () => faits(p).length === 4);
+        const depart = p.maintenant;
+        p.avancer(delai);
+        envoyerMot(p);
+        jusquaMode(p, "boum");
+        return p.maintenant - depart - delai;
+      });
+      expect(restes[1]).toBeLessThan(restes[0]! - 2_000);
     },
     "ensuite, une bombe laisse 5 s, puis de moins en moins quand la mèche est brûlée, sans descendre sous 1,8 s": (t) => {
       let courts = 0;
@@ -529,6 +579,14 @@ verifierMiniJeu<VueTelephoneCaVaSauter, string>(caVaSauter, {
       jouer(p, () => p.etat.sousPhase !== "jeu", (id) => id !== parti, 1_000);
       expect(p.classement.at(-1)).toBe(parti);
     },
+    "un absent éliminé à trois : la télé annonce le duel, et la nouvelle bombe repart de zéro": (t) => {
+      const p = t.partie(3);
+      jusquaTour(p);
+      p.deconnecter("j3");
+      jouer(p, () => debout(tele(p)).length === 2, (id) => id !== "j3", 1_000);
+      expect(explosions(p)).toEqual([]);
+      expect(tele(p)).toMatchObject({ mode: "depart", tension: 0 });
+    },
     "deux joueurs partis sur cinq : ils finissent derniers, et la partie va au bout sans les attendre": (t) => {
       const p = t.partie(5);
       jusquaTour(p);
@@ -598,7 +656,7 @@ verifierMiniJeu<VueTelephoneCaVaSauter, string>(caVaSauter, {
   },
 
   temps: {
-    "de 3 à 5 minutes à quatre joueurs, 6 minutes au plus à huit, sans jamais atteindre le garde-fou": (t) => {
+    "de 2 à 3 minutes à quatre joueurs, 6 minutes au plus à huit, sans jamais atteindre le garde-fou": (t) => {
       const mediane = (n: number): number => {
         const durees: number[] = [];
         for (let graine = 1; graine <= 15; graine++) {
@@ -610,8 +668,8 @@ verifierMiniJeu<VueTelephoneCaVaSauter, string>(caVaSauter, {
         return durees.sort((a, b) => a - b)[7]!;
       };
       const [quatre, huit] = [mediane(4), mediane(8)];
-      expect(quatre).toBeGreaterThanOrEqual(170_000);
-      expect(quatre).toBeLessThanOrEqual(300_000);
+      expect(quatre).toBeGreaterThanOrEqual(115_000);
+      expect(quatre).toBeLessThanOrEqual(190_000);
       expect(huit).toBeGreaterThan(quatre);
     },
     "de trois à huit joueurs, muets ou très rapides : la partie finit seule, loin du garde-fou": (t) => {
@@ -661,30 +719,26 @@ verifierMiniJeu<VueTelephoneCaVaSauter, string>(caVaSauter, {
           expect(v.tension).toBeLessThanOrEqual(1);
         }
       }
-      const connues = "etape mode tour joueurs joueurId place mots lettres actifId frappe fait n type mot raison elimine exemple pourquoi inExtremis tension sommet combo duel entrainement souffle souffles aMoi avantMoi debout".split(" ");
+      const connues = "etape mode tour joueurs joueurId place mots lettres actifId frappe fait n type mot raison elimine exemple pourquoi inExtremis tension combo duel entrainement souffle souffles aMoi avantMoi debout".split(" ");
       expect([...cles].filter((c) => !connues.includes(c))).toEqual([]);
     },
-    "la tension ne trahit pas l’instant : en pleine panique, il reste de presque rien à plus de dix secondes, et parfois elle retombe": (t) => {
-      const restes: number[] = [];
-      let sauves = 0;
+    "la panique annonce l’explosion sans dire quand : de 5 s à plus de 12 s, et la tension touche 1 à un moment imprévisible": (t) => {
+      const [paniques, aBloc]: [number[], number[]] = [[], []];
       for (let graine = 1; graine <= 30; graine++) {
         const p = t.partie(3 + (graine % 6), { humains: 0, graine });
         p.finir();
-        const boums = explosions(p).map((f) => f.a);
-        for (const x of passages(p)) {
-          const entree = x.tensions.find((y) => y.t >= SAUTER_PANIQUE);
-          if (!entree) continue;
-          if (!x.saute) sauves++;
-          const boum = boums.find((a) => a >= entree.a);
-          if (boum !== undefined) restes.push(boum - entree.a);
+        for (const { vues, boumA } of bombes(p)) {
+          paniques.push(boumA - vues.find((v) => v.tension >= SAUTER_PANIQUE)!.a);
+          aBloc.push(boumA - (vues.find((v) => v.tension === 1)?.a ?? boumA));
         }
       }
-      restes.sort((a, b) => a - b);
-      const part = (q: number): number => restes[Math.floor(restes.length * q)]!;
-      expect(restes.length).toBeGreaterThan(80);
-      expect(part(0.1)).toBeLessThan(3_500);
-      expect(part(0.9)).toBeGreaterThan(9_000);
-      expect(sauves).toBeGreaterThan(20);
+      for (const l of [paniques, aBloc]) l.sort((x, y) => x - y);
+      const part = (l: number[], q: number): number => l[Math.floor(l.length * q)]!;
+      expect(paniques.length).toBeGreaterThan(80);
+      expect(paniques[0]).toBeGreaterThanOrEqual(4_400);
+      expect(part(paniques, 0.9) - part(paniques, 0.1)).toBeGreaterThan(4_000);
+      expect(part(aBloc, 0.1)).toBeLessThan(800);
+      expect(part(aBloc, 0.9)).toBeGreaterThan(3_000);
     },
     "aucune vue ne contient un mot valable pas encore dit, sauf ce que le joueur est en train de taper": (t) => {
       let lus = 0;
@@ -796,20 +850,43 @@ describe("« Ça va sauter » : la tension, calcul pur", () => {
     expect(cadence(Array.from({ length: 30 }, (_, i) => 41_000 + i * 200), 50_000)).toBe(1);
   });
 
-  it("reste entre 0 et 1, monte avec la mèche brûlée et avec la cadence", () => {
+  const combustion = { meche: 50_000, repit: 3_500, secheresse: 10_000 };
+
+  it("monte avec la chaleur, avec la cadence et avec le fond, sans jamais atteindre la panique avant le point de non-retour", () => {
     for (const h of humeurs) {
-      const montee = pas.map((b) => tension(b, 0, 0, h, 3));
-      expect(montee.every((x, i) => x >= 0 && x <= 1 && (i === 0 || x >= montee[i - 1]! - 0.011))).toBe(true);
-      expect(montee.at(-1)! - montee[0]!).toBeGreaterThan(0.45);
-      for (const b of [0.1, 0.4, 0.7]) expect(tension(b, 1, 0, h, 3)).toBeGreaterThan(tension(b, 0, 0, h, 3));
+      const montee = pas.map((c) => tensionMontante(c, 0, 0, h));
+      expect(montee[0]).toBe(0);
+      expect(montee.every((x, i) => i === 0 || x >= montee[i - 1]!)).toBe(true);
+      for (const c of [0.1, 0.4, 0.7]) {
+        expect(tensionMontante(c, 1, 0, h)).toBeGreaterThan(tensionMontante(c, 0, 0, h));
+        expect(tensionMontante(c, 0, 0.3, h)).toBeGreaterThan(tensionMontante(c, 0, 0, h));
+      }
+      expect(tensionMontante(1, 1, 0.34, h)).toBeLessThan(SAUTER_PANIQUE);
     }
   });
 
-  it("à mèche égale, deux bombes ne montrent pas la même tension", () => {
-    for (const b of [0.5, 0.8, 1]) {
-      const vues = humeurs.map((h) => tension(b, 0.4, 0, h, 7));
-      expect(Math.max(...vues) - Math.min(...vues), `mèche brûlée à ${b}`).toBeGreaterThan(0.12);
+  it("passé le point de non-retour, elle file de la panique à 1, et l’atteint au plus tard à l’explosion", () => {
+    for (const h of humeurs) {
+      const montee = pas.map((e) => tensionPanique(e, h));
+      expect(montee[0]).toBe(SAUTER_PANIQUE);
+      expect(montee.every((x, i) => i === 0 || x >= montee[i - 1]!)).toBe(true);
+      expect(montee.at(-1)).toBe(1);
+      expect(tensionPanique(3, h)).toBe(1);
     }
+  });
+
+  it("garder la bombe la chauffe de plus en plus vite, et le point de non-retour se calcule au plus juste", () => {
+    const parSeconde = [1, 5, 9].map((s) => chauffe((s + 1) * 1000, combustion) - chauffe(s * 1000, combustion));
+    expect(parSeconde[1]).toBeGreaterThan(parSeconde[0]!);
+    expect(parSeconde[2]).toBeGreaterThan(parSeconde[1]!);
+    for (const c of [0, 0.3, 0.8, 0.99]) expect(c + chauffe(avantNonRetour(c, combustion), combustion)).toBeCloseTo(1, 6);
+    expect(avantNonRetour(1, combustion)).toBe(0);
+  });
+
+  it("à chaleur égale, deux bombes ne montrent pas la même tension", () => {
+    const ecart = (vues: number[]): number => Math.max(...vues) - Math.min(...vues);
+    expect(ecart(humeurs.map((h) => tensionMontante(0.5, 0.4, 0, h)))).toBeGreaterThan(0.08);
+    expect(ecart(humeurs.map((h) => tensionPanique(0.6, h)))).toBeGreaterThan(0.03);
   });
 });
 

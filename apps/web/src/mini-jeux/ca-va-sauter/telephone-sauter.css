@@ -7,6 +7,9 @@
 .cvs-tel-jeu { container: sauter / size; position: relative; isolation: isolate; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .cvs-tel-chaleur { position: absolute; inset: 0; z-index: -1; opacity: 0; background: linear-gradient(var(--d-braise), var(--c-nuit) 130%); transition: opacity 500ms linear; }
 .cvs-tel-jeu[data-palier="panique"] .cvs-tel-chaleur { background: linear-gradient(var(--j-tomate), var(--d-braise) 70%); }
+/* Le point de non-retour, sur tous les téléphones : le bord s’assombrit et respire, une fois par seconde au plus vite. */
+.cvs-tel-alarme { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse 95% 70% at 50% 34%, transparent 30%, var(--c-rue) 120%); animation: cvs-tel-alarme 500ms ease-in-out infinite alternate; }
+.cvs-tel-yeux { position: absolute; left: 0; top: 25cqh; z-index: -1; width: 100%; height: auto; pointer-events: none; opacity: calc(var(--folie) * 1.6); transform-origin: 50% 60%; transform: scale(calc(0.86 + var(--folie) * 0.2)); transition: opacity 500ms linear, transform 500ms linear; }
 /* Sur fond chaud, le texte doux ne se lit plus : tout passe en clair. */
 .cvs-tel-jeu[data-palier="alerte"], .cvs-tel-jeu[data-palier="panique"] { --texte-doux: var(--c-lampe); }
 
@@ -22,7 +25,7 @@
 .cvs-tel-tour > .cvs-tel-lettres--annonce { font-size: 38px; }
 /* Quatre dixièmes de silence, comme à la télé, puis « Boum ! » à la place des lettres. */
 .cvs-tel-tour > .cvs-tel-lettres--boum { font-size: clamp(38px, 14cqw, 56px); animation: cvs-tel-boum 320ms 400ms var(--courbe-rebond) both; }
-.cvs-tel-jeu[data-palier="panique"] .cvs-tel-tour--moi > .cvs-tel-lettres { animation: cvs-tel-bat 440ms ease-in-out infinite alternate; }
+.cvs-tel-jeu[data-palier="panique"] .cvs-tel-tour > .cvs-tel-lettres:not(.cvs-tel-lettres--boum) { animation: cvs-tel-tremble 190ms linear infinite; }
 .cvs-tel-frappe { flex: 1 1 48px; min-height: 44px; max-height: 84px; display: flex; align-items: center; justify-content: center; padding: 0 var(--e-3); font: 700 var(--taille)/1.25 var(--police-texte); }
 .cvs-tel-frappe__vide { font-size: var(--tel-bouton); font-weight: 400; color: var(--texte-doux); }
 .cvs-tel-retour { flex: none; min-height: 28px; display: grid; place-items: center; padding: 0 var(--e-3); margin-bottom: var(--e-2); font: 400 var(--tel-texte)/1.25 var(--police-texte); color: var(--texte-doux); }
@@ -48,8 +51,9 @@
 /* « À TOI ! » et les lettres claquent sur tout l’écran, puis s’effacent ; aucun appui n’est arrêté. */
 .cvs-tel-jeu .cvs-tel-claque { position: absolute; inset: 0; z-index: 2; margin: 0; display: grid; align-content: center; justify-items: center; gap: var(--e-4); pointer-events: none; background: var(--c-store); color: var(--c-nuit); font: 800 60px/1 var(--police-titre); letter-spacing: var(--approche-titre); opacity: 0; animation: cvs-tel-claque 700ms var(--courbe-sortie); }
 .cvs-tel-claque b { padding: 14px var(--e-6) 18px; border: 4px solid var(--c-nuit); border-radius: var(--r-carte); background: var(--c-lampe); font-size: 96px; letter-spacing: 0.02em; }
-/* L’éclair de l’explosion, une fois, derrière ce qui se lit. */
-.cvs-tel-eclair { position: absolute; inset: 0; z-index: -1; background: var(--c-lampe); opacity: 0; pointer-events: none; animation: cvs-tel-eclair 800ms 400ms ease-out; }
+/* L’explosion, une fois, derrière ce qui se lit : un blanc, puis le feu. Celui qui saute est secoué avec ; le clavier, jamais. */
+.cvs-tel-eclair { position: absolute; inset: 0; z-index: -1; background: radial-gradient(circle at 50% 40%, var(--c-lampe) 20%, var(--c-cueillette) 48%, var(--j-tomate) 90%); opacity: 0; pointer-events: none; animation: cvs-tel-eclair 1500ms 400ms ease-out; }
+.cvs-tel-jeu:has(> .cvs-tel-eclair) > .cvs-tel-hors { animation: cvs-tel-seisme 1200ms 400ms linear; }
 
 /* ---------- Sauté ---------- */
 .cvs-tel-hors { flex: 1; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-evenly; align-items: center; gap: var(--e-3); padding: var(--e-4) var(--tel-marge) calc(var(--e-5) + var(--bas-sur, 0px)); text-align: center; }
@@ -64,12 +68,14 @@
 .cvs-tel-hors__compte { font: 400 var(--tel-texte)/1.3 var(--police-texte); color: var(--texte-doux); }
 
 @keyframes cvs-tel-boum { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: none; } }
-@keyframes cvs-tel-eclair { from { opacity: 0.85; } to { opacity: 0; } }
-@keyframes cvs-tel-bat { from { transform: none; } to { transform: scale(1.06); } }
+@keyframes cvs-tel-eclair { 0% { opacity: 1; } 25% { opacity: 0.92; } 100% { opacity: 0; } }
+@keyframes cvs-tel-seisme { 0%, 100% { transform: none; } 6% { transform: translate(-22px, 14px) rotate(-3deg); } 14% { transform: translate(20px, -13px) rotate(2.6deg); } 24% { transform: translate(-16px, -9px) rotate(-2deg); } 36% { transform: translate(12px, 8px) rotate(1.4deg); } 52% { transform: translate(-8px, 5px); } 72% { transform: translate(4px, -3px); } }
+@keyframes cvs-tel-alarme { from { opacity: 0.35; } to { opacity: 0.9; } }
+@keyframes cvs-tel-tremble { 0%, 100% { transform: translate(calc(1px + var(--folie) * 3px), 1px) rotate(calc(var(--folie) * 1.4deg)); } 25% { transform: translate(calc(-1px - var(--folie) * 4px), -1px) rotate(calc(var(--folie) * -1.6deg)); } 50% { transform: translate(calc(1px + var(--folie) * 4px), 0) rotate(calc(var(--folie) * 1.1deg)); } 75% { transform: translate(calc(-1px - var(--folie) * 3px), 2px) rotate(calc(var(--folie) * -1.2deg)); } }
 @keyframes cvs-tel-claque { 0% { opacity: 0; transform: scale(1.5); } 14% { opacity: 1; transform: none; } 68% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(0.96); } }
 @media (prefers-reduced-motion: reduce) {
-  .cvs-tel-jeu[data-palier="panique"] .cvs-tel-tour--moi > .cvs-tel-lettres { animation: none; }
+  .cvs-tel-jeu[data-palier="panique"] .cvs-tel-tour > .cvs-tel-lettres, .cvs-tel-alarme { animation: none !important; }
   .cvs-tel-jeu .cvs-tel-claque, .cvs-tel-eclair { display: none; }
-  .cvs-tel-tour > .cvs-tel-lettres--boum { animation: none; }
-  .cvs-tel-chaleur, .cvs-tel-touches, .cvs-tel-hors__bombe { transition: none; }
+  .cvs-tel-tour > .cvs-tel-lettres--boum, .cvs-tel-jeu:has(> .cvs-tel-eclair) > .cvs-tel-hors { animation: none; }
+  .cvs-tel-chaleur, .cvs-tel-yeux, .cvs-tel-touches, .cvs-tel-hors__bombe { transition: none; }
 }

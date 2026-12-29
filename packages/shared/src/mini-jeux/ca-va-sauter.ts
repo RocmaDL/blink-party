@@ -7,7 +7,7 @@ import type { IssueMiniJeu } from "./issue.js";
 
 export const ID_CA_VA_SAUTER = "ca-va-sauter";
 
-/** Même mèche brûlée, celui qui reçoit la bombe a ce temps. Il rétrécit à chaque passage de plus : ça finit par sauter. */
+/** Même en pleine panique, celui qui reçoit la bombe a ce temps. Il rétrécit à chaque passage de plus : ça finit par sauter. */
 export const SAUTER_TOUR_MIN_MS = 5000;
 /** Première fois qu’on reçoit la bombe : elle est encore froide. Rien trouvé au bout de ce temps, elle passe sans sauter. */
 export const SAUTER_PREMIER_TOUR_MS = 15_000;
@@ -15,7 +15,7 @@ export const SAUTER_PREMIER_TOUR_MS = 15_000;
 export const SAUTER_MOT_MAX = 25;
 /** Un éliminé souffle sur la bombe une fois par période. */
 export const SAUTER_SOUFFLE_MS = 3000;
-/** À partir de cette tension, c’est la panique, à la télé comme au téléphone. */
+/** À partir de cette tension, c’est la panique, à la télé comme au téléphone : la bombe a passé le point de non-retour. */
 export const SAUTER_PANIQUE = 0.8;
 
 /** Pourquoi un mot est refusé. On peut retenter autant de fois qu’on veut avant l’explosion. */
@@ -67,12 +67,10 @@ export interface BombeSauter {
   frappe: string;
   fait: FaitSauter | null;
   /**
-   * De 0 à 1, brouillée exprès : la part de mèche brûlée et la cadence des mots. C’est tout ce qu’on saura : l’heure de
-   * l’explosion ne sort jamais du serveur.
+   * De 0 à 1, et jamais en baisse pour une même bombe. Dès `SAUTER_PANIQUE`, elle est perdue pour tout le monde : elle saute
+   * dans les secondes qui viennent, sans qu’on sache quand. L’heure de l’explosion ne sort jamais du serveur.
    */
   tension: number;
-  /** La plus haute tension déjà montrée par cette bombe : la voix ne parle qu’à un nouveau sommet. */
-  sommet: number;
   /** Mots trouvés coup sur coup, à toute vitesse, par toute la table : 0, puis 2, 3, 4… */
   combo: number;
   /** Plus que deux joueurs debout. */

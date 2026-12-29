@@ -1,8 +1,9 @@
 "use client";
 
 // « Ça va sauter » à la télé : la bombe au centre, les joueurs en cercle, le mot tapé en direct dans un cartouche qui ne bouge pas.
-// Tout s’affole par paliers (`data-palier`), sauf ce qu’il faut lire : le bandeau, les lettres, le mot.
-// Texte de 36 px au moins ; mouvement en transform et opacity seulement (voir DESIGN.md). La voix : voix.ts.
+// Tout s’affole avec la tension (`data-palier`, `--tension`, puis `--folie` après le point de non-retour), sauf ce qu’il faut lire :
+// le bandeau, les lettres, le mot, posés hors de la caméra. Texte de 36 px au moins. L’image se déchire par un filtre, le temps
+// d’une panne : exception écrite dans DESIGN.md. Aucune voix pendant ce jeu.
 
 import { useEffect, useState, type CSSProperties } from "react";
 import type { JoueurSauter, VueTeleCaVaSauter } from "@blink/shared";
@@ -12,10 +13,11 @@ import type { PropsMiniJeuTele } from "../types";
 import { lireVue } from "../vue";
 import { Bombe } from "./bombe";
 import { Mot } from "./dessins";
-import { angleSuivant, BOMBE, bondVers, DUEL, dureeDuVol, FIGE_MS, gonfle, grosPlan, placesDuCercle, placesDuDuel, raisonCourte, rayonAiguille, tailleDesLettres, tailleDuMot, type Palier, type Place } from "./logique";
-import { usePalier } from "./palier";
+import { angleSuivant, BOMBE, bondVers, cassures, DUEL, dureeDuVol, FIGE_MS, folieDe, gonfle, grosPlan, impacts, palierDe, placesDuCercle, placesDuDuel, puissance, raisonCourte, rayonAiguille, tailleDesLettres, tailleDuMot, type Palier, type Place } from "./logique";
+import { FiltresPanne, Neige, usePouls } from "./pouls";
+import { TeleBrasier, TeleDebris, TeleEnfer } from "./explosion";
 import { useSonBombe } from "./son-bombe";
-import { TeleChampignon, TeleDecor, TeleInstruments, TeleParticules } from "./tele-decor";
+import { TeleAlerte, TeleDecor, TeleEssaim, TeleGueule, TeleInstruments, TeleParticules, TeleVerre } from "./tele-decor";
 import "./tele-sauter.css";
 
 type VueJeu = Extract<VueTeleCaVaSauter, { etape: "jeu" }>;
@@ -74,8 +76,8 @@ function useVentNeuf(n: number | null, explose: boolean): number | null {
   return explose || n === vu ? null : n;
 }
 
-/** La victime vient au milieu, devant le champignon ; celui qui était assis là se pousse. */
-const VICTIME: Place = { x: 864, y: 770, angle: 180 };
+/** La victime vient au milieu, devant la colonne de feu ; celui qui était assis là se pousse. */
+const VICTIME: Place = { x: 864, y: 824, angle: 180 };
 const POUSSE = 340;
 const PION_VICTIME = 200;
 
@@ -87,9 +89,9 @@ function TeleScene({ v, joueur }: { v: VueJeu; joueur: (id: string) => JoueurAff
   // Le dernier mot déjà là quand l’écran s’ouvre (pause, télé rechargée) ne vole pas une deuxième fois.
   const [dejaVole] = useState(fait?.n ?? null);
   const vent = useVentNeuf(v.souffle?.n ?? null, phase !== null);
-  const sautes = v.joueurs.filter((j) => j.place !== null).length;
-  const palier = usePalier(v.tension, sautes, v.mode === "boum");
-  useSonBombe(v, palier);
+  const palier = palierDe(v.tension);
+  const { camera, tunnel, noir, neige, battre } = usePouls();
+  useSonBombe(v, battre);
 
   const cercle = placesDuCercle(v.joueurs.length);
   const debout = v.joueurs.flatMap((j, i) => (j.place === null || j.joueurId === boum?.joueurId ? [i] : []));
@@ -111,18 +113,25 @@ function TeleScene({ v, joueur }: { v: VueJeu; joueur: (id: string) => JoueurAff
   const affole = enJeu ? palier : "calme";
   const grave = (affole === "alerte" || affole === "panique") && !souffle;
   const rafale = vent === null ? "cvs-tele-rafale" : vent % 2 ? "cvs-tele-rafale cvs-tele-rafale--a" : "cvs-tele-rafale cvs-tele-rafale--b";
-  const style = { ["--pion" as string]: `${pion}px`, ["--tension" as string]: v.tension, ["--vol" as string]: `${dureeDuVol(v.combo)}ms` } as CSSProperties;
+  // Le regard se resserre entre la bombe et celui qui la tient.
+  const foyer = chez && enJeu ? { x: (bombe.x * 2 + chez.x) / 3, y: (bombe.y * 2 + chez.y) / 3 } : BOMBE;
+  const sautes = v.joueurs.filter((j) => j.place !== null).length;
+  const chocs = v.entrainement ? 0 : impacts(sautes);
+  const force = boum ? puissance(v.tension, sautes, v.joueurs.length, v.entrainement) : 0;
+  const style = { ["--pion" as string]: `${pion}px`, ["--tension" as string]: v.tension, ["--puissance" as string]: force, ["--folie" as string]: enJeu && !souffle ? folieDe(v.tension) : 0, ["--vol" as string]: `${dureeDuVol(v.combo)}ms` } as CSSProperties;
 
   return (
     <div className={`cvs-tele-scene${phase ? ` cvs-tele-scene--${phase}` : ""}`} data-palier={souffle ? "calme" : affole} style={style}>
-      <TeleDecor palier={souffle ? "calme" : affole} />
-      {souffle && <div className="cvs-tele-eclair" aria-hidden="true" />}
+      <FiltresPanne />
+      <div ref={camera} className="cvs-tele-camera"><div className="cvs-tele-roulis">
+      <TeleDecor palier={souffle ? "calme" : affole} tension={v.tension} vers={chez && enJeu ? (chez.x - BOMBE.x) / BOMBE.x : 0} />
+      {/* Posé dès l’image figée, invisible : la télé prépare ses grands dessins pendant que rien ne bouge. */}
+      {phase && <TeleEnfer />}
       {souffle ? <TeleParticules genre="cendres" /> : grave && <TeleParticules genre="braises" />}
 
       {/* Un souffle secoue une fois ; la tension tremble sans arrêt. Deux boîtes : les deux se cumulent. */}
       <div className={rafale}>
         <div className="cvs-tele-tremble">
-          {souffle && <TeleChampignon />}
           {grave && <TeleInstruments tension={v.tension} />}
           <ul className="cvs-tele-cercle" aria-label="Joueurs">
             {v.joueurs.map((j, i) => {
@@ -139,6 +148,14 @@ function TeleScene({ v, joueur }: { v: VueJeu; joueur: (id: string) => JoueurAff
         </div>
       </div>
 
+      {!souffle && chocs > 0 && <TeleVerre nombre={chocs} use />}
+      {grave && chez && <TeleEssaim tension={v.tension} x={chez.x} y={chez.y} />}
+
+      {/* Le noir se referme autour de la bombe ; au point de non-retour, il prend tout, sauf elle. */}
+      {!souffle && <div className="cvs-tele-tunnel" style={{ transform: `translate(${foyer.x}px, ${foyer.y}px)` }} aria-hidden="true"><i ref={tunnel} /></div>}
+      <i ref={noir} className="cvs-tele-noir" aria-hidden="true" />
+      {affole === "panique" && !souffle && <TeleGueule />}
+
       {!souffle && (
         <div className="cvs-tele-centre" style={{ transform: `translate(${bombe.x}px, ${bombe.y}px)` }}>
           {enJeu && (
@@ -150,13 +167,21 @@ function TeleScene({ v, joueur }: { v: VueJeu; joueur: (id: string) => JoueurAff
           <div className={v.mode === "tour" ? `cvs-tele-saut cvs-tele-saut--${parite}` : "cvs-tele-saut"}>
             <div className="cvs-tele-bombe" style={{ transform: `scale(${enJeu ? gonfle(v.tension) : 0.9})` }}>
               {affole === "panique" && <><div className="cvs-tele-spectre cvs-tele-spectre--a"><Bombe angle={0} spectre="var(--c-store)" /></div><div className="cvs-tele-spectre cvs-tele-spectre--b"><Bombe angle={0} spectre="var(--c-citerne)" /></div></>}
-              <div className="cvs-tele-frisson"><Bombe angle={enJeu ? voulu : null} palier={affole} /></div>
+              <div className="cvs-tele-frisson"><Bombe angle={enJeu ? voulu : null} palier={affole} fentes={enJeu ? cassures(v.tension) : 0} /></div>
               <p className="cvs-tele-lettres" style={{ ["--taille" as string]: enJeu ? `${tailleDesLettres(v.lettres)}px` : "66px" }}>{enJeu ? v.lettres : v.entrainement ? "Essai" : v.duel ? "Duel" : "Prêts\u00a0?"}</p>
             </div>
           </div>
         </div>
       )}
 
+      {vent !== null && <TeleVent key={`vent-${vent}`} />}
+      {phase && <TeleBrasier />}
+      {souffle && <TeleDebris force={force} />}
+      {souffle && <TeleVerre nombre={Math.max(2, chocs)} />}
+      <Neige toile={neige} />
+      </div></div>
+
+      {affole === "panique" && !souffle && <TeleAlerte />}
       {!souffle && <TeleMot v={v} />}
       {v.combo > 1 && v.mode === "tour" && <p key={`combo-${v.combo}`} className="cvs-tele-combo" data-cote={bombe.x > BOMBE.x ? "gauche" : "droite"} data-fort={v.combo >= 5 || undefined}>{`×${v.combo}\u00a0!`}</p>}
       {fait?.type === "valide" && fait.n !== dejaVole && v.mode === "tour" && (
@@ -169,7 +194,6 @@ function TeleScene({ v, joueur }: { v: VueJeu; joueur: (id: string) => JoueurAff
           {boum.exemple && <p className="cvs-tele-exemple">On pouvait dire <b>{boum.exemple}</b></p>}
         </>
       )}
-      {vent !== null && <TeleVent key={`vent-${vent}`} />}
 
       <div className="cvs-tele-bandeau">
         {boum && souffle ? (
@@ -220,7 +244,7 @@ function TeleVent() {
 
 // ---------- Les joueurs ----------
 
-/** Dans le cercle, face à face, en bas à regarder le duel, ou noirci devant le champignon. */
+/** Dans le cercle, face à face, en bas à regarder le duel, ou noirci devant la colonne de feu. */
 type Role = "cercle" | "duel" | "spectateur" | "victime";
 
 interface PropsTeleJoueur {

@@ -3,11 +3,12 @@
 //
 // Une seule partie, une seule vie. Mot trouvé, la bombe passe avec d’autres lettres. Elle saute : éliminé, et la place est
 // jouée (le premier sauté est dernier). Le dernier debout gagne. À deux, un duel plus nerveux.
-// La bombe a deux limites, secrètes toutes les deux : sa mèche, qui court d’un joueur à l’autre et que chaque mot raccourcit
-// (plus encore quand ils s’enchaînent), et sa patience, qui repart à chaque joueur : qui sèche trop longtemps saute sans
-// attendre la mèche. Mèche brûlée, celui qui reçoit la bombe garde un temps minimum, mais ce temps rétrécit à chaque passage :
-// une table aussi rapide soit-elle finit par sauter. Bombe après bombe, tout raccourcit et les lettres se corsent.
-// Rien de tout ça ne sort d’ici : les écrans ne reçoivent que la tension, de 0 à 1, brouillée (ca-va-sauter-tension.ts).
+// La bombe chauffe, d’un joueur à l’autre, et ne refroidit jamais : avec le temps, à chaque mot (plus encore quand ils
+// s’enchaînent), et de plus en plus vite chez qui sèche. Chaude à point, c’est le point de non-retour : la panique, jusqu’à
+// l’explosion, quelques secondes plus tard ; ce délai est secret. Trouver un mot en pleine panique refile la bombe, rien de plus.
+// Délai passé, celui qui la reçoit garde un temps minimum, mais ce temps rétrécit à chaque passage : une table aussi rapide
+// soit-elle finit par sauter. Bombe après bombe, tout raccourcit et les lettres se corsent.
+// Les écrans ne reçoivent que la tension, de 0 à 1, qui monte et ne redescend jamais (ca-va-sauter-tension.ts).
 // Joueur parti : la bombe passe sans exploser ; toujours parti au troisième passage, il est éliminé.
 // Entraînement : chacun un mot facile, sans éliminer personne, puis une explosion pour la montrer.
 // Dictionnaire : ca-va-sauter-dico/ (Dicollecte, MPL 2.0). Bots : ca-va-sauter-bot.ts.
@@ -29,7 +30,7 @@ import {
 import type { ContexteMiniJeu, IdJoueur, InstanceMiniJeu, MinuteurMiniJeu, ModuleMiniJeu, ResultatMiniJeu } from "./contrat.js";
 import { botCaVaSauter } from "./ca-va-sauter-bot.js";
 import { chargerDictionnaire, courantsAvec, existe, LETTRES, motAvec } from "./ca-va-sauter-dico/index.js";
-import { cadence, tension, tirerHumeur, type Humeur } from "./ca-va-sauter-tension.js";
+import { avantNonRetour, cadence, chauffe, tensionMontante, tensionPanique, tirerHumeur, type Combustion, type Humeur } from "./ca-va-sauter-tension.js";
 import { issueDuClassement } from "./classement.js";
 import { S } from "./schema.js";
 
@@ -65,12 +66,19 @@ const D = {
   lecture: 400,
   /** Trouvé plus vite que ça, le mot s’ajoute au combo. */
   combo: 5_000,
-  /** Une bombe chez le même joueur, à la première manche puis à la dernière bombe. */
-  patienceDebut: 21_000,
-  patienceFin: 12_500,
+  /** Garder la bombe moins longtemps que ça ne la chauffe pas plus. */
+  repit: 3_500,
+  /** Passé le répit, le temps chez le même joueur qui suffit à la chauffer à point : première bombe, puis dernière. */
+  secheresseDebut: 17_000,
+  secheresseFin: 7_500,
+  /** Du point de non-retour à l’explosion : tiré entre ces deux temps, à la première bombe puis à la dernière. */
+  paniqueMinDebut: 7_000,
+  paniqueMaxDebut: 13_000,
+  paniqueMinFin: 5_000,
+  paniqueMaxFin: 10_000,
   /** Mèche la plus courte. */
-  mecheMin: 12_000,
-  /** Ce qu’une bombe dépasse souvent, mèche brûlée. */
+  mecheMin: 9_000,
+  /** Ce qu’une bombe dépasse souvent, une fois passée l’heure de l’explosion. */
   retard: 8_000,
   /** Le moteur ne doit jamais couper la partie. */
   marge: 1_500,
@@ -84,19 +92,19 @@ const D = {
   /** Entre deux vues de la même bombe : jamais plus de 7 par seconde et par écran. */
   debit: 150,
 } as const;
-/** Mèche moyenne d’une bombe, en ms, selon le nombre de joueurs au départ : 3, 4, 5, 6, 7, 8. */
-const MECHE_MOYENNE = [96_000, 92_000, 68_000, 56_000, 45_000, 37_000] as const;
+/** Mèche moyenne d’une bombe, en ms, selon le nombre de joueurs au départ : 3, 4, 5, 6, 7, 8. Ce qui la chauffe, sans mot ni hésitation. */
+const MECHE_MOYENNE = [66_000, 66_000, 60_000, 56_000, 54_000, 52_000] as const;
 /** La première bombe dure plus que la moyenne, la dernière moins. */
-const RESSERRE = 0.3;
-/** Ce que chaque mot brûle de la mèche, en plus du temps qui passe ; et ce qu’y ajoute chaque mot du combo. */
-const MOT_BRULE = 0.012;
-const COMBO_BRULE = 0.005;
-/** Mèche brûlée, le temps garanti perd un septième à chaque passage. */
+const RESSERRE = 0.4;
+/** Ce que chaque mot ajoute à la chaleur, en plus du temps qui passe ; et ce qu’y ajoute chaque mot du combo. */
+const MOT_BRULE = 0.015;
+const COMBO_BRULE = 0.007;
+/** L’heure de l’explosion passée, le temps garanti perd un septième à chaque passage. */
 const SURSIS = 0.86;
-/** Tension de départ de la dernière bombe : en duel, on ne redescend jamais tout à fait. */
-const FOND_FINAL = 0.24;
-/** Au premier tour de table, elle ne saute pas : elle ne s’affole donc qu’à moitié. */
-const FROIDEUR = 0.65;
+/** Tension de départ de la dernière bombe : le duel commence déjà inquiet. */
+const FOND_FINAL = 0.34;
+/** Au premier tour de table, elle ne saute pas : elle chauffe jusque-là, pas plus, et sécher ne coûte rien aux autres. */
+const CHALEUR_FROIDE = 0.28;
 /** Toujours parti à ce passage-là : éliminé. */
 const ABSENCES_MAX = 2;
 /** Part des suites de lettres, les plus faciles d’abord, réservée à qui reçoit la bombe pour la première fois. */
@@ -174,10 +182,14 @@ export const caVaSauter: ModuleMiniJeu = {
     let tour = 0;
     let actif: Joueur | null = null;
     let recueA = 0;
-    /** La mèche en cours et l’heure de l’explosion : secrètes, elles ne partent dans aucune vue. */
-    let meche: { debutA: number; finA: number; total: number } | null = null;
-    let patience = 0;
-    /** Passages depuis que la mèche est entièrement brûlée. */
+    /**
+     * La bombe en cours, secrète : rien de tout ça ne part dans une vue. `chaleur` : à l’arrivée chez le joueur visé.
+     * `nonRetourA` : l’heure du point de non-retour, prévue tant qu’elle est à venir (un mot trouvé la repousse), puis fixée.
+     */
+    let meche: (Combustion & { chaleur: number; nonRetourA: number; panique: number }) | null = null;
+    /** Entraînement : le temps donné à cet essai. */
+    let essaiMs = 0;
+    /** Passages depuis que l’heure de l’explosion est passée. */
     let sursis = 0;
     /** Premier passage chez ce joueur : elle ne peut pas sauter. */
     let froide = false;
@@ -185,7 +197,6 @@ export const caVaSauter: ModuleMiniJeu = {
     let tourFroid = 0;
     let humeur: Humeur = tirerHumeur(hasard);
     let tensionVue = 0;
-    let sommet = 0;
     let motsA: number[] = [];
     let combo = 0;
     let meilleurCombo = 0;
@@ -242,7 +253,6 @@ export const caVaSauter: ModuleMiniJeu = {
       frappe,
       fait,
       tension: tensionVue,
-      sommet,
       combo: combo > 1 ? combo : 0,
       duel: duel(),
       entrainement: ctx.entrainement,
@@ -306,22 +316,26 @@ export const caVaSauter: ModuleMiniJeu = {
     };
 
     // ─── Tension ──────────────────────────────────────────────────────────────────────────────────────────────────
+    /** La chaleur de la bombe en ce moment. Froide, elle s’arrête avant le point de non-retour. */
+    const chaleurA = (t: number): number => {
+      if (!meche) return 0;
+      if (t >= meche.nonRetourA) return 1;
+      if (froide) return Math.max(meche.chaleur, Math.min(CHALEUR_FROIDE, meche.chaleur + (t - recueA) / meche.meche));
+      return Math.min(1, meche.chaleur + chauffe(t - recueA, meche));
+    };
     const calculer = (): number => {
       const t = maintenant();
-      const secondes = meche ? (t - meche.debutA) / (1000 * echelle) : 0;
       if (ctx.entrainement) {
         // Chacun voit la bombe chauffer d’un cran de plus : la table découvre tous les paliers.
         const faits = cercle.length - aEssayer.length - (demo ? 0 : 1);
-        return Math.min(0.95, Math.round((0.05 + (0.85 * (faits + Math.min(1, (t - recueA) / patience))) / cercle.length) * 100) / 100);
+        return Math.min(0.95, Math.round((0.05 + (0.85 * (faits + Math.min(1, (t - recueA) / essaiMs))) / cercle.length) * 100) / 100);
       }
-      const courue = meche ? (t - meche.debutA) / Math.max(1, meche.finA - meche.debutA) : 0;
-      const tenue = patience > 0 ? ((t - recueA) / patience) ** 1.4 : 0;
-      const vraie = tension(Math.max(courue, tenue), cadence(motsA.map((a) => (a - t) / echelle), 0), FOND_FINAL * avancee(), humeur, secondes);
-      return froide ? Math.round(vraie * FROIDEUR * 100) / 100 : vraie;
+      if (meche && t >= meche.nonRetourA) return tensionPanique((t - meche.nonRetourA) / meche.panique, humeur);
+      return tensionMontante(chaleurA(t), cadence(motsA.map((a) => (a - t) / echelle), 0), FOND_FINAL * avancee(), humeur);
     };
+    /** Un cran, jamais dans l’autre sens : la cadence peut retomber, pas la peur. */
     const mesurer = (): void => {
-      tensionVue = calculer();
-      sommet = Math.max(sommet, tensionVue);
+      tensionVue = Math.max(tensionVue, calculer());
     };
     const battre = (): void => {
       pouls?.annuler();
@@ -349,8 +363,7 @@ export const caVaSauter: ModuleMiniJeu = {
 
     /** D’abord les suites de lettres les plus faciles, puis de plus en plus rares, bombe après bombe et mot après mot. */
     const nouvellesLettres = (pour: Joueur): void => {
-      const brulee = meche ? Math.min(1, (maintenant() - meche.debutA) / Math.max(1, meche.finA - meche.debutA)) : 0;
-      const ou = Math.min(1, Math.max((elimines() + 0.6 * brulee) / explosions, motsTotal / (12 * cercle.length)));
+      const ou = Math.min(1, Math.max((elimines() + 0.6 * (meche?.chaleur ?? 0)) / explosions, motsTotal / (12 * cercle.length)));
       const facile = ctx.entrainement ? ESSAI_FACILE : FACILES;
       const novice = ctx.entrainement || !pour.recue;
       const premier = novice ? 0 : Math.floor(LETTRES.length * 0.55 * ou);
@@ -374,12 +387,20 @@ export const caVaSauter: ModuleMiniJeu = {
       const tiree = moyenne * entre(1 + RESSERRE, 1 - RESSERRE, avancee()) * (0.75 + 0.5 * hasard());
       // Une table très lente : les bombes restantes se partagent ce qui reste, pour que le moteur ne coupe jamais la partie.
       const restantes = debout().length - 1;
-      const auPlus = (finJeuA - duree("marge") - t) / restantes - duree("boum") - duree("retard");
-      const total = Math.max(duree("mecheMin"), Math.min(tiree, auPlus));
-      meche = { debutA: t, finA: t + total, total };
+      const panique = entre(entre(duree("paniqueMinDebut"), duree("paniqueMinFin"), avancee()), entre(duree("paniqueMaxDebut"), duree("paniqueMaxFin"), avancee()), hasard());
+      const auPlus = (finJeuA - duree("marge") - t) / restantes - duree("boum") - duree("retard") - panique;
+      meche = {
+        meche: Math.max(duree("mecheMin"), Math.min(tiree, auPlus)),
+        repit: duree("repit"),
+        secheresse: entre(duree("secheresseDebut"), duree("secheresseFin"), avancee()),
+        chaleur: 0,
+        nonRetourA: Infinity,
+        panique,
+      };
+      recueA = t;
       humeur = tirerHumeur(hasard);
       sursis = 0;
-      sommet = 0;
+      tensionVue = 0;
     };
 
     const eliminer = (j: Joueur): void => {
@@ -403,10 +424,14 @@ export const caVaSauter: ModuleMiniJeu = {
         eliminer(j);
         noter({ type: "passe", joueurId: j.id, pourquoi: "absent", exemple: "" });
         meche = null;
+        combo = 0;
+        motsA = [];
         j = suivant(j);
+        if (duel()) return annoncer(j, duree("duel"));
       }
       if (debout().length <= 1) return finir();
       if (!meche) allumer();
+      retenir();
       nouvellesLettres(j);
       etape = "tour";
       actif = j;
@@ -415,27 +440,36 @@ export const caVaSauter: ModuleMiniJeu = {
       attendreMot(j);
     };
 
+    /** Un nouveau temps commence pour la bombe : elle garde la chaleur qu’elle a prise. */
+    const retenir = (): void => {
+      const t = maintenant();
+      if (meche && t < meche.nonRetourA) meche.chaleur = chaleurA(t);
+      recueA = t;
+    };
+
     /** Lance ou relance l’attente du joueur qui a la bombe. */
     const attendreMot = (j: Joueur): void => {
-      const t = maintenant();
-      recueA = t;
+      retenir();
+      const t = recueA;
+      const m = meche as NonNullable<typeof meche>;
       if (absent(j)) {
-        patience = 0;
+        // Personne pour chercher : elle attend, elle ne passe pas le point de non-retour.
+        froide = true;
+        if (t < m.nonRetourA) m.nonRetourA = Infinity;
         programmer(duree(j.absences === 0 ? "absent" : "ricochet"), () => {
           j.absences++;
           noter({ type: "passe", joueurId: j.id, pourquoi: "absent", exemple: "" });
           donner(suivant(j));
         });
       } else {
-        const m = meche as NonNullable<typeof meche>;
         j.absences = 0;
         froide = !j.recue || tourFroid === tour;
         if (froide) {
           // Personne n’est éliminé sans avoir joué : au premier tour de table, la bombe est froide, elle passe sans sauter.
           j.recue = true;
           tourFroid = tour;
-          patience = duree("premierTour");
-          programmer(patience, () => {
+          if (t < m.nonRetourA) m.nonRetourA = Infinity;
+          programmer(duree("premierTour"), () => {
             noter({ type: "passe", joueurId: j.id, pourquoi: "temps", exemple: reponse });
             donner(suivant(j));
           });
@@ -443,11 +477,12 @@ export const caVaSauter: ModuleMiniJeu = {
           afficherTout();
           return battre();
         }
-        patience = entre(duree("patienceDebut"), duree("patienceFin"), avancee()) * (0.85 + 0.3 * hasard());
-        const fonte = Math.min(1, Math.max(0, (t - m.finA) / duree("retard") - 1));
+        if (t < m.nonRetourA) m.nonRetourA = t + avantNonRetour(m.chaleur, m);
+        const finA = m.nonRetourA + m.panique;
+        const fonte = Math.min(1, Math.max(0, (t - finA) / duree("retard") - 1));
         const garanti = Math.max(entre(duree("tourPlancher"), duree("tourPlancherFinal"), fonte), duree("tourMin") * SURSIS ** sursis);
-        if (t + garanti > m.finA) sursis++;
-        programmer(Math.max(garanti, Math.min(m.finA - t, patience)), exploser);
+        if (t + garanti > finA) sursis++;
+        programmer(Math.max(garanti, finA - t), exploser);
       }
       mesurer();
       afficherTout();
@@ -487,8 +522,8 @@ export const caVaSauter: ModuleMiniJeu = {
       tour++;
       frappe = "";
       recueA = maintenant();
-      patience = demo ? duree("demo") : Math.min(duree("essai"), duree("entrainement") / cercle.length);
-      programmer(patience, () => {
+      essaiMs = demo ? duree("demo") : Math.min(duree("essai"), duree("entrainement") / cercle.length);
+      programmer(essaiMs, () => {
         if (demo) return exploser();
         noter({ type: "passe", joueurId: j.id, pourquoi: "temps", exemple: reponse });
         essayer();
@@ -532,7 +567,7 @@ export const caVaSauter: ModuleMiniJeu = {
       if (inExtremis) j.sangFroid++;
       noter({ type: "valide", joueurId: j.id, mot, inExtremis });
       if (ctx.entrainement) return essayer();
-      if (meche) meche.finA -= meche.total * (MOT_BRULE + COMBO_BRULE * Math.min(6, combo - 1));
+      if (meche) meche.chaleur += MOT_BRULE + COMBO_BRULE * Math.min(6, combo - 1);
       donner(suivant(j));
     };
 

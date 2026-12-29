@@ -419,6 +419,15 @@
     "categorie": "effet",
     "plateau": false
   },
+  "bombe_bip": {
+    "fichier": "bombe_bip.ogg",
+    "duree_s": 0.11,
+    "boucle": false,
+    "volume": 0.34,
+    "usage": "Mini-jeu Ça va sauter : le bip du détonateur, à partir de l’alerte. La page le rapproche jusqu’au cri continu.",
+    "categorie": "effet",
+    "plateau": false
+  },
   "bombe_coeur": {
     "fichier": "bombe_coeur.ogg",
     "duree_s": 0.62,
@@ -441,28 +450,172 @@
     "fichier": "bombe_sirene.ogg",
     "duree_s": 4.4,
     "boucle": false,
-    "volume": 0.2,
-    "usage": "Mini-jeu Ça va sauter : un cri de sirène, rejoué pendant l’alerte et la panique. Volume bas : elle ne couvre ni la voix ni les gens.",
+    "volume": 0.3,
+    "usage": "Mini-jeu Ça va sauter : un cri de sirène, rejoué pendant l’alerte et la panique.",
     "categorie": "effet",
     "plateau": false
   },
   "bombe_alarme": {
     "fichier": "bombe_alarme.ogg",
-    "duree_s": 1.15,
+    "duree_s": 1.05,
     "boucle": false,
-    "volume": 0.4,
-    "usage": "Mini-jeu Ça va sauter : klaxon de l’entrée en panique.",
+    "volume": 0.42,
+    "usage": "Mini-jeu Ça va sauter : l’alarme d’évacuation, en boucle pendant la panique.",
+    "categorie": "effet",
+    "plateau": false
+  },
+  "bombe_coup": {
+    "fichier": "bombe_coup.ogg",
+    "duree_s": 1.5,
+    "boucle": false,
+    "volume": 0.8,
+    "usage": "Mini-jeu Ça va sauter : choc de porte blindée, à chaque passage d’une bombe déjà chaude.",
+    "categorie": "effet",
+    "plateau": false
+  },
+  "bombe_corne": {
+    "fichier": "bombe_corne.ogg",
+    "duree_s": 3.9,
+    "boucle": false,
+    "volume": 0.85,
+    "usage": "Mini-jeu Ça va sauter : corne grave, au point de non-retour et à l’annonce du duel.",
+    "categorie": "effet",
+    "plateau": false
+  },
+  "bombe_coupure": {
+    "fichier": "bombe_coupure.ogg",
+    "duree_s": 2.3,
+    "boucle": false,
+    "volume": 0.8,
+    "usage": "Mini-jeu Ça va sauter : le courant lâche, au point de non-retour.",
     "categorie": "effet",
     "plateau": false
   },
   "bombe_explosion": {
     "fichier": "bombe_explosion.ogg",
-    "duree_s": 5.2,
+    "duree_s": 6.4,
     "boucle": false,
     "volume": 1.0,
     "usage": "Mini-jeu Ça va sauter : l’explosion, longue et grave, après 0,4 s de silence.",
     "categorie": "effet",
     "baisse_db": 9,
+    "plateau": false
+  },
+  "bombe_acouphene": {
+    "fichier": "bombe_acouphene.ogg",
+    "duree_s": 3.0,
+    "boucle": false,
+    "volume": 0.3,
+    "usage": "Mini-jeu Ça va sauter : les oreilles qui sifflent, après l’explosion.",
+    "categorie": "effet",
+    "plateau": false
+  },
+  "bombe_cordes_1": {
+    "fichier": "bombe_cordes_1.ogg",
+    "duree_s": 0.62,
+    "boucle": false,
+    "volume": 0.42,
+    "usage": "Mini-jeu Ça va sauter : coup d’archet strident, pendant la panique (1 sur 3).",
+    "categorie": "effet",
+    "plateau": false
+  },
+  "bombe_cordes_2": {
+    "fichier": "bombe_cordes_2.ogg",
+    "duree_s": 0.62,
+    "boucle": false,
+    "volume": 0.42,
+    "usage": "Mini-jeu Ça va sauter : coup d’archet strident, pendant la panique (2 sur 3).",
+    "categorie": "effet",
+    "plateau": false
+  },
+  "bombe_cordes_3": {
+    "fichier": "bombe_cordes_3.ogg",
+    "duree_s": 0.62,
+    "boucle": false,
+    "volume": 0.42,
+    "usage": "Mini-jeu Ça va sauter : coup d’archet strident, pendant la panique (3 sur 3).",
+    "categorie": "effet",
+    "plateau": false
+  },
+  "bombe_metal_1": {
+    "fichier": "bombe_metal_1.ogg",
+    "duree_s": 2.1,
+    "boucle": false,
+    "volume": 0.4,
+    "usage": "Mini-jeu Ça va sauter : plaque de métal qui plie, à partir de l’inquiétude (1 sur 3).",
+    "categorie": "effet",
+    "plateau": false
+  },
+  "bombe_metal_2": {
+    "fichier": "bombe_metal_2.ogg",
+    "duree_s": 2.1,
+    "boucle": false,
+    "volume": 0.4,
+    "usage": "Mini-jeu Ça va sauter : plaque de métal qui plie, à partir de l’inquiétude (2 sur 3).",
+    "categorie": "effet",
+    "plateau": false
+  },
+  "bombe_metal_3": {
+    "fichier": "bombe_metal_3.ogg",
+    "duree_s": 2.1,
+    "boucle": false,
+    "volume": 0.4,
+    "usage": "Mini-jeu Ça va sauter : plaque de métal qui plie, à partir de l’inquiétude (3 sur 3).",
+    "categorie": "effet",
+    "plateau": false
+  },
+  "bombe_fissure_1": {
+    "fichier": "bombe_fissure_1.ogg",
+    "duree_s": 1.0,
+    "boucle": false,
+    "volume": 0.6,
+    "usage": "Mini-jeu Ça va sauter : la bombe se fend d’un cran de plus (1 sur 3).",
+    "categorie": "effet",
+    "plateau": false
+  },
+  "bombe_fissure_2": {
+    "fichier": "bombe_fissure_2.ogg",
+    "duree_s": 1.0,
+    "boucle": false,
+    "volume": 0.6,
+    "usage": "Mini-jeu Ça va sauter : la bombe se fend d’un cran de plus (2 sur 3).",
+    "categorie": "effet",
+    "plateau": false
+  },
+  "bombe_fissure_3": {
+    "fichier": "bombe_fissure_3.ogg",
+    "duree_s": 1.0,
+    "boucle": false,
+    "volume": 0.6,
+    "usage": "Mini-jeu Ça va sauter : la bombe se fend d’un cran de plus (3 sur 3).",
+    "categorie": "effet",
+    "plateau": false
+  },
+  "bombe_arc_1": {
+    "fichier": "bombe_arc_1.ogg",
+    "duree_s": 0.42,
+    "boucle": false,
+    "volume": 0.34,
+    "usage": "Mini-jeu Ça va sauter : arc électrique, avec chaque panne d’image (1 sur 3).",
+    "categorie": "effet",
+    "plateau": false
+  },
+  "bombe_arc_2": {
+    "fichier": "bombe_arc_2.ogg",
+    "duree_s": 0.62,
+    "boucle": false,
+    "volume": 0.34,
+    "usage": "Mini-jeu Ça va sauter : arc électrique, avec chaque panne d’image (2 sur 3).",
+    "categorie": "effet",
+    "plateau": false
+  },
+  "bombe_arc_3": {
+    "fichier": "bombe_arc_3.ogg",
+    "duree_s": 0.34,
+    "boucle": false,
+    "volume": 0.34,
+    "usage": "Mini-jeu Ça va sauter : arc électrique, avec chaque panne d’image (3 sur 3).",
+    "categorie": "effet",
     "plateau": false
   },
   "bombe_souffle": {

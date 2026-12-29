@@ -1,41 +1,76 @@
-// La tension de « Ça va sauter », de 0 à 1 : ce que la table ressent de la bombe, sans jamais savoir quand elle saute.
+// La tension de « Ça va sauter », de 0 à 1 : ce que la table ressent de la bombe. Elle ne redescend jamais tant que la même
+// bombe est en jeu. Sous la panique, la bombe chauffe : avec le temps, à chaque mot, et de plus en plus vite chez qui sèche.
+// Chaude à point, elle est perdue pour tout le monde (point de non-retour) : la tension file vers 1, et l’explosion vient
+// quelques secondes plus tard, un délai tiré au sort que personne ne connaît.
 // Calcul pur, sans horloge ni hasard à lui : le jeu lui donne tout. Essais : tests/mini-jeu-ca-va-sauter.test.ts.
+import { SAUTER_PANIQUE } from "@blink/shared";
 
 /** Mots trouvés en 10 s qui valent la cadence la plus folle. */
 export const CADENCE_MAX = 5;
 const FENETRE_MS = 10_000;
+/** Ce que la cadence la plus folle ajoute à une bombe froide. */
+const PART_CADENCE = 0.34;
+/** Avant le point de non-retour, elle s’arrête juste sous la panique. */
+const SOUS_PANIQUE = SAUTER_PANIQUE - 0.01;
 
 /** Cadence des mots, de 0 à 1 : combien de mots trouvés dans les 10 dernières secondes. */
 export function cadence(motsA: readonly number[], maintenant: number): number {
   return Math.min(1, motsA.filter((t) => maintenant - t < FENETRE_MS).length / CADENCE_MAX);
 }
 
-/** Comment une bombe ment. Tiré au sort pour chacune : la même tension ne veut jamais dire le même temps restant. */
+/** Tiré au sort pour chaque bombe : deux bombes aussi chaudes ne se ressemblent pas. */
 export interface Humeur {
-  /** Sous 1, elle s’affole trop tôt ; au-dessus, elle cache son jeu. */
+  /** Sous 1, elle s’affole tôt ; au-dessus, elle cache son jeu. */
   courbe: number;
-  /** Ce qu’elle laisse voir à mèche entièrement brûlée. */
-  sommet: number;
-  /** Ses sautes d’humeur : amplitude et décalage. */
-  houle: number;
-  phase: number;
+  /** De 1 à 1,5 : au-dessus de 1, la tension touche son maximum avant l’explosion, sans dire de combien. */
+  emballement: number;
 }
 
 export function tirerHumeur(suivant: () => number): Humeur {
-  return { courbe: 0.7 + suivant() * 0.9, sommet: 0.8 + suivant() * 0.2, houle: 0.03 + suivant() * 0.05, phase: suivant() * 2 * Math.PI };
+  return { courbe: 0.75 + suivant() * 0.5, emballement: 1 + suivant() * 0.5 };
+}
+
+/** Ce qui fait chauffer une bombe, en ms. */
+export interface Combustion {
+  /** Temps pour passer de 0 à 1 si tout le monde répond vite. */
+  meche: number;
+  /** Garder la bombe moins longtemps que ça ne la chauffe pas plus. */
+  repit: number;
+  /** Passé le répit, la garder ce temps-là suffit à la faire passer de 0 à 1. */
+  secheresse: number;
+}
+
+/** Ce que la bombe chauffe chez un joueur qui la garde `tenue` ms : doucement, puis de plus en plus vite. */
+export function chauffe(tenue: number, c: Combustion): number {
+  return tenue / c.meche + (Math.max(0, tenue - c.repit) / c.secheresse) ** 1.5;
+}
+
+/** Dans combien de ms cette bombe passe le point de non-retour, si personne ne trouve de mot. */
+export function avantNonRetour(chaleur: number, c: Combustion): number {
+  if (chaleur >= 1) return 0;
+  let [tot, tard] = [0, c.meche];
+  for (let i = 0; i < 40; i++) {
+    const milieu = (tot + tard) / 2;
+    if (chaleur + chauffe(milieu, c) < 1) tot = milieu;
+    else tard = milieu;
+  }
+  return tard;
 }
 
 /**
- * @param brulee part de mèche brûlée, de 0 à 1 (ou part de la patience de la bombe chez ce joueur, si elle est plus avancée)
+ * Avant le point de non-retour.
+ * @param chaleur de 0 à 1
  * @param rythme `cadence()`
  * @param fond tension de départ : 0 à la première bombe, un peu plus à chaque élimination
- * @param t secondes depuis que la bombe est allumée, pour ses sautes d’humeur
  */
-export function tension(brulee: number, rythme: number, fond: number, humeur: Humeur, t: number): number {
-  const b = Math.min(1, Math.max(0, brulee));
-  const monte = humeur.sommet * b ** humeur.courbe;
-  const base = fond + (1 - fond) * (1 - (1 - monte) * (1 - 0.34 * rythme));
-  // Deux houles de périodes sans rapport : elle ne monte jamais tout droit. Nulles au tout début, pour partir du calme.
-  const houle = humeur.houle * Math.min(1, 4 * b) * (Math.sin(1.1 * t + humeur.phase) + Math.sin(0.43 * t + 2 * humeur.phase));
-  return Math.round(Math.min(1, Math.max(0, base + houle)) * 100) / 100;
+export function tensionMontante(chaleur: number, rythme: number, fond: number, humeur: Humeur): number {
+  const base = fond + (SOUS_PANIQUE - fond) * Math.min(1, Math.max(0, chaleur)) ** humeur.courbe;
+  return centieme(base + (SOUS_PANIQUE - base) * PART_CADENCE * rythme);
 }
+
+/** Après : de la panique à 1. `ecoulee` : part du délai secret déjà passée. */
+export function tensionPanique(ecoulee: number, humeur: Humeur): number {
+  return centieme(SAUTER_PANIQUE + (1 - SAUTER_PANIQUE) * Math.min(1, Math.max(0, ecoulee) * humeur.emballement));
+}
+
+const centieme = (x: number): number => Math.round(x * 100) / 100;

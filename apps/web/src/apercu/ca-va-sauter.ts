@@ -27,7 +27,7 @@ const cercle = (nombre: number, sautes: number[] = []): JoueurSauter[] =>
   Array.from({ length: nombre }, (_, i) => ({ joueurId: `j${i + 1}`, place: sautes.includes(i + 1) ? nombre - sautes.indexOf(i + 1) : null, mots: 9 - i }));
 
 type Jeu = Extract<VueTeleCaVaSauter, { etape: "jeu" }>;
-const jeu = (table: JoueurSauter[], x: Partial<Jeu>): Jeu => ({ etape: "jeu", mode: "tour", tour: 14, joueurs: table, actifId: "j3", lettres: "TAB", frappe: "", fait: null, tension: 0.12, sommet: 0.12, combo: 0, duel: table.filter((j) => j.place === null).length === 2, entrainement: false, souffle: null, ...x });
+const jeu = (table: JoueurSauter[], x: Partial<Jeu>): Jeu => ({ etape: "jeu", mode: "tour", tour: 14, joueurs: table, actifId: "j3", lettres: "TAB", frappe: "", fait: null, tension: 0.12, combo: 0, duel: table.filter((j) => j.place === null).length === 2, entrainement: false, souffle: null, ...x });
 const HUIT = cercle(8, [5]);
 
 export function vuesTeleSauter() {
@@ -65,7 +65,7 @@ export function vuesTeleSauter() {
 }
 
 type JeuTel = Extract<VueTelephoneCaVaSauter, { etape: "jeu" }>;
-const tel = (x: Partial<JeuTel>): JeuTel => ({ etape: "jeu", mode: "tour", tour: 14, actifId: "j2", lettres: "TAB", frappe: "", fait: null, tension: 0.12, sommet: 0.12, combo: 0, duel: false, entrainement: false, aMoi: false, avantMoi: 3, place: null, mots: 4, debout: 7, souffles: 0, ...x });
+const tel = (x: Partial<JeuTel>): JeuTel => ({ etape: "jeu", mode: "tour", tour: 14, actifId: "j2", lettres: "TAB", frappe: "", fait: null, tension: 0.12, combo: 0, duel: false, entrainement: false, aMoi: false, avantMoi: 3, place: null, mots: 4, debout: 7, souffles: 0, ...x });
 const aMoi = { aMoi: true, actifId: "j1", avantMoi: 0 } as const;
 const refus: FaitSauter = { n: 31, type: "refus", joueurId: "j1", mot: "TABLO", raison: "inconnu", lettres: "TAB" };
 

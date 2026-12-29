@@ -439,59 +439,6 @@ def bombe_geiger(rng):
     return m.rendre(0.12)
 
 
-def bombe_sirene(rng):
-    """Une sirène à manivelle, un peu fausse : elle monte, hésite, redescend. Rejouée à la suite, elle hurle sans raccord."""
-    d = 4.4
-    n = int(d * SR)
-    u = np.arange(n) / n
-    f = 235 + 330 * np.sin(np.pi * u) ** 0.75
-    f *= 1 + 0.011 * np.sin(2 * np.pi * 5.3 * u * d) + 0.006 * np.sin(2 * np.pi * 1.7 * u * d)
-    m = _m(d, rng)
-    env = np.minimum(1, u / 0.12) * np.minimum(1, (1 - u) / 0.16)
-    for ecart, pan in ((1.0, -0.35), (1.012, 0.35)):
-        ph = 2 * np.pi * np.cumsum(f * ecart) / SR
-        x = sum(np.sin(k * ph) / k ** 1.25 for k in range(1, 9))
-        m.add(filtre(x, bas=220, haut=2400) * env, 0, 0.5, pan, 0.35)
-    return m.rendre(1.3)
-
-
-def bombe_alarme(rng):
-    """Klaxon de sous-marin en caoutchouc : deux « mouaaap » qui glissent."""
-    m = _m(1.15, rng)
-    for t in (0.0, 0.56):
-        n = int(0.42 * SR)
-        s = np.arange(n) / SR
-        ph = 2 * np.pi * np.cumsum(glisse(215, 330, 0.42, 0.35)) / SR
-        x = np.tanh(2.2 * (np.sin(ph) + 0.5 * np.sin(2 * ph) + 0.33 * np.sin(3 * ph)))
-        x *= np.minimum(1, s / 0.015) * np.minimum(1, (s[-1] - s) / 0.05)
-        m.add(filtre(x, bas=180, haut=2600), t, 0.6, 0, 0.12)
-    return m.rendre(0.35)
-
-
-def bombe_explosion(rng):
-    """L’explosion : un coup de tambour géant, un grondement qui roule longtemps, puis les gravats qui retombent."""
-    d = 5.2
-    m = _m(d, rng)
-    n = int(2.6 * SR)
-    ph = 2 * np.pi * np.cumsum(glisse(170, 31, 2.6, 0.32)) / SR
-    m.add(np.tanh(2.4 * np.sin(ph)) * exp_dec(n, 0.75), 0, 1.0, 0, 0, bas=True)
-    m.add(np.tanh(1.6 * np.sin(2 * ph)) * exp_dec(n, 0.5), 0, 0.42, 0, 0.1)
-    s = np.arange(int(4.9 * SR)) / SR
-    for pan in (-0.6, 0.6):
-        r = filtre(rng.standard_normal(len(s)), bas=45, haut=620)
-        r /= np.max(np.abs(r))
-        roule = np.exp(-s / 1.45) * (1 + 0.35 * np.sin(2 * np.pi * 3.1 * s + pan * 3)) * np.minimum(1, s / 0.01)
-        m.add(r * roule, 0, 0.85, pan, 0.15)
-    coup = bruit_balaye(rng, 0.7, 2600, 240, 1.1, np.exp(-np.arange(int(0.7 * SR)) / SR / 0.16))
-    m.add(coup, 0, 0.6, 0, 0.3)
-    # Les gravats : de petits bois qui tombent de plus en plus rarement.
-    t = 0.9
-    while t < 4.4:
-        m.add(tic_bois(rng, rng.choice([420, 560, 700, 900, 1200]), 0.08), t, 0.32 * (1 - t / 5.2), rng.uniform(-0.8, 0.8), 0.25)
-        t += rng.exponential(0.11 + 0.05 * t)
-    return m.rendre(1.8, 3000)
-
-
 def bombe_souffle(rng):
     """Quelqu’un souffle sur la bombe : « pffff », des joues gonflées au dernier filet d’air."""
     d = 1.05

@@ -77,11 +77,35 @@ function MecheAllumee() {
   );
 }
 
+/** Elle se fend cran par cran, du haut vers la pancarte. Dessinées sous les yeux et la pancarte : tout reste lisible. */
+const FENTES = [
+  "M240 66 224 98 250 122 236 150",
+  "M300 236 290 206 310 182 292 152M290 206 268 218",
+  "M108 224 126 198 108 170 130 142 120 122M126 198 148 214",
+  "M176 62 190 96 164 118 184 140M250 122 278 126",
+  "M150 384 164 372M210 60 206 98 222 132 204 160 214 216M270 384 254 370",
+] as const;
+
+function Fentes({ nombre }: { nombre: number }) {
+  if (!nombre) return null;
+  return (
+    <g fill="none">
+      {FENTES.slice(0, nombre).map((d) => (
+        <g key={d}>
+          <path d={d} stroke={NUIT} strokeWidth="15" />
+          <path className="cvs-bombe__feu" d={d} stroke="var(--c-cueillette)" strokeWidth="9" />
+          <path className="cvs-bombe__feu" d={d} stroke="var(--c-lampe)" strokeWidth="2.5" />
+        </g>
+      ))}
+    </g>
+  );
+}
+
 const OGIVE = "M210 20C288 74 324 144 324 228V384H96V228C96 144 132 74 210 20Z";
 const NEZ = "M210 20C256 52 286 89 304 132H116C134 89 164 52 210 20Z";
 
-/** `angle` : vers qui elle regarde, en degrés, 0 vers le haut. `null` : elle dort. `spectre` : sa silhouette, pour l’image qui se dédouble. */
-export function Bombe({ angle, palier = "calme", spectre }: { angle: number | null; palier?: Palier; spectre?: string }) {
+/** `angle` : vers qui elle regarde, en degrés, 0 vers le haut. `null` : elle dort. `fentes` : combien de fois elle s’est fendue. `spectre` : sa silhouette, pour l’image qui se dédouble. */
+export function Bombe({ angle, palier = "calme", fentes = 0, spectre }: { angle: number | null; palier?: Palier; fentes?: number; spectre?: string }) {
   const ogive = palier === "alerte" || palier === "panique";
   if (spectre) {
     return (
@@ -105,6 +129,7 @@ export function Bombe({ angle, palier = "calme", spectre }: { angle: number | nu
             <path d={NEZ} fill="var(--j-tomate)" stroke={NUIT} strokeWidth="9" />
             <path className="cvs-bombe__rouge" d={OGIVE} fill="var(--j-tomate)" />
             <path d={OGIVE} fill="none" stroke={NUIT} strokeWidth="9" />
+            <Fentes nombre={fentes} />
             <Trefle x={210} y={92} taille={0.95} />
             <Visage y={180} angle={angle} palier={palier} />
           </>
@@ -119,6 +144,7 @@ export function Bombe({ angle, palier = "calme", spectre }: { angle: number | nu
             <path d="M292 104a152 152 0 1 1-226 178 170 170 0 0 0 226-178Z" fill="var(--d-braise)" />
             <circle className="cvs-bombe__rouge" cx="210" cy="232" r="152" fill="var(--j-tomate)" />
             <circle cx="210" cy="232" r="152" fill="none" stroke={NUIT} strokeWidth="9" />
+            <Fentes nombre={fentes} />
             <ellipse cx="122" cy="142" rx="25" ry="13" transform="rotate(-42 122 142)" fill="var(--c-anneau-rouge)" />
             <Visage y={164} angle={angle} palier={palier} />
           </>

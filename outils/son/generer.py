@@ -5,8 +5,8 @@
     python3 outils/son/generer.py --seulement musique_lobby,clic   # refait ces sons, garde les autres
     python3 outils/son/generer.py --sortie /tmp/essai --sans-copies --sans-images
 
-Tout est synthétisé (numpy), sans échantillon tiers ; la graine de chaque son
-dépend de son nom, donc les PCM produits sont identiques d’une exécution à l’autre.
+Tout est synthétisé (numpy), sauf une dizaine de vrais bruits en CC0 pour la bombe (`echantillons/`) ; la graine de
+chaque son dépend de son nom, donc les PCM produits sont identiques d’une exécution à l’autre.
 """
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ import numpy as np
 ICI = Path(__file__).resolve().parent
 sys.path.insert(0, str(ICI))
 
+import danger as dg  # noqa: E402
 import effets as fx  # noqa: E402
 import musiques as mu  # noqa: E402
 import synth  # noqa: E402
@@ -44,8 +45,13 @@ SPECTROS = ["clic", "pret", "saut_case_1", "case_bleue", "a_toi", "blink_apparai
 # un son d’au plus cette durée est encodé en mono : moitié moins lourd et moitié moins long à décoder
 MONO_MAX_S = 1.2
 # jamais jouées par le plateau Godot, et lourdes : on ne les y copie pas
-SEULEMENT_PAGE = {"musique_lobby", "musique_compte_juste", "bombe_tic", "bombe_tac", "bombe_coeur", "bombe_geiger", "bombe_sirene",
-                  "bombe_alarme", "bombe_explosion", "bombe_souffle"}
+SEULEMENT_PAGE = {"musique_lobby", "musique_compte_juste"}
+# les sons de la bombe (« bombe_… ») ne se jouent que dans la page
+BOMBE = "bombe_"
+
+
+def seulement_page(cle: str) -> bool:
+    return cle in SEULEMENT_PAGE or cle.startswith(BOMBE)
 
 
 def S(cle, fn, cat, usage, volume=1.0, boucle=False, variantes=None, lufs=None, q=None, baisse=0, plateau=True, **plus):
@@ -116,12 +122,24 @@ def catalogue():
         S("minuteur_fin", fx.minuteur_fin, "effet", "Trois dernières secondes d’un minuteur : tic-tac qui accélère puis « pop »."),
         S("bombe_tic", fx.bombe_tic_n(True), "effet", "Mini-jeu Ça va sauter : le tic de la bombe. La page télé règle la cadence.", 0.5, plateau=False),
         S("bombe_tac", fx.bombe_tic_n(False), "effet", "Mini-jeu Ça va sauter : le tac de la bombe.", 0.5, plateau=False),
+        S("bombe_bip", dg.bombe_bip, "effet", "Mini-jeu Ça va sauter : le bip du détonateur, à partir de l’alerte. La page le rapproche jusqu’au cri continu.", 0.34, plateau=False),
         S("bombe_coeur", fx.bombe_coeur, "effet", "Mini-jeu Ça va sauter : un battement de cœur, quand la tension monte.", 0.75, plateau=False),
         S("bombe_geiger", fx.bombe_geiger, "effet", "Mini-jeu Ça va sauter : une rafale de compteur Geiger, à partir de l’alerte.", 0.3, plateau=False),
-        S("bombe_sirene", fx.bombe_sirene, "effet", "Mini-jeu Ça va sauter : un cri de sirène, rejoué pendant l’alerte et la panique. Volume bas : "
-          "elle ne couvre ni la voix ni les gens.", 0.2, plateau=False),
-        S("bombe_alarme", fx.bombe_alarme, "effet", "Mini-jeu Ça va sauter : klaxon de l’entrée en panique.", 0.4, plateau=False),
-        S("bombe_explosion", fx.bombe_explosion, "effet", "Mini-jeu Ça va sauter : l’explosion, longue et grave, après 0,4 s de silence.", 1.0, baisse=9, plateau=False),
+        S("bombe_sirene", dg.bombe_sirene, "effet", "Mini-jeu Ça va sauter : un cri de sirène, rejoué pendant l’alerte et la panique.", 0.3, plateau=False),
+        S("bombe_alarme", dg.bombe_alarme, "effet", "Mini-jeu Ça va sauter : l’alarme d’évacuation, en boucle pendant la panique.", 0.42, plateau=False),
+        S("bombe_coup", dg.bombe_coup, "effet", "Mini-jeu Ça va sauter : choc de porte blindée, à chaque passage d’une bombe déjà chaude.", 0.8, plateau=False),
+        S("bombe_corne", dg.bombe_corne, "effet", "Mini-jeu Ça va sauter : corne grave, au point de non-retour et à l’annonce du duel.", 0.85, plateau=False),
+        S("bombe_coupure", dg.bombe_coupure, "effet", "Mini-jeu Ça va sauter : le courant lâche, au point de non-retour.", 0.8, plateau=False),
+        S("bombe_explosion", dg.bombe_explosion, "effet", "Mini-jeu Ça va sauter : l’explosion, longue et grave, après 0,4 s de silence.", 1.0, baisse=9, plateau=False),
+        S("bombe_acouphene", dg.bombe_acouphene, "effet", "Mini-jeu Ça va sauter : les oreilles qui sifflent, après l’explosion.", 0.3, plateau=False),
+    ]
+    for nom, fabrique, n, usage, volume in (
+            ("cordes", dg.bombe_cordes_n, 3, "coup d’archet strident, pendant la panique", 0.42),
+            ("metal", dg.bombe_metal_n, 3, "plaque de métal qui plie, à partir de l’inquiétude", 0.4),
+            ("fissure", dg.bombe_fissure_n, 3, "la bombe se fend d’un cran de plus", 0.6),
+            ("arc", dg.bombe_arc_n, 3, "arc électrique, avec chaque panne d’image", 0.34)):
+        c += [S(f"bombe_{nom}_{i + 1}", fabrique(i), "effet", f"Mini-jeu Ça va sauter : {usage} ({i + 1} sur {n}).", volume, plateau=False) for i in range(n)]
+    c += [
         S("bombe_souffle", fx.bombe_souffle, "effet", "Mini-jeu Ça va sauter : un éliminé souffle sur la bombe.", 0.45, plateau=False),
         S("sirene_chaos", fx.sirene_chaos, "effet", "Case Chaos : alerte rouge, deux cris de sirène sur un bourdon grave.", 0.75, baisse=9),
         S("roulette_tic", fx.roulette_tic, "interface", "Case Chaos : cliquet de la roulette des sorts, à chaque nom qui passe.", 0.6),
@@ -238,11 +256,11 @@ def generer(sortie: Path = SORTIE, copies=True, images=True, verbeux=True, seule
 
 
 def copier(sortie: Path):
-    """Copies servies au jeu. La page télé reçoit tout (`/son/`) ; le projet Godot, tout sauf `SEULEMENT_PAGE`."""
+    """Copies servies au jeu. La page télé reçoit tout (`/son/`) ; le projet Godot, tout sauf ce qui ne se joue que dans la page."""
     for dest in COPIES:
         dest.mkdir(parents=True, exist_ok=True)
         godot = "plateau-godot" in str(dest)
-        voulus = {f.name for f in sortie.glob("*.ogg") if not (godot and f.stem in SEULEMENT_PAGE)}
+        voulus = {f.name for f in sortie.glob("*.ogg") if not (godot and seulement_page(f.stem))}
         for f in dest.glob("*.ogg"):
             if f.name not in voulus:
                 f.unlink()

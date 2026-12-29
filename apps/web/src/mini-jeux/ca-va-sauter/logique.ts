@@ -84,54 +84,97 @@ export function creerDebit(envoyer: (valeur: string) => void, intervalleMs: numb
 
 // ---------- La tension ----------
 
-/** Les quatre paliers de la folie. Tout suit cette seule échelle : bombe, décor, son, voix, téléphones. */
+/** Les quatre paliers de la peur. Tout suit cette seule échelle, qui ne redescend jamais pour une même bombe : dessin, décor, son, téléphones. */
 export type Palier = "calme" | "inquiet" | "alerte" | "panique";
 export const PALIERS: readonly Palier[] = ["calme", "inquiet", "alerte", "panique"];
-/** Où commence chaque palier. Le dernier vaut `SAUTER_PANIQUE` (@blink/shared). */
+/** Où commence chaque palier. Le dernier vaut `SAUTER_PANIQUE` (@blink/shared) : le point de non-retour. */
 export const SEUILS: Record<Palier, number> = { calme: 0, inquiet: 0.3, alerte: 0.55, panique: 0.8 };
-/** On monte tout de suite, on redescend plus tard : la tension est brouillée, l’écran ne doit pas clignoter autour d’un seuil. */
-export const RETENUE = 0.06;
 
 export const borner = (t: number): number => (Number.isFinite(t) ? Math.min(1, Math.max(0, t)) : 0);
 
-/** Le palier de cette tension, sachant celui où l’on est. */
-export function palierDe(tension: number, avant: Palier = "calme"): Palier {
-  const t = borner(tension);
-  const juste = [...PALIERS].reverse().find((p) => t >= SEUILS[p]) ?? "calme";
-  const [a, j] = [PALIERS.indexOf(avant), PALIERS.indexOf(juste)];
-  if (j >= a) return juste;
-  // En baisse : on garde le plus haut palier dont le seuil n’est pas franchement repassé.
-  for (let i = a; i > j; i--) if (t >= SEUILS[PALIERS[i] as Palier] - RETENUE) return PALIERS[i] as Palier;
-  return juste;
-}
+/** Le palier de cette tension. */
+export const palierDe = (tension: number): Palier => [...PALIERS].reverse().find((p) => borner(tension) >= SEUILS[p]) ?? "calme";
+/** Passé le point de non-retour, la part de folie : de 0 à 1. Tout ce qui dénature l’image en dépend. */
+export const folieDe = (tension: number): number => Math.round(borner((borner(tension) - SEUILS.panique) / (1 - SEUILS.panique)) * 100) / 100;
 
-/** Entre deux tics du réveil, en ms : une seconde au calme, un roulement dans la panique. */
-export const entreDeuxTics = (tension: number): number => Math.round(980 * (58 / 980) ** borner(tension) ** 1.25);
-/** Entre deux battements de cœur, en ms ; `null` tant que tout va bien. */
-export const entreDeuxCoeurs = (tension: number): number | null => (tension < SEUILS.inquiet ? null : Math.round(1150 - 720 * ((borner(tension) - SEUILS.inquiet) / (1 - SEUILS.inquiet))));
-/** Entre deux rafales du compteur Geiger, en ms ; `null` sous l’alerte. */
-export const entreDeuxRafales = (tension: number): number | null => (tension < SEUILS.alerte ? null : Math.round(2300 - 1900 * ((borner(tension) - SEUILS.alerte) / (1 - SEUILS.alerte))));
+/** Une cadence, en ms : muette sous `debut`, puis de `lent` à `rapide`, en accélérant sans cesse. */
+const cadence = (debut: number, lent: number, rapide: number) => (tension: number): number | null =>
+  borner(tension) < debut ? null : Math.round(lent * (rapide / lent) ** ((borner(tension) - debut) / (1 - debut)));
 
-/** Taille de la bombe : elle gonfle avec la tension, depuis ses pieds. */
-export const gonfle = (tension: number): number => Math.round((0.86 + 0.2 * borner(tension)) * 1000) / 1000;
+/** Entre deux tics du réveil : une seconde au calme, un roulement dans la panique. */
+export const entreDeuxTics = (tension: number): number => Math.round(980 * (52 / 980) ** borner(tension) ** 1.25);
+/** Le bip du détonateur : il finit en un seul cri (le son dure 85 ms). */
+export const entreDeuxBips = cadence(0.42, 1300, 84);
+export const entreDeuxCoeurs = cadence(SEUILS.inquiet, 1100, 340);
+/** Le métal qui plie. */
+export const entreDeuxMetaux = cadence(0.36, 6500, 1500);
+/** Les rafales du compteur Geiger. */
+export const entreDeuxRafales = cadence(SEUILS.alerte, 2300, 380);
+/** Les pannes d’image, avec leur arc électrique : jamais trois par seconde (épilepsie). */
+export const entreDeuxPannes = cadence(0.62, 5200, 640);
+export const entreDeuxCordes = cadence(SEUILS.panique, 660, 205);
+/** L’alarme dure 1,05 s : au bout de la panique, elle ne s’arrête plus. */
+export const entreDeuxAlarmes = cadence(SEUILS.panique, 2300, 1060);
+
+/** Les pas de la bête derrière la colline : lointains à l’alerte, puis elle court. */
+export const entreDeuxPas = cadence(0.5, 2600, 520);
+/** Son grognement dure une seconde et demie : elle reprend à peine son souffle. */
+export const entreDeuxGrognements = cadence(0.7, 7000, 2100);
+/** L’essaim qui tourne autour de celui qui tient la bombe : la part de mouches déjà là, de 0 à 1. */
+export const essaim = (tension: number): number => Math.round(Math.max(0, (borner(tension) - 0.58) / 0.42) * 100) / 100;
+
+/** La fausse fin : tout s’arrête, noir et silence, comme juste avant l’explosion. Puis les mâchoires claquent, et ça repart de plus belle. */
+export const FEINTE_MS = 700;
+/** Quand viendra la fausse fin de cette bombe, en part de folie. `null` : pas cette fois, sinon on s’y attendrait. */
+export const tirerFeinte = (hasard: () => number): number | null => (hasard() < 0.75 ? Math.round((0.25 + 0.4 * hasard()) * 100) / 100 : null);
+
+/** Où la bombe se fend d’un cran de plus : une fissure, un éclat de verre. */
+export const CASSURES = [0.45, 0.6, 0.72, 0.84, 0.94] as const;
+export const cassures = (tension: number): number => CASSURES.filter((c) => borner(tension) >= c).length;
+
+/** Les impacts dans la vitre de la télé : un de plus à chaque explosion, et ils restent jusqu’à la fin de la partie. */
+export const impacts = (sautes: number): number => (sautes > 0 ? sautes + 1 : 0);
+
+/** Taille de la bombe : elle gonfle avec la tension, depuis ses pieds, et prend toute la place dans la panique. */
+export const gonfle = (tension: number): number => Math.round((0.86 + 0.18 * borner(tension) + 0.1 * folieDe(tension)) * 1000) / 1000;
 /** La grande aiguille de l’horloge de l’apocalypse, en degrés : de moins vingt à presque minuit. Minuit, c’est l’explosion. */
 export const aiguilleMinuit = (tension: number): number => Math.round(-120 + 116 * borner(tension));
 /** L’aiguille du compteur Geiger, en degrés : du calme plat au fond du cadran. */
 export const aiguilleGeiger = (tension: number): number => Math.round(-66 + 132 * borner(tension) ** 1.2);
 
+/** Force de tout le son de la bombe : presque un murmure au début, et il reste de la place au-dessus de la panique pour l’explosion. */
+export const forceDuSon = (tension: number): number => Math.round((0.19 + 0.16 * borner(tension) + 0.15 * folieDe(tension)) * 1000) / 1000;
+export const FORCE_EXPLOSION = 1.15;
+
+/** La violence de l’explosion, de 0 à 1 : celle de la tension qui l’a précédée, et un cran de plus à chaque bombe. La dernière arrache tout ; à l’essai, moitié moins. */
+export const puissance = (tension: number, sautes: number, total: number, essai: boolean): number => {
+  const rang = Math.min(1, sautes / Math.max(1, total - 1));
+  return Math.round(borner(tension) ** 2 * (essai ? 0.4 : 0.65 + 0.35 * rang) * 100) / 100;
+};
+
 /** Vitesse de la musique : elle grimpe avec la tension, et d’un cran à chaque mot du combo. */
-export const vitesseMusique = (tension: number, combo: number): number => Math.round((0.94 + 0.16 * borner(tension) + 0.035 * Math.min(8, Math.max(0, combo))) * 1000) / 1000;
+export const vitesseMusique = (tension: number, combo: number): number => Math.round((0.94 + 0.2 * borner(tension) + 0.035 * Math.min(8, Math.max(0, combo))) * 1000) / 1000;
 /** Le vol de la bombe d’un joueur à l’autre, en ms : de plus en plus court quand les mots s’enchaînent. */
 export const dureeDuVol = (combo: number): number => Math.max(170, 440 - 45 * Math.max(0, combo));
 
-/** Ce que fait le téléphone de celui qui a la bombe : un motif, et le temps avant de recommencer. `null` : rien. */
-export function vibration(tension: number): { motif: number[]; toutesLesMs: number } | null {
+/**
+ * Ce que fait un téléphone : un motif, et le temps avant de recommencer. `null` : rien. Celui qui a la bombe la sent battre dès
+ * l’inquiétude ; dans la panique, tous la sentent.
+ */
+export function vibration(tension: number, aMoi: boolean): { motif: number[]; toutesLesMs: number } | null {
   const palier = palierDe(tension);
+  if (!aMoi) return palier === "panique" ? { motif: [45], toutesLesMs: Math.round(1000 - 480 * folieDe(tension)) } : null;
   if (palier === "calme") return null;
-  const t = borner(tension);
-  const toutesLesMs = Math.round(1500 - 1080 * ((t - SEUILS.inquiet) / (1 - SEUILS.inquiet)));
-  return { motif: palier === "panique" ? [90, 50, 90] : palier === "alerte" ? [60, 70, 60] : [40], toutesLesMs };
+  const toutesLesMs = Math.round(1500 - 1080 * ((borner(tension) - SEUILS.inquiet) / (1 - SEUILS.inquiet)));
+  return { motif: palier === "panique" ? [110, 40, 110] : palier === "alerte" ? [60, 70, 60] : [40], toutesLesMs };
 }
+/** Le compteur Geiger dans la main de celui qui tient la bombe : combien de crépitements par seconde. */
+export const crepitement = (tension: number): number => (borner(tension) < SEUILS.inquiet ? 0 : Math.round(2 * 17 ** ((borner(tension) - SEUILS.inquiet) / (1 - SEUILS.inquiet))));
+/** Le bip de chaque téléphone, en Hz : un demi-ton d’écart entre voisins. Toute la table ensemble sonne faux, exprès. */
+export const noteDuTelephone = (rang: number): number => Math.round(740 * 2 ** ((((rang % 8) + 8) % 8) / 12));
+
+/** Le point de non-retour, sur tous les téléphones. */
+export const COUPURE = [260, 90, 260] as const;
 /** L’explosion, sur tous les téléphones : 0,4 s de silence comme à la télé, puis la rafale. */
 export const RAFALE = [0, 400, 420, 60, 90, 50, 90, 50, 260, 90, 60, 60, 60, 120, 400] as const;
 

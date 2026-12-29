@@ -1,13 +1,10 @@
 // « Ça va sauter » : le clavier, les lettres mises en valeur, le débit des messages, les paliers de tension, la place des
-// joueurs, et ce que dit la voix.
+// joueurs autour de la bombe.
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { describe, it } from "node:test";
-import type { FaitSauter, VueTeleCaVaSauter } from "@blink/shared";
 
 const m = (await import(new URL("./ca-va-sauter/logique.ts", import.meta.url).href)) as typeof import("./ca-va-sauter/logique");
-const { voixSauter } = (await import(new URL("./ca-va-sauter/voix.ts", import.meta.url).href)) as typeof import("./ca-va-sauter/voix");
-const repliques = JSON.parse(await readFile(new URL("../../../../outils/voix/repliques.json", import.meta.url), "utf8")) as Record<string, unknown>;
+const { SAUTER_PANIQUE } = (await import(new URL("../../../../packages/shared/src/mini-jeux/ca-va-sauter.ts", import.meta.url).href)) as typeof import("@blink/shared");
 
 describe("Ça va sauter : le clavier", () => {
   it("lit un clavier d’ordinateur sans accent, et ignore les autres touches", () => {
@@ -118,23 +115,13 @@ describe("Ça va sauter : le débit des messages", () => {
 });
 
 describe("Ça va sauter : les paliers de la tension", () => {
-  it("quatre paliers, aux seuils annoncés", () => {
+  it("quatre paliers, aux seuils annoncés, et la panique commence au point de non-retour du serveur", () => {
     assert.deepEqual([0, 0.29, 0.3, 0.54, 0.55, 0.79, 0.8, 1].map((t) => m.palierDe(t)), ["calme", "calme", "inquiet", "inquiet", "alerte", "alerte", "panique", "panique"]);
+    assert.equal(m.SEUILS.panique, SAUTER_PANIQUE);
   });
 
-  it("monte tout de suite, ne redescend qu’une fois le seuil franchement repassé", () => {
-    assert.equal(m.palierDe(0.78, "panique"), "panique");
-    assert.equal(m.palierDe(0.73, "panique"), "alerte");
-    assert.equal(m.palierDe(0.5, "alerte"), "alerte");
-    assert.equal(m.palierDe(0.48, "alerte"), "inquiet");
-    assert.equal(m.palierDe(0.1, "panique"), "calme");
-    assert.equal(m.palierDe(0.9, "calme"), "panique");
-  });
-
-  it("une tension brouillée autour d’un seuil ne fait pas clignoter l’écran", () => {
-    let palier = m.palierDe(0.56);
-    const vus = [0.53, 0.56, 0.51, 0.55, 0.52].map((t) => (palier = m.palierDe(t, palier)));
-    assert.deepEqual(new Set(vus), new Set(["alerte"]));
+  it("la folie ne commence qu’au point de non-retour, et finit à 1", () => {
+    assert.deepEqual([0, 0.5, 0.79, 0.8, 0.9, 1].map(m.folieDe), [0, 0, 0, 0, 0.5, 1]);
   });
 
   it("une valeur aberrante ne casse rien", () => {
@@ -146,19 +133,78 @@ describe("Ça va sauter : les paliers de la tension", () => {
   const jamaisCroissant = (x: number[]) => x.every((v, i) => i === 0 || v <= (x[i - 1] as number));
   const jamaisDecroissant = (x: number[]) => x.every((v, i) => i === 0 || v >= (x[i - 1] as number));
 
+  /** Muet d’abord, puis de plus en plus serré jusqu’au bout : rien ne ralentit ni ne se tait en route. */
+  const emballe = (f: (t: number) => number | null, debut: number) => {
+    assert.ok(montee.filter((t) => t < debut).every((t) => f(t) === null), `muet sous ${debut}`);
+    const x = montee.filter((t) => t >= debut).map((t) => f(t) as number);
+    assert.ok(x.every((v) => Number.isFinite(v)) && jamaisCroissant(x));
+    assert.ok((x.at(-1) as number) < (x[0] as number) / 2, `${x[0]} → ${x.at(-1)}`);
+    return x.at(-1) as number;
+  };
+
   it("le tic-tac accélère sans cesse, d’une seconde au roulement", () => {
     const tics = montee.map(m.entreDeuxTics);
     assert.ok(jamaisCroissant(tics));
     assert.ok((tics[0] as number) >= 900 && (tics[100] as number) <= 70, `${tics[0]} → ${tics[100]}`);
   });
 
-  it("le cœur vient avec l’inquiétude, le Geiger avec l’alerte, et tous deux s’emballent", () => {
-    assert.equal(m.entreDeuxCoeurs(0.29), null);
-    assert.equal(m.entreDeuxRafales(0.54), null);
-    const coeur = montee.slice(30).map((t) => m.entreDeuxCoeurs(t) as number);
-    const rafales = montee.slice(55).map((t) => m.entreDeuxRafales(t) as number);
-    assert.ok(jamaisCroissant(coeur) && jamaisCroissant(rafales));
-    assert.ok(Math.min(...coeur) >= 400, "un cœur, pas une mitraillette");
+  it("chaque bruit de danger arrive à son tour, puis s’emballe jusqu’à l’explosion", () => {
+    assert.ok(emballe(m.entreDeuxCoeurs, 0.3) >= 334, "un cœur, trois battements par seconde au plus : l’image sursaute avec lui");
+    assert.ok(emballe(m.entreDeuxMetaux, 0.36) >= 1000);
+    assert.ok(emballe(m.entreDeuxBips, 0.42) <= 85, "le bip dure 85 ms : à la fin, un seul cri");
+    emballe(m.entreDeuxRafales, 0.55);
+    assert.ok(emballe(m.entreDeuxPas, 0.5) >= 334, "l’image saute avec chaque pas : trois fois par seconde au plus");
+    assert.ok(emballe(m.entreDeuxGrognements, 0.7) >= 1800, "un grognement ne coupe pas le précédent");
+    emballe(m.entreDeuxCordes, 0.8);
+    assert.ok(emballe(m.entreDeuxAlarmes, 0.8) >= 1000, "l’alarme ne se superpose pas à elle-même");
+  });
+
+  it("le son monte jusqu’au bout, et l’explosion passe encore au-dessus", () => {
+    const force = montee.map(m.forceDuSon);
+    assert.ok(jamaisDecroissant(force));
+    assert.ok((force[100] as number) >= 2.5 * (force[0] as number));
+    assert.ok(m.FORCE_EXPLOSION >= 1.5 * (force[100] as number));
+  });
+
+  it("l’essaim grossit, le compteur Geiger s’emballe, et chaque téléphone a sa note", () => {
+    for (const f of [m.essaim, m.crepitement]) assert.ok(jamaisDecroissant(montee.map(f)));
+    assert.deepEqual([m.essaim(0.5), m.essaim(1), m.crepitement(0.2)], [0, 1, 0]);
+    assert.ok(m.crepitement(1) >= 30);
+    assert.equal(new Set(Array.from({ length: 8 }, (_, i) => m.noteDuTelephone(i))).size, 8);
+    assert.ok(Number.isFinite(m.noteDuTelephone(-1)));
+  });
+
+  it("la fausse fin ne vient pas à chaque bombe, ni au même moment, et jamais collée au point de non-retour", () => {
+    const suite = (...x: number[]) => () => x.shift() as number;
+    assert.equal(m.tirerFeinte(suite(0.9)), null);
+    const [tot, tard] = [m.tirerFeinte(suite(0, 0)) as number, m.tirerFeinte(suite(0, 0.999)) as number];
+    assert.ok(tot >= 0.2 && tard <= 0.7 && tard - tot >= 0.3);
+    assert.ok(m.FEINTE_MS > m.FIGE_MS, "le silence dure un peu plus que le vrai : on croit que c’est fini");
+  });
+
+  it("l’explosion est à la hauteur de la tension, et chaque bombe frappe plus fort que la précédente", () => {
+    assert.ok(jamaisDecroissant(montee.map((t) => m.puissance(t, 1, 4, false))));
+    const partie = [1, 2, 3].map((sautes) => m.puissance(1, sautes, 4, false));
+    assert.ok((partie[0] as number) >= 0.75, "la première fait déjà peur");
+    assert.ok((partie[1] as number) > (partie[0] as number));
+    assert.equal(partie[2], 1, "la dernière arrache tout");
+    assert.ok(m.puissance(1, 0, 4, true) < 0.5, "à l’essai, c’est pour de faux");
+    assert.equal(m.puissance(0, 1, 4, false), 0);
+    assert.ok(Number.isFinite(m.puissance(1, 1, 1, false)));
+  });
+
+  it("la vitre garde ses impacts d’une bombe à l’autre", () => {
+    assert.deepEqual([0, 1, 2, 6].map(m.impacts), [0, 2, 3, 7]);
+  });
+
+  it("moins de deux pannes d’image par seconde, même à la fin : personne ne doit faire de malaise", () => {
+    assert.ok(emballe(m.entreDeuxPannes, 0.62) > 500);
+  });
+
+  it("la bombe se fend cran par cran, et ne se répare jamais", () => {
+    const crans = montee.map(m.cassures);
+    assert.ok(jamaisDecroissant(crans));
+    assert.deepEqual([crans[0], crans[44], crans[45], crans[100]], [0, 0, 1, m.CASSURES.length]);
   });
 
   it("la bombe gonfle et les aiguilles montent, sans jamais atteindre minuit", () => {
@@ -176,10 +222,13 @@ describe("Ça va sauter : les paliers de la tension", () => {
   });
 
   it("le téléphone vibre de plus en plus vite, et chaque motif se termine avant le suivant", () => {
-    assert.equal(m.vibration(0.2), null);
-    const bats = montee.slice(30).map((t) => m.vibration(t)!);
+    assert.equal(m.vibration(0.2, true), null);
+    const bats = montee.slice(30).map((t) => m.vibration(t, true)!);
     assert.ok(jamaisCroissant(bats.map((b) => b.toutesLesMs)));
     for (const b of bats) assert.ok(b.motif.reduce((x, y) => x + y, 0) < b.toutesLesMs);
+    // Au point de non-retour, tous les téléphones battent, pas seulement celui qui a la bombe.
+    assert.equal(m.vibration(0.79, false), null);
+    assert.ok(m.vibration(0.8, false)!.toutesLesMs > m.vibration(1, false)!.toutesLesMs);
     // La rafale commence par le silence de l’image figée.
     assert.deepEqual([m.RAFALE[0], m.RAFALE[1]], [0, m.FIGE_MS]);
   });
@@ -273,68 +322,5 @@ describe("Ça va sauter : le cercle", () => {
     assert.equal(m.raisonCourte("deja_dit", "OUR"), "déjà dit");
     assert.equal(m.raisonCourte("inconnu", "OUR"), "pas dans le dictionnaire");
     assert.match(m.raisonLongue("lettres", "OUR"), /OUR/);
-  });
-});
-
-describe("Ça va sauter : la voix off", () => {
-  type Jeu = Extract<VueTeleCaVaSauter, { etape: "jeu" }>;
-  const jeu = (x: Partial<Jeu> = {}): Jeu => ({ etape: "jeu", mode: "tour", tour: 3, joueurs: [], actifId: "a", lettres: "TAB", frappe: "", fait: null, tension: 0.1, sommet: x.tension ?? 0.1, combo: 0, duel: false, entrainement: false, souffle: null, ...x });
-  const joueur = (joueurId: string, place: number | null) => ({ joueurId, place, mots: 0 });
-  const intro: VueTeleCaVaSauter = { etape: "intro", regle: "", exemple: { lettres: "TAB", mot: "TABLEAU" } };
-  const resultats = (gagnant: boolean): VueTeleCaVaSauter => ({ etape: "resultats", classement: [], issue: { gagnant, departage: null } });
-  const saute: FaitSauter = { n: 4, type: "boum", joueurId: "a", elimine: true, exemple: "TABLEAU" };
-  const ids = (vue: unknown, avant: unknown) => voixSauter(vue, avant).map((r) => r.id);
-
-  it("se tait à la première vue reçue, et devant une vue illisible", () => {
-    for (const v of [intro, jeu({ tension: 0.95 }), jeu({ mode: "boum", fait: saute }), jeu({ mode: "depart", duel: true }), resultats(true)]) assert.deepEqual(voixSauter(v, null), []);
-    for (const v of [null, undefined, 3, "jeu", {}, { etape: "autre" }]) assert.deepEqual(voixSauter(v, jeu()), []);
-  });
-
-  it("chaque nouveau palier de la bombe a sa réplique ; redescendre, puis remonter, ne dit rien", () => {
-    assert.deepEqual(ids(jeu({ tension: 0.6 }), jeu({ tension: 0.5 })), ["sauter.critique"]);
-    assert.deepEqual(voixSauter(jeu({ tension: 0.85 }), jeu({ tension: 0.7 })), [{ id: "sauter.panique", urgente: true }]);
-    assert.deepEqual(ids(jeu({ tension: 0.7, sommet: 0.85 }), jeu({ tension: 0.85 })), []);
-    assert.deepEqual(ids(jeu({ tension: 0.84, sommet: 0.85 }), jeu({ tension: 0.7, sommet: 0.85 })), []);
-    assert.deepEqual(ids(jeu({ tension: 0.7, frappe: "ET" }), jeu({ tension: 0.68 })), []);
-  });
-
-  it("d’une bombe à l’autre, « Alerte nucléaire » et « Ça chauffe » alternent ; à l’essai, on entend les deux", () => {
-    const [deux, trois] = [[joueur("a", null), joueur("b", null)], [joueur("a", null), joueur("b", null), joueur("c", 3)]];
-    const monter = (x: Partial<Jeu>) => [ids(jeu({ ...x, tension: 0.31 }), jeu(x)), ids(jeu({ ...x, tension: 0.6 }), jeu({ ...x, tension: 0.5 }))];
-    assert.deepEqual(monter({ joueurs: deux }), [[], ["sauter.critique"]]);
-    assert.deepEqual(monter({ joueurs: trois }), [["sauter.chaud"], []]);
-    assert.deepEqual(monter({ joueurs: deux, entrainement: true }), [["sauter.chaud"], ["sauter.critique"]]);
-  });
-
-  it("un combo la fait s’exciter une fois, sauf en pleine panique", () => {
-    assert.deepEqual(ids(jeu({ combo: 3 }), jeu({ combo: 2 })), ["sauter.vite"]);
-    assert.deepEqual(ids(jeu({ combo: 4 }), jeu({ combo: 3 })), []);
-    assert.deepEqual(ids(jeu({ combo: 3, tension: 0.9 }), jeu({ combo: 2, tension: 0.9 })), []);
-  });
-
-  it("l’explosion coupe la parole après le silence, et ne se dit qu’une fois", () => {
-    const boum = jeu({ mode: "boum", fait: saute });
-    const dites = voixSauter(boum, jeu({ tension: 0.95 }));
-    assert.deepEqual(dites.map((r) => r.id), ["sauter.boum", "sauter.elimine"]);
-    assert.equal(dites[0]!.dansMs, m.FIGE_MS);
-    assert.equal(dites[0]!.urgente, true);
-    assert.deepEqual(voixSauter(boum, boum), []);
-    assert.deepEqual(ids({ ...boum, entrainement: true }, jeu()), ["sauter.boum"], "à l’essai, personne n’est éliminé");
-  });
-
-  it("annonce le duel et le gagnant, jamais un gagnant qui n’existe pas", () => {
-    const annonce = jeu({ mode: "depart", duel: true });
-    assert.deepEqual(ids(annonce, jeu({ mode: "boum", fait: saute })), ["sauter.duel"]);
-    assert.deepEqual(ids(annonce, annonce), []);
-    assert.deepEqual(ids(jeu({ mode: "depart" }), intro), []);
-    assert.deepEqual(ids(resultats(true), jeu({ mode: "boum", fait: saute })), ["sauter.gagne"]);
-    assert.deepEqual(ids(resultats(true), resultats(true)), []);
-    assert.deepEqual(ids(resultats(false), jeu()), []);
-  });
-
-  it("ne dit que des répliques enregistrées", () => {
-    const dites = [ids(jeu({ tension: 0.31, entrainement: true }), jeu()), ids(jeu({ tension: 0.6 }), jeu()), ids(jeu({ tension: 0.9 }), jeu()), ids(jeu({ combo: 3 }), jeu()), ids(jeu({ mode: "boum", fait: saute }), jeu()), ids(jeu({ mode: "depart", duel: true }), jeu()), ids(resultats(true), jeu())].flat();
-    assert.equal(new Set(dites).size, 8);
-    for (const id of dites) assert.ok(id in repliques, id);
   });
 });

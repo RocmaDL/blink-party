@@ -1,6 +1,8 @@
 "use client";
 
 // « Ça va sauter » au téléphone : le clavier du jeu reste en place du début à la fin ; seul ce qui est au-dessus change.
+// Passé le point de non-retour, tous les téléphones rougissent, tremblent et vibrent ; les touches, elles, ne bougent jamais.
+// Les yeux de la bête s’y ouvrent, et le danger s’entend dans la main (son-telephone.ts).
 // Sauté, on garde un pouvoir : souffler sur la bombe, qui secoue la télé sans rien changer à la mèche.
 
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -12,8 +14,9 @@ import type { PropsMiniJeuTelephone } from "../types";
 import { lireVue } from "../vue";
 import { Bombe } from "./bombe";
 import { Mot } from "./dessins";
-import { ajouterLettre, creerDebit, effacerLettre, lettreDeTouche, RAFALE, raisonCourte, raisonLongue, tailleDesLettres, vibration, type Debit } from "./logique";
-import { usePalier } from "./palier";
+import { ajouterLettre, COUPURE, creerDebit, effacerLettre, folieDe, lettreDeTouche, palierDe, RAFALE, raisonCourte, raisonLongue, tailleDesLettres, vibration, type Debit } from "./logique";
+import { sonCoupeDepuis } from "../../lib/son";
+import { useSonTelephone } from "./son-telephone";
 import "./telephone-sauter.css";
 
 type VueJeu = Extract<VueTelephoneCaVaSauter, { etape: "jeu" }>;
@@ -58,14 +61,25 @@ interface PropsTelephoneJeu {
 }
 
 function TelephoneJeu({ v, etat, moi, envoyer }: PropsTelephoneJeu) {
-  const palier = usePalier(v.tension, v.debout, v.mode === "boum");
+  const palier = palierDe(v.tension);
   const boum = v.mode === "boum" && v.fait?.type === "boum" ? v.fait : null;
   const actif = etat.joueurs.find((j) => j.id === v.actifId);
-  useVibration(v.aMoi, v.tension, boum?.n ?? null);
-  const chaleur = v.mode === "depart" ? 0 : Math.min(0.9, v.tension);
+  useVibration(v.aMoi, v.mode === "tour" ? v.tension : 0, boum?.n ?? null);
+  useSonTelephone({ aMoi: v.aMoi, tension: v.mode === "tour" ? v.tension : 0, boum: boum?.n ?? null, rang: etat.joueurs.findIndex((j) => j.id === moi), coupe: sonCoupeDepuis(etat.reglages) });
+  const chaleur = v.mode === "depart" ? 0 : Math.min(0.95, v.tension);
   return (
-    <div className="cvs-tel-jeu" data-palier={v.mode === "depart" ? "calme" : palier}>
+    <div className="cvs-tel-jeu" data-palier={v.mode === "depart" ? "calme" : palier} style={{ ["--folie" as string]: v.mode === "tour" ? folieDe(v.tension) : 0 }}>
       <i className="cvs-tel-chaleur" style={{ opacity: chaleur }} aria-hidden="true" />
+      {palier === "panique" && v.mode === "tour" && (
+        <>
+          <i className="cvs-tel-alarme" aria-hidden="true" />
+          {/* La même bête qu’à la télé, derrière les lettres. */}
+          <svg className="cvs-tel-yeux" viewBox="0 0 390 150" aria-hidden="true">
+            <path d="M8 34Q82 22 158 104 60 138 8 34ZM382 34Q308 22 232 104 330 138 382 34Z" fill="var(--c-rue)" />
+            <path d="M84 52Q100 76 90 104 74 80 84 52ZM306 52Q290 76 300 104 316 80 306 52Z" fill="var(--j-tomate)" />
+          </svg>
+        </>
+      )}
       {boum ? (
         <BandeauTour variante="attente" consigne={v.entrainement ? "Boum, pour de faux\u00a0!" : `${actif?.pseudo ?? "Quelqu’un"} a sauté\u00a0!`} />
       ) : (
@@ -77,18 +91,19 @@ function TelephoneJeu({ v, etat, moi, envoyer }: PropsTelephoneJeu) {
   );
 }
 
-/** La bombe dans la main : elle bat de plus en plus vite. À l’explosion, tous les téléphones tremblent. Absent de Safari. */
+/** La bombe dans la main : elle bat de plus en plus vite ; dans la panique, tous les téléphones battent. Rien sur Safari, qui ne vibre pas. */
 function useVibration(aMoi: boolean, tension: number, boum: number | null): void {
   const courante = useRef(tension);
   useEffect(() => {
+    // Le point de non-retour : un grand coup, partout en même temps.
+    if (palierDe(tension) === "panique" && palierDe(courante.current) !== "panique") navigator.vibrate?.([...COUPURE]);
     courante.current = tension;
   }, [tension]);
   useEffect(() => {
-    if (!aMoi) return;
-    navigator.vibrate?.([70, 50, 70]);
+    if (aMoi) navigator.vibrate?.([70, 50, 70]);
     let id = 0;
     const battre = () => {
-      const bat = vibration(courante.current);
+      const bat = vibration(courante.current, aMoi);
       if (bat) navigator.vibrate?.(bat.motif);
       id = window.setTimeout(battre, bat?.toutesLesMs ?? 600);
     };
