@@ -29,7 +29,7 @@ export const CINEMA_SERIES: readonly QuestionEcrite[] = [
   { niveau: "moyen", question: "Quel acteur incarne Neo dans « Matrix » (1999) ?", bonne: "Keanu Reeves", leurres: ["Laurence Fishburne", "Tom Cruise", "Hugo Weaving"] },
   { niveau: "moyen", question: "Quel film de Steven Spielberg, sorti en 1975, met en scène un grand requin blanc ?", bonne: "Les Dents de la mer", leurres: ["Rencontres du troisième type", "Duel", "Abyss"] },
   { niveau: "moyen", question: "Comment s’appelle le médecin misanthrope joué par Hugh Laurie dans une série ?", bonne: "Gregory House", leurres: ["Derek Shepherd", "John Carter", "Shaun Murphy"] },
-  { niveau: "moyen", question: "Quelle série britannique transpose Sherlock Holmes à notre époque avec Benedict Cumberbatch ?", bonne: "Sherlock", leurres: ["Luther", "Broadchurch", "Elementary"] },
+  { niveau: "moyen", question: "Quelle série britannique transpose Sherlock Holmes au XXIe siècle avec Benedict Cumberbatch ?", bonne: "Sherlock", leurres: ["Luther", "Broadchurch", "Elementary"] },
   { niveau: "moyen", question: "Quel réalisateur japonais a créé « Le Voyage de Chihiro » ?", bonne: "Hayao Miyazaki", leurres: ["Isao Takahata", "Mamoru Hosoda", "Makoto Shinkai"] },
   { niveau: "moyen", question: "Quelle série espagnole raconte un braquage de la Fabrique nationale de la monnaie ?", bonne: "La Casa de papel", leurres: ["Élite", "Narcos", "Vis a vis"] },
   { niveau: "difficile", question: "En quelle année les frères Lumière ont-ils organisé leur première projection publique payante ?", bonne: "1895", leurres: ["1885", "1889", "1901"] },

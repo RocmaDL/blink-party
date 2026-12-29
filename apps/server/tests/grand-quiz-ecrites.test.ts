@@ -4,7 +4,7 @@ import type { Niveau, QuestionEcrite } from "../src/mini-jeux/grand-quiz/questio
 
 // Garde-fou de contenu : chaque lot de questions écrites passe par ces règles.
 const MINIMUM: Record<Niveau, number> = { facile: 15, moyen: 15, difficile: 10 };
-const MOTS_DATES = /\b(actuel(le)?s?|actuellement|en ce moment|cette année)\b/i;
+const MOTS_DATES = /\b(actuel(le)?s?|actuellement|en ce moment|cette année|aujourd’hui|récemment)\b/i;
 
 const normaliser = (s: string): string =>
   s
@@ -31,19 +31,19 @@ describe("Grand quiz : questions écrites", () => {
     expect(categories.length).toBeGreaterThan(0);
   });
 
+  it("n’a aucune question en double, toutes catégories confondues", () => {
+    const vues = new Set<string>();
+    for (const q of Object.values(ECRITES).flat()) {
+      const cle = normaliser(q.question);
+      expect(vues.has(cle), q.question).toBe(false);
+      vues.add(cle);
+    }
+  });
+
   describe.each(categories)("%s", (_id, questions) => {
     it("a assez de questions à chaque niveau", () => {
       for (const niveau of Object.keys(MINIMUM) as Niveau[]) {
         expect(questions.filter((q) => q.niveau === niveau).length, niveau).toBeGreaterThanOrEqual(MINIMUM[niveau]);
-      }
-    });
-
-    it("n’a aucune question en double", () => {
-      const vues = new Set<string>();
-      for (const q of questions) {
-        const cle = normaliser(q.question);
-        expect(vues.has(cle), q.question).toBe(false);
-        vues.add(cle);
       }
     });
 

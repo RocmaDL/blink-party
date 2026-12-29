@@ -5,7 +5,7 @@ export const ART_LITTERATURE: readonly QuestionEcrite[] = [
   { niveau: "facile", question: "Qui a peint La Joconde ?", bonne: "Léonard de Vinci", leurres: ["Michel-Ange", "Raphaël", "Botticelli"] },
   { niveau: "facile", question: "Qui a écrit Les Misérables ?", bonne: "Victor Hugo", leurres: ["Émile Zola", "Alexandre Dumas", "Honoré de Balzac"] },
   { niveau: "facile", question: "Qui a écrit Le Petit Prince ?", bonne: "Antoine de Saint-Exupéry", leurres: ["Jules Verne", "Marcel Pagnol", "Albert Camus"] },
-  { niveau: "facile", question: "Quel peintre néerlandais s’est tranché une partie de l’oreille ?", bonne: "Vincent van Gogh", leurres: ["Rembrandt", "Johannes Vermeer", "Piet Mondrian"] },
+  { niveau: "facile", question: "Quel peintre néerlandais a peint La Nuit étoilée ?", bonne: "Vincent van Gogh", leurres: ["Rembrandt", "Johannes Vermeer", "Piet Mondrian"] },
   { niveau: "facile", question: "Qui a écrit Les Trois Mousquetaires ?", bonne: "Alexandre Dumas", leurres: ["Victor Hugo", "Jules Verne", "Stendhal"] },
   { niveau: "facile", question: "Qui a écrit Vingt Mille Lieues sous les mers ?", bonne: "Jules Verne", leurres: ["H. G. Wells", "Alexandre Dumas", "Victor Hugo"] },
   { niveau: "facile", question: "Quel dramaturge anglais a écrit Roméo et Juliette ?", bonne: "William Shakespeare", leurres: ["Christopher Marlowe", "Oscar Wilde", "Charles Dickens"] },
@@ -39,7 +39,7 @@ export const ART_LITTERATURE: readonly QuestionEcrite[] = [
   { niveau: "difficile", question: "Qui a écrit À la recherche du temps perdu ?", bonne: "Marcel Proust", leurres: ["André Gide", "Louis-Ferdinand Céline", "Colette"] },
   { niveau: "difficile", question: "Quel peintre flamand a peint Les Époux Arnolfini ?", bonne: "Jan van Eyck", leurres: ["Pieter Bruegel l’Ancien", "Pierre Paul Rubens", "Jérôme Bosch"] },
   { niveau: "difficile", question: "Qui a écrit Cent ans de solitude ?", bonne: "Gabriel García Márquez", leurres: ["Jorge Luis Borges", "Mario Vargas Llosa", "Pablo Neruda"] },
-  { niveau: "difficile", question: "Quel artiste a présenté en 1917 un urinoir intitulé Fontaine ?", bonne: "Marcel Duchamp", leurres: ["Man Ray", "Francis Picabia", "Tristan Tzara"] },
+  { niveau: "difficile", question: "Qui a peint Le Jardin des délices ?", bonne: "Jérôme Bosch", leurres: ["Pieter Bruegel l’Ancien", "Hans Memling", "Jan van Eyck"] },
   { niveau: "difficile", question: "Qui a peint La Jeune Fille à la perle ?", bonne: "Johannes Vermeer", leurres: ["Rembrandt", "Frans Hals", "Jan van Eyck"] },
   { niveau: "difficile", question: "Qui a écrit Les Liaisons dangereuses ?", bonne: "Choderlos de Laclos", leurres: ["Marivaux", "Beaumarchais", "L’abbé Prévost"] },
 ];

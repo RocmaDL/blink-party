@@ -37,7 +37,7 @@ export const MARQUES: readonly QuestionEcrite[] = [
   { niveau: "difficile", question: "Quel est le véritable prénom de Coco Chanel ?", bonne: "Gabrielle", leurres: ["Marie", "Louise", "Jeanne"] },
   { niveau: "difficile", question: "Quelle entreprise japonaise, fondée en 1889, fabriquait d’abord des cartes à jouer ?", bonne: "Nintendo", leurres: ["Sega", "Konami", "Bandai"] },
   { niveau: "difficile", question: "Dans quel pays Henri Nestlé a-t-il fondé son entreprise ?", bonne: "La Suisse", leurres: ["L’Allemagne", "La France", "Les Pays-Bas"] },
-  { niveau: "difficile", question: "Quel groupe allemand possède les marques Audi, Porsche et Škoda ?", bonne: "Volkswagen", leurres: ["BMW", "Mercedes-Benz", "Stellantis"] },
+  { niveau: "difficile", question: "Quel ingénieur a conçu la Coccinelle de Volkswagen ?", bonne: "Ferdinand Porsche", leurres: ["Gottlieb Daimler", "Karl Benz", "August Horch"] },
   { niveau: "difficile", question: "En quelle année la boisson Coca-Cola a-t-elle été créée ?", bonne: "1886", leurres: ["1868", "1902", "1915"] },
   { niveau: "difficile", question: "Quelle marque a été fondée par Rudolf Dassler, frère du fondateur d’Adidas ?", bonne: "Puma", leurres: ["Reebok", "Asics", "Fila"] },
   { niveau: "difficile", question: "Qui a fondé IKEA ?", bonne: "Ingvar Kamprad", leurres: ["Stefan Persson", "Ole Kirk Christiansen", "Ingmar Bergman"] },

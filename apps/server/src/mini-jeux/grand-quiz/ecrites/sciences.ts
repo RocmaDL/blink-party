@@ -1,4 +1,4 @@
-// Grand quiz : questions écrites de la catégorie « Sciences » (15 faciles, 15 moyennes, 10 difficiles).
+// Grand quiz : questions écrites de la catégorie « Sciences » (15 faciles, 16 moyennes, 10 difficiles).
 import type { QuestionEcrite } from "../question.js";
 
 export const SCIENCES: readonly QuestionEcrite[] = [
@@ -40,6 +40,7 @@ export const SCIENCES: readonly QuestionEcrite[] = [
   { niveau: "difficile", question: "Quelle est l’unité de mesure de la fréquence ?", bonne: "Le hertz", leurres: ["Le pascal", "Le newton", "Le tesla"] },
   { niveau: "difficile", question: "Quel organe produit l’insuline ?", bonne: "Le pancréas", leurres: ["Le foie", "La rate", "La thyroïde"] },
   { niveau: "difficile", question: "Quel chimiste a établi le tableau périodique des éléments en 1869 ?", bonne: "Dmitri Mendeleïev", leurres: ["Antoine Lavoisier", "John Dalton", "Niels Bohr"] },
-  { niveau: "difficile", question: "À quelle température correspond le zéro absolu ?", bonne: "−273,15 °C", leurres: ["−100 °C", "−459,67 °C", "−373,15 °C"] },
-  { niveau: "difficile", question: "Quel est l’os le plus long du corps humain ?", bonne: "Le fémur", leurres: ["Le tibia", "L’humérus", "Le péroné"] },
+  { niveau: "difficile", question: "À quelle température correspond le zéro absolu ?", bonne: "−273,15 °C", leurres: ["−100 °C", "−200 °C", "−373,15 °C"] },
+  { niveau: "moyen", question: "Quel est l’os le plus long du corps humain ?", bonne: "Le fémur", leurres: ["Le tibia", "L’humérus", "Le péroné"] },
+  { niveau: "difficile", question: "Quel est le métal le plus abondant dans la croûte terrestre ?", bonne: "L’aluminium", leurres: ["Le fer", "Le cuivre", "Le zinc"] },
 ];

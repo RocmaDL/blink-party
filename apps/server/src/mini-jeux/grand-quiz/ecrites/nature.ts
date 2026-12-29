@@ -40,6 +40,6 @@ export const NATURE: readonly QuestionEcrite[] = [
   { niveau: "difficile", question: "Quel papillon a pour chenille le ver à soie ?", bonne: "Le bombyx du mûrier", leurres: ["Le machaon", "Le paon-du-jour", "Le sphinx"] },
   { niveau: "difficile", question: "Quel insecte transmet le paludisme ?", bonne: "Le moustique anophèle", leurres: ["La mouche tsé-tsé", "La puce", "La punaise"] },
   { niveau: "difficile", question: "Quel est le plus grand rongeur du monde ?", bonne: "Le capybara", leurres: ["Le castor", "Le porc-épic", "Le ragondin"] },
-  { niveau: "difficile", question: "Quelle plante carnivore referme ses feuilles sur ses proies ?", bonne: "La dionée", leurres: ["Le népenthès", "Le rossolis", "La sarracénie"] },
+  { niveau: "difficile", question: "Quelle plante carnivore capture ses proies en refermant brusquement ses feuilles comme une mâchoire ?", bonne: "La dionée", leurres: ["Le népenthès", "Le rossolis", "La sarracénie"] },
   { niveau: "difficile", question: "Comment s’appelle la femelle du lièvre ?", bonne: "La hase", leurres: ["La laie", "La chevrette", "La louve"] },
 ];

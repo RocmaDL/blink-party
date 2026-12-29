@@ -1,4 +1,4 @@
-// Grand quiz : questions écrites de la catégorie « Histoire » (15 faciles, 15 moyennes, 10 difficiles).
+// Grand quiz : questions écrites de la catégorie « Histoire » (16 faciles, 15 moyennes, 10 difficiles).
 import type { QuestionEcrite } from "../question.js";
 
 export const HISTOIRE: readonly QuestionEcrite[] = [
@@ -32,7 +32,7 @@ export const HISTOIRE: readonly QuestionEcrite[] = [
   { niveau: "moyen", question: "Quelle guerre a opposé la France et l’Angleterre de 1337 à 1453 ?", bonne: "La guerre de Cent Ans", leurres: ["La guerre de Trente Ans", "La guerre de Sept Ans", "La guerre des Deux-Roses"] },
   { niveau: "moyen", question: "Quel conquérant a fondé la ville d’Alexandrie en Égypte ?", bonne: "Alexandre le Grand", leurres: ["Jules César", "Ramsès II", "Hannibal"] },
   { niveau: "moyen", question: "Quelle ville a été frappée par la première bombe atomique utilisée en guerre ?", bonne: "Hiroshima", leurres: ["Nagasaki", "Tokyo", "Kyoto"] },
-  { niveau: "difficile", question: "En quelle année a eu lieu la bataille de Marignan ?", bonne: "1515", leurres: ["1415", "1525", "1498"] },
+  { niveau: "facile", question: "En quelle année a eu lieu la bataille de Marignan ?", bonne: "1515", leurres: ["1415", "1525", "1498"] },
   { niveau: "difficile", question: "Quel roi de France était surnommé « le Bien-Aimé » ?", bonne: "Louis XV", leurres: ["Louis XIV", "Louis XIII", "Louis XVI"] },
   { niveau: "difficile", question: "En quelle année Constantinople a-t-elle été prise par les Ottomans ?", bonne: "1453", leurres: ["1389", "1492", "1526"] },
   { niveau: "difficile", question: "Quel traité a mis fin à la Première Guerre mondiale avec l’Allemagne ?", bonne: "Le traité de Versailles", leurres: ["Le traité de Westphalie", "Le traité d’Utrecht", "Le traité de Vienne"] },
@@ -42,4 +42,5 @@ export const HISTOIRE: readonly QuestionEcrite[] = [
   { niveau: "difficile", question: "En quelle année la Déclaration d’indépendance des États-Unis a-t-elle été adoptée ?", bonne: "1776", leurres: ["1783", "1789", "1765"] },
   { niveau: "difficile", question: "Quel général carthaginois a franchi les Alpes avec des éléphants ?", bonne: "Hannibal", leurres: ["Hamilcar", "Scipion", "Spartacus"] },
   { niveau: "difficile", question: "En quelle année a eu lieu la Commune de Paris ?", bonne: "1871", leurres: ["1848", "1830", "1870"] },
+  { niveau: "difficile", question: "Quel traité a partagé l’empire carolingien en 843 ?", bonne: "Le traité de Verdun", leurres: ["Le traité de Troyes", "Le traité d’Arras", "Le traité de Brétigny"] },
 ];
