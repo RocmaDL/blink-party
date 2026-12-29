@@ -1,5 +1,5 @@
-import { donneesVitrine } from "../../../vitrine/donnees";
-import { Vitrine } from "../../../vitrine/Vitrine";
+import { donneesVitrine } from "../../../dev/vitrine/donnees";
+import { Vitrine } from "../../../dev/vitrine/Vitrine";
 
 // Page de développement : le fichier ne porte l’extension « dev.tsx » que hors production (next.config.ts), donc la
 // route n’existe pas dans le build de production. Tout est relu sur le disque à chaque affichage.

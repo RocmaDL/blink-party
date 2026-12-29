@@ -1,5 +1,5 @@
-import { donneesVitrine } from "../../../vitrine/donnees";
-import { Vitrine } from "../../../vitrine/Vitrine";
+import { donneesVitrine } from "../../../dev/vitrine/donnees";
+import { Vitrine } from "../../../dev/vitrine/Vitrine";
 
 // Page de développement (voir /dev/vitrine) : tous les écrans de /apercu en vignettes.
 export const dynamic = "force-dynamic";

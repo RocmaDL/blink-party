@@ -6,16 +6,16 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const importer = (chemin: string) => import(new URL(chemin, import.meta.url).href);
-await importer("../composants/outils/charger-tsx.mjs");
+await importer("../../composants/outils/charger-tsx.mjs");
 const { FICHES, ficheDe } = (await importer("./fiches.ts")) as typeof import("./fiches");
 const { inventaire, lireJetons, contraste, familleScenario, AUTRES_ECRANS } = (await importer("./inventaire.ts")) as typeof import("./inventaire");
-const { NOMS_ICONES } = (await importer("../composants/icone/Icone.tsx")) as typeof import("../composants/icone/Icone");
+const { NOMS_ICONES } = (await importer("../../composants/icone/Icone.tsx")) as typeof import("../../composants/icone/Icone");
 
-const racine = fileURLToPath(new URL("../../../../", import.meta.url));
+const racine = fileURLToPath(new URL("../../../../../", import.meta.url));
 const fichiers = inventaire(racine);
 const jetons = lireJetons(readFileSync(new URL("../styles/tokens.css", import.meta.url), "utf8"));
 const liste = (titre: string, elements: string[]) => (elements.length ? `\n${titre} (${elements.length}) :\n  ${elements.join("\n  ")}\n` : "");
-const FICHIER_FICHES = "apps/web/src/vitrine/fiches.ts";
+const FICHIER_FICHES = "apps/web/src/dev/vitrine/fiches.ts";
 
 describe("vitrine : fiches", () => {
   it("l’inventaire trouve les familles d’assets attendues", () => {

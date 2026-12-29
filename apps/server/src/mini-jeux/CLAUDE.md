@@ -43,8 +43,8 @@ viennent de `apps/web/src/styles/tokens.css`. En iframe : `/mini-jeux/sdk/blink
 
 Tout asset ou élément d’interface visible par les joueurs (modèle 3D, image, son, icône, jeton, état d’écran, modale,
 alerte) apparaît dans `/dev/vitrine` avec sa fiche (`DESIGN.md`, section 10) : fiche dans
-`apps/web/src/vitrine/fiches.ts` (un son : son `usage` dans `apps/web/public/son/manifeste.json`), un scénario `/apercu`
-pour chaque nouvel écran, la procédure de la bibliothèque pour un composant. `apps/web/src/vitrine/vitrine.test.ts`
+`apps/web/src/dev/vitrine/fiches.ts` (un son : son `usage` dans `apps/web/public/son/manifeste.json`), un scénario `/apercu`
+pour chaque nouvel écran, la procédure de la bibliothèque pour un composant. `apps/web/src/dev/vitrine/vitrine.test.ts`
 échoue pour un fichier ou un jeton sans fiche.
 
 ## Règles du contrat

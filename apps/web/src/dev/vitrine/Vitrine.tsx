@@ -6,10 +6,10 @@
 import Link from "next/link";
 import { createElement, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { IdObjet, TypeCase } from "@blink/shared";
-import { Icone, NOMS_ICONES } from "../composants";
-import { IconeObjet } from "../da";
-import { FORMES_CASE, SymboleCase } from "../da/cases";
-import { OBJET } from "../lib/libelles";
+import { Icone, NOMS_ICONES } from "../../composants";
+import { IconeObjet } from "../../da";
+import { FORMES_CASE, SymboleCase } from "../../da/cases";
+import { OBJET } from "../../lib/libelles";
 import { apercuModele } from "./apercu-modele";
 import type { Fiche } from "./fiches";
 import type { Fichier, Jeton } from "./inventaire";
@@ -50,7 +50,7 @@ function Carte({ apercu, fiche, chemin, copies = [], large = false, surClic }: {
           {fiche.ou && <p className="vt-doux">Où{"\u00a0"}: {fiche.ou}</p>}
         </>
       ) : (
-        <p className="vt-manque">Fiche manquante{"\u00a0"}: l’ajouter dans <code>apps/web/src/vitrine/fiches.ts</code></p>
+        <p className="vt-manque">Fiche manquante{"\u00a0"}: l’ajouter dans <code>apps/web/src/dev/vitrine/fiches.ts</code></p>
       )}
       <code className="vt-chemin">{chemin}</code>
       {copies.length > 0 && <small className="vt-doux">Copies identiques{"\u00a0"}: {copies.join(", ")}</small>}

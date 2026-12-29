@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { SCENARIOS } from "../apercu/scenarios";
+import { SCENARIOS } from "../../apercu/scenarios";
 import { FICHES, ficheDe } from "./fiches";
 import { contraste, familleScenario, inventaire, lireJetons, resoudre } from "./inventaire";
 import type { DonneesVitrine } from "./Vitrine";

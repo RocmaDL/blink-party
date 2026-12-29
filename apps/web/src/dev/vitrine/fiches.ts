@@ -4,9 +4,9 @@
 // Trois familles reprennent une source qui existe déjà, pour ne rien recopier : les sons (`public/son/manifeste.json`,
 // champ `usage`), les objets (`OBJET` de `lib/libelles.ts`) et les images de Mème pas peur (`IMAGES`, texte `alt`).
 
-import { OBJET } from "../lib/libelles";
-import manifeste from "../../public/son/manifeste.json";
-import { IMAGES as IMAGES_MEME } from "../../../server/src/mini-jeux/meme-pas-peur-contenu";
+import { OBJET } from "../../lib/libelles";
+import manifeste from "../../../public/son/manifeste.json";
+import { IMAGES as IMAGES_MEME } from "../../../../server/src/mini-jeux/meme-pas-peur-contenu";
 
 export interface Fiche {
   /** Nom court, tel qu’on en parle dans l’équipe. */

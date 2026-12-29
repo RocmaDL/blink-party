@@ -43,8 +43,8 @@ Un dossier `src/composants/<nom-en-kebab>/`, quatre fichiers :
 
 Tout élément visible par les joueurs apparaît aussi dans `/dev/vitrine`, avec sa fiche (`DESIGN.md`, section 10). Un
 composant y figure par son `fiche.ts`, rien de plus. Une icône (`DESSINS` d’`Icone`), un jeton ajouté à `tokens.css` ou
-un fichier d’asset demande une entrée dans `src/vitrine/fiches.ts` ; un nouvel écran, une modale ou une alerte, un scénario
-`/apercu`. `src/vitrine/vitrine.test.ts` le vérifie pour les fichiers, les jetons et les icônes.
+un fichier d’asset demande une entrée dans `src/dev/vitrine/fiches.ts` ; un nouvel écran, une modale ou une alerte, un scénario
+`/apercu`. `src/dev/vitrine/vitrine.test.ts` le vérifie pour les fichiers, les jetons et les icônes.
 
 ## Avant de finir
 
