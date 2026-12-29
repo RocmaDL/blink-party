@@ -46,7 +46,8 @@ function verifier(q: QuestionQuiz, categorie: IdCategorieQuiz, niveau: Niveau): 
     return;
   }
   const pays = paysDe(q);
-  if (niveau === "facile") expect(pays.connu).toBe(true);
+  // Au facile, seulement les pays connus ; au moyen et au difficile, seulement les moins connus.
+  expect(pays.connu).toBe(niveau === "facile");
   if (categorie === "drapeaux") {
     if (q.support.forme === "drapeau") {
       expect(q.support.iso2).toBe(pays.iso2);
@@ -119,6 +120,59 @@ describe("Grand quiz : questions générées", () => {
     const difficile = part("difficile");
     expect(difficile).toBeGreaterThan(0.9);
     expect(part("moyen")).toBeLessThan(difficile / 2);
+  });
+
+  it("facile : pays connu, mais des leurres peu connus du même continent sortent souvent", () => {
+    for (const categorie of ["drapeaux", "capitales", "carte"] as const) {
+      let avecInconnu = 0;
+      for (let graine = 0; graine < 30; graine++) {
+        const alea = new Alea(graine);
+        for (let i = 0; i < 20; i++) {
+          const q = genererQuestion(categorie, "facile", alea, VIDE, {}) as QuestionQuiz;
+          const pays = paysDe(q);
+          const leurres = q.choix.filter((_, j) => j !== q.bonne).map((c) => PAYS.find((x) => x.nom === valeur(c) || x.capitale === valeur(c) || x.iso2 === valeur(c)));
+          for (const p of leurres) expect(p).toBeDefined();
+          if (leurres.some((p) => p && !p.connu && p.continent === pays.continent)) avecInconnu++;
+        }
+      }
+      expect(avecInconnu / 600, categorie).toBeGreaterThan(0.5);
+    }
+  });
+
+  it("capitales et carte : au difficile, les leurres sont des pays peu connus du même continent, pas au moyen", () => {
+    const part = (categorie: IdCategorieQuiz, niveau: Niveau): number => {
+      const alea = new Alea(31);
+      let obscurs = 0;
+      let total = 0;
+      for (let i = 0; i < 2000; i++) {
+        const q = genererQuestion(categorie, niveau, alea, VIDE, {}) as QuestionQuiz;
+        const pays = paysDe(q);
+        // Le pays de chaque leurre, retrouvé par son nom ou sa capitale.
+        for (const c of q.choix.filter((_, j) => j !== q.bonne)) {
+          const p = PAYS.find((x) => x.nom === valeur(c) || x.capitale === valeur(c));
+          total++;
+          if (p && !p.connu && p.continent === pays.continent) obscurs++;
+        }
+      }
+      return obscurs / total;
+    };
+    for (const categorie of ["capitales", "carte"] as const) {
+      const difficile = part(categorie, "difficile");
+      expect(difficile, categorie).toBeGreaterThan(0.95);
+      expect(part(categorie, "moyen"), categorie).toBeLessThan(difficile - 0.1);
+    }
+  });
+
+  it("maths : le facile n’a qu’une opération, le difficile sort ses quatre sortes plus dures", () => {
+    const enonces = (niveau: Niveau): string[] => {
+      const alea = new Alea(4);
+      return Array.from({ length: 500 }, () => (genererQuestion("maths", niveau, alea, VIDE, {}) as QuestionQuiz).enonce);
+    };
+    for (const e of enonces("facile")) expect(e.match(/[+−×²]|%/g)?.length, e).toBe(1);
+    const difficiles = enonces("difficile");
+    const sortes = [/ \d{2} × \d{2}\u00a0/, /(15|35|45|55|65|85)\u00a0% de/, /× \d+ \+ \d+ ×/, /(2[1-9]|3[01])²/];
+    for (const sorte of sortes) expect(difficiles.some((e) => sorte.test(e)), String(sorte)).toBe(true);
+    for (const e of difficiles) expect(sortes.some((sorte) => sorte.test(e)), e).toBe(true);
   });
 
   it("maths : aucun choix à quatre chiffres", () => {

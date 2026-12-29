@@ -36,21 +36,19 @@ function assembler(
   return { ...q, choix, bonne: choix.indexOf(bonne) as QuestionQuiz["bonne"] };
 }
 
-/** Pays posables à ce niveau : connus au facile, tous au moyen, les moins connus au difficile. */
+/** Pays posables à ce niveau : les connus au facile (leurres du même continent, connus ou non), les moins connus ensuite. */
 function paysDuNiveau(niveau: Niveau, garder: (p: Pays) => boolean): Pays[] {
-  return PAYS.filter((p) => garder(p) && (niveau === "facile" ? p.connu : niveau === "difficile" ? !p.connu : true));
+  return PAYS.filter((p) => garder(p) && (niveau === "facile" ? p.connu : !p.connu));
 }
 
 /**
- * Trois leurres crédibles pour `pays`, pris dans l’ordre des groupes : au facile des pays connus, sinon le même
- * continent puis les voisins ; le monde en dernier. `vu` = valeur affichée, jamais deux fois la même. `null` si moins de trois.
+ * Trois leurres crédibles pour `pays`, pris dans l’ordre des groupes : le même continent (au difficile, ses pays peu
+ * connus d’abord, qu’on ne peut pas écarter d’office), puis les continents voisins ; le monde en dernier. `vu` = valeur affichée, jamais deux fois la même. `null` si moins de trois.
  */
 function leurresPays(pays: Pays, niveau: Niveau, alea: AleaMiniJeu, valide: (p: Pays, pris: readonly Pays[]) => boolean, vu: (p: Pays) => string, prioritaires: readonly Pays[] = []): Pays[] | null {
   const voisins = VOISINS_CONTINENT[pays.continent];
-  const groupes: Pays[][] =
-    niveau === "facile"
-      ? [PAYS.filter((p) => p.connu)]
-      : [PAYS.filter((p) => p.continent === pays.continent), PAYS.filter((p) => voisins.includes(p.continent))];
+  const groupes: Pays[][] = [PAYS.filter((p) => p.continent === pays.continent), PAYS.filter((p) => voisins.includes(p.continent))];
+  if (niveau === "difficile") groupes.unshift(PAYS.filter((p) => p.continent === pays.continent && !p.connu));
   groupes.unshift([...prioritaires]);
   groupes.push([...PAYS]);
   const pris: Pays[] = [];
@@ -144,14 +142,6 @@ const pourcent = (p: number, n: number): string => `${p}\u00a0% de ${n}`;
 function calculDuNiveau(niveau: Niveau, alea: AleaMiniJeu): Calcul {
   const e = (min: number, max: number): number => alea.entier(min, max);
   if (niveau === "facile") {
-    const a = e(10, 99);
-    const b = e(10, 99);
-    if (alea.suivant() < 0.5) return { texte: `${a} + ${b}`, resultat: a + b, erreurs: [a + b + 10, a + b - 10, a + b + 1, Math.abs(a - b)] };
-    if (a === b) return { texte: `${a} + ${b}`, resultat: a + b, erreurs: [a + b + 10, a + b - 10, a + b + 1, a * b] };
-    const [g, p] = a > b ? [a, b] : [b, a];
-    return { texte: `${g} − ${p}`, resultat: g - p, erreurs: [g - p + 10, g - p - 10, g - p - 1, g + p] };
-  }
-  if (niveau === "moyen") {
     const sorte = e(0, 2);
     if (sorte === 0) {
       const a = e(3, 9);
@@ -168,27 +158,50 @@ function calculDuNiveau(niveau: Niveau, alea: AleaMiniJeu): Calcul {
     const r = (p * n) / 100;
     return { texte: pourcent(p, n), resultat: r, erreurs: [10, 25, 50].filter((x) => x !== p).map((x) => (x * n) / 100).concat([r + 10, r * 2, n - r]) };
   }
+  if (niveau === "moyen") {
+    const sorte = e(0, 3);
+    if (sorte === 0) {
+      const a = e(2, 20);
+      const b = e(2, 9);
+      const c = e(2, 9);
+      return { texte: `${a} + ${b} × ${c}`, resultat: a + b * c, erreurs: [(a + b) * c, a + b * c + 10, a + b * c - 10, a * b + c] };
+    }
+    if (sorte === 1) {
+      const a = e(3, 9);
+      const b = e(3, 9);
+      const c = e(2, a * b - 2);
+      return { texte: `${a} × ${b} − ${c}`, resultat: a * b - c, erreurs: [a * (b - c), a * b + c, a * b - c + 10, a * b - c - 10] };
+    }
+    if (sorte === 2) {
+      const n = e(11, 25);
+      return { texte: `${n}²`, resultat: n * n, erreurs: [n * 2, (n + 1) * (n + 1), (n - 1) * (n - 1), n * n + 10, n * n - 10] };
+    }
+    const p = alea.choisir([5, 15, 20, 30, 35, 40, 60, 75]);
+    const n = e(2, 20) * 20;
+    const r = (p * n) / 100;
+    return { texte: pourcent(p, n), resultat: r, erreurs: [r + 10, r - 10, r + 5, n - r, (p * n) / 10] };
+  }
+  // Difficile : encore faisable de tête en 15 s.
   const sorte = e(0, 3);
   if (sorte === 0) {
-    const a = e(2, 20);
-    const b = e(2, 9);
-    const c = e(2, 9);
-    return { texte: `${a} + ${b} × ${c}`, resultat: a + b * c, erreurs: [(a + b) * c, a + b * c + 10, a + b * c - 10, a * b + c] };
+    const a = e(12, 49);
+    const b = e(11, Math.min(19, Math.floor(999 / a)));
+    const r = a * b;
+    return { texte: `${a} × ${b}`, resultat: r, erreurs: [r + 10, r - 10, a * (b + 1), a * (b - 1), (a + 1) * b, r + 100] };
   }
   if (sorte === 1) {
-    const a = e(3, 9);
-    const b = e(3, 9);
-    const c = e(2, a * b - 2);
-    return { texte: `${a} × ${b} − ${c}`, resultat: a * b - c, erreurs: [a * (b - c), a * b + c, a * b - c + 10, a * b - c - 10] };
+    const p = alea.choisir([15, 35, 45, 55, 65, 85]);
+    const n = e(4, 30) * 20;
+    const r = (p * n) / 100;
+    return { texte: pourcent(p, n), resultat: r, erreurs: [r + 10, r - 10, r + 5, n - r, (p * n) / 10] };
   }
   if (sorte === 2) {
-    const n = e(11, 25);
-    return { texte: `${n}²`, resultat: n * n, erreurs: [n * 2, (n + 1) * (n + 1), (n - 1) * (n - 1), n * n + 10, n * n - 10] };
+    const [a, b, c, d] = [e(3, 12), e(3, 12), e(3, 12), e(3, 12)];
+    const r = a * b + c * d;
+    return { texte: `${a} × ${b} + ${c} × ${d}`, resultat: r, erreurs: [(a * b + c) * d, a * (b + c) * d, r + 10, r - 10, a + b + c + d] };
   }
-  const p = alea.choisir([5, 15, 20, 30, 35, 40, 60, 75]);
-  const n = e(2, 20) * 20;
-  const r = (p * n) / 100;
-  return { texte: pourcent(p, n), resultat: r, erreurs: [r + 10, r - 10, r + 5, n - r, (p * n) / 10] };
+  const n = e(21, 31);
+  return { texte: `${n}²`, resultat: n * n, erreurs: [n * 2, (n + 1) * (n + 1), (n - 1) * (n - 1), n * n + 10, n * n - 10] };
 }
 
 /** Maths : toujours disponible (assez de calculs différents pour une partie). */

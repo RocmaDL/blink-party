@@ -1,4 +1,4 @@
-// Groupes de pays dont les drapeaux se ressemblent : leurres crédibles des questions « Drapeaux » (niveaux moyen et difficile).
+// Groupes de pays dont les drapeaux se ressemblent : leurres crédibles des questions « Drapeaux » (niveau difficile).
 
 export const DRAPEAUX_VOISINS: readonly (readonly string[])[] = [
   ["ro", "td", "ad", "md"], // bleu, jaune, rouge en vertical

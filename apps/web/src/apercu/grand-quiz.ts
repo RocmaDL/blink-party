@@ -18,7 +18,7 @@ const enCours = () => ({ ...ouverte(9_000), repondus: ids().slice(0, 2), attendu
 
 const capitale = { ...tete, categorie: "Capitales", enonce: "Quelle est la capitale de ce pays\u00a0: Australie\u00a0?", support: { forme: "texte" as const }, choix: textes("Sydney", "Canberra", "Melbourne", "Wellington") };
 const leDrapeau = { ...tete, numero: 2, niveau: "facile" as const, categorie: "Drapeaux", enonce: "À quel pays est ce drapeau\u00a0?", support: { forme: "drapeau" as const, iso2: "br" }, choix: textes("Argentine", "Brésil", "Portugal", "Saint-Vincent-et-les-Grenadines") };
-const quatreDrapeaux = { ...tete, numero: 6, categorie: "Drapeaux", enonce: "Quel est le drapeau de ce pays\u00a0: Irlande\u00a0?", support: { forme: "texte" as const }, choix: drapeaux("it", "ci", "ie", "in") };
+const quatreDrapeaux = { ...tete, numero: 6, categorie: "Drapeaux", enonce: "Quel est le drapeau de ce pays\u00a0: Irlande\u00a0?", support: { forme: "texte" as const }, choix: drapeaux("it", "fr", "ie", "in") };
 const carte = { ...tete, numero: 8, niveau: "difficile" as const, categorie: "Carte", enonce: "Quel est ce pays\u00a0?", support: { forme: "carte" as const, numerique: "422" }, choix: textes("Liban", "Chypre", "Jordanie", "Israël") };
 
 export function vuesTeleQuiz(): Record<"annonce" | "texte" | "drapeau" | "quatreDrapeaux" | "carte" | "carteGrande" | "revelation" | "revelationCarte" | "resultats", VueTeleGrandQuiz> {
