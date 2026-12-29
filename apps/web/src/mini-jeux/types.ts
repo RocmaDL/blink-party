@@ -37,8 +37,10 @@ export interface ModuleMiniJeu {
   /** Pour cette vue de la télé, la ligne « Clin d’œil n° 3 : … » s’efface et le jeu prend toute la zone sûre
    *  (1728 × 972 px). À poser dans le registre (`index.ts`) : le module lui-même n’est chargé qu’à l’affichage. */
   teleEntiere?: (vue: unknown) => boolean;
-  /** Musique de fond à la télé, de l’intro aux résultats : une clé du manifeste (`outils/son`). À poser dans le registre. */
-  musique?: string;
+  /** Musique de fond à la télé, de l’intro aux résultats compris : une clé du manifeste (`outils/son`), ou un mélange joué
+   *  ensemble (« musique_plateau+couche_port »). Une fonction de la vue quand le jeu fait lui-même du bruit par moments (extrait,
+   *  vidéo) : `null`, la page se tait. Sans musique, les résultats ont celle du plateau. À poser dans le registre. */
+  musique?: string | ((vue: unknown) => string | null);
   /** Le jeu commence sur les téléphones, pas à la télé : le « 3, 2, 1 » de l’intro le dit. À poser dans le registre. */
   departAuTelephone?: boolean;
   /** Ce que dit la voix off, vue après vue : `(vue, avant) => [{ id, dansMs?, urgente? }]`. Fonction pure, à poser dans le

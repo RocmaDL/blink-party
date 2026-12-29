@@ -4,16 +4,23 @@
 export interface MomentTele {
   /** Groupe d’écrans affiché : « lobby », « introduction », « mini_jeu »… */
   ecran: string;
-  /** Musique déclarée par le mini-jeu affiché (registre des mini-jeux). */
-  musiqueMiniJeu?: string | undefined;
+  /** Musique du mini-jeu affiché, pour la vue du moment (registre des mini-jeux). */
+  musiqueMiniJeu?: string | null | undefined;
+  /** Le mini-jeu est une scène du plateau : elle a sa propre musique, du début à la fin. */
+  parLePlateau?: boolean;
   sousPhase: string | null;
   pause: boolean;
 }
 
-/** Clé du manifeste, ou null : la page se tait. */
+/** Celle qui attend au retour sur le plateau : elle accompagne les résultats et les récompenses. */
+const RETOUR = "musique_plateau";
+
+/** Clé du manifeste (ou mélange de clés, « a+b »), ou null : la page se tait. */
 export function musiqueDeLaPage(m: MomentTele): string | null {
   // La musique du lobby continue jusqu’au plateau (elle se tait d’elle-même sous la voix du film).
   if (m.ecran === "lobby" || m.ecran === "introduction") return "musique_lobby";
-  if (m.ecran === "mini_jeu" && m.sousPhase !== "resultats" && !m.pause) return m.musiqueMiniJeu ?? null;
-  return null;
+  if (m.pause) return null;
+  if (m.ecran === "recompenses") return RETOUR;
+  if (m.ecran !== "mini_jeu" || m.parLePlateau) return null;
+  return m.musiqueMiniJeu ?? (m.sousPhase === "resultats" ? RETOUR : null);
 }

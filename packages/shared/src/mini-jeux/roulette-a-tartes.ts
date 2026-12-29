@@ -8,9 +8,9 @@ import type { IssueMiniJeu } from "./issue.js";
 
 export const ID_ROULETTE_A_TARTES = "roulette-a-tartes";
 
-/** Vies au départ de la première manche. La Dernière fournée en donne une seule, deux à trois joueurs. */
+/** Vies au départ de la première manche. La Dernière fournée en donne une seule. */
 export const ROULETTE_VIES = 2;
-/** Gadgets en main, au plus. Chaque nouvelle charge en donne un à ceux qui sont encore en jeu. */
+/** Gadgets en main, au plus. À la première manche, chaque charge en donne un à ceux qui sont encore en jeu. */
 export const ROULETTE_GADGETS_MAX = 3;
 /** Un éliminé qui devine ce nombre de tirs de suite revient en jeu avec une vie, une seule fois par partie. */
 export const ROULETTE_PARIS_POUR_REVENIR = 3;
@@ -51,7 +51,7 @@ export interface JoueurRoulette {
 
 export interface MancheRoulette {
   numero: number;
-  /** « Manche 1 » puis « Dernier tour », « Un tour de table » à grande table, « Dernière fournée » ; « Essai » à l’entraînement. */
+  /** « Un tour de table » (« Manche 1 » à grande table), puis « Dernière fournée » ; « Essai » à l’entraînement. */
   titre: string;
 }
 

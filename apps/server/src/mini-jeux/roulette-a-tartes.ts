@@ -3,9 +3,9 @@
 //
 // Un tir = le choix (le joueur actif vise, tous les autres parient), le canon qui tourne, le verdict. Se viser et tomber
 // sur des confettis : on rejoue, et chaque confettis de suite rapporte plus que le précédent. Dernier en jeu : gagnant.
-// Deux manches. La première dure quelques tours de table, selon le nombre de joueurs, et le plus de vies l’emporte ; elle
-// s’arrête plus tôt s’il ne reste qu’une personne, ou si la table est lente. Puis la « Dernière fournée » : tout le monde
-// revient, tout compte double, et on joue jusqu’au dernier en jeu ; le canon y déborde de crème selon le temps déjà pris.
+// Deux manches. La première fait un tour de table, et le plus de vies l’emporte ; elle s’arrête plus tôt s’il ne reste
+// qu’une personne, si la table est lente ou, à six et plus, si l’heure avance. Puis la « Dernière fournée » : tout le monde
+// revient avec une vie, tout compte double, et on joue jusqu’au dernier en jeu ; le canon y déborde de crème selon le temps déjà pris.
 // À l’entraînement : un seul canon de quatre projectiles, et la télé dit quoi faire à chaque tir.
 // Points : survivre à chaque élimination, les tartes données, le culot, les paris. Phrases : roulette-a-tartes-phrases.ts.
 import {
@@ -39,28 +39,31 @@ const PAS_TON_TOUR = "Ce n’est pas ton tour de viser.";
 const PLUS_LE_TEMPS = "Plus le temps, vise quelqu’un\u00a0!";
 
 /** Le garde-fou du moteur : une table où personne ne touche son téléphone finit quand même d’elle-même avant. */
-const DUREE_JEU_S = 780;
-/** Durée visée selon la table : 4 min 30 s à trois joueurs, 4 min 50 s à quatre, 6 min à huit. */
-const viseeMs = (n: number): number => 220_000 + 17_500 * n;
-/** Tours de table de la première manche : chacun tient la manivelle au moins une fois. */
-const toursDeTable = (n: number): number => (n <= 3 ? 3 : n <= 5 ? 2 : 1);
+const DUREE_JEU_S = 720;
+/** Heure visée selon la table : 2 min 20 s à trois joueurs, 2 min 50 s à quatre, 4 min 35 s à huit. Un jeu nerveux, pas une soirée. */
+const viseeMs = (n: number): number => 60_000 + 27_000 * n;
+/** Jusqu’à autant de joueurs, la première manche fait son tour de table entier, quitte à dépasser un peu l’heure visée. */
+const PETITE_TABLE = 5;
+const PATIENCE_MS = 60_000;
+/** Une seule vie à la Dernière fournée : un sprint, où chaque tarte sort quelqu’un. */
+const VIES_FOURNEE = 1;
 const GADGETS: readonly GadgetRoulette[] = ["loupe", "serviette", "gouteur", "double_creme", "ficelle"];
 
 /** Durées en ms, pour une phase entière. Dans une phase raccourcie par un essai, elles raccourcissent d’autant. */
 const D = {
-  charge: 5_000,
-  chargeParProjectile: 125,
+  charge: 4_000,
+  chargeParProjectile: 100,
   /** Viser, avant comme après un gadget. */
   choix: ACTION_MIN_MS,
   /** La cible est choisie : ceux qui n’ont pas encore parié ont ce temps, compte à rebours à l’écran. */
   grace: 10_000,
   /** Le premier gadget depuis l’ouverture des paris, puis les suivants : la table attend, ils s’enchaînent. */
   gadgets: [2_600, 1_700, 1_500],
-  tir: 4_000,
-  verdict: 3_600,
+  tir: 3_200,
+  verdict: 3_200,
   /** Une élimination ou un retour. */
-  grandVerdict: 4_400,
-  manche: 5_000,
+  grandVerdict: 3_900,
+  manche: 4_200,
   /** La partie s’arrête d’elle-même ce temps avant la fin imposée par le moteur. */
   avance: 5_000,
   /**
@@ -87,8 +90,8 @@ const SILENCES_MAX = 2;
 const P = {
   /** Pari juste : le premier, puis un peu plus à chaque pari juste de suite, jusqu’au plafond. */
   pari: 20,
-  pariDeSuite: 20,
-  pariMax: 120,
+  pariDeSuite: 30,
+  pariMax: 170,
   /** Par vie enlevée à quelqu’un d’autre. */
   tarte: 100,
   /** Confettis sur soi : le premier, puis autant de plus à chaque confettis de suite, jusqu’au plafond. */
@@ -150,9 +153,7 @@ export const rouletteATartes: ModuleMiniJeu = {
   creer(ctx: ContexteMiniJeu): InstanceMiniJeu {
     const ids = ctx.joueurs.map((x) => x.id);
     const maintenant = (): number => ctx.horloge.maintenant();
-    const toursVoulus = toursDeTable(ids.length);
-    /** Une seule vie, sauf à trois : la Dernière fournée est un sprint. */
-    const viesFournee = ids.length >= 4 ? 1 : 2;
+    const petiteTable = ids.length <= PETITE_TABLE;
     /** La Dernière fournée finit net à grande table : chacun vient d’y revenir, on n’en revient pas deux fois. */
     const retoursOuverts = (): boolean => !estFournee() || ids.length <= 4;
     const survie = Math.round(P.survie / Math.max(1, ids.length - 1) / 5) * 5;
@@ -322,11 +323,11 @@ export const rouletteATartes: ModuleMiniJeu = {
 
     /** Ce que durerait une Dernière fournée à `n` joueurs, à l’allure de cette table, écran de fin compris. */
     const dureeFournee = (n: number): number => {
-      const tirs = ((n - 1) * viesFournee) / (ids.length >= 6 ? 0.8 : 0.7) + 1;
+      const tirs = ((n - 1) * VIES_FOURNEE) / (ids.length >= 6 ? 0.8 : 0.7) + 1;
       return tirs * allureMs + (Math.ceil(tirs / 6) * (D.charge + 700) + D.manche) * echelle;
     };
     /** L’heure à laquelle la première manche doit laisser la place. */
-    const heureDeFournee = (): number => viseA - dureeFournee(borner(ctx.presents().size, 2, ids.length));
+    const heureDeFournee = (): number => viseA - dureeFournee(borner(ctx.presents().size, 2, ids.length)) + (petiteTable ? PATIENCE_MS * echelle : 0);
     const chargeMs = (): number => (canon.length === 0 ? D.charge + D.chargeParProjectile * 8 : 0);
     /** Reste-t-il la place d’un tir entier, temps de viser compris, avant la fin ? */
     const placePourTir = (): boolean => limiteA - maintenant() >= (chargeMs() + (ctx.entrainement ? ESSAI.choix : D.choix + D.manche) + APRES_CHOIX_MS) * echelle;
@@ -355,10 +356,10 @@ export const rouletteATartes: ModuleMiniJeu = {
       if (ctx.presents().size === 0) return finir();
       if (manche.numero > 0) {
         manche = { numero: manche.numero + 1, titre: "Dernière fournée" };
-        remettreEnJeu(viesFournee);
+        remettreEnJeu(VIES_FOURNEE);
         return charger("fournee", true);
       }
-      manche = { numero: 1, titre: ctx.entrainement ? "Essai" : toursVoulus === 1 ? "Un tour de table" : "Manche 1" };
+      manche = { numero: 1, titre: ctx.entrainement ? "Essai" : petiteTable ? "Un tour de table" : "Manche 1" };
       actifId = ctx.alea.choisir(ids.filter((id) => ctx.presents().has(id)));
       remettreEnJeu(ROULETTE_VIES);
       charger("charge");
@@ -434,7 +435,8 @@ export const rouletteATartes: ModuleMiniJeu = {
       etape = "jeu";
       canon = composer();
       charges++;
-      distribuer();
+      // Au sprint final, on joue avec ce qu’il reste en main : des gadgets neufs à chaque charge le feraient traîner.
+      if (!estFournee()) distribuer();
       oublierLeTir();
       loupeDe = null;
       paris = new Map();
@@ -473,11 +475,10 @@ export const rouletteATartes: ModuleMiniJeu = {
     /** La manivelle passe à la place suivante. */
     const passerLaMain = (): void => {
       if (boucle(actifId, suivant(actifId))) toursFaits++;
-      if (manche.numero === 1 && !ctx.entrainement && toursFaits > 0 && toursFaits === toursVoulus - 1) manche = { numero: 1, titre: "Dernier tour" };
       actifId = suivant(actifId);
     };
-    /** La première manche a fait son temps : ses tours de table, ou une table si lente que la suite attend. */
-    const tableFaite = (tours: number): boolean => !estFournee() && !ctx.entrainement && (tours >= toursVoulus || lente);
+    /** La première manche a fait son temps : un tour de table, ou une table si lente que la suite attend. */
+    const tableFaite = (tours: number): boolean => !estFournee() && !ctx.entrainement && (tours >= 1 || lente);
 
     const sortir = (x: Joueur): void => {
       Object.assign(x, { vies: 0, ficele: false, serie: 0 });
@@ -530,7 +531,8 @@ export const rouletteATartes: ModuleMiniJeu = {
       gadget = null;
       // Un tir ne s’ouvre que s’il a toute sa place. L’essai, lui, tient en 90 s : ses derniers tirs ont moins de temps.
       const ms = ctx.entrainement ? Math.min(D.choix * echelle, limiteA - maintenant() - APRES_CHOIX_MS * echelle) : D.choix * echelle;
-      gadgetsPermis = placePourGadget(maintenant() + ms);
+      // À l’essai, qui prend tout le temps de viser, `sortirGadget` revérifie.
+      gadgetsPermis = placePourGadget(maintenant() + (ctx.entrainement ? ESSAI.choix : ms));
       instant("choix", ms, () => {
         choix ??= { cible: actifId, retard: true };
         tirer();
@@ -756,7 +758,7 @@ export const rouletteATartes: ModuleMiniJeu = {
       const v = typeof victime === "string" ? joueurs.get(victime) : undefined;
       const refus = refusActif(id) ?? refusGadget(j(id), type, v);
       if (refus) return refus;
-      if (!gadgetsPermis) return PLUS_LE_TEMPS;
+      if (!gadgetsPermis || (ctx.entrainement && !placePourGadget(maintenant()))) return PLUS_LE_TEMPS;
       utiliser(j(id), type, v);
       return undefined;
     };
@@ -801,7 +803,7 @@ export const rouletteATartes: ModuleMiniJeu = {
 
       joueurReconnecte(id) {
         if (!joueurs.has(id) || etape === "intro" || etape === "fini") return;
-        j(id).absences = 0;
+        Object.assign(j(id), { absences: 0, silences: 0 });
         afficherTelephone(id);
         afficherTele();
       },

@@ -11,7 +11,7 @@ import type { PropsMiniJeuTelephone } from "../types";
 import { useApresLaTele } from "../apres-la-tele";
 import { lireVue } from "../vue";
 import { DessinCanon, DessinGadget, DessinProjectile, Eclaboussure, NOM_PROJECTILE, prechargerGadgets, ViesTarte } from "./dessins";
-import { actionPrete, attente, consignePari, GADGETS, pariMontre, phraseRetour, reaction, RIEN, selectionValide, toucherCible, toucherGadget, vibrationPour, type PariTouche, type Selection, type VueJeu } from "./logique";
+import { actionPrete, attente, consignePari, notePari, GADGETS, pariMontre, phraseRetour, reaction, RIEN, selectionValide, toucherCible, toucherGadget, vibrationPour, type PariTouche, type Selection, type VueJeu } from "./logique";
 import "./telephone-tartes.css";
 
 /** Sans réponse du serveur au bout de ce temps, le choix peut repartir. */
@@ -188,7 +188,7 @@ function TelephonePari({ v, joueurDe, nomDe, maintenant, envoyer }: PropsJeu) {
   };
   return (
     <div className="rlt-pari">
-      <BandeauTour joueur={joueurDe(v.actifId)} moi={false} consigne={consignePari({ ...v, pari }, nomDe)} />
+      <BandeauTour joueur={joueurDe(v.actifId)} moi={false} consigne={consignePari({ ...v, pari })} />
       {/* Pendant un gadget, `finA` est la fin du gadget, pas celle des paris : rien à presser. */}
       <div className="rlt-temps">{v.mode === "choix" && <Minuteur discret finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} />}</div>
       <h1 className="rlt-pari__question">Que va-t-il sortir{"\u00a0"}?</h1>
@@ -202,7 +202,7 @@ function TelephonePari({ v, joueurDe, nomDe, maintenant, envoyer }: PropsJeu) {
           </button>
         ))}
       </div>
-      <p className="rlt-pari__note">{pari ? "Tu peux changer d’avis jusqu’au tir." : "Un pari juste rapporte des points."}</p>
+      <p className="rlt-pari__note">{notePari({ ...v, pari }, nomDe)}</p>
       <TelephoneBilan moi={v.moi} vu={v.vu} />
     </div>
   );

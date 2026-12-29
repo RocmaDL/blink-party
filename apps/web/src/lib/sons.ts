@@ -13,6 +13,7 @@ export type NomSon =
   | "transition"
   | "mini_jeu_intro"
   | "mini_jeu_fin"
+  | "annonce_tour"
   | "compteur_tic"
   | "victoire_manche"
   | "podium_fanfare"
@@ -27,6 +28,7 @@ const REPLI: Record<NomSon, Effet> = {
   transition: "paupieres",
   mini_jeu_intro: "clin",
   mini_jeu_fin: "clin",
+  annonce_tour: "paupieres",
   compteur_tic: "tic",
   victoire_manche: "fanfare",
   podium_fanfare: "fanfare",
@@ -39,7 +41,10 @@ const REPLI: Record<NomSon, Effet> = {
 let manifeste: Manifeste = {};
 let chargement: Promise<void> | null = null;
 const tampons = new Map<string, AudioBuffer>();
-const boucles = new Map<string, { source: AudioBufferSourceNode; gain: GainNode }>();
+/** Par boucle demandée : ses pistes, une seule pour une musique, plusieurs pour un mélange (« musique_plateau+couche_port »). */
+const boucles = new Map<string, { cle: string; source: AudioBufferSourceNode; gain: GainNode }[]>();
+/** Combien de fois chaque boucle est déjà partie : relancée, elle reprend un quart plus loin au lieu de rejouer le même début. */
+const departs = new Map<string, number>();
 /** Boucles demandées et pas encore arrêtées : le navigateur peut n’autoriser le son que bien après la demande. */
 const voulues = new Set<string>();
 const contexte = contexteAudio;
@@ -100,7 +105,7 @@ export function jouerSon(nom: NomSon): void {
 function baisserMusique(c: AudioContext, db: number, dureeS: number): void {
   if (db <= 0) return;
   const t = c.currentTime;
-  for (const [cle, { gain }] of boucles) {
+  for (const { cle, gain } of [...boucles.values()].flat()) {
     const plein = volumeBoucle(cle);
     gain.gain.cancelScheduledValues(t);
     gain.gain.setTargetAtTime(plein * 10 ** (-db / 20), t, 0.05);
@@ -121,7 +126,7 @@ export function baisserFond(qui: "voix" | "film", part: number | null): void {
   else fonds.set(qui, part);
   if (typeof window !== "undefined" && boucles.size > 0) {
     const c = contexte();
-    if (c) for (const [cle, { gain }] of boucles) {
+    if (c) for (const { cle, gain } of [...boucles.values()].flat()) {
       gain.gain.cancelScheduledValues(c.currentTime);
       gain.gain.setTargetAtTime(volumeBoucle(cle), c.currentTime, part === null ? 0.35 : 0.08);
     }
@@ -139,42 +144,55 @@ export function abonnerFond(cb: (baisse: boolean) => void): () => void {
 }
 
 /**
- * Boucle de fond (musique du lobby, d’un mini-jeu) : silencieuse sans manifeste. Un seul démarrage par clé. Si le navigateur attend un
- * premier appui, la boucle part à ce moment-là, sauf si elle a été arrêtée entre-temps.
+ * Boucle de fond (musique du lobby, d’un mini-jeu) : silencieuse sans manifeste. Un seul démarrage par clé. Un mélange (« a+b ») part
+ * d’un seul coup : ses pistes restent calées. Si le navigateur attend un premier appui, la boucle part à ce moment-là, sauf si elle a
+ * été arrêtée entre-temps.
  */
 export function demarrerBoucle(cle: string): void {
   if (lireSonCoupe() || boucles.has(cle)) return;
   voulues.add(cle);
   void chargerSons().then(async () => {
     const c = contexte();
-    if (!c || boucles.has(cle) || !manifeste[cle]) return;
+    const pistes = cle.split("+").filter((k) => manifeste[k]);
+    if (!c || boucles.has(cle) || pistes.length === 0) return;
     if (c.state !== "running") await c.resume().catch(() => undefined);
     if (c.state !== "running") return;
-    const buf = await tampon(cle);
-    if (!buf || boucles.has(cle) || !voulues.has(cle) || lireSonCoupe()) return;
-    const source = c.createBufferSource();
-    const gain = c.createGain();
-    source.buffer = buf;
-    source.loop = true;
-    gain.gain.value = volumeBoucle(cle);
-    source.connect(gain).connect(c.destination);
-    source.start();
-    boucles.set(cle, { source, gain });
+    const sons = await Promise.all(pistes.map(async (k) => ({ cle: k, buf: await tampon(k) })));
+    if (boucles.has(cle) || !voulues.has(cle) || lireSonCoupe()) return;
+    const prets = sons.flatMap(({ cle: k, buf }) => (buf ? [{ cle: k, buf }] : []));
+    if (prets.length === 0) return;
+    const rang = departs.get(cle) ?? 0;
+    departs.set(cle, rang + 1);
+    const debut = ((rang % 4) / 4) * Math.max(...prets.map((p) => p.buf.duration));
+    const t = c.currentTime + 0.03;
+    boucles.set(cle, prets.map(({ cle: k, buf }) => {
+      const source = c.createBufferSource();
+      const gain = c.createGain();
+      source.buffer = buf;
+      source.loop = true;
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.setTargetAtTime(volumeBoucle(k), t, 0.12);
+      source.connect(gain).connect(c.destination);
+      source.start(t, debut % buf.duration);
+      return { cle: k, source, gain };
+    }));
   });
 }
 
 /** Arrête une boucle avec un fondu court. */
 export function arreterBoucle(cle: string): void {
   voulues.delete(cle);
-  const b = boucles.get(cle);
+  const pistes = boucles.get(cle);
   const ctx = contexte();
-  if (!b || !ctx) return;
+  if (!pistes || !ctx) return;
   boucles.delete(cle);
   const t = ctx.currentTime;
-  b.gain.gain.cancelScheduledValues(t);
-  b.gain.gain.setValueAtTime(b.gain.gain.value, t);
-  b.gain.gain.linearRampToValueAtTime(0, t + 0.6);
-  b.source.stop(t + 0.7);
-  // Une musique décodée pèse des dizaines de Mo : on la rend, le navigateur garde le fichier pour la prochaine fois.
-  if (cle.startsWith("musique_")) tampons.delete(cle);
+  for (const { cle: k, source, gain } of pistes) {
+    gain.gain.cancelScheduledValues(t);
+    gain.gain.setValueAtTime(gain.gain.value, t);
+    gain.gain.linearRampToValueAtTime(0, t + 0.6);
+    source.stop(t + 0.7);
+    // Une musique décodée pèse des dizaines de Mo : on la rend, le navigateur garde le fichier pour la prochaine fois.
+    if (k.startsWith("musique_") || k.startsWith("couche_")) tampons.delete(k);
+  }
 }

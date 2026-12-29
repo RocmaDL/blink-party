@@ -77,7 +77,7 @@ describe("La roulette à tartes : parier", () => {
 });
 
 describe("La roulette à tartes : le bandeau de qui parie", () => {
-  const autre = (s: Partial<VueJeu>) => m.consignePari(vue({ actifId: "tom", aMoi: false, ...s }), nom);
+  const autre = (s: Partial<VueJeu>) => m.consignePari(vue({ actifId: "tom", aMoi: false, ...s }));
 
   it("dit ce que je fais pendant qu’un autre vise", () => {
     assert.equal(autre({}), "Toi, tu paries.");
@@ -87,6 +87,14 @@ describe("La roulette à tartes : le bandeau de qui parie", () => {
   it("la cible est choisie : presse ceux qui n’ont pas parié, et eux seuls", () => {
     assert.match(autre({ cibleChoisie: true }), /^Vite, ton pari/);
     assert.equal(autre({ cibleChoisie: true, pari: "tarte" }), "La cible est choisie.");
+  });
+
+  it("nomme le gadget sous les cartes, où un long pseudo tient, jamais dans le bandeau", () => {
+    const v = vue({ actifId: "tom", aMoi: false, mode: "gadget", gadget: { type: "loupe", victimeId: null, montre: null } });
+    assert.equal(m.notePari(v, nom), `${nom("tom")} sort la loupe.`);
+    assert.equal(m.consignePari(v), "Toi, tu paries.");
+    assert.match(m.notePari(vue({ actifId: "tom", aMoi: false }), nom), /pari juste/);
+    assert.match(m.notePari(vue({ actifId: "tom", aMoi: false, pari: "tarte" }), nom), /changer d’avis/);
   });
 
   it("ne dit jamais « Regarde la télé » : c’est le bandeau qui le dit", () => {

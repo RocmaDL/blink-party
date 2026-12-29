@@ -154,10 +154,15 @@ export function reaction(v: VueJeu, nomDe: NomDe): Reaction | null {
 // ---------- Parier ----------
 
 /** Dans le bandeau, à côté du nom de qui tire : ce que je fais, moi, pendant ce temps. */
-export function consignePari(v: VueJeu, nomDe: NomDe): string {
-  if (v.mode === "gadget") return `${attente(v, nomDe).titre}.`;
+export function consignePari(v: VueJeu): string {
   if (v.cibleChoisie) return v.pari === null ? `Vite, ton pari${NB}!` : "La cible est choisie.";
   return v.pari === null ? "Toi, tu paries." : "Ton pari est pris.";
+}
+
+/** Sous les deux cartes, sur toute la largeur : le gadget qui sert, nom compris (à côté d’un long pseudo, il était coupé). */
+export function notePari(v: VueJeu, nomDe: NomDe): string {
+  if (v.mode === "gadget") return `${attente(v, nomDe).titre}.`;
+  return v.pari === null ? "Un pari juste rapporte des points." : "Tu peux changer d’avis jusqu’au tir.";
 }
 
 // ---------- Vibrations ----------
