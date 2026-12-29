@@ -506,7 +506,8 @@
       ],
       "miniJeux": [
         "balade-mystere",
-        "blind-test"
+        "blind-test",
+        "grand-quiz"
       ]
     },
     {
@@ -1530,6 +1531,7 @@
         "balade-mystere",
         "blind-test",
         "compte-juste",
+        "grand-quiz",
         "meme-pas-peur",
         "roulette-a-tartes",
         "trait-pour-trait"
@@ -1664,6 +1666,7 @@
         }
       ],
       "miniJeux": [
+        "grand-quiz",
         "passager-clandestin"
       ]
     },
@@ -1848,6 +1851,7 @@
       "miniJeux": [
         "blind-test",
         "ca-va-sauter",
+        "grand-quiz",
         "meme-pas-peur",
         "tout-pour-ma-pomme"
       ]
@@ -2504,6 +2508,7 @@
       ],
       "miniJeux": [
         "ca-va-sauter",
+        "grand-quiz",
         "meme-pas-peur",
         "roulette-a-tartes",
         "trait-pour-trait"

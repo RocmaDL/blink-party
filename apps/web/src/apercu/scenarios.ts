@@ -7,6 +7,7 @@ import { etatRoulette, vuesRoulette } from "./roulette-a-tartes";
 import { DERNIERS, etatPari, priveMise, privePari, priveResultat, repondrePari, SUITE_PARI, TICKETS } from "./paris";
 import { etatPomme, vuesPomme } from "./tout-pour-ma-pomme";
 import { etatBlind, vuesTeleBlind, vuesTelephoneBlind } from "./blind-test";
+import { etatQuiz, vuesTelephoneQuiz, vuesTeleQuiz } from "./grand-quiz";
 import { etatCaVaSauter, vuesTelephoneSauter, vuesTeleSauter } from "./ca-va-sauter";
 import { etatTrait, vuesTelephoneTrait, vuesTeleTrait } from "./trait-pour-trait";
 import { etiquetteChoix } from "../telephone/tickets";
@@ -212,6 +213,15 @@ export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
   "tele-blind-reponse-film": { type: "tele", titre: "Télé : Blind test, la réponse, un film", etat: () => etatBlind("jeu"), vue: () => vuesTeleBlind().revelationFilm },
   "tele-blind-classement": { type: "tele", titre: "Télé : Blind test, classement provisoire", etat: () => etatBlind("jeu"), vue: () => vuesTeleBlind().classement },
   "tele-blind-resultats": { type: "tele", titre: "Télé : Blind test, résultats", etat: () => etatBlind("resultats"), vue: () => vuesTeleBlind().resultats },
+  "tele-quiz-annonce": { type: "tele", titre: "Télé : Grand quiz, la catégorie", etat: () => etatQuiz("jeu"), vue: () => vuesTeleQuiz().annonce },
+  "tele-quiz-texte": { type: "tele", titre: "Télé : Grand quiz, question en mots", etat: () => etatQuiz("jeu"), vue: () => vuesTeleQuiz().texte },
+  "tele-quiz-drapeau": { type: "tele", titre: "Télé : Grand quiz, à quel pays est ce drapeau", etat: () => etatQuiz("jeu"), vue: () => vuesTeleQuiz().drapeau },
+  "tele-quiz-quatre-drapeaux": { type: "tele", titre: "Télé : Grand quiz, quatre drapeaux", etat: () => etatQuiz("jeu"), vue: () => vuesTeleQuiz().quatreDrapeaux },
+  "tele-quiz-carte": { type: "tele", titre: "Télé : Grand quiz, un petit pays sur la carte", etat: () => etatQuiz("jeu"), vue: () => vuesTeleQuiz().carte },
+  "tele-quiz-carte-grande": { type: "tele", titre: "Télé : Grand quiz, un grand pays sur la carte", etat: () => etatQuiz("jeu"), vue: () => vuesTeleQuiz().carteGrande },
+  "tele-quiz-revelation": { type: "tele", titre: "Télé : Grand quiz, la bonne réponse", etat: () => etatQuiz("jeu"), vue: () => vuesTeleQuiz().revelation },
+  "tele-quiz-revelation-carte": { type: "tele", titre: "Télé : Grand quiz, la bonne réponse, sur la carte", etat: () => etatQuiz("jeu"), vue: () => vuesTeleQuiz().revelationCarte },
+  "tele-quiz-resultats": { type: "tele", titre: "Télé : Grand quiz, résultats et tableau", etat: () => etatQuiz("resultats"), vue: () => vuesTeleQuiz().resultats },
   "tele-sauter-intro": { type: "tele", titre: "Télé : Ça va sauter, introduction", etat: () => etatCaVaSauter(8, "intro"), vue: () => vuesTeleSauter().intro },
   "tele-sauter-depart": { type: "tele", titre: "Télé : Ça va sauter, la partie s’annonce", etat: () => etatCaVaSauter(8), vue: () => vuesTeleSauter().depart },
   "tele-sauter-calme": { type: "tele", titre: "Télé : Ça va sauter, palier calme", etat: () => etatCaVaSauter(8), vue: () => vuesTeleSauter().calme },
@@ -368,6 +378,12 @@ export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
   "tel-balade-carte": { type: "tel", titre: "Téléphone : Balade ministère, la carte", etat: () => etatJeu("balade-mystere", "Balade ministère"), prive: act({ type: "mini_jeu" }), vue: () => vueBalade(10_000) },
   "tel-balade-indice": { type: "tel", titre: "Téléphone : Balade ministère, épingle posée et indice", etat: () => etatJeu("balade-mystere", "Balade ministère"), prive: act({ type: "mini_jeu" }), vue: () => vueBalade(62_000, { epingle: { lat: 41.9, lon: 12.5 }, finis: 3, indices: ["À 1 450 km au sud-est de Paris"] }) },
   "tel-balade-essai": { type: "tel", titre: "Téléphone : Balade ministère, l’essai", etat: () => etatJeu("balade-mystere", "Balade ministère"), prive: act({ type: "mini_jeu" }), vue: () => vueBalade(4_000, { manche: 0, manches: 1, entrainement: true, finis: 0 }) },
+  "tel-quiz-texte": { type: "tel", titre: "Téléphone : Grand quiz, quatre réponses", etat: () => etatQuiz("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneQuiz().texte },
+  "tel-quiz-drapeaux": { type: "tel", titre: "Téléphone : Grand quiz, quatre drapeaux", etat: () => etatQuiz("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneQuiz().drapeaux },
+  "tel-quiz-envoyee": { type: "tel", titre: "Téléphone : Grand quiz, réponse envoyée", etat: () => etatQuiz("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneQuiz().envoyee },
+  "tel-quiz-juste": { type: "tel", titre: "Téléphone : Grand quiz, bonne réponse", etat: () => etatQuiz("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneQuiz().juste },
+  "tel-quiz-fausse": { type: "tel", titre: "Téléphone : Grand quiz, mauvaise réponse", etat: () => etatQuiz("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneQuiz().fausse },
+  "tel-quiz-resultats": { type: "tel", titre: "Téléphone : Grand quiz, résultats", etat: () => etatQuiz("resultats"), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneQuiz().resultats },
   "tel-blind": { type: "tel", titre: "Téléphone : Blind test, saisie", etat: () => etatBlind("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneBlind().saisie },
   "tel-blind-annonce": { type: "tel", titre: "Téléphone : Blind test, la catégorie arrive", etat: () => etatBlind("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneBlind().annonce },
   "tel-blind-indice": { type: "tel", titre: "Téléphone : Blind test, les trois indices", etat: () => etatBlind("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneBlind().indices },

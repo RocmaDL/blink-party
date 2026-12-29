@@ -22,7 +22,7 @@ import { niveauDeLaQuestion, tirerQuestion } from "./grand-quiz/tirage.js";
 const REGLE = "Quatre réponses, une seule juste\u00a0: plus tu réponds vite, plus tu marques.";
 const RAPPEL = "Même règle\u00a0: juste et vite, c’est le plus de points.";
 const DEPARTAGE = "À égalité\u00a0: le plus de bonnes réponses, puis les réponses les plus rapides.";
-const PERSONNE = "Personne n’a trouvé de bonne réponse\u00a0: rangs tirés au sort.";
+const PERSONNE = "Personne n’a trouvé de bonne réponse\u00a0: les plus rapides passent devant.";
 
 const QUESTIONS = 10;
 const ANNONCE_MS = 2_000;
@@ -129,7 +129,7 @@ export const grandQuiz: ModuleMiniJeu = {
       if (etape === "question") return { etape, numero, total: ctx.manches, categorie, enonce: question.enonce, choix: question.choix, fermeA, maReponse: reponses.get(id)?.choix ?? null };
       if (etape === "revelation") {
         const g = gains.find((x) => x.joueurId === id);
-        return { etape, bonne: question.bonne, maReponse: reponses.get(id)?.choix ?? null, juste: g?.juste ?? false, points: g?.points ?? 0, total: total(id) };
+        return { etape, bonne: question.bonne, maReponse: reponses.get(id)?.choix ?? null, juste: g?.juste ?? false, points: g?.points ?? 0, cumul: total(id) };
       }
       return null;
     };
@@ -166,6 +166,8 @@ export const grandQuiz: ModuleMiniJeu = {
       ouverteA = ctx.horloge.maintenant();
       // Jamais au-delà de la fin imposée par le moteur, qui peut raccourcir la phase.
       fermeA = Math.min(ouverteA + GRAND_QUIZ_REPONSE_MS, ctx.finJeuA() ?? Number.POSITIVE_INFINITY);
+      // Plus personne de présent à attendre (tous partis pendant l’annonce) : inutile de laisser courir les 15 s.
+      if (toutLeMondeARepondu()) return fermer();
       montrer();
       plusTard(Math.max(0, fermeA - ouverteA), fermer);
     };
@@ -269,7 +271,7 @@ export const grandQuiz: ModuleMiniJeu = {
         };
         ctx.tele.afficher(vueFin);
         classement.forEach((id, i) => {
-          const vue: VueTelephoneGrandQuiz = { etape: "resultats", rang: i + 1, total: total(id), issue };
+          const vue: VueTelephoneGrandQuiz = { etape: "resultats", rang: i + 1, cumul: total(id), issue };
           ctx.telephone(id).afficher(vue);
         });
       },

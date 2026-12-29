@@ -92,6 +92,6 @@ export type VueTelephoneGrandQuiz =
       /** Jamais la bonne réponse ici : seulement ce que ce joueur a choisi. */
       maReponse: IndexChoixQuiz | null;
     }
-  /** `total` : ses points cumulés. */
-  | { etape: "revelation"; bonne: IndexChoixQuiz; maReponse: IndexChoixQuiz | null; juste: boolean; points: number; total: number }
-  | { etape: "resultats"; rang: number; total: number; issue: IssueMiniJeu };
+  /** `cumul` : ses points cumulés. */
+  | { etape: "revelation"; bonne: IndexChoixQuiz; maReponse: IndexChoixQuiz | null; juste: boolean; points: number; cumul: number }
+  | { etape: "resultats"; rang: number; cumul: number; issue: IssueMiniJeu };

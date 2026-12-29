@@ -1,0 +1,49 @@
+/* Mini-jeu « Grand quiz » : la télé (canevas 1920 × 1080) et le téléphone. Jetons seulement (src/styles/tokens.css). */
+
+/* ---------- Télé ---------- */
+.gq-ecran { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--e-5); }
+.gq-ecran > :last-child { align-self: center; }
+.gq-ecran--pied { grid-template-rows: auto minmax(0, 1fr) auto; }
+
+.gq-question { min-height: 0; display: grid; gap: var(--e-7); align-items: center; }
+/* Le drapeau ou la carte à gauche, en 4:3 ; l’énoncé et les réponses, l’une sous l’autre, à droite. */
+.gq-question--media { grid-template-columns: 640px minmax(0, 1fr); }
+.gq-cote { min-width: 0; display: grid; gap: var(--e-6); align-content: center; }
+.gq-support { min-width: 0; }
+
+.gq-choix { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e-3); }
+.gq-choix--une { grid-template-columns: minmax(0, 1fr); }
+.gq-lettre { flex: none; display: grid; place-items: center; width: 64px; height: 64px; border-radius: var(--r-champ); background: var(--c-releve); color: var(--c-lampe); font: 800 var(--tv-texte)/1 var(--police-titre); }
+
+/* Quatre drapeaux sur une rangée : à deux rangées, ils pousseraient le temps restant hors de l’écran. */
+.gq-drapeaux { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--e-5); }
+.gq-legende { display: block; text-align: center; color: var(--c-lampe); font: 800 var(--tv-texte)/1 var(--police-titre); }
+.gq-drapeau { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: contain; }
+
+.gq-pied { display: flex; align-items: center; gap: var(--e-6); }
+.gq-temps { flex: 1; min-width: 0; }
+
+/* La révélation : la carte ou le drapeau plus petit, la bonne réponse dessous. */
+.gq-revele { min-width: 0; }
+.gq-revele .gq-support { width: min(100%, 560px); }
+.gq-bonne { display: inline-flex; align-items: center; gap: var(--e-4); }
+
+/* La carte : la mer, les terres, le pays à trouver en couleur vive, entouré s’il est petit. */
+.gq-carte { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; }
+.gq-carte__mer { fill: var(--c-nuit); }
+.gq-carte__terres { fill: var(--d-allee); stroke: var(--c-trait); stroke-width: 1; stroke-linejoin: round; }
+.gq-carte__pays { fill: var(--c-cueillette); stroke: var(--c-lampe); stroke-width: 3; stroke-linejoin: round; }
+.gq-carte__anneau { fill: none; stroke: var(--c-lampe); stroke-width: 5; stroke-dasharray: 14 10; }
+
+/* Le tableau final : une ligne par question, une colonne par joueur, dans l’ordre du classement. */
+.gq-tableau { width: 100%; border-collapse: collapse; font: 700 var(--tv-min)/1.2 var(--police-texte); font-variant-numeric: tabular-nums; text-align: center; }
+.gq-tableau th, .gq-tableau td { padding: var(--e-1) var(--e-2); }
+.gq-tableau thead th { padding-bottom: var(--e-3); }
+.gq-tableau tbody th { color: var(--texte-doux); text-align: left; }
+.gq-tableau tbody tr:nth-child(odd) { background: var(--c-nuit); }
+.gq-zero { color: var(--texte-doux); font-weight: 400; }
+
+/* ---------- Téléphone ---------- */
+.gq-tel-categorie { color: var(--texte-doux); }
+/* Quatre drapeaux en 2 × 2 : à peu près en 4:3 chacun, ils ne sont presque pas rognés. */
+.gq-vignettes { width: 100%; max-height: 100%; aspect-ratio: 4 / 3; margin: auto 0; }

@@ -123,12 +123,12 @@ verifierMiniJeu<VueTelephoneGrandQuiz, ReponseGrandQuiz>(grandQuiz, {
     "les points s’ajoutent de question en question, et le téléphone dit le total": (t) => {
       const p = t.partie(3);
       jouerQuestion(p, { j1: true, j2: [true, 7_500], j3: false });
-      expect(p.vue("j1")).toMatchObject({ etape: "revelation", juste: true, points: 150, total: 150 });
-      expect(p.vue("j2")).toMatchObject({ etape: "revelation", juste: true, points: 125, total: 125 });
-      expect(p.vue("j3")).toMatchObject({ etape: "revelation", juste: false, points: 0, total: 0 });
+      expect(p.vue("j1")).toMatchObject({ etape: "revelation", juste: true, points: 150, cumul: 150 });
+      expect(p.vue("j2")).toMatchObject({ etape: "revelation", juste: true, points: 125, cumul: 125 });
+      expect(p.vue("j3")).toMatchObject({ etape: "revelation", juste: false, points: 0, cumul: 0 });
       jouerQuestion(p, { j2: true, j1: false, j3: false });
-      expect(p.vue("j1")).toMatchObject({ points: 0, total: 150 });
-      expect(p.vue("j2")).toMatchObject({ points: 150, total: 275 });
+      expect(p.vue("j1")).toMatchObject({ points: 0, cumul: 150 });
+      expect(p.vue("j2")).toMatchObject({ points: 150, cumul: 275 });
       expect(revelation(p).totaux).toEqual([{ joueurId: "j2", points: 275 }, { joueurId: "j1", points: 150 }, { joueurId: "j3", points: 0 }]);
     },
     "le classement final suit le total des points, avec le détail question par question": (t) => {
@@ -141,7 +141,7 @@ verifierMiniJeu<VueTelephoneGrandQuiz, ReponseGrandQuiz>(grandQuiz, {
         { joueurId: "j1", points: Array(10).fill(125) },
         { joueurId: "j2", points: Array(10).fill(0) },
       ]);
-      expect(p.vue("j1")).toMatchObject({ etape: "resultats", rang: 2, total: 1250 });
+      expect(p.vue("j1")).toMatchObject({ etape: "resultats", rang: 2, cumul: 1250 });
       expect(p.classement).toEqual(["j3", "j1", "j2"]);
     },
   },
@@ -151,8 +151,8 @@ verifierMiniJeu<VueTelephoneGrandQuiz, ReponseGrandQuiz>(grandQuiz, {
       const p = t.partie(3);
       // j1 : trois bonnes réponses lentes (3 × 100). j2 : deux rapides (2 × 150), puis une fausse.
       for (const j2 of [true, true, false]) jouerQuestion(p, { j2, j3: false, j1: [true, 14_900] });
-      expect(p.vue("j1")).toMatchObject({ total: 300 });
-      expect(p.vue("j2")).toMatchObject({ total: 300 });
+      expect(p.vue("j1")).toMatchObject({ cumul: 300 });
+      expect(p.vue("j2")).toMatchObject({ cumul: 300 });
       expect(p.couper()).toEqual(["j1", "j2", "j3"]);
       expect(p.vue<Tele<"resultats">>("tele").issue).toEqual({ gagnant: true, departage: grandQuiz.declaration.regleDepartage.fr });
     },
@@ -160,8 +160,8 @@ verifierMiniJeu<VueTelephoneGrandQuiz, ReponseGrandQuiz>(grandQuiz, {
       for (const [vite, lent] of [["j1", "j2"], ["j2", "j1"]] as const) {
         const p = t.partie(3);
         jouerQuestion(p, { [vite]: true, j3: false, [lent]: [true, 140] });
-        expect(p.vue(vite)).toMatchObject({ total: 150 });
-        expect(p.vue(lent)).toMatchObject({ total: 150 });
+        expect(p.vue(vite)).toMatchObject({ cumul: 150 });
+        expect(p.vue(lent)).toMatchObject({ cumul: 150 });
         expect(p.couper()).toEqual([vite, lent, "j3"]);
       }
     },
@@ -274,6 +274,13 @@ verifierMiniJeu<VueTelephoneGrandQuiz, ReponseGrandQuiz>(grandQuiz, {
       p.jusqua(() => p.etat.sousPhase !== "jeu", "la fin du jeu");
       expect(p.temps).toBeLessThan(30_000);
     },
+    "tout le monde part pendant l’annonce : la question se ferme dès son ouverture, sans attendre 15 s": (t) => {
+      const p = t.partie(3);
+      p.jusqua(() => (p.vue("tele") as { etape?: string } | null)?.etape === "annonce", "l’annonce");
+      for (const id of ["j1", "j2", "j3"]) p.hote.deconnecter(id);
+      p.avancer(2_000);
+      expect(p.vue("tele")).toMatchObject({ etape: "revelation" });
+    },
   },
 
   reconnexion: {
@@ -349,7 +356,7 @@ verifierMiniJeu<VueTelephoneGrandQuiz, ReponseGrandQuiz>(grandQuiz, {
       const p = t.partie(3);
       jouerQuestion(p, { j2: true });
       expect(p.couper()[0]).toBe("j2");
-      expect(p.vue("j2")).toMatchObject({ etape: "resultats", rang: 1, total: 150 });
+      expect(p.vue("j2")).toMatchObject({ etape: "resultats", rang: 1, cumul: 150 });
     },
   },
 
@@ -391,17 +398,20 @@ verifierMiniJeu<VueTelephoneGrandQuiz, ReponseGrandQuiz>(grandQuiz, {
   },
 
   rendu: {
-    "télé, question ouverte : l’énoncé et la catégorie": async (t) => {
+    "télé, question ouverte : l’énoncé, la catégorie et les réponses en mots": async (t) => {
       const p = t.partie(3);
       p.jusquaQuestion();
       const ecran = await p.ecran("tele");
       expect(ecran).toContain(ouverte(p).enonce);
       expect(ecran).toContain(ouverte(p).categorie);
+      for (const c of ouverte(p).choix) if ("texte" in c) expect(ecran).toContain(c.texte);
     },
     "téléphone, question ouverte : l’énoncé, puis la réponse envoyée": async (t) => {
       const p = t.partie(3);
       p.jusquaQuestion();
-      expect(await p.ecran("j1")).toContain(p.vue<Telephone<"question">>("j1").enonce);
+      const avant = await p.ecran("j1");
+      expect(avant).toContain(p.vue<Telephone<"question">>("j1").enonce);
+      expect(avant).not.toContain("Réponse envoyée");
       repondre(p, "j1", true);
       expect(await p.ecran("j1")).toContain("Réponse envoyée");
     },
