@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { genererQuestion } from "../src/mini-jeux/grand-quiz/categories.js";
-import { DRAPEAUX_VOISINS } from "../src/mini-jeux/grand-quiz/drapeaux-voisins.js";
+import { DRAPEAUX_JUMEAUX, DRAPEAUX_VOISINS } from "../src/mini-jeux/grand-quiz/drapeaux-voisins.js";
+import { capitaleHomonyme } from "../src/mini-jeux/grand-quiz/generateurs.js";
 import { PAYS, type Pays } from "../src/mini-jeux/grand-quiz/pays.js";
 import type { IdCategorieQuiz, Niveau, QuestionQuiz } from "../src/mini-jeux/grand-quiz/question.js";
 import { niveauDeLaQuestion, tirerQuestion } from "../src/mini-jeux/grand-quiz/tirage.js";
@@ -126,6 +127,54 @@ describe("Grand quiz : questions générées", () => {
       for (let i = 0; i < 2000; i++) {
         const q = genererQuestion("maths", niveau, alea, VIDE, {}) as QuestionQuiz;
         for (const c of q.choix) expect(Number(valeur(c))).toBeLessThan(1000);
+      }
+    }
+  });
+
+  it("drapeaux : deux drapeaux jumeaux jamais proposés ensemble, dans les deux sens", () => {
+    const formes = new Set<string>();
+    let avecJumeau = 0;
+    for (const niveau of NIVEAUX) {
+      for (let graine = 0; graine < 40; graine++) {
+        const alea = new Alea(graine);
+        for (let i = 0; i < 200; i++) {
+          const q = genererQuestion("drapeaux", niveau, alea, VIDE, {}) as QuestionQuiz;
+          const isoChoix = new Set(q.choix.map((c) => ("drapeau" in c ? c.drapeau : PAYS.find((p) => p.nom === c.texte)?.iso2)));
+          if (DRAPEAUX_JUMEAUX.some(([a]) => a === paysDe(q).iso2 || isoChoix.has(a))) avecJumeau++;
+          formes.add(q.support.forme);
+          for (const [a, b] of DRAPEAUX_JUMEAUX) expect(isoChoix.has(a) && isoChoix.has(b)).toBe(false);
+        }
+      }
+    }
+    expect(formes).toEqual(new Set(["drapeau", "texte"]));
+    expect(avecJumeau).toBeGreaterThan(100);
+  });
+
+  it("capitales : les capitales homonymes du pays ne sont jamais posées, mais restent des leurres", () => {
+    const exclus = PAYS.filter(capitaleHomonyme).map((p) => p.iso2);
+    expect(new Set(exclus)).toEqual(new Set(["dz", "dj", "gw", "st", "tn", "sv", "gt", "mx", "pa", "kw", "sg", "ad", "lu", "mc", "sm"]));
+    const leurres = new Set<string>();
+    for (const niveau of NIVEAUX) {
+      const alea = new Alea(21);
+      for (let i = 0; i < 3000; i++) {
+        const q = genererQuestion("capitales", niveau, alea, VIDE, {}) as QuestionQuiz;
+        expect(exclus).not.toContain(paysDe(q).iso2);
+        q.choix.forEach((c, j) => j !== q.bonne && leurres.add(valeur(c)));
+      }
+    }
+    expect(leurres.has("Djibouti")).toBe(true);
+  });
+
+  it("maths : la bonne réponse n’est jamais le milieu de deux leurres", () => {
+    for (const niveau of NIVEAUX) {
+      for (let graine = 0; graine < 50; graine++) {
+        const alea = new Alea(graine);
+        for (let i = 0; i < 100; i++) {
+          const q = genererQuestion("maths", niveau, alea, VIDE, {}) as QuestionQuiz;
+          const bonne = Number(valeur(q.choix[q.bonne]));
+          const leurres = q.choix.filter((_, j) => j !== q.bonne).map((c) => Number(valeur(c)));
+          for (const x of leurres) for (const y of leurres) if (x !== y) expect(x + y).not.toBe(2 * bonne);
+        }
       }
     }
   });

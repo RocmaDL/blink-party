@@ -41,7 +41,7 @@ export function vuesTeleQuiz(): Record<"annonce" | "texte" | "drapeau" | "quatre
 }
 
 export function vuesTelephoneQuiz(): Record<"texte" | "drapeaux" | "envoyee" | "juste" | "fausse" | "resultats", VueTelephoneGrandQuiz> {
-  const question = (q: { numero: number; total: number; categorie: string; enonce: string; choix: Quatre }) => ({ etape: "question" as const, numero: q.numero, total: q.total, categorie: q.categorie, enonce: q.enonce, choix: q.choix, fermeA: Date.now() + 9_000, maReponse: null });
+  const question = (q: { numero: number; total: number; categorie: string; enonce: string; choix: Quatre }) => ({ etape: "question" as const, numero: q.numero, total: q.total, categorie: q.categorie, enonce: q.enonce, choix: q.choix, ...ouverte(9_000), maReponse: null });
   return {
     texte: question(capitale),
     drapeaux: question(quatreDrapeaux),

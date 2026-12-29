@@ -88,6 +88,8 @@ export type VueTelephoneGrandQuiz =
       categorie: string;
       enonce: string;
       choix: [ChoixQuiz, ChoixQuiz, ChoixQuiz, ChoixQuiz];
+      /** Mêmes heures que la télé : la barre du minuteur dure fermeA − ouverteA. */
+      ouverteA: number;
       fermeA: number;
       /** Jamais la bonne réponse ici : seulement ce que ce joueur a choisi. */
       maReponse: IndexChoixQuiz | null;

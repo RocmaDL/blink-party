@@ -1,7 +1,7 @@
 // Grand quiz : questions générées à partir des pays (drapeaux, capitales, carte) et des calculs (maths), plus le tirage
 // d’une question écrite. Tout le hasard vient de l’aléa passé.
 import type { AleaMiniJeu } from "../contrat.js";
-import { DRAPEAUX_VOISINS } from "./drapeaux-voisins.js";
+import { DRAPEAUX_VOISINS, drapeauxJumeaux } from "./drapeaux-voisins.js";
 import { PAYS, type Continent, type Pays } from "./pays.js";
 import type { ChoixQuiz, IdCategorieQuiz, Niveau, QuestionEcrite, QuestionQuiz, SupportQuiz } from "./question.js";
 
@@ -45,7 +45,7 @@ function paysDuNiveau(niveau: Niveau, garder: (p: Pays) => boolean): Pays[] {
  * Trois leurres crédibles pour `pays`, pris dans l’ordre des groupes : au facile des pays connus, sinon le même
  * continent puis les voisins ; le monde en dernier. `vu` = valeur affichée, jamais deux fois la même. `null` si moins de trois.
  */
-function leurresPays(pays: Pays, niveau: Niveau, alea: AleaMiniJeu, valide: (p: Pays) => boolean, vu: (p: Pays) => string, prioritaires: readonly Pays[] = []): Pays[] | null {
+function leurresPays(pays: Pays, niveau: Niveau, alea: AleaMiniJeu, valide: (p: Pays, pris: readonly Pays[]) => boolean, vu: (p: Pays) => string, prioritaires: readonly Pays[] = []): Pays[] | null {
   const voisins = VOISINS_CONTINENT[pays.continent];
   const groupes: Pays[][] =
     niveau === "facile"
@@ -58,7 +58,7 @@ function leurresPays(pays: Pays, niveau: Niveau, alea: AleaMiniJeu, valide: (p: 
   for (const groupe of groupes) {
     for (const p of melanger(groupe, alea)) {
       if (pris.length === 3) return pris;
-      if (!valide(p) || valeurs.has(vu(p))) continue;
+      if (!valide(p, pris) || valeurs.has(vu(p))) continue;
       valeurs.add(vu(p));
       pris.push(p);
     }
@@ -78,7 +78,7 @@ export function questionDrapeaux(niveau: Niveau, alea: AleaMiniJeu, dejaPosees: 
   const groupe = DRAPEAUX_VOISINS.find((g) => g.includes(pays.iso2)) ?? [];
   // Au difficile seulement, les drapeaux ressemblants passent en tête des leurres ; au moyen, le même continent suffit.
   const prioritaires = niveau === "difficile" ? PAYS.filter((p) => p !== pays && groupe.includes(p.iso2)) : [];
-  const leurres = leurresPays(pays, niveau, alea, () => true, (p) => p.nom, prioritaires);
+  const leurres = leurresPays(pays, niveau, alea, (p, pris) => ![pays, ...pris].some((q) => drapeauxJumeaux(p.iso2, q.iso2)), (p) => p.nom, prioritaires);
   if (!leurres) return null;
   const base = { cle: `drapeaux:${pays.iso2}`, categorie: "drapeaux" as const, niveau };
   if (alea.suivant() < 0.5) {
@@ -93,10 +93,19 @@ export function questionDrapeaux(niveau: Niveau, alea: AleaMiniJeu, dejaPosees: 
   );
 }
 
-/** Capitales : la capitale d’un pays, ou parfois le pays d’une capitale. Jamais un pays à capitale contestée. */
+const lettres = (x: string): string => x.normalize("NFD").toLowerCase().replace(/[^a-z]/g, "");
+
+/** Capitale qui donne le pays (Djibouti, Alger, Mexico…) : l’un contient l’autre, ou ils commencent par les mêmes 4 lettres. */
+export function capitaleHomonyme(p: Pays): boolean {
+  if (!p.capitale) return false;
+  const [nom, cap] = [lettres(p.nom), lettres(p.capitale)];
+  return nom.includes(cap) || cap.includes(nom) || nom.slice(0, 4) === cap.slice(0, 4);
+}
+
+/** Capitales : la capitale d’un pays, ou parfois le pays d’une capitale. Jamais un pays à capitale contestée ou homonyme (leurre seulement). */
 export function questionCapitales(niveau: Niveau, alea: AleaMiniJeu, dejaPosees: ReadonlySet<string>): QuestionQuiz | null {
   const aCapitale = (p: Pays): boolean => p.capitale !== null;
-  const pays = choisirPays("capitales", niveau, alea, dejaPosees, aCapitale);
+  const pays = choisirPays("capitales", niveau, alea, dejaPosees, (p) => aCapitale(p) && !capitaleHomonyme(p));
   if (!pays?.capitale) return null;
   const base = { cle: `capitales:${pays.iso2}`, categorie: "capitales" as const, niveau, support: { forme: "texte" } as const };
   if (alea.suivant() < 0.75) {
@@ -189,9 +198,11 @@ export function questionMaths(niveau: Niveau, alea: AleaMiniJeu, dejaPosees: Rea
     const cle = `maths:${calcul.texte}`;
     if (dejaPosees.has(cle)) continue;
     // Leurres : erreurs typiques, positives, sous 1000 (affichées sans séparateur) et distinctes ; à défaut, des voisins du résultat.
+    // Jamais les deux côtés d’une paire symétrique (±10, ±1…) : le résultat se devinerait comme leur milieu.
     const leurres: number[] = [];
     const prendre = (x: number): void => {
-      if (leurres.length < 3 && Number.isInteger(x) && x > 0 && x < 1000 && x !== calcul.resultat && !leurres.includes(x)) leurres.push(x);
+      const symetrique = leurres.includes(2 * calcul.resultat - x);
+      if (leurres.length < 3 && Number.isInteger(x) && x > 0 && x < 1000 && x !== calcul.resultat && !leurres.includes(x) && !symetrique) leurres.push(x);
     };
     melanger(calcul.erreurs, alea).forEach(prendre);
     for (let d = 1; leurres.length < 3; d++) prendre(calcul.resultat + (alea.suivant() < 0.5 ? d : -d));

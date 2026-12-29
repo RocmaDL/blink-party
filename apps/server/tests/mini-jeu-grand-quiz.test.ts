@@ -373,7 +373,7 @@ verifierMiniJeu<VueTelephoneGrandQuiz, ReponseGrandQuiz>(grandQuiz, {
       const enQuestion = p.vues.filter((v) => v.cible !== "tele" && (v.vue as { etape: string }).etape === "question");
       expect(enQuestion.length).toBeGreaterThan(10);
       for (const { vue } of enQuestion) {
-        expect(Object.keys(vue as object).sort()).toEqual(["categorie", "choix", "enonce", "etape", "fermeA", "maReponse", "numero", "total"]);
+        expect(Object.keys(vue as object).sort()).toEqual(["categorie", "choix", "enonce", "etape", "fermeA", "maReponse", "numero", "ouverteA", "total"]);
         expect(cles(vue)).not.toContain("bonne");
         for (const cle of secrets) expect(JSON.stringify(vue)).not.toContain(cle);
       }

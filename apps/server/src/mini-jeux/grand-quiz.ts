@@ -126,7 +126,7 @@ export const grandQuiz: ModuleMiniJeu = {
       if (!question) return null;
       const { categorie } = tete(question);
       if (etape === "annonce") return { etape: "attente", numero, total: ctx.manches, categorie };
-      if (etape === "question") return { etape, numero, total: ctx.manches, categorie, enonce: question.enonce, choix: question.choix, fermeA, maReponse: reponses.get(id)?.choix ?? null };
+      if (etape === "question") return { etape, numero, total: ctx.manches, categorie, enonce: question.enonce, choix: question.choix, ouverteA, fermeA, maReponse: reponses.get(id)?.choix ?? null };
       if (etape === "revelation") {
         const g = gains.find((x) => x.joueurId === id);
         return { etape, bonne: question.bonne, maReponse: reponses.get(id)?.choix ?? null, juste: g?.juste ?? false, points: g?.points ?? 0, cumul: total(id) };

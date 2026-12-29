@@ -17,3 +17,12 @@ export const DRAPEAUX_VOISINS: readonly (readonly string[])[] = [
   ["tr", "tn", "dz", "mr", "pk"], // croissant et étoile
   ["ee", "lt", "lv"], // pays baltes
 ];
+
+/** Drapeaux identiques ou presque (ou en miroir) : jamais proposés ensemble dans une même question. */
+export const DRAPEAUX_JUMEAUX: readonly (readonly [string, string])[] = [
+  ["td", "ro"],
+  ["id", "mc"],
+  ["ie", "ci"],
+];
+
+export const drapeauxJumeaux = (a: string, b: string): boolean => DRAPEAUX_JUMEAUX.some(([x, y]) => (x === a && y === b) || (x === b && y === a));

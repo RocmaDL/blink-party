@@ -2,7 +2,7 @@
 // la réponse part tout de suite et ne change plus. Puis juste ou raté, et les points.
 
 import { useState } from "react";
-import { GRAND_QUIZ_REPONSE_MS, type IndexChoixQuiz, type MessageGrandQuiz, type VueTelephoneGrandQuiz } from "@blink/shared";
+import { type IndexChoixQuiz, type MessageGrandQuiz, type VueTelephoneGrandQuiz } from "@blink/shared";
 import { BandeauTour, Choix, EcranCentre, Gabarit, Message, Minuteur } from "../../composants";
 import type { PropsMiniJeuTelephone } from "../types";
 import { lireVue } from "../vue";
@@ -83,7 +83,7 @@ function TelephoneQuestion({ v, maintenant, envoyer }: { v: Question } & Pick<Pr
       <Gabarit
         variante={drapeaux ? "plein" : "centre"}
         consigne={<><b>{v.enonce}</b> <span className="gq-tel-categorie">{nomQuestion(v)}, {v.categorie}</span></>}
-        minuteur={<Minuteur finA={v.fermeA} dureeMs={GRAND_QUIZ_REPONSE_MS} maintenant={maintenant} />}
+        minuteur={<Minuteur finA={v.fermeA} dureeMs={v.fermeA - v.ouverteA} maintenant={maintenant} />}
         bas={choisie !== null && <Message>Réponse envoyée. Regarde la télé.</Message>}
       >
         {drapeaux ? (
