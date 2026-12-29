@@ -7,6 +7,7 @@
 import { OBJET } from "../../lib/libelles";
 import manifeste from "../../../public/son/manifeste.json";
 import { IMAGES as IMAGES_MEME } from "../../../../server/src/mini-jeux/meme-pas-peur-contenu";
+import { PAYS } from "../../../../server/src/mini-jeux/grand-quiz/pays";
 
 export interface Fiche {
   /** Nom court, tel qu’on en parle dans l’équipe. */
@@ -364,6 +365,7 @@ const IMAGES_MINI_JEUX: Record<string, Fiche> = {
   [`${MJ}roulette-a-tartes/gouteur.webp`]: f("Goûteur", "Gadget : avale le prochain projectile.", "Mini-jeu La roulette à tartes, téléphone"),
   [`${MJ}roulette-a-tartes/loupe.webp`]: f("Loupe", "Gadget : montre le prochain projectile.", "Mini-jeu La roulette à tartes, téléphone"),
   [`${MJ}roulette-a-tartes/serviette.webp`]: f("Serviette", "Gadget : on s’essuie, on regagne une vie.", "Mini-jeu La roulette à tartes, téléphone"),
+  ...Object.fromEntries(PAYS.map((p) => [`${MJ}grand-quiz/drapeaux/${p.iso2}.svg`, f(`Drapeau : ${p.nom}`, `Drapeau de ce pays (flag-icons, 4:3), question « Drapeaux ».`, "Mini-jeu Grand quiz : télé et téléphone")])),
   ...Object.fromEntries(IMAGES_MEME.map((i) => [`${MJ}meme-pas-peur/${i.id}.webp`, f(i.id, i.alt, "Mini-jeu Mème pas peur : image de secours (sans Internet)")])),
 };
 
