@@ -26,6 +26,18 @@ Le contrat v1 (`apps/server/src/mini-jeux/CLAUDE.md`) remplace ce qui précède 
 - **Mots.** Les 144 mots de `contenu/mot-de-travers.json` sont recopiés dans `apps/server/src/mini-jeux/passager-clandestin-mots.ts` (un mini-jeu ne lit aucun fichier), rangés par thème avec des indices pour les bots. Le téléphone du passager propose trois mots vagues pour bluffer.
 - **Bonne réponse** (`bonneReponse`, pour les bots et les essais) : le vrai passager pendant les votes, le mot pendant la dernière chance, rien pendant les indices.
 
+## 1 quater. Contrat des manches de Rocma (29 décembre)
+
+Le contrat a encore changé (`apps/server/src/mini-jeux/CLAUDE.md`, `docs/superpowers/specs/2026-12-28-retours-soiree.md`) : plus de durée minimale, un nombre de manches fixe, 60 s au moins par action. Il remplace le §1 ter quand ils se contredisent.
+
+- **Une seule traversée.** Un mot, un passager tiré par `ctx.alea` parmi les présents, `declaration.manches = 3` manches au plus (`derniereManche(ctx, numero)`). Fini les traversées enchaînées, la dernière manche « points doublés » et la file des passagers. Le passager qui n’est pas démasqué à la dernière manche gagne.
+- **60 s par action** (`ACTION_MIN_MS`) : indices, vote, second vote après égalité et dernière chance. Chaque étape finit dès que tous les attendus ont joué (indices : 0,6 s après ; vote : 1 s après, pas avant le dévoilement des étiquettes ; dernière chance : dès le mot reçu). Fin affichée bornée par `ctx.finJeuA()`. Plus de planchers ni de place gardée pour la suite : `dureeJeuSecondes` vaut `dureeJeuManches(3, 248 s)` = 754 s, simple garde-fou. Personne ne répond : 374 s.
+- **Compte à rebours discret** (`<Minuteur discret>`, les 10 dernières secondes) et **`BandeauTour`** sur la télé et chaque téléphone : « Tout le monde joue » avec le compte pendant les indices et les votes, « Au tour de… » pendant la dernière chance, attente sinon.
+- **Entraînement** (`ctx.entrainement`) : une manche, durées courtes (indices 20 s, vote 25 s, second vote 15 s, dernière chance 12 s : 80 s au pire), en-tête « Essai : rien ne compte », aucun point.
+- **Points inchangés** : passager gagnant +3, chaque équipier +1 si l’équipage gagne, rien pour qui n’a rien envoyé.
+- **Départage enrichi.** Avec une seule traversée, un joueur parfait de l’équipage finissait à égalité avec les équipiers bots qui avaient bien voté, et le muet à égalité avec le passager perdant : les critères « bots-credibles » (90 %) n’étaient plus tenables. Après le plus de votes contre le vrai passager vient maintenant **le temps total mis à répondre** (indices et votes ; une action sans réponse compte pour toute sa durée), puis le tirage au sort. Texte : « À égalité : le plus de votes contre le vrai passager, puis les réponses les plus rapides. »
+- **Bot passager démasqué** : il trouve le mot de 3 à 13 % du temps (5 à 25 % avant), pour qu’un joueur parfait gagne encore 90 % des parties à quatre sur une seule traversée (mesuré : 92 %).
+
 ## 2. Décisions de Titouan
 
 1. Tout le monde reçoit le même mot, sauf **un seul joueur qui n’a pas de mot** (le Mister White d’Undercover). Pas de rôle à mot voisin.

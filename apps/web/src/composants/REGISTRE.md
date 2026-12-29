@@ -5,7 +5,7 @@ Avant d’écrire un élément d’interface, chercher ici. Règle de contributi
 
 | Composant | Rôle | Surfaces | Variantes | Mini-jeux |
 | --- | --- | --- | --- | --- |
-| [BandeauTour](#bandeautour) | À qui c’est de jouer, en haut de l’écran d’un mini-jeu, du début à la fin : à la télé comme sur chaque téléphone. | tele, telephone | tour, tous, attente | balade-mystere, blind-test, ca-va-sauter, compte-juste, meme-pas-peur, roulette-a-tartes, tout-pour-ma-pomme, trait-pour-trait |
+| [BandeauTour](#bandeautour) | À qui c’est de jouer, en haut de l’écran d’un mini-jeu, du début à la fin : à la télé comme sur chaque téléphone. | tele, telephone | tour, tous, attente | balade-mystere, blind-test, ca-va-sauter, compte-juste, meme-pas-peur, passager-clandestin, roulette-a-tartes, tout-pour-ma-pomme, trait-pour-trait |
 | [BlocTitre](#bloctitre) | Le texte principal d’un écran de télé : la question posée, puis la réponse révélée. | tele | question, reponse, chiffre | balade-mystere, blind-test, compte-juste, meme-pas-peur, passager-clandestin, roulette-a-tartes, tout-pour-ma-pomme |
 | [Bouton](#bouton) | Le bouton d’action : envoyer, valider, continuer. Il prend la couleur du joueur sur son téléphone. | telephone, tele | principal, secondaire, blink | balade-mystere, blind-test, ca-va-sauter, compte-juste, meme-pas-peur, passager-clandestin, roulette-a-tartes, tout-pour-ma-pomme |
 | [CadreMedia](#cadremedia) | Le cadre d’une image, d’une carte ou d’une vidéo, avec son crédit et un texte de repli. | tele, telephone | image, libre | balade-mystere, blind-test |

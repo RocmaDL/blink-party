@@ -13,21 +13,19 @@ export const PC_MOT_MAX = 24;
 export type RolePassager = "equipage" | "passager";
 
 /**
- * Message d’un téléphone. `numero` : la manche visée (compteur de la partie, jamais affiché) ; un message en retard est
+ * Message d’un téléphone. `numero` : la manche visée ; un message en retard est
  * refusé. Un indice est un seul mot ; le mot deviné à la dernière chance peut avoir des espaces (« sac à dos »).
  */
 export type MessagePassagerClandestin = { numero: number; indice: string } | { numero: number; vote: IdJoueur } | { numero: number; devine: string };
 
-/** Ce que tous les écrans savent de la manche en cours. Le nombre de traversées n’est jamais annoncé. */
+/** Ce que tous les écrans savent de la manche en cours. Une seule traversée par partie : un mot, un passager. */
 export interface EnTetePassager {
-  /** Compteur des manches de la partie : le repère des messages. */
+  /** Manche en cours, de 1 à `manches` : aussi le repère des messages. */
   numero: number;
-  /** Traversée en cours, à partir de 1 : un mot et un passager par traversée. */
-  traversee: number;
-  /** Manche de la traversée, de 1 à 3. */
-  manche: number;
-  /** Cette manche est la dernière de la partie : elle clôt la traversée, qui compte double. */
-  derniere: boolean;
+  /** Manches au plus : 3, ou 1 à l’entraînement. */
+  manches: number;
+  /** Manche d’entraînement : rien n’y compte. */
+  essai: boolean;
 }
 
 /** Un joueur éliminé de la traversée, et son rôle, révélé à l’élimination. */
@@ -86,7 +84,7 @@ export type VueTelePassagerClandestin =
       raison: string;
       /** Le mot tenté à la dernière chance, ou null. */
       proposition: string | null;
-      /** Tous les joueurs : points gagnés à cette traversée et total, du meilleur total au moins bon. */
+      /** Tous les joueurs : points gagnés et total, du meilleur total au moins bon. */
       points: { joueurId: IdJoueur; gain: number; total: number }[];
     })
   | { etape: "resultats"; classement: { joueurId: IdJoueur; score: number }[]; issue: IssueMiniJeu };

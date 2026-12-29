@@ -96,7 +96,7 @@ verifierMiniJeu<VueTelephonePassagerClandestin, string>(passagerClandestin, {
       jusqua(p, "revelation");
       expect(vue(p, "tele")).toMatchObject({ elimine: null, egalite: true });
       p.jusqua(() => etape(p) === "indices", "la manche suivante");
-      expect(vue(p, "tele")).toMatchObject({ manche: 2, enJeu: expect.arrayContaining([expect.objectContaining({ joueurId: "j1" }), expect.objectContaining({ joueurId: "j2" })]) });
+      expect(vue(p, "tele")).toMatchObject({ numero: 2, enJeu: expect.arrayContaining([expect.objectContaining({ joueurId: "j1" }), expect.objectContaining({ joueurId: "j2" })]) });
     },
     "personne ne le démasque : le passager tient trois manches et gagne 3 points, l’équipage muet rien": (t) => {
       const p = t.partie(3);
@@ -105,7 +105,7 @@ verifierMiniJeu<VueTelephonePassagerClandestin, string>(passagerClandestin, {
       while (etape(p) !== "bilan") {
         p.jusqua(() => etape(p) === "indices" || etape(p) === "bilan", "une manche");
         if (etape(p) !== "indices") break;
-        manches.push(vue(p, "tele").manche);
+        manches.push(vue(p, "tele").numero);
         expect(indice(p, passager)).toBeNull();
         p.jusqua(() => etape(p) !== "indices", "la fin des indices");
       }
@@ -122,22 +122,19 @@ verifierMiniJeu<VueTelephonePassagerClandestin, string>(passagerClandestin, {
       deviner(p, passager, mot);
       expect(p.finir()[0]).toBe(passager);
     },
-    "les résultats affichent le score exact : 1 par équipier gagnant, 3 au passager gagnant": (t) => {
+    "les résultats affichent le score exact : 1 par équipier gagnant, 0 au passager, et la partie finit après une traversée": (t) => {
       const p = t.partie(4);
-      const premier = demasquer(p);
-      deviner(p, premier.passager, "zzz");
-      p.jusqua(() => etape(p) === "indices", "la traversée suivante");
-      expect(vue(p, "tele").traversee).toBe(2);
-      const second = demasquer(p);
-      expect(second.passager).not.toBe(premier.passager);
-      deviner(p, second.passager, second.mot);
-      expect(gains(p)[second.passager]).toBe(3);
+      const { passager, equipage } = demasquer(p);
+      deviner(p, passager, "zzz");
+      jusqua(p, "bilan");
       p.finir();
       const classement = vue(p, "tele").classement as V[];
-      expect(classement[0]).toEqual({ joueurId: second.passager, score: 4 });
-      expect(classement.at(-1)).toEqual({ joueurId: premier.passager, score: 0 });
-      expect(classement.slice(1, 3).map((c) => c.score)).toEqual([1, 1]);
-      expect(vue(p, second.passager)).toMatchObject({ etape: "resultats", rang: 1, score: 4 });
+      expect(classement.map((c) => c.score)).toEqual([1, 1, 1, 0]);
+      expect(classement.at(-1)).toEqual({ joueurId: passager, score: 0 });
+      expect(new Set(classement.slice(0, 3).map((c) => c.joueurId))).toEqual(new Set(equipage));
+      expect(vue(p, passager)).toMatchObject({ etape: "resultats", rang: 4, score: 0 });
+      expect(p.vues.filter((v) => v.cible === "tele" && (v.vue as V).etape === "bilan").length).toBeGreaterThan(0);
+      expect(new Set(p.vues.filter((v) => v.cible === "tele" && v.sousPhase === "jeu").map((v) => (v.vue as V).numero))).toEqual(new Set([1]));
     },
   },
 
@@ -158,6 +155,28 @@ verifierMiniJeu<VueTelephonePassagerClandestin, string>(passagerClandestin, {
       // a et b ont voté contre le passager, c non : à 1 point chacun, c finit derrière eux.
       expect(classement.slice(2)).toEqual([c, passager]);
       expect(await p.ecran("tele")).toContain(DEPARTAGE);
+    },
+    "à points et votes justes égaux, les réponses les plus rapides passent devant": (t) => {
+      const p = t.partie(4);
+      const passager = passagerDe(p);
+      const [a, b, c] = p.joueurs.filter((id) => id !== passager) as [string, string, string];
+      // c donne son indice tout de suite, b après 5 s, a après 10 s ; puis tous votent contre le passager dans le même ordre.
+      indice(p, c);
+      p.avancer(5_000);
+      indice(p, b);
+      p.avancer(5_000);
+      indice(p, a);
+      indice(p, passager);
+      jusqua(p, "vote");
+      voter(p, c, passager);
+      p.avancer(2_000);
+      voter(p, b, passager);
+      p.avancer(2_000);
+      voter(p, a, passager);
+      voter(p, passager, a);
+      jusqua(p, "chance");
+      deviner(p, passager, "zzz");
+      expect(p.finir()).toEqual([c, b, a, passager]);
     },
   },
 
@@ -288,16 +307,20 @@ verifierMiniJeu<VueTelephonePassagerClandestin, string>(passagerClandestin, {
   },
 
   temps: {
-    "personne ne joue : chaque étape va au bout, et la partie finit seule, sur un bilan, entre 5 minutes et la fin imposée": (t) => {
+    "personne ne joue : chaque action dure 60 s, puis la traversée finit seule après trois manches, sur un bilan": (t) => {
       const p = t.partie(3);
-      expect(vue(p, "j1").finA - p.maintenant).toBe(20_000);
+      expect(vue(p, "j1").finA - p.maintenant).toBe(60_000);
+      jusqua(p, "vote");
+      expect(vue(p, "j1").finA - p.maintenant).toBe(60_000);
       p.finir();
-      const enJeu = p.vues.filter((v) => v.cible === "tele" && v.sousPhase === "jeu");
-      expect((enJeu.at(-1)?.vue as V).etape).toBe("bilan");
-      expect(p.temps).toBeGreaterThanOrEqual(300_000);
-      expect(p.temps).toBeLessThanOrEqual(passagerClandestin.declaration.dureeJeuSecondes * 1000 - 1_000);
+      const enJeu = p.vues.filter((v) => v.cible === "tele" && v.sousPhase === "jeu").map((v) => v.vue as V);
+      expect(enJeu.at(-1)?.etape).toBe("bilan");
+      expect(Math.max(...enJeu.map((v) => v.numero as number))).toBe(3);
+      // 3 × (60 s d’indices + 60 s de vote + 3 s de révélation) + 5 s de bilan.
+      expect(p.temps).toBe(374_000);
+      expect(p.temps).toBeLessThan(passagerClandestin.declaration.dureeJeuSecondes * 1000);
     },
-    "tout le monde répond aussitôt : la partie dure quand même 5 minutes, et finit seule": (t) => {
+    "tout le monde répond aussitôt : la traversée finit dès que le passager est démasqué et a tenté sa chance": (t) => {
       const p = t.partie(3);
       p.jusqua(() => {
         for (const id of p.joueurs) {
@@ -306,17 +329,17 @@ verifierMiniJeu<VueTelephonePassagerClandestin, string>(passagerClandestin, {
         }
         return p.etat.sousPhase !== "jeu";
       }, "la fin du jeu");
-      expect(p.temps).toBeGreaterThanOrEqual(300_000);
+      expect(p.temps).toBeLessThan(30_000);
       expect((p.vues.filter((v) => v.cible === "tele" && v.sousPhase === "jeu").at(-1)?.vue as V).etape).toBe("bilan");
     },
-    "phase raccourcie par le moteur : chaque chrono s’arrête à la vraie fin, et la partie finit seule avant": (t) => {
-      const p = t.partie(3, { dureeJeuMs: 120_000 });
+    "phase raccourcie par le moteur : chaque chrono s’arrête à la vraie fin, et le classement reste complet": (t) => {
+      const p = t.partie(3, { dureeJeuMs: 90_000 });
       const fin = p.finJeuA;
-      p.finir();
+      const classement = p.finir();
       const enJeu = p.vues.filter((v) => v.sousPhase === "jeu").map((v) => v.vue as V);
+      expect(enJeu.some((v) => v.etape === "vote")).toBe(true);
       for (const v of enJeu) if (typeof v.finA === "number") expect(v.finA).toBeLessThanOrEqual(fin);
-      expect((p.vues.filter((v) => v.cible === "tele" && v.sousPhase === "jeu").at(-1)?.vue as V).etape).toBe("bilan");
-      expect(p.temps).toBeLessThanOrEqual(120_000);
+      expect(new Set(classement).size).toBe(3);
     },
     "coupée en pleine traversée, la traversée ne rapporte rien et le classement reste complet": (t) => {
       const p = t.partie(4);
@@ -325,6 +348,18 @@ verifierMiniJeu<VueTelephonePassagerClandestin, string>(passagerClandestin, {
       expect(new Set(classement).size).toBe(4);
       expect((vue(p, "tele").classement as V[]).map((c) => c.score)).toEqual([0, 0, 0, 0]);
       expect(vue(p, "tele").issue).toMatchObject({ gagnant: false });
+    },
+    "entraînement : une seule manche, courte, et rien ne compte": (t) => {
+      const p = t.partie(4, { entrainement: true });
+      expect(vue(p, "tele")).toMatchObject({ etape: "indices", numero: 1, manches: 1, essai: true });
+      expect(vue(p, "j1").finA - p.maintenant).toBeLessThan(60_000);
+      for (const id of p.joueurs) indice(p, id);
+      jusqua(p, "vote");
+      p.finir();
+      const enJeu = p.vues.filter((v) => v.cible === "tele" && typeof (v.vue as V).numero === "number").map((v) => v.vue as V);
+      expect(enJeu.at(-1)).toMatchObject({ etape: "bilan", essai: true });
+      expect((enJeu.at(-1)?.points as V[]).every((x) => x.gain === 0)).toBe(true);
+      expect(new Set(enJeu.map((v) => v.numero))).toEqual(new Set([1]));
     },
   },
 
@@ -389,7 +424,7 @@ verifierMiniJeu<VueTelephonePassagerClandestin, string>(passagerClandestin, {
 });
 
 describe("passager clandestin : la durée tient dans tous les cas", () => {
-  it("joueurs lents, muets, votes au hasard et seconds votes : la partie finit seule, sur un bilan, entre 300 et 390 s", () => {
+  it("joueurs lents, muets, votes au hasard et seconds votes : la partie finit seule, sur un bilan, avant le garde-fou", () => {
     for (let i = 0; i < 40; i++) {
       const a = new Alea(i * 97 + 5);
       const p = new Partie(passagerClandestin, 4 + (i % 5), { graine: i + 1 });
@@ -410,10 +445,10 @@ describe("passager clandestin : la durée tient dans tous les cas", () => {
         }
         return p.etat.sousPhase !== "jeu";
       }, "la fin du jeu", () => 500);
-      const derniere = p.vues.filter((v) => v.cible === "tele" && v.sousPhase === "jeu").at(-1)?.vue as V;
-      expect(derniere.etape, `graine ${i + 1}`).toBe("bilan");
-      expect(p.temps).toBeGreaterThanOrEqual(300_000);
-      expect(p.temps).toBeLessThan(390_000);
+      const enJeu = p.vues.filter((v) => v.cible === "tele" && v.sousPhase === "jeu").map((v) => v.vue as V);
+      expect(enJeu.at(-1)?.etape, `graine ${i + 1}`).toBe("bilan");
+      expect(Math.max(...enJeu.map((v) => v.numero as number))).toBeLessThanOrEqual(3);
+      expect(p.temps).toBeLessThan(passagerClandestin.declaration.dureeJeuSecondes * 1000);
     }
   }, 120_000);
 });

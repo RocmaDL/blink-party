@@ -17,17 +17,14 @@ Ce que seule une personne peut juger. Le reste est vérifié par `npm run verifi
 
 ## Mesures
 
-Prises le 28/12/2026 par simulation (horloge simulée, 100 parties de bots par taille de table ; 1 200 parties de joueurs au hasard pour la durée). Elles ne remplacent pas une partie entre humains.
+Prises le 29/12/2026 par simulation, après le passage au contrat des manches (une seule traversée, trois manches au plus, 60 s par action ; spécification, section 1 quater). Horloge simulée, 100 parties de bots par taille de table. Elles ne remplacent pas une partie entre humains.
 
-| Joueurs | Durée de jeu la plus courte / médiane / la plus longue (bots) | Traversées par partie | Traversées gagnées par le passager (bots) |
-| --- | --- | --- | --- |
-| 3 | 315 / 347 / 384 s | 8,9 | 34 % |
-| 4 | 318 / 349 / 377 s | 7,6 | 18 % |
-| 5 | 322 / 348 / 377 s | 7,9 | 15 % |
-| 6 | 322 / 351 / 377 s | 8,1 | 13 % |
-| 7 | 324 / 351 / 384 s | 8,2 | 14 % |
-| 8 | 325 / 345 / 378 s | 8,2 | 13 % |
+| Joueurs | Durée de jeu la plus courte / médiane / la plus longue (bots) | Traversées gagnées par le passager (bots) |
+| --- | --- | --- |
+| 3 | 25 / 38 / 94 s | 22 % |
+| 4 | 32 / 41 / 104 s | 12 % |
+| 8 | 34 / 42 / 95 s | 3 % |
 
-Joueurs au hasard (réponse entre 0 et 70 s, une fois sur sept jamais, votes au hasard, donc beaucoup de seconds votes), 400 parties à 3, 5 et 8 joueurs : de 337 à 389 s, aucune partie coupée par le moteur. Bots contre un joueur parfait, à 4 : il gagne 95,5 % des parties ; un joueur muet finit dernier 100 % des fois.
+Personne ne répond : 374 s (3 × (60 s d’indices + 60 s de vote + 3 s de révélation) + 5 s de bilan), bien sous le garde-fou de 754 s. Tout le monde répond aussitôt : 12 s à 3 joueurs, 16 s à 8. Question restée ouverte le moins longtemps quand personne ne répond : 60 s. Entraînement le plus long : 53 s. Bots contre un joueur parfait, à 4 : il gagne 92 % des parties ; un joueur muet finit dernier 100 % des fois ; un bot passe devant un joueur moyen 56 % des fois.
 
-La page « jouer seul » (`/dev/mini-jeu/passager-clandestin`) n’a pas pu être ouverte le 28/12/2026 : sur le dépôt monté depuis macOS, `src/dev/Catalogue.tsx` et `src/dev/catalogue.ts` se confondent (même erreur pour tous les jeux). Aucune capture relue.
+La page « jouer seul » (`/dev/mini-jeu/passager-clandestin`) n’a pas été ouverte le 29/12/2026, et les critères mesurés dans un navigateur n’ont pas tourné (pas de Chromium dans le conteneur). Aucune capture relue.

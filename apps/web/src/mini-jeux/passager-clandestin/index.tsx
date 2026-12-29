@@ -4,7 +4,7 @@
 // `vue` reçue et on envoie des messages. Types : @blink/shared (mini-jeux/passager-clandestin.ts).
 // Dessin propre au jeu : les étiquettes de bagage où la télé dévoile les indices, une par une.
 
-import { useState, type CSSProperties } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import {
   PC_MOT_MAX,
   type EnTetePassager,
@@ -14,7 +14,7 @@ import {
   type VueTelePassagerClandestin,
   type VueTelephonePassagerClandestin,
 } from "@blink/shared";
-import { BlocTitre, Bouton, Champ, Classement, Colonnes, EcranCentre, Gabarit, Ligne, ListeJoueurs, Minuteur } from "../../composants";
+import { BandeauTour, BlocTitre, Bouton, Champ, Classement, Colonnes, EcranCentre, Gabarit, Ligne, ListeJoueurs, Minuteur } from "../../composants";
 import { insecables, pluriel } from "../../lib/format";
 import type { ModuleMiniJeu, PropsMiniJeuTele, PropsMiniJeuTelephone } from "../types";
 import { useEnvoi } from "../envoi";
@@ -23,8 +23,8 @@ import "./tele-passager.css";
 import "./telephone-passager.css";
 
 const pts = (n: number) => pluriel(n, "point", "points");
-/** « Traversée 2 · manche 1 sur 3 », ou l’annonce de la dernière manche. Le nombre de traversées n’est jamais dit. */
-const entete = (v: EnTetePassager) => (v.derniere ? `Dernière manche\u00a0: points doublés` : `Traversée\u00a0${v.traversee} · manche\u00a0${v.manche} sur\u00a03`);
+/** « Manche 1 sur 3 », ou l’essai. */
+const entete = (v: EnTetePassager) => (v.essai ? "Essai\u00a0: rien ne compte" : `Manche\u00a0${v.numero} sur\u00a0${v.manches}`);
 const roleEnMots = (role: string) => (role === "passager" ? "le passager clandestin" : "équipage");
 
 type Joueurs = { joueurs: JoueurPublic[] };
@@ -33,11 +33,21 @@ const pseudo = (etat: Joueurs, id: string) => trouver(etat, id)?.pseudo ?? "Un j
 
 // ---------- Télé ----------
 
+/** Le bandeau « à qui de jouer » en haut, l’écran du jeu dessous. */
+function Ecran({ bandeau, children }: { bandeau: ReactNode; children: ReactNode }) {
+  return (
+    <div className="pc-tele">
+      {bandeau}
+      {children}
+    </div>
+  );
+}
+
 function Tele({ vue, etat, maintenant }: PropsMiniJeuTele) {
   const v = lireVue<VueTelePassagerClandestin>(vue, ["intro", "indices", "vote", "revelation", "chance", "bilan", "resultats"]);
   const nom = (id: string) => pseudo(etat, id);
 
-  if (!v || v.etape === "intro") return <BlocTitre centre surtitre="Un mot pour tout l’équipage" titre="Sauf pour le passager clandestin" />;
+  if (!v || v.etape === "intro") return <Ecran bandeau={<BandeauTour variante="attente" consigne="La règle" />}><BlocTitre centre surtitre="Un mot pour tout l’équipage" titre="Sauf pour le passager clandestin" /></Ecran>;
 
   if (v.etape === "resultats") {
     return (
@@ -60,11 +70,12 @@ function Tele({ vue, etat, maintenant }: PropsMiniJeuTele) {
 
   if (v.etape === "indices") {
     return (
+      <Ecran bandeau={<BandeauTour variante="tous" repondu={v.ontEnvoye.length} attendus={v.enJeu.length} consigne="Un indice sur ton téléphone" />}>
       <Colonnes
         gauche={
           <>
             <BlocTitre surtitre={entete(v)} titre="Un indice en un mot" sousTitre={"Le passager clandestin n’a pas le mot\u00a0: il bluffe."} />
-            <Minuteur finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} />
+            <Minuteur discret finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} />
           </>
         }
         droite={
@@ -82,18 +93,20 @@ function Tele({ vue, etat, maintenant }: PropsMiniJeuTele) {
           />
         }
       />
+      </Ecran>
     );
   }
 
   if (v.etape === "vote") {
     return (
+      <Ecran bandeau={<BandeauTour variante="tous" repondu={v.ontVote.length} attendus={v.enJeu.length} consigne={v.second ? "Second vote" : "Votez sur vos téléphones"} />}>
       <Colonnes
         variante="large"
         gauche={
           <>
             <BlocTitre surtitre={entete(v)} titre={v.second ? `Égalité\u00a0: on revote entre ${v.candidats.map(nom).join(" et ")}` : "Qui est le passager clandestin\u00a0?"} />
             <Etiquettes enJeu={v.enJeu} candidats={v.candidats} second={v.second} nom={nom} cle={`${v.numero}-${v.second}`} />
-            <Minuteur finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} />
+            <Minuteur discret finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} />
           </>
         }
         droite={
@@ -111,6 +124,7 @@ function Tele({ vue, etat, maintenant }: PropsMiniJeuTele) {
           />
         }
       />
+      </Ecran>
     );
   }
 
@@ -119,6 +133,7 @@ function Tele({ vue, etat, maintenant }: PropsMiniJeuTele) {
     const titre = e ? `${nom(e.joueurId)} descend` : v.egalite ? "Égalité" : "Personne n’a voté";
     const sous = e ? (e.role === "passager" ? "C’était le passager clandestin\u00a0!" : "Il faisait partie de l’équipage.") : "Personne ne descend à cette manche.";
     return (
+      <Ecran bandeau={<BandeauTour variante="attente" consigne="Résultat du vote" />}>
       <Colonnes
         variante="etroite"
         gauche={<BlocTitre variante="reponse" surtitre={entete(v)} titre={titre} sousTitre={sous} />}
@@ -133,16 +148,18 @@ function Tele({ vue, etat, maintenant }: PropsMiniJeuTele) {
           />
         }
       />
+      </Ecran>
     );
   }
 
   if (v.etape === "chance") {
     return (
+      <Ecran bandeau={<BandeauTour joueur={trouver(etat, v.passager)} consigne="Dernière chance" />}>
       <Colonnes
         gauche={
           <>
             <BlocTitre surtitre={entete(v)} titre={`Dernière chance pour ${nom(v.passager)}`} sousTitre={"Le passager tape le mot de l’équipage\u00a0: s’il trouve, il gagne."} />
-            <Minuteur finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} />
+            <Minuteur discret finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} />
           </>
         }
         droite={
@@ -152,25 +169,28 @@ function Tele({ vue, etat, maintenant }: PropsMiniJeuTele) {
           />
         }
       />
+      </Ecran>
     );
   }
 
   // Bilan de la traversée : le mot, qui gagne, les points.
   return (
-    <Colonnes
-      variante="etroite"
-      gauche={<BlocTitre variante="reponse" surtitre="Le mot était" titre={v.mot} sousTitre={insecables(v.raison)} />}
-      droite={
-        <ListeJoueurs
-          variante="compacte"
-          etiquette="Points"
-          lignes={v.points.flatMap((x) => {
-            const joueur = trouver(etat, x.joueurId);
-            return joueur ? [{ joueur, statut: `${pts(x.total)} en tout`, valeur: x.gain > 0 ? `+${x.gain}` : undefined, accent: x.gain > 0 ? ("fait" as const) : ("aucun" as const) }] : [];
-          })}
-        />
-      }
-    />
+    <Ecran bandeau={<BandeauTour variante="attente" consigne={v.essai ? "Fin de l’essai" : "Fin de la traversée"} />}>
+      <Colonnes
+        variante="etroite"
+        gauche={<BlocTitre variante="reponse" surtitre="Le mot était" titre={v.mot} sousTitre={insecables(v.raison)} />}
+        droite={
+          <ListeJoueurs
+            variante="compacte"
+            etiquette={v.essai ? "Essai\u00a0: aucun point" : "Points"}
+            lignes={v.points.flatMap((x) => {
+              const joueur = trouver(etat, x.joueurId);
+              return joueur ? [{ joueur, statut: `${pts(x.total)} en tout`, valeur: x.gain > 0 ? `+${x.gain}` : undefined, accent: x.gain > 0 ? ("fait" as const) : ("aucun" as const) }] : [];
+            })}
+          />
+        }
+      />
+    </Ecran>
   );
 }
 
@@ -222,37 +242,51 @@ function Telephone({ vue, etat, joueur, maintenant, envoyer }: PropsMiniJeuTelep
   /** Rappel de son rôle, en haut de chaque écran de jeu. */
   const monRole = v.role === "passager" ? "Tu es le passager clandestin" : `Ton mot\u00a0: ${(v.mot ?? "").toUpperCase()}`;
 
+  const attente = <BandeauTour variante="attente" moi={false} />;
+
   if (v.etape === "bilan") {
     return (
-      <EcranCentre surtitre="Le mot était" geant={v.motSecret.toUpperCase()} note={`${v.gain > 0 ? `+${pts(v.gain)} pour toi, ` : ""}${pts(v.total)} en tout`}>
-        {insecables(v.raison)}
-      </EcranCentre>
+      <>
+        {attente}
+        <EcranCentre surtitre="Le mot était" geant={v.motSecret.toUpperCase()} note={v.essai ? "C’était un essai\u00a0: rien ne compte." : `${v.gain > 0 ? `+${pts(v.gain)} pour toi, ` : ""}${pts(v.total)} en tout`}>
+          {insecables(v.raison)}
+        </EcranCentre>
+      </>
     );
   }
 
   if (v.etape === "revelation") {
     const e = v.elimine;
     return (
-      <EcranCentre surtitre={monRole} geant={e ? nom(e.joueurId) : "Personne"} note="Regarde la télé">
-        {e ? (e.joueurId === joueur.id ? "Tu descends de la navette." : e.role === "passager" ? "C’était le passager clandestin\u00a0!" : "Il faisait partie de l’équipage.") : v.egalite ? "Égalité\u00a0: personne ne descend." : "Personne n’a voté."}
-      </EcranCentre>
+      <>
+        {attente}
+        <EcranCentre surtitre={monRole} geant={e ? nom(e.joueurId) : "Personne"} note="Regarde la télé">
+          {e ? (e.joueurId === joueur.id ? "Tu descends de la navette." : e.role === "passager" ? "C’était le passager clandestin\u00a0!" : "Il faisait partie de l’équipage.") : v.egalite ? "Égalité\u00a0: personne ne descend." : "Personne n’a voté."}
+        </EcranCentre>
+      </>
     );
   }
 
   if (v.etape === "chance") {
     if (v.moi) return <TelephoneChance key={v.numero} v={v} maintenant={maintenant} envoyer={envoyer} joueur={joueur} />;
     return (
-      <EcranCentre surtitre="Dernière chance" geant={nom(v.passager)} note="Regarde la télé">
-        cherche ton mot. S’il le trouve, il gagne la traversée.
-      </EcranCentre>
+      <>
+        <BandeauTour joueur={trouver(etat, v.passager)} moi={false} />
+        <EcranCentre surtitre="Dernière chance" geant={nom(v.passager)} note="Regarde la télé">
+          cherche ton mot. S’il le trouve, il gagne la traversée.
+        </EcranCentre>
+      </>
     );
   }
 
   if (!v.enJeu) {
     return (
-      <EcranCentre surtitre={monRole} geant="Descendu" note="Regarde la télé">
-        Tu es descendu de la navette. Tu reviens à la prochaine traversée.
-      </EcranCentre>
+      <>
+        {attente}
+        <EcranCentre surtitre={monRole} geant="Descendu" note="Regarde la télé">
+          Tu es descendu de la navette. Suis la fin de la traversée à la télé.
+        </EcranCentre>
+      </>
     );
   }
 
@@ -270,9 +304,12 @@ function TelephoneIndice({ v, monRole, maintenant, envoyer, joueur }: { v: VueTe
 
   if (envoye !== null) {
     return (
-      <EcranCentre variante="envoye" joueur={joueur} surtitre={monRole} geant={envoye}>
-        Indice envoyé. Regarde la télé.
-      </EcranCentre>
+      <>
+        <BandeauTour variante="tous" moi={false} />
+        <EcranCentre variante="envoye" joueur={joueur} surtitre={monRole} geant={envoye}>
+          Indice envoyé. Regarde la télé.
+        </EcranCentre>
+      </>
     );
   }
   const valider = () => {
@@ -282,13 +319,15 @@ function TelephoneIndice({ v, monRole, maintenant, envoyer, joueur }: { v: VueTe
     noterEnvoi(mot);
   };
   return (
+    <>
+    <BandeauTour variante="tous" moi consigne="Ton indice" />
     <Gabarit
       consigne={
         <>
           <b>{monRole}.</b> {v.role === "passager" ? "Tu n’as pas le mot\u00a0: bluffe avec un indice." : "Donne un indice d’un seul mot."}
         </>
       }
-      minuteur={<Minuteur finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} />}
+      minuteur={<Minuteur discret finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} />}
     >
       <Champ
         etiquette="Ton indice (un seul mot)"
@@ -304,6 +343,7 @@ function TelephoneIndice({ v, monRole, maintenant, envoyer, joueur }: { v: VueTe
         }
       />
     </Gabarit>
+    </>
   );
 }
 
@@ -317,13 +357,15 @@ function TelephoneVote({ v, monRole, nom, maintenant, envoyer }: { v: VueTel<"vo
   };
   const consigne = v.second ? "Égalité\u00a0: revote entre eux." : v.role === "passager" ? "Vote contre un équipier, sans te trahir." : "Qui est le passager clandestin\u00a0?";
   return (
+    <>
+    <BandeauTour variante="tous" moi={choisi === null} consigne={choisi === null ? "Ton vote" : null} />
     <Gabarit
       consigne={
         <>
           <b>{consigne}</b> {monRole}.
         </>
       }
-      minuteur={<Minuteur finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} />}
+      minuteur={<Minuteur discret finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} />}
       bas={<p className="pc-tel-note">{choisi ? "Tu peux changer d’avis jusqu’à la fin." : "Touche un joueur pour voter."}</p>}
     >
       <div className={`pc-tel-votes${v.candidats.length > 4 ? " pc-tel-votes--deux" : ""}`}>
@@ -332,6 +374,7 @@ function TelephoneVote({ v, monRole, nom, maintenant, envoyer }: { v: VueTel<"vo
         ))}
       </div>
     </Gabarit>
+    </>
   );
 }
 
@@ -341,9 +384,12 @@ function TelephoneChance({ v, maintenant, envoyer, joueur }: { v: VueTel<"chance
   const mot = saisie.trim();
   if (envoye !== null) {
     return (
-      <EcranCentre variante="envoye" joueur={joueur} geant={envoye}>
-        Mot envoyé. Regarde la télé.
-      </EcranCentre>
+      <>
+        <BandeauTour variante="attente" moi={false} />
+        <EcranCentre variante="envoye" joueur={joueur} geant={envoye}>
+          Mot envoyé. Regarde la télé.
+        </EcranCentre>
+      </>
     );
   }
   const valider = () => {
@@ -353,7 +399,9 @@ function TelephoneChance({ v, maintenant, envoyer, joueur }: { v: VueTel<"chance
     noterEnvoi(mot);
   };
   return (
-    <Gabarit consigne={<><b>Dernière chance{"\u00a0"}!</b> Devine le mot de l’équipage pour gagner.</>} minuteur={<Minuteur finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} />}>
+    <>
+    <BandeauTour joueur={joueur} moi consigne="Dernière chance" />
+    <Gabarit consigne={<><b>Dernière chance{"\u00a0"}!</b> Devine le mot de l’équipage pour gagner.</>} minuteur={<Minuteur discret finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} />}>
       <Champ
         etiquette="Le mot de l’équipage"
         valeur={saisie}
@@ -367,6 +415,7 @@ function TelephoneChance({ v, maintenant, envoyer, joueur }: { v: VueTel<"chance
         }
       />
     </Gabarit>
+    </>
   );
 }
 

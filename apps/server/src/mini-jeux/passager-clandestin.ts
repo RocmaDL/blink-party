@@ -1,11 +1,9 @@
 // Mini-jeu « Passager clandestin » : tout l’équipage a le même mot, sauf le passager clandestin, qui n’en a pas. Chaque
 // manche, chacun donne un indice d’un mot, puis tout le monde vote. Démasqué, le passager peut encore deviner le mot.
-// Règle : docs/superpowers/specs/2026-12-19-passager-clandestin-design.md (sections 1 bis et 1 ter).
+// Règle : docs/superpowers/specs/2026-12-19-passager-clandestin-design.md (sections 1 bis, 1 ter et 1 quater).
 //
-// Le contrat v1 veut 5 minutes de jeu : on enchaîne des « traversées » (un mot, un passager, trois manches au plus)
-// jusqu’à la dernière manche, décidée au début de chaque manche par ./manches.ts. Cette dernière manche clôt sa traversée,
-// qui compte double. Chaque étape est bornée par ctx.finJeuA() en gardant la place des étapes qui peuvent suivre : la
-// partie finit d’elle-même avant que le moteur la coupe, même quand personne ne répond (essais « temps »).
+// Une seule traversée : un mot, un passager, `ctx.manches` manches au plus (3, une à l’entraînement). Chaque action laissée
+// au joueur (indice, vote, second vote, dernière chance) dure ACTION_MIN_MS et s’arrête dès que tous les attendus ont joué.
 import {
   ID_PASSAGER_CLANDESTIN,
   type ElimineTraversee,
@@ -20,31 +18,27 @@ import {
 } from "@blink/shared";
 import { issueDuClassement } from "./classement.js";
 import type { BotMiniJeu, ContexteMiniJeu, IdJoueur, InstanceMiniJeu, MinuteurMiniJeu, ModuleMiniJeu, ResultatMiniJeu } from "./contrat.js";
-import { estDerniereManche, type DureesDeManche } from "./manches.js";
+import { ACTION_MIN_MS, derniereManche, dureeJeuManches } from "./manches.js";
 import { MOTS, THEMES, VAGUES } from "./passager-clandestin-mots.js";
 import { depouiller, normaliser, validerIndice, validerProposition } from "./passager-clandestin-regles.js";
 import { S } from "./schema.js";
 
 const REGLE = "Tous ont le même mot, sauf le passager clandestin\u00a0: un indice chacun, puis votez pour le démasquer.";
 const RAPPEL = "Un indice d’un mot, puis votez\u00a0: démasquez le passager sans mot.";
-const DEPARTAGE = "À égalité\u00a0: le plus de votes contre le vrai passager, puis un tirage au sort.";
+const DEPARTAGE = "À égalité\u00a0: le plus de votes contre le vrai passager, puis les réponses les plus rapides.";
 const PERSONNE = "Personne n’a marqué\u00a0: rangs tirés au sort.";
 const TROP_TARD = "Trop tard, la partie a avancé.";
 const INVALIDE = "Message invalide.";
 const DESCENDU = "Tu es descendu de la navette\u00a0: regarde la télé.";
 
-/** Durées des étapes (ms) : la valeur normale, et le plancher quand la fin du jeu approche. */
+/** Durées des étapes (ms). Une action de joueur dure ACTION_MIN_MS, et finit dès que tous les attendus ont joué. */
 const D = {
-  indices: 20_000,
-  indicesMin: 8_000,
-  vote: 20_000,
-  voteMin: 8_000,
+  indices: ACTION_MIN_MS,
+  vote: ACTION_MIN_MS,
   /** Second vote entre ex æquo : 60 s au plus, il finit dès que tout le monde a voté (décision de Titouan). */
-  revote: 60_000,
-  revoteMin: 8_000,
+  revote: ACTION_MIN_MS,
+  chance: ACTION_MIN_MS,
   revelation: 3_000,
-  chance: 15_000,
-  chanceMin: 8_000,
   bilan: 5_000,
   /** Tout le monde a voté : la télé finit quand même de dévoiler les indices, un toutes les 0,8 s. */
   vueBase: 1_000,
@@ -52,29 +46,15 @@ const D = {
   apresVote: 1_000,
   /** Tout le monde a donné son indice : un court instant, le temps de voir le sien parti, avant le vote. */
   apresIndices: 600,
-  marge: 1_000,
 } as const;
+/** L’entraînement tient en moins de 90 s même si personne ne répond : 20 + 25 + 15 + 3 + 12 + 5 = 80 s au pire. */
+const ESSAI = { indices: 20_000, vote: 25_000, revote: 15_000, chance: 12_000 } as const;
 
-/** Ce qui peut encore suivre chaque étape dans la même manche, au plus court : on lui garde cette place. */
-const RESTE = {
-  indices: D.voteMin + D.revoteMin + D.revelation + D.chanceMin + D.bilan,
-  vote: D.revoteMin + D.revelation + D.chanceMin + D.bilan,
-  revote: D.revelation + D.chanceMin + D.bilan,
-  chance: D.bilan,
-} as const;
-/** La plus longue manche quand tout est compressé au plancher : indices, vote, second vote, révélation, chance, bilan. */
-const MANCHE_PLANCHER = D.indicesMin + RESTE.indices;
+const MANCHES = 3;
+/** Garde-fou : chaque manche au plus long (indices, vote, second vote, révélation), plus dernière chance et bilan. */
+const DUREE_JEU_S = dureeJeuManches(MANCHES, D.indices + D.vote + D.revote + D.revelation + D.chance + D.bilan);
 
-const DUREES: DureesDeManche = {
-  mancheMaxMs: MANCHE_PLANCHER + D.marge,
-  // Tout le monde répond aussitôt, trois joueurs à bord : la télé dévoile trois indices, révèle, puis le bilan.
-  finaleMinMs: D.vueBase + 3 * D.vueParIndice + D.revelation + D.bilan,
-  finaleMaxMs: MANCHE_PLANCHER,
-};
-/** dureeJeuPour(DUREES) donne 370 s : le plafond de 390 s laisse les étapes de la fin moins compressées. */
-const DUREE_JEU_S = 390;
-
-/** Points d’une traversée : le passager qui gagne, et chaque membre de l’équipage quand l’équipage gagne. Doublés à la dernière. */
+/** Points de la traversée : le passager qui gagne, et chaque membre de l’équipage quand l’équipage gagne. */
 const POINTS_PASSAGER = 3;
 const POINTS_EQUIPAGE = 1;
 
@@ -91,8 +71,9 @@ function indiceDuTheme(mot: string, tirer: (liste: readonly string[]) => string)
 /**
  * L’équipage donne un indice de son thème ; le passager, un mot vague. Au vote, un bot de l’équipage désigne le vrai
  * passager (la bonne réponse) une fois sur trois s’il est faible, neuf fois sur dix s’il est fort ; sinon un joueur au
- * hasard. Démasqué, le passager bot sèche une fois sur sept, trouve le mot de 5 à 25 % du temps, sinon propose un autre
- * mot de la liste. Réglé pour qu’un joueur parfait gagne 95 % des parties à quatre (critère « bots-credibles »).
+ * hasard. Démasqué, le passager bot sèche une fois sur sept, trouve le mot de 3 à 13 % du temps, sinon propose un autre
+ * mot de la liste. Une seule traversée par partie : réglé pour qu’un joueur parfait gagne encore 90 % des parties à quatre
+ * (critère « bots-credibles »).
  */
 const bot: BotMiniJeu<VueTelephonePassagerClandestin, MessagePassagerClandestin, string> = {
   question(vue) {
@@ -115,7 +96,7 @@ const bot: BotMiniJeu<VueTelephonePassagerClandestin, MessagePassagerClandestin,
     }
     if (vue.etape === "chance") {
       if (alea.suivant() < 0.15) return [];
-      const trouve = reponse !== undefined && alea.suivant() < 0.05 + 0.2 * niveau;
+      const trouve = reponse !== undefined && alea.suivant() < 0.03 + 0.1 * niveau;
       return [{ apresMs: delai(3_000, 11_000), message: { numero: vue.numero, devine: trouve ? (reponse as string) : alea.choisir(MOTS) } }];
     }
     return [];
@@ -133,6 +114,7 @@ export const passagerClandestin: ModuleMiniJeu = {
     rappelEnUnePhrase: { fr: RAPPEL },
     joueursMin: 3,
     joueursMax: 8,
+    manches: MANCHES,
     dureeJeuSecondes: DUREE_JEU_S,
     dureeMaxSecondes: DUREE_JEU_S + 30,
     retourAutorise: true,
@@ -148,6 +130,8 @@ export const passagerClandestin: ModuleMiniJeu = {
     const pseudos = new Map(ctx.joueurs.map((j) => [j.id, j.pseudo]));
     const nom = (id: IdJoueur): string => pseudos.get(id) ?? "Le passager";
     const maintenant = (): number => ctx.horloge.maintenant();
+    const essai = ctx.entrainement;
+    const duree = essai ? ESSAI : D;
     const melanger = <T,>(liste: readonly T[]): T[] => {
       const copie = [...liste];
       for (let i = copie.length - 1; i > 0; i--) {
@@ -159,28 +143,24 @@ export const passagerClandestin: ModuleMiniJeu = {
 
     const scores = new Map(ids.map((id) => [id, 0]));
     const votesJustes = new Map(ids.map((id) => [id, 0]));
-    const victoiresPassager = new Map(ids.map((id) => [id, 0]));
-    let pioche = melanger(MOTS);
-    /** Passagers à venir : personne ne l’est deux fois avant que tous l’aient été. */
-    let file: IdJoueur[] = [];
+    /** Départage après les votes justes : temps mis à répondre, une action sans réponse comptant pour toute sa durée. */
+    const tempsMs = new Map(ids.map((id) => [id, 0]));
 
     let etape: Etape = "attente";
     let numero = 0;
-    let traversee = 0;
-    let manche = 0;
-    let derniere = false;
-    let doublee = false;
     let mot = "";
     let passager: IdJoueur = ids[0] as IdJoueur;
     let idees: string[] = [];
     let enJeu: IdJoueur[] = [];
     let elimines: ElimineTraversee[] = [];
     /** Indices de la traversée, manche par manche (null : rien envoyé). */
-    let historique = new Map<IdJoueur, (string | null)[]>();
+    const historique = new Map<IdJoueur, (string | null)[]>(ids.map((id) => [id, []]));
     let indices = new Map<IdJoueur, string>();
     /** Ordre dans lequel la télé dévoile les indices de la manche. */
     let ordre: IdJoueur[] = [];
     let votes = new Map<IdJoueur, IdJoueur>();
+    /** Premier envoi de chacun pendant l’étape en cours (indice ou vote) : pour `tempsMs`. */
+    let reponduA = new Map<IdJoueur, number>();
     let candidats: IdJoueur[] = [];
     let voix: { joueurId: IdJoueur; voix: number }[] = [];
     let elimine: ElimineTraversee | null = null;
@@ -189,7 +169,7 @@ export const passagerClandestin: ModuleMiniJeu = {
     let gagnant: RolePassager = "passager";
     let raison = "";
     /** Qui a joué pendant la traversée : un absent ne marque pas. */
-    let participants = new Set<IdJoueur>();
+    const participants = new Set<IdJoueur>();
     let gains = new Map<IdJoueur, number>();
     let finA = 0;
     let debutEtape = 0;
@@ -200,34 +180,28 @@ export const passagerClandestin: ModuleMiniJeu = {
     // ─── Temps ────────────────────────────────────────────────────────────────────────────────────────────────────
     const programmer = (ms: number, suite: () => void): void => {
       minuteur?.annuler();
-      minuteur = ctx.horloge.apres(ms, suite);
+      minuteur = ctx.horloge.apres(Math.max(0, ms), suite);
     };
-    /**
-     * Une étape d’attente : sa durée normale, sauf s’il faut garder la place de ce qui peut suivre avant ctx.finJeuA() (le
-     * reste de la manche au plancher, plus une manche entière si celle-ci n’est pas la dernière). Jamais sous le plancher.
-     */
-    const poser = (normale: number, plancher: number, resteApres: number, suite: () => void): void => {
-      const t = maintenant();
-      const fin = ctx.finJeuA() ?? t + normale;
-      const libre = fin - t - resteApres - (derniere ? 0 : MANCHE_PLANCHER) - D.marge;
-      const duree = Math.max(plancher, Math.min(normale, libre));
-      debutEtape = t;
-      finA = Math.min(t + duree, fin);
-      programmer(duree, suite);
-    };
-    const fixe = (ms: number, suite: () => void): void => {
+    /** Une étape : sa durée, jamais au-delà de la fin imposée par le moteur. */
+    const poser = (ms: number, suite: () => void): void => {
       debutEtape = maintenant();
-      finA = debutEtape + ms;
-      programmer(ms, suite);
+      finA = Math.min(debutEtape + ms, ctx.finJeuA() ?? Number.POSITIVE_INFINITY);
+      programmer(finA - debutEtape, suite);
     };
     /** Joueurs à bord dont on peut attendre un message. */
     const attendus = (): IdJoueur[] => {
       const presents = ctx.presents();
       return enJeu.filter((id) => presents.has(id));
     };
+    /** Fin d’une étape d’indices ou de vote : chacun ajoute le temps qu’il a mis, ou toute l’étape s’il n’a rien envoyé. */
+    const chronometrer = (): void => {
+      const t = maintenant();
+      for (const id of ids) tempsMs.set(id, (tempsMs.get(id) ?? 0) + (reponduA.get(id) ?? t) - debutEtape);
+      reponduA = new Map();
+    };
 
     // ─── Vues ─────────────────────────────────────────────────────────────────────────────────────────────────────
-    const enTete = (): EnTetePassager => ({ numero, traversee, manche, derniere });
+    const enTete = (): EnTetePassager => ({ numero, manches: ctx.manches, essai });
     const roleDe = (id: IdJoueur): RoleTelephone => ({ role: id === passager ? "passager" : "equipage", mot: id === passager ? null : mot, enJeu: enJeu.includes(id) });
     const indicesDe = (liste: readonly IdJoueur[]): IndicesJoueur[] => liste.map((id) => ({ joueurId: id, indices: historique.get(id) ?? [] }));
     const dureeMs = (): number => finA - debutEtape;
@@ -279,43 +253,23 @@ export const passagerClandestin: ModuleMiniJeu = {
       ctx.signaler.jeuTermine();
     };
 
-    const tirerPassager = (): IdJoueur => {
-      const presents = ctx.presents();
-      let i = file.findIndex((id) => presents.has(id));
-      if (i < 0) {
-        file = melanger(ids);
-        if (file.length > 1 && file[0] === passager) file.push(file.shift() as IdJoueur);
-        i = Math.max(0, file.findIndex((id) => presents.has(id)));
-      }
-      return file.splice(i, 1)[0] as IdJoueur;
-    };
-
-    const nouvelleTraversee = (): void => {
-      if (ctx.presents().size === 0) return finir();
-      traversee++;
-      passager = tirerPassager();
-      if (pioche.length === 0) pioche = melanger(MOTS);
-      mot = pioche.pop() as string;
+    const embarquer = (): void => {
+      const presents = ids.filter((id) => ctx.presents().has(id));
+      if (presents.length === 0) return finir();
+      passager = ctx.alea.choisir(presents);
+      mot = ctx.alea.choisir(MOTS);
       idees = melanger(VAGUES).slice(0, 3);
       enJeu = [...ids];
-      elimines = [];
-      historique = new Map(ids.map((id) => [id, []]));
-      participants = new Set();
-      manche = 0;
-      doublee = false;
       nouvelleManche();
     };
 
     const nouvelleManche = (): void => {
-      manche++;
       numero++;
-      derniere = estDerniereManche(ctx, DUREES);
-      if (derniere) doublee = true;
       indices = new Map();
       votes = new Map();
       ordre = melanger(enJeu);
       etape = "indices";
-      poser(D.indices, D.indicesMin, RESTE.indices, fermerIndices);
+      poser(duree.indices, fermerIndices);
       afficherTout();
       verifierIndices();
     };
@@ -330,6 +284,7 @@ export const passagerClandestin: ModuleMiniJeu = {
 
     const fermerIndices = (): void => {
       if (etape !== "indices") return;
+      chronometrer();
       for (const id of enJeu) historique.get(id)?.push(indices.get(id) ?? null);
       ouvrirVote(enJeu);
     };
@@ -339,8 +294,7 @@ export const passagerClandestin: ModuleMiniJeu = {
       etape = second ? "revote" : "vote";
       candidats = parmi;
       votes = new Map();
-      if (second) poser(D.revote, D.revoteMin, RESTE.revote, fermerVote);
-      else poser(D.vote, D.voteMin, RESTE.vote, fermerVote);
+      poser(second ? duree.revote : duree.vote, fermerVote);
       afficherTout();
       verifierVote();
     };
@@ -358,6 +312,7 @@ export const passagerClandestin: ModuleMiniJeu = {
 
     const fermerVote = (): void => {
       if (etape !== "vote" && etape !== "revote") return;
+      chronometrer();
       const d = depouiller(votes);
       for (const [votant, cible] of votes) if (cible === passager) votesJustes.set(votant, (votesJustes.get(votant) ?? 0) + 1);
       if (etape === "vote" && d.elimine === null && d.tetes.length >= 2) return ouvrirVote(ids.filter((id) => d.tetes.includes(id)));
@@ -369,7 +324,7 @@ export const passagerClandestin: ModuleMiniJeu = {
         elimines = [...elimines, elimine];
       }
       etape = "revelation";
-      fixe(D.revelation, apresRevelation);
+      poser(D.revelation, apresRevelation);
       afficherTout();
     };
 
@@ -381,15 +336,14 @@ export const passagerClandestin: ModuleMiniJeu = {
         return conclure("equipage", `${n} est démasqué et ne tente pas sa chance\u00a0: l’équipage gagne.`);
       }
       if (enJeu.length <= 2) return conclure("passager", `Plus que deux à bord\u00a0: ${n}, le passager, gagne la traversée.`);
-      if (manche >= 3) return conclure("passager", `${n} a tenu trois manches sans être démasqué\u00a0: le passager gagne.`);
-      if (derniere) return conclure("passager", `${n} n’a pas été démasqué à la dernière manche\u00a0: le passager gagne.`);
+      if (derniereManche(ctx, numero)) return conclure("passager", `${n} n’a pas été démasqué à temps\u00a0: le passager gagne.`);
       nouvelleManche();
     };
 
     const ouvrirChance = (): void => {
       etape = "chance";
       proposition = null;
-      poser(D.chance, D.chanceMin, RESTE.chance, fermerChance);
+      poser(duree.chance, fermerChance);
       afficherTout();
     };
 
@@ -403,17 +357,16 @@ export const passagerClandestin: ModuleMiniJeu = {
     const conclure = (qui: RolePassager, pourquoi: string): void => {
       gagnant = qui;
       raison = pourquoi;
-      const facteur = doublee ? 2 : 1;
       gains = new Map(ids.map((id) => [id, 0]));
-      if (qui === "passager") {
-        victoiresPassager.set(passager, (victoiresPassager.get(passager) ?? 0) + 1);
-        if (participants.has(passager)) gains.set(passager, POINTS_PASSAGER * facteur);
-      } else {
-        for (const id of ids) if (id !== passager && participants.has(id)) gains.set(id, POINTS_EQUIPAGE * facteur);
+      // À l’entraînement, rien ne compte. Un joueur qui n’a rien envoyé ne marque pas.
+      for (const id of essai ? [] : ids) {
+        if (!participants.has(id)) continue;
+        if (qui === "passager" && id === passager) gains.set(id, POINTS_PASSAGER);
+        if (qui === "equipage" && id !== passager) gains.set(id, POINTS_EQUIPAGE);
       }
       for (const [id, g] of gains) scores.set(id, (scores.get(id) ?? 0) + g);
       etape = "bilan";
-      fixe(D.bilan, derniere ? finir : nouvelleTraversee);
+      poser(D.bilan, finir);
       afficherTout();
     };
 
@@ -425,6 +378,7 @@ export const passagerClandestin: ModuleMiniJeu = {
       const v = validerIndice(saisie, id === passager ? null : mot);
       if ("erreur" in v) return v.erreur;
       indices.set(id, v.mot);
+      reponduA.set(id, maintenant());
       participants.add(id);
       afficherTelephone(id);
       afficherTele();
@@ -440,6 +394,7 @@ export const passagerClandestin: ModuleMiniJeu = {
       const avant = votes.get(id);
       if (avant === cible) return "C’est déjà ton vote.";
       votes.set(id, cible);
+      if (!reponduA.has(id)) reponduA.set(id, maintenant());
       participants.add(id);
       afficherTelephone(id);
       // La télé dit qui a voté, jamais pour qui ni qui a changé d’avis.
@@ -468,7 +423,7 @@ export const passagerClandestin: ModuleMiniJeu = {
       },
 
       demarrerJeu() {
-        nouvelleTraversee();
+        embarquer();
       },
 
       recevoir(id, message) {
@@ -506,16 +461,12 @@ export const passagerClandestin: ModuleMiniJeu = {
         etape = "fini";
         minuteur?.annuler();
         // Une traversée coupée avant son bilan ne rapporte rien.
-        classement = ctx.classer(scores, (a, b) => (votesJustes.get(b) ?? 0) - (votesJustes.get(a) ?? 0));
+        classement = ctx.classer(scores, (a, b) => (votesJustes.get(b) ?? 0) - (votesJustes.get(a) ?? 0) || (tempsMs.get(a) ?? 0) - (tempsMs.get(b) ?? 0));
         issue = issueDuClassement(scores, ids.length, { regle: DEPARTAGE, personne: PERSONNE });
-        const meilleur = [...ids].sort((a, b) => (victoiresPassager.get(b) ?? 0) - (victoiresPassager.get(a) ?? 0))[0] as IdJoueur;
         return {
           classement,
-          stats: Object.fromEntries(ids.map((id) => [id, { score: scores.get(id) ?? 0, votesJustes: votesJustes.get(id) ?? 0, victoiresPassager: victoiresPassager.get(id) ?? 0 }])),
-          faitsMarquants: [
-            `${traversee} traversée${traversee > 1 ? "s" : ""} jouée${traversee > 1 ? "s" : ""}.`,
-            ...((victoiresPassager.get(meilleur) ?? 0) > 1 ? [`${nom(meilleur)} a gagné ${victoiresPassager.get(meilleur)} traversées en passager clandestin.`] : []),
-          ],
+          stats: Object.fromEntries(ids.map((id) => [id, { score: scores.get(id) ?? 0, votesJustes: votesJustes.get(id) ?? 0, passager: id === passager ? 1 : 0 }])),
+          faitsMarquants: mot === "" ? [] : [`Le mot était «\u00a0${mot}\u00a0».`, `${nom(passager)} était le passager clandestin.`],
         };
       },
 
