@@ -1,4 +1,7 @@
 // Grand quiz : le modèle commun à toutes les questions, générées (drapeaux, capitales, carte, maths) ou écrites.
+import type { ChoixQuiz, SupportQuiz } from "@blink/shared";
+
+export type { ChoixQuiz, SupportQuiz };
 
 export type Niveau = "facile" | "moyen" | "difficile";
 
@@ -40,10 +43,6 @@ export const NOMS_CATEGORIES: Record<IdCategorieQuiz, string> = {
   cuisine: "Cuisine",
   marques: "Marques",
 };
-
-export type ChoixQuiz = { texte: string } | { drapeau: string };
-
-export type SupportQuiz = { forme: "texte" } | { forme: "drapeau"; iso2: string } | { forme: "carte"; numerique: string } | { forme: "calcul" };
 
 export interface QuestionQuiz {
   /** Unique et stable : une question n’est jamais reposée dans la partie. */

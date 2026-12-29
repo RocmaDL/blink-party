@@ -12,8 +12,9 @@ import { rouletteATartes } from "./roulette-a-tartes.js";
 import { toutPourMaPomme } from "./tout-pour-ma-pomme.js";
 import { traitPourTrait } from "./trait-pour-trait.js";
 import { passagerClandestin } from "./passager-clandestin.js";
+import { grandQuiz } from "./grand-quiz.js";
 
-const MODULES: ModuleMiniJeu[] = [compteJuste, baladeMystere, blindTest, memePasPeur, caVaSauter, rouletteATartes, toutPourMaPomme, traitPourTrait, passagerClandestin];
+const MODULES: ModuleMiniJeu[] = [compteJuste, baladeMystere, blindTest, memePasPeur, caVaSauter, rouletteATartes, toutPourMaPomme, traitPourTrait, passagerClandestin, grandQuiz];
 
 // Exemples de la documentation : jamais en production. `BLINK_MINI_JEUX_EXEMPLES=1` les ajoute au registre (essais en
 // partie réelle, avec `BLINK_MINI_JEU=exemple-cibles`) ; la page /dev/mini-jeu du site les propose de toute façon.
