@@ -86,6 +86,15 @@ describe("Blind test : ce qui ne passe pas", () => {
     });
   });
 
+  it("le bon artiste compte même avec une autre de ses chansons, et le bon titre avec un mauvais artiste", () => {
+    verifier({
+      "Bohemian Rhapsody": [["queen we will rock you", "A"], ["queen", "A"]],
+      Papaoutai: [["stromae formidable", "A"]],
+      Thriller: [["thriller prince", "T"]],
+      Titanic: [["titanic james cameron", "T"]],
+    });
+  });
+
   it("un mot d’un groupe au nom composé ne vaut pas l’artiste", () => {
     verifier({ September: [["fire", "-"], ["wind", "-"], ["earth", "-"], ["earth wind and fire", "A"], ["september earth wind fire", "TA"]] });
   });
@@ -126,6 +135,13 @@ describe("Blind test : les écrans", () => {
       "SOS Fantômes": [["ghostbusters", "T"], ["s.o.s. fantomes", "T"]],
       "James Bond": [["007", "T"], ["james bond", "T"], ["bond", "-"]],
     });
+  });
+
+  it("l’œuvre déjà trouvée, le titre de la chanson gagne le bonus même s’il contient son nom", () => {
+    for (const m of MORCEAUX_BLIND_TEST) {
+      if (m.oeuvre === undefined || [m.oeuvre, ...(m.autresOeuvres ?? [])].some((o) => normaliser(o) === normaliser(m.titre))) continue;
+      expect(juger(m.titre, m, CONNUS, { principal: true }).second, `${m.oeuvre} : ${m.titre}`).toBe(true);
+    }
   });
 
   it("le bonus ne se gagne pas deux fois avec le même mot", () => {

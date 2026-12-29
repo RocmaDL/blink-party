@@ -199,11 +199,11 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
     }
   }, [coupe, statut]);
 
-  // Le premier appui autorise le son : le navigateur l’interdit avant.
+  // Un appui autorise le son : le navigateur l’interdit avant le premier, et l’iPhone le coupe à chaque verrouillage.
   useEffect(() => {
     if (miroir) return;
     const debloquer = () => void debloquerSon();
-    window.addEventListener("click", debloquer, { once: true });
+    window.addEventListener("click", debloquer);
     return () => window.removeEventListener("click", debloquer);
   }, [miroir]);
 

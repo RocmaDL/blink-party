@@ -119,7 +119,7 @@ function Saisie({ v, maintenant, envoyer }: { v: VueSaisie } & Pick<PropsMiniJeu
               maxLength={BLIND_TEST_TEXTE_MAX}
               autoCapitalize="off"
               placeholder={`ex.\u00a0: ${v.exemple}`}
-              action={<Bouton taille="carre" aria-label="Envoyer" disabled={!valide} onClick={valider}><Icone nom="droite" /></Bouton>}
+              action={<Bouton taille="carre" aria-label="Envoyer" disabled={!valide} onPointerDown={(e) => e.preventDefault()} onClick={valider}><Icone nom="droite" /></Bouton>}
             />
           )}
           <Cases cases={v.cases} />

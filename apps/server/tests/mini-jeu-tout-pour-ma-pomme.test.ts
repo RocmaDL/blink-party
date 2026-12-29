@@ -229,6 +229,13 @@ verifierMiniJeu<VueTelephonePomme, never>(toutPourMaPomme, {
         expect(new Set(c.slice(0, 2))).toEqual(new Set(["j2", "j3"]));
         expect(p.vue<Fin>("tele").issue).toEqual({ gagnant: false, departage: "Personne n’a gagné de pièce." });
       }
+      const r = t.partie(3);
+      jusquaMode(r, "choix");
+      choisir(r, "j1", "rafle");
+      for (const id of ["j2", "j3"]) choisir(r, id, "partage");
+      jusquaMode(r, "revelation");
+      expect(r.couper()[0], "coupée pendant la révélation, la rafle vue à l’écran compte").toBe("j1");
+      expect(r.vue<Fin>("tele").issue.gagnant).toBe(true);
       const q = t.partie(3);
       manche(q);
       q.couper();

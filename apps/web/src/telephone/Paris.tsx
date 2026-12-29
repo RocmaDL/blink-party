@@ -133,7 +133,8 @@ export function Paris({ suivi, envoi, etat, moi }: { suivi: SuiviParis; envoi: E
   const deplie = des.some((d) => cleDe(d) === ouvert) ? ouvert : des[0] ? cleDe(des[0]) : null;
   const joueur = (id: string) => etat.joueurs.find((j) => j.id === id);
   const selections = selectionsDe(choisis, des);
-  const t = ticket(selections, suivi.jeton, moi.pieces, des, pari?.bareme ?? null, TICKETS_MAX - tickets.length);
+  const bourse = moi.pieces - (avance?.engage ?? 0);
+  const t = ticket(selections, suivi.jeton, bourse, des, pari?.bareme ?? null, TICKETS_MAX - tickets.length);
 
   const partir = () => {
     if (!t.action) return;
@@ -177,7 +178,7 @@ export function Paris({ suivi, envoi, etat, moi }: { suivi: SuiviParis; envoi: E
                   suivi.toucher(d, c);
                 }}
                 pari={d.enCours ? pari : null}
-                sur={d.enCours && pari?.ouvert ? offreSur(choisis, d, moi.pieces, pari.bareme) : null}
+                sur={d.enCours && pari?.ouvert ? offreSur(choisis, d, bourse, pari.bareme) : null}
               />
             );
           })
@@ -187,7 +188,7 @@ export function Paris({ suivi, envoi, etat, moi }: { suivi: SuiviParis; envoi: E
         <TicketEnCours
           t={t}
           suivi={suivi}
-          pieces={moi.pieces}
+          pieces={bourse}
           joueur={joueur}
           envoi={envoi}
           surPartir={partir}

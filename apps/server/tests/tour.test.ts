@@ -153,13 +153,31 @@ describe("Capitaine et déconnexion", () => {
   });
 
   it("4 tours d’absence : le joueur est retiré ; 2 tours : en veille", () => {
-    const banc = banc3();
-    banc.partie.deconnecter("j3");
+    const banc = banc3({ humains: 4 });
+    banc.partie.deconnecter("j4");
     avancerJusqua(banc, () => banc.partie.s.tour === 3);
-    expect(banc.partie.estVeille(banc.partie.joueur("j3"))).toBe(true);
+    expect(banc.partie.estVeille(banc.partie.joueur("j4"))).toBe(true);
     avancerJusqua(banc, () => banc.partie.s.tour === 5);
-    expect(banc.partie.joueur("j3").retire).toBe(true);
-    expect(banc.partie.joueur("j3").position).toBeNull();
+    expect(banc.partie.joueur("j4").retire).toBe(true);
+    expect(banc.partie.joueur("j4").position).toBeNull();
+  });
+
+  it("à trois, un joueur parti ne prive pas les autres de mini-jeux : au bout de 4 tours, un bot prend sa place", () => {
+    const banc = banc3({ humains: 3 });
+    banc.partie.deconnecter("j3");
+    avancerJusqua(banc, () => banc.partie.s.tour === 2);
+    const joues = banc.partie.s.historiqueMiniJeux.length;
+    // Au tour 2, on sait qu’il n’est plus là : aucun mini-jeu joué pour être annulé à la fin.
+    avancerJusqua(banc, () => banc.partie.s.phase === "recompenses");
+    expect(banc.partie.s.miniJeu).toMatchObject({ annule: true, id: "aucun" });
+    expect(evenementsDe(banc, "message").some((e) => e.texte.includes("Il manque un joueur"))).toBe(true);
+    expect(banc.partie.s.historiqueMiniJeux).toHaveLength(joues);
+    avancerJusqua(banc, () => banc.partie.s.tour === 5);
+    expect(banc.partie.joueur("j3")).toMatchObject({ retire: false, estBot: true });
+    expect(banc.partie.joueur("j3").position).not.toBeNull();
+    expect(evenementsDe(banc, "message").some((e) => e.texte.startsWith("Un bot prend la place de"))).toBe(true);
+    avancerJusqua(banc, () => banc.partie.s.phase === "mini_jeu" && banc.partie.s.sousPhase === "resultats");
+    expect(banc.partie.s.miniJeu?.annule).toBe(false);
   });
 });
 

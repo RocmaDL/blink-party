@@ -6,6 +6,7 @@ import {
   type EtatPublic,
   type IdObjet,
   type JoueurPublic,
+  type ProchainDe,
 } from "@blink/shared";
 import { REGISTRE_BONUS } from "../bonus/index.js";
 import { REGISTRE_MINI_JEUX } from "../mini-jeux/index.js";
@@ -15,6 +16,7 @@ import { prixBlinkJoueur, prixPleinBlink } from "./blink-moteur.js";
 import { citerneActive } from "./citerne-moteur.js";
 import { crepusculeActif } from "./crepuscule-moteur.js";
 import { actionDuel, duelPublic, participeAuDuel } from "./duel-moteur.js";
+import { aUnSecondDe, deCommun } from "./evenements-effets.js";
 import { consigneEvenement, doitRepondre, evenementPublic } from "./evenements-moteur.js";
 import { ouvertes } from "./evolution-moteur.js";
 import { actionBlink, actionHalte } from "./halte-moteur.js";
@@ -44,6 +46,16 @@ function effetsPublics(p: Partie, j: JoueurEtat): string[] {
   if (p.s.enRattrapage.includes(j.id) && p.s.rattrapageActif) effets.push("rattrapage");
   if (!p.estActif(j) && !j.retire && p.s.phase !== "lobby") effets.push("arrive_au_prochain_tour");
   return effets;
+}
+
+/** Le dé de ce joueur à la manche en cours, s’il sort de l’ordinaire : la carte de son téléphone annonce où il peut aller. */
+function prochainDe(p: Partie, j: JoueurEtat): ProchainDe | null {
+  // Hors de son tour, `modif` garde les objets du tour précédent.
+  const modif = p.s.phase === "tour_joueur" && p.s.joueurActifId === j.id ? j.tour.modif : null;
+  const connu = modif?.deChoisi ?? deCommun(p);
+  const des = (connu === null ? 1 : 0) + (modif?.deDouble ? 1 : 0) + (aUnSecondDe(p, j) ? 1 : 0);
+  if (connu === null && des === 1 && !modif?.demiTour) return null;
+  return { des, connu: connu ?? 0, ...(modif?.demiTour ? { arriere: true as const } : {}) };
 }
 
 /** A déjà agi pendant la phase en cours (dé lancé, route choisie…), pour l’affichage. */
@@ -83,23 +95,27 @@ export function construireEtatPublic(p: Partie): EtatPublic {
   // Heure de la montre : les pauses de secours repoussent la fin d’autant.
   const heureFinEstimee = s.phase === "podium" ? null : debut + p.horloge.retardMs + (p.reglages.duree.ouverture_et_fin_s + s.toursTotal * dureeTour) * 1000;
 
-  const joueurs: JoueurPublic[] = visibles.map((j) => ({
-    id: j.id,
-    pseudo: j.pseudo,
-    astre: j.astre,
-    couleur: j.couleur,
-    estBot: j.estBot,
-    connecte: j.estBot || j.connecte,
-    position: j.position,
-    pieces: j.pieces,
-    blinks: j.blinks,
-    prixBlink: prixBlinkJoueur(p, j),
-    nbObjets: j.inventaire.length,
-    rang: rang.get(j.id) ?? 0,
-    effets: effetsPublics(p, j),
-    aAgi: aAgi(p, j),
-    tourArrivee: j.tourArrivee,
-  }));
+  const joueurs: JoueurPublic[] = visibles.map((j) => {
+    const de = prochainDe(p, j);
+    return {
+      id: j.id,
+      pseudo: j.pseudo,
+      astre: j.astre,
+      couleur: j.couleur,
+      estBot: j.estBot,
+      connecte: j.estBot || j.connecte,
+      position: j.position,
+      pieces: j.pieces,
+      blinks: j.blinks,
+      prixBlink: prixBlinkJoueur(p, j),
+      nbObjets: j.inventaire.length,
+      rang: rang.get(j.id) ?? 0,
+      effets: effetsPublics(p, j),
+      aAgi: aAgi(p, j),
+      tourArrivee: j.tourArrivee,
+      ...(de ? { prochainDe: de } : {}),
+    };
+  });
 
   const mj = s.miniJeu;
   const declaration = mj ? REGISTRE_MINI_JEUX.get(mj.id)?.declaration : undefined;

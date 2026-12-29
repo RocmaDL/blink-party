@@ -45,6 +45,7 @@ import {
   voterPresentation,
   type PresentationEnCours,
 } from "./presentation-moteur.js";
+import { nettoyerPseudo } from "./pseudo.js";
 import { nouvelAlbum, type SouvenirsPartie } from "./souvenirs-moteur.js";
 import { recevoirFiniTele, replanifierAttenteTele, verifierAttenteTele, type AttenteTele } from "./synchro-tele.js";
 import type { EtatMoteur, JoueurEtat, StatsJoueur, TourJoueur } from "./types.js";
@@ -158,6 +159,8 @@ const PSEUDOS_BOTS = ["Orion", "Vega", "Nova", "Lyra", "Sirius", "Atlas", "Pixel
 const DELAI_GRACE_CAPITAINE_MS = 60_000;
 /** Après un redémarrage du serveur, le temps laissé aux téléphones pour revenir avant de jouer à leur place. */
 const GRACE_REPRISE_MS = 15_000;
+/** Dit à la télé pendant ce temps-là. */
+const ATTENTE_RETOUR = "On attend que tout le monde revienne.";
 /** Temps d’affichage à la télé de « Léa devient Capitaine. » */
 const ANNONCE_CAPITAINE_MS = 6_000;
 
@@ -370,20 +373,45 @@ export class Partie {
 
   /**
    * Partie reprise suspendue : aucun humain n’est encore revenu, la phase n’a pas été rejouée (aucun minuteur, aucun
-   * bot). Le premier humain qui revient (ou qui arrive) la relance (`relancerReprise`). Même état après un retour à une
+   * bot). Le premier humain qui revient (ou qui arrive) la relance (`relancerReprise`) ; un mini-jeu attend les autres. Même état après un retour à une
    * sauvegarde (moteur/secours.ts) : la phase est rejouée à la fin de la pause.
    */
   repriseEnAttente = false;
   /** Jusqu’à cette heure, un humain déconnecté est seulement en train de revenir : rien ne se joue à sa place. */
   graceJusquA = 0;
 
-  /** Relance une partie reprise suspendue : la phase en cours recommence à son début. */
-  relancerReprise(): void {
+  /** Court à partir du premier retour, tant qu’un mini-jeu repris attend le reste de la table. */
+  private minuteurReprise: Minuteur | null = null;
+
+  /**
+   * Relance une partie reprise suspendue : la phase en cours recommence à son début. Un mini-jeu se joue tous ensemble et
+   * n’attend personne une fois parti : il laisse d’abord aux autres `GRACE_REPRISE_MS` pour revenir, sauf si l’on force.
+   */
+  relancerReprise(force = false): void {
     if (!this.repriseEnAttente || this.enPause) return;
+    if (!force && this.s.phase === "mini_jeu" && this.humainsManquants() > 0) {
+      if (this.minuteurReprise) return;
+      this.annoncer(ATTENTE_RETOUR, GRACE_REPRISE_MS);
+      this.minuteurReprise = this.planifier(GRACE_REPRISE_MS, () => {
+        this.minuteurReprise = null;
+        // Tout le monde est reparti entre-temps : le prochain retour relancera.
+        if (this.s.joueurs.some((j) => !j.estBot && j.connecte)) this.relancerReprise(true);
+      });
+      return;
+    }
+    this.minuteurReprise?.annuler();
+    this.minuteurReprise = null;
+    for (const a of this.annonces) if (a.texte === ATTENTE_RETOUR) a.minuteur.annuler();
+    this.annonces = this.annonces.filter((a) => a.texte !== ATTENTE_RETOUR);
     this.repriseEnAttente = false;
     this.graceJusquA = this.horloge.maintenant() + GRACE_REPRISE_MS;
     entrerPhase(this);
     this.signaler();
+  }
+
+  /** Joueurs humains de la table qui ne sont pas (encore) revenus. */
+  private humainsManquants(): number {
+    return this.s.joueurs.filter((j) => !j.estBot && !j.retire && j.profilValide && !j.connecte).length;
   }
 
   // ---------- Transactions et envoi ----------
@@ -564,6 +592,7 @@ export class Partie {
     for (const m of this.minuteursBots) m.annuler();
     this.minuteurs = [];
     this.minuteursBots = [];
+    this.minuteurReprise = null;
     this.attenteTele = null;
     oublierPresentation(this);
   }
@@ -759,11 +788,11 @@ export class Partie {
     }
     const j = this.trouver(joueurId);
     if (!j) return;
-    if (!j.estBot) {
-      const parti = this.s.miniJeu?.departs.includes(joueurId) ?? false;
-      if (!j.connecte && !parti) this.notifierMiniJeuDepart(joueurId);
-      else if (j.connecte && parti) this.notifierMiniJeuRetour(joueurId);
-    }
+    // Un bot compte comme présent : sans cela, celui qui remplace un absent finirait dernier quoi qu’il joue.
+    const parti = this.s.miniJeu?.departs.includes(joueurId) ?? false;
+    const present = j.estBot || j.connecte;
+    if (!present && !parti) this.notifierMiniJeuDepart(joueurId);
+    else if (present && parti) this.notifierMiniJeuRetour(joueurId);
     this.recompterPassages();
     reevaluerFermetures(this, joueurId);
   }
@@ -1230,11 +1259,11 @@ export class Partie {
       const j = this.joueur(joueurId);
       if (this.s.phase !== "lobby" && j.profilValide) throw new ErreurJeu("hors_phase", "Le profil ne peut plus changer en cours de partie.");
       if (j.retire) throw new ErreurJeu("spectateur", "Tu regardes la partie : tu ne peux plus jouer.");
-      const pseudo = typeof profil.pseudo === "string" ? profil.pseudo.replace(/\s+/g, " ").trim() : "";
+      const pseudo = nettoyerPseudo(profil.pseudo);
       if (pseudo.length === 0) throw new ErreurJeu("profil_invalide", "Choisis un pseudo.");
       if ([...pseudo].length > PSEUDO_MAX) throw new ErreurJeu("profil_invalide", `Ton pseudo doit faire ${PSEUDO_MAX} caractères au plus.`);
       if (typeof profil.astre !== "string" || !(ASTRES as readonly string[]).includes(profil.astre)) throw new ErreurJeu("profil_invalide", "Cet astre n’existe pas.");
-      if (typeof profil.couleur !== "string" || !(profil.couleur in COULEURS)) throw new ErreurJeu("profil_invalide", "Cette couleur n’existe pas.");
+      if (typeof profil.couleur !== "string" || !Object.hasOwn(COULEURS, profil.couleur)) throw new ErreurJeu("profil_invalide", "Cette couleur n’existe pas.");
       const astre = profil.astre as Astre;
       const couleur = profil.couleur as Couleur;
       if (this.astresPris(j.id).has(astre)) throw new ErreurJeu("astre_pris", "Cet astre est déjà pris.");
@@ -1305,6 +1334,10 @@ export class Partie {
       this.exigerCapitaine(joueurId);
       if (typeof actif !== "boolean") throw new ErreurJeu("son_invalide", "Le son de la télé est activé ou coupé.");
       this.s.sonTele = actif;
+      this.modifierPointReprise((e) => {
+        e.sonTele = actif;
+      });
+      this.lobbyModifie = true;
       this.signaler();
     });
   }
@@ -1373,36 +1406,47 @@ export class Partie {
    * Un joueur quitte la partie de lui-même. Dans le lobby, il est retiré (comme par le Capitaine). Ensuite, un bot prend
    * sa place : pseudo, pion, position, pièces, Blinks, objets et rang sont conservés, et le bot joue aussitôt ce que le
    * joueur devait faire (tour, route, Blink, Station, mini-jeu), sans attendre le chrono. Le rôle de Capitaine passe
-   * au suivant, sans retour possible.
+   * au suivant, sans retour possible. Parti avant d’avoir choisi son profil, il n’a jamais joué : personne ne le remplace.
    */
   quitter(joueurId: IdJoueur): void {
     this.transaction(() => {
       const j = this.joueur(joueurId);
       if (j.estBot && !j.confie) throw new ErreurJeu("joueur_introuvable", "Ce joueur ne fait pas partie de la partie.");
-      if (this.s.phase === "lobby") {
+      const jamaisJoue = this.s.phase === "lobby" || !j.profilValide;
+      if (jamaisJoue) {
         this.s.joueurs = this.s.joueurs.filter((x) => x.id !== joueurId);
         this.recalculerReglagesLobby();
       } else {
-        if (!j.profilValide) {
-          j.pseudo = j.pseudo || `Joueur ${j.arriveeSeq}`;
-          j.profilValide = true;
-          j.profilPropose = null;
-        }
-        j.estBot = true;
-        j.confie = null;
-        j.appareilId = null;
-        j.connecte = true;
-        j.connecteDepuis = null;
-        j.deconnecteDepuis = null;
-        j.toursAbsence = 0;
+        this.remplacerParUnBot(j);
       }
       this.derniersPrives.delete(joueurId);
       this.verifierCapitaine();
+      if (!jamaisJoue) this.noterRemplacement(j);
       this.lobbyModifie = true;
       this.signaler();
-      if (this.s.phase !== "lobby") this.bots.reprendre(joueurId);
+      if (!jamaisJoue) {
+        this.bots.reprendre(joueurId);
+        this.presenceRendue(joueurId);
+      }
       // Le joueur devenu bot n’a plus de voix : un film ou un entraînement que les autres veulent passer peut s’arrêter.
       if (!this.enPause) this.recompterPassages();
+    });
+  }
+
+  /** Un bot prend la place de ce joueur pour le reste de la partie, avec tout ce qu’il a. */
+  remplacerParUnBot(j: JoueurEtat): void {
+    Object.assign(j, { estBot: true, confie: null, appareilId: null, connecte: true, connecteDepuis: null, deconnecteDepuis: null, toursAbsence: 0 });
+  }
+
+  /** Un redémarrage au milieu de la phase ne doit pas ramener celui qui est parti : son téléphone ne reviendra pas. */
+  private noterRemplacement(j: JoueurEtat): void {
+    const { capitaineId, capitaineChoisi } = this.s;
+    this.modifierPointReprise((e) => {
+      const x = e.joueurs.find((y) => y.id === j.id);
+      if (!x) return;
+      this.remplacerParUnBot(x);
+      e.capitaineId = capitaineId;
+      e.capitaineChoisi = capitaineChoisi;
     });
   }
 

@@ -95,6 +95,18 @@ export interface JoueurPublic {
   /** A déjà agi pendant la phase en cours (dé lancé, route choisie…), pour l’affichage. */
   aAgi: boolean;
   tourArrivee: number;
+  /** Ajout : son prochain dé, quand il sort de l’ordinaire. Absent : un seul dé, vers l’avant (l’Ancre se lit dans `effets`). */
+  prochainDe?: ProchainDe;
+}
+
+/** Ce que ses objets de ce tour et l’événement du plateau changent au dé d’un joueur. */
+export interface ProchainDe {
+  /** Dés encore à tirer : 0 (Dé choisi, « Un dé pour tous ») à 3 (Dé double et « Vent dans le dos »). */
+  des: number;
+  /** Ce qui est déjà connu, à ajouter aux dés tirés. */
+  connu: number;
+  /** Demi-tour : ce déplacement se fait à reculons. */
+  arriere?: true;
 }
 
 export interface MiniJeuPublic {

@@ -1,10 +1,12 @@
 // Amorçage du serveur Colyseus : salle « partie », routes HTTP /sante et /souvenirs, CORS ouvert pour le réseau local,
 // reprise des parties en cours (avant d’accepter les connexions), fermeture de la persistance à l’arrêt.
+import { randomUUID } from "node:crypto";
 import { NOM_SALLE } from "@blink/shared";
 import { Server, WebSocketTransport, matchMaker } from "colyseus";
 import { HorlogeReelle, type Horloge } from "./moteur/horloge.js";
 import { graphePourPlateauId } from "./moteur/plateau.js";
 import type { OptionsPartie, Partie } from "./moteur/partie.js";
+import type { EtatMoteur } from "./moteur/types.js";
 import type { Persistance } from "./persistance/interface.js";
 import { creerClasseSalle } from "./salle/PartieRoom.js";
 import { ouvrirPortSecours, type OptionsSecours, type PortSecours } from "./secours/port.js";
@@ -84,7 +86,8 @@ export async function demarrerServeur(options: OptionsServeur): Promise<ServeurJ
       app.get("/souvenirs/:jeton", (req, res) => repondreAlbum(options.persistance, req, res));
     },
   });
-  server.define(NOM_SALLE, creerClasseSalle({ persistance: options.persistance, horloge, parties, images, ...(options.optionsPartie ? { optionsPartie: options.optionsPartie } : {}) }));
+  const aReprendre = new Map<string, EtatMoteur>();
+  server.define(NOM_SALLE, creerClasseSalle({ persistance: options.persistance, horloge, parties, images, aReprendre, ...(options.optionsPartie ? { optionsPartie: options.optionsPartie } : {}) }));
   // Arrêt propre (SIGTERM, SIGINT, ou `arreter`) : Colyseus enregistre les instantanés (onBeforeShutdown des salles),
   // ferme les salles (onDispose attend leurs écritures), puis la persistance est fermée en dernier.
   server.onShutdown(async () => {
@@ -96,7 +99,7 @@ export async function demarrerServeur(options: OptionsServeur): Promise<ServeurJ
   // serveur accepte les connexions (sinon « salle introuvable » pendant la reprise). Le matchmaker est prêt
   // (`onReady`) avant `listen` ; les salles sont créées sur ce processus.
   await matchMaker.onReady;
-  const reprises = await reprendreParties(options.persistance);
+  const reprises = await reprendreParties(options.persistance, aReprendre);
   await server.listen(options.port, options.hote);
   if (options.secours) secours = await ouvrirPortSecours(options.secours, parties);
 
@@ -126,7 +129,7 @@ async function verifierBase(persistance: Persistance): Promise<void> {
 }
 
 /** Recrée les salles des parties en cours : chaque partie recommence au début de sa phase. */
-async function reprendreParties(persistance: Persistance): Promise<number> {
+async function reprendreParties(persistance: Persistance, aReprendre: Map<string, EtatMoteur>): Promise<number> {
   let reprises = 0;
   try {
     for (const etat of await persistance.chargerPartiesEnCours()) {
@@ -135,7 +138,9 @@ async function reprendreParties(persistance: Persistance): Promise<number> {
         continue;
       }
       try {
-        await matchMaker.createRoom(NOM_SALLE, { restaurer: etat });
+        const reprise = randomUUID();
+        aReprendre.set(reprise, etat);
+        await matchMaker.createRoom(NOM_SALLE, { reprise });
         reprises += 1;
       } catch (e) {
         console.error(`[reprise] partie ${etat.code} impossible à reprendre :`, e);

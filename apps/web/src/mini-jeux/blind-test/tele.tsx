@@ -5,6 +5,7 @@ import type { ExtraitBlindTest, IndiceBlindTest, PasBlindTest, TrouveBlindTest, 
 import { BandeauTour, BlocTitre, CadreMedia, Classement, Colonnes, Icone, ListeJoueurs, Message, Minuteur } from "../../composants";
 import { nombre, pluriel } from "../../lib/format";
 import { useCompteARebours } from "../../lib/horloge";
+import { jouerSon } from "../../lib/sons";
 import type { PropsMiniJeuTele } from "../types";
 import { lireVue } from "../vue";
 import { arreterTout, precharger, useLecteurExtrait, type EtatLecture } from "./lecteur";
@@ -52,6 +53,11 @@ export function Tele({ vue, etat, maintenant }: PropsMiniJeuTele) {
   const prochain = v && "prochainExtrait" in v ? v.prochainExtrait : null;
   useEffect(() => precharger(prochain), [prochain]);
   useEffect(() => arreterTout, []);
+  // Les deux secondes entre deux extraits : un souffle et un accord, sinon la télé paraît en panne de son.
+  const annonce = v?.etape === "annonce" ? v.finA : null;
+  useEffect(() => {
+    if (annonce !== null) jouerSon("annonce_tour");
+  }, [annonce]);
 
   const joueur = (id: string) => etat.joueurs.find((j) => j.id === id);
 

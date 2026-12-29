@@ -390,6 +390,14 @@ verifierMiniJeu<VueTelephoneCompteJuste, number>(compteJuste, {
       taper(p, "j3", 321);
       for (const cible of ["tele", "j1", "j2"]) expect(JSON.stringify(p.vue(cible)), cible).not.toContain("321");
     },
+    "un joueur parti n’est plus attendu à la télé, et l’est de nouveau à son retour": (t) => {
+      const p = t.partie(4);
+      p.jusquaQuestion();
+      p.deconnecter("j4");
+      expect(p.vue<Tele<"saisie">>("tele").attendus).toEqual(["j1", "j2", "j3"]);
+      p.reconnecter("j4");
+      expect(p.vue<Tele<"saisie">>("tele").attendus).toEqual(["j1", "j2", "j3", "j4"]);
+    },
   },
 
   rendu: {

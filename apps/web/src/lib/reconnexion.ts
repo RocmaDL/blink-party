@@ -40,6 +40,48 @@ export function doitRelancerAuRetour(e: {
   return "joindre";
 }
 
+/** Sans réponse du serveur dans ce délai au retour de veille, la connexion est morte. */
+export const SONDE_MS = 2500;
+/** Une entrée dans la salle qui n’aboutit pas dans ce délai est abandonnée, puis retentée. */
+export const ENTREE_MAX_MS = 10_000;
+
+/**
+ * La connexion répond-elle encore ? Un téléphone verrouillé la garde « ouverte » alors que le serveur l’a coupée : l’écran
+ * restait figé et chaque appui se perdait. Rend de quoi annuler la question.
+ */
+export function sonder(room: { ping(reponse: () => void): void }, surMorte: () => void, delaiMs = SONDE_MS): () => void {
+  const garde = setTimeout(surMorte, delaiMs);
+  const annuler = () => clearTimeout(garde);
+  try {
+    room.ping(annuler);
+  } catch {
+    // Connexion déjà fermée : le délai conclut.
+  }
+  return annuler;
+}
+
+/** `promesse`, ou un échec au bout de `delaiMs`. Aboutie trop tard, sa valeur passe à `tropTard`. */
+export function avantDelai<T>(promesse: Promise<T>, delaiMs: number, tropTard: (valeur: T) => void): Promise<T> {
+  return new Promise<T>((aboutir, echouer) => {
+    let fini = false;
+    const garde = setTimeout(() => {
+      fini = true;
+      echouer(new Error("Le serveur ne répond pas."));
+    }, delaiMs);
+    promesse.then(
+      (valeur) => {
+        clearTimeout(garde);
+        if (fini) tropTard(valeur);
+        else aboutir(valeur);
+      },
+      (e: unknown) => {
+        clearTimeout(garde);
+        echouer(e);
+      },
+    );
+  });
+}
+
 /** Filtre anti-doublon : renvoie les éléments jamais vus et les enregistre. */
 export function garderNeufs<T extends { id: string }>(vus: Set<string>, lot: readonly T[]): T[] {
   const neufs = lot.filter((e) => !vus.has(e.id));

@@ -108,6 +108,31 @@ describe("quitter la partie", () => {
     expect(banc.partie.joueur(humain.id).estBot).toBe(true);
   });
 
+  it("quitter sans avoir choisi son profil, en partie : il disparaît, aucun bot ne le remplace", () => {
+    const banc = creerBanc({ humains: 3, bots: 0 });
+    const r = banc.partie.rejoindre("appareil-indecis");
+    banc.partie.lancer(banc.capitaine);
+    avancerJusqua(banc, () => banc.partie.s.phase === "tour_joueur");
+    expect(banc.partie.s.joueurs).toHaveLength(4);
+    banc.partie.quitter(r.joueurId as string);
+    expect(banc.partie.s.joueurs.map((j) => j.id)).not.toContain(r.joueurId);
+    avancerJusqua(banc, () => banc.partie.s.tour === 2);
+    expect(banc.partie.s.ordre).toHaveLength(3);
+  });
+
+  it("quitter au milieu d’un tour survit à un redémarrage : c’est toujours un bot, et le Capitaine a changé", () => {
+    const banc = creerBanc({ humains: 4, bots: 0 });
+    banc.partie.lancer(banc.capitaine);
+    avancerJusqua(banc, () => banc.partie.s.phase === "tour_joueur" && banc.partie.s.etape === "choix");
+    const parti = banc.capitaine;
+    banc.partie.quitter(parti);
+    const nouveau = banc.partie.s.capitaineId;
+    expect(nouveau).not.toBe(parti);
+    const etat = banc.partie.instantaneArret();
+    expect(etat.joueurs.find((j) => j.id === parti)).toMatchObject({ estBot: true, appareilId: null, connecte: true });
+    expect(etat.capitaineId).toBe(nouveau);
+  });
+
   it("quitter pendant l’ordre de passage : le bot lance son dé", () => {
     const banc = creerBanc({ humains: 3, bots: 0 });
     banc.partie.lancer(banc.capitaine);

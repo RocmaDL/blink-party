@@ -233,13 +233,17 @@ export const toutPourMaPomme: ModuleMiniJeu = {
       passerA("revelation", D.revelation(n), dresserLeBilan);
     };
 
-    const dresserLeBilan = (): void => {
+    const encaisser = (): void => {
       for (const main of verdict?.mains ?? []) {
         const joueur = j(main.joueurId);
         joueur.pieces += main.gain;
         joueur.plusGrosCoup = Math.max(joueur.plusGrosCoup, main.gain);
         if (main.choix === "rafle") joueur.rafles++;
       }
+    };
+
+    const dresserLeBilan = (): void => {
+      encaisser();
       phrase = verdict?.detail ?? "";
       passerA("bilan", essai ? D.bilanEssai : D.bilan, manche.derniere ? finir : commencerManche);
     };
@@ -304,6 +308,8 @@ export const toutPourMaPomme: ModuleMiniJeu = {
       },
 
       terminer(): ResultatMiniJeu {
+        // Coupé pendant la révélation (outil de secours) : les gains que la table vient de voir comptent.
+        if (etape === "jeu" && mode === "revelation") encaisser();
         etape = "fini";
         minuteur?.annuler();
         const tous = ids.map(j);

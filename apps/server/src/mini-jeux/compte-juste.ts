@@ -178,7 +178,7 @@ export const compteJuste: ModuleMiniJeu = {
           return { etape, ...tete, debutA, ouvre: pot.ouvre, ferme: pot.ferme, pieces: ouvert ? pot.bonNombre : 0, des: pot.des, depart: pot.depart, mouvements: pot.mouvements };
         }
         case "saisie":
-          return { etape, ...tete, finA, dureeMs, depart: pot.depart, repondus: ids.filter((id) => reponses.has(id)), attendus: ids.filter((id) => !reponses.has(id)) };
+          return { etape, ...tete, finA, dureeMs, depart: pot.depart, repondus: ids.filter((id) => reponses.has(id)), attendus: ids.filter((id) => !reponses.has(id) && ctx.presents().has(id)) };
         case "revelation":
           return { etape, ...tete, bonNombre: pot.bonNombre, des: pot.des, reponses: bilan };
         case "classement":
@@ -339,11 +339,14 @@ export const compteJuste: ModuleMiniJeu = {
 
       joueurDeconnecte() {
         // Le moteur a déjà retiré le joueur de ctx.presents().
-        if (etape === "saisie" && toutLeMondeARepondu()) reveler();
+        if (etape !== "saisie") return;
+        if (toutLeMondeARepondu()) reveler();
+        else montrerTele();
       },
 
       joueurReconnecte(joueur) {
         montrerTelephone(joueur);
+        if (etape === "saisie") montrerTele();
       },
 
       bonneReponse: () => (etape === "montre" || etape === "saisie" ? pot?.bonNombre : undefined),

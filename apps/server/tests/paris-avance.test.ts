@@ -303,6 +303,18 @@ describe("la table", () => {
     expect(pieces(b, "j2")).toBe(0);
   });
 
+  it("pendant que le dé roule, la mise du moment est déjà jouée : elle ne sert pas à un ticket d’avance", () => {
+    const b = bancAvance();
+    b.partie.agir("j2", { type: "parier", choix: "grand", mise: 20 });
+    faire(b, 1, false);
+    expect(b.partie.s.etape).toBe("de");
+    expect(avance(b, "j2")!.engage).toBe(20);
+    expect(() => miser(b, "j2", 1, de("j3", "petit"))).toThrow("pas assez de pièces");
+    avancerJusqua(b, () => b.partie.s.etape !== "de", 20_000, 50);
+    expect(pieces(b, "j2")).toBe(0);
+    expect(avance(b, "j2")!.engage).toBeUndefined();
+  });
+
   it("un joueur quitte : ses tickets disparaissent, ceux des autres sur son dé restent", () => {
     const b = bancAvance();
     miser(b, "j2", 5, de("j3", "petit"));

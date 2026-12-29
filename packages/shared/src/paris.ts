@@ -119,4 +119,6 @@ export interface ParisAvancePrive {
   tickets: TicketPari[];
   /** Tickets réglés depuis peu, du plus récent au plus ancien (4 au plus). */
   derniers: { id: string; gagne: boolean; rendu?: true; delta: number; combine: boolean }[];
+  /** Pièces déjà jouées sur le dé qui roule à la télé : encore dans la bourse, mais plus à miser. Absent : aucune. */
+  engage?: number;
 }

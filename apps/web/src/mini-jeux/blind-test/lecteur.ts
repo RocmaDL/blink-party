@@ -47,11 +47,12 @@ export type EtatLecture = "attente" | "lecture" | "bloque" | "erreur" | "muet";
 
 /**
  * Joue `extrait` à son heure et le laisse tourner tant qu’on le lui donne (la révélation se fait en musique). `null` l’arrête.
- * Il baisse pendant qu’une voix parle.
+ * Il baisse pendant qu’une voix parle. Refusé par le navigateur, il repart au premier geste sur la télé.
  */
 export function useLecteurExtrait(extrait: ExtraitBlindTest | null, maintenant: () => number): EtatLecture {
-  const [etat, setEtat] = useState<EtatLecture>("attente");
   const url = extrait?.url ?? null;
+  // Rangé avec son extrait : la panne de l’un ne se lit pas sur le suivant, dont elle dévoilerait tous les indices.
+  const [suivi, setSuivi] = useState<{ url: string | null; etat: EtatLecture }>({ url: null, etat: "attente" });
   const debutA = extrait?.debutA ?? 0;
 
   useEffect(() => {
@@ -59,6 +60,17 @@ export function useLecteurExtrait(extrait: ExtraitBlindTest | null, maintenant: 
     const a = element(url);
     a.muted = lireSonCoupe();
     let minuteur: ReturnType<typeof setTimeout> | null = null;
+    // Arrêter un extrait encore en chargement fait échouer sa lecture : ce n’est pas une panne.
+    let fini = false;
+    const setEtat = (etat: EtatLecture) => {
+      if (!fini) setSuivi({ url, etat });
+    };
+    const GESTES = ["pointerdown", "keydown"] as const;
+    const surGeste = () => {
+      oublierGeste();
+      lancer();
+    };
+    const oublierGeste = () => GESTES.forEach((g) => window.removeEventListener(g, surGeste));
 
     const lancer = () => {
       const retard = (maintenant() - debutA) / 1000;
@@ -69,7 +81,11 @@ export function useLecteurExtrait(extrait: ExtraitBlindTest | null, maintenant: 
       }
       a.play().then(
         () => setEtat(lireSonCoupe() ? "muet" : "lecture"),
-        (e: unknown) => setEtat(e instanceof DOMException && e.name === "NotAllowedError" ? "bloque" : "erreur"),
+        (e: unknown) => {
+          const bloque = e instanceof DOMException && e.name === "NotAllowedError";
+          setEtat(bloque ? "bloque" : "erreur");
+          if (bloque && !fini) GESTES.forEach((g) => window.addEventListener(g, surGeste));
+        },
       );
     };
     const attente = debutA - maintenant();
@@ -80,7 +96,7 @@ export function useLecteurExtrait(extrait: ExtraitBlindTest | null, maintenant: 
     a.addEventListener("error", surErreur);
     const desabonner = abonnerSon(() => {
       a.muted = lireSonCoupe();
-      setEtat((e) => (e === "lecture" || e === "muet" ? (a.muted ? "muet" : "lecture") : e));
+      setSuivi((s) => (s.url === url && (s.etat === "lecture" || s.etat === "muet") ? { url, etat: a.muted ? "muet" : "lecture" } : s));
     });
 
     const desabonnerFond = abonnerFond((baisse) => {
@@ -88,6 +104,8 @@ export function useLecteurExtrait(extrait: ExtraitBlindTest | null, maintenant: 
     });
 
     return () => {
+      fini = true;
+      oublierGeste();
       if (minuteur) clearTimeout(minuteur);
       a.removeEventListener("error", surErreur);
       desabonner();
@@ -96,5 +114,5 @@ export function useLecteurExtrait(extrait: ExtraitBlindTest | null, maintenant: 
     };
   }, [url, debutA, maintenant]);
 
-  return url ? etat : "attente";
+  return url !== null && suivi.url === url ? suivi.etat : "attente";
 }

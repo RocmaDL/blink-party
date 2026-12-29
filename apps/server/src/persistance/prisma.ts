@@ -38,7 +38,7 @@ export class PersistancePrisma implements Persistance {
   async profilAppareil(appareilId: string): Promise<ProfilAppareil | null> {
     const a = await this.prisma.appareil.findUnique({ where: { id: appareilId } });
     if (!a || !a.pseudo || !a.astre || !a.couleur) return null;
-    if (!(ASTRES as readonly string[]).includes(a.astre) || !(a.couleur in COULEURS)) return null;
+    if (!(ASTRES as readonly string[]).includes(a.astre) || !Object.hasOwn(COULEURS, a.couleur)) return null;
     return { pseudo: a.pseudo, astre: a.astre as Astre, couleur: a.couleur as Couleur };
   }
 

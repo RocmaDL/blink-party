@@ -74,6 +74,11 @@ function useDeblocageSon(surDeblocage: () => void) {
  * par Godot dans le même lieu, rien ne se ferme et rien ne sonne. */
 function usePaupieres(groupe: Groupe, plateauPret: boolean) {
   const [affiche, setAffiche] = useState<Groupe>(groupe);
+  // Lus sans relancer l’effet : un plateau prêt au milieu du geste laissait le rideau fermé, et la télé noire jusqu’à la fin.
+  const moment = useRef({ affiche, plateauPret });
+  useEffect(() => {
+    moment.current = { affiche, plateauPret };
+  }, [affiche, plateauPret]);
   const [rideau, setRideau] = useState<"" | "fermees" | "ouvertes">("");
   const premier = useRef(true);
   useEffect(() => {
@@ -81,9 +86,13 @@ function usePaupieres(groupe: Groupe, plateauPret: boolean) {
       premier.current = false;
       return;
     }
-    if (groupe === affiche) return;
-    if (finJoueeParLePlateau(affiche, plateauPret) && finJoueeParLePlateau(groupe, plateauPret)) {
-      const t = setTimeout(() => setAffiche(groupe), 0);
+    const { affiche: avant, plateauPret: pret } = moment.current;
+    if (groupe === avant || (finJoueeParLePlateau(avant, pret) && finJoueeParLePlateau(groupe, pret))) {
+      const t = setTimeout(() => {
+        setAffiche(groupe);
+        // La phase a changé d’avis pendant la fermeture : on rouvre.
+        setRideau((r) => (r === "fermees" ? "ouvertes" : r));
+      }, 0);
       return () => clearTimeout(t);
     }
     const t0 = setTimeout(() => {
@@ -100,7 +109,7 @@ function usePaupieres(groupe: Groupe, plateauPret: boolean) {
       clearTimeout(t1);
       clearTimeout(t2);
     };
-  }, [groupe, affiche, plateauPret]);
+  }, [groupe]);
   return { affiche, rideau };
 }
 
@@ -111,8 +120,15 @@ export const DELAI_CHARGEMENT_MAX_MS = 25_000;
  * Écran de chargement : couvre le lobby (monté dessous) jusqu’au `pret` de Godot, puis la barre
  * atteint 100 % et le rideau « paupières » (600 ms) révèle le lobby complet. Godot en erreur ou muet
  * au bout de 25 s : l’écran s’efface et le lobby s’affiche avec son repli HTML.
+ *
+ * `couvre` : l’écran du moment a besoin du plateau. Une télé rechargée en plein mini-jeu montre le jeu tout de suite : le
+ * plateau finit de charger derrière, sans rideau.
  */
-function useChargement(godotPret: boolean, godotErreur: string | null) {
+function useChargement(godotPret: boolean, godotErreur: string | null, couvre: boolean) {
+  const couvert = useRef(couvre);
+  useEffect(() => {
+    couvert.current = couvre;
+  }, [couvre]);
   const [telechargement, setTelechargement] = useState(0);
   const [secondesPreparation, setSecondesPreparation] = useState(0);
   const [termine, setTermine] = useState(false);
@@ -139,6 +155,10 @@ function useChargement(godotPret: boolean, godotErreur: string | null) {
   // `pret` : la barre finit de se remplir (320 ms), puis les paupières (220 + 100 + 280).
   useEffect(() => {
     if (!godotPret) return;
+    if (!couvert.current) {
+      const t = setTimeout(() => setTermine(true), 0);
+      return () => clearTimeout(t);
+    }
     const t1 = setTimeout(() => {
       setRideau("fermees");
       jouerSon("transition");
@@ -155,7 +175,7 @@ function useChargement(godotPret: boolean, godotErreur: string | null) {
     };
   }, [godotPret]);
 
-  const actif = !termine && !expire && !godotErreur;
+  const actif = couvre && !termine && !expire && !godotErreur;
   const progression = progressionBrute({ connecte: true, telechargement, pret: godotPret && !godotErreur, secondesPreparation });
   /** Le plateau ne s’est jamais montré : la page s’en passe. */
   const jamaisVenu = expire && !termine && !godotPret;
@@ -192,7 +212,10 @@ export function EcranTele({ etat, evenements, confirmerJoues, abonnerEvenements,
   useEffect(() => {
     if (plateauPret) void prechargerMiniJeux();
   }, [plateauPret]);
-  const chargement = useChargement(godotPret, godotErreur);
+  const jeuAffiche = etat.miniJeu ? trouverMiniJeu(etat.miniJeu.id) : null;
+  // Un mini-jeu joué par le plateau a aussi son dessin dans la page : elle le montre en attendant.
+  const veutPlateau = affiche === "lobby" || affiche === "jeu" || affiche === "filants" || affiche === "podium";
+  const chargement = useChargement(godotPret, godotErreur, veutPlateau);
   // Pas pendant une coupure de quelques secondes : le serveur attend encore, et le plateau rejoue à son retour ce qu’il a manqué.
   const sansPlateau = godotErreur !== null || chargement.jamaisVenu;
   useEffect(() => onPlateau?.(!sansPlateau), [sansPlateau, onPlateau]);
@@ -206,7 +229,7 @@ export function EcranTele({ etat, evenements, confirmerJoues, abonnerEvenements,
     ecran: affiche,
     id: etat.miniJeu?.id ?? null,
     sousPhase: etat.miniJeu?.sousPhase ?? etat.sousPhase,
-    rendu: etat.miniJeu ? trouverMiniJeu(etat.miniJeu.id)?.rendu?.tele : undefined,
+    rendu: jeuAffiche?.rendu?.tele,
     plateauPret,
     scenePrete,
   });
@@ -219,12 +242,13 @@ export function EcranTele({ etat, evenements, confirmerJoues, abonnerEvenements,
     setGodotErreur(erreur);
   }, []);
 
-  // Musique de la page (lobby, présentation, mini-jeu qui en déclare une), si le manifeste la fournit. Muet commandé par le
+  // Musique de la page (lobby, présentation, mini-jeu, résultats, récompenses), si le manifeste la fournit. Muet commandé par le
   // Capitaine : appliqué d’après l’état public ; rétabli, la musique du moment reprend.
   const sonCoupe = sonCoupeDepuis(etat.reglages);
   const musique = musiqueDeLaPage({
     ecran: affiche,
-    musiqueMiniJeu: etat.miniJeu ? trouverMiniJeu(etat.miniJeu.id)?.musique : undefined,
+    musiqueMiniJeu: typeof jeuAffiche?.musique === "function" ? jeuAffiche.musique(vue) : jeuAffiche?.musique,
+    parLePlateau: jeuAffiche?.rendu?.tele === "godot",
     sousPhase: etat.miniJeu?.sousPhase ?? etat.sousPhase,
     pause: Boolean(etat.pause),
   });
@@ -236,7 +260,7 @@ export function EcranTele({ etat, evenements, confirmerJoues, abonnerEvenements,
   }, [sonCoupe, musique]);
   // Le navigateur n’autorise le son qu’après un premier appui : la musique part à ce moment-là.
   const surDeblocage = useCallback(() => {
-    if (musique !== null) setTimeout(() => demarrerBoucle(musique), 150);
+    if (musique !== null) demarrerBoucle(musique);
   }, [musique]);
   useDeblocageSon(surDeblocage);
 

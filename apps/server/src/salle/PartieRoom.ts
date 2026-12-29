@@ -31,6 +31,8 @@ export interface DependancesSalle {
   horloge: Horloge;
   /** Options du moteur (réglages, durées…) : surtout utile aux tests. */
   optionsPartie?: Partial<OptionsPartie>;
+  /** Parties à reprendre au démarrage, par clé tirée au hasard (serveur.ts). */
+  aReprendre?: Map<string, EtatMoteur>;
   /** Messages par seconde et par client au-delà desquels Colyseus coupe le client (défaut : 30). */
   maxMessagesParSeconde?: number;
   /** Parties ouvertes, par code : la salle s’y inscrit et s’en retire. Lu par l’outil de secours (src/secours). */
@@ -88,6 +90,9 @@ function estObjet(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
+/** Identifiant d’appareil : du texte simple. Un caractère nul ferait refuser toute la partie par PostgreSQL. */
+const APPAREIL = /^[\x21-\x7e]{4,100}$/;
+
 /** Comparaison à temps constant de deux jetons. */
 function memesJetons(a: string, b: string): boolean {
   const ba = Buffer.from(a);
@@ -112,12 +117,16 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
     /** Vrai entre la création (par une télé) et l’entrée de cette télé créatrice : elle seule entre sans jeton. */
     private teleCreatriceAttendue = false;
 
-    async onCreate(options: { restaurer?: EtatMoteur; role?: string }): Promise<void> {
-      const ecouteur = this.creerEcouteur(options?.restaurer?.partieId);
-      if (options?.restaurer) {
-        this.roomId = options.restaurer.code;
+    async onCreate(options: { reprise?: unknown; role?: string }): Promise<void> {
+      // `options` vient du réseau : un état à reprendre n’y passe jamais, seulement la clé que le serveur vient de tirer.
+      const cle = typeof options?.reprise === "string" ? options.reprise : "";
+      const restaurer = deps.aReprendre?.get(cle);
+      deps.aReprendre?.delete(cle);
+      const ecouteur = this.creerEcouteur(restaurer?.partieId);
+      if (restaurer) {
+        this.roomId = restaurer.code;
         // La partie reprise reste suspendue tant qu’aucun humain n’est revenu (REPRISE_SANS_RETOUR_MS).
-        this.partie = Partie.restaurer({ code: options.restaurer.code, horloge: deps.horloge, ecouteur, ...deps.optionsPartie }, options.restaurer, {
+        this.partie = Partie.restaurer({ code: restaurer.code, horloge: deps.horloge, ecouteur, ...deps.optionsPartie }, restaurer, {
           attendreRetourHumain: true,
         });
         if (!this.partie.s.jetonTele) {
@@ -355,7 +364,7 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
       }
       if (o["role"] === "joueur") {
         const id = o["appareilId"];
-        if (typeof id !== "string" || id.length < 4 || id.length > 100) {
+        if (typeof id !== "string" || !APPAREIL.test(id)) {
           throw new ServerError(400, "Identifiant d’appareil invalide.");
         }
         return true;

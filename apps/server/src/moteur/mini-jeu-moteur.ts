@@ -6,7 +6,7 @@
 // L’entraînement a sa propre instance du module (`ctx.entrainement`, une seule manche, une autre graine). Son résultat, ses
 // souvenirs et ses départs sont jetés, puis une instance neuve joue le vrai jeu. Une instance remplacée ne peut plus rien
 // faire : ses vues, ses signaux et ses minuteurs sont sans effet (`Verrou`).
-import type { IdJoueur, VoteDePassage } from "@blink/shared";
+import { JOUEURS_MIN, type IdJoueur, type VoteDePassage } from "@blink/shared";
 import { REGISTRE_MINI_JEUX } from "../mini-jeux/index.js";
 import type { ContexteMiniJeu, JoueurMiniJeu, ModuleMiniJeu, ResultatMiniJeu } from "../mini-jeux/contrat.js";
 import { classerParScores, tirageAuSort } from "../mini-jeux/classement.js";
@@ -80,6 +80,8 @@ interface Verrou {
    * chacun part, sans un éclair d’écran d’intro. Null : les vues partent tout de suite.
    */
   vuesRetenues: Map<string, () => void> | null;
+  /** Le jeu rend son résultat : les joueurs partis passent derrière, sur son écran comme aux récompenses. */
+  termine: boolean;
   /** Débit des messages par joueur : début de la fenêtre d’une seconde, compte, et journal déjà écrit. */
   debit: Map<IdJoueur, { debut: number; n: number; journalise: boolean }>;
 }
@@ -126,9 +128,13 @@ export function versJoueurMiniJeu(j: JoueurEtat): JoueurMiniJeu {
 export function entrerMiniJeu(p: Partie): void {
   const s = p.s;
   const joueurs = p.joueursEnPriorite();
-  const module = selectionnerMiniJeu(p, joueurs.length);
+  // Absent depuis un tour entier ou plus : il ne reviendra pas pendant ce mini-jeu. Sans lui, à trois, les autres joueraient
+  // toute la partie pour la voir annulée à la fin.
+  const attendus = joueurs.filter((j) => j.estBot || j.connecte || j.toursAbsence === 0).length;
+  const module = attendus < JOUEURS_MIN ? null : selectionnerMiniJeu(p, joueurs.length);
   if (!module) {
     // Aucun mini-jeu jouable : le tour est traité comme annulé.
+    if (attendus < JOUEURS_MIN) p.evenement({ type: "message", texte: "Il manque un joueur\u00A0: pas de mini-jeu ce tour-ci." });
     s.miniJeu = { id: "aucun", numero: s.historiqueMiniJeux.length + 1, graine: 0, sousPhase: "resultats", participants: joueurs.map((j) => j.id), departs: [], classement: null, annule: true, faitsMarquants: [] };
     p.aller("recompenses");
     return;
@@ -189,6 +195,7 @@ function creerInstance(p: Partie, module: ModuleMiniJeu, entrainement: boolean):
     dureeJeuMs: 0,
     sourdJusquA: 0,
     vuesRetenues: null,
+    termine: false,
     debit: new Map(),
   };
   verrous.set(p, verrou);
@@ -253,7 +260,10 @@ function creerInstance(p: Partie, module: ModuleMiniJeu, entrainement: boolean):
     },
     finJeuA: () => verrou.finJeuA,
     presents: () => idsPresents(p),
-    classer: (scores, departage) => classerParScores(tirageAuSort(participants, graine), scores, departage),
+    classer: (scores, departage) => {
+      const classement = classerParScores(tirageAuSort(participants, graine), scores, departage);
+      return verrou.termine ? partisDerniers(classement, s.miniJeu?.departs ?? []) : classement;
+    },
     tele: {
       afficher: (vue) => {
         try {
@@ -508,6 +518,12 @@ function classementValide(resultat: ResultatMiniJeu, participants: IdJoueur[]): 
   return new Set(c).size === c.length && c.every((id) => participants.includes(id));
 }
 
+/** Les joueurs partis à la fin du classement, le premier parti tout au bout. */
+function partisDerniers(classement: IdJoueur[], departs: readonly IdJoueur[]): IdJoueur[] {
+  const partis = departs.filter((id) => classement.includes(id));
+  return [...classement.filter((id) => !partis.includes(id)), ...partis.reverse()];
+}
+
 function finJeu(p: Partie): void {
   const mj = p.s.miniJeu;
   const en = p.miniJeuEnCours;
@@ -516,6 +532,8 @@ function finJeu(p: Partie): void {
   if (verifierMinimumMiniJeu(p, true)) return;
   p.annulerMinuteurs();
   let resultat: ResultatMiniJeu | null = null;
+  const verrou = verrous.get(p);
+  if (verrou) verrou.termine = true;
   try {
     resultat = en.instance.terminer();
   } catch (e) {
@@ -527,9 +545,7 @@ function finJeu(p: Partie): void {
     return;
   }
   // Les joueurs partis (et non revenus) sont classés derniers : le premier parti est le dernier.
-  const partis = mj.departs.filter((id) => mj.participants.includes(id));
-  const devant = resultat.classement.filter((id) => !partis.includes(id));
-  mj.classement = [...devant, ...[...partis].reverse()];
+  mj.classement = partisDerniers(resultat.classement, mj.departs);
   mj.faitsMarquants = resultat.faitsMarquants ?? [];
   garderSouvenirs(p, resultat.souvenirs);
   mj.sousPhase = "resultats";

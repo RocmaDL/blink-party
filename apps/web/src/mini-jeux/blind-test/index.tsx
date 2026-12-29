@@ -9,6 +9,7 @@
 import type { ModuleMiniJeu } from "../types";
 import { Tele } from "./tele";
 import { Telephone } from "./telephone";
+import { musiqueBlind } from "./musique";
 import { voixBlind } from "./voix";
 
 /** Pendant un extrait, le jeu prend toute la télé : la catégorie, les indices et les joueurs se lisent de loin. */
@@ -17,4 +18,4 @@ function teleEntiere(vue: unknown): boolean {
   return etape === "annonce" || etape === "ecoute" || etape === "revelation";
 }
 
-export const blindTest: ModuleMiniJeu = { Tele, Telephone, teleEntiere, voix: voixBlind };
+export const blindTest: ModuleMiniJeu = { Tele, Telephone, teleEntiere, voix: voixBlind, musique: musiqueBlind };

@@ -154,7 +154,7 @@ export function parierDAvance(etat: EtatPublic, prive: EtatPrive, h: Hasard): Ac
   if (!avance) return null;
   const annulable = avance.tickets.find((t) => t.annulable);
   if (annulable && chance(h, 0.12)) return { type: "annuler_pari_avance", id: annulable.id };
-  const pieces = etat.joueurs.find((j) => j.id === prive.joueurId)?.pieces ?? 0;
+  const pieces = (etat.joueurs.find((j) => j.id === prive.joueurId)?.pieces ?? 0) - (avance.engage ?? 0);
   if (pieces < 2 || avance.des.length === 0 || avance.tickets.length >= TICKETS_MAX || !chance(h, 0.3)) return null;
   const nombre = Math.min(avance.des.length, chance(h, 0.5) ? 1 : h.entier(2, SELECTIONS_MAX));
   const restants = [...avance.des];

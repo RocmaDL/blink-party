@@ -299,6 +299,70 @@ describe("reprise suspendue jusqu’au retour d’un humain", () => {
     expect(p.s.ordreAttendus).toEqual(["j1", "j2"]); // le troisième n’est pas revenu : la table n’attend plus
   });
 
+  /** Partie coupée en plein mini-jeu, à trois humains, puis reprise : le mini-jeu recommence à son début. */
+  function coupeeEnMiniJeu() {
+    const banc = creerBanc({ humains: 3, partie: { botsActifs: false } });
+    banc.partie.lancer(banc.capitaine);
+    avancerJusquaPhase(banc, "mini_jeu");
+    const reprise = restaurer(banc.partie.instantaneArret(), { attendreRetourHumain: true });
+    expect(reprise.p.s.phase).toBe("mini_jeu");
+    reprise.h.avancer(60_000);
+    return reprise;
+  }
+
+  it("un mini-jeu attend que toute la table soit revenue : personne n’en rate le début", () => {
+    const { p, h } = coupeeEnMiniJeu();
+    p.rejoindre("appareil-1");
+    h.avancer(5_000);
+    p.rejoindre("appareil-2");
+    h.avancer(5_000);
+    expect(p.repriseEnAttente).toBe(true);
+    expect(p.miniJeuEnCours).toBeNull();
+    p.rejoindre("appareil-3");
+    expect(p.repriseEnAttente).toBe(false);
+    expect(p.s.miniJeu?.departs).toEqual([]);
+  });
+
+  it("un mini-jeu n’attend pas plus de 15 s un joueur rentré chez lui, et le retour du premier fait courir ce délai", () => {
+    const { p, h } = coupeeEnMiniJeu();
+    p.rejoindre("appareil-1");
+    h.avancer(10_000);
+    p.rejoindre("appareil-2");
+    h.avancer(4_000);
+    expect(p.repriseEnAttente).toBe(true);
+    h.avancer(1_500);
+    expect(p.repriseEnAttente).toBe(false);
+    expect(p.s.miniJeu?.departs).toEqual(["j3"]);
+  });
+
+  it("le joueur revenu puis reparti pendant l’attente ne fait pas partir le mini-jeu tout seul", () => {
+    const { p, h } = coupeeEnMiniJeu();
+    p.rejoindre("appareil-1");
+    h.avancer(2_000);
+    p.deconnecter("j1");
+    h.avancer(60_000);
+    expect(p.repriseEnAttente).toBe(true);
+    p.rejoindre("appareil-1");
+    h.avancer(16_000);
+    expect(p.repriseEnAttente).toBe(false);
+  });
+
+  it("un retour à une sauvegarde pendant l’attente ne fige pas la partie : le délai recommence", () => {
+    const { p, h } = coupeeEnMiniJeu();
+    p.rejoindre("appareil-1");
+    h.avancer(5_000);
+    p.annulerMinuteurs(); // ce que fait l’outil de secours en reposant un état
+    p.relancerReprise();
+    h.avancer(16_000);
+    expect(p.repriseEnAttente).toBe(false);
+  });
+
+  it("le son de la télé coupé au milieu d’une phase le reste après un redémarrage", () => {
+    const banc = banc3({ humains: 3 });
+    banc.partie.definirSonTele(banc.capitaine, false);
+    expect(restaurer(banc.partie.instantaneArret()).p.s.sonTele).toBe(false);
+  });
+
   it("sans l’option, la partie reprise repart aussitôt (moteur seul)", () => {
     const banc = banc3();
     const { p } = restaurer(banc.partie.instantaneArret());

@@ -7,6 +7,8 @@ import type { JoueurPublic, VueTeleBaladeMystere } from "@blink/shared";
 import { BandeauTour, BlocTitre, CadreMedia, Classement, Colonnes, ListeJoueurs, Minuteur } from "../../composants";
 import { nombre } from "../../lib/format";
 import { useCompteARebours } from "../../lib/horloge";
+import { sonCoupeDepuis } from "../../lib/son";
+import { useMusique } from "../../lib/use-musique";
 import type { CommandesCarte } from "../../lib/use-gestes-carte";
 import { ecranBalade, prochainChangement } from "../balade-rideau";
 import type { PropsMiniJeuTele } from "../types";
@@ -14,6 +16,7 @@ import { lireVue } from "../vue";
 import { CarteMonde, VUE_MONDE, vueSur } from "./carte";
 import { chargerDetail } from "./dessin";
 import { LecteurBalade, type LectureBalade } from "./lecteur";
+import { MUSIQUE_BALADE } from "./musique";
 import { km, nomBalade, placesReperes, pts, reperes } from "./partage";
 import "./carte.css";
 import "./tele-balade.css";
@@ -42,7 +45,7 @@ export function Tele({ vue, etat, maintenant }: PropsMiniJeuTele) {
     const video = v.mode === "devinette" ? { ...v.video, son: v.son } : v.prochaine;
     return (<>
       <div className="bm-scene" aria-hidden="true">
-        {video && <LecteurBalade key={`${video.id}-${video.debut}`} id={video.id} debut={video.debut} son={video.son} ouverte={v.mode === "devinette" && (ouverture ?? 0) <= 0} maintenant={maintenant} surLecture={setLecture} />}
+        {video && <LecteurBalade key={`${video.id}-${video.debut}`} id={video.id} debut={video.debut} son={video.son} ouverte={v.mode === "devinette" && ouverture === 0 && maintenant() >= v.ouvertA} coupe={sonCoupeDepuis(etat.reglages)} maintenant={maintenant} surLecture={setLecture} />}
       </div>
       {v.mode === "devinette"
         ? <TeleDevinette key={`${v.entrainement}-${v.manche}`} v={v} joueurs={etat.joueurs} maintenant={maintenant} departDans={ouverture ?? 0} litDepuis={lecture?.id === v.video.id ? lecture.litDepuis : null} />
@@ -133,6 +136,8 @@ function TeleDevinette({ v, joueurs, maintenant, departDans, litDepuis }: { v: V
   const moment = { maintenant: maintenant(), ouvertA: v.ouvertA, litDepuis };
   // Le classement provisoire ne laisse sa place qu’au départ.
   const ecran = v.classement && enChargement ? "rideau" : ecranBalade(moment);
+  // La vidéo ne se lance pas : la rue ne fait aucun bruit, la musique la remplace.
+  useMusique(ecran === "indices" && v.son ? MUSIQUE_BALADE : null);
   const changeA = prochainChangement(moment);
   useEffect(() => {
     if (changeA === null) return;

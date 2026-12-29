@@ -257,7 +257,7 @@ function leverPause(p: Partie): void {
   else {
     // La phase va recommencer : elle regardera elle-même qui est là.
     p.presencesEnAttente.clear();
-    if (humainPresent(p)) p.relancerReprise();
+    if (humainPresent(p)) p.relancerReprise(true); // on vient de le demander : on n’attend plus personne
   }
   p.signaler();
 }
@@ -787,7 +787,7 @@ export function preparerConfier(p: Partie, joueurId: IdJoueur): { effet: string;
         p.verifierCapitaine();
         // En pause, ses gestes sont programmés tout de suite mais ne partiront qu’à la reprise.
         if (!p.repriseEnAttente) p.bots.reprendre(j.id);
-        p.reevaluer(j.id);
+        p.presenceRendue(j.id);
         p.annoncer(typo(`Un bot joue à la place de ${nom} pour l’instant.`), ANNONCE_MS);
         return noter(p, effet);
       }),

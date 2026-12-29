@@ -91,6 +91,13 @@ function exigerOnglet(p: Partie, j: JoueurEtat): void {
   if (!ongletOuvert(p, j)) throw new ErreurJeu("hors_phase", "Ce n’est pas le moment de parier.");
 }
 
+/** Le dé roule encore à la télé : la mise du moment est déjà jouée, elle ne se rejoue pas sur un autre dé. */
+function engagees(p: Partie, j: JoueurEtat): number {
+  const { paris } = p.s;
+  const mise = paris?.mises[j.id];
+  return !paris?.ferme || paris.resultats || paris.rendu || !mise || mise.offert ? 0 : mise.mise;
+}
+
 export function parierAvance(p: Partie, j: JoueurEtat, selections: readonly SelectionPari[], mise: number): void {
   exigerOnglet(p, j);
   if (selections.length < 1 || selections.length > SELECTIONS_MAX) throw new ErreurJeu("message_invalide", `Un ticket compte de 1 à ${SELECTIONS_MAX} paris.`);
@@ -102,7 +109,7 @@ export function parierAvance(p: Partie, j: JoueurEtat, selections: readonly Sele
     if (selections.slice(0, i).some((y) => memeDe(x, y))) throw new ErreurJeu("message_invalide", "Un seul pari par dé dans un ticket.");
   });
   if (!Number.isInteger(mise) || mise < 1) throw new ErreurJeu("message_invalide", "Mise au moins 1\u00a0pièce.");
-  if (mise > j.pieces) throw new ErreurJeu("pas_assez_de_pieces", "Tu n’as pas assez de pièces.");
+  if (mise > j.pieces - engagees(p, j)) throw new ErreurJeu("pas_assez_de_pieces", "Tu n’as pas assez de pièces.");
   if (selections.length > 1 && mise > MISE_COMBINE_MAX) throw new ErreurJeu("message_invalide", `Un combiné se joue à ${MISE_COMBINE_MAX}\u00a0pièces au plus.`);
   if (tickets(p).filter((t) => t.joueurId === j.id).length >= TICKETS_MAX) throw new ErreurJeu("message_invalide", `Tu as déjà ${TICKETS_MAX}\u00a0tickets en cours.`);
   const etat: ParisAvanceEtat = (p.s.parisAvance ??= { compteur: 0, tickets: [], derniers: {} });
@@ -199,7 +206,9 @@ export function oublierParis(p: Partie): void {
 /** `EtatPrive.parisAvance` : pendant le parcours, sauf à son propre tour. */
 export function parisAvancePrive(p: Partie, j: JoueurEtat): ParisAvancePrive | null {
   if (!ongletOuvert(p, j)) return null;
+  const engage = engagees(p, j);
   return {
+    ...(engage > 0 ? { engage } : {}),
     des: desAVenir(p).filter((d) => d.joueurId !== j.id),
     tickets: tickets(p)
       .filter((t) => t.joueurId === j.id)

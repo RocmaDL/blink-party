@@ -54,11 +54,11 @@ export function contexteAudio(): AudioContext | null {
   return ctx;
 }
 
-/** À appeler au premier geste : les navigateurs interdisent le son avant. */
+/** À appeler à chaque geste : les navigateurs interdisent le son avant le premier, et un iPhone verrouillé le coupe (« interrupted »). */
 export function debloquerSon(): boolean {
   const c = contexteAudio();
   if (!c) return false;
-  if (c.state === "suspended") void c.resume();
+  if (c.state !== "running") void c.resume().catch(() => undefined);
   return c.state === "running";
 }
 

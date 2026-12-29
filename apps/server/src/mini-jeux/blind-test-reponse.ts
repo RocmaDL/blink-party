@@ -25,7 +25,7 @@ const ARTICLES = new Set(["the", "le", "la", "les", "l", "un", "une", "a"]);
 const LIAISONS = new Set(["and", "et", "feat", "ft", "featuring", "n"]);
 /** Ce qu’on tape autour d’une réponse : « je crois que c’est … de … ». */
 const REMPLISSAGE = new Set(
-  "c est cest ca de du des d la le les l un une par avec dans pour sur the a an by of from in is it chanson musique titre artiste chanteur chanteuse groupe film serie dessin anime animee manga emission jeu video generique bo ost theme je crois pense que qu moi euh ben bah oui non trop facile version original originale".split(" "),
+  "c est cest ca de du des d la le les l un une par avec dans pour sur the a an by of from in is it chanson musique titre artiste chanteur chanteuse groupe film serie tele disney pixar netflix dessin anime animee manga emission jeu video generique bo ost theme je crois pense que qu moi euh ben bah oui non trop facile version original originale".split(" "),
 );
 
 /** Mots de tous les jours : jamais lus comme la faute de frappe d’un nom (« image » n’est pas « Imagine », ni « rock » « Rocky »). */
@@ -124,8 +124,16 @@ export function oreille(colle: string): string {
   return son;
 }
 
-/** Un nom d’un seul mot court est un mot de tous les jours : perdu au milieu d’autres mots, il ne prouve rien. */
+/** Un nom d’un seul mot court et tapé de travers, perdu au milieu d’autres mots, ne prouve rien. */
 const COURT = 8;
+
+/**
+ * Noms du catalogue qui sont aussi des mots de tous les jours : même bien écrits, ils ne comptent pas dans une phrase. Les
+ * autres si : « queen we are the champions » trouve Queen, même sur une autre de ses chansons.
+ */
+const ORDINAIRES = new Set(
+  "africa alibi barbie basique believe believer bella belle blue boheme boulette boum cher dommage enemy era espresso festin fievre flowers friends frozen gendarme golden got grease grenade happy haut house images imagine italiano lady lol lumiere mercredi mia musique portal reality sud sweden tangled toxic umbrella up warriors weekend world zombie".split(" "),
+);
 
 interface Prise {
   de: number;
@@ -231,8 +239,9 @@ function trouver(mots: string[], noms: readonly Nom[], a: Attendu, connus: NomsC
         // Une faute de frappe ne transforme pas un autre nom du catalogue en celui-ci (« belle » n’est pas « Bella »).
         if (note === 1 && connus.has(passage) && !a.tous.has(passage)) continue;
         if (autreNomAutour(mots, de, fin, a, connus)) continue;
-        // Un mot court et courant ne compte que si rien d’étranger ne l’entoure.
-        if (unMot && nom.colle.length <= COURT && !entourageConnu(mots, de, fin, a, prise)) continue;
+        // Un mot court ne compte au milieu de mots étrangers que s’il est bien écrit, et n’est pas un mot de tous les jours.
+        const net = (note === 2 || (nom.colle.length >= 5 && oreille(passage) === nom.oreille)) && !ORDINAIRES.has(nom.colle);
+        if (unMot && nom.colle.length <= COURT && !net && !entourageConnu(mots, de, fin, a, prise)) continue;
         const total = note * 1000 + nom.colle.length;
         if (!mieux || total > mieux.note) mieux = { de, a: fin, note: total };
       }
@@ -272,8 +281,12 @@ function presqueTrouve(mots: string[], noms: readonly Nom[], a: Attendu, connus:
   });
 }
 
-/** Ce que cette réponse trouve. `connus` : les noms de tout le catalogue (`nomsConnus`). */
-export function juger(essai: string, cible: CibleReponse, connus: NomsConnus = new Set()): Jugement {
+/**
+ * Ce que cette réponse trouve. `connus` : les noms de tout le catalogue (`nomsConnus`). `deja` : les moitiés déjà trouvées par
+ * ce joueur. Quand la réponse se lit de deux façons, on garde celle qui lui apporte quelque chose : « La valse d’Amélie », après
+ * « Amélie Poulain », est le titre de la chanson.
+ */
+export function juger(essai: string, cible: CibleReponse, connus: NomsConnus = new Set(), deja: Partial<Record<Moitie, unknown>> = {}): Jugement {
   const mots = motsDe(essai);
   if (mots.length === 0) return { principal: false, second: false, presque: null };
   const a = attendu(cible);
@@ -283,7 +296,8 @@ export function juger(essai: string, cible: CibleReponse, connus: NomsConnus = n
   const s1 = trouver(mots, a.second, a, connus, p1) ?? (p1 && memeNom(a) ? p1 : null);
   const s2 = trouver(mots, a.second, a, connus, null);
   const p2 = trouver(mots, a.principal, a, connus, s2);
-  const [principal, second] = Number(!!p1) + Number(!!s1) >= Number(!!p2) + Number(!!s2) ? [p1, s1] : [p2, s2];
+  const valeur = (p: Prise | null, s: Prise | null): number => Number(!!p) + Number(!!s) + 3 * (Number(!!p && !deja.principal) + Number(!!s && !deja.second));
+  const [principal, second] = valeur(p1, s1) >= valeur(p2, s2) ? [p1, s1] : [p2, s2];
   // « Presque ! » se cherche dans ce qui n’a pas déjà servi.
   const pris = principal ?? second;
   const reste = pris ? mots.filter((_, i) => i < pris.de || i >= pris.a) : mots;

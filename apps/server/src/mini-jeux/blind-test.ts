@@ -434,7 +434,7 @@ export const blindTest: ModuleMiniJeu = {
         if (rep.essais >= ESSAIS_MAX) return "Trop d’essais sur cet extrait\u00A0: attends le suivant.";
 
         const delai = Math.max(0, ctx.horloge.maintenant() - t.debutA);
-        const juge = juger(texte, t.morceau, NOMS_CONNUS);
+        const juge = juger(texte, t.morceau, NOMS_CONNUS, rep.trouve);
         const nouvelles = (["principal", "second"] as const).filter((moitie) => juge[moitie] && !rep.trouve[moitie]);
         for (const moitie of nouvelles) rep.trouve[moitie] = { points: pointsMoitie(moitie, estEcran(t.morceau), delai), delai };
         rep.essais += 1;

@@ -30,7 +30,7 @@ export interface LectureBalade {
  * La lecture démarre en muet, seul mode toujours autorisé. Le son est rétabli tout de suite, volume à zéro : si le
  * navigateur le refuse, la vidéo s’arrête sous le rideau et repart muette. Le volume monte à l’ouverture.
  */
-export function LecteurBalade({ id, debut, son, ouverte, maintenant, surLecture }: { id: string; debut: number; son: boolean; ouverte: boolean; maintenant: () => number; surLecture: (l: LectureBalade) => void }) {
+export function LecteurBalade({ id, debut, son, ouverte, coupe, maintenant, surLecture }: { id: string; debut: number; son: boolean; ouverte: boolean; coupe: boolean; maintenant: () => number; surLecture: (l: LectureBalade) => void }) {
   const cadre = useRef<HTMLIFrameElement>(null);
   const src = useMemo(() => {
     const p = new URLSearchParams({
@@ -52,11 +52,13 @@ export function LecteurBalade({ id, debut, son, ouverte, maintenant, surLecture 
     cadre.current?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args }), "*");
   }, []);
 
-  /** Le rideau est-il levé ? Lu au démarrage de la vidéo, qui peut arriver après lui (réseau lent, télé rechargée). */
-  const levee = useRef(ouverte);
+  /** Rideau levé et son permis par le Capitaine ? Lu au démarrage de la vidéo, qui peut arriver après (réseau lent, télé rechargée). */
+  const volume = son && ouverte && !coupe ? VOLUME : 0;
+  const voulu = useRef(volume);
   useEffect(() => {
-    levee.current = ouverte;
-  }, [ouverte]);
+    voulu.current = volume;
+    commander("setVolume", [volume]);
+  }, [volume, commander]);
 
   /**
    * La vidéo avance-t-elle vraiment ? Une page intégrée qui ne se charge pas ne prévient pas : réseau coupé, vidéo
@@ -89,7 +91,7 @@ export function LecteurBalade({ id, debut, son, ouverte, maintenant, surLecture 
           sansSousTitres();
           if (son && !sonDemande) {
             sonDemande = true;
-            commander("setVolume", [levee.current ? VOLUME : 0]);
+            commander("setVolume", [voulu.current]);
             commander("unMute");
           }
         } else if (etat === 2) {
@@ -116,10 +118,6 @@ export function LecteurBalade({ id, debut, son, ouverte, maintenant, surLecture 
       window.clearInterval(minuteur);
     };
   }, [id, son, commander, maintenant, surLecture]);
-
-  useEffect(() => {
-    if (ouverte && son) commander("setVolume", [VOLUME]);
-  }, [ouverte, son, commander]);
 
   return (
     <iframe

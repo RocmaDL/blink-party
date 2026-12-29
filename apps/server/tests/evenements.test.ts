@@ -292,6 +292,18 @@ describe("effets", () => {
     const des = evenementsDe(banc, "de").filter((e) => e.tour === 2);
     expect(Object.fromEntries(des.map((d) => [d.joueurId, d.total]))).toEqual({ j1: commun, j2: autre, j3: commun });
   });
+
+  it("la carte du téléphone connaît le dé que l’événement impose, avant même son tour", () => {
+    const prochains = (banc: Banc) => Object.fromEntries(banc.partie.etatPublic().joueurs.map((j) => [j.id, j.prochainDe]));
+    const vent = auTour2("vent_dans_le_dos");
+    installer(vent, { j1: { pieces: 50 }, j2: { pieces: 30 }, j3: { pieces: 5 } });
+    avancerJusquaTour(vent, "j1");
+    expect(prochains(vent)).toEqual({ j1: undefined, j2: undefined, j3: { des: 2, connu: 0 } });
+    const commun = auTour2("un_de_pour_tous");
+    avancerJusquaTour(commun, "j1");
+    const de = { des: 0, connu: commun.partie.s.evenement!.valeur };
+    expect(prochains(commun)).toEqual({ j1: de, j2: de, j3: de });
+  });
 });
 
 function casesDe(banc: Banc, quartier: string): string[] {

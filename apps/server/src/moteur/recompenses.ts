@@ -1,5 +1,5 @@
 // Récompenses de mini-jeu : gains par rang, prime de rattrapage, objet gratuit du gagnant.
-import { objetsEnVente, type IdJoueur, type IdObjet } from "@blink/shared";
+import { JOUEURS_MIN, objetsEnVente, type IdJoueur, type IdObjet } from "@blink/shared";
 import { REGISTRE_OBJETS } from "../objets/index.js";
 import { attendreDecision, estAbsent } from "./attente-moteur.js";
 import { ErreurJeu } from "./erreurs.js";
@@ -177,7 +177,13 @@ function finDeTour(p: Partie): void {
     if (j.estBot || j.retire) continue;
     // Absence : 2 tours « en veille », 4 tours retiré de la partie.
     j.toursAbsence = j.connecte ? 0 : j.toursAbsence + 1;
-    if (j.toursAbsence >= 4 && p.estActif(j)) retirerJoueur(p, j);
+    if (j.toursAbsence < 4 || !p.estActif(j)) continue;
+    // Sous le minimum, plus aucun mini-jeu ne se jouerait jusqu’au podium : un bot prend sa place.
+    if (s.joueurs.filter((x) => p.estActif(x)).length > JOUEURS_MIN) retirerJoueur(p, j);
+    else {
+      p.remplacerParUnBot(j);
+      p.evenement({ type: "message", texte: `Un bot prend la place de ${j.pseudo}, qui n’est plus là depuis 4 tours.` });
+    }
   }
   s.pieges = s.pieges.filter((t) => t.jusquAuTour > s.tour);
   p.verifierCapitaine();
