@@ -28,6 +28,16 @@ export const exemples: Exemple[] = [
     Rendu: ({ joueur, joueurs }) => <div style={boite(340)}><MiniCarte variante="grande" plateau={plateau} joueurs={placer(joueurs)} moiId={joueur.id} actifId={joueur.id} caseBlink={cases[20]!} navettes={[1, 2]} tournesol="ouest" citerne={32} pousses={[{ caseId: cases[9]!, couleur: joueur.couleur }]} /></div>,
   },
   {
+    nom: "Une navette raccourcit la route du Blink",
+    surface: "telephone",
+    variante: "grande",
+    Rendu: ({ joueur }) => {
+      const vol = plateau.liens.find((l) => l.navette === 2)!;
+      const arrivee = avancer(vol.vers, 3);
+      return <div style={boite(340)}><MiniCarte variante="grande" plateau={plateau} joueurs={[{ ...joueur, position: vol.de }]} moiId={joueur.id} actifId={joueur.id} caseBlink={arrivee.at(-1)!} navettes={[1, 2]} gains={new Map([[2, 16]])} itineraire={{ cases: [vol.de, ...arrivee], blink: true }} /></div>;
+    },
+  },
+  {
     nom: "Choisir un quartier",
     surface: "telephone",
     variante: "petite",

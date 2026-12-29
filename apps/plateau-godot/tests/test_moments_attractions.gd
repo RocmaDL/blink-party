@@ -44,6 +44,7 @@ func before_each() -> void:
 		j["position"] = "P05"
 	_demo.actif = "j2"
 	_demo.etape = "fin"
+	_demo.attendus = []
 	await _etat()
 	_p.interface.places_reservees = [] as Array[Rect2]
 
@@ -153,10 +154,11 @@ func test_pousse_et_peage() -> void:
 
 func _ouvrir_halte(id: String) -> SceneAttraction:
 	_demo.etape = "attraction"
-	_demo.attraction = {"id": id, "joueurId": "j2", "nom": DemoAttractions.NOMS[id], "consigne": "Que faire\u00a0?", "options": [], "finA": Time.get_ticks_msec() + 12000.0}
+	_demo.attraction = {"id": id, "joueurId": "j2", "nom": DemoAttractions.NOMS[id], "consigne": "Que faire\u00a0?", "options": []}
 	if id == "cueillette":
 		_demo.attraction["cueillette"] = {"panier": 0, "cueillies": 0, "pommes": 6}
 	_demo.attraction["options"] = DemoAttractions.options(_demo, _demo.joueur("j2"), id)
+	_demo.attendus = ["j2"]    # la question est ouverte, sans compte à rebours
 	for c: String in _p.donnees.ordre_ids:
 		if DemoAttractions.ATTRACTION_DE.get(_p.donnees.type_case(c), "") == id:
 			_poser("j2", c)
@@ -211,6 +213,7 @@ func _verifier_le_choix(id: String, contexte: String) -> void:
 		var voisin: Rect2 = _silhouette(_p.pions[autre])
 		assert_false(voisin.intersects(_visage(_p.pions["j2"])), "%s : le pion de %s cache %s (%s, %s)" % [contexte, (_p.pions[autre] as Pion).case_id, "j2", voisin, _visage(_p.pions["j2"])])
 	_demo.etape = "fin"
+	_demo.attendus = []
 	await _etat()
 	await wait_seconds(0.3)
 	assert_null(SceneAttraction.en_cours(get_tree()), "%s : rangée" % contexte)
@@ -235,7 +238,7 @@ func test_le_joueur_reste_a_cote_de_l_attraction() -> void:
 	_poser("j2", "B1a")
 	_demo.joueur("j2")["pieces"] = 0
 	_demo.etape = "attraction"
-	_demo.attraction = {"id": "serre", "joueurId": "j2", "nom": "Serre", "consigne": "", "options": [], "finA": null}
+	_demo.attraction = {"id": "serre", "joueurId": "j2", "nom": "Serre", "consigne": "", "options": []}
 	await _etat()
 	var place: Vector3 = SceneAttraction.place_du_joueur(_p.ancre_attraction("serre"), "serre")
 	_p.partie.animateur.jouer([_demo.ev("attraction", {"joueurId": "j2", "attraction": "serre", "caseId": "B1a"})])
@@ -250,6 +253,7 @@ func test_le_joueur_reste_a_cote_de_l_attraction() -> void:
 	assert_eq(_p.interface.vedette.nom.text, str(_p.joueur("j2")["pseudo"]))
 	assert_eq(_p.interface.vedette.phrase.text, "n’a rien à sa portée")
 	_demo.etape = "fin"
+	_demo.attendus = []
 	await _etat()
 	await wait_seconds(1.0)
 	assert_lt((_p.pions["j2"] as Pion).position.distance_to(_p.donnees.position_case("B1a")), 1.6, "puis il revient sur sa case")
@@ -262,6 +266,7 @@ func test_serre_et_lunette() -> void:
 	_dure("effet_case", await _jouer(evs[0]))
 	assert_eq(_pieces("j2"), 20 - EconomieDemo.PRIX_GRAINE)
 	_demo.etape = "fin"
+	_demo.attendus = []
 	_demo.attraction = {}
 	await _etat()
 	_demo.case_blink = "P11"
@@ -331,6 +336,7 @@ func test_cueillette_gardee_puis_vereuse() -> void:
 	_dure("cueillette_fin", await _jouer(fin[0]))
 	assert_eq(_pieces("j2"), 26)
 	_demo.etape = "fin"
+	_demo.attendus = []
 	await _etat()
 	s = await _ouvrir_halte("cueillette")
 	_dure("cueillette_pomme", await _jouer([_demo.ev("cueillette", {"joueurId": "j2", "temps": "pomme", "bonne": false, "panier": 0, "cueillies": 0})]))
@@ -340,6 +346,7 @@ func test_cueillette_gardee_puis_vereuse() -> void:
 	_dure("cueillette_fin", await _jouer([_demo.ev("cueillette", {"joueurId": "j2", "temps": "fin", "bonne": false, "panier": 0, "cueillies": 0})]))
 	assert_eq(_pieces("j2"), 20, "l’état du serveur fait foi")
 	_demo.etape = "fin"
+	_demo.attendus = []
 	await _etat()
 	await wait_seconds(0.3)
 	var pommier: Node3D = _p.ancre_attraction("cueillette")
@@ -372,7 +379,7 @@ func test_recharger_au_milieu_d_un_duel() -> void:
 	_poser("j2", "P10")
 	_poser("j3", "P10")
 	_demo.etape = "duel"
-	_demo.duel = {"attaquantId": "j2", "defenseurId": "j3", "mise": 5, "valeurs": {"j3": 4}, "finA": Time.get_ticks_msec() + 5000.0}
+	_demo.duel = {"attaquantId": "j2", "defenseurId": "j3", "mise": 5, "valeurs": {"j3": 4}}
 	await _etat()
 	var s: SceneDuel = SceneDuel.en_cours(get_tree())
 	assert_not_null(s)

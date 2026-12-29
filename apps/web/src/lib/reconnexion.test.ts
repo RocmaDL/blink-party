@@ -31,6 +31,32 @@ describe("reconnexion", () => {
     assert.equal(m.doitRelancerAuRetour({ ...base, salleOuverte: false }), "quitter-puis-joindre");
   });
 
+  it("au retour de veille : une connexion qui ne répond pas est morte, même si le téléphone la dit ouverte", async () => {
+    const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    let mortes = 0;
+    m.sonder({ ping: (reponse) => void setTimeout(reponse, 5) }, () => (mortes += 1), 40);
+    await pause(70);
+    assert.equal(mortes, 0, "elle a répondu");
+    m.sonder({ ping: () => {} }, () => (mortes += 1), 20);
+    await pause(50);
+    assert.equal(mortes, 1, "silence");
+    m.sonder({ ping: () => { throw new Error("fermée"); } }, () => (mortes += 1), 20);
+    await pause(50);
+    assert.equal(mortes, 2, "déjà fermée");
+    m.sonder({ ping: () => {} }, () => (mortes += 1), 20)();
+    await pause(50);
+    assert.equal(mortes, 2, "annulée : un second retour, ou la page qui se ferme");
+  });
+
+  it("une entrée sans réponse est abandonnée, et rendue si elle aboutit trop tard", async () => {
+    assert.equal(await m.avantDelai(Promise.resolve("salle"), 50, () => assert.fail()), "salle");
+    await assert.rejects(m.avantDelai(Promise.reject(new Error("complet")), 50, () => assert.fail()), /complet/);
+    const tardives: string[] = [];
+    await assert.rejects(m.avantDelai(new Promise<string>((r) => setTimeout(() => r("salle"), 40)), 10, (s) => tardives.push(s)), /ne répond pas/);
+    await new Promise((r) => setTimeout(r, 60));
+    assert.deepEqual(tardives, ["salle"], "on la quitte, au lieu d’y laisser un double");
+  });
+
   it("le code 4001 est celui d’une reprise par un autre onglet", () => {
     assert.equal(m.CODE_FERMETURE_AUTRE_ONGLET, 4001);
   });

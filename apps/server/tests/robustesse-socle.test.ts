@@ -93,36 +93,36 @@ describe("identifiants d’événements uniques à travers les reprises", () => 
   });
 });
 
-describe("deux connexions du même appareil : l’échéance de l’étape est conservée", () => {
-  it("un retour (seconde connexion) ne relance pas le délai complet du choix", () => {
+describe("deux connexions du même appareil : l’attente de l’étape est conservée", () => {
+  it("un retour (seconde connexion) ne remet pas l’attente à zéro, et ne lance rien", () => {
     const banc = banc3();
     const p = banc.partie;
     expect(p.s.etape).toBe("choix");
-    const echeance = p.s.phaseFinA as number;
-    expect(echeance).toBe(banc.horloge.maintenant() + dureeMs("choix_max"));
+    const attente = p.etatPublic().attente;
+    expect(attente).toEqual({ joueurs: ["j1"], depuis: banc.horloge.maintenant() });
     banc.horloge.avancer(5000);
     // Le même appareil se connecte une seconde fois (autre onglet) : j1 est déjà connecté.
     p.rejoindre("appareil-1");
-    expect(p.s.phaseFinA).toBe(echeance);
     p.rejoindre("appareil-1");
-    expect(p.s.phaseFinA).toBe(echeance);
-    // Le dé part en automatique à l’échéance d’origine.
-    banc.horloge.avancer(echeance - banc.horloge.maintenant() - 100);
+    expect(p.etatPublic().attente).toEqual(attente);
+    banc.horloge.avancer(60_000);
+    expect(p.joueur("j1").tour.de).toBeNull();
+  });
+
+  it("déconnexion puis retour : 1,5 s pendant l’absence, puis plus aucun délai", () => {
+    const banc = banc3();
+    const p = banc.partie;
+    banc.horloge.avancer(3000);
+    p.deconnecter("j1");
+    banc.horloge.avancer(500);
+    p.rejoindre("appareil-1");
+    banc.horloge.avancer(60_000);
+    expect(p.joueur("j1").tour.de).toBeNull();
+    p.deconnecter("j1");
+    banc.horloge.avancer(dureeMs("auto_absent") - 100);
     expect(p.joueur("j1").tour.de).toBeNull();
     banc.horloge.avancer(200);
     expect(p.joueur("j1").tour.de).not.toBeNull();
-  });
-
-  it("déconnexion puis retour : 1,5 s pendant l’absence, puis le reste du délai d’origine", () => {
-    const banc = banc3();
-    const p = banc.partie;
-    const echeance = p.s.phaseFinA as number;
-    banc.horloge.avancer(3000);
-    p.deconnecter("j1");
-    expect(p.s.phaseFinA).toBe(banc.horloge.maintenant() + dureeMs("auto_absent"));
-    banc.horloge.avancer(500);
-    p.rejoindre("appareil-1");
-    expect(p.s.phaseFinA).toBe(echeance);
   });
 });
 
@@ -179,7 +179,7 @@ describe("fin de partie avec un arrivant en retard resté sans profil (diagnosti
     const p = banc.partie;
     p.s.toursTotal = 2;
     const tardif = p.rejoindre("appareil-tardif").joueurId as string;
-    // Les gains du mini-jeu : le gagnant ne choisit pas son objet gratuit, le délai expire tout seul.
+    // Les gains du mini-jeu : le gagnant ne choisit pas son objet gratuit, le Capitaine finit par passer.
     avancerJusquaPhase(banc, "recompenses");
     avancerJusqua(banc, () => p.s.phase !== "recompenses", 60_000);
     avancerJusquaPhase(banc, "bonus_fin");
@@ -195,10 +195,11 @@ describe("fin de partie avec un arrivant en retard resté sans profil (diagnosti
     p.s.toursTotal = 1;
     p.rejoindre("appareil-tardif");
     for (const j of p.s.joueurs) if (j.profilValide) j.pieces = 30; // Tirelire
+    p.joueur("j3").pieces = 90; // premier de la Tirelire, quoi que donne le mini-jeu
     for (const id of ["j1", "j2"]) p.joueur(id).stats.victoiresMiniJeu = 2; // As des mini-jeux
     avancerJusquaPhase(banc, "bonus_fin");
     const categories = p.s.fin?.blinksFilants.map((b) => b.categorie) ?? [];
-    expect(categories.length).toBe(2);
+    expect([...categories].sort()).toEqual(["roi_mini_jeux", "tirelire"]);
   });
 });
 
@@ -284,6 +285,84 @@ describe("reprise suspendue jusqu’au retour d’un humain", () => {
     expect(p.s.etape).not.toBe("annonce");
   });
 
+  it("le premier téléphone revenu ne fait pas jouer les autres : ils ont 15 s pour revenir", () => {
+    const banc = creerBanc({ humains: 3, partie: { botsActifs: false } });
+    banc.partie.lancer(banc.capitaine);
+    expect(banc.partie.s.phase).toBe("ordre_passage");
+    const { p, h } = restaurer(banc.partie.instantaneArret(), { attendreRetourHumain: true });
+    h.avancer(60_000);
+    p.rejoindre("appareil-1");
+    h.avancer(10_000);
+    expect(p.s.ordreAttendus).toEqual(["j1", "j2", "j3"]);
+    p.rejoindre("appareil-2");
+    h.avancer(6_000);
+    expect(p.s.ordreAttendus).toEqual(["j1", "j2"]); // le troisième n’est pas revenu : la table n’attend plus
+  });
+
+  /** Partie coupée en plein mini-jeu, à trois humains, puis reprise : le mini-jeu recommence à son début. */
+  function coupeeEnMiniJeu() {
+    const banc = creerBanc({ humains: 3, partie: { botsActifs: false } });
+    banc.partie.lancer(banc.capitaine);
+    avancerJusquaPhase(banc, "mini_jeu");
+    const reprise = restaurer(banc.partie.instantaneArret(), { attendreRetourHumain: true });
+    expect(reprise.p.s.phase).toBe("mini_jeu");
+    reprise.h.avancer(60_000);
+    return reprise;
+  }
+
+  it("un mini-jeu attend que toute la table soit revenue : personne n’en rate le début", () => {
+    const { p, h } = coupeeEnMiniJeu();
+    p.rejoindre("appareil-1");
+    h.avancer(5_000);
+    p.rejoindre("appareil-2");
+    h.avancer(5_000);
+    expect(p.repriseEnAttente).toBe(true);
+    expect(p.miniJeuEnCours).toBeNull();
+    p.rejoindre("appareil-3");
+    expect(p.repriseEnAttente).toBe(false);
+    expect(p.s.miniJeu?.departs).toEqual([]);
+  });
+
+  it("un mini-jeu n’attend pas plus de 15 s un joueur rentré chez lui, et le retour du premier fait courir ce délai", () => {
+    const { p, h } = coupeeEnMiniJeu();
+    p.rejoindre("appareil-1");
+    h.avancer(10_000);
+    p.rejoindre("appareil-2");
+    h.avancer(4_000);
+    expect(p.repriseEnAttente).toBe(true);
+    h.avancer(1_500);
+    expect(p.repriseEnAttente).toBe(false);
+    expect(p.s.miniJeu?.departs).toEqual(["j3"]);
+  });
+
+  it("le joueur revenu puis reparti pendant l’attente ne fait pas partir le mini-jeu tout seul", () => {
+    const { p, h } = coupeeEnMiniJeu();
+    p.rejoindre("appareil-1");
+    h.avancer(2_000);
+    p.deconnecter("j1");
+    h.avancer(60_000);
+    expect(p.repriseEnAttente).toBe(true);
+    p.rejoindre("appareil-1");
+    h.avancer(16_000);
+    expect(p.repriseEnAttente).toBe(false);
+  });
+
+  it("un retour à une sauvegarde pendant l’attente ne fige pas la partie : le délai recommence", () => {
+    const { p, h } = coupeeEnMiniJeu();
+    p.rejoindre("appareil-1");
+    h.avancer(5_000);
+    p.annulerMinuteurs(); // ce que fait l’outil de secours en reposant un état
+    p.relancerReprise();
+    h.avancer(16_000);
+    expect(p.repriseEnAttente).toBe(false);
+  });
+
+  it("le son de la télé coupé au milieu d’une phase le reste après un redémarrage", () => {
+    const banc = banc3({ humains: 3 });
+    banc.partie.definirSonTele(banc.capitaine, false);
+    expect(restaurer(banc.partie.instantaneArret()).p.s.sonTele).toBe(false);
+  });
+
   it("sans l’option, la partie reprise repart aussitôt (moteur seul)", () => {
     const banc = banc3();
     const { p } = restaurer(banc.partie.instantaneArret());
@@ -308,11 +387,11 @@ describe("minuteur du Capitaine protégé", () => {
 });
 
 describe("durée d’une manche lue dans reglages.json", () => {
-  it("vaut 18 + 29 × N + 360 et suit les réglages", () => {
+  it("vaut 18 + 35 × N + 330 et suit les réglages", () => {
     expect(REGLAGES.duree.plateau_base_s).toBe(18);
-    expect(REGLAGES.duree.plateau_par_joueur_s).toBe(29);
-    expect(REGLAGES.duree.mini_jeu_nominal_s).toBe(360);
-    expect(dureeTourSecondes(4)).toBe(18 + 4 * 29 + 360);
+    expect(REGLAGES.duree.plateau_par_joueur_s).toBe(35);
+    expect(REGLAGES.duree.mini_jeu_nominal_s).toBe(330);
+    expect(dureeTourSecondes(4)).toBe(18 + 4 * 35 + 330);
     const autres: Reglages = { ...REGLAGES, duree: { ...REGLAGES.duree, plateau_base_s: 10, plateau_par_joueur_s: 20, mini_jeu_nominal_s: 100 } };
     expect(dureeTourSecondes(4, autres)).toBe(10 + 80 + 100);
   });

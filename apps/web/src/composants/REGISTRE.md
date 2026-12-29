@@ -5,24 +5,60 @@ Avant d’écrire un élément d’interface, chercher ici. Règle de contributi
 
 | Composant | Rôle | Surfaces | Variantes | Mini-jeux |
 | --- | --- | --- | --- | --- |
-| [BlocTitre](#bloctitre) | Le texte principal d’un écran de télé : la question posée, puis la réponse révélée. | tele | question, reponse, chiffre | balade-mystere, blind-test, ca-va-sauter, compte-juste, meme-pas-peur, passager-clandestin, roulette-a-tartes, tout-pour-ma-pomme |
-| [Bouton](#bouton) | Le bouton d’action : envoyer, valider, continuer. Il prend la couleur du joueur sur son téléphone. | telephone, tele | principal, secondaire, blink | balade-mystere, blind-test, compte-juste, meme-pas-peur, passager-clandestin, roulette-a-tartes, tout-pour-ma-pomme |
+| [BandeauTour](#bandeautour) | À qui c’est de jouer, en haut de l’écran d’un mini-jeu, du début à la fin : à la télé comme sur chaque téléphone. | tele, telephone | tour, tous, attente | balade-mystere, blind-test, ca-va-sauter, compte-juste, meme-pas-peur, roulette-a-tartes, tout-pour-ma-pomme, trait-pour-trait |
+| [BlocTitre](#bloctitre) | Le texte principal d’un écran de télé : la question posée, puis la réponse révélée. | tele | question, reponse, chiffre | balade-mystere, blind-test, compte-juste, meme-pas-peur, passager-clandestin, roulette-a-tartes, tout-pour-ma-pomme |
+| [Bouton](#bouton) | Le bouton d’action : envoyer, valider, continuer. Il prend la couleur du joueur sur son téléphone. | telephone, tele | principal, secondaire, blink | balade-mystere, blind-test, ca-va-sauter, compte-juste, meme-pas-peur, passager-clandestin, roulette-a-tartes, tout-pour-ma-pomme |
 | [CadreMedia](#cadremedia) | Le cadre d’une image, d’une carte ou d’une vidéo, avec son crédit et un texte de repli. | tele, telephone | image, libre | balade-mystere, blind-test |
+| [CartePlateau](#carteplateau) | Le plateau à explorer du doigt : pincer, glisser, double appui, recentrer sur soi ou sur le Blink, et toucher une case pour en savoir plus. | telephone | aucune | aucun |
 | [Champ](#champ) | Un champ à remplir au clavier du téléphone, avec son étiquette, son aide et son message d’erreur. | telephone | texte, nombre | blind-test, compte-juste, meme-pas-peur, passager-clandestin |
-| [Choix](#choix) | Une réponse à prendre parmi quelques-unes : une durée, un mode, une réponse de quiz. | telephone | rangee, cartes, reponses | meme-pas-peur, tout-pour-ma-pomme, trait-pour-trait |
+| [Choix](#choix) | Une réponse à prendre parmi quelques-unes : une durée, un mode, une réponse de quiz. | telephone | rangee, cartes, reponses, vignettes | meme-pas-peur, tout-pour-ma-pomme, trait-pour-trait |
 | [Classement](#classement) | Le résultat d’un mini-jeu, du premier au dernier : rang, joueur, explication et score. | tele, telephone | insere, ecran | balade-mystere, blind-test, ca-va-sauter, compte-juste, meme-pas-peur, passager-clandestin, roulette-a-tartes, tout-pour-ma-pomme, trait-pour-trait |
 | [Clavier](#clavier) | Un clavier AZERTY dessiné par le jeu, pour écrire un mot sans ouvrir celui du téléphone : ni correcteur ni suggestions. | telephone | aucune | ca-va-sauter, trait-pour-trait |
-| [Colonnes](#colonnes) | L’écran de jeu de la télé en deux colonnes : le sujet à gauche, les joueurs à droite. | tele | moities, etroite, large, classement | balade-mystere, blind-test, ca-va-sauter, compte-juste, meme-pas-peur, passager-clandestin, roulette-a-tartes, tout-pour-ma-pomme, trait-pour-trait |
+| [Colonnes](#colonnes) | L’écran de jeu de la télé en deux colonnes : le sujet à gauche, les joueurs à droite. | tele | moities, etroite, large, classement | balade-mystere, blind-test, compte-juste, meme-pas-peur, passager-clandestin, roulette-a-tartes, tout-pour-ma-pomme, trait-pour-trait |
+| [DemandeAction](#demandeaction) | Le jeu attend ce joueur : sa couleur, « À toi ! », une phrase, un gros bouton et un bouton calme. Elle occupe tout l’écran sous l’en-tête. | telephone | ample, serree | aucun |
 | [EcranCentre](#ecrancentre) | Un écran entier sans rien à faire : l’introduction du jeu, « Réponse envoyée », le rang final, une panne. | telephone, tele | intro, envoye, resultat | balade-mystere, blind-test, ca-va-sauter, compte-juste, meme-pas-peur, passager-clandestin, roulette-a-tartes, tout-pour-ma-pomme, trait-pour-trait |
 | [Gabarit](#gabarit) | L’écran de jeu du téléphone, en trois bandes : la consigne et le temps en haut, le jeu au milieu, l’action sous le pouce. | telephone | centre, plein, clavier | balade-mystere, blind-test, compte-juste, meme-pas-peur, passager-clandestin, tout-pour-ma-pomme, trait-pour-trait |
-| [Icone](#icone) | Une petite icône au trait, dans la couleur du texte : coche, croix, plus, moins, alerte, info, quatre chevrons. | tele, telephone | aucune | balade-mystere, blind-test, meme-pas-peur, roulette-a-tartes, tout-pour-ma-pomme, trait-pour-trait |
-| [Ligne](#ligne) | Une rangée d’une liste : un signe à gauche, un titre et son détail, un état ou une action à droite. | telephone, tele | pleine, nue | passager-clandestin, roulette-a-tartes |
-| [ListeJoueurs](#listejoueurs) | Où en est chaque joueur pendant une manche : qui a répondu, qui cherche, ce que chacun vient de gagner. | tele, telephone | cartes, compacte, rangee | balade-mystere, blind-test, ca-va-sauter, compte-juste, meme-pas-peur, passager-clandestin, tout-pour-ma-pomme, trait-pour-trait |
+| [Icone](#icone) | Une petite icône au trait, dans la couleur du texte : coche, croix, plus, moins, alerte, info, carte, sac, ticket, viser, enregistrer, quatre chevrons. | tele, telephone | aucune | balade-mystere, blind-test, compte-juste, meme-pas-peur, roulette-a-tartes, trait-pour-trait |
+| [Ligne](#ligne) | Une rangée d’une liste : un signe à gauche, un titre et son détail, un état ou une action à droite. | telephone, tele | pleine, nue | passager-clandestin |
+| [ListeJoueurs](#listejoueurs) | Où en est chaque joueur pendant une manche : qui a répondu, qui cherche, ce que chacun vient de gagner. | tele, telephone | cartes, compacte, rangee | balade-mystere, blind-test, compte-juste, meme-pas-peur, passager-clandestin, roulette-a-tartes, tout-pour-ma-pomme, trait-pour-trait |
 | [Message](#message) | Un retour court juste après une action : trouvé, raté, problème de son. | telephone, tele | info, succes, erreur | blind-test, ca-va-sauter, meme-pas-peur, tout-pour-ma-pomme |
-| [MiniCarte](#minicarte) | Le plateau vu de haut : où sont les pions, le Blink, les attractions et les Pousses, quelles routes sont ouvertes, et où mène chaque trajet. | telephone | petite, grande | aucun |
+| [MiniCarte](#minicarte) | Le plateau vu de haut : où sont les pions, le Blink, les attractions et les Pousses, quelles routes sont ouvertes, où mène chaque trajet et jusqu’où va le prochain dé. | telephone | petite, grande | aucun |
 | [Minuteur](#minuteur) | Le temps qui reste avant la fin d’une manche, à l’heure du serveur. | telephone, tele | barre, chiffre | balade-mystere, blind-test, compte-juste, meme-pas-peur, passager-clandestin, roulette-a-tartes, tout-pour-ma-pomme, trait-pour-trait |
+| [Onglets](#onglets) | Deux à quatre vues toujours accessibles, en bas du téléphone : la carte, les paris, mes objets. | telephone | aucune | aucun |
 | [Panneau](#panneau) | Un cadre qui regroupe des éléments d’un même sujet, avec un titre si besoin. | tele, telephone | releve, nuit, contour | aucun |
-| [PionJoueur](#pionjoueur) | Un joueur reconnaissable d’un coup d’œil : son astre à sa couleur, avec son pseudo et une coche quand il a joué. | tele, telephone | seul, pastille, colonne | ca-va-sauter, meme-pas-peur, roulette-a-tartes, tout-pour-ma-pomme, trait-pour-trait |
+| [PionJoueur](#pionjoueur) | Un joueur reconnaissable d’un coup d’œil : son astre à sa couleur, avec son pseudo et une coche quand il a joué. | tele, telephone | seul, pastille, colonne | ca-va-sauter, meme-pas-peur, roulette-a-tartes, trait-pour-trait |
+
+## BandeauTour
+
+À qui c’est de jouer, en haut de l’écran d’un mini-jeu, du début à la fin : à la télé comme sur chaque téléphone. Dossier : `src/composants/bandeau-tour`. Famille : joueurs. États : repos, à moi, tout le monde a répondu.
+
+Pas pour : Le nom du mini-jeu ou la question posée (BlocTitre). La liste de ceux qui ont répondu, avec leurs noms (ListeJoueurs).
+
+Mots-clés : bandeau, tour de jeu, à toi, au tour de.
+
+- `tour` : Un seul joueur joue. Télé : « Au tour de Léa » sur sa couleur. Téléphone : « À toi ! » avec `moi`, sinon « Au tour de Léa ».
+- `tous` : Tout le monde joue en même temps, avec le compte des réponses. Au téléphone, `moi` reste vrai tant que ce joueur n’a pas répondu.
+- `attente` : Personne ne joue : une révélation, un résultat. `consigne` dit ce qui se passe.
+
+| Prop | Type | Défaut | Rôle |
+| --- | --- | --- | --- |
+| `joueur?` | `JoueurAffiche \| null` |  | Celui qui joue, pour la variante `tour`. Absent : le bandeau dit d’attendre. |
+| `moi?` | `boolean` |  | Au téléphone seulement : est-ce à ce téléphone de jouer ? Vrai, il dit « À toi ! ». Sur la télé, ne rien passer. |
+| `variante?` | `"tour" \| "tous" \| "attente"` | `"tour"` |  |
+| `repondu?` | `number` |  | Variante `tous` : combien ont déjà répondu. |
+| `attendus?` | `number` |  | Variante `tous` : combien de réponses on attend. |
+| `consigne?` | `ReactNode` |  | Ce qu’il y a à faire, en quelques mots : « Vise un joueur ». En `attente`, c’est le texte principal. |
+
+```tsx
+// Un joueur joue (tele)
+<BandeauTour joueur={joueur} />
+
+// Tout le monde joue (tele)
+<BandeauTour variante="tous" repondu={2} attendus={joueurs.length} />
+
+// Personne ne joue (tele)
+<BandeauTour variante="attente" consigne="On découvre la réponse" />
+```
 
 ## BlocTitre
 
@@ -123,6 +159,50 @@ Mots-clés : cadre, image, photo, pochette, media.
 </CadreMedia>
 ```
 
+## CartePlateau
+
+Le plateau à explorer du doigt : pincer, glisser, double appui, recentrer sur soi ou sur le Blink, et toucher une case pour en savoir plus. Dossier : `src/composants/carte-plateau`. Famille : media. États : repos, geste, case choisie, focus.
+
+Pas pour : Un aperçu dans un écran déjà plein, ou deux trajets à comparer (MiniCarte) ; la carte du monde d’un mini-jeu.
+
+Mots-clés : carte-plateau, explorer, zoom, pincer, parcours.
+
+| Prop | Type | Défaut | Rôle |
+| --- | --- | --- | --- |
+| `etiquette` | `string` | requis | Ce que la carte montre, pour les lecteurs d’écran. |
+| `caseChoisie` | `string \| null` | requis | La case touchée, ou null. |
+| `surCase` | `(id: string \| null) => void` | requis | On touche une case, ou le vide (null). |
+| `reperes?` | `readonly RepereCarte[]` | `[]` | Les cases qui comptent, dans l’ordre : des boutons, visibles au clavier seulement. |
+| `reprendre?` | `() => VueGardee \| null` |  | La carte repart de cette vue au lieu de se centrer sur soi. Lue une fois, à l’ouverture. |
+| `aMontrer?` | `readonly string[] \| null` | `null` | Cases à montrer toutes ensemble : la carte s’y cadre quand la liste change. Null : elle revient sur soi. |
+| `surVue?` | `(vue: VueGardee) => void` |  | Appelée à chaque mouvement : de quoi rouvrir la carte où on l’a laissée. |
+| `children?` | `ReactNode` |  | La fiche de la case touchée : posée sous la carte, qui se resserre pour lui laisser la place. |
+
+```tsx
+// Explorer le parcours (telephone)
+const [choisie, setChoisie] = useState<string | null>(null);
+return (
+  <div style={{ display: "flex", width: "100%", maxWidth: 360, height: 460 }}>
+    <CartePlateau
+      plateau={plateau}
+      joueurs={joueurs.map((j, i) => ({ ...j, position: cases[(i * 9 + 2) % cases.length]! }))}
+      moiId={joueur.id}
+      actifId={joueurs[1]?.id}
+      caseBlink={cases[20]!}
+      prixBlink={20}
+      navettes={[1, 2]}
+      tournesol="est"
+      citerne={17}
+      atteignables={new Map([[cases[4]!, [2]], [cases[7]!, [5]]])}
+      caseChoisie={choisie}
+      surCase={setChoisie}
+      reperes={[{ caseId: cases[20]!, libelle: "Le Blink" }]}
+      etiquette="Le plateau"
+    />
+  </div>
+);
+```
+
 ## Champ
 
 Un champ à remplir au clavier du téléphone, avec son étiquette, son aide et son message d’erreur. Dossier : `src/composants/champ`. Famille : saisie. États : repos, saisie, désactivé, erreur.
@@ -162,22 +242,23 @@ return <Champ variante="nombre" etiquette="Ton estimation (0 à 999)" valeur={sa
 
 Une réponse à prendre parmi quelques-unes : une durée, un mode, une réponse de quiz. Dossier : `src/composants/choix`. Famille : saisie. États : repos, appui, choisie, désactivée, verrouillée.
 
-Pas pour : Plus de six options (liste de Ligne). Une action immédiate (Bouton).
+Pas pour : Plus de six options, huit en vignettes (liste de Ligne). Une action immédiate (Bouton).
 
-Mots-clés : choix, option, qcm, quiz, segment.
+Mots-clés : choix, option, qcm, quiz, segment, vignette.
 
 - `rangee` : Des options très courtes côte à côte : 15, 30, 45 min.
 - `cartes` : Deux colonnes, avec une précision sous chaque option.
 - `reponses` : Des réponses de quiz, une par ligne, avec leur lettre.
+- `vignettes` : Des images à reconnaître, avec leur numéro dans le coin. Elles remplissent la hauteur donnée : huit au plus.
 
 | Prop | Type | Défaut | Rôle |
 | --- | --- | --- | --- |
 | `etiquette` | `string` | requis | Ce qu’on choisit, pour les lecteurs d’écran : « Durée ». |
-| `options` | `readonly OptionChoix<T>[]` | requis | Deux à six options. |
+| `options` | `readonly OptionChoix<T>[]` | requis | Deux à six options ; huit au plus pour les vignettes. |
 | `valeur` | `T \| null` | requis | L’option choisie, ou `null`. |
 | `surChoix` | `(valeur: T) => void` | requis | Reçoit la valeur touchée. |
-| `variante?` | `"rangee" \| "cartes" \| "reponses"` | `"rangee"` |  |
-| `colonnes?` | `number` |  | Nombre de colonnes. Par défaut : toutes sur une rangée, deux pour les cartes, une pour les réponses. |
+| `variante?` | `"rangee" \| "cartes" \| "reponses" \| "vignettes"` | `"rangee"` |  |
+| `colonnes?` | `number` |  | Nombre de colonnes. Par défaut : toutes sur une rangée, deux pour les cartes et les vignettes, une pour les réponses. |
 | `verrouille?` | `boolean` | `false` | La réponse est partie : le choix reste visible, on ne peut plus en changer. |
 
 ```tsx
@@ -214,6 +295,21 @@ return (
     valeur={reponse}
     surChoix={setReponse}
   />
+);
+
+// Images à reconnaître (telephone)
+const [image, setImage] = useState<string | null>("bouclier");
+return (
+  <div style={{ height: 200 }}>
+    <Choix
+      variante="vignettes"
+      etiquette="Ton image préférée"
+      // eslint-disable-next-line @next/next/no-img-element -- image locale déjà à sa taille, rien à optimiser.
+      options={["Ancre", "Bouclier", "Graine", "Paquet"].map((nom, i) => ({ valeur: nom.toLowerCase(), libelle: <img src={`/objets/${nom.toLowerCase()}.webp`} alt={nom} />, detail: i + 1 }))}
+      valeur={image}
+      surChoix={setImage}
+    />
+  </div>
 );
 ```
 
@@ -316,6 +412,46 @@ Mots-clés : colonnes, deux colonnes, page tele, mise en page.
 />
 ```
 
+## DemandeAction
+
+Le jeu attend ce joueur : sa couleur, « À toi ! », une phrase, un gros bouton et un bouton calme. Elle occupe tout l’écran sous l’en-tête. Dossier : `src/composants/demande-action`. Famille : action. États : repos, attente, désactivé, inerte.
+
+Pas pour : Un écran où personne n’est attendu (EcranCentre), un choix pendant un mini-jeu (Choix), une confirmation par-dessus l’écran (Dialogue du téléphone).
+
+Mots-clés : demande, a-toi, appel-joueur, decision.
+
+- `ample` : Une question simple : un grand dessin, puis oui ou non.
+- `serree` : Le contenu a besoin de place : une carte, un étal, des joueurs à viser.
+
+| Prop | Type | Défaut | Rôle |
+| --- | --- | --- | --- |
+| `phrase` | `ReactNode` | requis | Une phrase courte : ce qu’on attend du joueur. |
+| `titre?` | `ReactNode` | `"À toi\u00A0!"` | Ce qui l’interpelle. Par défaut « À toi ! ». |
+| `detail?` | `ReactNode` |  | Une seconde ligne, plus calme : ce qu’il faut savoir avant de répondre. |
+| `variante?` | `"ample" \| "serree"` | `"ample"` | `ample` : le haut occupe l’écran, avec un grand dessin. `serree` : le haut tient en deux lignes, le contenu a la place. |
+| `visuel?` | `ReactNode` |  | Le dessin de la demande, en grand. |
+| `children?` | `ReactNode` |  | Ce qui aide à choisir, juste au-dessus des boutons. |
+| `principal?` | `ReponseDemande` |  | Le gros bouton. Sans lui, la réponse est dans `children` (un dé, une liste). |
+| `secondaire?` | `ReponseDemande` |  | Le bouton calme, dessous : dire non, ou plus tard. |
+| `cle?` | `string` | `""` | Change à chaque nouvelle demande : les boutons ne répondent qu’après un court instant, contre les doubles appuis. |
+| `inerte?` | `boolean` | `false` | Hors ligne, ou la télé joue la scène : tout reste lisible, rien ne répond. |
+
+```tsx
+// Oui ou non (telephone)
+<DemandeAction
+  phrase="Tu passes devant la Serre."
+  detail="On y achète une Graine, 5 pièces."
+  visuel={<PionJoueur joueur={joueur} taille={96} />}
+  principal={{ libelle: "Entrer", surAppui: () => undefined }}
+  secondaire={{ libelle: "Passer", surAppui: () => undefined }}
+/>
+
+// Avec du contenu (telephone)
+<DemandeAction variante="serree" phrase="Qui vises-tu ?" secondaire={{ libelle: "Le garder", surAppui: () => undefined }}>
+  <div>{joueurs.slice(0, 3).map((j) => <PionJoueur key={j.id} joueur={j} />)}</div>
+</DemandeAction>
+```
+
 ## EcranCentre
 
 Un écran entier sans rien à faire : l’introduction du jeu, « Réponse envoyée », le rang final, une panne. Dossier : `src/composants/ecran-centre`. Famille : message. États : repos, perte.
@@ -406,7 +542,7 @@ return (
 
 ## Icone
 
-Une petite icône au trait, dans la couleur du texte : coche, croix, plus, moins, alerte, info, quatre chevrons. Dossier : `src/composants/icone`. Famille : structure. États : repos.
+Une petite icône au trait, dans la couleur du texte : coche, croix, plus, moins, alerte, info, carte, sac, ticket, viser, enregistrer, quatre chevrons. Dossier : `src/composants/icone`. Famille : structure. États : repos.
 
 Pas pour : Un astre de joueur (PionJoueur), une pièce ou un Blink (src/da), un dessin propre à un jeu. Jamais un émoji.
 
@@ -414,7 +550,7 @@ Mots-clés : icone, coche, chevron, pictogramme.
 
 | Prop | Type | Défaut | Rôle |
 | --- | --- | --- | --- |
-| `nom` | `NomIcone` | requis | `coche`, `croix`, `plus`, `moins`, `alerte`, `info`, `carte`, `autre`, `bas`, `haut`, `gauche`, `droite`. |
+| `nom` | `NomIcone` | requis | `coche`, `croix`, `plus`, `moins`, `alerte`, `info`, `carte`, `autre`, `sac`, `ticket`, `viser`, `enregistrer`, `bas`, `haut`, `gauche`, `droite`. |
 | `taille?` | `number` |  | Côté en pixels. Par défaut, la taille du texte autour (1,2 em). |
 | `etiquette?` | `string` |  | Texte lu par les lecteurs d’écran. Sans lui, l’icône est décorative. |
 
@@ -462,7 +598,7 @@ Pas pour : Le résultat final avec les rangs (Classement).
 
 Mots-clés : liste de joueurs, joueurs, reponses, repondus.
 
-- `cartes` : Une rangée par joueur, bien lisible. Le choix par défaut, jusqu’à huit joueurs en hauteur sur la télé.
+- `cartes` : Une rangée par joueur, bien lisible. Le choix par défaut, jusqu’à huit joueurs en hauteur sur la télé. Un état et des pastilles sur la même ligne : ajouter `chargee`.
 - `compacte` : Sans fond, plus serrée. À côté d’une grande image ou d’une carte.
 - `rangee` : Les pions seuls, côte à côte, avec une coche. Quand l’image doit garder toute la place.
 
@@ -471,6 +607,7 @@ Mots-clés : liste de joueurs, joueurs, reponses, repondus.
 | `lignes` | `LigneListe[]` | requis | Une entrée par joueur, dans l’ordre d’affichage. |
 | `etiquette` | `string` | requis | Nom de la liste pour les lecteurs d’écran : « Réponses ». |
 | `variante?` | `"cartes" \| "compacte" \| "rangee"` | `"cartes"` |  |
+| `chargee?` | `boolean` | `false` | Télé, `cartes` ou `compacte` : la ligne porte beaucoup (un état et des vies, deux pastilles). Textes à 36 px, marges serrées, et un pseudo trop long passe à la ligne : il ne finit jamais par « … ». |
 
 ```tsx
 // Qui a répondu (tele)
@@ -526,9 +663,9 @@ Mots-clés : message, retour, toast, notification.
 
 ## MiniCarte
 
-Le plateau vu de haut : où sont les pions, le Blink, les attractions et les Pousses, quelles routes sont ouvertes, et où mène chaque trajet. Dossier : `src/composants/mini-carte`. Famille : media. États : repos, joueur dont c’est le tour, trajets à comparer, trajet choisi, quartiers à toucher, quartier choisi, appui.
+Le plateau vu de haut : où sont les pions, le Blink, les attractions et les Pousses, quelles routes sont ouvertes, où mène chaque trajet et jusqu’où va le prochain dé. Dossier : `src/composants/mini-carte`. Famille : media. États : repos, joueur dont c’est le tour, trajets à comparer, trajet choisi, quartiers à toucher, quartier choisi, case choisie, appui.
 
-Pas pour : Une carte du monde ou une image (CadreMedia) ; l’ordre des joueurs (Classement, ListeJoueurs).
+Pas pour : Une carte à explorer du doigt (CartePlateau) ; une carte du monde ou une image (CadreMedia) ; l’ordre des joueurs (Classement, ListeJoueurs).
 
 Mots-clés : mini-carte, minicarte, bifurcation, trajet, quartier, attraction, pousse.
 
@@ -542,7 +679,9 @@ Mots-clés : mini-carte, minicarte, bifurcation, trajet, quartier, attraction, 
 | `moiId?` | `string` |  | Le joueur de ce téléphone : son pion est plus grand, dans un repère clair. |
 | `actifId?` | `string \| null` | `null` | Le joueur dont c’est le tour : un anneau bat autour de son pion. |
 | `caseBlink` | `string` | requis | Case où attend le Blink. |
-| `navettes?` | `readonly number[]` | `[]` | Navettes à quai ce tour-ci. Les autres ne sont pas dessinées. |
+| `navettes?` | `readonly number[]` | `[]` | Navettes à quai ce tour-ci : une courbe fléchée, du départ à l’arrivée. Les autres ne sont pas dessinées. |
+| `gains?` | `ReadonlyMap<number, number>` |  | Cases qu’une navette fait gagner, écrites au milieu de sa courbe : « −7 cases ». Absente ou 0 : rien d’écrit. |
+| `itineraire?` | `{ cases: readonly string[]; blink: boolean } \| null` | `null` | Le chemin à suivre, tracé sous les cases : jaune quand il mène au Blink, à la couleur du joueur sinon. |
 | `tournesol?` | `CoteTournesol \| null` | `null` | Route ouverte à la sortie de la Clairière ; l’autre est barrée. Absent : les deux se ressemblent. |
 | `citerne?` | `number \| null` | `null` | Pièces dans la Citerne, écrites à côté d’elle. 0 ou absent : rien. |
 | `pousses?` | `readonly PousseSurCarte[]` | `[]` | Pousses plantées par les joueurs. |
@@ -553,6 +692,14 @@ Mots-clés : mini-carte, minicarte, bifurcation, trajet, quartier, attraction, 
 | `trajets?` | `readonly TrajetCarte[]` | `[]` | Trajets à comparer : la carte se cadre sur eux. |
 | `trajetChoisi?` | `string \| null` | `null` | Trajet retenu : les autres pâlissent. |
 | `surTrajet?` | `(id: string) => void` |  | On touche un trajet. Prévoir aussi un bouton par trajet : la carte seule ne se lit pas au clavier. |
+| `pieges?` | `readonly PiegeSurCarte[]` | `[]` | Pièges connus de tous : une peau de banane au bord de la case. |
+| `atteignables?` | `ReadonlyMap<string, readonly number[]>` |  | Cases où le prochain dé peut m’arrêter, avec les nombres qui y mènent : un anneau clair, et le nombre à côté. |
+| `nombres?` | `boolean` | `true` | Écrire ces nombres. Faux quand la carte est trop petite pour les lire : il reste les anneaux. |
+| `caseChoisie?` | `string \| null` | `null` | Case touchée : un grand anneau à la couleur du joueur. |
+| `sens?` | `boolean` | `false` | Un chevron par lien : le sens de la marche. |
+| `prixBlink?` | `number \| null` | `null` | Prix du Blink pour ce joueur, écrit sous lui. |
+| `cotePion?` | `number` |  | Côté du pion du joueur, en unités du dessin ; les autres en ont les trois quarts. Par défaut, selon la variante. |
+| `cadrage?` | `CadrePlan` |  | Partie du plan à montrer (`cadreDuPlan`). Par défaut, tout ce que la variante doit montrer. |
 | `surAppui?` | `() => void` |  | La carte devient un bouton, par exemple pour ouvrir la grande. |
 | `etiquette?` | `string` | `"Carte du plateau"` | Ce que la carte montre, pour les lecteurs d’écran. |
 
@@ -566,7 +713,7 @@ Mots-clés : mini-carte, minicarte, bifurcation, trajet, quartier, attraction, 
 
 ## Minuteur
 
-Le temps qui reste avant la fin d’une manche, à l’heure du serveur. Dossier : `src/composants/minuteur`. Famille : temps. États : repos, fin proche.
+Le temps qui reste avant la fin d’une manche, à l’heure du serveur. Dossier : `src/composants/minuteur`. Famille : temps. États : repos, fin proche, caché (discret, plus de 10 s).
 
 Pas pour : Le compte à rebours du haut de la télé : l’hôte du mini-jeu l’affiche déjà.
 
@@ -582,6 +729,7 @@ Mots-clés : minuteur, chrono, timer, rebours.
 | `dureeMs?` | `number` |  | Durée totale, pour la barre. Par défaut : le temps qui reste quand le minuteur apparaît. |
 | `variante?` | `"barre" \| "chiffre"` | `"barre"` |  |
 | `urgentMs?` | `number` |  | Seuil de la fin proche. Par défaut 3 s pour la barre, 5 s pour le chiffre. |
+| `discret?` | `boolean` |  | Invisible tant qu’il reste plus de 10 s, puis il apparaît (la barre est alors pleine). Sa place reste gardée. Le réglage d’un mini-jeu où le temps n’est pas le jeu. |
 | `etiquette?` | `string` |  | Texte lu par les lecteurs d’écran. |
 
 ```tsx
@@ -590,6 +738,39 @@ Mots-clés : minuteur, chrono, timer, rebours.
 
 // Secondes (telephone)
 <Minuteur variante="chiffre" finA={finA} maintenant={maintenant} />
+```
+
+## Onglets
+
+Deux à quatre vues toujours accessibles, en bas du téléphone : la carte, les paris, mes objets. Dossier : `src/composants/onglets`. Famille : structure. États : repos, ouvert, appui, signal, compte.
+
+Pas pour : Une réponse à une question (Choix), une seule vue à ouvrir puis refermer (Bouton).
+
+Mots-clés : onglets, barre-bas, tabs, navigation.
+
+| Prop | Type | Défaut | Rôle |
+| --- | --- | --- | --- |
+| `etiquette` | `string` | requis | Le nom du groupe, pour les lecteurs d’écran. |
+| `onglets` | `readonly Onglet[]` | requis | Les onglets, de gauche à droite. |
+| `valeur` | `string` | requis | L’onglet ouvert. |
+| `surChoix` | `(valeur: string) => void` | requis | On ouvre un onglet, au doigt ou aux flèches du clavier. |
+| `panneau?` | `string` |  | `id` de la zone que les onglets changent (elle porte `role="tabpanel"`). |
+
+```tsx
+// Pendant le parcours (telephone)
+const [valeur, setValeur] = useState("carte");
+return (
+  <Onglets
+    etiquette="En attendant ton tour"
+    valeur={valeur}
+    surChoix={setValeur}
+    onglets={[
+      { valeur: "carte", libelle: "Carte", icone: <Icone nom="carte" /> },
+      { valeur: "paris", libelle: "Paris", icone: <Icone nom="ticket" />, signal: "un dé à parier" },
+      { valeur: "objets", libelle: "Mes objets", icone: <Icone nom="sac" />, compte: 2 },
+    ]}
+  />
+);
 ```
 
 ## Panneau

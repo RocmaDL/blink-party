@@ -15,6 +15,8 @@ const RAYON: float = 1.45
 const EMPRISES: Dictionary = {"serre": [Vector3(-0.95, 0, 1.1), Vector3(0, 0, 1.1), Vector3(0.95, 0, 1.1), Vector3(1.0, 1.45, 0.6)]}
 const ECHELLE_SERRE: float = 0.84
 const HAUTEURS: Dictionary = {"serre": 2.0, "lunette": 2.5, "pie": 3.1, "cueillette": 3.4}
+## Demi-largeur et demi-profondeur de la bâche, quand l’attraction n’est pas ronde (m).
+const DEMIS_BACHE: Dictionary = {"serre": Vector2(2.05, 1.25)}
 const NB_POMMES: int = 6
 ## Au repos, la Lunette lève le nez vers la caméra (degrés).
 const REPOS_TUBE: float = -24.0

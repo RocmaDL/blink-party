@@ -9,10 +9,11 @@ const DISQUE = "M-11 0a11 11 0 1 0 22 0a11 11 0 1 0-22 0Z";
 
 export const FORMES_CASE: Record<TypeCase, { d: string; fond: string }> = {
   bleue: { d: DISQUE, fond: "var(--c-case-bleue)" },
+  petite: { d: "M-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0Z", fond: "var(--c-anneau-bleue)" },
   rouge: { d: DISQUE, fond: "var(--c-case-rouge)" },
   blink: { d: DISQUE, fond: "var(--c-blink)" },
   boutique: { d: "M-7-11H7q4 0 4 4V7q0 4-4 4H-7q-4 0-4-4V-7q0-4 4-4Z", fond: "var(--c-boutique)" },
-  chaos: { d: "M0-13 3.4-8.2 9.2-9.2 8.2-3.4 13 0 8.2 3.4 9.2 9.2 3.4 8.2 0 13-3.4 8.2-9.2 9.2-8.2 3.4-13 0-8.2-3.4-9.2-9.2-3.4-8.2Z", fond: "var(--c-chaos)" },
+  chaos: { d: "M0 -14L1.5 -11.7L4.1 -11.1L7.6 -11.8L7.6 -9.1L9.5 -7.1L12.7 -5.8L11.3 -3.5L11.8 -0.9L13.9 2L11.4 3.1L10.4 5.6L10.6 9.2L7.9 8.8L5.7 10.4L3.9 13.4L1.9 11.7L-0.8 11.8L-3.9 13.4L-4.7 10.8L-7.1 9.5L-10.6 9.2L-9.8 6.6L-11.1 4.2L-13.9 2L-11.8 0.2L-11.6 -2.5L-12.7 -5.8L-10.1 -6.2L-8.4 -8.3L-7.6 -11.8L-5.1 -10.7L-2.5 -11.6Z", fond: "var(--c-chaos)" },
   cadeau: { d: "M0-13 11.3-6.5V6.5L0 13-11.3 6.5V-6.5Z", fond: "var(--c-brume)" },
   vol_blink: { d: "M0-14 14 0 0 14-14 0Z", fond: "var(--j-lilas)" },
   depart: { d: "M-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0Z", fond: "var(--c-releve)" },
@@ -27,9 +28,18 @@ const PLEIN = { fill: "var(--c-nuit)" } as const;
 
 const SYMBOLES: Partial<Record<TypeCase, ReactNode>> = {
   bleue: <path d="M0-5V5M-5 0H5" {...TRAIT} />,
+  petite: <path d="M0-3.6V3.6M-3.6 0H3.6" {...TRAIT} strokeWidth={2.4} />,
   rouge: <path d="M-5 0H5" {...TRAIT} />,
   boutique: <path d="M-6-4H6M-4-4V5H4V-4" {...TRAIT} />,
-  chaos: <path d="M4 0a4 4 0 1 1-4-4a2 2 0 1 1 0 4" {...TRAIT} />,
+  chaos: (
+    <>
+      <circle r="9.8" fill="var(--c-chaos-fond)" />
+      <path d="M0-6.8C4.2-6.8 6.6-4.2 6.6-.9 6.6 1.3 5.7 2.6 4.2 3.4V5.9Q4.2 7 3.1 7H-3.1Q-4.2 7-4.2 5.9V3.4C-5.7 2.6-6.6 1.3-6.6-.9-6.6-4.2-4.2-6.8 0-6.8Z" fill="var(--c-lampe)" />
+      <circle cx="-2.7" cy="-.5" r="1.9" fill="var(--c-chaos-fond)" />
+      <circle cx="2.7" cy="-.5" r="1.9" fill="var(--c-chaos-fond)" />
+      <path d="M0 1.6 1.1 3.5H-1.1ZM-1.9 5H-1V7H-1.9ZM1 5H1.9V7H1Z" fill="var(--c-chaos-fond)" />
+    </>
+  ),
   cadeau: <path d="M0-6V7M-6-1H6" {...TRAIT} />,
   vol_blink: (
     <>

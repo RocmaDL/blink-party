@@ -1,8 +1,9 @@
 extends Node
 ## Pont avec la page Next (autoload « Pont »).
 ## Messages versionnés { type, version: 1, donnees } échangés par `postMessage` :
-##   Next -> Godot : config, etat, evenements
-##   Godot -> Next : pret (quai du lobby dessiné ; le plateau se construit ensuite en tâche de fond), fini (ids des événements joués), erreur
+##   Next -> Godot : config, etat, evenements, voix ({ active } : une voix parle, la musique passe dessous)
+##   Godot -> Next : pret (quai du lobby dessiné ; le plateau se construit ensuite en tâche de fond), fini (ids des événements joués), erreur,
+##   joue ({ ids } : ces événements commencent à l’écran, la page peut les dire à voix haute)
 ##   (le shell HTML de l’export envoie aussi « chargement » : progression du téléchargement)
 ## Hors navigateur (éditeur, tests, captures), `simuler_message` remplace JavaScript.
 
@@ -11,6 +12,8 @@ signal etat_recu(donnees: Dictionary)
 signal evenements_recus(evenements: Array)
 ## Un mini-jeu joué par Godot : { id, vue, maintenant, pause }, puis { id: null } à la fin.
 signal mini_jeu_recu(donnees: Dictionary)
+## Une voix commence (vrai) ou finit (faux) sur la page.
+signal voix_recue(active: bool)
 
 const VERSION: int = 1
 
@@ -98,6 +101,9 @@ func simuler_message(texte: String) -> void:
 		"miniJeu":
 			if typeof(donnees) == TYPE_DICTIONARY:
 				mini_jeu_recu.emit(donnees)
+		"voix":
+			if typeof(donnees) == TYPE_DICTIONARY and typeof((donnees as Dictionary).get("active")) == TYPE_BOOL:
+				voix_recue.emit(bool((donnees as Dictionary)["active"]))
 
 
 ## Envoie un message à la page parente (sans effet hors navigateur).

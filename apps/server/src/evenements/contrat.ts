@@ -43,7 +43,7 @@ export interface ResultatEvenement {
 
 export interface ChoixEvenement {
   consigne: string;
-  /** Réponse d’un joueur absent ou trop lent ; null : il s’abstient. */
+  /** Réponse d’un joueur absent, ou que le Capitaine a passé ; null : il s’abstient. */
   parDefaut: string | null;
   bot(ctx: ContexteEvenement, joueur: JoueurEtat, options: OptionEvenement[], alea: Alea): string;
   /** `reponses` : celles des joueurs, complétées par `parDefaut` ; une abstention n’y figure pas. */

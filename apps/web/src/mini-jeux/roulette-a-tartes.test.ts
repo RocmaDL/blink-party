@@ -1,15 +1,16 @@
 // « La roulette à tartes » au téléphone : ce qu’un appui prépare, le message envoyé, le pari modifiable, la réaction.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { JoueurRoulette, VerdictRoulette } from "@blink/shared";
+import type { JoueurRoulette, VerdictRoulette, VueTeleRoulette } from "@blink/shared";
 import type { VueJeu } from "./roulette-a-tartes/logique";
 
 const m = (await import(new URL("./roulette-a-tartes/logique.ts", import.meta.url).href)) as typeof import("./roulette-a-tartes/logique");
+const { IMPACT_MS, voixTartes } = (await import(new URL("./roulette-a-tartes/voix.ts", import.meta.url).href)) as typeof import("./roulette-a-tartes/voix");
 
 const joueur = (joueurId: string, s: Partial<JoueurRoulette> = {}): JoueurRoulette => ({ joueurId, vies: 2, viesMax: 2, points: 0, gadgets: [], ficele: false, tartes: 0, serie: null, ...s });
 const vue = (s: Partial<VueJeu> = {}): VueJeu => {
   const moi = s.moi ?? joueur("moi", { gadgets: ["loupe", "ficelle", "loupe"] });
-  return { etape: "jeu", mode: "choix", manche: { numero: 1, titre: "Manche 1" }, coup: 7, actifId: "moi", moi, aMoi: true, cibles: ["tom", "lea", "moi"], vu: null, pari: null, peutParier: false, finA: 0, dureeMs: 0, gain: 0, joueurs: [moi, joueur("tom"), joueur("lea")], cibleId: null, gadget: null, doubleCreme: false, verdict: null, gainSoi: 50, ...s };
+  return { etape: "jeu", mode: "choix", manche: { numero: 1, titre: "Manche 1" }, coup: 7, actifId: "moi", moi, aMoi: true, cibles: ["tom", "lea", "moi"], vu: null, pari: null, peutParier: false, finA: 0, dureeMs: 0, gain: 0, joueurs: [moi, joueur("tom"), joueur("lea")], cibleId: null, cibleChoisie: false, gadget: null, doubleCreme: false, verdict: null, gainSoi: 100, gadgetsPermis: true, ...s };
 };
 const nom = (id: string) => ({ moi: "Inès", tom: "Tom", lea: "Léa" })[id] ?? id;
 const verdict = (s: Partial<VerdictRoulette>): VerdictRoulette => ({ projectile: "tarte", tireurId: "tom", cibleId: "lea", degats: 1, elimine: false, rejoue: false, gains: [], paris: [], revenantId: null, ...s });
@@ -72,6 +73,73 @@ describe("La roulette à tartes : parier", () => {
     assert.match(m.phraseRetour(1, 3), /2 paris justes/);
     assert.match(m.phraseRetour(2, 3), /un pari juste/);
     assert.match(m.phraseRetour(null, 3), /plus revenir/);
+  });
+});
+
+describe("La roulette à tartes : le bandeau de qui parie", () => {
+  const autre = (s: Partial<VueJeu>) => m.consignePari(vue({ actifId: "tom", aMoi: false, ...s }));
+
+  it("dit ce que je fais pendant qu’un autre vise", () => {
+    assert.equal(autre({}), "Toi, tu paries.");
+    assert.equal(autre({ pari: "tarte" }), "Ton pari est pris.");
+  });
+
+  it("la cible est choisie : presse ceux qui n’ont pas parié, et eux seuls", () => {
+    assert.match(autre({ cibleChoisie: true }), /^Vite, ton pari/);
+    assert.equal(autre({ cibleChoisie: true, pari: "tarte" }), "La cible est choisie.");
+  });
+
+  it("nomme le gadget sous les cartes, où un long pseudo tient, jamais dans le bandeau", () => {
+    const v = vue({ actifId: "tom", aMoi: false, mode: "gadget", gadget: { type: "loupe", victimeId: null, montre: null } });
+    assert.equal(m.notePari(v, nom), `${nom("tom")} sort la loupe.`);
+    assert.equal(m.consignePari(v), "Toi, tu paries.");
+    assert.match(m.notePari(vue({ actifId: "tom", aMoi: false }), nom), /pari juste/);
+    assert.match(m.notePari(vue({ actifId: "tom", aMoi: false, pari: "tarte" }), nom), /changer d’avis/);
+  });
+
+  it("ne dit jamais « Regarde la télé » : c’est le bandeau qui le dit", () => {
+    for (const s of [{ mode: "charge" }, { mode: "tir", cibleId: "lea" }, { mode: "tir", cibleId: "moi" }, { cibleChoisie: true }] as Partial<VueJeu>[]) {
+      const { titre, texte } = m.attente(vue({ actifId: "tom", aMoi: false, ...s }), nom);
+      assert.ok(titre);
+      assert.doesNotMatch(`${titre} ${texte}`, /Regarde la télé/);
+    }
+  });
+});
+
+describe("La roulette à tartes : la voix", () => {
+  type Jeu = Extract<VueTeleRoulette, { etape: "jeu" }>;
+  const tele = (s: Partial<Jeu>): Jeu => ({ etape: "jeu", mode: "choix", manche: { numero: 1, titre: "Manche 1" }, coup: 5, joueurs: [], actifId: "tom", cibleChoisie: false, charge: null, restants: 5, cibleId: null, gadget: null, doubleCreme: false, verdict: null, parieurs: [], attendus: 2, phrase: "", finA: 0, dureeMs: 60_000, ...s });
+  const ids = (v: Partial<Jeu>, a: VueTeleRoulette | null) => voixTartes(tele(v), a).map((r) => r.id);
+
+  it("annonce le résultat quand le projectile arrive, jamais avant", () => {
+    for (const [projectile, id] of [["tarte", "tartes.tarte"], ["confettis", "tartes.confettis"]] as const) {
+      const [r] = voixTartes(tele({ mode: "verdict", coup: 7, verdict: verdict({ projectile }) }), tele({ mode: "tir", coup: 6 }));
+      assert.equal(r?.id, id);
+      assert.equal(r?.dansMs, IMPACT_MS);
+      assert.ok(IMPACT_MS >= 1_000);
+    }
+  });
+
+  it("demande qui viser à un nouveau tireur, un tir sur deux ; à chaque tir de l’essai", () => {
+    const fini = tele({ mode: "verdict", coup: 4, actifId: "lea" });
+    assert.deepEqual(ids({}, fini), ["tartes.vise"]);
+    assert.deepEqual(ids({ restants: 4 }, fini), []);
+    assert.deepEqual(ids({ actifId: "lea" }, fini), []);
+    const essai = { numero: 1, titre: "Essai" };
+    assert.deepEqual(ids({ restants: 4, manche: essai }, { ...fini, manche: essai }), ["tartes.vise"]);
+  });
+
+  it("se tait au retour d’un gadget, sur une vue répétée et sur une télé rechargée", () => {
+    assert.deepEqual(ids({}, tele({ mode: "gadget", coup: 4, actifId: "lea" })), []);
+    assert.deepEqual(ids({}, tele({ actifId: "lea" })), []);
+    assert.deepEqual(ids({}, null), []);
+  });
+
+  it("annonce la dernière manche une seule fois, à sa première charge", () => {
+    const charge: Partial<Jeu> = { mode: "charge", manche: { numero: 2, titre: "Dernière fournée" } };
+    assert.deepEqual(ids(charge, tele({ mode: "verdict", coup: 4 })), ["commun.derniere_manche"]);
+    assert.deepEqual(ids({ ...charge, coup: 9 }, tele({ ...charge, mode: "verdict", coup: 8 })), []);
+    assert.deepEqual(ids({ mode: "charge" }, { etape: "intro", regle: "" }), []);
   });
 });
 

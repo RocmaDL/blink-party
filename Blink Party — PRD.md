@@ -11,7 +11,7 @@ Dec 18, 2026 · @Rocma
 Blink Party est un jeu de soirée web qui fusionne Jackbox et Mario Party, jouable pour le 31 décembre 2026. La télé affiche le plateau, chaque joueur joue sur son téléphone.
 
 - **Public** : 3 à 8 joueurs réunis dans la même pièce, en soirée ; idéal de 4 à 8.
-- **Ton** : drôle et social. Aucun jeu nerveux ni de réflexes : le fun vient des interactions entre joueurs.
+- **Ton** : drôle et social. Aucun jeu de réflexes ; deux mini-jeux jouent avec le temps, Ça va sauter et le Blind test. Le fun vient des interactions entre joueurs.
 - **Inspirations** : Mario Party, Pummel Party, Everybody 1-2-Switch, Jackbox, JKLM, K-Games. Les analyses de ces jeux sont dans `analyses/`, synthèse dans `analyses/00-synthese.md`.
 - **Nom** : Blink = clin d’œil. Les mini-jeux sont des clins d’œil à des jeux connus.
 - **Livraison** : tout le périmètre de ce document jouable le 31 décembre 2026, avec une version minimale garantie (voir « Ordre de construction »).
@@ -108,7 +108,7 @@ Parades aux incidents de téléphone, relevés chez Everybody 1-2-Switch :
 - repérer une ouverture dans le navigateur intégré d’une autre app (lecteur de QR code, messagerie) et proposer d’ouvrir la page dans le vrai navigateur, où le profil est conservé ;
 - proposer l’ajout à l’écran d’accueil et un bouton plein écran, dans la mesure où le navigateur le permet (sur le réseau local en HTTP, l’installation complète n’est pas possible ; sur iPhone, seul l’écran d’accueil donne le plein écran).
 
-**Joueur déconnecté.** La partie ne se met jamais en pause. Son tour est joué automatiquement avec le dé et les choix par défaut ; le serveur n’attend pas son retour. Dans un mini-jeu, il est classé dernier. S’il revient, il retrouve sa place ; après un redémarrage du serveur, la reprise recommence au début du tour du joueur actif.
+**Joueur déconnecté.** Son départ ne met pas la partie en pause (seul le Capitaine le peut, depuis son menu). Son tour est joué automatiquement avec le dé et les choix par défaut ; le serveur n’attend pas son retour. Dans un mini-jeu, il est classé dernier. S’il revient, il retrouve sa place ; après un redémarrage du serveur, la reprise recommence au début du tour du joueur actif.
 
 **Chef de partie.** Le Capitaine est le premier arrivé parmi les humains encore dans la partie. S’il se déconnecte, il garde le rôle pendant 60 secondes ; au-delà, le rôle passe au premier arrivé parmi les humains connectés, et revient au Capitaine d’origine dès son retour. S’il quitte volontairement, le rôle passe au suivant sans retour. Depuis le menu de son téléphone, il peut mettre la partie en pause et la relancer, ou donner son rang à un autre joueur connecté, à tout moment (23 décembre).
 
@@ -116,7 +116,7 @@ Parades aux incidents de téléphone, relevés chez Everybody 1-2-Switch :
 
 ## Mini-jeux
 
-Chaque mini-jeu se joue pendant au moins 5 minutes, sans compter l’explication ni les résultats (7 minutes au plus **tout compris**), et reprend un jeu connu en version simple, drôle et sans réflexes. Huit sont en place : Compte juste, Balade ministère, Blind test, Mème pas peur, Ça va sauter (une bombe, des lettres, un mot à trouver), La roulette à tartes (un canon chargé à la vue de tous), Trait pour trait (un dessin au doigt à deviner) et Tout pour ma pomme (partager le coffre ou tout rafler). Leurs fiches sont dans `docs/mini-jeux/fiches/`.
+Chaque mini-jeu tient en peu de manches et chacune prend son temps : pas de durée minimale, 15 minutes au plus par sécurité. La première fois, un film court le présente et une manche d’essai ne compte pas. Il reprend un jeu connu en version simple, drôle et sans réflexes. Huit sont en place : Compte juste, Balade ministère, Blind test, Mème pas peur, Ça va sauter (une bombe, des lettres, un mot à trouver), La roulette à tartes (un canon chargé à la vue de tous), Trait pour trait (un dessin au doigt à deviner) et Tout pour ma pomme (partager le coffre ou tout rafler). Leurs fiches sont dans `docs/mini-jeux/fiches/`.
 
 Rythme imposé à chaque mini-jeu :
 
@@ -163,7 +163,7 @@ Télé et téléphones affichent l’état tenu par le moteur et lui envoient de
 Exigences :
 
 - **État centralisé** : un moteur unique gère les phases (lobby, tour, mini-jeu, fin), les joueurs, positions, pièces, Blinks et objets.
-- **Temps réel** entre télé et téléphones, sans contrainte de latence forte : aucun jeu nerveux.
+- **Temps réel** entre télé et téléphones, sans contrainte de latence forte : aucun jeu de réflexes.
 - **Modules** : trois registres (cases, objets, mini-jeux). Ajouter un module = créer un fichier et le déclarer, sans toucher au moteur.
 - **Contrat de mini-jeu** : un modèle documenté, prêt à copier (`game-design/08-contrat-mini-jeu.md`).
 - **Maintenabilité** : conventions de code et documentation du contrat dès le départ, pour que plusieurs développeurs avancent en parallèle sans se gêner.

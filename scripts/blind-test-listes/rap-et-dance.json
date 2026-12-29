@@ -1,0 +1,43 @@
+{
+  "source": "Choix écrit à la main : titres retenus d’après de vrais blind tests et classements de ventes (mariages.net, 10h26.com, leclaireur.fnac.com, ozap.com, listes Wikipédia des meilleures ventes en France), sans recopier de page.",
+  "ecriteLe": "2026-12-28",
+  "categories": {
+    "rap": [
+      {"niveau": 1, "titre": "La Boulette", "artiste": "Diam's", "annee": 2006, "alias": ["Diams"], "titres": ["La Boulette (Génération nan nan)", "Génération nan nan", "Il y a comme un goût de haine"]},
+      {"niveau": 1, "titre": "Je danse le Mia", "artiste": "IAM", "annee": 1993, "titres": ["Le Mia"]},
+      {"niveau": 2, "titre": "Bouge de là", "artiste": "MC Solaar", "annee": 1991, "alias": ["Solaar"]},
+      {"niveau": 2, "titre": "La Fièvre", "artiste": "Suprême NTM", "annee": 1995, "alias": ["NTM", "Joey Starr"]},
+      {"niveau": 1, "titre": "Sapés comme jamais", "artiste": "GIMS & Niska", "annee": 2015, "alias": ["Maître Gims"]},
+      {"niveau": 1, "titre": "Désolé", "artiste": "Sexion d'Assaut", "annee": 2010},
+      {"niveau": 1, "titre": "Avant qu'elle parte", "artiste": "Sexion d'Assaut", "annee": 2012},
+      {"niveau": 2, "titre": "Tchikita", "artiste": "Jul", "annee": 2016},
+      {"niveau": 1, "titre": "Basique", "artiste": "Orelsan", "annee": 2017},
+      {"niveau": 1, "titre": "Dommage", "artiste": "Bigflo & Oli", "annee": 2017, "alias": ["Bigflo et Oli"]},
+      {"niveau": 1, "titre": "Ramenez la coupe à la maison", "artiste": "Vegedream", "annee": 2018, "titres": ["Ramener la coupe à la maison"]},
+      {"niveau": 1, "titre": "La Kiffance", "artiste": "Naps", "annee": 2021},
+      {"niveau": 1, "titre": "En feu", "artiste": "Soprano", "annee": 2016},
+      {"niveau": 1, "titre": "Cosmo", "artiste": "Soprano", "annee": 2014},
+      {"niveau": 1, "titre": "Tonton du bled", "artiste": "113", "annee": 1999, "alias": ["Rim'K", "Le 113"]}
+    ],
+    "dance": [
+      {"niveau": 1, "titre": "One More Time", "artiste": "Daft Punk", "annee": 2000},
+      {"niveau": 1, "titre": "Get Lucky", "artiste": "Daft Punk & Pharrell Williams", "annee": 2013, "alias": ["Pharrell"]},
+      {"niveau": 2, "titre": "Music Sounds Better with You", "artiste": "Stardust", "annee": 1998},
+      {"niveau": 2, "titre": "Lady (Hear Me Tonight)", "artiste": "Modjo", "annee": 2000, "titres": ["Hear Me Tonight"]},
+      {"niveau": 1, "titre": "Freed from Desire", "artiste": "Gala", "annee": 1996},
+      {"niveau": 1, "titre": "What Is Love", "artiste": "Haddaway", "annee": 1993, "version": "\\(7\" Mix\\)$"},
+      {"niveau": 1, "titre": "Rhythm Is a Dancer", "artiste": "Snap!", "annee": 1992},
+      {"niveau": 1, "titre": "Blue (Da Ba Dee)", "artiste": "Eiffel 65", "annee": 1998, "titres": ["Da Ba Dee", "I'm Blue"], "id": 257425447, "version": "Video Edit"},
+      {"niveau": 2, "titre": "L'Amour toujours", "artiste": "Gigi D'Agostino", "annee": 1999, "alias": ["D'Agostino"]},
+      {"niveau": 1, "titre": "Wake Me Up", "artiste": "Avicii", "annee": 2013},
+      {"niveau": 1, "titre": "Titanium", "artiste": "David Guetta & Sia", "annee": 2011, "alias": ["Guetta"]},
+      {"niveau": 2, "titre": "The Rhythm of the Night", "artiste": "Corona", "annee": 1993},
+      {"niveau": 1, "titre": "Macarena", "artiste": "Los del Río", "annee": 1993},
+      {"niveau": 2, "titre": "Born to Be Alive", "artiste": "Patrick Hernandez", "annee": 1978},
+      {"niveau": 1, "titre": "Danza Kuduro", "artiste": "Don Omar & Lucenzo", "annee": 2010},
+      {"niveau": 1, "titre": "Magic in the Air", "artiste": "Magic System", "annee": 2014},
+      {"niveau": 1, "titre": "Premier gaou", "artiste": "Magic System", "annee": 2002, "titres": ["1er gaou"], "version": "Original Radio Edit"},
+      {"niveau": 1, "titre": "Axel F", "artiste": "Crazy Frog", "annee": 2005, "titres": ["Crazy Frog"]}
+    ]
+  }
+}

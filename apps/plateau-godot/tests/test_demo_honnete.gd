@@ -15,7 +15,7 @@ func test_depart_a_zero() -> void:
 	for j: Dictionary in _demo(8, 1).etat_public()["joueurs"]:
 		assert_eq(int(j["pieces"]), 0)
 		assert_eq(int(j["blinks"]), 0)
-		assert_eq(int(j["prixBlink"]), EconomieDemo.PRIX_BLINK)
+		assert_eq(int(j["prixBlink"]), EconomieDemo.prix_blink(0))
 
 
 func test_parties_entieres_sans_dette() -> void:
@@ -31,9 +31,7 @@ func test_parties_entieres_sans_dette() -> void:
 					fail_test("solde négatif : graine %d, manche %d" % [graine, manche + 1])
 				if int(j["nbObjets"]) < 0 or int(j["nbObjets"]) > EconomieDemo.INVENTAIRE_MAX:
 					fail_test("sac impossible : %d objets" % int(j["nbObjets"]))
-			assert_eq(blinks, demo.nb_achats, "chaque Blink en main a été acheté (un vol ne fait que le déplacer)")
-			if manche == 0:
-				assert_eq(blinks, 0, "aucun Blink possible au tour 1 : personne n’a encore de quoi payer")
+			assert_eq(blinks, demo.nb_achats + demo.nb_offerts - demo.nb_perdus, "un Blink en main a été acheté, ou donné par le Chaos (un vol ne fait que le déplacer)")
 		achats += demo.nb_achats
 	gut.p("Blinks achetés par partie, moyenne sur 40 : %.1f" % (achats / 40.0))
 
@@ -42,15 +40,16 @@ func test_achat_refuse_sans_argent() -> void:
 	var demo: DemoPartie = _demo(4, 3)
 	demo.muet = true
 	var j: Dictionary = demo.joueurs[0]
-	j["pieces"] = EconomieDemo.PRIX_BLINK - 1
+	j["pieces"] = EconomieDemo.prix_blink(0) - 1
 	demo._acheter_blink(j)
 	assert_eq(int(j["blinks"]), 0)
-	assert_eq(int(j["pieces"]), EconomieDemo.PRIX_BLINK - 1)
-	j["pieces"] = EconomieDemo.PRIX_BLINK
+	assert_eq(int(j["pieces"]), EconomieDemo.prix_blink(0) - 1)
+	j["pieces"] = EconomieDemo.prix_blink(0)
 	demo._acheter_blink(j)
 	assert_eq(int(j["blinks"]), 1)
 	assert_eq(int(j["pieces"]), 0)
-	assert_eq(demo.prix_pour(j), roundi(EconomieDemo.PRIX_BLINK * (1.0 + EconomieDemo.PRIX_BLINK_HAUSSE)), "le suivant coûte plus cher")
+	for o: Dictionary in demo.etat_public()["joueurs"]:
+		assert_eq(int(o["prixBlink"]), EconomieDemo.prix_blink(1), "le suivant coûte plus cher, et autant pour tout le monde")
 
 
 func test_le_blink_se_pose_loin_des_joueurs() -> void:
@@ -74,19 +73,14 @@ func test_memes_valeurs_que_le_serveur() -> void:
 		pass_test("serveur absent (projet copié seul)")
 		return
 	var r: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(chemin))
-	var demo: DemoPartie = _demo(6, 1)
-	var prix: int = int(r["prix_blink"])
-	for l: Dictionary in r["prix_blink_par_tours"]:
-		if demo.tours_total <= int(l["tours_max"]):
-			prix = int(l["prix"])
-			break
-	assert_eq(EconomieDemo.PRIX_BLINK, prix, "prix_blink")
-	assert_eq(EconomieDemo.PRIX_BLINK_HAUSSE, float(r["prix_blink_hausse"]), "prix_blink_hausse")
+	assert_eq(Array(EconomieDemo.PRIX_BLINK_PALIERS), (r["prix_blink_paliers"] as Array).map(func(x: Variant) -> int: return int(x)), "prix_blink_paliers")
+	assert_eq(str(r["prix_blink_portee"]), "table", "prix_blink_portee")
 	assert_eq(EconomieDemo.PIECES_DEPART, int(r["pieces_depart"]), "pieces_depart")
 	assert_eq(EconomieDemo.CASE_BLINK_INITIALE, str(r["blink"]["initial"]), "blink.initial")
 	assert_eq(EconomieDemo.DISTANCE_BLINK, int(r["blink"]["distance_min"]), "blink.distance_min")
 	assert_eq(EconomieDemo.CASE_BLEUE, int(r["cases"]["bleue"]), "cases.bleue")
 	assert_eq(EconomieDemo.CASE_ROUGE, int(r["cases"]["rouge"]), "cases.rouge")
+	assert_eq(EconomieDemo.CASE_PETITE, int(r["cases"]["petite"]), "cases.petite")
 	assert_eq(EconomieDemo.PIECES_SI_PLEIN, int(r["cases"]["cadeau_pieces_si_plein"]), "cadeau_pieces_si_plein")
 	assert_eq(EconomieDemo.IMMUNITE_VOL_TOURS, int(r["cases"]["vol_blink"]["immunite_tours"]), "immunite_tours")
 	assert_eq(EconomieDemo.INVENTAIRE_MAX, int(r["inventaire_max"]), "inventaire_max")
@@ -109,22 +103,66 @@ func test_memes_valeurs_que_le_serveur() -> void:
 	assert_eq([EconomieDemo.PEAGE, EconomieDemo.POUSSES_PAR_JOUEUR], [int(at["pousses"]["peage"]), int(at["pousses"]["par_joueur"])], "Pousses")
 	assert_eq([EconomieDemo.PIE_VOL, EconomieDemo.PIE_SUPPLEMENT_BLINK], [int(at["pie"]["vol"]), int(at["pie"]["supplement_blink"])], "Pie")
 	assert_eq([EconomieDemo.CUEILLETTE_POMMES, EconomieDemo.CUEILLETTE_PAR_POMME], [int(at["cueillette"]["pommes"]), int(at["cueillette"]["par_pomme"])], "Cueillette")
-	assert_eq([EconomieDemo.CREPUSCULE_PART, EconomieDemo.CREPUSCULE_TOURS_MIN, EconomieDemo.CREPUSCULE_FACTEUR], [float(at["crepuscule"]["part"]), int(at["crepuscule"]["tours_min"]), int(at["crepuscule"]["facteur"])], "Crépuscule")
-	var chaos: Dictionary = {}
+	assert_eq(EconomieDemo.CREPUSCULE_FACTEUR, int(at["crepuscule"]["facteur"]), "Crépuscule")
 	for c: Dictionary in r["chaos"]:
-		chaos[c["id"]] = c
-	assert_eq(EconomieDemo.CHAOS_PLUIE, int(chaos["pluie"]["pieces"]))
-	assert_eq(EconomieDemo.CHAOS_FACTURE, -int(chaos["facture"]["pieces"]))
-	assert_eq(EconomieDemo.CHAOS_POT_COMMUN, int(chaos["pot_commun"]["mise"]))
-	assert_eq(EconomieDemo.CHAOS_TAXE, int(chaos["taxe_premier"]["montant"]))
-	assert_eq(EconomieDemo.CHAOS_TOURNEE, int(chaos["tournee"]["par_joueur"]))
-	assert_eq(EconomieDemo.CHAOS_TOURNEE_MAX, int(chaos["tournee"]["max"]))
-	assert_eq(EconomieDemo.CHAOS_RECUL, int(chaos["recul"]["cases"]))
+		for cle: String in (EconomieDemo.CHAOS.get(c["id"], {}) as Dictionary).keys():
+			assert_eq(float(EconomieDemo.CHAOS[c["id"]][cle]), float(c[cle]), "chaos.%s.%s" % [c["id"], cle])
 	for n: String in (r["gains_mini_jeu_par_rang"] as Dictionary).keys():
 		var attendus: Array = (r["gains_mini_jeu_par_rang"][n] as Array).map(func(x: Variant) -> int: return int(x))
 		assert_eq(EconomieDemo.GAINS_MINI_JEU[int(n)], attendus, "gains à %s joueurs" % n)
 
 
-## Sans option, `Plateau` lance cette partie entière : si elle manque, la télé de secours reste figée sur la visite.
+## Mêmes titres et mêmes phrases que l’annonce du serveur.
+func test_memes_annonces_que_le_serveur() -> void:
+	var source: String = FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../server/src/moteur/evolution-moteur.ts"))
+	assert_ne(source, "", "evolution-moteur.ts introuvable")
+	for id: String in DemoEvolution.TEXTES:
+		assert_true(source.contains(DemoEvolution.TEXTES[id][0]), "titre de « %s »" % id)
+		assert_true(source.contains(DemoEvolution.TEXTES[id][1]), "phrase de « %s »" % id)
+
+
+## Une partie qui évolue : au premier tour, rien d’autre que des gains ; à la fin, tout est ouvert.
+func test_une_partie_qui_evolue() -> void:
+	var demo: DemoPartie = _demo(6, 4)
+	demo.evolue = true
+	assert_eq(demo.etat_public()["plateau"]["nouveautes"], [])
+	assert_eq((demo._offre_station()["offres"] as Array).size(), 0)
+	demo.avance_rapide(1)
+	for j: Dictionary in demo.joueurs:
+		assert_gt(int(j["pieces"]), 0, "le premier tour ne prend rien à personne")
+	demo.avance_rapide(demo.tours_total)
+	assert_eq((demo.etat_public()["plateau"]["nouveautes"] as Array).size(), Evolution.NOUVEAUTES.size())
+
+
+## La table attend quelqu’un : l’état le dit, et aucun compte à rebours ne part.
+func test_une_question_n_a_pas_de_fin() -> void:
+	var demo: DemoPartie = _demo(4, 2)
+	demo.muet = true
+	demo.attendus = ["j1"]
+	var e: Dictionary = demo.etat_public()
+	assert_eq(e["attente"]["joueurs"], ["j1"])
+	assert_null(demo._offre_station()["fenetreFinA"])
+
+
+## Sans option, `Plateau` lance cette partie entière : si elle manque, la télé de secours reste vide.
 func test_la_boucle_autonome_existe() -> void:
 	assert_true(_demo(4, 1).has_method("boucle"))
+
+
+## Arrêté pile devant la boutique sans pouvoir rien y prendre : un message, pas de halte. Fermée, elle n’est qu’une petite case.
+func test_rien_a_portee() -> void:
+	var demo: DemoPartie = _demo(4, 2)
+	var j: Dictionary = demo.joueurs[0]
+	var boutique: String = ""
+	for cid: String in demo.d.ordre_ids:
+		if demo.d.type_case(cid) == "boutique":
+			boutique = cid
+	j["pieces"] = 0
+	assert_true(demo._rien_a_portee(j, boutique, [], false))
+	assert_false(demo._rien_a_portee(j, boutique, [], true), "déjà vue pendant ce tour")
+	j["pieces"] = 100
+	j["nbObjets"] = 0
+	assert_false(demo._rien_a_portee(j, boutique, [], false))
+	demo.evolue = true
+	j["pieces"] = 0
+	assert_false(demo._rien_a_portee(j, boutique, [], false), "encore fermée")

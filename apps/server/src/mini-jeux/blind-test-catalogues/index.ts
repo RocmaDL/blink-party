@@ -1,10 +1,11 @@
 // Généré par scripts/blind-test-catalogue.mjs : ne pas modifier à la main.
-import type { CatalogueBlindTest } from "./types.js";
-import { CATALOGUE_TOP_FR } from "./top-fr.js";
-import { CATALOGUE_TOP_MONDE } from "./top-monde.js";
-import { CATALOGUE_TOUS_TEMPS_FRANCE } from "./tous-temps-france.js";
-import { CATALOGUE_TOUS_TEMPS_MONDE } from "./tous-temps-monde.js";
+import type { MorceauBlindTest } from "./types.js";
+import { MORCEAUX_CHANSONS_FRANCAISES } from "./chansons-francaises.js";
+import { MORCEAUX_ECRANS } from "./ecrans.js";
+import { MORCEAUX_RAP_ET_DANCE } from "./rap-et-dance.js";
+import { MORCEAUX_TUBES_INTERNATIONAUX } from "./tubes-internationaux.js";
 
-export type { CatalogueBlindTest, MorceauBlindTest } from "./types.js";
+export { CATEGORIES_BLIND_TEST, type IdCategorieBlindTest } from "./categories.js";
+export type { MorceauBlindTest } from "./types.js";
 
-export const CATALOGUES_BLIND_TEST: readonly CatalogueBlindTest[] = [CATALOGUE_TOP_FR, CATALOGUE_TOP_MONDE, CATALOGUE_TOUS_TEMPS_FRANCE, CATALOGUE_TOUS_TEMPS_MONDE];
+export const MORCEAUX_BLIND_TEST: readonly MorceauBlindTest[] = [...MORCEAUX_CHANSONS_FRANCAISES, ...MORCEAUX_ECRANS, ...MORCEAUX_RAP_ET_DANCE, ...MORCEAUX_TUBES_INTERNATIONAUX];

@@ -17,14 +17,35 @@ func test_chaos_avant_ses_pieces() -> void:
 	assert_eq(_ids(Regroupement.regrouper(lot)), ["c", "p1+p2"])
 
 
+## Le serveur envoie maintenant le Chaos d’abord (il porte `bon`) : l’ordre reçu est gardé, et l’échange suit le verdict.
+func test_chaos_nouveau_garde_l_ordre() -> void:
+	var c: Dictionary = _e("c", "chaos", {"bon": false})
+	var p1: Dictionary = _e("p1", "pieces", {"joueurId": "a", "delta": -4, "raison": "troc total"})
+	var p2: Dictionary = _e("p2", "pieces", {"joueurId": "b", "delta": 4, "raison": "troc total"})
+	assert_eq(_ids(Regroupement.regrouper([c, p1, p2])), ["c", "p1+p2"])
+	assert_eq(_ids(Regroupement.regrouper([c, _e("s", "scene", {"nom": "echange_pieces"}), p1, p2])), ["c+s", "p1+p2"], "le verdict a déjà dit l’échange")
+	# des pièces d’avant n’ont rien à voir avec lui
+	assert_eq(_ids(Regroupement.regrouper([_e("b", "pieces", {"joueurId": "a", "delta": 4, "raison": "case bleue"}), c])), ["b", "c"])
+
+
+## La nuit et la dernière nouveauté tombent le même tour : un seul moment, dans les deux ordres.
+func test_la_nuit_ne_s_annonce_qu_une_fois() -> void:
+	var n: Dictionary = _e("n", "nouveaute", {"nouveaute": "final"})
+	var c: Dictionary = _e("c", "crepuscule")
+	for lot: Array in [[n, c], [c, n]]:
+		assert_eq(Regroupement.regrouper(lot).size(), 1)
+	assert_eq(Regroupement.regrouper([_e("m", "nouveaute", {"nouveaute": "chaos"}), _e("k", "nouveaute", {"nouveaute": "rouges"})]).size(), 2, "une nouveauté à la fois")
+
+
 func test_notion_du_chaos_puis_chaos_puis_deplacement() -> void:
 	var lot: Array = [_e("n", "notion", {"notion": "chaos"}), _e("c", "chaos"), _e("d1", "deplacement", {"joueurId": "a"}), _e("d2", "deplacement", {"joueurId": "b"})]
 	assert_eq(_ids(Regroupement.regrouper(lot)), ["n", "c", "d1+d2"])
 
 
-func test_roulette_garde_son_suspense() -> void:
-	var lot: Array = [_e("s", "scene", {"nom": "roulette_tarte"}), _e("p", "pieces", {"joueurId": "a", "delta": 4, "raison": "tarte"}), _e("c", "chaos")]
-	assert_eq(_ids(Regroupement.regrouper(lot)), ["s", "c", "p"])
+## Serveur plus ancien : l’échange de pièces rejoint le Chaos qui l’a causé.
+func test_l_echange_suit_le_chaos_d_un_ancien_serveur() -> void:
+	var lot: Array = [_e("s", "scene", {"nom": "echange_pieces"}), _e("p", "pieces", {"joueurId": "a", "delta": 4, "raison": "échange de pièces"}), _e("c", "chaos")]
+	assert_eq(_ids(Regroupement.regrouper(lot)), ["c+s", "p"])
 
 
 func test_objet_avant_ses_effets() -> void:
@@ -40,13 +61,13 @@ func test_achat_vol_station() -> void:
 
 func test_rien_n_est_perdu() -> void:
 	var types: Array = ["message", "pieces", "chaos", "scene", "deplacement", "objet_utilise", "notion", "pas", "blink_achete", "rattrapage", "type_inconnu",
-		"tournesol", "citerne", "citerne_videe", "attraction", "cueillette", "pie", "pousse", "peage", "duel", "duel_resultat", "crepuscule"]
+		"tournesol", "citerne", "citerne_videe", "attraction", "cueillette", "pie", "pousse", "peage", "duel", "duel_resultat", "crepuscule", "nouveaute", "pari_avance"]
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 7
 	for essai: int in range(200):
 		var lot: Array = []
 		for i: int in range(rng.randi_range(1, 14)):
-			lot.append(_e("e%d" % i, types[rng.randi_range(0, types.size() - 1)], {"joueurId": "a", "raison": ["pot commun", "Pousse", "Duel", "Pie"][i % 4], "nom": "roulette_tarte", "texte": "Léa glisse sur une peau de banane."}))
+			lot.append(_e("e%d" % i, types[rng.randi_range(0, types.size() - 1)], {"joueurId": "a", "raison": ["pot commun", "Pousse", "Duel", "Pie"][i % 4], "nom": "echange_pieces", "texte": "Léa glisse sur une peau de banane."}))
 		var vus: Array = []
 		for g: Array in Regroupement.regrouper(lot):
 			for e: Dictionary in g:

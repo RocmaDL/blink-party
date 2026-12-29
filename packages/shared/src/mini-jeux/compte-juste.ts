@@ -11,10 +11,11 @@ export const ID_COMPTE_JUSTE = "compte-juste";
 export const COMPTE_JUSTE_MIN = 0;
 export const COMPTE_JUSTE_MAX = 400;
 
-/** Message envoyé par un téléphone : le nombre de pièces compté (entier). */
-export interface MessageCompteJuste {
-  valeur: number;
-}
+/**
+ * Message envoyé par un téléphone : le nombre de pièces compté (entier). `brouillon` : tapé, pas encore validé. Le serveur garde
+ * le dernier et le compte si le temps s’arrête avant ; `null` l’efface (champ vidé).
+ */
+export type MessageCompteJuste = { valeur: number } | { valeur: number | null; brouillon: true };
 
 /**
  * Ce qu’on fait devant le pot.
@@ -33,8 +34,11 @@ export interface MouvementPiece {
 
 /** Le pot en cours : ce que montrent tous les écrans de la manche. */
 export interface PotCompteJuste {
-  /** Numéro du pot, à partir de 1. Le nombre de pots dépend de la vitesse des joueurs : il n’est pas annoncé. */
+  /** Numéro du pot, à partir de 1, et le nombre de pots de la partie. */
   pot: number;
+  pots: number;
+  /** Pot d’essai (entraînement) : rien ne compte. */
+  essai: boolean;
   /** Le dernier pot de la partie, le plus gros. */
   dernier: boolean;
   /** Points du joueur le plus proche ; la moitié au deuxième, le quart au troisième. Un compte juste vaut double. */
@@ -69,8 +73,9 @@ export type VueTeleCompteJuste =
     })
   | (PotCompteJuste & {
       etape: "saisie";
-      /** Fin de la saisie (ms, horloge du serveur). */
+      /** Fin de la saisie (ms, horloge du serveur), et sa durée. */
       finA: number;
+      dureeMs: number;
       depart: number | null;
       /** Joueurs qui ont déjà répondu (sans révéler leur valeur). */
       repondus: IdJoueur[];
@@ -104,11 +109,14 @@ export type VueTelephoneCompteJuste =
   | (PotCompteJuste & {
       etape: "saisie";
       finA: number;
+      dureeMs: number;
       depart: number | null;
       min: number;
       max: number;
-      /** Valeur déjà envoyée par ce joueur, ou null. Une seule réponse par pot. */
+      /** Valeur validée par ce joueur, ou null. Une seule réponse par pot. */
       valeurEnvoyee: number | null;
+      /** Dernier nombre tapé sans être validé, ou null : il compte si le temps s’arrête, et il revient après une coupure. */
+      brouillon: number | null;
     })
   | (PotCompteJuste & { etape: "revelation"; bonNombre: number; maReponse: number | null; ecart: number | null; gain: number; total: number })
   | { etape: "classement"; rang: number; total: number; points: number; dernier: boolean }

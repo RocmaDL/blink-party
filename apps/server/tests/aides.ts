@@ -1,5 +1,6 @@
 // Aides de test : parties pilotées par une horloge simulée, sans réseau ni base de données.
-import { PLATEAU_ANNEAU_NAVETTES, PLATEAU_POTAGER_SATURNE, type Evenement, type EtatPublic, type EtatPrive, type IdJoueur } from "@blink/shared";
+import { PASSER_APRES_MS, PLATEAU_ANNEAU_NAVETTES, PLATEAU_POTAGER_SATURNE, type Evenement, type EtatPublic, type EtatPrive, type IdJoueur } from "@blink/shared";
+import { jouerDefaut, joueursAttendus } from "../src/moteur/attente-moteur.js";
 import { HorlogeSimulee, type Horloge, type Minuteur } from "../src/moteur/horloge.js";
 import { NOTIONS } from "../src/moteur/notions.js";
 import { GraphePlateau } from "../src/moteur/plateau.js";
@@ -38,9 +39,22 @@ export interface Banc {
   capitaine: IdJoueur;
 }
 
-/** Réglages du jeu sans les événements du plateau (une règle ne dépend pas d’un tirage) ni les paris (le dé part tout de suite). */
+/**
+ * Réglages du jeu sans les événements du plateau (une règle ne dépend pas d’un tirage) ni les paris (le dé part tout de suite),
+ * et plateau ouvert en entier dès le premier tour.
+ */
 export function sansEvenements(r: Reglages = REGLAGES): Reglages {
-  return { ...r, evenements: { ...r.evenements, actif: false }, paris: { ...r.paris, actif: false } };
+  return { ...r, evolution: { actif: false }, evenements: { ...r.evenements, actif: false }, paris: { ...r.paris, actif: false } };
+}
+
+/** Règles d’aujourd’hui, événements et paris compris, avec tout le plateau ouvert dès le premier tour. */
+export function toutOuvert(r: Reglages = REGLAGES): Reglages {
+  return { ...structuredClone(r), evolution: { actif: false } };
+}
+
+/** Le Blink coûte `prix` pièces, quel que soit le nombre de Blinks déjà achetés. */
+export function fixerPrixBlink(banc: Banc, prix: number): void {
+  Object.assign(banc.partie, { reglages: { ...banc.partie.reglages, prix_blink_paliers: [prix] } });
 }
 
 /** Règles d’avant la Clairière : ni Tournesol, ni Citerne, ni attractions, ni duel, ni Crépuscule. */
@@ -51,6 +65,7 @@ export function sansAttractions(r: Reglages = sansEvenements()): Reglages {
 /** Réglages où un seul événement peut être tiré, au tour voulu, avec des montants au choix. */
 export function seulEvenement(id: string, options: { tour?: number; params?: Record<string, number> } = {}): Reglages {
   const r = structuredClone(REGLAGES);
+  r.evolution.actif = false;
   r.evenements.premier_tour = options.tour ?? 1;
   r.evenements.tous_les = 99;
   for (const [cle, e] of Object.entries(r.evenements.liste)) e.actif = cle === id;
@@ -96,14 +111,24 @@ export function creerBanc(options: { humains?: number; bots?: number; graine?: n
   return { partie, horloge, rec, capitaine };
 }
 
-/** Avance l’horloge par pas jusqu’à ce que `condition` soit vraie (ou lève après `maxMs`). */
+/**
+ * Avance l’horloge par pas jusqu’à ce que `condition` soit vraie (ou lève après `maxMs`). Le plateau n’a plus de délai : un
+ * joueur que l’essai ne fait pas jouer est passé au bout de 30 s, comme le ferait le Capitaine.
+ */
 export function avancerJusqua(banc: Banc, condition: () => boolean, maxMs = 6 * 3600_000, pasMs = 250): void {
   let ecoule = 0;
   while (!condition()) {
     if (ecoule > maxMs) throw new Error(`Condition non atteinte après ${maxMs} ms (phase ${banc.partie.s.phase}, tour ${banc.partie.s.tour})`);
     banc.horloge.avancer(pasMs);
     ecoule += pasMs;
+    passerLesEndormis(banc.partie);
   }
+}
+
+/** Joue le choix par défaut de ceux que l’on attend depuis 30 s, comme le Capitaine avec « Passer ». */
+export function passerLesEndormis(p: Partie): void {
+  if (p.enPause || joueursAttendus(p).length === 0) return;
+  if (p.horloge.maintenant() - (p.s.attenteDepuis ?? 0) >= PASSER_APRES_MS) p.transaction(() => jouerDefaut(p));
 }
 
 export function avancerJusquaPhase(banc: Banc, phase: string, maxMs?: number): void {
@@ -130,6 +155,12 @@ export function avancerJusquaEtape(banc: Banc, etape: string, joueurId?: string,
   );
 }
 
+/** Avance jusqu’à la halte du joueur (Station ou attraction) et y entre. */
+export function entrerALaHalte(banc: Banc, joueurId = "j1"): void {
+  avancerJusquaEtape(banc, "halte", joueurId);
+  banc.partie.agir(joueurId, { type: "repondre_halte", entrer: true });
+}
+
 /** Avance jusqu’au choix (objets et dé) du joueur donné. */
 export function avancerJusquaTour(banc: Banc, joueurId: string): void {
   avancerJusquaEtape(banc, "choix", joueurId);
@@ -149,8 +180,8 @@ export function lancerDeImpose(banc: Banc, valeur: number): void {
 export function banc3(options: { humains?: number; graine?: number; notions?: boolean; partie?: Partial<OptionsPartie> } = {}): Banc {
   const banc = creerBanc({ humains: options.humains ?? 3, graine: options.graine ?? 99, partie: { botsActifs: false, ...options.partie } });
   banc.partie.lancer(banc.capitaine);
-  // Les notions sont déjà vues (sauf demande) : les tests de tour ne comptent pas les pauses de lecture.
-  if (options.notions !== true) banc.partie.s.notionsVues = Object.keys(NOTIONS);
+  // Les astuces sont déjà passées deux fois (sauf demande) : les tests de tour ne comptent pas les pauses de lecture.
+  if (options.notions !== true) banc.partie.s.notionsVues = Object.keys(NOTIONS).flatMap((n) => [n, n]);
   jouerOrdrePassage(banc);
   banc.partie.s.ordre = banc.partie.s.joueurs.map((j) => j.id);
   avancerJusquaTour(banc, "j1");

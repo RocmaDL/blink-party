@@ -23,13 +23,14 @@ export function joueursPublics(e: EtatHoteLocal): JoueurPublic[] {
   }));
 }
 
-export function etatPublic(module: ModuleMiniJeu, e: EtatHoteLocal, maintenant: number): EtatPublic {
+/** `entrainement` : ceux qui ont voté pour passer la manche d’essai ; absent, c’est le vrai jeu. */
+export function etatPublic(module: ModuleMiniJeu, e: EtatHoteLocal, maintenant: number, entrainement?: readonly string[]): EtatPublic {
   const d = module.declaration;
-  const sous = e.sousPhase === "jeu" || e.sousPhase === "resultats" ? e.sousPhase : "intro";
+  const sous = e.sousPhase === "jeu" ? (entrainement ? "entrainement" : "jeu") : e.sousPhase === "resultats" ? "resultats" : "intro";
   const js = joueursPublics(e);
   return etatBase("mini_jeu", {
     sousPhase: sous,
-    miniJeu: { id: d.id, nom: d.nom.fr, regle: d.regleEnUnePhrase.fr, numero: 1, sousPhase: sous },
+    miniJeu: { id: d.id, nom: d.nom.fr, regle: d.regleEnUnePhrase.fr, numero: 1, sousPhase: sous, ...(sous === "entrainement" ? { entrainement: { cle: "entrainement:1", passes: [...(entrainement ?? [])], attendus: e.joueurs.filter((j) => j.humain && j.connecte).length } } : {}) },
     joueurs: js,
     classement: js.map((j) => j.id),
     phaseFinA: e.finA,

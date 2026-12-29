@@ -1,0 +1,11 @@
+/* Mini-jeu « Balade ministère » : la carte du monde, commune à la télé et au téléphone. Elle remplit son cadre. */
+.bm-carte { position: absolute; inset: 0; overflow: hidden; background: var(--c-rue); }
+.bm-carte__toile { position: absolute; will-change: transform; }
+.bm-carte__surcouche { position: absolute; inset: 0; pointer-events: none; }
+.bm-carte--tactile { touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.bm-trait { stroke: var(--c-lampe); fill: none; opacity: 0.8; }
+.bm-epingle { animation: bm-planter var(--d-court) var(--courbe-sortie) backwards; }
+@keyframes bm-planter { from { transform: translateY(-14px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .bm-epingle { animation: none; }
+}

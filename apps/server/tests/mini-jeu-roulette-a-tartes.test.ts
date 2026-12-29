@@ -15,7 +15,7 @@ import {
 } from "@blink/shared";
 import { rouletteATartes } from "../src/mini-jeux/roulette-a-tartes.js";
 import { audaceDe, botRoulette, partDeTartes, type ReponseRoulette } from "../src/mini-jeux/roulette-a-tartes-bot.js";
-import { creerBonimenteur, PHRASE_MAX, PHRASES_ROULETTE, type InstantRoulette } from "../src/mini-jeux/roulette-a-tartes-phrases.js";
+import { creerBonimenteur, ETAPES_ESSAI, PHRASE_MAX, PHRASES_ROULETTE, type InstantRoulette } from "../src/mini-jeux/roulette-a-tartes-phrases.js";
 import { Alea } from "../src/moteur/alea.js";
 import { jouerParfait } from "./conformite/mesures.js";
 import { PartieEssai, verifierMiniJeu, type TableEssai } from "./conformite/verifier.js";
@@ -60,6 +60,13 @@ function jusquaProjectile(p: PartieEssai, voulu: ProjectileRoulette): void {
   }
   expect(prochain(p)).toBe(voulu);
 }
+/** Joue la première manche sans sortir personne, puis s’arrête au premier choix de la Dernière fournée. */
+function jusquaFournee(p: PartieEssai): void {
+  for (jusquaChoix(p); tele(p).manche.numero === 1; jusquaChoix(p)) {
+    const solide = [...tele(p).joueurs].sort((a, b) => b.vies - a.vies)[0]!.joueurId;
+    tir(p, prochain(p) === "tarte" ? solide : autreQue(p, tele(p).actifId), { muets: p.joueurs });
+  }
+}
 /** Cherche une partie où le joueur actif a ce gadget dès le premier tour, et la rend au moment de choisir. */
 function avecGadget(t: TableEssai, n: number, gadget: GadgetRoulette, condition: (p: PartieEssai) => boolean = () => true): PartieEssai {
   for (let graine = 1; graine < 200; graine++) {
@@ -94,8 +101,8 @@ const parfait = ({ vue, reponse, joueur }: { vue: VueTelephoneRoulette; reponse:
   if (vue.mode !== "choix") return null;
   const rang = joueurs.findIndex((x) => x.joueurId === joueur);
   const autres = [...joueurs.slice(rang + 1), ...joueurs.slice(0, rang)].filter((x) => x.vies > 0);
-  // Temps rogné par la fin de la partie : le jeu refuse les gadgets.
-  const permis = vue.dureeMs === 12_000 || vue.dureeMs === 7_000;
+  // Trop près de la fin de la partie : le jeu refuse les gadgets.
+  const permis = vue.gadgetsPermis;
   if (permis) {
     if (moi.gadgets.includes("loupe") && vue.vu === null) return { coup, gadget: "loupe" };
     if (moi.gadgets.includes("serviette") && moi.vies < moi.viesMax) return { coup, gadget: "serviette" };
@@ -118,7 +125,7 @@ verifierMiniJeu<VueTelephoneRoulette, ReponseRoulette>(rouletteATartes, {
       expect(charge!.tartes).toBeGreaterThanOrEqual(1);
       expect(charge!.confettis).toBeGreaterThanOrEqual(1);
       expect(charge!.tartes + charge!.confettis).toBe(restants);
-      for (const x of joueurs) expect(x).toMatchObject({ vies: 3, viesMax: 3, points: 0 });
+      for (const x of joueurs) expect(x).toMatchObject({ vies: 2, viesMax: 2, points: 0 });
       jusquaChoix(p);
       expect(tele(p).charge).toBeNull();
       const { actifId } = tele(p);
@@ -141,9 +148,9 @@ verifierMiniJeu<VueTelephoneRoulette, ReponseRoulette>(rouletteATartes, {
       expect(tele(p).actifId).toBe(actifId);
       expect(tel(p, actifId).gainSoi).toBe(200);
       expect(tir(p, null).rejoue).toBe(true);
-      expect(ligne(p, actifId)).toMatchObject({ points: 300, vies: 3 });
+      expect(ligne(p, actifId)).toMatchObject({ points: 300, vies: 2 });
       expect(tir(p, null)).toMatchObject({ projectile: "tarte", rejoue: false, degats: 1, elimine: false });
-      expect(ligne(p, actifId)).toMatchObject({ points: 300, vies: 2, tartes: 1 });
+      expect(ligne(p, actifId)).toMatchObject({ points: 300, vies: 1, tartes: 1 });
       jusquaChoix(p);
       expect(tele(p).actifId).not.toBe(actifId);
     },
@@ -173,49 +180,111 @@ verifierMiniJeu<VueTelephoneRoulette, ReponseRoulette>(rouletteATartes, {
       expect(tele(p).actifId).not.toBe(actifId);
     },
     "un éliminé qui devine trois tirs de suite revient avec une vie, une seule fois": (t) => {
-      const p = t.partie(3, { graine: 3 });
-      jusquaChoix(p);
       const victime = "j2";
-      // Tout le monde vise j2 dès que c’est une tarte, et se vise sinon.
-      const coup = (muets: string[] = []) => (jusquaChoix(p), tir(p, prochain(p) === "tarte" ? (ligne(p, victime).vies > 0 ? victime : [...tele(p).joueurs].sort((a, b) => b.vies - a.vies)[0]!.joueurId) : null, { muets }));
-      for (let i = 0; i < 30 && ligne(p, victime).vies > 0; i++) {
-        coup(["j2"]);
-        if (ligne(p, victime).vies > 0) jusquaChoix(p);
+      let retours = 0;
+      // La première manche est trop courte pour sortir et revenir : tout se passe à la Dernière fournée, quand le canon s’y prête.
+      for (let graine = 1; graine <= 400 && retours < 3; graine++) {
+        const p = t.partie(4, { graine });
+        jusquaFournee(p);
+        // Tout le monde vise j2 dès que c’est une tarte, puis un autre ; et se vise sinon. Rend faux si la partie est finie.
+        const coup = (muets: string[] = []): boolean => {
+          p.jusqua(() => !enJeu(p) || mode(p) === "choix", "le tir suivant");
+          if (!enJeu(p)) return false;
+          const autre = tele(p).actifId === victime || ligne(p, victime).vies === 0 ? autreQue(p, tele(p).actifId, victime) : victime;
+          tir(p, prochain(p) === "tarte" ? autre : null, { muets });
+          return true;
+        };
+        while (ligne(p, victime).vies > 0 && coup([victime]));
+        if (ligne(p, victime).vies > 0) continue;
+        expect(tele(p).verdict).toMatchObject({ elimine: true, cibleId: victime, revenantId: null });
+        expect(ligne(p, victime)).toMatchObject({ vies: 0, serie: 0 });
+        let justes = 0;
+        while (justes < ROULETTE_PARIS_POUR_REVENIR && coup()) {
+          justes++;
+          if (justes < ROULETTE_PARIS_POUR_REVENIR) expect(ligne(p, victime)).toMatchObject({ vies: 0, serie: justes });
+        }
+        if (justes < ROULETTE_PARIS_POUR_REVENIR) continue;
+        expect(tele(p).verdict!.revenantId).toBe(victime);
+        expect(ligne(p, victime)).toMatchObject({ vies: 1, serie: null });
+        // Éliminé de nouveau : plus de série, il ne reviendra pas.
+        while (ligne(p, victime).vies > 0 && coup([victime]));
+        if (ligne(p, victime).vies > 0) continue;
+        expect(ligne(p, victime).serie).toBeNull();
+        retours++;
       }
-      expect(tele(p).verdict).toMatchObject({ elimine: true, cibleId: victime, revenantId: null });
-      expect(ligne(p, victime)).toMatchObject({ vies: 0, serie: 0 });
-      for (let i = 1; i <= ROULETTE_PARIS_POUR_REVENIR; i++) {
-        const v = coup();
-        if (i < ROULETTE_PARIS_POUR_REVENIR) expect(ligne(p, victime)).toMatchObject({ vies: 0, serie: i });
-        else expect(v.revenantId).toBe(victime);
-      }
-      expect(ligne(p, victime)).toMatchObject({ vies: 1, serie: null });
-      jusquaChoix(p);
-      // Éliminé de nouveau : plus de série, il ne reviendra pas.
-      for (let i = 0; i < 30 && ligne(p, victime).vies > 0; i++) coup(["j2"]);
-      expect(ligne(p, victime).serie).toBeNull();
+      expect(retours).toBe(3);
     },
     "la Dernière fournée : tout le monde revient, le canon est chargé en crème, et elle finit la partie": (t) => {
-      for (const [n, vies] of [[3, 2], [8, 1]] as const) {
+      for (const n of [3, 8]) {
         const p = bots(t, n, 11);
+        expect(titres(p).at(-1)).toBe("Dernière fournée");
         const debut = instants(p).find((v) => v.manche.titre === "Dernière fournée")!;
         expect(debut.mode).toBe("charge");
-        expect(debut.joueurs.map((x) => x.vies)).toEqual(Array(n).fill(vies));
-        expect(debut.charge!.tartes).toBeGreaterThan(debut.charge!.confettis);
+        expect(debut.joueurs.map((x) => x.vies)).toEqual(Array(n).fill(1));
+        // De la crème à ras bord : plus de la moitié de tartes, ou la moitié quand le canon est minuscule.
+        expect(debut.charge!.tartes).toBeGreaterThanOrEqual(debut.charge!.confettis);
         const finale = p.vues.map((v) => v.vue as Tele<"manche">).filter((v) => v.etape === "manche" && v.derniere);
         expect(finale.length).toBeGreaterThan(0);
-        expect(["Dernière fournée", "Rab de crème"]).toContain(finale[0]!.manche.titre);
+        expect(finale[0]!.manche).toEqual({ numero: 2, titre: "Dernière fournée" });
         expect(finale[0]!.joueurs.find((x) => x.joueurId === finale[0]!.gagnantId)!.vies).toBeGreaterThan(0);
       }
     },
-    "un gagnant par manche : il ne reste que lui, et chaque téléphone dit sa place": (t) => {
-      const p = t.partie(3, { humains: 0, graine: 2 });
-      p.jusqua(() => p.vue<VueTeleRoulette>("tele").etape === "manche", "la fin d’une manche");
+    "la première manche fait un tour de table, annoncé à l’écran à petite table, et le plus de vies l’emporte": (t) => {
+      for (const n of [3, 4, 5, 6]) {
+        const p = t.partie(n, { graine: 4 });
+        const passages: string[] = [];
+        const annonces: string[] = [];
+        // Personne ne perd rien : les confettis d’un voisin, jamais les siens ; une tarte va toujours à la même personne.
+        while (p.vue<VueTeleRoulette>("tele").etape === "jeu") {
+          if (mode(p) === "choix") {
+            passages.push(tele(p).actifId);
+            annonces.push(tele(p).manche.titre);
+            tir(p, autreQue(p, tele(p).actifId), { muets: p.joueurs });
+          }
+          p.jusqua(() => p.vue<VueTeleRoulette>("tele").etape !== "jeu" || mode(p) === "choix", "la suite");
+        }
+        const v = p.vue<Tele<"manche">>("tele");
+        expect(v).toMatchObject({ etape: "manche", manche: { numero: 1, titre: "Manche 1" }, derniere: false });
+        // Jusqu’à cinq, le tour est entier : on ne saute que les éliminés. Au-delà, l’heure peut l’écourter, et l’écran ne promet rien.
+        expect(new Set(passages).size).toBe(passages.length);
+        const sortis = v.joueurs.filter((x) => x.vies === 0 && !passages.includes(x.joueurId)).length;
+        expect(passages.length + sortis).toBeGreaterThanOrEqual(n <= 5 ? n : 3);
+        expect(new Set(annonces)).toEqual(new Set([n <= 5 ? "Un tour de table" : "Manche 1"]));
+        const max = Math.max(...v.joueurs.map((x) => x.vies));
+        expect(v.joueurs.find((x) => x.joueurId === v.gagnantId)!.vies).toBe(max);
+        const places = p.joueurs.map((id) => p.vue<Tel<"manche">>(id).place);
+        expect([...places].sort()).toEqual(p.joueurs.map((_, i) => i + 1));
+        expect(p.vue<Tel<"manche">>(v.gagnantId)).toMatchObject({ place: 1, points: v.joueurs.find((x) => x.joueurId === v.gagnantId)!.points });
+      }
+    },
+    "la Dernière fournée se joue jusqu’au dernier en jeu": (t) => {
+      const p = t.partie(4, { humains: 0, graine: 2 });
+      p.jusqua(() => p.vue<Tele<"manche">>("tele").etape === "manche" && p.vue<Tele<"manche">>("tele").derniere, "la fin de la Dernière fournée");
       const v = p.vue<Tele<"manche">>("tele");
       expect(v.joueurs.filter((x) => x.vies > 0).map((x) => x.joueurId)).toEqual([v.gagnantId]);
-      const places = p.joueurs.map((id) => p.vue<Tel<"manche">>(id).place);
-      expect([...places].sort()).toEqual([1, 2, 3]);
-      expect(p.vue<Tel<"manche">>(v.gagnantId)).toMatchObject({ place: 1, points: v.joueurs.find((x) => x.joueurId === v.gagnantId)!.points });
+    },
+    "avec une seule vie, aucun gadget inutile : ni serviette, ni double crème": (t) => {
+      const sortis = [1, 2, 3].flatMap((graine) => instants(bots(t, 5, graine)).filter((v) => v.manche.numero === 2).flatMap((v) => v.joueurs.flatMap((x) => x.gadgets)));
+      expect(new Set(sortis)).toEqual(new Set(["loupe", "gouteur", "ficelle"]));
+    },
+    "à l’essai, un gadget sort dès le premier tir, puisque la télé l’explique": (t) => {
+      const p = t.partie(3, { graine: 3, entrainement: true });
+      p.jusqua(() => p.vue<Tele<"jeu">>("tele").mode === "choix", "le premier tir de l’essai");
+      const actif = p.vue<Tele<"jeu">>("tele").actifId;
+      expect(p.vue<{ gadgetsPermis: boolean }>(actif).gadgetsPermis).toBe(true);
+    },
+    "l’essai : un canon de quatre, une consigne par tir, puis la vraie partie": (t) => {
+      const p = t.partie(4, { humains: 0, graine: 3, entrainement: true });
+      p.finir();
+      const vues = instants(p);
+      expect(new Set(vues.map((v) => v.manche.titre))).toEqual(new Set(["Essai"]));
+      expect(vues[0]!.charge).toEqual({ tartes: 2, confettis: 2 });
+      expect(vues[0]!.phrase).toBe(ETAPES_ESSAI.charge);
+      expect(vues.filter((v) => v.mode === "charge")).toHaveLength(1);
+      const tirs = vues.filter((v) => v.mode === "verdict").length;
+      expect(tirs).toBeGreaterThanOrEqual(3);
+      expect(tirs).toBeLessThanOrEqual(4);
+      expect(vues.find((v) => v.mode === "choix")!.phrase).toMatch(/ choisit une cible\. Les autres parient\.$/);
     },
   },
 
@@ -253,7 +322,7 @@ verifierMiniJeu<VueTelephoneRoulette, ReponseRoulette>(rouletteATartes, {
         if (parieur) gains.push(v.gains.find((x) => x.joueurId === "j1")?.gain ?? 0);
         p.jusqua(() => mode(p) !== "verdict", "la suite");
       }
-      expect(gains).toEqual([20, 40, 60, 0, 20]);
+      expect(gains).toEqual([20, 50, 80, 0, 20]);
     },
     "à chaque élimination, ceux qui restent et qui ont joué gagnent des points ; un joueur muet n’en a jamais": (t) => {
       const p = t.partie(4, { graine: 5 });
@@ -374,7 +443,7 @@ verifierMiniJeu<VueTelephoneRoulette, ReponseRoulette>(rouletteATartes, {
     "les bots visent, parient et se servent des cinq gadgets": (t) => {
       const vus = new Set<string>();
       const cibles = { soi: 0, autre: 0 };
-      for (const graine of [1, 2, 3, 4, 5, 6]) {
+      for (let graine = 1; graine <= 24; graine++) {
         const p = bots(t, 5, graine);
         for (const { message, joueur } of p.messages) {
           const m = message as { gadget?: string; pari?: string; cible?: string };
@@ -394,7 +463,7 @@ verifierMiniJeu<VueTelephoneRoulette, ReponseRoulette>(rouletteATartes, {
         const depuis = new Map(instants(p).filter((v) => v.mode === "choix").map((v) => [v.coup, v]));
         for (const { message, a } of p.messages) {
           const v = depuis.get((message as { coup: number }).coup);
-          if (v && v.dureeMs === 12_000) delais.push(a - v.a);
+          if (v && v.dureeMs === 60_000) delais.push(a - v.a);
         }
       }
       expect(delais.length).toBeGreaterThan(100);
@@ -412,12 +481,23 @@ verifierMiniJeu<VueTelephoneRoulette, ReponseRoulette>(rouletteATartes, {
       p.deconnecter(parti);
       expect(tele(p).mode).toBe("choix");
       expect(tele(p).actifId).not.toBe(parti);
-      expect(ligne(p, parti).vies).toBe(3);
+      expect(ligne(p, parti).vies).toBe(2);
       const avant = instants(p).length;
       p.jusqua(() => ligne(p, parti).vies === 0 || !enJeu(p), "sa sortie");
       // Personne ne l’a éliminé d’une tarte : il a manqué deux tours.
       expect(instants(p).slice(avant).some((v) => v.verdict?.cibleId === parti)).toBe(false);
       expect(instants(p).filter((v) => v.actifId === parti)).toHaveLength(2);
+    },
+    "le joueur actif s’en va pendant son propre gadget : son tour passe dès la fin du gadget, sans l’attendre une minute": (t) => {
+      const p = avecGadget(t, 4, "loupe");
+      const parti = tele(p).actifId;
+      expect(sortir(p, parti, "loupe")).toBeNull();
+      expect(mode(p)).toBe("gadget");
+      p.deconnecter(parti);
+      const depuis = p.maintenant;
+      p.jusqua(() => mode(p) === "choix", "le tour suivant");
+      expect(p.maintenant - depuis).toBeLessThan(4_000);
+      expect(tele(p).actifId).not.toBe(parti);
     },
     "le dernier parieur attendu s’en va : le canon tourne tout de suite": (t) => {
       const p = t.partie(4);
@@ -474,9 +554,9 @@ verifierMiniJeu<VueTelephoneRoulette, ReponseRoulette>(rouletteATartes, {
   },
 
   bornes: {
-    "à 3 joueurs : trois vies, trois rangs": (t) => {
+    "à 3 joueurs : deux vies, trois rangs": (t) => {
       const p = t.partie(3);
-      expect(tele(p).joueurs.map((x) => [x.joueurId, x.vies])).toEqual([["j1", 3], ["j2", 3], ["j3", 3]]);
+      expect(tele(p).joueurs.map((x) => [x.joueurId, x.vies])).toEqual([["j1", 2], ["j2", 2], ["j3", 2]]);
       expect(p.finir()).toHaveLength(3);
       expect(p.vue<Tele<"resultats">>("tele").classement).toHaveLength(3);
     },
@@ -497,27 +577,73 @@ verifierMiniJeu<VueTelephoneRoulette, ReponseRoulette>(rouletteATartes, {
   },
 
   temps: {
-    "personne ne touche son téléphone : la partie va au bout, sans un point, et ne couronne personne": (t) => {
+    "personne ne touche son téléphone : la partie finit d’elle-même, sans un point, et ne couronne personne": (t) => {
       for (const n of [3, 8]) {
         const p = t.partie(n);
         const { finJeuA } = p;
         p.finir();
-        expect(p.temps).toBeGreaterThanOrEqual(300_000);
         expect(p.maintenant).toBeLessThan(finJeuA);
+        // Chaque question est restée ouverte une minute entière, la dernière comprise.
+        for (const v of instants(p)) if (v.mode === "choix") expect(v.dureeMs).toBe(60_000);
         expect(p.vue<Tele<"resultats">>("tele").issue).toEqual({ gagnant: false, departage: "Personne n’a marqué de point\u00a0: rangs tirés au sort." });
       }
     },
-    "la cible choisie, il reste 4 s pour parier, et l’écran le montre": (t) => {
-      const p = t.partie(4);
-      jusquaChoix(p);
-      expect(tele(p).finA - instants(p).at(-1)!.a).toBe(12_000);
-      p.avancer(2_000);
+    "60 s pour viser, et autant après un gadget ; la cible choisie, il en reste 10 pour parier": (t) => {
+      const p = avecGadget(t, 4, "loupe");
+      const { actifId } = tele(p);
+      expect(tele(p).finA - p.maintenant).toBe(60_000);
+      sortir(p, actifId, "loupe");
+      jusquaMode(p, "choix");
+      expect(tele(p).finA - p.maintenant).toBe(60_000);
+      p.avancer(20_000);
       const { coup } = tele(p);
-      viser(p, tele(p).actifId);
-      expect(tele(p)).toMatchObject({ mode: "choix", coup, finA: p.maintenant + 4_000 });
+      viser(p, actifId);
+      expect(tele(p)).toMatchObject({ mode: "choix", coup, finA: p.maintenant + 10_000 });
       expect(tel(p, "j1").finA).toBe(tele(p).finA);
-      p.avancer(4_000);
+      p.avancer(10_000);
       expect(tele(p).mode).toBe("tir");
+    },
+    "qui laisse passer deux tirs sans parier n’est plus attendu, et l’est de nouveau dès qu’il parie": (t) => {
+      const p = t.partie(4, { graine: 9 });
+      const attendu: boolean[] = [];
+      for (let i = 0; i < 8 && attendu.length < 5; i++) {
+        jusquaChoix(p);
+        const { actifId } = tele(p);
+        const [muet, ...parieurs] = p.joueurs.filter((id) => id !== actifId && id !== "j4").concat("j4").reverse() as [string, ...string[]];
+        if (actifId === "j4") {
+          tir(p, autreQue(p, "j4"));
+          continue;
+        }
+        for (const id of parieurs) parier(p, id, "tarte");
+        viser(p, autreQue(p, actifId));
+        attendu.push(mode(p) === "choix");
+        // Au troisième tir, il parie juste après : trop tard pour celui-ci, mais au suivant il parie à temps.
+        if (attendu.length === 4) expect(parier(p, muet, "tarte")).toBe("Les paris sont fermés.");
+        jusquaMode(p, "verdict");
+      }
+      expect(attendu.slice(0, 2)).toEqual([true, true]);
+      expect(attendu.slice(2)).not.toContain(true);
+    },
+    "trop près de la fin, plus de gadget, et le téléphone le sait": (t) => {
+      // Personne ne touche son téléphone, puis quelqu’un sort un gadget au dernier moment : il redonnerait une minute pour viser.
+      const fin = (graine: number): PartieEssai | null => {
+        const p = t.partie(8, { graine });
+        for (;;) {
+          p.jusqua(() => !enJeu(p) || mode(p) === "choix", "le tir suivant");
+          if (!enJeu(p)) return null;
+          const { actifId } = tele(p);
+          if (!tel(p, actifId).gadgetsPermis && ligne(p, actifId).gadgets.length > 0) return p;
+          p.jusqua(() => mode(p) !== "choix", "la suite");
+        }
+      };
+      let p: PartieEssai | null = null;
+      for (let graine = 1; graine <= 60 && !p; graine++) p = fin(graine);
+      if (!p) throw new Error("aucune partie n’arrive assez près de la fin");
+      const { actifId } = tele(p);
+      const gadget = ligne(p, actifId).gadgets[0]!;
+      const refus = gadget === "ficelle" ? sortir(p, actifId, gadget, autreQue(p, actifId)) : sortir(p, actifId, gadget);
+      expect(refus).toBe("Plus le temps, vise quelqu’un\u00a0!");
+      expect(viser(p, actifId)).toBeNull();
     },
     "phase raccourcie par le moteur : la Dernière fournée a lieu, et la partie finit d’elle-même": (t) => {
       for (const dureeJeuMs of [60_000, 120_000]) {
@@ -588,6 +714,7 @@ verifierMiniJeu<VueTelephoneRoulette, ReponseRoulette>(rouletteATartes, {
     },
     "téléphone d’un éliminé : combien de paris justes le ramènent": async (t) => {
       const p = t.partie(3, { graine: 3 });
+      jusquaFournee(p);
       for (let i = 0; i < 40 && ligne(p, "j2").vies > 0; i++) {
         jusquaChoix(p);
         const solide = [...tele(p).joueurs].sort((a, b) => b.vies - a.vies)[0]!.joueurId;
@@ -608,7 +735,7 @@ verifierMiniJeu<VueTelephoneRoulette, ReponseRoulette>(rouletteATartes, {
       jusquaProjectile(p, "tarte");
       const pseudo = (id: string) => p.etat.joueurs.find((x) => x.id === id)!.pseudo;
       const { actifId } = tele(p);
-      expect(await p.ecran("tele")).toContain(`${pseudo(actifId)} choisit`);
+      expect(await p.ecran("tele")).toMatch(new RegExp(`${pseudo(actifId)}\\s+Choisit sa cible`));
       const cible = autreQue(p, actifId);
       tir(p, cible);
       expect(await p.ecran("tele")).toContain(`Splatch\u00a0! ${pseudo(cible)}`);
@@ -680,15 +807,30 @@ describe("roulette à tartes : le secret du canon", () => {
 describe("roulette à tartes : gadgets", () => {
   const table: TableEssai = { partie: (n, options) => new PartieEssai(rouletteATartes, n, options) };
 
+  /** Une partie à trois où la première tarte est prête, et où le joueur suivant tient ce gadget. */
+  const avecSuivant = (gadget: GadgetRoulette): PartieEssai => {
+    for (let graine = 1; graine < 400; graine++) {
+      const p = new PartieEssai(rouletteATartes, 3, { graine });
+      jusquaChoix(p);
+      const suivant = p.joueurs[(p.joueurs.indexOf(tele(p).actifId) + 1) % 3]!;
+      if (prochain(p) === "tarte" && ligne(p, suivant).gadgets.includes(gadget)) return p;
+    }
+    throw new Error(`aucune partie où le suivant a ${gadget}`);
+  };
+
   it("la serviette rend une vie, sans dépasser le départ", () => {
-    const p = avecGadget(table, 3, "serviette", (x) => prochain(x) === "tarte");
-    const { actifId } = tele(p);
-    tir(p, null);
-    expect(ligne(p, actifId).vies).toBe(2);
-    p.jusqua(() => mode(p) === "choix" && tele(p).actifId === actifId, "son tour");
-    const { vies } = ligne(p, actifId);
+    const entier = avecGadget(table, 3, "serviette");
+    expect(sortir(entier, tele(entier).actifId, "serviette")).toBe("Toutes tes vies sont déjà là.");
+    // Entarté avant son tour, on s’essuie quand la manivelle arrive.
+    const p = avecSuivant("serviette");
+    const premier = tele(p).actifId;
+    const actifId = p.joueurs[(p.joueurs.indexOf(premier) + 1) % 3]!;
+    tir(p, actifId);
+    expect(ligne(p, actifId).vies).toBe(1);
+    jusquaChoix(p);
+    expect(tele(p).actifId).toBe(actifId);
     expect(sortir(p, actifId, "serviette")).toBeNull();
-    expect(ligne(p, actifId).vies).toBe(vies + 1);
+    expect(ligne(p, actifId).vies).toBe(2);
     expect(ligne(p, actifId).gadgets).not.toContain("serviette");
   });
 
@@ -729,9 +871,10 @@ describe("roulette à tartes : gadgets", () => {
       jusquaMode(p, "choix");
       const v = tir(p, cible);
       expect(v.degats).toBe(voulu === "tarte" ? 2 : 0);
-      expect(ligne(p, cible).vies).toBe(voulu === "tarte" ? 1 : 3);
+      expect(ligne(p, cible).vies).toBe(voulu === "tarte" ? 0 : 2);
       expect(tele(p).doubleCreme).toBe(false);
-      if (voulu === "tarte") expect(v.gains).toContainEqual({ joueurId: actifId, gain: 200 });
+      // 100 par vie, et sa part de l’élimination.
+      if (voulu === "tarte") expect(v.gains).toContainEqual({ joueurId: actifId, gain: 350 });
     }
   });
 
@@ -790,7 +933,7 @@ describe("roulette à tartes : départs en série", () => {
 });
 
 describe("roulette à tartes : durée et équilibre", () => {
-  // Le banc le mesure sur cinq parties à 3 joueurs. Ici, toutes les tailles, et assez de parties pour voir trois gadgets de suite.
+  // Le banc le mesure sur cinq parties à 3 joueurs. Ici, toutes les tailles, et assez de parties pour voir deux gadgets de suite.
   it("même quand tous les gadgets sortent, personne n’attend plus de 15 s entre deux gestes", { timeout: 60_000 }, () => {
     let pire = 0;
     let rafales = 0;
@@ -803,22 +946,24 @@ describe("roulette à tartes : durée et équilibre", () => {
         for (let k = 1; k < instantsDe.length; k++) pire = Math.max(pire, instantsDe[k]! - instantsDe[k - 1]!);
       }
       const liste = instants(p);
-      rafales += liste.filter((v, k) => v.mode === "gadget" && liste[k + 2]?.mode === "gadget" && liste[k + 4]?.mode === "gadget").length;
+      rafales += liste.filter((v, k) => v.mode === "gadget" && liste[k + 2]?.mode === "gadget").length;
       for (const v of liste) expect(v.dureeMs, v.mode).toBeGreaterThanOrEqual({ charge: 3_300, choix: 3_000, gadget: 1_500, tir: 2_500, verdict: 2_900 }[v.mode]);
     }
-    expect(rafales, "parties où trois gadgets se suivent").toBeGreaterThan(0);
+    expect(rafales, "fois où deux gadgets se suivent").toBeGreaterThan(0);
     expect(pire).toBeLessThanOrEqual(15_000);
   });
 
-  it("200 parties de bots, de 3 à 8 joueurs : de 300 à 380 s, sans jamais attendre la coupure du moteur", { timeout: 60_000 }, () => {
+  it("200 parties de bots, de 3 à 8 joueurs : 2 min 30 environ à quatre, 6 au plus à huit", { timeout: 60_000 }, () => {
     const parTable = new Map<number, { premierEnHaut: number; premiers: number; debutant: number }>();
+    const durees = new Map<number, number[]>();
     let surSoi = 0;
     let tirs = 0;
     for (let i = 0; i < 204; i++) {
       const n = 3 + (i % 6);
       const p = jouer(n, (i + 1) * 7919);
-      expect(p.temps, `${n} joueurs, partie ${i}`).toBeGreaterThanOrEqual(300_000);
-      expect(p.temps, `${n} joueurs, partie ${i}`).toBeLessThanOrEqual(380_000);
+      expect(p.temps, `${n} joueurs, partie ${i}`).toBeGreaterThanOrEqual(60_000);
+      expect(p.temps, `${n} joueurs, partie ${i}`).toBeLessThanOrEqual(360_000);
+      durees.set(n, [...(durees.get(n) ?? []), p.temps]);
       const s = parTable.get(n) ?? { premierEnHaut: 0, premiers: 0, debutant: 0 };
       const premier = verdicts(p).find((v) => v.elimine)?.cibleId;
       if (premier) {
@@ -832,6 +977,11 @@ describe("roulette à tartes : durée et équilibre", () => {
         if (v.tireurId === v.cibleId) surSoi++;
       }
     }
+    const moyenne = (n: number) => durees.get(n)!.reduce((a, b) => a + b, 0) / durees.get(n)!.length;
+    expect(moyenne(3)).toBeGreaterThan(90_000);
+    expect(moyenne(4)).toBeGreaterThan(120_000);
+    expect(moyenne(4)).toBeLessThan(180_000);
+    expect(moyenne(8)).toBeLessThan(300_000);
     const total = [...parTable.values()].reduce((a, s) => ({ premierEnHaut: a.premierEnHaut + s.premierEnHaut, premiers: a.premiers + s.premiers, debutant: a.debutant + s.debutant }));
     // Éliminé le premier, on finit encore souvent dans la première moitié.
     expect(total.premierEnHaut / total.premiers).toBeGreaterThan(0.25);
@@ -901,7 +1051,7 @@ describe("roulette à tartes : bots", () => {
 });
 
 describe("roulette à tartes : phrases", () => {
-  const toutes = Object.entries(PHRASES_ROULETTE).flatMap(([instant, liste]) => liste.map((texte) => ({ instant: instant as InstantRoulette, texte })));
+  const toutes = [...Object.entries(PHRASES_ROULETTE).flatMap(([instant, liste]) => liste.map((texte) => ({ instant: instant as InstantRoulette, texte }))), ...[ETAPES_ESSAI.charge, ...ETAPES_ESSAI.tirs].map((texte) => ({ instant: null, texte }))];
 
   it("au moins quarante phrases, toutes différentes, de soixante caractères au plus avec les plus longs pseudos", () => {
     expect(toutes.length).toBeGreaterThanOrEqual(40);
@@ -929,8 +1079,8 @@ describe("roulette à tartes : phrases", () => {
       expect(new Set(dites).size, `partie ${graine}`).toBe(dites.length);
     }
     const dire = creerBonimenteur((l) => [...l]);
-    for (const texte of [...PHRASES_ROULETTE.rab].reverse()) expect(dire("rab")).toBe(texte);
-    expect(dire("rab")).toBe("");
+    for (const texte of [...PHRASES_ROULETTE.passeFicelle].reverse()) expect(dire("passeFicelle", "", "Tom")).toBe(texte.replaceAll("{c}", "Tom"));
+    expect(dire("passeFicelle", "", "Tom")).toBe("");
   });
 
   it("un pseudo piégé reste tel quel", () => {

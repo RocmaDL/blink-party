@@ -288,15 +288,17 @@ func test_rien_ne_cache_la_case_de_l_attraction() -> void:
 			_demo.actif = "j2"
 			_demo.joueur("j2")["position"] = cid
 			_demo.etape = "attraction"
-			_demo.attraction = {"id": id, "joueurId": "j2", "nom": DemoAttractions.NOMS[id], "consigne": "Que faire\u00a0?", "options": [], "finA": Time.get_ticks_msec() + 12000.0}
+			_demo.attraction = {"id": id, "joueurId": "j2", "nom": DemoAttractions.NOMS[id], "consigne": "Que faire\u00a0?", "options": []}
 			if id == "cueillette":
 				_demo.attraction["cueillette"] = {"panier": 6, "cueillies": 2, "pommes": 6}
 			_demo.attraction["options"] = DemoAttractions.options(_demo, _demo.joueur("j2"), id)
+			_demo.attendus = ["j2"]
 			_p.partie.recevoir_etat(_demo.etat_public())
 			await wait_seconds(0.5)
 			_p.camera.snap()
 			_verifier_les_cases([cid], "%s%s" % [DemoAttractions.NOMS[id], ", téléphone montré" if tel else ""])
 			_demo.etape = "fin"
+			_demo.attendus = []
 			_p.partie.recevoir_etat(_demo.etat_public())
 			await wait_seconds(0.3)
 

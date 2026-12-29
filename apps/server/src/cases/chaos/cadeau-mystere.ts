@@ -1,14 +1,21 @@
-import type { ModuleChaos } from "./contrat.js";
+import { nPieces } from "../../attractions/contrat.js";
+import { nombre, type ModuleChaos } from "./contrat.js";
 
+/** L’objet reste secret : la phrase ne le nomme pas. Au dernier tour, il ne servirait plus. */
 export const cadeauMystere: ModuleChaos = {
   id: "cadeau_mystere",
-  nom: "Cadeau mystère",
+  nom: "Colis mystère",
   bon: true,
-  gros: false,
-  dureeSceneSecondes: 4,
-  resoudre({ api, joueur }) {
-    const objet = api.donnerObjetGratuit(joueur.id, "chaos");
-    if (objet === null) api.gagnerPieces(joueur.id, api.reglages.cases.cadeau_pieces_si_plein, "colis (inventaire plein)");
-    return `${joueur.pseudo} trouve un colis.`;
+  possible: ({ api }) => !api.dernierTour,
+  preparer({ api, joueur, params }) {
+    const max = api.reglages.inventaire_max;
+    const gain = nombre(params, "pieces_si_plein");
+    const plein = joueur.inventaire.length >= max;
+    return {
+      description: plein ? `${joueur.pseudo} a déjà ${max}\u00a0objets et gagne ${nPieces(gain)}.` : `${joueur.pseudo} reçoit un objet surprise.`,
+      appliquer: () => {
+        if (plein || api.donnerObjetGratuit(joueur.id, "chaos") === null) api.gagnerPieces(joueur.id, gain, "colis (sac plein)");
+      },
+    };
   },
 };

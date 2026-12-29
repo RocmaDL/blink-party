@@ -2,7 +2,7 @@
 // moteur), jusqu’à son maximum. S’arrêter pile dessus gagne tout. Un vol, un péage, un duel, un Blink ou un objet de la
 // Station ne passent pas par elle.
 import type { IdJoueur } from "@blink/shared";
-import { presenterNotionSiNouvelle } from "./notions.js";
+import { presenterNotion } from "./notions.js";
 import type { Partie } from "./partie.js";
 
 export function citerneActive(p: Partie): boolean {
@@ -21,7 +21,7 @@ export function verserCiterne(p: Partie, joueurId: IdJoueur | null, montant: num
   p.s.citerne += verse;
   p.evenement({ type: "citerne", joueurId, delta: verse, total: p.s.citerne });
   // Première perte : on dit où vont les pièces. Seulement à l’étape « case », où la télé a le temps de le lire.
-  if (p.s.phase === "tour_joueur" && p.s.etape === "case") presenterNotionSiNouvelle(p, "citerne");
+  if (p.s.phase === "tour_joueur" && p.s.etape === "case") presenterNotion(p, "citerne");
 }
 
 /** Mises perdues (paris-moteur.ts) : elles coulent sans leur scène à la télé. Renvoie le nouveau total, null s’il ne change pas. */
@@ -53,5 +53,5 @@ export function viderCiterne(p: Partie, joueurId: IdJoueur): void {
   p.s.citerne = p.reglages.attractions.citerne.reste;
   p.evenement({ type: "citerne_videe", joueurId, montant, total: p.s.citerne });
   p.api.gagnerPieces(joueurId, montant, "Citerne");
-  if (p.s.phase === "tour_joueur" && p.s.etape === "case") presenterNotionSiNouvelle(p, "citerne");
+  if (p.s.phase === "tour_joueur" && p.s.etape === "case") presenterNotion(p, "citerne");
 }

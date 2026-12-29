@@ -8,10 +8,9 @@ import type { IssueMiniJeu } from "./issue.js";
 
 export const ID_ROULETTE_A_TARTES = "roulette-a-tartes";
 
-/** Vies au départ : trois à petite table, deux à partir de six joueurs, pour que chacun joue. */
-export const ROULETTE_VIES_PETITE_TABLE = 3;
-export const ROULETTE_VIES_GRANDE_TABLE = 2;
-/** Gadgets en main, au plus. Chaque nouvelle charge en donne un à ceux qui sont encore en jeu. */
+/** Vies au départ de la première manche. La Dernière fournée en donne une seule. */
+export const ROULETTE_VIES = 2;
+/** Gadgets en main, au plus. À la première manche, chaque charge en donne un à ceux qui sont encore en jeu. */
 export const ROULETTE_GADGETS_MAX = 3;
 /** Un éliminé qui devine ce nombre de tirs de suite revient en jeu avec une vie, une seule fois par partie. */
 export const ROULETTE_PARIS_POUR_REVENIR = 3;
@@ -52,7 +51,7 @@ export interface JoueurRoulette {
 
 export interface MancheRoulette {
   numero: number;
-  /** « Manche 1 », « Dernière fournée ». */
+  /** « Un tour de table » (« Manche 1 » à grande table), puis « Dernière fournée » ; « Essai » à l’entraînement. */
   titre: string;
 }
 
@@ -91,6 +90,8 @@ export type VueTeleRoulette =
       /** Dans l’ordre du cercle, qui ne change pas de la partie. */
       joueurs: JoueurRoulette[];
       actifId: IdJoueur;
+      /** Mode `choix` : la cible est choisie, en secret. On n’attend plus que les derniers paris. */
+      cibleChoisie: boolean;
       /** Mode `charge` : ce qu’il y a dedans. Ailleurs `null` : à chacun de compter. */
       charge: { tartes: number; confettis: number } | null;
       /** Projectiles encore dans le canon. */
@@ -103,6 +104,8 @@ export type VueTeleRoulette =
       verdict: VerdictRoulette | null;
       /** Ceux qui ont déjà parié, sans dire quoi. */
       parieurs: IdJoueur[];
+      /** Combien de paris le tir attend. */
+      attendus: number;
       /** Une phrase courte et drôle pour l’instant présent, écrite par le serveur. */
       phrase: string;
       /** Fin et durée de ce mode, heure du serveur : Godot cale son animation dessus. */
@@ -126,6 +129,8 @@ export type VueTelephoneRoulette =
       manche: MancheRoulette;
       coup: number;
       actifId: IdJoueur;
+      /** Comme à la télé : le tireur a choisi, les derniers paris tombent. */
+      cibleChoisie: boolean;
       moi: JoueurRoulette;
       /** Vrai : à moi de choisir. Les cibles permises, dans l’ordre du cercle, moi en dernier. */
       aMoi: boolean;
@@ -147,6 +152,8 @@ export type VueTelephoneRoulette =
       verdict: VerdictRoulette | null;
       /** Points gagnés si je me vise et que ce sont des confettis : à écrire sur le bouton « Moi ». */
       gainSoi: number;
+      /** Faux quand la fin est trop proche : un gadget rendrait tout son temps au joueur actif. */
+      gadgetsPermis: boolean;
     }
   | { etape: "manche"; manche: MancheRoulette; place: number; gain: number; points: number; derniere: boolean }
   | { etape: "resultats"; rang: number; points: number; tartesRecues: number; tartesDonnees: number; parisJustes: number; issue: IssueMiniJeu };

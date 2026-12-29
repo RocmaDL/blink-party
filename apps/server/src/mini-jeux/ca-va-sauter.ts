@@ -1,108 +1,115 @@
 // Mini-jeu « Ça va sauter » : la bombe passe de joueur en joueur, chacun doit trouver un mot qui contient ses lettres.
 // Contrat : docs/mini-jeux/README.md. Critères de qualité : docs/mini-jeux/normes.md.
 //
-// Une manche : la bombe tourne dans l’ordre du cercle. Mot trouvé, elle passe avec d’autres lettres. Elle saute à une
-// heure que personne ne connaît : une vie en moins, et le suivant hérite des mêmes lettres. Le dernier en vie gagne.
-// Points par place, cumulés d’une manche à l’autre ; il faut avoir trouvé un mot dans la manche pour en marquer,
-// ou gagner sans avoir jamais reçu la bombe. La dernière manche compte double.
-// La mèche se voit et ne ment pas : elle brûle jusqu’à `finA`, où la flamme entre dans la bombe. L’explosion vient après
-// un délai tiré au sort, qui ne sort jamais du serveur. Premier passage de la manche : plus de temps, lettres faciles.
-// Durée : à chaque début de manche, le temps restant se partage en manches de longueur normale ; s’il n’en tient plus
-// qu’une, c’est la dernière. Dans une manche, les bombes visent un seul survivant à `souplesseA` ; au butoir, peu après,
-// elle s’arrête (personne n’attend longtemps) et on classe sur les vies, puis les mots.
+// Une seule partie, une seule vie. Mot trouvé, la bombe passe avec d’autres lettres. Elle saute : éliminé, et la place est
+// jouée (le premier sauté est dernier). Le dernier debout gagne. À deux, un duel plus nerveux.
+// La bombe chauffe, d’un joueur à l’autre, et ne refroidit jamais : avec le temps, à chaque mot (plus encore quand ils
+// s’enchaînent), et de plus en plus vite chez qui sèche. Chaude à point, c’est le point de non-retour : la panique, jusqu’à
+// l’explosion, quelques secondes plus tard ; ce délai est secret. Trouver un mot en pleine panique refile la bombe, rien de plus.
+// Délai passé, celui qui la reçoit garde un temps minimum, mais ce temps rétrécit à chaque passage : une table aussi rapide
+// soit-elle finit par sauter. Bombe après bombe, tout raccourcit et les lettres se corsent.
+// Les écrans ne reçoivent que la tension, de 0 à 1, qui monte et ne redescend jamais (ca-va-sauter-tension.ts).
+// Joueur parti : la bombe passe sans exploser ; toujours parti au troisième passage, il est éliminé.
+// Entraînement : chacun un mot facile, sans éliminer personne, puis une explosion pour la montrer.
 // Dictionnaire : ca-va-sauter-dico/ (Dicollecte, MPL 2.0). Bots : ca-va-sauter-bot.ts.
 import {
   ID_CA_VA_SAUTER,
-  longueurMeche,
-  SAUTER_ALPHABET,
-  SAUTER_ECHECS_MEMES_LETTRES,
   SAUTER_MOT_MAX,
-  SAUTER_PREMIER_TOUR_MIN_MS,
+  SAUTER_PANIQUE,
+  SAUTER_PREMIER_TOUR_MS,
+  SAUTER_SOUFFLE_MS,
   SAUTER_TOUR_MIN_MS,
-  SAUTER_VIES,
-  SAUTER_VIES_MAX,
+  type BombeSauter,
   type FaitSauter,
   type IssueMiniJeu,
-  type JoueurSauter,
-  type MancheSauter,
-  type MecheSauter,
   type RefusSauter,
+  type SouffleSauter,
   type VueTeleCaVaSauter,
   type VueTelephoneCaVaSauter,
 } from "@blink/shared";
 import type { ContexteMiniJeu, IdJoueur, InstanceMiniJeu, MinuteurMiniJeu, ModuleMiniJeu, ResultatMiniJeu } from "./contrat.js";
 import { botCaVaSauter } from "./ca-va-sauter-bot.js";
 import { chargerDictionnaire, courantsAvec, existe, LETTRES, motAvec } from "./ca-va-sauter-dico/index.js";
+import { avantNonRetour, cadence, chauffe, tensionMontante, tensionPanique, tirerHumeur, type Combustion, type Humeur } from "./ca-va-sauter-tension.js";
 import { issueDuClassement } from "./classement.js";
-import { avancement } from "./manches.js";
 import { S } from "./schema.js";
 
-const REGLE = "La bombe est chez toi\u00a0: tape un mot qui contient ses lettres avant qu’elle saute.";
-const RAPPEL = "Trouve un mot qui contient les lettres de la bombe avant qu’elle saute.";
+const REGLE = "Une seule vie\u00a0: quand la bombe est chez toi, tape un mot qui contient ses lettres avant qu’elle saute.";
+const RAPPEL = "Un mot avec les lettres de la bombe, et vite\u00a0: une seule vie.";
 const DEPARTAGE = "À égalité\u00a0: le plus de mots trouvés, puis le mot le plus long.";
-const PERSONNE = "Personne n’a trouvé de mot\u00a0: rangs tirés au sort.";
+const PERSONNE = "Personne n’a sauté\u00a0: rangs tirés au sort.";
 const PAS_TON_TOUR = "La bombe n’est pas chez toi.";
 const TROP_VITE = "Pas si vite.";
 const INVALIDE = "Message invalide.";
+const ENCORE_DEBOUT = "Tu es encore en jeu\u00a0: garde ton souffle.";
+const SOUFFLE_COURT = "Reprends ton souffle.";
 
-const DUREE_JEU_S = 390;
+/** Garde-fou du moteur. La partie finit d’elle-même bien avant (voir la fiche). */
+const DUREE_JEU_S = 480;
 
 /** Durées en ms, pour une phase entière. Dans une phase raccourcie par un essai, elles raccourcissent d’autant. */
 const D = {
   depart: 3_000,
-  /** Dans une grande table, on attend déjà assez son tour. */
-  departGrande: 2_200,
-  boum: 1_600,
-  manche: 6_000,
-  /** Joueur parti : la bombe attend ce temps chez lui, puis passe. */
+  duel: 2_800,
+  /** Image figée 0,4 s, silence, champignon, cendres. */
+  boum: 4_000,
+  /** Joueur parti : la bombe attend chez lui, puis passe ; aux passages suivants, elle ne fait que ricocher. */
   absent: 2_000,
+  ricochet: 800,
   tourMin: SAUTER_TOUR_MIN_MS,
-  premierTourMin: SAUTER_PREMIER_TOUR_MIN_MS,
-  /** La flamme entrée, la bombe saute après un délai tiré au sort entre les deux. */
-  dedansMin: 1_000,
-  dedansMax: 3_000,
-  /** Reçue la flamme déjà dedans : ce que le hasard ajoute au temps garanti. */
-  sursautMax: 700,
+  premierTour: SAUTER_PREMIER_TOUR_MS,
+  /** Mèche brûlée et passages à toute vitesse : on ne descend pas sous ce temps… */
+  tourPlancher: 1_800,
+  /** … sauf chez une table si rapide que la bombe ne sauterait jamais : passé `retard`, il fond en autant de temps. */
+  tourPlancherFinal: 300,
   /** Personne ne lit les lettres et ne tape un mot en moins de temps : c’est un programme. */
   lecture: 400,
-  bombeMin: 10_000,
-  bombeMax: 30_000,
-  /** Le plus long tirage baisse d’autant par joueur au-delà de trois : une grande table a plus de vies à prendre. */
-  bombeParJoueur: 2_600,
-  /** Avant le premier éliminé, la bombe ne dure jamais moins que ça ; ensuite, elle peut descendre à un seul tour. */
-  bombePlancher: 5_500,
-  /** Durée moyenne d’une bombe à trois joueurs, pour les prévisions, et ce qu’elle perd par joueur de plus. */
-  bombeMoyenne: 17_000,
-  /** À une seule vie, la première bombe fait presque un tour de table, pour que chacun ait joué avant la panique. */
-  premiereParJoueur: 5_500,
-  premiereMax: 40_000,
-  /** Les suivantes, explosion comprise. */
-  suivante: 10_500,
-  moyenneParJoueur: 1_300,
-  /** Après le premier éliminé, la première explosion passé ce délai termine la manche : les bombes pressent d’autant. */
-  apresPremier: 45_000,
-  /** Le même délai dans une grande table, où il reste plus de monde à départager. */
-  apresPremierGrande: 60_000,
-  /** Entre la fin souple et le butoir : une table rapide peut se passer la bombe sans qu’elle saute. */
-  sursis: 13_000,
-  /** Ce qu’une bombe dépasse en moyenne, puisque chacun a toujours ses cinq secondes. */
-  retard: 10_400,
-  /** Le moteur ne doit jamais couper la dernière manche. */
-  marge: 1_000,
-  finaleMin: 45_000,
+  /** Trouvé plus vite que ça, le mot s’ajoute au combo. */
+  combo: 5_000,
+  /** Garder la bombe moins longtemps que ça ne la chauffe pas plus. */
+  repit: 3_500,
+  /** Passé le répit, le temps chez le même joueur qui suffit à la chauffer à point : première bombe, puis dernière. */
+  secheresseDebut: 17_000,
+  secheresseFin: 7_500,
+  /** Du point de non-retour à l’explosion : tiré entre ces deux temps, à la première bombe puis à la dernière. */
+  paniqueMinDebut: 7_000,
+  paniqueMaxDebut: 13_000,
+  paniqueMinFin: 5_000,
+  paniqueMaxFin: 10_000,
+  /** Mèche la plus courte. */
+  mecheMin: 9_000,
+  /** Ce qu’une bombe dépasse souvent, une fois passée l’heure de l’explosion. */
+  retard: 8_000,
+  /** Le moteur ne doit jamais couper la partie. */
+  marge: 1_500,
+  /** Un essai de l’entraînement, au plus ; ils se partagent `entrainement`. */
+  essai: 14_000,
+  entrainement: 73_500,
+  /** Entraînement : la bombe revient chez le premier, brûlante, juste le temps de comprendre, et saute pour de faux. */
+  demo: 2_500,
+  souffle: SAUTER_SOUFFLE_MS - 250,
+  pouls: 500,
+  /** Entre deux vues de la même bombe : jamais plus de 7 par seconde et par écran. */
+  debit: 150,
 } as const;
-/** À chaque explosion, la bombe suivante dure un peu moins. */
-const USURE = 0.94;
-/** Et d’une manche à l’autre, un peu moins encore. */
-const NERFS = 0.93;
-/** À deux, la bombe fait du ping-pong. */
-const DUEL = 0.75;
-/** À partir de ce nombre de joueurs, une seule vie par manche : des manches plus courtes, et plus nombreuses. */
-const UNE_VIE = 6;
-const GRANDE_TABLE = 7;
+/** Mèche moyenne d’une bombe, en ms, selon le nombre de joueurs au départ : 3, 4, 5, 6, 7, 8. Ce qui la chauffe, sans mot ni hésitation. */
+const MECHE_MOYENNE = [66_000, 66_000, 60_000, 56_000, 54_000, 52_000] as const;
+/** La première bombe dure plus que la moyenne, la dernière moins. */
+const RESSERRE = 0.4;
+/** Ce que chaque mot ajoute à la chaleur, en plus du temps qui passe ; et ce qu’y ajoute chaque mot du combo. */
+const MOT_BRULE = 0.015;
+const COMBO_BRULE = 0.007;
+/** L’heure de l’explosion passée, le temps garanti perd un septième à chaque passage. */
+const SURSIS = 0.86;
+/** Tension de départ de la dernière bombe : le duel commence déjà inquiet. */
+const FOND_FINAL = 0.34;
+/** Au premier tour de table, elle ne saute pas : elle chauffe jusque-là, pas plus, et sécher ne coûte rien aux autres. */
+const CHALEUR_FROIDE = 0.28;
+/** Toujours parti à ce passage-là : éliminé. */
+const ABSENCES_MAX = 2;
 /** Part des suites de lettres, les plus faciles d’abord, réservée à qui reçoit la bombe pour la première fois. */
 const FACILES = 0.2;
-const RANG = new Map(LETTRES.map(([lettres], i) => [lettres, i / LETTRES.length]));
+const ESSAI_FACILE = 0.1;
 
 const EXEMPLES = [
   { lettres: "TRI", mot: "PATRIE" },
@@ -113,25 +120,22 @@ const EXEMPLES = [
 
 interface Joueur {
   id: IdJoueur;
-  vies: number;
+  /** Sa place finale, une fois éliminé. */
   place: number | null;
-  /** Tours manqués de suite, parti. */
+  /** Passages manqués de suite, parti. */
   absences: number;
-  motsManche: number;
-  /** La bombe est passée chez lui dans cette manche. */
+  /** La bombe est déjà passée chez lui. */
   recue: boolean;
-  /** Mots trouvés la flamme déjà dans la bombe, dans toute la partie. */
-  sangFroid: number;
-  longManche: number;
-  lettres: Set<string>;
-  /** Les mêmes, dans l’ordre alphabétique, telles que les vues les montrent. */
-  lettresTriees: string;
-  points: number;
   mots: number;
   plusLong: string;
+  sangFroid: number;
+  souffles: number;
+  dernierSouffleA: number;
 }
 
-type Etape = "intro" | "depart" | "tour" | "boum" | "manche" | "fini";
+type Etape = "intro" | "depart" | "tour" | "boum" | "fini";
+
+const entre = (a: number, b: number, part: number): number => a + (b - a) * part;
 
 export const caVaSauter: ModuleMiniJeu = {
   declaration: {
@@ -143,6 +147,7 @@ export const caVaSauter: ModuleMiniJeu = {
     rappelEnUnePhrase: { fr: RAPPEL },
     joueursMin: 3,
     joueursMax: 8,
+    manches: 1,
     dureeJeuSecondes: DUREE_JEU_S,
     dureeMaxSecondes: DUREE_JEU_S + 30,
     retourAutorise: true,
@@ -157,61 +162,73 @@ export const caVaSauter: ModuleMiniJeu = {
     chargerDictionnaire();
     const ids = ctx.joueurs.map((j) => j.id);
     const maintenant = (): number => ctx.horloge.maintenant();
+    const hasard = (): number => ctx.alea.suivant();
     /** L’ordre du cercle : tiré au sort une fois, il ne change plus. */
-    const cercle = ctx.classer(new Map(ids.map((id) => [id, ctx.alea.suivant()]))).map(
-      (id): Joueur => ({ id, vies: 0, place: null, absences: 0, motsManche: 0, longManche: 0, recue: false, sangFroid: 0, lettres: new Set(), lettresTriees: "", points: 0, mots: 0, plusLong: "" }),
+    const cercle = ctx.classer(new Map(ids.map((id) => [id, hasard()]))).map(
+      (id): Joueur => ({ id, place: null, absences: 0, recue: false, mots: 0, plusLong: "", sangFroid: 0, souffles: 0, dernierSouffleA: 0 }),
     );
     const parId = new Map(cercle.map((j) => [j.id, j]));
+    /** Combien de bombes doivent sauter pour qu’il n’en reste qu’un. */
+    const explosions = Math.max(1, cercle.length - 1);
 
     let etape: Etape = "intro";
     let minuteur: MinuteurMiniJeu | null = null;
-    let debutA = 0;
+    let pouls: MinuteurMiniJeu | null = null;
     let finJeuA = 0;
-    let auPlusTotA = 0;
     /** 1, ou moins dans une phase raccourcie par un essai. */
     let echelle = 1;
     const duree = (quoi: keyof typeof D): number => D[quoi] * echelle;
 
-    let manche: MancheSauter = { numero: 0, titre: "", double: false };
-    let derniere = false;
-    let viesPerdues = 0;
-    let souplesseA = 0;
-    let butoirA = 0;
-    let premierElimineA: number | null = null;
-    let viesDepart: number = SAUTER_VIES;
-    let gains = new Map<IdJoueur, number>();
-    let gagnantId = "";
-
     let tour = 0;
     let actif: Joueur | null = null;
     let recueA = 0;
-    /** Heure de l’explosion : secrète, elle ne part dans aucune vue. */
-    let explosionA = 0;
-    /** La mèche, elle, se voit partout. `null` : la prochaine bombe n’est pas allumée. */
-    let meche: MecheSauter | null = null;
-    /** Le délai entre la flamme entrée et l’explosion. */
-    let secret = 0;
-    let tourMinimum = 0;
+    /**
+     * La bombe en cours, secrète : rien de tout ça ne part dans une vue. `chaleur` : à l’arrivée chez le joueur visé.
+     * `nonRetourA` : l’heure du point de non-retour, prévue tant qu’elle est à venir (un mot trouvé la repousse), puis fixée.
+     */
+    let meche: (Combustion & { chaleur: number; nonRetourA: number; panique: number }) | null = null;
+    /** Entraînement : le temps donné à cet essai. */
+    let essaiMs = 0;
+    /** Passages depuis que l’heure de l’explosion est passée. */
+    let sursis = 0;
+    /** Premier passage chez ce joueur : elle ne peut pas sauter. */
+    let froide = false;
+    /** Le tour où la bombe est froide : une coupure pendant ce tour ne la réchauffe pas. */
+    let tourFroid = 0;
+    let humeur: Humeur = tirerHumeur(hasard);
+    let tensionVue = 0;
+    let motsA: number[] = [];
+    let combo = 0;
+    let meilleurCombo = 0;
+    let motsTotal = 0;
+
     let lettres = "";
     const lettresVues = new Set<string>();
-    let echecs = 0;
     let frappe = "";
     let reponse = "";
-    let dits = new Set<string>();
+    const dits = new Set<string>();
     let numeroFait = 0;
     let fait: FaitSauter | null = null;
-    const faitsDe = new Map<IdJoueur, FaitSauter>();
+    let souffle: SouffleSauter | null = null;
+    /** Entraînement : les joueurs qui n’ont pas encore eu la bombe. */
+    let aEssayer: Joueur[] = [];
+    /** Entraînement : la bombe de démonstration est lancée, plus un mot ne la fait passer. */
+    let demo = false;
 
     let classement: IdJoueur[] = [];
     let issue: IssueMiniJeu = { gagnant: false, departage: null };
 
-    const vivants = (): Joueur[] => cercle.filter((j) => j.vies > 0);
+    const debout = (): Joueur[] => cercle.filter((j) => j.place === null);
+    const elimines = (): number => cercle.length - debout().length;
+    const duel = (): boolean => !ctx.entrainement && debout().length === 2;
     const absent = (j: Joueur): boolean => !ctx.presents().has(j.id);
+    /** De 0 (première bombe) à 1 (le duel). */
+    const avancee = (): number => (explosions === 1 ? 1 : Math.min(1, elimines() / (explosions - 1)));
     const suivant = (de: Joueur): Joueur => {
       const depuis = cercle.indexOf(de);
       for (let i = 1; i < cercle.length; i++) {
         const j = cercle[(depuis + i) % cercle.length] as Joueur;
-        if (j.vies > 0) return j;
+        if (j.place === null) return j;
       }
       return de;
     };
@@ -223,67 +240,115 @@ export const caVaSauter: ModuleMiniJeu = {
     type SansNumero<T> = T extends unknown ? Omit<T, "n"> : never;
     const noter = (f: SansNumero<FaitSauter>): void => {
       fait = { ...f, n: ++numeroFait } as FaitSauter;
-      faitsDe.set(f.joueurId, fait);
     };
 
     // ─── Vues ─────────────────────────────────────────────────────────────────────────────────────────────────────
-    const vueJoueurs = (): JoueurSauter[] =>
-      cercle.map((j) => ({ joueurId: j.id, vies: j.vies, place: j.place, points: j.points, mots: j.mots, lettres: j.lettresTriees }));
-    const duel = (): boolean => vivants().length === 2;
+    const enJeu = (): boolean => etape === "depart" || etape === "tour" || etape === "boum";
 
-    /** Combien de passages avant ce joueur : 0 s’il a la bombe, `null` s’il est éliminé. */
+    const bombe = (): BombeSauter => ({
+      mode: etape as BombeSauter["mode"],
+      tour,
+      actifId: actif?.id ?? null,
+      lettres: etape === "depart" ? "" : lettres,
+      frappe,
+      fait,
+      tension: tensionVue,
+      combo: combo > 1 ? combo : 0,
+      duel: duel(),
+      entrainement: ctx.entrainement,
+    });
+
+    /** Combien de passages avant ce joueur : 0 s’il a la bombe, `null` s’il n’y touchera plus. */
     const passagesAvant = (j: Joueur): number | null => {
-      if (j.vies === 0 || !actif) return null;
-      if (j === actif) return etape === "tour" ? 0 : etape === "depart" ? 1 : vivants().length;
+      if (j.place !== null || !actif) return null;
+      if (ctx.entrainement) return j === actif && etape === "tour" ? 0 : aEssayer.includes(j) ? aEssayer.indexOf(j) + 1 : null;
+      if (j === actif) return etape === "tour" ? 0 : etape === "depart" ? 1 : debout().length;
       let n = etape === "depart" ? 2 : 1;
       for (let k = suivant(actif); k !== j && n <= cercle.length + 1; k = suivant(k)) n++;
       return n;
     };
 
+    /** Rien ne part deux fois : un écran qui a déjà cette vue n’a rien à redessiner. */
+    const envoyees = new Map<string, string>();
+    let derniereVueA = 0;
+    let vueEnAttente: MinuteurMiniJeu | null = null;
+
+    const montrer = (cible: "tele" | IdJoueur, vue: VueTeleCaVaSauter | VueTelephoneCaVaSauter): void => {
+      const texte = JSON.stringify(vue);
+      if (envoyees.get(cible) === texte) return;
+      envoyees.set(cible, texte);
+      (cible === "tele" ? ctx.tele : ctx.telephone(cible)).afficher(vue);
+    };
     const afficherTele = (): void => {
-      let vue: VueTeleCaVaSauter;
-      if (etape === "manche") {
-        const parPlace = [...cercle].sort((a, b) => (a.place ?? 0) - (b.place ?? 0));
-        vue = { etape: "manche", manche, gagnantId, joueurs: vueJoueurs(), gains: parPlace.map((j) => ({ joueurId: j.id, gain: gains.get(j.id) ?? 0, mots: j.motsManche })), derniere: estLaFin() };
-      } else if (etape === "depart" || etape === "tour" || etape === "boum") {
-        vue = { etape: "jeu", mode: etape, manche, tour, joueurs: vueJoueurs(), actifId: actif?.id ?? null, lettres, frappe, fait, meche: etape === "tour" ? meche : null, duel: duel() };
-      } else return;
-      ctx.tele.afficher(vue);
+      if (!enJeu()) return;
+      montrer("tele", { etape: "jeu", ...bombe(), joueurs: cercle.map((j) => ({ joueurId: j.id, place: j.place, mots: j.mots })), souffle });
     };
-
     const afficherTelephone = (j: Joueur): void => {
-      let vue: VueTelephoneCaVaSauter;
-      if (etape === "manche") vue = { etape: "manche", manche, place: j.place ?? cercle.length, gain: gains.get(j.id) ?? 0, mots: j.motsManche, points: j.points, derniere: estLaFin() };
-      else if (etape === "depart" || etape === "tour" || etape === "boum") {
-        vue = {
-          etape: "jeu",
-          manche,
-          tour,
-          aMoi: etape === "tour" && actif === j,
-          actifId: actif?.id ?? null,
-          avantMoi: passagesAvant(j),
-          lettres,
-          vies: j.vies,
-          place: j.place,
-          points: j.points,
-          lettresFaites: j.lettresTriees,
-          fait: faitsDe.get(j.id) ?? null,
-          meche: etape === "tour" ? meche : null,
-          duel: duel(),
-        };
-      } else return;
-      ctx.telephone(j.id).afficher(vue);
+      if (!enJeu()) return;
+      const aMoi = etape === "tour" && actif === j;
+      const b = bombe();
+      montrer(j.id, {
+        etape: "jeu",
+        ...b,
+        // Son téléphone tient sa propre frappe : la lui renvoyer ferait sauter le curseur.
+        frappe: aMoi ? "" : b.frappe,
+        aMoi,
+        avantMoi: passagesAvant(j),
+        place: j.place,
+        mots: j.mots,
+        debout: debout().length,
+        souffles: j.souffles,
+      });
     };
-
     const afficherTout = (): void => {
+      vueEnAttente?.annuler();
+      vueEnAttente = null;
+      derniereVueA = maintenant();
       afficherTele();
       for (const j of cercle) afficherTelephone(j);
     };
+    /** Frappe, souffle, tension : regroupés, pour ne jamais noyer un écran. */
+    const rafraichir = (): void => {
+      if (vueEnAttente) return;
+      const dans = derniereVueA + D.debit - maintenant();
+      if (dans <= 0) return afficherTout();
+      vueEnAttente = ctx.horloge.apres(dans, afficherTout);
+    };
+
+    // ─── Tension ──────────────────────────────────────────────────────────────────────────────────────────────────
+    /** La chaleur de la bombe en ce moment. Froide, elle s’arrête avant le point de non-retour. */
+    const chaleurA = (t: number): number => {
+      if (!meche) return 0;
+      if (t >= meche.nonRetourA) return 1;
+      if (froide) return Math.max(meche.chaleur, Math.min(CHALEUR_FROIDE, meche.chaleur + (t - recueA) / meche.meche));
+      return Math.min(1, meche.chaleur + chauffe(t - recueA, meche));
+    };
+    const calculer = (): number => {
+      const t = maintenant();
+      if (ctx.entrainement) {
+        // Chacun voit la bombe chauffer d’un cran de plus : la table découvre tous les paliers.
+        const faits = cercle.length - aEssayer.length - (demo ? 0 : 1);
+        return Math.min(0.95, Math.round((0.05 + (0.85 * (faits + Math.min(1, (t - recueA) / essaiMs))) / cercle.length) * 100) / 100);
+      }
+      if (meche && t >= meche.nonRetourA) return tensionPanique((t - meche.nonRetourA) / meche.panique, humeur);
+      return tensionMontante(chaleurA(t), cadence(motsA.map((a) => (a - t) / echelle), 0), FOND_FINAL * avancee(), humeur);
+    };
+    /** Un cran, jamais dans l’autre sens : la cadence peut retomber, pas la peur. */
+    const mesurer = (): void => {
+      tensionVue = Math.max(tensionVue, calculer());
+    };
+    const battre = (): void => {
+      pouls?.annuler();
+      pouls = ctx.horloge.apres(duree("pouls"), () => {
+        if (etape !== "tour") return;
+        mesurer();
+        rafraichir();
+        battre();
+      });
+    };
 
     // ─── Lettres ──────────────────────────────────────────────────────────────────────────────────────────────────
-    /** Un mot courant qui marche : la bonne réponse. Le serveur la garde pour lui. */
-    const grande = (): boolean => cercle.length >= GRANDE_TABLE;
-    const presse = (): boolean => premierElimineA !== null;
+    /** Un mot courant qui marche : la bonne réponse. Le serveur la garde pour lui jusqu’à l’explosion. */
     const choisirReponse = (): boolean => {
       const possibles = courantsAvec(lettres);
       const depart = ctx.alea.entier(0, Math.max(0, possibles.length - 1));
@@ -296,13 +361,13 @@ export const caVaSauter: ModuleMiniJeu = {
       return false;
     };
 
-    /** D’abord les suites de lettres les plus faciles, puis de plus en plus rares. */
+    /** D’abord les suites de lettres les plus faciles, puis de plus en plus rares, bombe après bombe et mot après mot. */
     const nouvellesLettres = (pour: Joueur): void => {
-      echecs = 0;
-      // Les lettres rares arrivent dès le premier éliminé : la fin de manche va plus vite.
-      const ou = presse() ? 1 : avancement(ctx, debutA);
-      const premier = pour.recue ? Math.floor(LETTRES.length * (presse() ? 0.6 : 0.28 * ou)) : 0;
-      const dernier = Math.floor((LETTRES.length - 1) * (pour.recue ? (presse() ? 1 : 0.12 + 0.78 * ou) : FACILES));
+      const ou = Math.min(1, Math.max((elimines() + 0.6 * (meche?.chaleur ?? 0)) / explosions, motsTotal / (12 * cercle.length)));
+      const facile = ctx.entrainement ? ESSAI_FACILE : FACILES;
+      const novice = ctx.entrainement || !pour.recue;
+      const premier = novice ? 0 : Math.floor(LETTRES.length * 0.55 * ou);
+      const dernier = Math.floor((LETTRES.length - 1) * (novice ? facile : 0.16 + 0.84 * ou));
       let trouve = false;
       for (let essai = 0; essai < 40 && !trouve; essai++) {
         const [choix] = LETTRES[ctx.alea.entier(premier, dernier)] as readonly [string, number];
@@ -311,221 +376,173 @@ export const caVaSauter: ModuleMiniJeu = {
         trouve = choisirReponse();
       }
       // Une table si rapide que les mots courants y sont tous passés : un mot plus rare fera l’affaire.
-      if (!trouve) reponse = motAvec(lettres, dits, ctx.alea.suivant()) ?? reponse;
+      if (!trouve) reponse = motAvec(lettres, dits, hasard()) ?? reponse;
       lettresVues.add(lettres);
     };
 
     // ─── Déroulement ──────────────────────────────────────────────────────────────────────────────────────────────
-    const apresPremier = (): number => duree(grande() ? "apresPremierGrande" : "apresPremier");
-    /** Durée moyenne d’une bombe à cette table, explosion comprise. */
-    const parExplosion = (): number => duree("bombeMoyenne") - (cercle.length - 3) * duree("moyenneParJoueur") + duree("boum");
-    const dureeDepart = (): number => duree(grande() ? "departGrande" : "depart");
-    /** La première bombe d’une manche à une vie. */
-    const premiereBombe = (): number => Math.min(duree("premiereMax"), cercle.length * duree("premiereParJoueur"));
-    /** Longueur normale d’une manche où chaque présent commence avec tant de vies, écran des points compris. */
-    const longueur = (vies: number, presents: number): number =>
-      dureeDepart() + duree("manche") + (vies === 1 ? premiereBombe() + (presents - 1) * duree("suivante") : (vies * presents - 1) * parExplosion());
-
-    /** Après le premier éliminé, le moins que puissent durer tant d’explosions. */
-    const suiteMin = (explosions: number): number => Math.min(Math.max(0, explosions) * (duree("tourMin") + duree("boum")), apresPremier());
-
-    /** Au plus, ce que la première bombe peut durer pour que la dernière manche atteigne les 5 minutes. */
-    const premiereMax = (vies: number): number => Math.max(duree("bombeMax"), vies === 1 ? 1.3 * premiereBombe() : 0);
-
-    const commencerManche = (): void => {
-      const debut = maintenant();
-      const presents = Math.max(2, cercle.filter((j) => !absent(j)).length);
-      const fin = finJeuA - duree("marge") - duree("manche") - duree("boum");
-      // On vise la fin entre les 5 minutes et la limite, et on partage ce qui reste en manches de longueur normale.
-      const reste = (auPlusTotA + finJeuA) / 2 - debut;
-      const partager = (v: number): { vies: number; nombre: number; part: number } => {
-        // La dernière : celle qui dépasse les 5 minutes sans faire attendre plus que les autres ses premiers éliminés.
-        const finTot = debut + dureeDepart() + (premiereMax(v) + duree("boum") + (v - 1) * (duree("bombeMax") + duree("boum"))) + suiteMin(v * (presents - 1) - 1) + duree("manche");
-        const nombre = finTot >= auPlusTotA ? 1 : Math.max(2, Math.round(reste / longueur(v, presents)));
-        return { vies: v, nombre, part: reste / nombre };
+    const allumer = (): void => {
+      const t = maintenant();
+      const moyenne = (MECHE_MOYENNE[Math.min(cercle.length, 8) - 3] ?? MECHE_MOYENNE[0]) * echelle;
+      const tiree = moyenne * entre(1 + RESSERRE, 1 - RESSERRE, avancee()) * (0.75 + 0.5 * hasard());
+      // Une table très lente : les bombes restantes se partagent ce qui reste, pour que le moteur ne coupe jamais la partie.
+      const restantes = debout().length - 1;
+      const panique = entre(entre(duree("paniqueMinDebut"), duree("paniqueMinFin"), avancee()), entre(duree("paniqueMaxDebut"), duree("paniqueMaxFin"), avancee()), hasard());
+      const auPlus = (finJeuA - duree("marge") - t) / restantes - duree("boum") - duree("retard") - panique;
+      meche = {
+        meche: Math.max(duree("mecheMin"), Math.min(tiree, auPlus)),
+        repit: duree("repit"),
+        secheresse: entre(duree("secheresseDebut"), duree("secheresseFin"), avancee()),
+        chaleur: 0,
+        nonRetourA: Infinity,
+        panique,
       };
-      let plan = partager(cercle.length >= UNE_VIE ? 1 : SAUTER_VIES);
-      if (plan.vies > 1 && plan.part < 0.85 * longueur(plan.vies, presents)) plan = partager(1);
-      const { vies, nombre, part } = plan;
-
-      derniere = nombre === 1;
-      const dejaAnnoncee = manche.double || manche.titre === "Prolongation";
-      const titre = !derniere ? `Manche ${manche.numero + 1}` : dejaAnnoncee ? "Prolongation" : "Dernière manche";
-      manche = { numero: manche.numero + 1, titre, double: derniere && !dejaAnnoncee };
-      const reserve = Math.max(duree("finaleMin"), 0.7 * longueur(1, presents));
-      butoirA = derniere ? fin : Math.min(fin - reserve, debut + part + duree("sursis"));
-      souplesseA = butoirA - duree("sursis") - (derniere ? 0 : duree("manche"));
-      premierElimineA = null;
-      viesDepart = vies;
-      // Plus la place d’un seul tour : on en reste là.
-      if (debut + dureeDepart() + duree("tourMin") > butoirA) return finir();
-
-      for (const j of cercle) Object.assign(j, { vies, place: null, absences: 0, motsManche: 0, longManche: 0, recue: false });
-      viesPerdues = 0;
-      dits = new Set();
-      gains = new Map();
-      meche = null;
-      fait = null;
-      faitsDe.clear();
-      frappe = "";
-      actif = ctx.alea.choisir(cercle);
-      nouvellesLettres(actif);
-      tour++;
-      etape = "depart";
-      afficherTout();
-      const premier = actif;
-      programmer(dureeDepart(), () => donner(premier));
-    };
-
-    const tirerBombe = (): number => {
-      const max = duree("bombeMax") - (cercle.length - 3) * duree("bombeParJoueur");
-      const min = duree("bombeMin");
-      let tire = (min + ctx.alea.suivant() * (max - min)) * USURE ** viesPerdues * NERFS ** (manche.numero - 1) * (duel() ? DUEL : 1);
-      // Dernière manche : elle ne doit pas finir avant les 5 minutes, même si chaque bombe saute. Ce qui manque va aux
-      // premières bombes, pendant que tout le monde joue encore.
-      const enJeu = vivants().map((j) => j.vies);
-      const restantes = Math.max(1, enJeu.reduce((a, b) => a + b, 0) - Math.max(...enJeu));
-      const ensuite = suiteMin(restantes - 1);
-      const manque = derniere ? auPlusTotA - duree("manche") - maintenant() - ensuite - duree("boum") : 0;
-      // Les bombes se partagent le temps qui reste, pour finir sur un seul joueur en vie. À une vie, la première est libre :
-      // personne n’attend encore.
-      if (presse() || viesDepart > 1) {
-        const chacune = (souplesseA - maintenant()) / restantes - duree("boum") - duree("retard") * (presse() ? 1 : 0.5);
-        tire = Math.min(tire, chacune * (0.8 + 0.4 * ctx.alea.suivant()));
-      }
-      if (!presse() && viesDepart === 1) tire = premiereBombe() * (0.85 + 0.3 * ctx.alea.suivant());
-      const plancher = presse() ? duree("tourMin") * (1 + 0.05 * ctx.alea.suivant()) : duree("bombePlancher") * (1 + 0.3 * ctx.alea.suivant());
-      return Math.max(plancher, tire, Math.min(manque, presse() ? duree("bombeMax") : premiereMax(viesDepart)));
+      recueA = t;
+      humeur = tirerHumeur(hasard);
+      sursis = 0;
+      tensionVue = 0;
     };
 
     const eliminer = (j: Joueur): void => {
-      j.place = vivants().length;
-      j.vies = 0;
+      j.place = debout().length;
+    };
+
+    const annoncer = (premier: Joueur, ms: number): void => {
+      etape = "depart";
+      actif = premier;
+      frappe = "";
+      tour++;
+      tensionVue = 0;
+      afficherTout();
+      programmer(ms, () => donner(premier));
     };
 
     /** La bombe arrive chez ce joueur. */
     const donner = (vers: Joueur): void => {
       let j = vers;
-      // Déjà parti au passage précédent, et toujours absent : éliminé de la manche.
-      while (absent(j) && j.absences > 0 && vivants().length > 1) {
-        viesPerdues += j.vies;
+      while (absent(j) && j.absences >= ABSENCES_MAX && debout().length > 1) {
         eliminer(j);
-        noter({ type: "absent", joueurId: j.id });
+        noter({ type: "passe", joueurId: j.id, pourquoi: "absent", exemple: "" });
+        meche = null;
+        combo = 0;
+        motsA = [];
         j = suivant(j);
+        if (duel()) return annoncer(j, duree("duel"));
       }
-      if (vivants().length <= 1) return finirManche();
+      if (debout().length <= 1) return finir();
+      if (!meche) allumer();
+      retenir();
+      nouvellesLettres(j);
       etape = "tour";
       actif = j;
-      recueA = maintenant();
-      tourMinimum = duree(j.recue ? "tourMin" : "premierTourMin");
-      j.recue = true;
       tour++;
       frappe = "";
       attendreMot(j);
     };
 
-    /**
-     * Allume une bombe neuve, ou garde la mèche de celle qui arrive : elle brûle plus lentement s’il le faut pour laisser
-     * son temps au joueur, et ne repousse jamais. L’heure où la flamme entre se voit : elle ne dépend donc pas du délai
-     * secret, et le temps garanti compte sur le plus court.
-     */
-    const allumer = (minimum: number): void => {
+    /** Un nouveau temps commence pour la bombe : elle garde la chaleur qu’elle a prise. */
+    const retenir = (): void => {
       const t = maintenant();
-      const entreeMin = t + minimum - duree("dedansMin");
-      if (!meche) {
-        secret = duree("dedansMin") + ctx.alea.suivant() * (duree("dedansMax") - duree("dedansMin"));
-        const finA = Math.min(butoirA - duree("dedansMax"), t + tirerBombe() - (duree("dedansMin") + duree("dedansMax")) / 2);
-        meche = { reste: 1, debutA: t, finA: Math.round(Math.max(entreeMin, finA)) };
-      } else if (t < meche.finA) {
-        meche = { reste: Math.floor(longueurMeche(meche, t) * 10_000) / 10_000, debutA: t, finA: Math.round(Math.max(entreeMin, meche.finA)) };
-      } else {
-        meche = { reste: 0, debutA: t, finA: meche.finA };
-        explosionA = Math.max(explosionA, t + minimum + ctx.alea.suivant() * duree("sursautMax"));
-        return;
-      }
-      explosionA = meche.finA + secret;
+      if (meche && t < meche.nonRetourA) meche.chaleur = chaleurA(t);
+      recueA = t;
     };
 
     /** Lance ou relance l’attente du joueur qui a la bombe. */
     const attendreMot = (j: Joueur): void => {
-      // Plus la place d’un tour entier avant la fin de la manche.
-      if (maintenant() + tourMinimum + duree("dedansMax") - duree("dedansMin") > butoirA) return finirManche();
+      retenir();
+      const t = recueA;
+      const m = meche as NonNullable<typeof meche>;
       if (absent(j)) {
-        if (!meche) allumer(duree("tourMin"));
-        programmer(duree("absent"), () => {
+        // Personne pour chercher : elle attend, elle ne passe pas le point de non-retour.
+        froide = true;
+        if (t < m.nonRetourA) m.nonRetourA = Infinity;
+        programmer(duree(j.absences === 0 ? "absent" : "ricochet"), () => {
           j.absences++;
-          noter({ type: "absent", joueurId: j.id });
+          noter({ type: "passe", joueurId: j.id, pourquoi: "absent", exemple: "" });
           donner(suivant(j));
         });
-        return afficherTout();
+      } else {
+        j.absences = 0;
+        froide = !j.recue || tourFroid === tour;
+        if (froide) {
+          // Personne n’est éliminé sans avoir joué : au premier tour de table, la bombe est froide, elle passe sans sauter.
+          j.recue = true;
+          tourFroid = tour;
+          if (t < m.nonRetourA) m.nonRetourA = Infinity;
+          programmer(duree("premierTour"), () => {
+            noter({ type: "passe", joueurId: j.id, pourquoi: "temps", exemple: reponse });
+            donner(suivant(j));
+          });
+          mesurer();
+          afficherTout();
+          return battre();
+        }
+        if (t < m.nonRetourA) m.nonRetourA = t + avantNonRetour(m.chaleur, m);
+        const finA = m.nonRetourA + m.panique;
+        const fonte = Math.min(1, Math.max(0, (t - finA) / duree("retard") - 1));
+        const garanti = Math.max(entre(duree("tourPlancher"), duree("tourPlancherFinal"), fonte), duree("tourMin") * SURSIS ** sursis);
+        if (t + garanti > finA) sursis++;
+        programmer(Math.max(garanti, finA - t), exploser);
       }
-      j.absences = 0;
-      allumer(tourMinimum);
-      programmer(explosionA - maintenant(), exploser);
+      mesurer();
       afficherTout();
+      battre();
     };
 
     const exploser = (): void => {
       const j = actif as Joueur;
       meche = null;
-      viesPerdues++;
-      if (j.vies > 1) j.vies--;
-      else {
-        eliminer(j);
-        if (premierElimineA === null) {
-          premierElimineA = maintenant();
-          const plusTot = derniere ? auPlusTotA - duree("manche") : 0;
-          souplesseA = Math.min(souplesseA, Math.max(premierElimineA + apresPremier(), plusTot));
-          butoirA = Math.min(butoirA, souplesseA + duree("sursis"));
-        }
-      }
-      noter({ type: "boum", joueurId: j.id, elimine: j.vies === 0 });
-      // Un mot valable tapé mais pas envoyé : toute la table l’a lu à la télé, le suivant ne peut pas le recopier.
-      if (frappe && refusDe(frappe) === null) dits.add(frappe);
-      frappe = "";
+      combo = 0;
+      motsA = [];
+      if (!ctx.entrainement) eliminer(j);
+      noter({ type: "boum", joueurId: j.id, elimine: !ctx.entrainement, exemple: reponse });
       etape = "boum";
+      tensionVue = 1;
+      // La dernière frappe reste lisible sous l’image figée : c’est tout le drame.
       afficherTout();
       programmer(duree("boum"), () => {
-        if (vivants().length <= 1) return finirManche();
+        if (ctx.entrainement || debout().length <= 1) return finir();
         const apres = suivant(j);
-        const tropDures = !apres.recue && (RANG.get(lettres) ?? 1) > FACILES;
-        if (++echecs >= SAUTER_ECHECS_MEMES_LETTRES || tropDures || !choisirReponse()) nouvellesLettres(apres);
-        donner(apres);
+        if (duel()) annoncer(apres, duree("duel"));
+        else donner(apres);
       });
     };
 
-    /** Donne une place à chacun (vies, puis mots de la manche, puis mot le plus long), et les points. */
-    const reglerManche = (): void => {
-      const hasard = new Map(cercle.map((j) => [j, ctx.alea.suivant()]));
-      const restants = vivants().sort(
-        (a, b) => b.vies - a.vies || b.motsManche - a.motsManche || b.longManche - a.longManche || (hasard.get(a) as number) - (hasard.get(b) as number),
-      );
-      restants.forEach((j, i) => (j.place = i + 1));
-      gagnantId = restants[0]?.id ?? "";
-      for (const j of cercle) {
-        // Resté le dernier sans que la bombe soit jamais venue chez lui : il n’a pas pu trouver de mot, il marque quand même.
-        const joue = j.motsManche > 0 || (j.place === 1 && !j.recue && !absent(j));
-        const gain = joue ? (cercle.length + 1 - (j.place as number)) * (manche.double ? 2 : 1) : 0;
-        gains.set(j.id, gain);
-        j.points += gain;
-      }
-    };
-
-    /** Une dernière manche écourtée par des départs ne termine pas le jeu avant les 5 minutes. */
-    const estLaFin = (): boolean => derniere && finMancheA >= auPlusTotA;
-    let finMancheA = 0;
-    const finirManche = (): void => {
-      reglerManche();
-      etape = "manche";
-      finMancheA = maintenant() + duree("manche");
+    // ─── Entraînement ─────────────────────────────────────────────────────────────────────────────────────────────
+    const essayer = (): void => {
+      const essai = aEssayer.shift();
+      // Tout le monde a essayé : la bombe revient chez le premier, le temps de voir le dernier mot, et saute pour de faux.
+      const j = essai ?? cercle.find((x) => !absent(x));
+      if (!j) return finir();
+      if (absent(j)) return essayer();
+      demo = !essai;
+      nouvellesLettres(j);
+      etape = "tour";
+      actif = j;
+      tour++;
+      frappe = "";
+      recueA = maintenant();
+      essaiMs = demo ? duree("demo") : Math.min(duree("essai"), duree("entrainement") / cercle.length);
+      programmer(essaiMs, () => {
+        if (demo) return exploser();
+        noter({ type: "passe", joueurId: j.id, pourquoi: "temps", exemple: reponse });
+        essayer();
+      });
+      mesurer();
       afficherTout();
-      programmer(duree("manche"), () => (estLaFin() ? finir() : commencerManche()));
+      battre();
     };
 
     const finir = (): void => {
       etape = "fini";
-      minuteur?.annuler();
+      arreter();
       ctx.signaler.jeuTermine();
+    };
+    const arreter = (): void => {
+      minuteur?.annuler();
+      pouls?.annuler();
+      vueEnAttente?.annuler();
+      vueEnAttente = null;
     };
 
     // ─── Messages ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -535,118 +552,137 @@ export const caVaSauter: ModuleMiniJeu = {
       frappe = mot;
       const raison = refusDe(mot);
       if (raison) {
-        noter({ type: "refus", joueurId: j.id, mot, raison });
-        afficherTele();
-        return afficherTelephone(j);
+        noter({ type: "refus", joueurId: j.id, mot, raison, lettres });
+        return afficherTout();
       }
+      const t = maintenant();
       dits.add(mot);
       j.mots++;
-      j.motsManche++;
-      j.longManche = Math.max(j.longManche, mot.length);
+      motsTotal++;
+      motsA = [...motsA.filter((a) => t - a < 10_000 * echelle), t];
+      combo = t - recueA <= duree("combo") ? combo + 1 : 1;
+      meilleurCombo = Math.max(meilleurCombo, combo);
       if (mot.length > j.plusLong.length) j.plusLong = mot;
-      for (const l of mot) if (SAUTER_ALPHABET.includes(l)) j.lettres.add(l);
-      const complet = j.lettres.size === SAUTER_ALPHABET.length;
-      if (complet) j.lettres.clear();
-      j.lettresTriees = [...j.lettres].sort().join("");
-      const vie = complet && j.vies < SAUTER_VIES_MAX;
-      if (vie) j.vies++;
-      const inExtremis = meche !== null && maintenant() >= meche.finA;
+      const inExtremis = tensionVue >= SAUTER_PANIQUE;
       if (inExtremis) j.sangFroid++;
-      noter({ type: "valide", joueurId: j.id, mot, vie, inExtremis });
-      const apres = suivant(j);
-      nouvellesLettres(apres);
-      donner(apres);
+      noter({ type: "valide", joueurId: j.id, mot, inExtremis });
+      if (ctx.entrainement) return essayer();
+      if (meche) meche.chaleur += MOT_BRULE + COMBO_BRULE * Math.min(6, combo - 1);
+      donner(suivant(j));
+    };
+
+    const souffler = (j: Joueur): string | undefined => {
+      if (!enJeu()) return undefined;
+      if (j.place === null) return ENCORE_DEBOUT;
+      if (j.souffles > 0 && maintenant() - j.dernierSouffleA < duree("souffle")) return SOUFFLE_COURT;
+      j.dernierSouffleA = maintenant();
+      j.souffles++;
+      souffle = { n: (souffle?.n ?? 0) + 1, joueurId: j.id };
+      // Son téléphone compte le souffle tout de suite ; les autres écrans, au prochain rafraîchissement.
+      afficherTelephone(j);
+      rafraichir();
+      return undefined;
     };
 
     return {
       demarrerIntro() {
         const regle = ctx.dejaJoue ? RAPPEL : REGLE;
-        const vueTele: VueTeleCaVaSauter = { etape: "intro", regle, exemple: ctx.alea.choisir(EXEMPLES) };
-        ctx.tele.afficher(vueTele);
-        const vue: VueTelephoneCaVaSauter = { etape: "intro", regle };
-        for (const id of ids) ctx.telephone(id).afficher(vue);
+        montrer("tele", { etape: "intro", regle, exemple: ctx.alea.choisir(EXEMPLES) });
+        for (const id of ids) montrer(id, { etape: "intro", regle });
       },
 
       demarrerJeu() {
-        debutA = maintenant();
+        const debutA = maintenant();
         finJeuA = ctx.finJeuA() ?? debutA + DUREE_JEU_S * 1000;
-        auPlusTotA = ctx.finAuPlusTotA() ?? debutA;
-        echelle = Math.min(1, (finJeuA - debutA) / (DUREE_JEU_S * 1000));
+        echelle = ctx.entrainement ? 1 : Math.min(1, (finJeuA - debutA) / (DUREE_JEU_S * 1000));
         if (ctx.presents().size === 0) return finir();
-        commencerManche();
+        if (ctx.entrainement) {
+          // Le moteur peut laisser moins de temps que prévu à l’entraînement : la démonstration doit y tenir.
+          echelle = Math.min(1, (finJeuA - debutA) / (D.depart + D.entrainement + D.demo + D.boum + D.marge));
+          aEssayer = [...cercle];
+          etape = "depart";
+          actif = cercle.find((j) => !absent(j)) ?? null;
+          tour++;
+          afficherTout();
+          return programmer(duree("depart"), essayer);
+        }
+        annoncer(ctx.alea.choisir(cercle), duree("depart"));
       },
 
       recevoir(joueur, message) {
         const j = parId.get(joueur);
         if (!j) return undefined;
         if (typeof message !== "object" || message === null) return INVALIDE;
-        const { tour: duTour, frappe: tape, mot } = message as Record<"tour" | "frappe" | "mot", unknown>;
+        const { tour: duTour, frappe: tape, mot, souffle: souffler_ } = message as Record<"tour" | "frappe" | "mot" | "souffle", unknown>;
+        if (souffler_ === true) return souffler(j);
         const texte = typeof mot === "string" ? mot : tape;
         if (typeof duTour !== "number" || typeof texte !== "string" || texte.length > SAUTER_MOT_MAX || !/^[A-Z]*$/.test(texte) || mot === "") return INVALIDE;
         // Parti d’un téléphone juste avant que la bombe passe ou saute : la télé montre déjà la suite, rien à dire.
         if (duTour < tour || (etape === "boum" && actif === j)) return undefined;
         if (etape !== "tour" || actif !== j || duTour !== tour) return typeof mot === "string" ? PAS_TON_TOUR : undefined;
         if (typeof mot === "string") {
+          if (demo) return undefined;
           if (maintenant() - recueA < duree("lecture")) return TROP_VITE;
           proposer(j, mot);
         } else if (texte !== frappe) {
           frappe = texte;
-          afficherTele();
+          rafraichir();
         }
         return undefined;
       },
 
       joueurDeconnecte(joueur) {
-        if (etape === "intro" || etape === "fini") return;
+        if (!enJeu()) return;
         if (ctx.presents().size === 0) return finir();
-        if (etape === "tour" && actif?.id === joueur) attendreMot(actif);
+        if (etape !== "tour" || actif?.id !== joueur) return;
+        if (ctx.entrainement) essayer();
+        else attendreMot(actif);
       },
 
       joueurReconnecte(joueur) {
         const j = parId.get(joueur);
-        if (!j || etape === "intro" || etape === "fini") return;
+        if (!j || !enJeu()) return;
         j.absences = 0;
-        if (etape === "tour" && actif === j) return attendreMot(j);
+        // Son écran repart de zéro : il lui faut la vue, même s’il l’avait déjà eue.
+        envoyees.delete(j.id);
+        if (etape === "tour" && actif === j && !ctx.entrainement) return attendreMot(j);
         afficherTelephone(j);
-        afficherTele();
       },
 
       bonneReponse: () => (etape === "tour" ? reponse : undefined),
 
       terminer(): ResultatMiniJeu {
-        // Fin imposée au milieu d’une manche : elle se règle sur les vies et les mots.
-        if (etape === "tour" || etape === "boum") reglerManche();
         etape = "fini";
-        minuteur?.annuler();
-        const points = new Map(cercle.map((j) => [j.id, j.points]));
+        arreter();
+        // Un point par joueur sauté avant soi. Fin imposée : ceux qui restent sont à égalité, les mots les départagent.
+        const sautes = elimines();
+        const points = new Map(cercle.map((j) => [j.id, j.place === null ? sautes : cercle.length - j.place]));
         const joueur = (id: IdJoueur): Joueur => parId.get(id) as Joueur;
         classement = ctx.classer(points, (a, b) => joueur(b).mots - joueur(a).mots || joueur(b).plusLong.length - joueur(a).plusLong.length);
         issue = issueDuClassement(points, ids.length, { regle: DEPARTAGE, personne: PERSONNE });
         const long = [...cercle].sort((a, b) => b.plusLong.length - a.plusLong.length)[0];
         const pseudo = ctx.joueurs.find((j) => j.id === long?.id)?.pseudo;
+        const faitsMarquants = long?.plusLong ? [`Le mot le plus long est de ${pseudo}\u00a0: ${long.plusLong}`] : [];
+        if (meilleurCombo >= 4) faitsMarquants.push(`${meilleurCombo} mots coup sur coup, sans respirer`);
         return {
           classement,
-          stats: Object.fromEntries(cercle.map((j) => [j.id, { points: j.points, mots: j.mots, plusLong: j.plusLong }])),
-          faitsMarquants: long?.plusLong ? [`Le mot le plus long est de ${pseudo}\u00a0: ${long.plusLong}`] : [],
+          stats: Object.fromEntries(cercle.map((j) => [j.id, { mots: j.mots, plusLong: j.plusLong, sangFroid: j.sangFroid }])),
+          faitsMarquants,
         };
       },
 
       demarrerResultats() {
         const lignes = classement.map((joueurId) => {
-          const { points, mots, plusLong, sangFroid } = parId.get(joueurId) as Joueur;
-          return { joueurId, points, mots, plusLong, sangFroid };
+          const { mots, plusLong, sangFroid } = parId.get(joueurId) as Joueur;
+          return { joueurId, mots, plusLong, sangFroid };
         });
-        const vueTele: VueTeleCaVaSauter = { etape: "resultats", classement: lignes, issue };
-        ctx.tele.afficher(vueTele);
-        lignes.forEach(({ joueurId, ...reste }, i) => {
-          const vue: VueTelephoneCaVaSauter = { etape: "resultats", rang: i + 1, ...reste, issue };
-          ctx.telephone(joueurId).afficher(vue);
-        });
+        montrer("tele", { etape: "resultats", classement: lignes, issue });
+        lignes.forEach(({ joueurId, ...reste }, i) => montrer(joueurId, { etape: "resultats", rang: i + 1, ...reste, issue }));
       },
 
       detruire() {
         etape = "fini";
-        minuteur?.annuler();
+        arreter();
       },
     };
   },
@@ -654,6 +690,7 @@ export const caVaSauter: ModuleMiniJeu = {
   messages: S.ou(
     S.objet({ tour: S.entier(1, 99_999), frappe: S.chaine(SAUTER_MOT_MAX) }),
     S.objet({ tour: S.entier(1, 99_999), mot: S.chaine(SAUTER_MOT_MAX, 1) }),
+    S.objet({ souffle: S.enum(true) }),
   ),
 
   bot: botCaVaSauter,

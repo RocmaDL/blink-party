@@ -1,10 +1,10 @@
 // Deux règles de Rocma (22/12/2026) : le Blink se pose loin des joueurs ; la Station vend aussi à qui passe devant.
-import { dureeMs, type IdCase } from "@blink/shared";
+import type { IdCase } from "@blink/shared";
 import { describe, expect, it } from "vitest";
 import { replacerBlink } from "../src/moteur/blink-moteur.js";
 import type { Partie } from "../src/moteur/partie.js";
 import { GRAPHE } from "../src/moteur/plateau.js";
-import { avancerJusqua, avancerJusquaEtape, avancerJusquaTour, creerBanc, evenementsDe, installer, jouerOrdrePassage, lancerDeImpose, type Banc } from "./aides.js";
+import { avancerJusqua, avancerJusquaEtape, avancerJusquaTour, creerBanc, entrerALaHalte, evenementsDe, installer, jouerOrdrePassage, lancerDeImpose, type Banc } from "./aides.js";
 
 /** Banc sur le plateau du jeu (le Potager) : c’est le tour de j1, à l’étape du dé. */
 function potager(humains = 3): Banc {
@@ -102,6 +102,7 @@ describe("la Station vend aussi à qui passe devant", () => {
   it("le pion fait halte, achète, puis finit ses pas", () => {
     const { banc, station, chemin } = devantStation({ pieces: 60, pas: 6 });
     const p = banc.partie;
+    entrerALaHalte(banc);
     avancerJusqua(banc, () => p.s.station?.ouverte === true, 60_000);
     expect(p.s.etape).toBe("station");
     expect(p.joueur("j1").position).toBe(station);
@@ -121,6 +122,7 @@ describe("la Station vend aussi à qui passe devant", () => {
   it("une seule fenêtre par tour, même si d’autres Stations suivent", () => {
     const { banc } = devantStation({ pieces: 60, pas: 6 });
     const p = banc.partie;
+    entrerALaHalte(banc);
     let ouvertures = 0;
     let ouverte = false;
     avancerJusqua(
@@ -142,14 +144,18 @@ describe("la Station vend aussi à qui passe devant", () => {
     const etapes = new Set<string>();
     avancerJusqua(banc, () => (etapes.add(banc.partie.s.etape ?? ""), banc.partie.s.joueurActifId === "j2"), 120_000, 50);
     expect(etapes.has("station")).toBe(false);
+    expect(etapes.has("halte")).toBe(false); // la question ne se pose pas non plus
   });
 
-  it("sans réponse, la fenêtre se ferme et le pion repart", () => {
+  it("sans réponse, la fenêtre reste ouverte ; le Capitaine la ferme et le pion repart", () => {
     const { banc, station } = devantStation({ pieces: 60, pas: 3 });
     const p = banc.partie;
+    entrerALaHalte(banc);
     avancerJusqua(banc, () => p.s.station?.ouverte === true, 60_000);
-    banc.horloge.avancer(dureeMs("achat_max") + 100);
-    expect(p.s.etape).not.toBe("station");
+    banc.horloge.avancer(10 * 60_000);
+    expect(p.s.station?.ouverte).toBe(true);
+    p.passerAttente(banc.capitaine);
+    expect(p.s.station?.ouverte).not.toBe(true);
     avancerJusquaTour(banc, "j2");
     expect(p.joueur("j1").position).not.toBe(station);
   });
@@ -160,5 +166,6 @@ describe("la Station vend aussi à qui passe devant", () => {
     const etapes = new Set<string>();
     avancerJusqua(banc, () => (etapes.add(banc.partie.s.etape ?? ""), banc.partie.s.joueurActifId === "j2"), 120_000, 50);
     expect(etapes.has("station")).toBe(false);
+    expect(etapes.has("halte")).toBe(false);
   });
 });

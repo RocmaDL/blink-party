@@ -11,7 +11,24 @@
 .mpp-telephone-relance > small { font: 400 var(--tel-min)/1.2 var(--police-texte); }
 .mpp-telephone-credit { min-width: 0; white-space: normal; display: inline-flex; align-items: center; min-height: var(--tel-cible-min); font: 400 var(--tel-min)/1.2 var(--police-texte); color: var(--texte-doux); text-underline-offset: 3px; }
 
-/* Quatre grandes touches : on vote sans quitter la télé des yeux. */
+/* Trois grandes touches : on vote sans quitter la télé des yeux. */
 .mpp-telephone-votes { flex: 1 1 auto; max-height: 480px; display: grid; }
-.mpp-telephone-vote { display: grid; justify-items: center; gap: var(--e-2); padding: var(--e-3) 0; }
-.mpp-telephone-vote .mpp-dessin { width: 56px; height: 56px; }
+.mpp-telephone-vote { display: flex; align-items: center; justify-content: center; gap: var(--e-4); padding: var(--e-3) 0; font: 800 22px/1.15 var(--police-titre); }
+.mpp-telephone-vote .mpp-dessin { width: 48px; height: 48px; }
+
+/* Téléphone très étroit (320 px) : la consigne passe sur deux lignes, les touches lui laissent la place ; « Autre mème » se serre
+   pour que le nom du site des images reste dans la marge. */
+@media (max-width: 359px) {
+  .mpp-telephone-vote { padding: 0; }
+  .mpp-telephone-vote .mpp-dessin { width: 40px; height: 40px; }
+  .mpp-telephone-bas { gap: var(--e-2); }
+  .mpp-telephone-credit { letter-spacing: -0.01em; }
+  .mpp-telephone-relance { font-size: var(--tel-min); }
+  /* Plus petit, les textes du haut et du bas se recouvrent : l’écran défile plutôt. */
+  .mpp-place { min-height: min(220px, (100vw - 2 * var(--tel-marge)) / var(--rapport, 1)); }
+}
+
+/* Les mèmes de la manche, tous à l’écran, deux par rangée. Sans texte, il serait trop petit : l’image et le numéro disent lequel
+   c’est à la télé, un appui montre le mème entier. */
+.mpp-telephone-galerie { flex: 1 1 0; min-height: 0; }
+.mpp-telephone-galerie .mpp-dessin { width: 20px; height: 20px; }

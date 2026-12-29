@@ -16,6 +16,7 @@ var depart: String = ""           # place de départ (hors anneau, on n’y revi
 var places_depart: Array[Vector3] = []   # une place par joueur, de gauche à droite
 var navettes_ouvertes: Array[int] = []   # vaisseaux à quai en ce moment (voir `Plateau.afficher_navette_ouverte`)
 var noms_routes: Dictionary = {}         # "de>vers" -> nom de la route au carrefour (« Vers la Serre ») ; vide si absent
+var nouveautes: Variant = null           # paliers ouverts (voir `Evolution`) ; null : le serveur n’en parle pas, tout est ouvert
 var _suivants: Dictionary = {}    # id -> PackedStringArray
 var _navette_du_lien: Dictionary = {}   # "de>vers" -> numéro de navette (entrée seulement)
 var _case_navette: Dictionary = {}      # id de case suspendue -> numéro de navette
@@ -75,6 +76,11 @@ func a_case(case_id: String) -> bool:
 
 func type_case(case_id: String) -> String:
 	return str((cases[case_id] as Dictionary).get("type", "bleue"))
+
+
+## Ce que la case montre et fait en ce moment : son type, ou `petite` tant que sa nouveauté n’est pas arrivée.
+func type_visible(case_id: String) -> String:
+	return Evolution.type_visible(type_case(case_id), nouveautes)
 
 
 ## Vrai si le pas de `de` vers `vers` doit réorienter la caméra : frontière de quartier (à pied ou en

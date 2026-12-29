@@ -10,6 +10,9 @@
 .bp-message--erreur { border-color: var(--erreur); }
 .bp-message--erreur > .bp-icone { color: var(--erreur); }
 
+/* Petit téléphone, ou clavier ouvert : deux lignes doivent tenir à côté du jeu. */
+@media (max-height: 600px) { .bp-message { padding-block: var(--e-2); line-height: 1.2; } }
+
 .bp-tele .bp-message { width: auto; gap: var(--e-4); padding: var(--e-4) var(--e-5); border-radius: var(--r-carte); background: var(--c-nuit); font-size: var(--tv-texte); line-height: 1.2; }
 
 @keyframes bp-message-arrivee { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }

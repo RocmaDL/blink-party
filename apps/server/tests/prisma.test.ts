@@ -1,5 +1,7 @@
 // Vérifie Prisma et les migrations sur une base jetable. Ignoré sans TEST_DATABASE_URL (les tests normaux n’ont pas besoin de base).
 import { describe, expect, it } from "vitest";
+import type { Souvenir } from "@blink/shared";
+import { SOUVENIRS_MAX } from "../src/moteur/souvenirs-moteur.js";
 import { avancerJusquaPhase, creerBanc } from "./aides.js";
 
 const url = process.env["TEST_DATABASE_URL"];
@@ -29,6 +31,40 @@ describe.skipIf(!url)("persistance Prisma", () => {
       expect(ligne?.classement).toHaveLength(3);
       expect(ligne?.classement.filter((j) => j.estBot)).toHaveLength(1);
       expect(ligne?.classement[0]?.rang).toBe(1);
+    } finally {
+      await db.fermer();
+    }
+  });
+
+  it("garde l’album d’une partie dans l’ordre, sans dépasser la limite, et les images de fond", async () => {
+    const { PersistancePrisma } = await import("../src/persistance/prisma.js");
+    const db = new PersistancePrisma(url as string);
+    try {
+      const banc = creerBanc({ humains: 3 });
+      banc.partie.lancer(banc.capitaine);
+      const { partieId, code } = banc.partie.s;
+      const jeton = banc.partie.s.souvenirs!.jeton;
+      const dessin = (i: number): Souvenir => ({ genre: "dessin", titre: `mot ${i}`, auteur: { pseudo: "Zoé", couleur: "tomate" }, donnees: { traits: [[i, 0.5]] } });
+      expect(await db.album(jeton)).toBeNull();
+      // Lancés sans attendre, comme en partie : la partie s’enregistre d’abord.
+      const enregistrement = db.enregistrerInstantane(banc.partie.s);
+      await db.enregistrerSouvenirs({ partieId, code, jeton, souvenirs: [dessin(0), { ...dessin(1), genre: "meme", titre: "L’été ❤️", coeurs: 3 }] });
+      await enregistrement;
+      const album = await db.album(jeton);
+      expect(album).toMatchObject({ code, souvenirs: [dessin(0), { ...dessin(1), genre: "meme", titre: "L’été ❤️", coeurs: 3 }] });
+      expect(album?.souvenirs[0]).not.toHaveProperty("coeurs");
+      await db.enregistrerSouvenirs({ partieId, code, jeton, souvenirs: Array.from({ length: SOUVENIRS_MAX }, (_, i) => dessin(i + 2)) });
+      const plein = (await db.album(jeton))!.souvenirs;
+      expect(plein.map((x) => x.titre).slice(2)).toEqual(Array.from({ length: SOUVENIRS_MAX - 2 }, (_, i) => `mot ${i + 2}`));
+      expect(await db.album("jeton-inconnu")).toBeNull();
+
+      const contenu = Uint8Array.from({ length: 300_000 }, (_, i) => i % 256);
+      await db.enregistrerImageFond("fond-1", { type: "image/jpeg", contenu: contenu.subarray(0, 10) });
+      await db.enregistrerImageFond("fond-1", { type: "image/jpeg", contenu });
+      const relue = await db.imageFond("fond-1");
+      expect(relue?.type).toBe("image/jpeg");
+      expect(Buffer.from(relue!.contenu).equals(Buffer.from(contenu))).toBe(true);
+      expect(await db.imageFond("inconnue")).toBeNull();
     } finally {
       await db.fermer();
     }

@@ -1,73 +1,150 @@
 /* Ça va sauter, écran de la télé : 1728 × 972 px, sans la ligne du haut (entiere.ts). Placement : logique.ts.
-   Quatre temps, écrits dans `data-temps` : calme, inquiet, panique, dedans. Au calme, rien ne bouge : la fin en fait plus peur.
-   Profondeur : 1 les joueurs, 2 l’ombre, 3 la bombe, 4 celui qui l’a, 5 le mot qui vole, 6 l’éclair.
-   Le bord rouge est à 2, sur l’ombre : il ne teinte ni la bombe ni le mot qu’on tape. */
-.cvs-tele-scene { position: relative; width: 1728px; height: 972px; }
+   Quatre paliers, écrits dans `data-palier` : calme, inquiet, alerte, panique ; puis l’explosion, en deux classes : `--fige` et
+   `--souffle`. Tout peut trembler, sauf ce qui se lit : le bandeau, les lettres de la bombe, le mot tapé.
+   Passé le point de non-retour, `--folie` va de 0 à 1 : la caméra avance et penche, le noir se referme, l’image se déchire (pouls.tsx).
+   Dans la caméra : 0 le décor, 1 les particules et l’éclair, 2 les joueurs, 3 le noir puis la bombe, 5 le verre et la neige.
+   Hors de la caméra : 4 le mot, 5 le combo, 6 le bandeau. */
+.cvs-tele-scene { position: relative; isolation: isolate; width: 1728px; height: 972px; --recul: 0; }
 .cvs-tele-scene p { margin: 0; }
-.cvs-tele-manche { position: absolute; left: 0; top: 8px; z-index: 5; font: 700 var(--tv-texte)/1.1 var(--police-texte); color: var(--texte-doux); }
-.cvs-tele-manche span { display: block; color: var(--texte); }
+.cvs-tele-scene[data-palier="inquiet"] { --recul: 0.35; }
+.cvs-tele-scene[data-palier="alerte"] { --recul: 0.7; }
+.cvs-tele-scene[data-palier="panique"] { --recul: 1; }
+.cvs-tele-bandeau { position: absolute; left: 0; top: 0; z-index: 6; width: 1728px; }
 
-/* ---------- L’image qui se resserre ---------- */
-.cvs-tele-fond, .cvs-tele-bord, .cvs-tele-eclair { position: absolute; left: calc(var(--tv-marge-x) * -1); top: calc(var(--tv-marge-y) * -1); width: 1920px; height: 1080px; pointer-events: none; }
-.cvs-tele-scene[data-temps="dedans"] .cvs-tele-manche { color: var(--texte); }
-.cvs-tele-fond { z-index: 2; overflow: hidden; }
-.cvs-tele-fond__sombre { position: absolute; inset: 0; background: var(--c-rue); opacity: 0.45; }
-/* Le point suit la bombe ; le trou, à l’intérieur, rétrécit à chaque image (tele.tsx). */
-.cvs-tele-ombre { position: absolute; left: var(--tv-marge-x); top: var(--tv-marge-y); width: 0; height: 0; transition: transform 420ms var(--courbe-sortie); }
-.cvs-tele-ombre > div { position: absolute; left: -700px; top: -700px; width: 1400px; height: 1400px; opacity: 0; will-change: transform, opacity; background: radial-gradient(circle closest-side, transparent 13%, var(--c-rue) 27%); }
-.cvs-tele-bord { z-index: 2; opacity: 0; background: radial-gradient(ellipse farthest-side, transparent 78%, var(--j-tomate) 118%); }
-.cvs-tele-scene[data-temps="dedans"] .cvs-tele-bord { animation: cvs-coeur-bat 880ms ease-in-out infinite; }
-.cvs-tele-eclair { z-index: 6; background: var(--c-lampe); animation: cvs-eclair 340ms 300ms ease-out both; }
+/* ---------- La caméra ----------
+   Trois boîtes : la panne (filtre, le temps d’un éclair), l’avancée, le roulis. Le pouls joue sur `scale` et `translate`. */
+.cvs-tele-filtres { position: absolute; }
+.cvs-tele-camera, .cvs-tele-roulis { position: absolute; left: 0; top: 0; width: 1728px; height: 972px; transform-origin: 50% 36%; }
+.cvs-tele-camera { z-index: 0; isolation: isolate; transform: scale(calc(1 + var(--tension) * 0.015 + var(--folie) * 0.05)); transition: transform 700ms linear; }
+.cvs-tele-camera[data-panne="1"] { filter: url(#cvs-panne-1); }
+.cvs-tele-camera[data-panne="2"] { filter: url(#cvs-panne-2); }
+.cvs-tele-camera[data-panne="3"] { filter: url(#cvs-panne-3); }
+.cvs-tele-scene[data-palier="panique"] .cvs-tele-roulis { animation: cvs-roulis 2600ms ease-in-out infinite alternate; }
+/* Le noir autour du regard : 3 840 × 2 160 px, centré sur la bombe et celui qui la tient. */
+.cvs-tele-tunnel { position: absolute; left: 0; top: 0; z-index: 3; width: 0; height: 0; pointer-events: none; transition: transform 420ms var(--courbe-sortie); }
+.cvs-tele-tunnel i { position: absolute; left: -1920px; top: -1080px; width: 3840px; height: 2160px; opacity: calc(max(0, var(--tension) - 0.4) * 0.6 + var(--folie) * 0.5); background: radial-gradient(ellipse 1180px 820px at center, transparent 34%, var(--c-rue) 82%); transition: opacity 500ms linear; }
+.cvs-tele-noir { position: absolute; left: -400px; top: -300px; z-index: 3; width: 2528px; height: 1572px; background: var(--c-rue); opacity: 0; pointer-events: none; }
+.cvs-tele-neige { position: absolute; left: -160px; top: -120px; z-index: 5; width: 2048px; height: 1280px; image-rendering: pixelated; opacity: 0; pointer-events: none; }
+.cvs-tele-verre { position: absolute; left: calc(var(--tv-marge-x) * -1); top: calc(var(--tv-marge-y) * -1); z-index: 5; width: 1920px; height: 1080px; pointer-events: none; opacity: 0.9; }
 
-/* ---------- La bombe ---------- */
-.cvs-tele-centre { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 3; transition: transform 420ms ease-in-out; }
-.cvs-tele-bombe { position: relative; width: 420px; height: 420px; transform-origin: 50% 390px; }
-/* Le bond, le tremblement et la taille ont chacun leur boîte : ils se cumulent sans se gêner. Les pieds sont à 390 px. */
-.cvs-tele-saut, .cvs-tele-frisson { position: absolute; left: 0; top: 0; width: 420px; height: 420px; transform-origin: 50% 390px; }
+/* La vitre des bombes d’avant : devant les joueurs, derrière la bombe et ses lettres. */
+.cvs-tele-verre--use { z-index: 2; opacity: 0.42; will-change: transform; }
+.cvs-tele-essaim { position: absolute; left: -300px; top: -230px; z-index: 2; width: 600px; height: 400px; pointer-events: none; will-change: transform; }
+/* La fausse fin : tout se fige, des yeux dans le noir, puis les mâchoires. Derrière la bombe : ses lettres restent là. */
+.cvs-tele-guet, .cvs-tele-gueule { position: absolute; left: calc(var(--tv-marge-x) * -1); top: calc(var(--tv-marge-y) * -1); z-index: 3; width: 1920px; height: 1080px; overflow: visible; pointer-events: none; }
+.cvs-tele-guet { opacity: 0; transform-origin: 50% 42%; }
+.cvs-tele-camera[data-morsure] .cvs-tele-gueule { will-change: translate; }
+.cvs-tele-machoire--haut { translate: 0 -820px; }
+.cvs-tele-machoire--bas { translate: 0 820px; }
+/* Cachées, elles ne coûtent rien à dessiner. */
+.cvs-tele-camera:not([data-morsure]) .cvs-tele-guet, .cvs-tele-camera:not([data-morsure]) .cvs-tele-gueule { visibility: hidden; }
+.cvs-tele-camera[data-feinte] :is(.cvs-tele-fond, .cvs-tele-rafale) *, .cvs-tele-camera[data-feinte] :is(.cvs-tele-tremble, .cvs-tele-frisson, .cvs-tele-spectre) { animation-play-state: paused !important; }
+
+/* ---------- Le décor : toute l’image, marges comprises ---------- */
+.cvs-tele-fond, .cvs-tele-particules { position: absolute; left: calc(var(--tv-marge-x) * -1); top: calc(var(--tv-marge-y) * -1); width: 1920px; height: 1080px; pointer-events: none; }
+.cvs-tele-fond { z-index: 0; overflow: hidden; }
+.cvs-tele-fond > i, .cvs-tele-paysage, .cvs-tele-fissures { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+.cvs-tele-particules { z-index: 1; }
+.cvs-tele-nuit { background: var(--c-nuit); opacity: calc(0.55 + var(--tension) * 0.3 + var(--folie) * 0.15); transition: opacity 500ms linear; }
+/* La lueur derrière la bombe : elle monte avec la tension, et respire. */
+.cvs-tele-lueur { opacity: calc(var(--tension) * 0.95); background: radial-gradient(ellipse 760px 560px at 960px 470px, var(--d-braise), transparent 100%); transition: opacity 500ms linear; }
+.cvs-tele-scene[data-palier="alerte"] .cvs-tele-lueur, .cvs-tele-scene[data-palier="panique"] .cvs-tele-lueur { background: radial-gradient(ellipse 980px 700px at 960px 470px, var(--c-store), var(--d-braise) 38%, transparent 100%); opacity: calc(var(--tension) * 0.8); }
+/* Le bord rouge : une respiration lente (0,6 fois par seconde), jamais un clignotement, jamais au milieu de l’image. */
+.cvs-tele-fond > .cvs-tele-bord { opacity: 0; background: radial-gradient(ellipse farthest-side, transparent 74%, var(--j-tomate) 125%); }
+.cvs-tele-scene[data-palier="alerte"] .cvs-tele-bord { opacity: 0.5; animation: cvs-respire 1700ms ease-in-out infinite alternate; }
+.cvs-tele-scene[data-palier="panique"] .cvs-tele-bord { opacity: 0.9; animation: cvs-respire 800ms ease-in-out infinite alternate; }
+/* Deux faisceaux rouges qui tournent, un tour en 3,4 s : un balayage, pas un clignotement. */
+.cvs-tele-fond > .cvs-tele-gyrophare { left: -440px; top: -930px; width: 2800px; height: 2800px; opacity: calc(0.3 + var(--folie) * 0.35); background: conic-gradient(var(--j-tomate), transparent 13% 37%, var(--j-tomate) 50%, transparent 63% 87%, var(--j-tomate)); animation: cvs-tourne 3400ms linear infinite; }
+/* L’ombre se lève avec la tension : cachée à l’alerte, plus haute que l’écran à la fin. */
+.cvs-tele-ombre { will-change: transform, scale; position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: visible; opacity: 0.8; transform-origin: 50% 100%; transform: translateY(calc(max(0, 0.9 - var(--tension)) * 2700px)) scale(calc(0.88 + var(--folie) * 0.16)); transition: transform 900ms linear; }
+.cvs-tele-ombre__yeux, .cvs-tele-ombre__gueule { transform-box: fill-box; transform-origin: 50% 50%; }
+.cvs-tele-ombre__pupilles { transition: transform 420ms var(--courbe-sortie); }
+.cvs-tele-ombre__yeux { opacity: calc(var(--folie) * 2.4); transition: opacity 500ms linear; }
+.cvs-tele-ombre__gueule { opacity: calc(var(--folie) * 2.4 - 0.9); transition: opacity 500ms linear; }
+.cvs-tele-regards { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+.cvs-tele-regard { animation: cvs-ouvre 260ms ease-out backwards, cvs-cligne 4300ms linear infinite; }
+.cvs-tele-scene[data-palier="panique"] .cvs-tele-paysage { animation: cvs-seisme 340ms linear infinite; }
+.cvs-tele-missile { transform: translateY(620px); animation: cvs-decolle 3600ms cubic-bezier(0.55, 0, 0.8, 0.5) infinite; }
+.cvs-tele-fissures { animation: cvs-parait 120ms linear both; }
+
+/* Bandes de chantier, dans les marges : rien à y lire. */
+.cvs-tele-fond > .cvs-tele-bande { height: 30px; overflow: hidden; background: var(--d-ambre); }
+.cvs-tele-fond > .cvs-tele-bande--bas { top: 1050px; }
+.cvs-tele-bande i { position: absolute; left: -120px; top: 0; width: 2160px; height: 30px; background: repeating-linear-gradient(135deg, var(--c-rue) 0 30px, transparent 30px 60px); animation: cvs-defile-bande 1400ms linear infinite; }
+.cvs-tele-bande--bas i { animation-direction: reverse; }
+/* La fausse alerte générale : un ruban d’ambiance, sous la zone de jeu. */
+.cvs-tele-alerte { position: absolute; left: calc(var(--tv-marge-x) * -1); top: 968px; z-index: 3; width: 1920px; height: 58px; overflow: hidden; background: var(--d-ambre); color: var(--c-rue); }
+.cvs-tele-alerte i { display: block; width: max-content; font: 800 40px/54px var(--police-titre); white-space: pre; animation: cvs-defile 15s linear infinite; }
+.cvs-tele-alerte i::before, .cvs-tele-alerte i::after { content: attr(data-texte); }
+
+.cvs-tele-instruments { position: absolute; left: 0; top: 0; }
+.cvs-tele-cadran, .cvs-tele-geiger { position: absolute; top: 776px; overflow: visible; animation: cvs-pose 420ms var(--courbe-rebond) both; }
+.cvs-tele-cadran { left: -62px; width: 186px; height: 186px; }
+.cvs-tele-geiger { left: 1606px; width: 200px; height: 173px; top: 790px; }
+.cvs-tele-aiguillage { transition: transform 500ms var(--courbe-rebond); }
+.cvs-tele-affolee { animation: cvs-affole 260ms linear infinite; }
+.cvs-tele-scene[data-palier="panique"] .cvs-tele-affolee { animation-duration: 130ms; }
+
+/* ---------- Ce qui tremble ---------- */
+.cvs-tele-rafale, .cvs-tele-tremble { position: absolute; left: 0; top: 0; width: 1728px; height: 972px; }
+.cvs-tele-rafale { z-index: 2; }
+.cvs-tele-rafale--a { animation: cvs-rafale-a 520ms linear; }
+.cvs-tele-rafale--b { animation: cvs-rafale-b 520ms linear; }
+.cvs-tele-scene[data-palier="alerte"] .cvs-tele-tremble { animation: cvs-tremble-2 420ms linear infinite; }
+.cvs-tele-scene[data-palier="panique"] .cvs-tele-tremble { animation: cvs-seisme 230ms linear infinite; }
+/* L’explosion secoue toute l’image, décor compris : les fonds débordent assez pour ne jamais montrer un bord. */
+.cvs-tele-scene--souffle .cvs-tele-roulis { animation: cvs-cataclysme 2900ms linear; }
+
+/* ---------- La bombe : ses pieds sont à 390 px du haut du dessin ---------- */
+.cvs-tele-centre { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 3; transition: transform var(--vol) ease-in-out; }
+.cvs-tele-bombe { position: relative; width: 420px; height: 420px; transform-origin: 50% 390px; transition: transform 500ms var(--courbe-rebond); }
+/* Le bond, le tremblement et la taille ont chacun leur boîte : ils se cumulent sans se gêner. */
+.cvs-tele-saut, .cvs-tele-frisson, .cvs-tele-spectre { position: absolute; left: 0; top: 0; width: 420px; height: 420px; transform-origin: 50% 390px; }
 .cvs-tele-saut { left: -210px; top: -226px; }
-.cvs-tele-saut--a { animation: cvs-bond-a 640ms linear; }
-.cvs-tele-saut--b { animation: cvs-bond-b 640ms linear; }
-.cvs-tele-scene[data-temps="inquiet"] .cvs-tele-frisson { animation: cvs-tremble-1 420ms linear infinite; }
-.cvs-tele-scene[data-temps="panique"] .cvs-tele-frisson { animation: cvs-tremble-2 190ms linear infinite; }
-.cvs-tele-scene[data-temps="dedans"] .cvs-tele-frisson { animation: cvs-tremble-3 130ms linear infinite; }
+.cvs-tele-saut--a { animation: cvs-bond-a var(--vol) linear; }
+.cvs-tele-saut--b { animation: cvs-bond-b var(--vol) linear; }
+.cvs-tele-scene[data-palier="calme"] .cvs-tele-frisson { animation: cvs-souffle-doux 2600ms ease-in-out infinite alternate; }
+.cvs-tele-scene[data-palier="inquiet"] .cvs-tele-frisson { animation: cvs-tremble-1 460ms linear infinite; }
+.cvs-tele-scene[data-palier="alerte"] .cvs-tele-frisson { animation: cvs-tremble-2 230ms linear infinite; }
+.cvs-tele-scene[data-palier="panique"] .cvs-tele-frisson { animation: cvs-tremble-3 150ms linear infinite; }
+/* L’image qui se dédouble : deux silhouettes qui s’écartent du dessin, jamais des lettres. */
+.cvs-tele-spectre { opacity: 0.75; }
+.cvs-tele-spectre--a { animation: cvs-dedouble-a 900ms ease-in-out infinite alternate; }
+.cvs-tele-spectre--b { animation: cvs-dedouble-b 900ms ease-in-out infinite alternate; }
 
 .cvs-bombe { position: absolute; left: 0; top: 0; display: block; width: 420px; height: 420px; overflow: visible; }
-.cvs-meche { position: absolute; left: 0; top: -300px; width: 420px; height: 400px; overflow: visible; }
+.cvs-tele-frisson .cvs-bombe--ogive { transform-origin: 50% 390px; animation: cvs-se-change 520ms var(--courbe-rebond) both; }
 .cvs-flamme { transform-origin: 0 14px; animation: cvs-flamme 230ms ease-in-out infinite alternate; }
-.cvs-etincelles { animation: cvs-etincelle 420ms steps(3) infinite; }
 .cvs-bombe__regard { transition: transform var(--d-moyen) var(--courbe-sortie); }
 .cvs-bombe__sueur { animation: cvs-sueur 1300ms ease-in infinite; }
-.cvs-bombe__coutures { animation: cvs-luit 880ms ease-in-out infinite; }
+.cvs-bombe__feu { animation: cvs-couve 700ms ease-in-out infinite alternate; }
+.cvs-bombe__rouge { opacity: 0; transition: opacity 500ms linear; }
+.cvs-tele-scene .cvs-bombe__rouge { opacity: calc(var(--tension) * 0.6); }
 
 /* Les lettres sur la pancarte (388 × 146 px, à 220 px du haut du dessin). */
-.cvs-tele-lettres { position: absolute; left: 24px; right: 24px; top: 220px; height: 146px; display: grid; place-items: center; font: 800 var(--taille)/1 var(--police-titre); letter-spacing: 0.01em; color: var(--c-nuit); }
-.cvs-tele-lettres.cvs-tele-lettres--titre { font-size: var(--taille); line-height: 1.12; text-align: center; letter-spacing: var(--approche-titre); }
-/* La manche double s’annonce sous les pieds de la bombe, entre les deux joueurs du bas. */
-.cvs-tele-double { position: absolute; left: -200px; top: 200px; width: 400px; display: grid; justify-items: center; font: 700 var(--tv-texte)/1.1 var(--police-texte); color: var(--texte); }
+.cvs-tele-lettres { position: absolute; left: 24px; right: 24px; top: 220px; height: 146px; display: grid; place-items: center; font: 800 var(--taille)/1 var(--police-titre); letter-spacing: 0.01em; color: var(--c-nuit); white-space: nowrap; }
+.cvs-tele-aiguille { position: absolute; left: -44px; top: -48px; width: 88px; height: 56px; transform-origin: 44px 48px; transition: transform var(--vol) var(--courbe-sortie); }
 
-.cvs-tele-aiguille { position: absolute; left: -44px; top: -48px; width: 88px; height: 56px; transform-origin: 44px 48px; transition: transform 460ms var(--courbe-sortie); }
+/* ---------- Le mot tapé : un cartouche qui ne bouge jamais ---------- */
+.cvs-tele-mot { position: absolute; left: 424px; top: 648px; z-index: 4; box-sizing: border-box; width: 880px; height: 80px; display: grid; place-items: center; border: 4px solid var(--c-lampe); border-radius: var(--r-bouton); background: var(--c-nuit); color: var(--texte); }
+.cvs-tele-mot__attente { font: 400 var(--tv-min)/1.2 var(--police-texte); white-space: nowrap; }
+.cvs-tele-frappe { font: 700 var(--taille)/72px var(--police-texte); white-space: nowrap; }
+.cvs-tele-frappe .cvs-mot__cle { line-height: 1; }
+.cvs-tele-frappe--refus { animation: cvs-secoue 360ms ease-in-out; }
+/* À cheval sur le haut du cartouche. */
+.cvs-tele-raison { position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%); padding: 0 var(--e-4); border: 4px solid var(--c-nuit); border-radius: var(--r-pastille); background: var(--c-store); color: var(--c-nuit); font: 700 var(--tv-min)/42px var(--police-texte); white-space: nowrap; }
+.cvs-tele-raison--passe { background: var(--c-brume); }
+.cvs-tele-raison--ouf { background: var(--c-boutique); }
 
-/* La poussière quand elle retombe. */
-.cvs-tele-poussiere i { position: absolute; left: -26px; top: 140px; width: 52px; height: 52px; border-radius: 50%; background: var(--c-trait); opacity: 0; }
-.cvs-tele-poussiere i:nth-child(1) { --x: -230px; --y: -8px; }
-.cvs-tele-poussiere i:nth-child(2) { --x: -170px; --y: -46px; }
-.cvs-tele-poussiere i:nth-child(3) { --x: 230px; --y: -8px; }
-.cvs-tele-poussiere i:nth-child(4) { --x: 170px; --y: -46px; }
-.cvs-tele-poussiere--a i { animation: cvs-poussiere-a 520ms 400ms var(--courbe-sortie); }
-.cvs-tele-poussiere--b i { animation: cvs-poussiere-b 520ms 400ms var(--courbe-sortie); }
+/* Le mot accepté file dans la bombe. */
+.cvs-tele-vol { position: absolute; left: 864px; top: 652px; z-index: 5; font: 700 var(--taille)/72px var(--police-texte); color: var(--texte); white-space: nowrap; opacity: 0; animation: cvs-vole 420ms cubic-bezier(0.5, 0, 0.75, 0.4); }
+/* À 370 px du milieu, du côté que la bombe a quitté. */
+.cvs-tele-combo { position: absolute; left: 624px; top: 470px; z-index: 5; width: 480px; text-align: center; color: var(--c-cueillette); font: 800 96px/1 var(--police-titre); letter-spacing: var(--approche-titre); white-space: nowrap; animation: cvs-combo-droite 420ms var(--courbe-rebond) both; }
+.cvs-tele-combo[data-cote="gauche"] { animation-name: cvs-combo-gauche; }
+.cvs-tele-combo[data-fort] { color: var(--c-store); font-size: 116px; }
 
-/* ---------- L’explosion : tout se fige 300 ms, puis tout part d’un coup ---------- */
-.cvs-tele-scene--boum { animation: cvs-secousse 520ms 300ms linear; }
-.cvs-tele-scene.cvs-tele-scene--boum .cvs-tele-frisson, .cvs-tele-scene.cvs-tele-scene--boum .cvs-bombe__coutures, .cvs-tele-scene.cvs-tele-scene--boum .cvs-bombe__sueur { animation: none; }
-.cvs-tele-scene.cvs-tele-scene--boum .cvs-tele-saut { animation: cvs-disparait 1ms 300ms linear both; }
-.cvs-tele-scene.cvs-tele-scene--boum .cvs-tele-bord { opacity: 0.7; animation: cvs-s-eteint 260ms 300ms ease-out both; }
-.cvs-tele-scene.cvs-tele-scene--boum .cvs-tele-ombre > div { animation: cvs-s-eteint 200ms 300ms ease-out both; }
-.cvs-tele-boum { position: absolute; left: -420px; top: -262px; width: 840px; height: 540px; }
-.cvs-eclat { position: absolute; left: 0; top: 0; width: 840px; height: 540px; animation: cvs-eclate 280ms 300ms var(--courbe-rebond) both; }
-.cvs-tele-boum__cri { position: absolute; inset: 0; display: grid; place-items: center; font: 800 104px/1 var(--police-titre); letter-spacing: var(--approche-titre); color: var(--c-nuit); animation: cvs-eclate 280ms 330ms var(--courbe-rebond) both; }
-.cvs-tele-fumee { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 1; }
-.cvs-tele-fumee i { position: absolute; left: -80px; top: -72px; width: 160px; height: 160px; border-radius: 50%; background: var(--c-argent-fonce); animation: cvs-fume 1150ms 320ms var(--courbe-sortie) both; }
-.cvs-tele-fumee i:nth-child(even) { background: var(--c-trait); }
+/* Devant les joueurs, derrière les lettres et le mot. */
+.cvs-tele-vent { position: absolute; left: 0; top: 190px; z-index: 2; width: 1728px; height: 520px; pointer-events: none; opacity: 0; animation: cvs-vent 700ms ease-out; }
 
 /* ---------- Les joueurs ----------
    Le point est à 82 px au-dessus du bas du pseudo, quelle que soit la taille du pion (`--pion`, agrandi de `--ech`). */
@@ -75,111 +152,162 @@
 .cvs-tele-joueur { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 1; transition: transform 620ms var(--courbe-sortie); }
 .cvs-tele-joueur__pion { position: absolute; left: calc(var(--pion) / -2); top: calc(38px - var(--pion)); width: var(--pion); height: var(--pion); transform-origin: 50% 100%; transition: transform var(--d-moyen) var(--courbe-rebond);
   transform: translate(calc(var(--vx) * var(--recul) * -16px), calc(var(--vy) * var(--recul) * -8px)) rotate(calc(var(--vx) * var(--recul) * -13deg)) scale(var(--ech)); }
-.cvs-tele-joueur__corps, .cvs-tele-joueur__frisson, .cvs-tele-joueur__suie { display: block; width: var(--pion); height: var(--pion); transform-origin: 50% 100%; }
+.cvs-tele-joueur__corps, .cvs-tele-joueur__frisson { display: block; width: var(--pion); height: var(--pion); transform-origin: 50% 100%; }
 /* Les pupilles suivent la bombe : deux ronds dans le groupe des yeux du pion. */
 .cvs-tele-joueur__pion svg g g circle { transform: translate(calc(var(--vx) * 3px), calc(var(--vy) * 3.4px)); transition: transform var(--d-moyen) var(--courbe-sortie); }
+/* En pleine panique, plus personne ne cligne des yeux. */
+.cvs-tele-scene[data-palier="panique"] .pion .paupiere { animation: none; }
+/* Le pseudo pour les lecteurs d’écran garde son pixel : le gros plan ne le grossit pas. */
+.cvs-tele-joueur .sr-only { transform: scale(calc(1 / var(--ech))); }
 .cvs-tele-joueur__nom { position: absolute; left: 0; top: 34px; transform: translateX(-50%); padding: 2px 16px 4px; border: 3px solid var(--c-nuit); border-radius: var(--r-pastille); background: var(--joueur); color: var(--c-nuit); font: 700 var(--tv-min)/1 var(--police-texte); white-space: nowrap; }
-.cvs-tele-joueur__cote { position: absolute; left: calc(var(--pion) / 2 + 10px); top: calc(34px - var(--pion)); height: calc(var(--pion) - 4px); display: flex; flex-direction: column; justify-content: center; font: 800 40px/1 var(--police-titre); color: var(--texte-doux); transition: transform var(--d-moyen) var(--courbe-sortie);
-  transform: translateX(calc(var(--pion) * (var(--ech) - 1) / 2 + max(0px, var(--vx) * var(--recul) * -34px))); }
-.cvs-tele-joueur__vies { display: flex; flex-direction: column-reverse; gap: 2px; font-size: 36px; }
-.cvs-tele-joueur__dessous { position: absolute; left: 0; top: 86px; transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; }
-
+.cvs-tele-joueur__nom b { margin-left: 12px; }
 .cvs-tele-joueur--duel { z-index: 3; }
-.cvs-tele-joueur--actif, .cvs-tele-joueur--touche { z-index: 4; }
+/* Dans le cercle, son viseur passe derrière le pseudo des voisins ; en duel, il est seul de son côté. */
+.cvs-tele-joueur--actif { --recul: 0; z-index: 0; }
+.cvs-tele-joueur--duel.cvs-tele-joueur--actif { z-index: 4; }
 .cvs-tele-joueur--actif .cvs-tele-joueur__nom { border-color: var(--c-lampe); }
-.cvs-tele-joueur--actif .cvs-tele-joueur__dessous { transform: translateX(calc(-50% + var(--decale))); }
 /* La bombe retombe devant lui : il se tasse. */
-.cvs-tele-joueur--actif .cvs-tele-joueur__corps { animation: cvs-se-tasse 520ms 380ms var(--courbe-sortie); }
-.cvs-tele-scene[data-temps="panique"] .cvs-tele-joueur--actif .cvs-tele-joueur__frisson { animation: cvs-tremble-1 260ms linear infinite; }
-.cvs-tele-scene[data-temps="dedans"] .cvs-tele-joueur--actif .cvs-tele-joueur__frisson { animation: cvs-tremble-2 170ms linear infinite; }
-.cvs-tele-joueur--elimine .cvs-tele-joueur__pion { opacity: 0.35; }
-.cvs-tele-joueur--elimine .cvs-tele-joueur__nom { background: var(--c-nuit); color: var(--texte-doux); }
-.cvs-tele-joueur--spectateur .cvs-tele-joueur__pion { opacity: 0.6; }
+.cvs-tele-joueur--actif .cvs-tele-joueur__corps { animation: cvs-se-tasse 480ms calc(var(--vol) * 0.6) var(--courbe-sortie); }
+.cvs-tele-scene[data-palier="alerte"] .cvs-tele-joueur--actif .cvs-tele-joueur__frisson { animation: cvs-tremble-1 260ms linear infinite; }
+.cvs-tele-scene[data-palier="panique"] .cvs-tele-joueur--actif .cvs-tele-joueur__frisson { animation: cvs-tremble-2 170ms linear infinite; }
+/* Au point de non-retour, elle est perdue pour tout le monde : personne ne tient plus en place. */
+.cvs-tele-scene[data-palier="panique"] .cvs-tele-joueur:not(.cvs-tele-joueur--saute) .cvs-tele-joueur__frisson { animation: cvs-tremble-2 210ms linear infinite; }
+.cvs-tele-viseur { position: absolute; left: -22%; top: -22%; width: 144%; height: 144%; overflow: visible; animation: cvs-vise 420ms var(--courbe-sortie) both; }
+.cvs-tele-sueur { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; animation: cvs-coule 800ms ease-in infinite; }
+/* Sauté : le même pion, tout en nuit, où seuls les yeux restent blancs. Puis la suie bleuit, pour se voir encore sur la nuit. */
+.cvs-tele-joueur__frisson--suie .pion-boite { color: var(--c-nuit) !important; }
+.cvs-tele-joueur--saute .pion-boite { color: var(--d-allee) !important; }
+.cvs-tele-joueur--saute { --recul: 0; }
+.cvs-tele-joueur--saute .cvs-tele-joueur__pion { opacity: 0.85; }
+.cvs-tele-joueur--saute .cvs-tele-joueur__nom { background: var(--c-nuit); border-color: var(--c-trait); color: var(--texte-doux); }
+.cvs-tele-joueur__corps--souffle { animation: cvs-gonfle-joues 620ms var(--courbe-sortie); }
 
-/* Plus la mèche est courte, plus les autres se penchent pour s’en éloigner. */
-.cvs-tele-scene { --recul: 0; }
-.cvs-tele-scene[data-temps="inquiet"] { --recul: 0.35; }
-.cvs-tele-scene[data-temps="panique"] { --recul: 0.75; }
-.cvs-tele-scene[data-temps="dedans"] { --recul: 1; }
-.cvs-tele-joueur--actif, .cvs-tele-joueur--touche, .cvs-tele-joueur--spectateur { --recul: 0; }
-/* Le souffle de l’explosion les pousse, une fois. */
-.cvs-tele-scene--boum .cvs-tele-joueur:not(.cvs-tele-joueur--touche) .cvs-tele-joueur__corps { animation: cvs-souffle 620ms 300ms var(--courbe-sortie); }
-
-/* Le pion noirci : le même pion, tout en nuit, où seuls les yeux restent blancs. */
-.cvs-tele-joueur__suie { position: absolute; left: 0; top: 0; animation: cvs-parait 1ms 300ms linear both; }
-.cvs-tele-joueur__suie span { color: var(--c-nuit) !important; }
-.cvs-tele-joueur--touche .cvs-tele-joueur__corps { animation: cvs-sonne 700ms 300ms ease-in-out; }
-.cvs-tele-joueur__sort { animation: cvs-arrive var(--d-moyen) 520ms var(--courbe-sortie) both; }
-
-.cvs-tele-frappe { display: block; padding: 0 var(--e-4); border-radius: var(--r-bouton); background: var(--c-nuit); color: var(--texte); font: 700 var(--taille)/66px var(--police-texte); }
-.cvs-tele-frappe .cvs-mot__cle { line-height: 1.05; }
-.cvs-tele-frappe--refus { animation: cvs-secoue 360ms ease-in-out; }
-.cvs-tele-raison { padding: 0 var(--e-3); border-radius: var(--r-pastille); background: var(--c-store); color: var(--c-nuit); font: 700 var(--tv-min)/40px var(--police-texte); white-space: nowrap; }
-.cvs-tele-cherche { font: 400 var(--tv-min)/1.2 var(--police-texte); color: var(--texte-doux); white-space: nowrap; }
-
-/* La vie perdue tombe derrière le pseudo. */
-.cvs-tele-joueur__tombe { position: absolute; left: 0; top: 30%; font-size: 40px; animation: cvs-tombe 900ms 420ms cubic-bezier(0.5, 0, 0.9, 0.6) both; }
-
-/* Le mot accepté file vers la bombe. */
-.cvs-tele-vol { position: absolute; width: 0; height: 0; z-index: 5; }
-.cvs-tele-vol > .cvs-mot { position: absolute; left: 0; top: 86px; padding: 0 var(--e-4); border-radius: var(--r-bouton); background: var(--c-nuit); font: 700 var(--taille)/66px var(--police-texte); animation: cvs-vole 460ms cubic-bezier(0.5, 0, 0.75, 0.4) both; }
-
-/* Sauvé la flamme déjà dedans, ou une vie de plus. */
-.cvs-tele-joueur:has(.cvs-tele-fete) { z-index: 4; }
-.cvs-tele-fete__texte { display: inline-flex; align-items: center; gap: var(--e-2); padding: 0 var(--e-4); border-radius: var(--r-pastille); background: var(--c-lampe); color: var(--c-nuit); font: 700 var(--tv-texte)/56px var(--police-texte); white-space: nowrap; animation: cvs-fete 2200ms 420ms var(--courbe-sortie) both; }
-.cvs-tele-fete__texte--froid { background: var(--c-boutique); font: 800 48px/72px var(--police-titre); letter-spacing: var(--approche-titre); }
-.cvs-tele-goutte { position: absolute; left: -12px; top: calc(20px - var(--pion)); width: 34px; height: 51px; animation: cvs-goutte 1100ms 200ms ease-in both; }
-.cvs-tele-fete i { position: absolute; left: 50%; top: 0; width: 18px; height: 12px; background: var(--c-lampe); animation: cvs-confetti 1100ms 460ms var(--courbe-sortie) both; }
-.cvs-tele-fete i:nth-child(3n) { background: var(--joueur); }
-.cvs-tele-fete i:nth-child(3n + 1) { background: var(--c-boutique); }
+/* ---------- L’explosion ---------- */
+/* D’abord tout s’arrête, en négatif, quatre dixièmes de seconde. */
+.cvs-tele-scene--fige { filter: invert(1); }
+.cvs-tele-scene--fige * { animation-play-state: paused !important; }
+/* Puis un blanc, une boule de feu qui avale l’écran, et la fumée noire : la lumière ne fait que descendre, un seul éclair. */
+.cvs-tele-brasier, .cvs-tele-enfer, .cvs-tele-enfer > svg, .cvs-tele-brasier > svg { position: absolute; width: 1920px; height: 1080px; overflow: visible; pointer-events: none; }
+.cvs-tele-brasier, .cvs-tele-enfer { left: calc(var(--tv-marge-x) * -1); top: calc(var(--tv-marge-y) * -1); }
+.cvs-tele-enfer > svg, .cvs-tele-brasier > svg { left: 0; top: 0; }
+.cvs-tele-brasier { z-index: 4; opacity: 0; animation: cvs-dissipe 1250ms linear; }
+.cvs-tele-brasier > i { position: absolute; inset: -320px; background: var(--c-lampe); opacity: 0; animation: cvs-blanc 620ms linear; }
+.cvs-tele-brasier > svg { transform: scale(0); will-change: transform; animation: cvs-boule 560ms cubic-bezier(0.2, 0.6, 0.4, 1) both; }
+/* Pendant l’image figée, tout est déjà là en transparence, à sa grande taille : rien ne saccade quand ça part. */
+.cvs-tele-scene--fige :is(.cvs-tele-enfer, .cvs-tele-brasier) { opacity: 0.01 !important; }
+.cvs-tele-scene--fige .cvs-tele-brasier > svg { transform: none !important; }
+/* Sous la boule de feu, plus personne : les joueurs reviennent avec la bête, déjà projetés. */
+.cvs-tele-scene--souffle .cvs-tele-cercle { animation: cvs-derriere 880ms linear; }
+/* La fumée se déchire à 950 ms (RUGIT_MS, fracas.ts) : le ciel brûle, et la bête est là. */
+.cvs-tele-enfer { z-index: 1; }
+.cvs-tele-enfer::before { content: ""; position: absolute; inset: -320px; background: radial-gradient(ellipse 1250px 860px at 50% 62%, var(--c-store), var(--j-tomate) 34%, var(--d-braise) 58%, var(--c-rue) 100%); }
+.cvs-tele-enfer > .cvs-tele-colonne { transform-origin: 50% 100%; transform: scaleX(calc(0.7 + var(--puissance) * 0.5)); }
+.cvs-tele-enfer > .cvs-tele-bete { transform-origin: 50% 50%; transform: translateY(40px) scale(calc(0.76 + var(--puissance) * 0.42)); will-change: transform; animation: cvs-surgit 3600ms cubic-bezier(0.16, 0.8, 0.3, 1) both; }
+.cvs-tele-bete__yeux, .cvs-tele-bete__gueule { transform-box: fill-box; transform-origin: 50% 40%; }
+.cvs-tele-bete__yeux { animation: cvs-regard 260ms 900ms ease-out both; }
+.cvs-tele-bete__gueule { animation: cvs-rugit 2300ms 950ms linear both; }
+.cvs-tele-enfer > .cvs-tele-sol { transform: none; }
+.cvs-tele-enfer > .cvs-tele-flammes { transform-origin: 50% 93%; transform: scaleY(calc(0.5 + var(--puissance) * 0.9)); animation: cvs-flambe 430ms ease-in-out infinite alternate; }
+.cvs-tele-enfer > .cvs-tele-flammes--pres { animation-duration: 290ms; }
+.cvs-tele-debris { position: absolute; left: calc(var(--tv-marge-x) * -1); top: calc(var(--tv-marge-y) * -1); z-index: 4; width: 1920px; height: 1080px; pointer-events: none; }
+.cvs-tele-scene--souffle .cvs-tele-joueur:not(.cvs-tele-joueur--victime) .cvs-tele-joueur__corps { animation: cvs-balaye 2300ms var(--courbe-sortie); }
+.cvs-tele-joueur--victime { z-index: 5; transition: none; }
+.cvs-tele-joueur--victime .cvs-tele-joueur__corps { animation: cvs-retombe 900ms 950ms ease-in both; }
+.cvs-tele-fumee { position: absolute; left: 50%; top: 0; width: 0; height: 0; }
+.cvs-tele-fumee i { position: absolute; left: -12px; top: -14px; width: 24px; height: 24px; border-radius: 50%; background: var(--c-brume); opacity: 0; animation: cvs-fume 1500ms ease-out infinite; }
+.cvs-tele-fumee i:nth-child(2) { margin: 14px 0 0 34px; animation-delay: 470ms; }
+.cvs-tele-fumee i:nth-child(3) { margin: 10px 0 0 -36px; animation-delay: 1010ms; }
+/* Le cri, dans la gueule de la bête. Cerné de clair : il se lit aussi sur la fumée noire. */
+.cvs-tele-cri { position: absolute; left: 364px; top: 470px; z-index: 5; width: 1000px; text-align: center; color: var(--c-nuit); -webkit-text-stroke: 18px var(--c-lampe); paint-order: stroke fill; font: 800 calc(var(--tv-affiche) * 1.12)/1 var(--police-titre); letter-spacing: var(--approche-titre); animation: cvs-eclate 520ms var(--courbe-sortie) both, cvs-tremble-cri 90ms 520ms linear 14; }
+.cvs-tele-exemple { position: absolute; left: 50%; top: 676px; z-index: 5; transform: translateX(-50%); padding: 0 var(--e-5); border-radius: var(--r-pastille); background: var(--c-nuit); color: var(--texte); font: 400 var(--tv-min)/56px var(--police-texte); white-space: nowrap; animation: cvs-parait 260ms 1500ms linear both; }
 
 /* ---------- L’introduction (cadre de 760 px) ---------- */
 .cvs-tele-intro { display: grid; justify-items: center; gap: var(--e-2); }
 /* La boîte garde ses 420 px : la pancarte et ses lettres se placent dessus. Les marges rattrapent la réduction (28 %) et laissent la place de la flamme. */
-.cvs-tele-intro > .cvs-tele-bombe { transform: scale(0.72); transform-origin: 50% 0; margin: 96px 0 -118px; }
+.cvs-tele-intro > .cvs-tele-bombe { transform: scale(0.72); transform-origin: 50% 0; margin: 48px 0 -118px; }
+.cvs-tele-intro .cvs-tele-lettres { margin: 0; }
 .cvs-tele-intro__mot { margin: 0; font: 700 64px/1.1 var(--police-texte); color: var(--texte); }
 
 /* ---------- Mouvements ---------- */
 /* Un bond : elle s’étire en montant, s’écrase en retombant. */
-@keyframes cvs-bond-a { 0% { transform: scale(1.1, 0.86); } 30% { transform: translateY(-96px) scale(0.93, 1.1); } 48% { transform: translateY(-70px) scale(0.95, 1.07); } 64% { transform: scale(1.2, 0.76); } 82% { transform: scale(0.96, 1.05); } 100% { transform: none; } }
-@keyframes cvs-bond-b { 0% { transform: scale(1.1, 0.86); } 30% { transform: translateY(-96px) scale(0.93, 1.1); } 48% { transform: translateY(-70px) scale(0.95, 1.07); } 64% { transform: scale(1.2, 0.76); } 82% { transform: scale(0.96, 1.05); } 100% { transform: none; } }
-@keyframes cvs-poussiere-a { 0% { opacity: 0.8; transform: scale(0.4); } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(1.2); } }
-@keyframes cvs-poussiere-b { 0% { opacity: 0.8; transform: scale(0.4); } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(1.2); } }
+@keyframes cvs-bond-a { 0% { transform: scale(1.1, 0.86); } 34% { transform: translateY(-46px) scale(0.93, 1.1); } 68% { transform: scale(1.16, 0.82); } 84% { transform: scale(0.97, 1.05); } 100% { transform: none; } }
+@keyframes cvs-bond-b { 0% { transform: scale(1.1, 0.86); } 34% { transform: translateY(-46px) scale(0.93, 1.1); } 68% { transform: scale(1.16, 0.82); } 84% { transform: scale(0.97, 1.05); } 100% { transform: none; } }
+@keyframes cvs-souffle-doux { from { transform: none; } to { transform: scale(1.025, 0.985); } }
 @keyframes cvs-tremble-1 { 0%, 100% { transform: none; } 25% { transform: translate(2px, 0) rotate(0.5deg); } 75% { transform: translate(-2px, 0) rotate(-0.5deg); } }
-@keyframes cvs-tremble-2 { 0%, 100% { transform: translate(3px, 1px) rotate(0.8deg); } 25% { transform: translate(-4px, -2px) rotate(-1deg); } 50% { transform: translate(4px, 0) rotate(0.9deg); } 75% { transform: translate(-3px, 2px) rotate(-0.7deg); } }
-@keyframes cvs-tremble-3 { 0%, 100% { transform: translate(6px, 2px) rotate(1.4deg); } 25% { transform: translate(-7px, -3px) rotate(-1.6deg); } 50% { transform: translate(6px, -2px) rotate(1.3deg); } 75% { transform: translate(-6px, 3px) rotate(-1.4deg); } }
-@keyframes cvs-se-tasse { 0% { transform: none; } 28% { transform: scale(1.24, 0.66); } 60% { transform: scale(0.94, 1.07); } 100% { transform: none; } }
-@keyframes cvs-sonne { 0%, 100% { transform: none; } 20% { transform: rotate(-9deg) scale(1.08, 0.9); } 45% { transform: rotate(7deg); } 70% { transform: rotate(-4deg); } }
-@keyframes cvs-souffle { 0% { transform: none; } 22% { transform: translate(calc(var(--vx) * -34px), calc(var(--vy) * -20px)) rotate(calc(var(--vx) * -14deg)); } 100% { transform: none; } }
-@keyframes cvs-secousse { 0%, 100% { transform: none; } 12% { transform: translate(-20px, 12px); } 28% { transform: translate(17px, -10px); } 46% { transform: translate(-12px, -7px); } 64% { transform: translate(8px, 5px); } 82% { transform: translate(-4px, -2px); } }
-/* Un cœur : un battement doux toutes les 880 ms, sur le bord seulement, qui ne s’éteint jamais. */
-@keyframes cvs-coeur-bat { 0%, 100% { opacity: 0.5; } 22% { opacity: 0.82; } }
-@keyframes cvs-luit { 0%, 62%, 100% { opacity: 0.75; } 14% { opacity: 1; } 40% { opacity: 0.95; } }
-@keyframes cvs-eclair { 0% { opacity: 0; } 12% { opacity: 0.62; } 100% { opacity: 0; } }
-@keyframes cvs-disparait { to { opacity: 0; } }
-@keyframes cvs-parait { from { opacity: 0; } to { opacity: 1; } }
-@keyframes cvs-s-eteint { to { opacity: 0; } }
-@keyframes cvs-fume { 0% { opacity: 0; transform: scale(0.3); } 18% { opacity: 0.95; } 45% { opacity: 0.8; } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(calc(var(--t) * 1.5)); } }
+@keyframes cvs-tremble-2 { 0%, 100% { transform: translate(2px, 1px) rotate(0.4deg); } 25% { transform: translate(-3px, -2px) rotate(-0.4deg); } 50% { transform: translate(3px, 0) rotate(0.3deg); } 75% { transform: translate(-2px, 2px) rotate(-0.3deg); } }
+@keyframes cvs-tremble-3 { 0%, 100% { transform: translate(4px, 2px) rotate(0.6deg); } 25% { transform: translate(-5px, -2px) rotate(-0.7deg); } 50% { transform: translate(4px, -2px) rotate(0.6deg); } 75% { transform: translate(-4px, 2px) rotate(-0.6deg); } }
+@keyframes cvs-seisme { 0%, 100% { transform: translate(9px, -5px) rotate(0.35deg); } 20% { transform: translate(-11px, 6px) rotate(-0.4deg); } 40% { transform: translate(7px, 8px) rotate(0.25deg); } 60% { transform: translate(-8px, -7px) rotate(-0.3deg); } 80% { transform: translate(10px, 3px) rotate(0.3deg); } }
+@keyframes cvs-rafale-a { 0%, 100% { transform: none; } 14% { transform: translateX(26px); } 32% { transform: translateX(-20px); } 52% { transform: translateX(13px); } 74% { transform: translateX(-6px); } }
+@keyframes cvs-rafale-b { 0%, 100% { transform: none; } 14% { transform: translateX(26px); } 32% { transform: translateX(-20px); } 52% { transform: translateX(13px); } 74% { transform: translateX(-6px); } }
+@keyframes cvs-roulis { from { transform: rotate(calc(var(--folie) * -1.5deg)); } to { transform: rotate(calc(var(--folie) * 1.5deg)); } }
+@keyframes cvs-tourne { to { transform: rotate(360deg); } }
+@keyframes cvs-ouvre { from { transform: scaleY(0); } }
+@keyframes cvs-cligne { 0%, 93%, 100% { transform: none; } 96% { transform: scaleY(0.05); } }
+@keyframes cvs-couve { from { opacity: 0.78; } to { opacity: 1; } }
+@keyframes cvs-respire { from { opacity: 0.35; } }
+@keyframes cvs-decolle { 0% { transform: translateY(620px); } 38% { transform: translateY(330px); } 46% { transform: translateY(350px); } 100% { transform: translateY(-1100px); } }
+@keyframes cvs-defile-bande { to { transform: translateX(84.85px); } }
+@keyframes cvs-defile { to { transform: translateX(-50%); } }
+@keyframes cvs-pose { from { opacity: 0; transform: translateY(120px); } to { opacity: 1; transform: none; } }
+@keyframes cvs-affole { 0%, 100% { transform: rotate(-5deg); } 30% { transform: rotate(7deg); } 55% { transform: rotate(-2deg); } 80% { transform: rotate(9deg); } }
+@keyframes cvs-dedouble-a { from { transform: translate(-10px, 3px); } to { transform: translate(-30px, -8px); } }
+@keyframes cvs-dedouble-b { from { transform: translate(10px, -3px); } to { transform: translate(30px, 8px); } }
+@keyframes cvs-se-change { 0% { transform: scale(1.25, 0.6); } 45% { transform: scale(0.86, 1.18); } 100% { transform: none; } }
 @keyframes cvs-flamme { from { transform: rotate(-7deg) scale(0.9, 0.94); } to { transform: rotate(8deg) scale(1.08, 1.12); } }
-@keyframes cvs-etincelle { 0% { opacity: 1; transform: scale(0.7); } 100% { opacity: 0.2; transform: scale(1.35) rotate(24deg); } }
-@keyframes cvs-sueur { 0% { opacity: 0; transform: translateY(-6px); } 20% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(58px); } }
-@keyframes cvs-goutte { 0% { opacity: 0; transform: none; } 20% { opacity: 1; transform: translate(30px, -26px); } 100% { opacity: 0; transform: translate(120px, 70px) rotate(-40deg); } }
-@keyframes cvs-eclate { from { opacity: 0; transform: scale(0.35); } to { opacity: 1; transform: none; } }
-@keyframes cvs-arrive { from { opacity: 0; transform: translate(-50%, 16px); } to { opacity: 1; transform: translateX(-50%); } }
+@keyframes cvs-sueur { 0% { opacity: 0; transform: translateY(-6px); } 20%, 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(58px); } }
+@keyframes cvs-coule { 0% { opacity: 0; transform: translateY(-8%); } 25%, 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(46%); } }
+@keyframes cvs-vise { from { opacity: 0; transform: scale(2.2) rotate(70deg); } to { opacity: 1; transform: none; } }
+@keyframes cvs-se-tasse { 0%, 100% { transform: none; } 28% { transform: scale(1.24, 0.66); } 60% { transform: scale(0.94, 1.07); } }
+@keyframes cvs-gonfle-joues { 0%, 100% { transform: none; } 35% { transform: scale(1.34, 1.2); } 55% { transform: scale(0.86, 0.92); } }
 @keyframes cvs-secoue { 0%, 100% { transform: none; } 20% { transform: translateX(-12px); } 45% { transform: translateX(10px); } 70% { transform: translateX(-6px); } 85% { transform: translateX(3px); } }
-@keyframes cvs-tombe { 0% { opacity: 1; transform: none; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(190px) rotate(38deg); } }
-@keyframes cvs-vole { 0% { opacity: 1; transform: translateX(-50%); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), var(--dy)) scale(0.35); } }
-@keyframes cvs-fete { 0% { opacity: 0; transform: scale(0.6); } 14% { opacity: 1; transform: none; } 82% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-10px); } }
-@keyframes cvs-confetti { 0% { opacity: 0; transform: none; } 12% { opacity: 1; } 65% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--tour)); } }
+@keyframes cvs-vole { 0% { opacity: 1; transform: translateX(-50%); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -190px) scale(0.3); } }
+@keyframes cvs-combo-droite { from { opacity: 0; transform: translateX(370px) scale(2.4) rotate(9deg); } to { opacity: 1; transform: translateX(370px) rotate(-7deg); } }
+@keyframes cvs-combo-gauche { from { opacity: 0; transform: translateX(-370px) scale(2.4) rotate(-9deg); } to { opacity: 1; transform: translateX(-370px) rotate(7deg); } }
+@keyframes cvs-vent { 0% { opacity: 0; transform: translateX(-420px); } 30% { opacity: 0.8; } 100% { opacity: 0; transform: translateX(420px); } }
+@keyframes cvs-retombe { 0% { transform: translateY(-620px) rotate(-300deg); } 62% { transform: none; } 72% { transform: scale(1.3, 0.6); } 86% { transform: scale(0.94, 1.08); } 100% { transform: none; } }
+@keyframes cvs-fume { 0% { opacity: 0; transform: scale(0.5); } 20% { opacity: 0.9; } 100% { opacity: 0; transform: translateY(-52px) scale(1.9); } }
+/* L’explosion. `--puissance` règle tout : la première secoue, la dernière arrache l’image. */
+@keyframes cvs-blanc { 0%, 45% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes cvs-boule { from { transform: scale(0.04); } to { transform: scale(calc(0.7 + var(--puissance) * 0.95)); } }
+@keyframes cvs-dissipe { 0%, 72% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes cvs-surgit { 0%, 22% { transform: translateY(260px) scale(calc(0.5 + var(--puissance) * 0.2)); } 40% { transform: translateY(20px) scale(calc(0.72 + var(--puissance) * 0.32)); } 100% { transform: translateY(40px) scale(calc(0.76 + var(--puissance) * 0.42)); } }
+@keyframes cvs-derriere { 0%, 99% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes cvs-regard { from { transform: scale(1.1, 0); } to { transform: none; } }
+@keyframes cvs-rugit { 0% { transform: scale(0.8, 0.1); } 12% { transform: scale(1.04, 1.16); } 20% { transform: scale(1, 1.04); } 30% { transform: scale(1.03, 1.12); } 40% { transform: scale(1, 1.04); } 50% { transform: scale(1.03, 1.12); } 60% { transform: scale(1, 1.04); } 72% { transform: scale(1.02, 1.08); } 100% { transform: none; } }
+@keyframes cvs-flambe { from { transform: scaleY(calc(0.4 + var(--puissance) * 0.7)); } to { transform: scaleY(calc(0.55 + var(--puissance) * 1.05)) skewX(-3deg); } }
+@keyframes cvs-eclate { 0% { transform: scale(2.35) rotate(-5deg); } 45% { transform: scale(0.92) rotate(1.5deg); } 100% { transform: none; } }
+@keyframes cvs-tremble-cri { 0%, 100% { transform: none; } 33% { transform: translate(-7px, 4px); } 66% { transform: translate(6px, -5px); } }
+@keyframes cvs-balaye { 0%, 26% { transform: translate(calc(var(--vx) * var(--puissance) * -520px), calc(-120px + var(--puissance) * -300px)) rotate(calc(var(--vx) * -520deg)) scale(1.3); } 58% { transform: translate(calc(var(--vx) * -60px), 0) rotate(calc(var(--vx) * -40deg)) scale(1.1, 0.8); } 72% { transform: translate(calc(var(--vx) * -34px), -34px) rotate(calc(var(--vx) * -20deg)); } 100% { transform: none; } }
+@keyframes cvs-cataclysme {
+  0% { transform: scale(calc(1 + var(--puissance) * 0.13)); }
+  3% { transform: translate(calc(var(--puissance) * -96px), calc(var(--puissance) * 52px)) rotate(calc(var(--puissance) * -2.4deg)) scale(calc(1 + var(--puissance) * 0.13)); }
+  7% { transform: translate(calc(var(--puissance) * 88px), calc(var(--puissance) * -50px)) rotate(calc(var(--puissance) * 2.1deg)) scale(calc(1 + var(--puissance) * 0.13)); }
+  12% { transform: translate(calc(var(--puissance) * -76px), calc(var(--puissance) * -40px)) rotate(calc(var(--puissance) * -1.7deg)) scale(calc(1 + var(--puissance) * 0.12)); }
+  17% { transform: translate(calc(var(--puissance) * 64px), calc(var(--puissance) * 44px)) rotate(calc(var(--puissance) * 1.5deg)) scale(calc(1 + var(--puissance) * 0.11)); }
+  23% { transform: translate(calc(var(--puissance) * -50px), calc(var(--puissance) * 30px)) rotate(calc(var(--puissance) * -1.1deg)) scale(calc(1 + var(--puissance) * 0.09)); }
+  30% { transform: translate(calc(var(--puissance) * 40px), calc(var(--puissance) * -28px)) rotate(calc(var(--puissance) * 0.9deg)) scale(calc(1 + var(--puissance) * 0.08)); }
+  36% { transform: translate(calc(var(--puissance) * -52px), calc(var(--puissance) * 34px)) rotate(calc(var(--puissance) * -1.2deg)) scale(calc(1 + var(--puissance) * 0.09)); }
+  43% { transform: translate(calc(var(--puissance) * 38px), calc(var(--puissance) * -22px)) rotate(calc(var(--puissance) * 0.8deg)) scale(calc(1 + var(--puissance) * 0.07)); }
+  52% { transform: translate(calc(var(--puissance) * -26px), calc(var(--puissance) * 16px)) scale(calc(1 + var(--puissance) * 0.05)); }
+  64% { transform: translate(calc(var(--puissance) * 17px), calc(var(--puissance) * -11px)) scale(calc(1 + var(--puissance) * 0.03)); }
+  80% { transform: translate(calc(var(--puissance) * -9px), calc(var(--puissance) * 5px)) scale(calc(1 + var(--puissance) * 0.02)); }
+  100% { transform: none; }
+}
+@keyframes cvs-parait { from { opacity: 0; } to { opacity: 1; } }
 
-/* Mouvement réduit : la mèche brûle, les couleurs et les textes restent ; plus de bond, de tremblement ni de secousse.
-   Le bord rouge reste fixe, l’éclair disparaît, l’explosion et le pion noirci arrivent sans mouvement. */
+/* Mouvement réduit : plus un tremblement, plus un éclair, plus de négatif. Les couleurs, l’ogive, l’horloge, les bandes, les
+   fissures, la bête et les textes restent, posés tout de suite à leur place. */
 @media (prefers-reduced-motion: reduce) {
-  .cvs-tele-scene--boum, .cvs-tele-saut, .cvs-tele-scene .cvs-tele-frisson, .cvs-tele-scene .cvs-tele-joueur__frisson, .cvs-tele-scene .cvs-tele-joueur .cvs-tele-joueur__corps,
-  .cvs-flamme, .cvs-etincelles, .cvs-bombe__sueur, .cvs-bombe__coutures, .cvs-tele-frappe--refus, .cvs-tele-fete__texte { animation: none; }
-  .cvs-tele-scene[data-temps="dedans"] .cvs-tele-bord { animation: none; opacity: 0.7; }
-  .cvs-tele-scene.cvs-tele-scene--boum .cvs-tele-bord { animation: none; opacity: 0; }
-  .cvs-eclat, .cvs-tele-boum__cri, .cvs-tele-joueur__sort { animation: cvs-parait 1ms 300ms linear both; }
-  .cvs-bombe__regard, .cvs-tele-aiguille, .cvs-tele-centre, .cvs-tele-ombre, .cvs-tele-joueur, .cvs-tele-joueur__cote, .cvs-tele-joueur__pion, .cvs-tele-joueur__pion svg g g circle { transition: none; }
-  .cvs-tele-eclair, .cvs-tele-poussiere, .cvs-tele-fumee, .cvs-tele-goutte, .cvs-tele-vol, .cvs-tele-joueur__tombe, .cvs-tele-fete i { display: none; }
+  .cvs-tele-scene, .cvs-tele-scene *, .cvs-tele-scene *::before, .cvs-tele-intro * { animation: none !important; transition: none !important; }
+  .cvs-tele-scene--fige { filter: none; }
+  .cvs-tele-missile { transform: translateY(250px); }
+  .cvs-tele-spectre--a { transform: translate(-18px, 0); }
+  .cvs-tele-spectre--b { transform: translate(18px, 0); }
+  .cvs-tele-combo { transform: translateX(370px); }
+  .cvs-tele-combo[data-cote="gauche"] { transform: translateX(-370px); }
+  .cvs-tele-camera { transform: none; }
+  .cvs-tele-gyrophare, .cvs-tele-noir, .cvs-tele-neige, .cvs-tele-essaim, .cvs-tele-guet, .cvs-tele-gueule { display: none !important; }
+  .cvs-tele-particules, .cvs-tele-brasier, .cvs-tele-debris, .cvs-tele-vol, .cvs-tele-vent { display: none; }
+  .cvs-tele-fumee i { opacity: 0.8; }
+  .cvs-tele-fumee i:nth-child(1) { transform: translateY(-16px); }
 }

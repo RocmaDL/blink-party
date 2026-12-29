@@ -9,7 +9,7 @@ import type { Astre, Couleur } from "@blink/shared";
 import { classerParScores, tirageAuSort } from "./classement.js";
 import type { ContexteMiniJeu, InstanceMiniJeu, JoueurMiniJeu, ModuleMiniJeu, ResultatMiniJeu } from "./contrat.js";
 import { tailleJson, validerSchema, type Schema } from "./schema.js";
-import { DEBIT_MAX_MESSAGES_PAR_SECONDE, dureeJeuMs, dureeMinimaleMs, finTropTot, MESSAGE_MAX_OCTETS, VUE_MAX_OCTETS, verifierModule } from "./verification.js";
+import { DEBIT_MAX_MESSAGES_PAR_SECONDE, dureeJeuMs, ENTRAINEMENT_MAX_MS, MESSAGE_MAX_OCTETS, VUE_MAX_OCTETS, verifierModule } from "./verification.js";
 import { Alea, deriverGraine } from "../moteur/alea.js";
 import { HorlogeSimulee } from "../moteur/horloge.js";
 import { DUREES } from "../moteur/reglages.js";
@@ -62,6 +62,8 @@ export interface OptionsHoteLocal {
   graine: number;
   /** Rejoue la version « rappel » (déjà joué dans la partie). */
   dejaJoue?: boolean;
+  /** Joue l’entraînement (une manche pour de faux, 90 s au plus) au lieu du vrai jeu : `ctx.entrainement`. */
+  entrainement?: boolean;
   /** Début de l’horloge locale (par défaut `Date.now()`). */
   depart?: number;
   /** Son de la télé coupé par le Capitaine : `false`. Par défaut `true`. */
@@ -92,6 +94,7 @@ export class HoteLocal {
   private readonly joueurs: JoueurLocal[];
   private readonly graine: number;
   private readonly dejaJoue: boolean;
+  private readonly entrainement: boolean;
   private readonly sonTele: boolean;
   private readonly dureeImposeeMs: number | null;
   private pilote: PiloteBots | null = null;
@@ -101,8 +104,6 @@ export class HoteLocal {
   private sousPhase: SousPhaseLocale = "intro";
   private finPhaseA: number | null = null;
   private finJeuA: number | null = null;
-  private finAuPlusTotA: number | null = null;
-  private jeuMs = 0;
   private enDemarrage = false;
   private introDemandee = false;
   private jeuDemande = false;
@@ -124,6 +125,7 @@ export class HoteLocal {
     this.ecouteur = options.ecouteur ?? {};
     this.graine = options.graine | 0;
     this.dejaJoue = options.dejaJoue ?? false;
+    this.entrainement = options.entrainement ?? false;
     this.sonTele = options.sonTele ?? true;
     this.dureeImposeeMs = options.dureeJeuMs ?? null;
     const humains = Math.max(0, Math.min(options.humains, options.joueurs));
@@ -201,6 +203,8 @@ export class HoteLocal {
       numeroTour: 1,
       toursTotal: 1,
       dejaJoue: this.dejaJoue,
+      manches: this.entrainement ? 1 : (this.module.declaration.manches ?? 1),
+      entrainement: this.entrainement,
       horloge: {
         maintenant: () => this.horloge.maintenant(),
         apres: (ms, rappel) => {
@@ -217,7 +221,6 @@ export class HoteLocal {
       },
       alea: { suivant: () => alea.suivant(), entier: (a, b) => alea.entier(a, b), choisir: (l) => alea.choisir(l) },
       finJeuA: () => this.finJeuA,
-      finAuPlusTotA: () => this.finAuPlusTotA,
       presents: () => this.idsPresents(),
       classer: (scores, departage) => classerParScores(tirageAuSort(participants, this.graine), scores, departage),
       tele: {
@@ -251,8 +254,6 @@ export class HoteLocal {
         },
         jeuTermine: () => {
           if (this.sousPhase !== "jeu") return;
-          const tropTot = finTropTot(this.module.declaration, { jeuMs: this.jeuMs, finAuPlusTotA: this.finAuPlusTotA, maintenant: this.horloge.maintenant(), presents: this.idsPresents().size });
-          if (tropTot) this.ecouteur.journal?.("avertissement", tropTot);
           if (this.enDemarrage) this.jeuDemande = true;
           else this.finJeu();
         },
@@ -478,10 +479,9 @@ export class HoteLocal {
     this.sousPhase = "jeu";
     const decl = this.module.declaration;
     const introMs = this.dureeIntroMs();
-    const jeuMs = this.dureeImposeeMs ?? dureeJeuMs(decl, introMs, DUREES.resultatsMiniJeuMs);
-    this.jeuMs = jeuMs;
+    const dureeMs = this.dureeImposeeMs ?? dureeJeuMs(decl, introMs, DUREES.resultatsMiniJeuMs);
+    const jeuMs = this.entrainement ? Math.min(ENTRAINEMENT_MAX_MS, dureeMs) : dureeMs;
     this.finJeuA = this.horloge.maintenant() + jeuMs;
-    this.finAuPlusTotA = this.horloge.maintenant() + dureeMinimaleMs(decl, jeuMs);
     this.finPhaseA = this.finJeuA;
     this.enDemarrage = true;
     try {

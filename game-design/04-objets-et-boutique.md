@@ -1,6 +1,8 @@
 # 04. Objets et boutique (la Station)
 
-Prix et effets sont des **valeurs de départ à valider en test**. Valeurs actives lues dans `apps/server/src/moteur/reglages.json` ; effets dans `apps/server/src/objets/`. Dans une partie de 90 minutes, le premier Blink coûte 30 pièces (20 à 8 joueurs) et les suivants de plus en plus cher ; un objet actif coûte 11 à 22 pièces, soit 37 à 73 % d’un premier Blink : c’est ce rapport qui fabrique le dilemme du PRD (garder pour le Blink ou dépenser pour gêner).
+Prix et effets sont des **valeurs de départ à valider en test**. Valeurs actives lues dans `apps/server/src/moteur/reglages.json` ; effets dans `apps/server/src/objets/`. Le premier Blink de la partie coûte 20 pièces, le deuxième 30, les suivants 40 ; un objet actif coûte 11 à 22 pièces : c’est ce rapport qui fabrique le dilemme du PRD (garder pour le Blink ou dépenser pour gêner).
+
+**La boutique arrive en cours de partie** (28 décembre 2026, `docs/superpowers/specs/2026-12-28-retours-soiree.md`). Un film présente les objets à toute la table à son ouverture. Elle vend 3 objets (Dé double, Bouclier, Peau de banane), puis 6 quand le Chaos s’ouvre (plus Ancre, Main baladeuse, Demi-tour), puis les 9. Avant son ouverture, personne n’a d’objet et les cases Cadeau sont des cases +2.
 
 Règles communes (boucle au tour par tour, `01-boucle-de-tour.md`) :
 
@@ -49,7 +51,7 @@ Le Dé double (11 pièces) paraît très fort : un joueur qui s’en sert doubl
 
 ## Sélection du 31 : 9 objets
 
-Les 9 objets ci-dessus sont proposés à la Station. **Version minimale garantie, 3 objets** (PRD) : **Dé double**, **Main baladeuse** (l’« objet qui vole des pièces » du PRD) et **Bouclier**.
+Les 9 objets ci-dessus sont proposés à la Station, par paliers. **Version minimale garantie, 3 objets** (PRD) : **Dé double**, **Main baladeuse** (l’« objet qui vole des pièces » du PRD) et **Bouclier**.
 
 **Objets gratuits** (`objets_gratuits` : pour le gagnant d’un mini-jeu, la case Cadeau et l’événement Cadeau mystère) : Dé double, Main baladeuse, Bouclier, Ancre, Demi-tour, Clé de navette, Peau de banane. Les deux objets chers (Dé choisi, Échangeur) restent réservés à la Station pour que les pièces servent à quelque chose, et la Graine à la Serre.
 
@@ -57,21 +59,21 @@ Les 9 objets ci-dessus sont proposés à la Station. **Version minimale garantie
 
 | Élément | Règle (valeur du moteur) |
 | --- | --- |
-| Accès | Passer devant une Station ou s’y arrêter, à son tour (6 cases sur le Potager : quatre sur la boucle, deux sur la route extérieure). Le pion fait halte, le joueur achète ou ferme, puis le pion finit ses pas (décision de Rocma, 22 décembre 2026). Une seule fenêtre par tour, même si le pion croise deux Stations. |
-| Offre | 9 objets (`boutique.objets_proposes`, soit les 9 objets actifs), tirée au début de chaque manche et commune à toutes les Stations. |
+| Accès | Passer devant une Station ou s’y arrêter, à son tour (6 cases sur le Potager : quatre sur la boucle, deux sur la route extérieure). Le pion fait halte et le joueur choisit « Entrer » ou « Passer ». S’il entre, il achète puis ferme, et le pion finit ses pas. Une seule fenêtre par tour, même si le pion croise deux Stations. |
+| Offre | Les objets déjà en vente (3, 6 ou 9), tirée au début de chaque manche et commune à toutes les Stations. |
 | Stock | 2 exemplaires de chaque objet, partagés par tous les joueurs pendant la manche. |
 | Achats par passage | 3 au plus (`cases.boutique_achats_max`) ; inventaire de 3 objets au plus. |
-| Fenêtre | 12 s au plus (`achat_max`), réservée au joueur dont c’est le tour ; il peut la fermer plus tôt. Elle ne s’ouvre pas s’il ne peut rien acheter : il passe sans s’arrêter ou, s’il finit son tour sur la case, il lit « Rien à ta portée pour l’instant. » Un absent ne fait pas halte en passant. |
+| Fenêtre | Sans limite de temps, réservée au joueur dont c’est le tour. La télé montre l’étal et l’objet qu’il regarde. Elle ne s’ouvre pas s’il ne peut rien acheter : il passe sans s’arrêter ou, s’il finit son tour sur la case, il lit « Rien à ta portée pour l’instant. » Un absent ne fait pas halte en passant. |
 | Règlement | À la fermeture de la fenêtre. Une demande refusée (stock épuisé, pièces manquantes) ne coûte rien. |
 | Prix de rattrapage | −30 % (arrondi au supérieur, minimum 1) pour les derniers du classement, avec un insigne visible ; plafond de 6 pièces de valeur par manche, prime de mini-jeu comprise. |
-| Inventaire plein | La fenêtre ne s’ouvre pas : il faut jouer un objet avant de passer. Pendant la fenêtre, un joueur peut jeter un objet pour faire de la place. |
+| Inventaire plein | La fenêtre ne s’ouvre pas : il faut jouer un objet avant de passer. Pendant l’achat, un joueur peut jeter un objet pour faire de la place. |
 | Revente | Aucune. |
 
-Dilemme visible : sur le téléphone, la Station rappelle le prix du prochain Blink du joueur sous son total de pièces, pour que la décision se lise.
+Dilemme visible : sur le téléphone, la Station rappelle le prix du prochain Blink sous son total de pièces, pour que la décision se lise.
 
 ## Objet gratuit du gagnant de mini-jeu
 
-- Le moteur tire **3 propositions** parmi les objets gratuits actifs (`mini_jeu.objet_gratuit_gagnant` : actif). Le gagnant en choisit une sur son téléphone dans les 8 s (`objetGratuitMs`) ; sans choix, la première proposition lui est donnée.
+- Une fois la boutique ouverte, le moteur tire **3 propositions** parmi les objets gratuits déjà en vente (`mini_jeu.objet_gratuit_gagnant` : actif). Le gagnant en choisit une sur son téléphone, sans limite de temps. Avant, il ne reçoit que ses pièces.
 - Inventaire plein : il peut en jeter un ou renoncer pour 3 pièces (`cases.cadeau_pieces_si_plein`). Un bot ou un absent dans ce cas reçoit les 3 pièces.
 - Le tirage est le même pour tous les mini-jeux, aucune dépendance au mini-jeu.
 - La simulation (`simulation/simuler.py`) le garde actif depuis le 21 décembre 2026, comme le moteur ; elle tire un objet au hasard (le choix parmi 3 n’est pas simulé).

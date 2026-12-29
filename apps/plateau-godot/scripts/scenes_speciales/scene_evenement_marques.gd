@@ -127,11 +127,18 @@ func _construire() -> void:
 			_ajouter(c)
 
 
-## Cases rouges du plateau, dans l’ordre des cases.
+## Les cases viennent de reprendre leur visage (`Plateau.montrer_nouveautes`) : une trêve en cours repasse les rouges au bleu.
+static func repeindre(p: Plateau) -> void:
+	if is_instance_valid(_courante) and _courante.plateau == p and str(_courante.donnees.get("id", "")) == "jour_bleu" and _courante.cle != "-":
+		_courante._cases_bleues = cases_rouges(p.donnees)
+		colorer(p, _courante._cases_bleues, "bleue")
+
+
+## Cases rouges en ce moment, dans l’ordre des cases : aucune tant que leur palier n’est pas ouvert.
 static func cases_rouges(d: DonneesPlateau) -> Array[String]:
 	var res: Array[String] = []
 	for cid: String in d.ordre_ids:
-		if d.navette_de_case(cid) == 0 and d.type_case(cid) == "rouge":
+		if d.navette_de_case(cid) == 0 and d.type_visible(cid) == "rouge":
 			res.append(cid)
 	return res
 
@@ -360,7 +367,8 @@ func retirer() -> void:
 	cle = "-"
 	if _courante == self:
 		_courante = null
-	colorer(plateau, _cases_bleues, "rouge", true)
+	for cid: String in _cases_bleues:
+		colorer(plateau, [cid], plateau.donnees.type_visible(cid), true)
 	_cases_bleues.clear()
 	_suivis.clear()
 	if not is_inside_tree():

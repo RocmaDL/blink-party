@@ -2,10 +2,10 @@
 // 1. Chaque effet qui retire quelque chose, subi par un joueur sans le sou. 2. Des parties entières de bots, où chaque
 // écriture de `pieces` et de `blinks` est contrôlée à l’instant où elle a lieu (pas seulement en fin de tour).
 import { describe, expect, it } from "vitest";
-import { PLATEAU_POTAGER_SATURNE, type EtatPublic, type IdCase } from "@blink/shared";
+import { PLATEAU_POTAGER_SATURNE, tourNouveaute, type EtatPublic, type IdCase } from "@blink/shared";
 import { REGISTRE_CASES } from "../src/cases/index.js";
-import { REGISTRE_CHAOS } from "../src/cases/chaos/index.js";
-import { acheterBlink } from "../src/moteur/blink-moteur.js";
+import { REGISTRE_CHAOS, declencherChaos } from "../src/cases/chaos/index.js";
+import { acheterBlink, prixBlinkJoueur } from "../src/moteur/blink-moteur.js";
 import type { EcouteurPartie } from "../src/moteur/partie.js";
 import { GraphePlateau } from "../src/moteur/plateau.js";
 import { payerPeage } from "../src/moteur/pousses-moteur.js";
@@ -18,17 +18,18 @@ import { avancerJusquaEtape, banc3, creerBanc, installer, lancerDeImpose, sansAt
 /** Réglages où tout ce qui prend des pièces en prend bien plus que n’en a un joueur. */
 function reglagesHostiles(): Reglages {
   const r = structuredClone(REGLAGES);
+  r.evolution.actif = false; // tout est ouvert dès le premier tour : plus de tours où l’on perd quelque chose
   r.cases.rouge = 80;
   r.cases.vol_blink.immunite_tours = 0;
   r.objets["main_baladeuse"]!.vol = 80;
   r.objets["peau_de_banane"]!.perte = 80;
   const pertes: Record<string, Record<string, number>> = {
-    facture: { pieces: -80, poids: 30 },
-    tarte: { perte: 80, tartes: 2, poids: 30 },
-    echange_pieces: { plafond: 500, poids: 20 },
-    tournee: { par_joueur: 25, max: 7, poids: 30 },
-    pot_commun: { mise: 40, poids: 30 },
-    taxe_premier: { montant: 90, poids: 30 },
+    braquage: { part: 3, max: 500, poids: 30 },
+    impot: { part: 3, poids: 30 },
+    troc_total: { poids: 20 },
+    bombe: { pieces: 80, cases: 12, poids: 30 },
+    blink_perdu: { poids: 30 },
+    robin: { pieces: 90, poids: 30 },
   };
   for (const c of r.chaos) Object.assign(c, pertes[c.id] ?? {});
   // Événements du plateau : l’eau monte presque à chaque fois, et la promotion dépasse le prix du Blink.
@@ -88,7 +89,13 @@ describe("chaque retrait s’arrête à 0", () => {
   it.each([...REGISTRE_CHAOS.keys()])("Chaos : %s", (id) => {
     verifier(({ partie }) => {
       const params = partie.reglages.chaos.find((c) => c.id === id)!;
-      for (let i = 0; i < 12; i++) for (const j of partie.s.joueurs) REGISTRE_CHAOS.get(id)!.resoudre({ api: partie.api, joueur: j, params });
+      const module = REGISTRE_CHAOS.get(id)!;
+      for (let i = 0; i < 12; i++) {
+        for (const joueur of partie.s.joueurs) {
+          const ctx = { api: partie.api, joueur, params };
+          if (module.possible?.(ctx) !== false) declencherChaos(module, ctx);
+        }
+      }
     });
   });
 
@@ -134,12 +141,14 @@ describe("chaque retrait s’arrête à 0", () => {
   });
 
   it("achat du Blink avec une pièce de moins que le prix : refusé, rien n’est débité", () => {
-    for (const [blinks, pieces] of [[0, 29], [1, 59], [2, 89]] as const) {
+    for (const blinks of [0, 1, 2]) {
       const banc = banc3();
-      banc.partie.s.prixBlink = 30;
+      const j1 = banc.partie.joueur("j1");
+      j1.stats.blinksAchetes = blinks; // le prix monte avec les achats
+      const pieces = prixBlinkJoueur(banc.partie, j1) - 1;
       installer(banc, { j1: { pieces, blinks } });
-      acheterBlink(banc.partie, banc.partie.joueur("j1"));
-      expect(banc.partie.joueur("j1")).toMatchObject({ pieces, blinks });
+      acheterBlink(banc.partie, j1);
+      expect(j1).toMatchObject({ pieces, blinks });
     }
   });
 
@@ -159,10 +168,13 @@ describe("chaque retrait s’arrête à 0", () => {
     const banc = banc3();
     const p = banc.partie;
     p.s.caseBlink = "A1";
+    p.s.tour = tourNouveaute("boutique", p.s.toursTotal); // avant, la Station est fermée
     installer(banc, { j1: { position: "A2", pieces: 30 } });
     lancerDeImpose(banc, 6);
     avancerJusquaEtape(banc, "route", "j1");
     p.agir("j1", { type: "choisir_route", direction: "A4" });
+    avancerJusquaEtape(banc, "halte", "j1");
+    p.agir("j1", { type: "repondre_halte", entrer: true });
     avancerJusquaEtape(banc, "station", "j1");
     const fautes: string[] = [];
     surveiller(p.joueur("j1"), fautes);
@@ -232,10 +244,12 @@ describe("parties entières de bots", () => {
     }
     for (const c of p.s.fin!.classement) if (c.pieces < 0 || c.blinks < 0) fautes.push(`classement : ${c.joueurId}`);
     if (bourses(banc).some((v) => v < 0)) fautes.push("bourse finale négative");
-    return { fautes, meilleur: Math.max(...p.s.fin!.classement.map((c) => c.blinks)), achats, vus };
+    // Les Blinks filants passent au-dessus du plafond de la partie : on compte sans eux.
+    const filants = (id: string): number => p.s.fin!.blinksFilants.filter((b) => b.gagnants[0] === id).length;
+    return { fautes, meilleur: Math.max(...p.s.fin!.classement.map((c) => c.blinks - filants(c.joueurId))), achats, vus };
   }
 
-  it.each([3, 4, 6, 8])("réglages du jeu, %i joueurs, 8 tours : jamais sous 0, jamais plus de 4 Blinks", (n) => {
+  it.each([3, 4, 6, 8])("réglages du jeu, %i joueurs, 8 tours : jamais sous 0, jamais plus de 4 Blinks avant les Blinks filants", (n) => {
     let achats = 0;
     for (let graine = 1; graine <= 10; graine++) {
       const r = jouer(n, 100 * n + graine, 8, REGLAGES, false);

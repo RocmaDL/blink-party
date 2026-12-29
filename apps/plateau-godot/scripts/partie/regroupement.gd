@@ -2,7 +2,8 @@ class_name Regroupement
 extends RefCounted
 ## Prépare un lot d’événements du serveur pour qu’un spectateur le comprenne (fonctions pures, testées par
 ## `test_regroupement.gd`). Le serveur émet dans l’ordre de ses calculs ; à l’écran il faut :
-## 1. la cause avant l’effet : `chaos` et `objet_utilise` arrivent après les pièces qu’ils font bouger ;
+## 1. la cause avant l’effet : `objet_utilise` arrive après les pièces qu’il fait bouger, comme `chaos` sur les serveurs d’avant le
+##    28/12/2026 (depuis, `chaos` porte `bon` et part avant ses effets : il reste où il est) ;
 ## 2. une seule scène par fait : 14 événements `pieces` du pot commun sont UNE action, pas 14 ;
 ## 3. rien en double : la scène « échange de pièces » et l’événement Chaos disent la même phrase.
 ## Aucun événement n’est perdu : chacun reste dans un groupe, donc il est acquitté.
@@ -21,6 +22,14 @@ static func regrouper(lot: Array) -> Array:
 
 static func type_de(e: Variant) -> String:
 	return str((e as Dictionary).get("type", "")) if typeof(e) == TYPE_DICTIONARY else ""
+
+
+static func identifiants(evs: Array) -> PackedStringArray:
+	var res: PackedStringArray = PackedStringArray()
+	for e: Variant in evs:
+		if typeof(e) == TYPE_DICTIONARY and str((e as Dictionary).get("id", "")) != "":
+			res.append(str((e as Dictionary)["id"]))
+	return res
 
 
 static func raison(e: Dictionary) -> String:
@@ -68,7 +77,9 @@ static func _va_avec(groupe: Array, e: Dictionary) -> bool:
 			# la vieille Pousse fane quand la troisième est plantée ; la Graine jouée dit la même chose
 			return e.get("joueurId") == premier.get("joueurId") and (type == "pousse" or type == "objet_utilise" and str(e.get("objet", "")) == "graine")
 		"crepuscule":
-			return type == "notion" and str(e.get("notion", "")) == "crepuscule"
+			return _du_crepuscule(e)
+		"nouveaute":    # la dernière nouveauté fait tomber la nuit : une seule fois à l’écran
+			return _nuit_annoncee(premier) and _du_crepuscule(e)
 	return SES_PIECES.has(type_de(premier)) and (type == "citerne" or type == "pieces" and raison(e) == SES_PIECES[type_de(premier)])
 
 
@@ -76,6 +87,14 @@ static func _va_avec(groupe: Array, e: Dictionary) -> bool:
 const SES_PIECES: Dictionary = {
 	"tournesol": "Grand Tournesol", "citerne_videe": "Citerne", "cueillette": "Cueillette", "pie": "Pie", "peage": "Pousse", "duel_resultat": "Duel",
 }
+
+
+static func _du_crepuscule(e: Variant) -> bool:
+	return type_de(e) == "crepuscule" or type_de(e) == "notion" and str((e as Dictionary).get("notion", "")) == "crepuscule"
+
+
+static func _nuit_annoncee(e: Variant) -> bool:
+	return type_de(e) == "nouveaute" and str((e as Dictionary).get("nouveaute", "")) == "final"
 
 
 ## « Tour 3 sur 8 : la navette 1 est ouverte. »
@@ -109,23 +128,16 @@ static func _causes_d_abord(lot: Array) -> Array:
 		var type: String = type_de(e)
 		var place: int = res.size()
 		match type:
-			"chaos":
-				# ses effets : tout ce qui suit le dernier message ou la légende du Chaos
+			"chaos" when not (e as Dictionary).has("bon"):
+				# un serveur d’avant : ses effets sont devant lui, tout ce qui suit le dernier message ou la légende du Chaos
 				while place > 0 and not (type_de(res[place - 1]) in ["message", "notion", "objet_utilise", "tour_joueur", "de", "paris", "pas"] \
 						and not (type_de(res[place - 1]) == "notion" and str((res[place - 1] as Dictionary).get("notion", "")) != "chaos")):
 					place -= 1
-				# la roulette garde son suspense : la scène d’abord, le résultat (chaos) ensuite, puis les pièces
-				var j: int = place
-				while j < res.size():
-					if type_de(res[j]) == "scene" and str((res[j] as Dictionary).get("nom", "")) in ["roulette_tarte", "echange_pieces"]:
-						var scene: Variant = res.pop_at(j)
-						if str((scene as Dictionary).get("nom", "")) == "roulette_tarte":
-							res.insert(place, scene)
-							place += 1
-						else:
-							res.insert(place, scene)    # échange : dans le groupe du Chaos, juste après lui
+				# l’échange de pièces rejoint le groupe du Chaos, juste après lui
+				for j: int in range(place, res.size()):
+					if type_de(res[j]) == "scene" and str((res[j] as Dictionary).get("nom", "")) == "echange_pieces":
+						res.insert(place, res.pop_at(j))
 						break
-					j += 1
 			"objet_utilise":
 				while place > 0 and (type_de(res[place - 1]) in ["pieces", "citerne", "deplacement"] \
 						or (type_de(res[place - 1]) == "message" and _annonce_piege(res[place - 1] as Dictionary))):
@@ -139,6 +151,9 @@ static func _causes_d_abord(lot: Array) -> Array:
 			"pousse":
 				if str((e as Dictionary).get("temps", "")) == "plantee" and place > 0 and type_de(res[place - 1]) == "pousse":
 					place -= 1    # la nouvelle d’abord, l’ancienne fane ensuite
+			"nouveaute":
+				while _nuit_annoncee(e) and place > 0 and _du_crepuscule(res[place - 1]):
+					place -= 1    # le groupe se joue comme la nouveauté : titre, phrase et boutique au complet
 			"crepuscule":
 				if place > 0 and type_de(res[place - 1]) == "notion" and str((res[place - 1] as Dictionary).get("notion", "")) == "crepuscule":
 					place -= 1

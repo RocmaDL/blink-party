@@ -31,6 +31,8 @@ const SON_AVANCE: float = 1.0
 var prix: Array[Dictionary] = []
 ## Dans l’ordre des joueurs : {id, pseudo, couleur, pion, x, tete}.
 var rangee: Array[Dictionary] = []
+## Catégorie -> pourquoi ce joueur gagne (`EtatPublic` ne la porte pas, elle vient de l’événement) : se remplit même scène ouverte.
+var phrases: Dictionary = {}
 var tirage: bool = false
 var figee: bool = false
 var temps: float = 0.0
@@ -165,6 +167,20 @@ static func _rang_de(joueurs: Array[Dictionary], id: String) -> int:
 		if joueurs[i]["id"] == id:
 			return i
 	return -1
+
+
+## Pourquoi ce prix va à ce joueur : la phrase du serveur ; sinon (télé rechargée au milieu) celle qu’on déduit des trois premiers.
+func pourquoi(index: int) -> String:
+	var x: Dictionary = prix[index]
+	var dite: String = str(phrases.get(x["categorie"], ""))
+	if dite != "" or (x["gagnants"] as Array).size() != 1:
+		return dite
+	var devant: Array[String] = []
+	for l: Dictionary in x["top"]:
+		if bool(l["gagne"]):
+			return RecitFilants.pourquoi(str(l["pseudo"]), str(x["libelle"]), devant)
+		devant.append(str(l["pseudo"]))
+	return ""
 
 
 # ---------------------------------------------------------------- mise en place

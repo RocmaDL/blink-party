@@ -11,6 +11,7 @@
 import { useEffect, useRef, useState } from "react";
 import { EcranCentre } from "../../composants";
 import JETONS from "../../composants/jetons.json";
+import { seJoue } from "../../lib/presentation";
 import { jouerSon, type NomSon } from "../../lib/sons";
 import type { PropsMiniJeuTele, PropsMiniJeuTelephone } from "../types";
 import { DEBIT_MAX_PAR_SECONDE, DELAI_PRET_MS, PROTOCOLE, limiteurDebit, lireMessageJeu, type MessageHote, type SansProtocole, type Surface } from "./protocole-hote";
@@ -45,9 +46,10 @@ export function fixerVitesseHorloge(v: number): void {
   vitesseHorloge = v > 0 ? v : 1;
 }
 
+/** Le protocole des jeux embarqués ne connaît pas l’entraînement : pour eux, c’est un jeu comme un autre. */
 function sousPhase(etat: Commun["etat"]): "intro" | "jeu" | "resultats" {
   const s = etat.miniJeu?.sousPhase ?? etat.sousPhase ?? "intro";
-  return s === "jeu" || s === "resultats" ? s : "intro";
+  return seJoue(s) ? "jeu" : s === "resultats" ? s : "intro";
 }
 
 function Repli({ surface }: { surface: Surface }) {

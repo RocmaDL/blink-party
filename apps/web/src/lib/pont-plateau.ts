@@ -6,8 +6,10 @@ import { garderEtat } from "./heure-serveur.ts";
  * Pont entre la page télé (Next) et l’iframe Godot du plateau (`postMessage`).
  * Messages versionnés `{ type, version: 1, donnees }`.
  *
- * Next → Godot : `config`, `etat`, `evenements`, `miniJeu` (`{ id, vue, maintenant, pause }`, puis `{ id: null }` à la fin).
- * Godot → Next : `pret`, `fini` (ids des événements joués), `erreur`, `chargement`
+ * Next → Godot : `config`, `etat`, `evenements`, `miniJeu` (`{ id, vue, maintenant, pause }`, puis `{ id: null }` à la fin),
+ * `voix` (`{ active }` : quelqu’un parle, voix off ou film ; Godot baisse sa musique et son ambiance, puis les remonte).
+ * Godot → Next : `pret`, `joue` (`{ ids }` : il COMMENCE à montrer ces événements, c’est le moment où la page les dit à voix
+ * haute), `fini` (ids des événements joués), `erreur`, `chargement`
  * (`{ progression: 0..1 }`, envoyé par le shell HTML de l’export pendant le téléchargement), `miniJeuPret`
  * (`{ id }` : la scène de ce mini-jeu est dessinée ; `{ id: null }` : elle ne peut plus l’être).
  * Un type inconnu est ignoré sans erreur.
@@ -56,8 +58,12 @@ export interface PontPlateau {
   detruire(): void;
 }
 
-/** Le pont tel que le crée `creerPontPlateau` : en plus, la progression du téléchargement. */
+/** Le pont tel que le crée `creerPontPlateau` : en plus de ce qui sert au relais, la voix et la progression du téléchargement. */
 export interface PontPlateauComplet extends PontPlateau {
+  /** Vrai : quelqu’un parle, le plateau baisse sa musique. */
+  envoyerVoix(active: boolean): void;
+  /** Appelé quand Godot commence à montrer des événements. */
+  surJoue(cb: (ids: string[]) => void): () => void;
   /** Progression du téléchargement de l’export Godot, de 0 à 1 (messages `chargement` du shell). */
   surChargement(cb: (progression: number) => void): () => void;
 }
@@ -74,6 +80,11 @@ export interface OptionsPont {
   /** Origine attendue pour les messages de Godot (par défaut l’origine de la page). */
   origine?: string;
 }
+
+const lireIds = (donnees: unknown): string[] => {
+  const ids = (donnees as { ids?: unknown } | null)?.ids;
+  return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string") : [];
+};
 
 function lireMessage(brut: unknown): MessagePont | null {
   let m: unknown = brut;
@@ -99,6 +110,8 @@ export function creerPontPlateau(iframe: HTMLIFrameElement, options: OptionsPont
   let dernierEtat: (() => EtatPublic) | null = null;
   let fileEvenements: Evenement[][] = [];
   let miniJeu: (() => unknown) | null = null;
+  let voix = false;
+  const auxJoue = new Set<(ids: string[]) => void>();
   const auxMiniJeu = new Set<(id: string | null) => void>();
   const auxFini = new Set<(ids: string[]) => void>();
   const auxPret = new Set<() => void>();
@@ -125,6 +138,7 @@ export function creerPontPlateau(iframe: HTMLIFrameElement, options: OptionsPont
       if (dernierEtat) poster("etat", dernierEtat());
       auxMiniJeu.forEach((cb) => cb(null));
       if (miniJeu) poster("miniJeu", miniJeu());
+      if (voix) poster("voix", { active: true });
       if (premier) {
         const lots = fileEvenements;
         fileEvenements = [];
@@ -132,9 +146,11 @@ export function creerPontPlateau(iframe: HTMLIFrameElement, options: OptionsPont
       }
       auxPret.forEach((cb) => cb());
     } else if (m.type === "fini") {
-      const d = m.donnees as { ids?: unknown } | null;
-      const ids = Array.isArray(d?.ids) ? (d.ids as unknown[]).filter((x): x is string => typeof x === "string") : [];
+      const ids = lireIds(m.donnees);
       auxFini.forEach((cb) => cb(ids));
+    } else if (m.type === "joue") {
+      const ids = lireIds(m.donnees);
+      auxJoue.forEach((cb) => cb(ids));
     } else if (m.type === "miniJeuPret") {
       const d = m.donnees as { id?: unknown } | null;
       auxMiniJeu.forEach((cb) => cb(miniJeu && typeof d?.id === "string" ? d.id : null));
@@ -177,6 +193,15 @@ export function creerPontPlateau(iframe: HTMLIFrameElement, options: OptionsPont
         if (pret) poster("miniJeu", { id: null });
       }
     },
+    envoyerVoix(active) {
+      if (voix === active) return;
+      voix = active;
+      if (pret) poster("voix", { active });
+    },
+    surJoue(cb) {
+      auxJoue.add(cb);
+      return () => auxJoue.delete(cb);
+    },
     surMiniJeuPret(cb) {
       auxMiniJeu.add(cb);
       return () => auxMiniJeu.delete(cb);
@@ -201,6 +226,7 @@ export function creerPontPlateau(iframe: HTMLIFrameElement, options: OptionsPont
     detruire() {
       fenetre.removeEventListener("message", surMessage);
       auxMiniJeu.clear();
+      auxJoue.clear();
       auxFini.clear();
       auxPret.clear();
       auxErreur.clear();

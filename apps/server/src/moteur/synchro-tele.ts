@@ -3,6 +3,8 @@
 //  - télé muette : délai de secours = durée prévue + RYTHME.secours_marge ;
 //  - aucune télé connectée, ou aucune qui ait son plateau 3D : durée prévue seule ;
 //  - étape sans événement à montrer (`ids` vide) : durée prévue seule.
+// Un joueur réfléchit aussi longtemps qu’il veut : la télé finit souvent de jouer avant que le serveur n’attende quoi que ce
+// soit (un objet utilisé avant le dé). Ces « fini » en avance sont gardés, et l’attente suivante ne porte que sur le reste.
 import { RYTHME } from "@blink/shared";
 import type { Minuteur } from "./horloge.js";
 import type { Partie } from "./partie.js";
@@ -16,6 +18,9 @@ export interface AttenteTele {
   suite: () => void;
   minuteur: Minuteur | null;
 }
+
+/** Nombre de « fini » reçus en avance que l’on garde. */
+const FINIS_GARDES = 50;
 
 /** Délai (ms) restant avant que le serveur avance seul, selon la présence d’une télé. */
 function delaiRestantMs(p: Partie, a: AttenteTele): number {
@@ -44,19 +49,27 @@ function terminer(p: Partie, a: AttenteTele): void {
 export function attendreTele(p: Partie, ids: string[], dureePrevueMs: number, suite: () => void): void {
   p.attenteTele?.minuteur?.annuler();
   // Une notion présentée dans ce lot (voir `notions.ts`) : sa lecture allonge l’attente, et la télé l’acquitte aussi.
-  const notion = p.notionLot;
+  const lot = p.notionLot;
   p.notionLot = null;
+  const dejaJoue = (id: string): boolean => p.finisTele.includes(id);
+  const notion = lot && !lot.ids.every(dejaJoue) ? lot : null; // lue pendant que le joueur choisissait : plus rien à attendre
   const tous = notion ? [...ids, ...notion.ids.filter((id) => !ids.includes(id))] : [...ids];
-  const attente: AttenteTele = { ids: tous, recus: new Set(), debutMs: p.horloge.maintenant(), dureePrevueMs: dureePrevueMs + (notion?.dureeMs ?? 0), suite, minuteur: null };
+  const reste = tous.filter((id) => !dejaJoue(id));
+  const dureeMs = tous.length > 0 && reste.length === 0 ? 0 : dureePrevueMs + (notion?.dureeMs ?? 0);
+  const attente: AttenteTele = { ids: reste, recus: new Set(), debutMs: p.horloge.maintenant(), dureePrevueMs: dureeMs, suite, minuteur: null };
   p.attenteTele = attente;
   planifierSecours(p, attente);
 }
 
-/** La télé a fini de jouer ces événements. Un « fini » partiel ne suffit pas ; un identifiant inconnu est ignoré. */
+/** La télé a fini de jouer ces événements. Un « fini » partiel ne suffit pas ; celui que l’on n’attend pas (encore) est gardé. */
 export function recevoirFiniTele(p: Partie, ids: string[]): void {
   const a = p.attenteTele;
-  if (!a || a.ids.length === 0) return;
-  for (const id of ids) if (a.ids.includes(id)) a.recus.add(id);
+  const enAvance: string[] = [];
+  for (const id of ids) {
+    if (a?.ids.includes(id)) a.recus.add(id);
+    else if (!p.finisTele.includes(id)) enAvance.push(id);
+  }
+  p.finisTele = [...p.finisTele, ...enAvance].slice(-FINIS_GARDES);
   verifierAttenteTele(p);
 }
 

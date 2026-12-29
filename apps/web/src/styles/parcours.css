@@ -1,0 +1,248 @@
+/* Le téléphone pendant le parcours : les demandes, les objets expliqués, l’attente à trois onglets, la carte, les paris.
+   Textes de 16 px au moins, actions de 56 px au moins, et tout tient à 320 px de large. */
+
+/* ---------- Ce qu’on demande ---------- */
+.demande-de { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.demande-de .bp-bouton-de { margin: var(--e-2) 0 14px; }
+.demande-de--serre .bp-bouton-de { --de-taille: clamp(160px, 25vh, 184px); }
+.demande-de--serre .bp-bouton-de__mot { font-size: 23px; }
+.demande-de--serre .de3d { --cote: 56px; }
+/* Trois objets sur un petit écran : la liste passe sous le dé, il reste sous le pouce. */
+@media (min-height: 500px) { .demande-de--serre { position: sticky; bottom: 0; z-index: 1; background: var(--c-nuit); } }
+.demande-blink { display: block; line-height: 0; }
+.demande-blink > * { width: clamp(132px, 26vh, 200px); height: auto; }
+.demande-note { text-align: center; font: 700 var(--tel-texte)/1.3 var(--police-texte); color: var(--texte-doux); }
+.bp-demande-action__visuel > svg { width: auto; max-height: 20vh; }
+
+/* Ce que coûte un achat, écrit avant d’appuyer. */
+.avant-apres { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--e-2); }
+.avant-apres > span { display: grid; justify-items: center; gap: 2px; font: 700 var(--tel-label)/1.2 var(--police-texte); color: var(--texte-doux); }
+.avant-apres b { display: inline-flex; align-items: center; gap: 6px; font: 800 var(--tel-chiffre)/1.1 var(--police-titre); color: var(--c-lampe); font-variant-numeric: tabular-nums; }
+.avant-apres > svg { color: var(--c-lampe); }
+
+.halte__refus { display: inline-flex; align-items: center; gap: var(--e-2); font-weight: 700; }
+.halte__phrase--calme { color: var(--texte-doux); }
+.offres .bp-ligne { width: 100%; }
+
+/* ---------- Un objet, expliqué ---------- */
+.objets { display: flex; flex-direction: column; gap: var(--e-2); }
+.objet { border: 3px solid transparent; border-radius: var(--r-carte); background: var(--surface); }
+.objet--ouvert { border-color: var(--joueur); background: var(--c-rue); }
+.objet__tete {
+  width: 100%; min-height: 76px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--e-3);
+  padding: var(--e-2) var(--e-3) var(--e-2) var(--e-2); border: 0; border-radius: inherit; background: transparent; color: var(--texte);
+  text-align: left; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.objet__tete:active { background: var(--c-rue); }
+.objet__image .image-objet { width: 52px; height: 52px; }
+.objet--ouvert .objet__image .image-objet { width: 88px; height: 88px; }
+.objet__texte { min-width: 0; display: grid; gap: 2px; font: 400 16px/1.3 var(--police-texte); }
+.objet__texte b { font: 800 18px/1.15 var(--police-titre); letter-spacing: var(--approche-titre); }
+.objet__texte strong { font-weight: 700; }
+.objet__fin { display: grid; justify-items: end; gap: 6px; }
+.objet--refuse .objet__image { opacity: 0.6; }
+.objet--refuse .objet__texte b { color: var(--texte-doux); }
+.objet__prix { display: inline-flex; align-items: center; gap: 6px; }
+.objet__prix s { color: var(--texte-doux); font: 400 16px/1 var(--police-texte); }
+.objet__epuise { color: var(--texte-doux); font: 700 16px/1.2 var(--police-texte); }
+.objet__suite { display: flex; flex-direction: column; gap: var(--e-3); padding: 0 var(--e-3) var(--e-3); }
+.objet__suite p { font: 400 var(--tel-texte)/1.35 var(--police-texte); }
+.objet__refus { display: flex; align-items: flex-start; gap: var(--e-2); }
+.objet .objet__refus { font-weight: 700; }
+.objet__reste { color: var(--texte-doux); font-variant-numeric: tabular-nums; }
+
+.sac { display: inline-flex; gap: 6px; }
+.sac__place { width: 46px; height: 46px; display: grid; place-items: center; border-radius: var(--r-champ); background: var(--c-rue); }
+.sac__place--vide { background: transparent; border: 3px dashed var(--trait); }
+.sac__place .image-objet { width: 40px; height: 40px; }
+.etal__sac { min-height: 52px; display: flex; align-items: center; gap: var(--e-3); font: 700 var(--tel-texte)/1.2 var(--police-texte); }
+.etal__sac > .bp-bouton { flex: none; margin-left: auto; }
+.etal__achete:empty { display: none; }
+.etal__achete { display: flex; align-items: center; gap: var(--e-2); font: 700 var(--tel-texte)/1.25 var(--police-texte); }
+
+/* ---------- Attendre son tour ---------- */
+.tel__corps.attente-tour { gap: 0; padding: 0; overflow: hidden; }
+.attente-tour__tete { flex: none; display: flex; align-items: center; gap: var(--e-3); min-height: 64px; padding: var(--e-2) var(--tel-marge) var(--e-3); background: var(--c-nuit); }
+.attente-tour__mots { min-width: 0; display: grid; gap: 2px; }
+.tel .attente-tour__mots h1 { font: 800 20px/1.15 var(--police-titre); letter-spacing: var(--approche-titre); overflow-wrap: anywhere; }
+.attente-tour__mots p { font: 400 16px/1.3 var(--police-texte); color: var(--texte-doux); }
+.attente-tour__panneau { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.appel-pari { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--e-2); padding: var(--e-2) var(--e-3); background: var(--c-lampe); color: var(--c-nuit); }
+.appel-pari p { font: 400 16px/1.25 var(--police-texte); overflow-wrap: anywhere; }
+.tel .appel-pari .bp-bouton { min-height: 56px; padding: 0 var(--e-3); font-size: 17px; }
+.tel .appel-pari .bp-bouton--secondaire { background: transparent; border-color: var(--c-nuit); color: var(--c-nuit); }
+.passer-attente { flex: none; min-height: 56px; padding: var(--e-2) var(--tel-marge); border: 0; background: var(--c-rue); color: var(--texte-doux); font: 400 16px/1.25 var(--police-texte); text-align: center; cursor: pointer; }
+.passer-attente b { color: var(--c-lampe); text-decoration: underline; text-underline-offset: 3px; }
+
+.mes-objets { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--e-3); padding: 0 var(--tel-marge) var(--e-5); }
+.mes-filants { border-top: 3px solid var(--trait-discret); }
+.mes-filants summary { min-height: 56px; display: flex; align-items: center; justify-content: space-between; font: 800 18px/1.2 var(--police-titre); cursor: pointer; list-style: none; }
+.mes-filants summary::-webkit-details-marker { display: none; }
+.mes-filants[open] summary svg { transform: rotate(180deg); }
+.mes-filants .filants { margin-top: var(--e-3); }
+
+/* ---------- Une case de la carte ---------- */
+.carte-aide { flex: none; display: flex; align-items: center; justify-content: center; gap: var(--e-2); min-height: 48px; padding: var(--e-1) var(--tel-marge); font: 700 16px/1.25 var(--police-texte); color: var(--texte-doux); }
+.carte-aide span { display: inline-flex; align-items: center; gap: var(--e-2); white-space: nowrap; }
+.carte-aide > span + span { margin-left: var(--e-3); }
+.carte-aide__trait { flex: none; width: 26px; height: 8px; border-radius: 4px; background: var(--c-blink); }
+.carte-pied { flex: none; border-top: 3px solid var(--trait-discret); }
+.raccourcis { display: flex; flex-wrap: wrap; gap: var(--e-2); padding: 0 var(--e-2) var(--e-2); }
+.raccourci { flex: 1 1 150px; min-width: 0; min-height: 56px; display: flex; align-items: center; justify-content: center; gap: var(--e-2); padding: var(--e-1) var(--e-2); border: 3px solid var(--c-trait); border-radius: var(--r-bouton); background: var(--c-nuit); color: var(--texte); text-align: left; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.raccourci b { display: block; font: 800 17px/1.15 var(--police-titre); letter-spacing: var(--approche-titre); color: var(--texte); }
+.raccourci__mots { min-width: 0; font: 700 16px/1.2 var(--police-texte); color: var(--texte-doux); }
+/* La même courbe fléchée que sur la carte : on reconnaît la navette sans la lire. */
+.raccourci__vol { flex: none; width: 26px; height: 26px; fill: none; stroke: var(--c-argent); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+/* Petit téléphone : les deux meilleurs, la carte garde sa place. */
+@media (max-height: 640px) { .raccourci:nth-child(n + 3) { display: none; } }
+.raccourci--utile { border-color: var(--c-blink); }
+.raccourci--utile .raccourci__mots { color: var(--c-blink); }
+.raccourci--utile .raccourci__vol { stroke: var(--c-blink); }
+.raccourci[aria-pressed="true"] { background: var(--surface); border-color: var(--c-lampe); }
+.carte-aide__rond { flex: none; width: 18px; height: 18px; border: 4px solid var(--joueur); border-radius: 50%; }
+.fiche-case { flex: none; max-height: 46%; overflow-y: auto; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: var(--e-3); padding: var(--e-3) var(--e-2) var(--e-3) var(--e-4); border-top: 3px solid var(--joueur); background: var(--surface); animation: fiche-case var(--d-court) var(--courbe-sortie); }
+@keyframes fiche-case { from { transform: translateY(16px); } to { transform: none; } }
+.fiche-case__texte { min-width: 0; display: grid; gap: var(--e-1); }
+.fiche-case h2 { font: 800 20px/1.15 var(--police-titre); letter-spacing: var(--approche-titre); }
+.fiche-case p { font: 400 16px/1.35 var(--police-texte); }
+.fiche-case .fiche-case__chemin, .fiche-case .fiche-case__note { font-weight: 700; }
+.fiche-case__joueurs { display: flex; flex-wrap: wrap; gap: var(--e-1) var(--e-3); }
+.fiche-case__joueurs span { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.fiche-case__fermer { width: 56px; height: 56px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--c-lampe); cursor: pointer; }
+.tel__corps.vue-carte { gap: 0; padding: 0; overflow: hidden; }
+.vue-carte__bas { flex: none; padding: var(--e-3) var(--tel-marge) calc(var(--e-3) + var(--bas-sur)); background: var(--c-nuit); }
+
+/* ---------- Parier ---------- */
+.pari { flex: 1; min-height: 0; display: flex; flex-direction: column; transition: opacity var(--d-court); }
+.pari[inert] { opacity: 0.35; }
+.pari__liste { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--e-2); padding: 0 var(--e-4) var(--e-4); }
+.pari__liste > .bp-choix { flex: none; }
+.pari__vide { margin: auto 0; padding: var(--e-5) var(--e-2); text-align: center; text-wrap: balance; font: 700 18px/1.35 var(--police-texte); color: var(--texte-doux); }
+.tel .pari__manche { margin-top: var(--e-3); font: 700 16px/1.2 var(--police-texte); color: var(--texte-doux); }
+.de-a-parier { flex: none; border-radius: var(--r-carte); background: var(--surface); }
+.de-a-parier__tete { width: 100%; min-height: 60px; display: flex; align-items: center; gap: var(--e-3); padding: var(--e-2) var(--e-3); border: 0; border-radius: inherit; background: transparent; color: var(--texte); text-align: left; cursor: pointer; touch-action: manipulation; }
+.de-a-parier__nom { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.de-a-parier__nom b { font: 800 18px/1.15 var(--police-titre); overflow-wrap: anywhere; }
+.de-a-parier__nom small { font: 700 16px/1.1 var(--police-texte); color: var(--texte-doux); }
+.de-a-parier__choix { flex: none; padding: 6px var(--e-3); border-radius: var(--r-pastille); background: var(--joueur); color: var(--joueur-texte); font: 800 17px/1.1 var(--police-titre); }
+.de-a-parier__corps { display: flex; flex-direction: column; gap: var(--e-2); padding: 0 var(--e-3) var(--e-3); }
+.de-a-parier__mien { display: flex; align-items: center; gap: var(--e-2); font: 700 16px/1.3 var(--police-texte); }
+.pari__choix { display: grid; gap: var(--e-2); }
+.pari__choix--deux { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pari__choix--six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.choix-de {
+  min-width: 0; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 4px 2px;
+  border: 3px solid var(--trait); border-radius: var(--r-bouton); background: var(--c-nuit); color: var(--texte); cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform var(--d-instant) var(--courbe-sortie);
+}
+.choix-de b { font: 800 22px/1.1 var(--police-titre); }
+.choix-de span { font: 700 16px/1 var(--police-texte); color: var(--texte-doux); font-variant-numeric: tabular-nums; }
+.choix-de img { width: min(38px, 100%); height: auto; }
+/* « 2 ou plus » : une ligne, sans fond, sous les vrais paris. */
+.choix-de--sur { min-height: 56px; flex-direction: row; flex-wrap: wrap; gap: 0 var(--e-2); border-style: dashed; background: transparent; }
+.choix-de--sur b { font-size: 17px; }
+.choix-de--sur[aria-pressed="true"] { border-style: solid; }
+.choix-de:active { transform: scale(0.95); }
+.choix-de[aria-pressed="true"] { border-color: var(--c-lampe); background: var(--joueur); color: var(--joueur-texte); transform: translateY(-3px); box-shadow: 0 5px 0 var(--c-rue); }
+.choix-de[aria-pressed="true"] span { color: inherit; }
+.choix-de[disabled] { opacity: 0.45; cursor: not-allowed; }
+.serie { text-wrap: balance; display: flex; align-items: center; gap: var(--e-2); font: 400 16px/1.25 var(--police-texte); color: var(--texte-doux); }
+.serie__points { flex: none; display: inline-flex; gap: 6px; }
+.serie__points i { width: 14px; height: 14px; border: 2px solid var(--c-lampe); border-radius: 50%; }
+.serie__points .serie__plein { background: var(--c-lampe); }
+
+/* Le ticket : du papier, posé au-dessus des onglets. Son bord déchiré le distingue du reste de l’écran. */
+.ticket {
+  --dent: 8px; flex: none; position: relative; display: flex; flex-direction: column; gap: var(--e-2);
+  padding: var(--e-3) var(--e-4) var(--e-3); background: var(--c-lampe); color: var(--c-nuit);
+  animation: ticket var(--d-moyen) var(--courbe-rebond);
+}
+.ticket::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--dent); background: conic-gradient(from 135deg at top, var(--c-lampe) 90deg, transparent 0) center / calc(var(--dent) * 2) 100%; transform: scaleY(-1); }
+@keyframes ticket { from { transform: translateY(20px); } to { transform: none; } }
+.ticket--vide p { min-height: 32px; text-wrap: balance; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; font: 700 17px/1.3 var(--police-texte); text-align: center; }
+.ticket__poses { display: flex; flex-wrap: wrap; gap: var(--e-2); margin: 0; padding: 0; list-style: none; }
+.ticket__pose { min-height: 56px; display: inline-flex; align-items: center; gap: 6px; padding: 4px var(--e-2) 4px 6px; border: 3px solid var(--c-nuit); border-radius: var(--r-pastille); background: transparent; color: inherit; cursor: pointer; touch-action: manipulation; animation: jeton-pose var(--d-moyen) var(--courbe-rebond); }
+.ticket__pose b { font: 800 17px/1 var(--police-titre); }
+@keyframes jeton-pose { from { transform: translateY(-22px) scale(1.15); } to { transform: none; } }
+.ticket__gain { display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); }
+.ticket__regle { min-width: 0; font: 700 16px/1.25 var(--police-texte); }
+/* Le gain grandit avec le nombre de dés du combiné. */
+.ticket__gain > b { flex: none; display: inline-flex; align-items: center; gap: 6px; font: 800 calc(26px + var(--n, 1) * 5px)/1 var(--police-titre); font-variant-numeric: tabular-nums; animation: gain var(--d-moyen) var(--courbe-rebond); }
+@keyframes gain { from { transform: scale(0.8); } to { transform: none; } }
+.ticket__offert { font: 700 16px/1.3 var(--police-texte); }
+.jetons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--e-2); }
+.jeton { min-height: 56px; border: 4px dashed var(--c-nuit); border-radius: var(--r-pastille); background: transparent; color: var(--c-nuit); font: 800 19px/1 var(--police-titre); font-variant-numeric: tabular-nums; cursor: pointer; touch-action: manipulation; }
+.jeton[aria-pressed="true"] { border-style: solid; background: var(--c-nuit); color: var(--c-lampe); }
+.jeton[disabled] { opacity: 0.4; cursor: not-allowed; }
+.ticket .bp-bouton--secondaire { border-color: var(--c-nuit); color: var(--c-nuit); background: transparent; }
+/* Écran court : le ticket garde ses boutons, il se resserre. */
+@media (max-height: 700px) {
+  .ticket { gap: 6px; padding-top: var(--e-2); padding-bottom: 10px; }
+  .ticket .bp-bouton { min-height: 56px; }
+  .attente-tour__tete { min-height: 56px; padding-top: var(--e-2); padding-bottom: var(--e-2); }
+}
+
+.mon-ticket { flex: none; display: flex; flex-direction: column; gap: var(--e-2); padding: var(--e-3) var(--e-4); border-radius: var(--r-carte); background: var(--c-lampe); color: var(--c-nuit); }
+.mon-ticket ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.mon-ticket__tete { display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); font: 700 17px/1.25 var(--police-texte); }
+.mon-ticket__tete b { flex: none; display: inline-flex; align-items: center; gap: 5px; font: 800 24px/1 var(--police-titre); font-variant-numeric: tabular-nums; }
+.mon-ticket__de { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--e-2); min-height: 40px; padding-top: 6px; border-top: 2px dashed var(--c-nuit); font: 400 16px/1.25 var(--police-texte); overflow-wrap: anywhere; }
+.mon-ticket__de em { display: inline-flex; align-items: center; gap: 4px; font-style: normal; font-weight: 700; }
+.mon-ticket__de--annule > span { text-decoration: line-through; }
+.mon-ticket__bas { display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); font: 700 16px/1.25 var(--police-texte); }
+.tel .mon-ticket .bp-bouton--secondaire { min-height: 56px; border-color: var(--c-nuit); color: var(--c-nuit); background: transparent; }
+.derniers { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--e-1); }
+.derniers li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--e-2); min-height: 40px; font: 400 16px/1.25 var(--police-texte); }
+.derniers b { font: 800 17px/1 var(--police-titre); font-variant-numeric: tabular-nums; }
+
+/* Le résultat, par-dessus l’onglet : il part tout seul, ou au toucher. */
+.resultat-pari { position: absolute; inset: 0; z-index: 5; width: 100%; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-3); padding: var(--e-5) var(--tel-marge); border: 0; background: var(--c-rue); color: var(--c-lampe); text-align: center; cursor: pointer; }
+.resultat-pari--gagne { background: var(--joueur); color: var(--joueur-texte); }
+.resultat-pari__titre { font: 800 34px/1.08 var(--police-titre); letter-spacing: var(--approche-titre); text-wrap: balance; }
+.resultat-pari__delta { display: inline-flex; align-items: center; gap: var(--e-2); font: 800 44px/1 var(--police-titre); font-variant-numeric: tabular-nums; }
+.resultat-pari--gagne .resultat-pari__delta { font-size: 80px; animation: gain var(--d-long) var(--courbe-rebond); }
+.resultat-pari__detail { font: 700 18px/1.3 var(--police-texte); text-wrap: balance; }
+.resultat-pari__pluie { position: absolute; inset: 0; pointer-events: none; }
+.resultat-pari__pluie i { position: absolute; top: -40px; left: calc(var(--i) * 10%); animation: pluie-pieces 1500ms calc(var(--i) * 70ms) cubic-bezier(0.4, 0, 0.8, 0.6) both; }
+.resultat-pari__pluie i:nth-child(odd) { top: -90px; }
+@keyframes pluie-pieces { from { transform: translateY(0) rotate(0); } to { transform: translateY(110vh) rotate(260deg); } }
+
+/* Six faces de front demandent 432 px pour garder 56 px chacune : en dessous, deux rangs de trois. */
+@media (max-width: 431px) {
+  .pari__choix--six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .choix-de--face { min-height: 56px; flex-direction: row; gap: var(--e-2); }
+  .choix-de--face img { width: 32px; }
+}
+@media (max-width: 359px) {
+  .jeton { padding: 0; font-size: 16px; }
+  .objet__tete { gap: var(--e-2); }
+  .objet__prix { flex-direction: column; align-items: flex-end; }
+  .etal__sac { gap: var(--e-2); }
+  .etal__sac > .bp-bouton { padding: 0 var(--e-2); }
+  .appel-pari { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .appel-pari p { grid-column: 1 / -1; }
+}
+/* Texte agrandi à 200 % : tout passe en une colonne et défile. */
+@media (max-width: 300px) {
+  .tel__corps.attente-tour { overflow-y: auto; }
+  .attente-tour__panneau, .pari, .pari__liste, .mes-objets { flex: none; min-height: auto; overflow: visible; }
+  .attente-tour__panneau:has(.bp-carte-plateau) { height: 70svh; }
+  .pari__choix--deux, .avant-apres, .appel-pari { grid-template-columns: minmax(0, 1fr); }
+  .jetons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pari__choix--six { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .choix-de--face { gap: 4px; }
+  .choix-de--face img { width: 26px; }
+  .avant-apres > svg { justify-self: center; transform: rotate(90deg); }
+  .objet__tete { grid-template-columns: minmax(0, 1fr) auto; }
+  .objet__texte { grid-column: 1 / -1; grid-row: 2; }
+  .ticket__gain { flex-direction: column; align-items: flex-start; }
+  .attente-tour__tete > .pion-boite { display: none; }
+  .etal__sac, .de-a-parier__tete { flex-wrap: wrap; }
+  .de-a-parier__nom { min-width: 78px; }
+  .tel__corps .bp-bouton, .bp-demande-action .bp-bouton { padding-left: var(--e-2); padding-right: var(--e-2); font-size: 18px; flex-wrap: wrap; row-gap: 2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fiche-case, .ticket, .ticket__pose, .ticket__gain > b, .resultat-pari--gagne .resultat-pari__delta { animation: none; }
+  .resultat-pari__pluie { display: none; }
+  .choix-de { transition: none; }
+}

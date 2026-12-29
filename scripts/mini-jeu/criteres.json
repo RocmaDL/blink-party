@@ -100,13 +100,31 @@
       "corriger": "Raccourcir la révélation, ou finir la manche quand tous ont répondu."
     },
     {
-      "id": "duree-minimale",
+      "id": "manches",
       "groupe": "Jeu",
       "par": "tests",
-      "titre": "Cinq minutes au moins",
-      "regle": "La phase de jeu dure 300 s au moins, sans l’explication ni les résultats, même si tout le monde répond aussitôt ; 390 s au plus.",
-      "comment": "Parties simulées au minimum et au maximum de joueurs, qui répondent tous dès qu’ils le peuvent, puis qui ne répondent jamais. Le serveur refuse aussi un module qui déclare moins de 300 s.",
-      "corriger": "Enchaîner des manches tant que `ctx.finAuPlusTotA()` n’est pas atteinte (`src/mini-jeux/manches.ts`). Jamais de temps mort pour remplir : le critère `rythme` reste valable."
+      "titre": "Peu de manches, un vrai bout",
+      "regle": "`declaration.manches` fixe la longueur du jeu. Il s’arrête de lui-même après la dernière, même si personne ne répond : `dureeJeuSecondes` (900 s au plus) est un garde-fou qui ne le coupe jamais.",
+      "comment": "Parties simulées au minimum et au maximum de joueurs, qui répondent tous dès qu’ils le peuvent, puis qui ne répondent jamais.",
+      "corriger": "Finir après `derniereManche(ctx, numero)` et déclarer `dureeJeuSecondes: dureeJeuManches(manches, mancheMaxMs)` (`src/mini-jeux/manches.ts`)."
+    },
+    {
+      "id": "temps-de-jouer",
+      "groupe": "Jeu",
+      "par": "tests",
+      "titre": "Soixante secondes pour jouer",
+      "regle": "Une action laissée au joueur dure 60 s au moins, et la manche s’arrête dès que tout le monde a répondu. Jeu où le temps est le jeu (mèche, extrait, bocal) : raison écrite dans `delaisCourts`.",
+      "comment": "Parties où personne ne répond : la question restée le moins longtemps ouverte sur un téléphone.",
+      "corriger": "Fermer la question avec `ctx.horloge.apres(ACTION_MIN_MS, …)`, ou plus tôt quand tous les `ctx.presents()` ont répondu."
+    },
+    {
+      "id": "entrainement",
+      "groupe": "Jeu",
+      "par": "tests",
+      "titre": "Un entraînement qui finit seul",
+      "regle": "Avec `ctx.entrainement`, le jeu joue une seule manche, courte et facile, puis s’arrête de lui-même en moins de 90 s, sans rien lever.",
+      "comment": "Entraînements joués par des muets, par des joueurs qui répondent aussitôt, par des bots, et avec un joueur qui part puis revient.",
+      "corriger": "Compter les manches avec `ctx.manches` (1 à l’entraînement), raccourcir ce qui dépasse si `ctx.entrainement`, et appeler `ctx.signaler.jeuTermine()`."
     },
     {
       "id": "fin-expliquee",
@@ -167,9 +185,9 @@
       "groupe": "Écrans",
       "par": "tests",
       "titre": "Un seul compte à rebours",
-      "regle": "Pendant une question, la télé montre le temps restant de la question, et lui seul. Un jeu dont l’heure de fin est secrète n’en montre aucun, et sa fiche dit pourquoi.",
+      "regle": "Pendant une question, la télé montre le temps restant de la question, et lui seul, dans les dix dernières secondes (`<Minuteur discret>`). Un jeu dont l’heure de fin est secrète n’en montre aucun, et sa fiche dit pourquoi.",
       "comment": "Comptage des minuteurs sur chaque écran de la télé ; aucun n’est accepté que si la fiche a une ligne « Sans chrono : » suivie de la raison.",
-      "corriger": "Un seul `Minuteur`, avec le `finA` de la question."
+      "corriger": "Un seul `<Minuteur discret>`, avec le `finA` de la question."
     },
     {
       "id": "arrivee-tardive",

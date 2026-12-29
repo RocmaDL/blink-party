@@ -20,7 +20,8 @@
   --c-case-bleue: #3F86FF;
   --c-case-rouge: var(--c-store);
   --c-boutique: #33D69F;
-  --c-chaos: #FF6FD8;
+  --c-chaos: #FF2E3E;
+  --c-chaos-fond: #1A0509;
   --c-serre: #C8F290;
   --c-lunette: var(--c-lampe);
   --c-cueillette: #FF9A3D;
@@ -67,9 +68,9 @@
   --tv-titre: calc(80px * var(--tv-echelle));
   --tv-affiche: calc(136px * var(--tv-echelle));
   --tv-code: calc(150px * var(--tv-echelle));
-  --tel-min: 15px;
+  --tel-min: 16px;
   --tel-texte: 17px;
-  --tel-label: 15px;
+  --tel-label: 16px;
   --tel-bouton: 20px;
   --tel-titre: 28px;
   --tel-chiffre: 30px;
@@ -200,6 +201,51 @@ button, input { font: inherit; color: inherit; }
   font: 700 var(--tv-texte)/1.1 var(--police-texte);
   box-shadow: 0 6px 0 var(--c-rue);
 }
+.bp-bandeau-tour { flex: none; position: relative; box-sizing: border-box; width: 100%; overflow: hidden; background: var(--c-releve); color: var(--texte); }
+.bp-bandeau-tour__scene { position: relative; min-height: 64px; display: flex; align-items: center; gap: var(--e-3); padding: var(--e-2) var(--tel-marge); }
+.bp-bandeau-tour__scene > * { position: relative; }
+.bp-bandeau-tour__scene > .bp-bandeau-tour__fond { position: absolute; inset: 0; transform-origin: left; }
+.bp-bandeau-tour .bp-bandeau-tour__titre, .bp-bandeau-tour .bp-bandeau-tour__consigne, .bp-bandeau-tour .bp-bandeau-tour__compte { margin: 0; }
+.bp-bandeau-tour__titre { min-width: 0; font: 800 var(--tel-bouton)/1.15 var(--police-titre); letter-spacing: var(--approche-titre); }
+.bp-bandeau-tour__avant { display: block; font: 700 var(--tel-texte)/1.15 var(--police-texte); letter-spacing: 0; color: var(--texte-doux); }
+.bp-bandeau-tour__nom { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bp-bandeau-tour__pion { flex: none; line-height: 0; }
+.bp-bandeau-tour__consigne { flex: 1 1 0; min-width: 0; font: 700 var(--tel-texte)/1.2 var(--police-texte); text-wrap: balance; }
+.bp-bandeau-tour__compte { flex: none; margin-left: auto; font: 700 var(--tel-texte)/1.2 var(--police-texte); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bp-bandeau-tour__points { display: none; }
+.bp-bandeau-tour--moi { border-bottom: 3px solid var(--c-nuit); color: var(--joueur-texte); }
+.bp-bandeau-tour--moi .bp-bandeau-tour__fond { background: var(--joueur); animation: bp-bandeau-tour-balayage 320ms var(--courbe-sortie) both; }
+.bp-bandeau-tour--moi .bp-bandeau-tour__titre { flex: none; font-size: 32px; line-height: 1; text-transform: uppercase; animation: bp-bandeau-tour-saut 480ms var(--courbe-rebond) both; }
+.bp-tel:has(input:focus, textarea:focus) .bp-bandeau-tour__scene { min-height: 44px; padding-block: 2px; }
+.bp-tel:has(input:focus, textarea:focus) .bp-bandeau-tour--moi .bp-bandeau-tour__titre { font-size: var(--tel-bouton); }
+.bp-tele .bp-bandeau-tour { container-type: inline-size; height: 120px; border-radius: var(--r-panneau); background: var(--c-nuit); }
+.bp-tele .bp-bandeau-tour__scene { height: 120px; gap: var(--e-6); padding: 0 var(--e-7); }
+.bp-tele .bp-bandeau-tour__titre { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(48px, 3.7cqi, 64px); line-height: 1.2; }
+.bp-tele .bp-bandeau-tour__avant, .bp-tele .bp-bandeau-tour__nom { display: inline; font: inherit; letter-spacing: inherit; color: inherit; }
+.bp-tele .bp-bandeau-tour__consigne { min-width: clamp(240px, 18cqi, 340px); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: var(--tv-min); text-align: right; }
+.bp-tele .bp-bandeau-tour__compte { display: flex; align-items: center; gap: var(--e-5); font: 700 var(--tv-texte)/1 var(--police-texte); }
+.bp-tele .bp-bandeau-tour__compte b { font: 800 var(--tv-chiffre)/1 var(--police-titre); }
+.bp-tele .bp-bandeau-tour__points { display: flex; gap: var(--e-3); }
+.bp-bandeau-tour__points i { box-sizing: border-box; width: 32px; height: 32px; border: 4px solid var(--trait); border-radius: 50%; transition: transform var(--d-moyen) var(--courbe-rebond); }
+.bp-bandeau-tour__points i:nth-last-child(n + 7), .bp-bandeau-tour__points i:nth-last-child(n + 7) ~ i { width: 26px; height: 26px; }
+.bp-bandeau-tour__points .bp-bandeau-tour__point--fait { border-color: var(--c-lampe); background: var(--c-lampe); transform: scale(1.15); }
+.bp-tele .bp-bandeau-tour--tous .bp-bandeau-tour__titre { flex: none; }
+.bp-tele .bp-bandeau-tour--tous .bp-bandeau-tour__consigne { min-width: 0; }
+@container (max-width: 1500px) {
+  .bp-tele .bp-bandeau-tour__points { display: none; }
+}
+.bp-tele .bp-bandeau-tour--tour { color: var(--c-nuit); }
+.bp-tele .bp-bandeau-tour--tour .bp-bandeau-tour__scene { padding-left: 0; }
+.bp-tele .bp-bandeau-tour--tour .bp-bandeau-tour__fond { left: 144px; background: var(--joueur); animation: bp-bandeau-tour-balayage 420ms var(--courbe-sortie) both; }
+.bp-tele .bp-bandeau-tour--tour .bp-bandeau-tour__pion { width: 144px; display: grid; place-items: center; margin-right: calc(-1 * var(--e-1)); --pion: 100px; animation: bp-bandeau-tour-saut 560ms var(--courbe-rebond) both; }
+.bp-tele .bp-bandeau-tour--tour .bp-bandeau-tour__titre { animation: bp-bandeau-tour-entree 420ms 90ms var(--courbe-sortie) both; }
+@keyframes bp-bandeau-tour-balayage { from { transform: scaleX(0); } to { transform: none; } }
+@keyframes bp-bandeau-tour-saut { 0% { transform: scale(0.4); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; opacity: 1; } }
+@keyframes bp-bandeau-tour-entree { from { transform: translateX(-48px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .bp-bandeau-tour .bp-bandeau-tour__fond, .bp-bandeau-tour .bp-bandeau-tour__pion, .bp-bandeau-tour .bp-bandeau-tour__titre { animation: none; }
+  .bp-bandeau-tour__points i { transition: none; }
+}
 .bp-bloc-titre { display: grid; gap: var(--e-4); min-width: 0; }
 .bp-bloc-titre p { margin: 0; }
 .bp-bloc-titre__corps { display: grid; gap: var(--e-3); justify-items: start; min-width: 0; }
@@ -236,7 +282,7 @@ button, input { font: inherit; color: inherit; }
 .bp-bouton--secondaire[disabled] { background: transparent; border-style: dashed; }
 .bp-bouton--blink { background: var(--c-blink); color: var(--c-nuit); }
 .bp-bouton--moyen { min-height: 52px; padding: 0 var(--e-4); font-size: var(--tel-texte); }
-.bp-bouton--compact { min-height: var(--tel-cible-min); padding: 0 var(--e-3); font-size: var(--tel-texte); box-shadow: none; }
+.bp-bouton--compact { min-height: 56px; padding: 0 var(--e-3); font-size: var(--tel-texte); box-shadow: none; }
 .bp-bouton--compact:active { transform: translateY(2px); box-shadow: none; }
 .bp-bouton--carre { width: 52px; min-height: 52px; padding: 0; font-size: var(--tel-titre); }
 .bp-bouton--fait[disabled] { color: var(--texte); cursor: default; }
@@ -263,6 +309,23 @@ button, input { font: inherit; color: inherit; }
 .bp-tele .bp-cadre-media { gap: var(--e-3); }
 .bp-tele .bp-cadre-media--libre > .bp-cadre-media__cadre { border-radius: var(--r-panneau); }
 .bp-tele .bp-cadre-media__repli, .bp-tele .bp-cadre-media__legende { font-size: var(--tv-min); }
+.bp-carte-plateau { position: relative; flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; background: var(--c-nuit); }
+.bp-carte-plateau__cadre { position: relative; flex: 1 1 0; min-height: 150px; }
+.bp-carte-plateau__fenetre { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; }
+.bp-carte-plateau__fenetre:active { cursor: grabbing; }
+.bp-carte-plateau__feuille { position: absolute; top: 0; left: 0; visibility: hidden; transform-origin: 0 0; pointer-events: none; }
+.bp-carte-plateau__feuille .bp-mini-carte { border-radius: 0; overflow: visible; }
+.bp-carte-plateau__outils { position: absolute; right: var(--e-2); bottom: var(--e-2); display: flex; flex-direction: column; gap: var(--e-2); }
+.bp-carte-plateau__outils button {
+  width: 56px; min-height: 56px; padding: 2px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border: 3px solid var(--c-trait); border-radius: var(--r-bouton); background: var(--c-nuit); color: var(--c-lampe);
+  font: 700 16px/1 var(--police-texte); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.bp-carte-plateau__outils button:active { background: var(--surface); }
+.bp-carte-plateau__outils .bp-carte-plateau__blink { border-color: var(--c-blink); }
+.bp-carte-plateau__reperes { position: absolute; left: var(--e-2); right: 72px; top: var(--e-2); height: 0; margin: 0; padding: 0; list-style: none; }
+.bp-carte-plateau__reperes button { position: absolute; left: 0; top: 0; max-width: 100%; padding: var(--e-3) var(--e-4); border: 0; border-radius: var(--r-bouton); background: var(--c-lampe); color: var(--c-nuit); font: 700 17px/1.25 var(--police-texte); text-align: left; }
+.bp-carte-plateau__reperes button:not(:focus) { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 .bp-champ { display: flex; flex-direction: column; gap: var(--e-2); width: 100%; text-align: left; }
 .bp-champ__etiquette { font: 700 var(--tel-label)/1.2 var(--police-texte); color: var(--texte-doux); }
 .bp-champ__rangee { display: flex; align-items: center; gap: var(--e-2); }
@@ -303,6 +366,16 @@ button, input { font: inherit; color: inherit; }
 .bp-choix--reponses .bp-choix__option { min-height: var(--tel-bouton-h); justify-content: flex-start; padding: var(--e-2) var(--e-4) var(--e-2) var(--e-2); background: var(--surface); font: 700 var(--tel-texte)/1.2 var(--police-texte); text-align: left; }
 .bp-choix--reponses .bp-choix__option[aria-pressed="true"] { background: var(--joueur); }
 .bp-choix__lettre { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: var(--r-champ); background: var(--c-nuit); color: var(--c-lampe); font: 800 18px/1 var(--police-titre); }
+.bp-choix--vignettes { height: 100%; grid-auto-rows: minmax(56px, 1fr); }
+.bp-choix--vignettes .bp-choix__option { position: relative; padding: 0; overflow: hidden; background: var(--c-nuit); }
+.bp-choix--vignettes .bp-choix__texte { position: absolute; inset: 0; display: block; }
+.bp-choix--vignettes .bp-choix__texte > span, .bp-choix--vignettes .bp-choix__texte > span > img, .bp-choix--vignettes .bp-choix__texte > span > video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.bp-choix--vignettes .bp-choix__texte > small {
+  position: absolute; left: 0; bottom: 0; display: flex; align-items: center; gap: var(--e-1); min-width: 20px; min-height: 28px; padding: 0 var(--e-2);
+  border-radius: 0 var(--r-champ) 0 0; background: var(--c-nuit); color: var(--texte); font: 800 18px/1 var(--police-titre);
+}
+.bp-choix--vignettes .bp-choix__option[aria-pressed="true"] { border-color: var(--joueur); }
+.bp-choix--vignettes .bp-choix__option[aria-pressed="true"] small { background: var(--joueur); color: var(--joueur-texte); }
 @media (prefers-reduced-motion: reduce) {
   .bp-choix__option { transition: none; }
 }
@@ -350,7 +423,7 @@ button, input { font: inherit; color: inherit; }
   .bp-classement__ligne { animation: none; }
 }
 .bp-clavier {
-  flex: 0 1 304px; min-height: 226px; margin-top: auto; box-sizing: border-box; display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(54px, 1fr)) minmax(60px, 1.1fr);
+  flex: 0 20 304px; min-height: 254px; margin-top: auto; box-sizing: border-box; display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(60px, 1fr)) minmax(60px, 1.1fr);
   padding: var(--e-1) 0 calc(var(--e-2) + var(--bas-sur, 0px)); background: var(--c-rue);
   touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
 }
@@ -384,6 +457,42 @@ button, input { font: inherit; color: inherit; }
 .bp-colonnes--large { grid-template-columns: minmax(0, 1fr) 744px; gap: var(--e-7); }
 .bp-colonnes--classement { grid-template-columns: minmax(0, 1fr) 920px; gap: var(--e-7); }
 .bp-colonnes__cote { display: grid; gap: var(--e-5); align-content: center; min-width: 0; }
+.bp-demande-action {
+  flex: 1; min-height: 0; width: 100%; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column;
+  background: var(--joueur); color: var(--joueur-texte);
+}
+.bp-demande-action__haut {
+  flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-2);
+  padding: var(--e-4) var(--tel-marge) var(--e-5); text-align: center;
+  animation: bp-demande-action-arrive var(--d-moyen) var(--courbe-rebond) both;
+}
+.bp-demande-action .bp-demande-action__titre { margin: 0; font: 800 clamp(34px, 11.5vw, 48px)/1.05 var(--police-titre); letter-spacing: var(--approche-titre); }
+.bp-demande-action__phrase { margin: 0; max-width: 22em; font: 700 20px/1.3 var(--police-texte); text-wrap: balance; }
+.bp-demande-action__detail { margin: 0; max-width: 24em; font: 700 17px/1.35 var(--police-texte); text-wrap: balance; }
+.bp-demande-action__visuel { display: flex; align-items: center; justify-content: center; margin-top: var(--e-2); }
+.bp-demande-action__feuille {
+  flex: 0 0 auto; display: flex; flex-direction: column; gap: var(--e-3);
+  padding: var(--e-4) var(--tel-marge) 0; border-radius: var(--r-panneau) var(--r-panneau) 0 0;
+  background: var(--c-nuit); color: var(--texte);
+}
+.bp-demande-action__contenu { flex: 1 1 auto; display: flex; flex-direction: column; gap: var(--e-3); }
+.bp-demande-action__contenu:last-child { padding-bottom: calc(var(--e-4) + var(--bas-sur, 0px)); }
+.bp-demande-action__reponses {
+  position: sticky; bottom: 0; z-index: 1; display: flex; flex-direction: column; gap: var(--e-3);
+  padding: var(--e-1) 0 calc(var(--e-4) + var(--bas-sur, 0px)); background: var(--c-nuit);
+}
+.bp-demande-action__reponses .bp-bouton--secondaire { min-height: 56px; }
+.bp-demande-action--serree .bp-demande-action__haut { flex: 0 0 auto; gap: 2px; padding: var(--e-3) var(--tel-marge); align-items: flex-start; text-align: left; }
+.bp-demande-action--serree .bp-demande-action__titre { font-size: clamp(24px, 7.4vw, 30px); }
+.bp-demande-action--serree .bp-demande-action__phrase { font-size: 18px; text-wrap: pretty; }
+.bp-demande-action--serree .bp-demande-action__feuille { flex: 1 0 auto; }
+@media (max-height: 600px) {
+  .bp-demande-action--ample .bp-demande-action__haut { padding: var(--e-3) var(--tel-marge) var(--e-4); }
+  .bp-demande-action--ample .bp-demande-action__phrase { font-size: 18px; }
+}
+@keyframes bp-demande-action-arrive { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .bp-demande-action__haut { animation: none; } }
 .bp-ecran-centre {
   box-sizing: border-box; flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: var(--e-3);
   padding: var(--e-5) var(--tel-marge); overflow-y: auto; text-align: center;
@@ -421,6 +530,16 @@ button, input { font: inherit; color: inherit; }
 .bp-gabarit--plein .bp-gabarit__milieu { align-items: stretch; justify-content: flex-start; }
 .bp-gabarit--clavier .bp-gabarit__milieu { align-items: stretch; justify-content: flex-start; gap: var(--e-4); padding-top: var(--e-3); }
 .bp-gabarit .bp-ecran-centre { padding: 0; }
+@media (max-height: 600px) {
+  .bp-gabarit--centre:has(.bp-ecran-centre--envoye) { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .bp-gabarit .bp-ecran-centre--envoye { gap: var(--e-2); }
+  .bp-gabarit .bp-ecran-centre--envoye .bp-pion-joueur { --cote: 64px; }
+}
+@media (max-width: 359px) {
+  .bp-gabarit { grid-template-rows: minmax(15%, auto) minmax(min-content, 1fr) minmax(auto, 30%); padding-top: var(--e-3); padding-bottom: calc(var(--e-3) + var(--bas-sur, env(safe-area-inset-bottom, 0px))); }
+  .bp-gabarit--plein, .bp-gabarit--clavier { grid-template-rows: auto minmax(min-content, 1fr) auto; }
+  .bp-gabarit__milieu { min-height: auto; }
+}
 .bp-gabarit:has(.bp-champ__saisie:focus) { grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--e-2); padding-block: var(--e-3); }
 .bp-gabarit:has(.bp-champ__saisie:focus) .bp-gabarit__consigne, .bp-gabarit:has(.bp-champ__saisie:focus) .bp-gabarit__bas > p { display: none; }
 .bp-gabarit:has(.bp-champ__saisie:focus) .bp-gabarit__milieu { gap: var(--e-2); padding-top: 0; }
@@ -468,6 +587,10 @@ button.bp-ligne[disabled] { border: 3px dashed var(--trait); background: transpa
 .bp-tele .bp-liste-joueurs--compacte .bp-liste-joueurs__valeur { font-size: var(--tv-texte); }
 .bp-tele .bp-liste-joueurs--rangee { gap: var(--e-5); }
 .bp-tele .bp-liste-joueurs--rangee .bp-pion-joueur { --cote: 56px; }
+.bp-tele .bp-liste-joueurs--chargee .bp-ligne { gap: var(--e-4); padding-right: var(--e-4); font-size: var(--tv-min); line-height: 40px; }
+.bp-tele .bp-liste-joueurs--chargee .bp-ligne--nue { padding-right: 0; }
+.bp-tele .bp-liste-joueurs--chargee .bp-ligne__fin { gap: var(--e-4); font-size: var(--tv-min); }
+.bp-tele .bp-liste-joueurs--chargee .bp-ligne__titre { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
 .bp-tele .bp-liste-joueurs:not(.bp-liste-joueurs--compacte, .bp-liste-joueurs--rangee, :has(> :nth-child(5))) .bp-ligne { min-height: 116px; }
 .bp-message {
   box-sizing: border-box; display: flex; align-items: center; gap: var(--e-3); width: 100%; margin: 0; padding: var(--e-3) var(--e-4);
@@ -479,6 +602,7 @@ button.bp-ligne[disabled] { border: 3px dashed var(--trait); background: transpa
 .bp-message--succes { border-color: var(--c-lampe); }
 .bp-message--erreur { border-color: var(--erreur); }
 .bp-message--erreur > .bp-icone { color: var(--erreur); }
+@media (max-height: 600px) { .bp-message { padding-block: var(--e-2); line-height: 1.2; } }
 .bp-tele .bp-message { width: auto; gap: var(--e-4); padding: var(--e-4) var(--e-5); border-radius: var(--r-carte); background: var(--c-nuit); font-size: var(--tv-texte); line-height: 1.2; }
 @keyframes bp-message-arrivee { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
@@ -490,13 +614,33 @@ button.bp-mini-carte:active .bp-mini-carte__dessin { transform: scale(0.98); }
 .bp-mini-carte__dessin { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .bp-mini-carte__loupe { position: absolute; right: 8px; bottom: 8px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--c-lampe); color: var(--c-nuit); }
 .bp-mini-carte__route { fill: none; stroke: var(--c-trait); stroke-width: 7; stroke-linecap: round; }
-.bp-mini-carte__navette { fill: none; stroke: var(--c-argent); stroke-width: 5; stroke-dasharray: 2 13; stroke-linecap: round; }
+.bp-mini-carte__navette path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.bp-mini-carte__navette .bp-mini-carte__vol-bord { stroke: var(--c-nuit); stroke-width: 14; }
+.bp-mini-carte__navette .bp-mini-carte__vol { stroke: var(--c-argent); stroke-width: 8; }
+.bp-mini-carte__navette .bp-mini-carte__vol-sens { stroke: var(--c-nuit); stroke-width: 2.6; }
+.bp-mini-carte__navette .bp-mini-carte__vol-pointe { fill: var(--c-argent); stroke: var(--c-nuit); stroke-width: 2.5; }
+.bp-mini-carte__navette--blink .bp-mini-carte__vol-pointe { fill: var(--c-blink); }
+.bp-mini-carte__navette--suivie .bp-mini-carte__vol-pointe { fill: var(--joueur); }
+.bp-mini-carte__itineraire { fill: none; stroke: var(--joueur); stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; }
+.bp-mini-carte__itineraire--blink { stroke: var(--c-blink); }
+.bp-mini-carte__gain rect { fill: var(--c-blink); stroke: var(--c-nuit); stroke-width: 2.5; }
+.bp-mini-carte__gain text { fill: var(--c-nuit); font: 800 14px/1 var(--police-titre); }
 .bp-mini-carte__case > path:first-child { stroke: var(--c-nuit); stroke-width: 2.5; }
 .bp-mini-carte__case--perle circle { fill: var(--c-brume); stroke: var(--c-nuit); stroke-width: 2; }
 .bp-mini-carte__case--hors { opacity: 0.25; }
 .bp-mini-carte__route--ouverte { stroke: var(--c-lampe); }
 .bp-mini-carte__route--fermee { stroke-dasharray: 0.1 12; stroke-width: 5; opacity: 0.7; }
 .bp-mini-carte__case--fermee { opacity: 0; }
+.bp-mini-carte__sens { fill: none; stroke: var(--c-lampe); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0.75; }
+.bp-mini-carte__atteinte { fill: var(--c-lampe); opacity: 0.95; }
+.bp-mini-carte__choisie { fill: none; stroke: var(--joueur); stroke-width: 5; stroke-dasharray: 9 6; }
+.bp-mini-carte__face rect { fill: var(--c-lampe); stroke: var(--c-nuit); stroke-width: 2; }
+.bp-mini-carte__face text { fill: var(--c-nuit); font: 800 14px/1 var(--police-titre); }
+.bp-mini-carte__piege circle { fill: var(--c-nuit); stroke: var(--pion); stroke-width: 2.5; }
+.bp-mini-carte__piege path { fill: var(--c-lampe); }
+.bp-mini-carte__prix rect { fill: var(--c-nuit); stroke: var(--c-blink); stroke-width: 2; }
+.bp-mini-carte__prix circle { fill: var(--c-argent); }
+.bp-mini-carte__prix text { fill: var(--c-lampe); font: 800 14px/1 var(--police-titre); font-variant-numeric: tabular-nums; }
 .bp-mini-carte__citerne rect { fill: var(--c-nuit); stroke: var(--c-citerne); stroke-width: 2.5; }
 .bp-mini-carte__citerne circle { fill: var(--c-argent); }
 .bp-mini-carte__citerne text { fill: var(--c-lampe); font: 800 21px/1 var(--police-titre); font-variant-numeric: tabular-nums; }
@@ -534,6 +678,7 @@ button.bp-mini-carte:active .bp-mini-carte__dessin { transform: scale(0.98); }
 .bp-minuteur-chiffre { display: inline-block; min-width: 2ch; font: 800 var(--tel-chiffre)/1 var(--police-titre); font-variant-numeric: tabular-nums; text-align: right; }
 .bp-minuteur-chiffre--urgent { color: var(--c-store); animation: bp-minuteur-battement 1s var(--courbe-sortie) infinite; }
 @keyframes bp-minuteur-battement { from { transform: scale(1.14); } 40%, to { transform: none; } }
+.bp-minuteur--cache, .bp-minuteur-chiffre--cache { visibility: hidden; }
 .bp-tele .bp-minuteur { height: 20px; background: var(--c-nuit); }
 .bp-tele .bp-minuteur:not(.bp-minuteur--urgent) > i { background: var(--c-lampe); }
 .bp-tele .bp-minuteur-chiffre { font-size: var(--tv-chiffre); }
@@ -541,6 +686,31 @@ button.bp-mini-carte:active .bp-mini-carte__dessin { transform: scale(0.98); }
   .bp-minuteur, .bp-minuteur > i { transition: none; }
   .bp-minuteur-chiffre--urgent { animation: none; }
 }
+.bp-onglets {
+  flex: 0 0 auto; display: flex; gap: var(--e-1); width: 100%;
+  padding: var(--e-1) var(--e-2) calc(var(--e-1) + var(--bas-sur, 0px));
+  background: var(--c-rue); border-top: 3px solid var(--trait-discret);
+}
+.bp-onglets__onglet {
+  position: relative; flex: 1 1 0; min-width: 0; min-height: 60px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: var(--e-1); border: 0; border-radius: var(--r-bouton);
+  background: transparent; color: var(--texte-doux);
+  font: 700 16px/1.15 var(--police-texte); cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.bp-onglets__onglet:active { background: var(--surface); }
+.bp-onglets__onglet--ouvert { background: var(--joueur); color: var(--joueur-texte); }
+.bp-onglets__onglet--ouvert:active { background: var(--joueur); }
+.bp-onglets__onglet--ouvert::before { content: ""; position: absolute; top: -7px; left: 30%; right: 30%; height: 4px; border-radius: var(--r-pastille); background: var(--c-lampe); }
+.bp-onglets__icone { position: relative; display: inline-flex; font-size: 22px; }
+.bp-onglets__mot { max-width: 100%; overflow-wrap: anywhere; text-align: center; }
+.bp-onglets__compte {
+  position: absolute; left: calc(100% - 6px); top: -7px; min-width: 22px; height: 22px; padding: 0 5px;
+  display: grid; place-items: center; border-radius: var(--r-pastille);
+  background: var(--c-lampe); color: var(--c-nuit); font: 800 16px/1 var(--police-texte);
+}
+.bp-onglets__signal { position: absolute; left: calc(100% - 3px); top: -4px; width: 14px; height: 14px; border: 3px solid var(--c-rue); border-radius: 50%; background: var(--c-lampe); box-sizing: content-box; }
 .bp-panneau { box-sizing: border-box; display: flex; flex-direction: column; gap: var(--e-3); min-width: 0; padding: var(--e-4); border: var(--trait-panneau); border-radius: var(--r-carte); background: var(--surface); color: var(--texte); }
 .bp-panneau--serre { gap: var(--e-2); padding: var(--e-3); }
 .bp-panneau--nuit { background: var(--c-nuit); }

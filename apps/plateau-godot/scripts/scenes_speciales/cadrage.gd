@@ -69,8 +69,15 @@ static func projeter(point: Vector3, regard: Vector3, yaw: float, distance: floa
 
 ## Cadre au plus près, à partir de `distance_min`, tous les `points` dans le rectangle `place` de l’écran.
 static func contenir(plateau: Plateau, points: Array[Vector3], place: Rect2, yaw: float, elevation: float, distance_min: float, recul_max: float = 40.0) -> void:
-	var ecran: Vector2 = plateau.get_viewport().get_visible_rect().size
-	var fov: float = plateau.camera.fov
+	var c: Dictionary = cadre(points, place, plateau.get_viewport().get_visible_rect().size, plateau.camera.fov, yaw, elevation, distance_min, recul_max)
+	plateau.oeil.position = (c["regard"] as Vector3) - plateau.camera.decalage_regard.rotated(Vector3.UP, deg_to_rad(yaw))
+	plateau.camera.regler_yaw(yaw)
+	plateau.camera.suivre(plateau.oeil)
+	plateau.camera.zoom(float(c["distance"]), elevation)
+
+
+## Le point à regarder (`regard`) et la distance qui tiennent tous les `points` dans `place`.
+static func cadre(points: Array[Vector3], place: Rect2, ecran: Vector2, fov: float, yaw: float, elevation: float, distance_min: float, recul_max: float = 40.0) -> Dictionary:
 	var regard: Vector3 = Vector3.ZERO
 	for p: Vector3 in points:
 		regard += p / points.size()
@@ -86,10 +93,7 @@ static func contenir(plateau: Plateau, points: Array[Vector3], place: Rect2, yaw
 		if boite.size.x <= place.size.x and boite.size.y <= place.size.y:
 			break
 		distance += 0.5
-	plateau.oeil.position = regard - plateau.camera.decalage_regard.rotated(Vector3.UP, deg_to_rad(yaw))
-	plateau.camera.regler_yaw(yaw)
-	plateau.camera.suivre(plateau.oeil)
-	plateau.camera.zoom(distance, elevation)
+	return {"regard": regard, "distance": distance, "elevation": elevation}
 
 
 ## Le bord d’une case, vue de l’angle `yaw` : quatre points qui, à l’écran, la contiennent entière.

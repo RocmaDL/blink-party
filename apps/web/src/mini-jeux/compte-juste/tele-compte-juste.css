@@ -15,8 +15,10 @@
 .cj-intro .cj-decor { inset: 0; height: auto; }
 .cj-intro .cj-bocal { left: 50%; bottom: 36px; transform: translateX(-50%) scale(0.66); transform-origin: bottom; }
 
+/* Pendant le jeu : le bandeau du tour, puis 828 px pour le pot ou les réponses. */
+.cj-tele { position: relative; height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--e-5); }
 .cj-montre, .cj-cote { position: relative; width: 100%; height: 100%; }
-.cj-cote { height: 876px; } /* design-ok: la hauteur de la zone de jeu, pour poser le bocal sur l’établi */
+.cj-cote { height: 828px; } /* design-ok: la hauteur sous le bandeau, pour poser le bocal sur l’établi */
 .cj-minuteur { width: 100%; position: absolute; left: 0; bottom: 0; }
 
 /* Le bocal est posé sur l’établi, au même endroit d’un écran à l’autre. */

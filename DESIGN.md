@@ -23,8 +23,9 @@ Fond et texte repris d’Aperçu (même client), le reste est propre à Blink Pa
 | `--c-argent` | `#DCE3FF` | pièces | 11,27:1 |
 | `--c-case-bleue` | `#3F86FF` | case bleue | 4,15:1 |
 | `--c-store` | `#FF6B4A` | case rouge, perte, erreur | 5,10:1 |
-| `--c-boutique` | `#33D69F` | la Station (boutique) | 7,70:1 |
-| `--c-chaos` | `#FF6FD8` | case Chaos | 5,83:1 |
+| `--c-boutique` | `#33D69F` | la boutique | 7,70:1 |
+| `--c-chaos` | `#FF2E3E` | bord de la case Chaos | 3,91:1 |
+| `--c-chaos-fond` | `#1A0509` | cœur de la case Chaos, sous la tête de mort crème | décor |
 
 Joueurs (ordre d’attribution par défaut). Chaque couleur va avec une forme d’astre. Texte `--c-nuit` posé dessus : 4,75:1 au moins pour les huit.
 
@@ -40,7 +41,7 @@ Joueurs (ordre d’attribution par défaut). Chaque couleur va avec une forme d�
 | `--j-lune` | `#F4F1E4` | Fusée |
 
 Règles :
-- Le jaune `#FFD23F` ne sert qu’au Blink (icône, case Blink, bouton « Acheter un Blink »). Les pièces sont argentées.
+- Le jaune `#FFD23F` ne sert qu’au Blink (icône, case Blink, bouton « Acheter un Blink », et, sur la carte du téléphone, le chemin qui y mène). Les pièces sont argentées.
 - La couleur ne porte jamais seule une information : toujours une forme, un signe (+, −) ou un mot avec elle.
 - Texte sur une couleur de joueur ou de case : `--c-nuit`, jamais blanc.
 - Aucun dégradé décoratif, aucun néon, aucun violet en fond.
@@ -80,7 +81,7 @@ Le téléphone incrusté en bas à droite de la télé (touche T) est la seule e
 
 | Élément téléphone | Taille |
 | --- | --- |
-| Texte courant | 17 px (15 px au plus petit) |
+| Texte courant | 17 px (16 px au plus petit) |
 | Cible tactile | 48 × 48 px au moins, 8 px entre deux cibles. Seule exception : les lettres d’un clavier maison, 36 px de large et 60 px de haut au moins, sans trou entre deux touches |
 | Bouton principal | 64 px de haut |
 | Bouton du dé | disque de 200 px |
@@ -124,7 +125,9 @@ Une question du spectateur, une seule place. Le centre et la droite de l’écra
 
 | Moment | Ce que voit la table |
 | --- | --- |
-| La Station | un étal à part, derrière un volet turquoise : les neuf objets et leur prix payé, l’effet de l’objet encadré sur l’ardoise, une barre de temps. L’achat reste secret : un paquet fermé |
+| La boutique | un étal à part, derrière un volet turquoise : les objets en vente et leur prix payé. Celui que l’acheteur regarde sur son téléphone passe au premier plan, avec son nom et son effet. Aucun compte à rebours. L’achat reste secret : un paquet fermé |
+| Nouveauté | la caméra passe sur les cases concernées, elles se retournent et changent de visage ; un titre, une phrase, la voix |
+| Case Chaos | l’image se fige, la scène rougit et tremble, le crâne tourne les sorts, puis le verdict plein cadre, mauvais ou bon. 6,6 s, puis 5,1 s à partir de la troisième fois. Avec l’explosion de « Ça va sauter », la seule scène qui a le droit de secouer l’écran |
 | Blink gagné | la scène s’assombrit autour du pion : il paie, l’œil vole jusqu’à lui, se montre dans ses rayons, entre dans le pion. Rayons dorés et étincelles dorées sont réservés au Blink |
 | Blink chipé | même projecteur, sur la victime puis sur celui qui chipe |
 | Fin de partie | le podium en 3D : troisième, deuxième, lumière sur la marche vide, puis le gagnant sous l’œil doré. Un nom n’apparaît qu’une fois son pion arrivé |
@@ -138,11 +141,12 @@ Trois indices par case : forme, couleur, symbole nuit au centre. 96 px de diam�
 
 | Case | Forme | Couleur | Symbole |
 | --- | --- | --- | --- |
+| Petite (case pas encore ouverte) | disque plus petit | `--c-anneau-bleue` | « +2 », le gain exact |
 | Bleue | disque | `--c-case-bleue` | « +4 », le gain exact |
 | Rouge | disque | `--c-store` | « −2 », la perte exacte |
 | Blink | grand disque à 8 rayons | `--c-blink` | le Blink |
-| La Station (boutique) | carré arrondi | `--c-boutique` | devanture à auvent |
-| Chaos | disque festonné | `--c-chaos` | spirale |
+| Boutique | carré arrondi | `--c-boutique` | devanture à auvent |
+| Chaos | disque à dents de scie | `--c-chaos-fond`, bord `--c-chaos` | tête de mort crème |
 | Cadeau | hexagone | `--c-brume` | paquet, ruban `--c-store` |
 | Pie (`vol_blink`) | losange | violet `#9670FF` | masque de voleur, yeux crème |
 | Serre | arche | `--c-serre` | pousse à deux feuilles |
@@ -160,6 +164,13 @@ Une nouvelle case reprend le gabarit générique : une forme encore libre (l’
 ## 8. Mouvement
 
 On n’anime que `transform` et `opacity` (et `scale`, `alpha`, `position` côté PixiJS). Pas de filtre, de flou ni de mode de fusion. Délais irréguliers. Tout s’arrête sous `prefers-reduced-motion` : l’état final s’affiche.
+
+Une exception, voulue par Rocma le 28/12/2026 : la panique de « Ça va sauter » a le droit d’abîmer l’image. L’écran perd le signal par à-coups de 0,1 à 0,3 s (bandes décalées, rouge séparé, neige), la caméra tangue et se resserre, la vitre se fend et garde ses impacts d’une bombe à l’autre, l’image se fige en négatif 0,4 s avant l’explosion. L’explosion elle-même est un seul éclair, qui va du blanc au noir, puis un séisme de toute l’image ; elle grandit à chaque bombe. Une bête approche derrière la colline ; une fois par bombe au plus, tout s’éteint 0,7 s, puis ses mâchoires claquent sur l’écran : une fausse fin. Quatre limites :
+
+- les lettres à placer, le mot tapé et le bandeau se lisent toujours, sauf dans l’image figée ; le mot et le bandeau restent hors de la caméra ;
+- pas plus de trois éclairs par seconde, même dans les dernières secondes, sauf sur de petites zones (2 % de l’écran au plus) ;
+- rien de tout ça sous `prefers-reduced-motion` ;
+- sur le téléphone, le clavier ne bouge jamais.
 
 | Moment | Durée |
 | --- | --- |

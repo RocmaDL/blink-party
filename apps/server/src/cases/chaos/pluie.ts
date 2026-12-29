@@ -1,13 +1,15 @@
+import { nPieces } from "../../attractions/contrat.js";
 import { nombre, type ModuleChaos } from "./contrat.js";
 
 export const pluie: ModuleChaos = {
   id: "pluie",
   nom: "Pluie de pièces",
   bon: true,
-  gros: false,
-  dureeSceneSecondes: 4,
-  resoudre({ api, joueur, params }) {
-    api.gagnerPieces(joueur.id, nombre(params, "pieces"), "pluie de pièces");
-    return `Il pleut des pièces sur ${joueur.pseudo}.`;
+  preparer({ api, joueur, params }) {
+    const gain = nombre(params, "pieces");
+    return {
+      description: `Grâce à ${joueur.pseudo}, chaque joueur gagne ${nPieces(gain)}.`,
+      appliquer: () => api.actifs().forEach((j) => api.gagnerPieces(j.id, gain, "pluie de pièces")),
+    };
   },
 };

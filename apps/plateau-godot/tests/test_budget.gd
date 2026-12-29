@@ -20,6 +20,10 @@ func test_le_plateau_entier_tient_dans_son_budget() -> void:
 	add_child_autofree(p)
 	if not p.complet:
 		await wait_for_signal(p.construit, 120.0)
+	if p.demo != null:
+		p.demo.free()    # sinon la démonstration ferme et ouvre des cases pendant la mesure
+		p.demo = null
+	p.montrer_nouveautes(null)
 	var places: Dictionary = Regroupeur.relever(p.quartiers.values())
 	await wait_process_frames(Regroupeur.IMAGES_DE_GUET)
 	var mobiles: Dictionary = Regroupeur.mobiles(places)
@@ -34,9 +38,13 @@ func test_le_plateau_entier_tient_dans_son_budget() -> void:
 	assert_gt(fondus, 60, "le décor immobile doit se fondre : voir `Regroupeur`")
 	assert_lt(int(apres["dessins"]), int(avant["dessins"]) - fondus, "fondre le décor doit retirer des appels de dessin")
 	assert_almost_eq(int(apres["triangles"]), int(avant["triangles"]), 50, "fondre ne doit rien perdre ni rien ajouter à l’image")
-	assert_lte(int(apres["triangles"]), Budget.TRIANGLES_PLATEAU, "triangles")
-	assert_lte(int(apres["dessins"]), Budget.DESSINS_PLATEAU, "appels de dessin")
-	assert_lte(int(apres["matieres"]), Budget.MATIERES_PLATEAU, "matériaux différents")
+	p.montrer_nouveautes([])
+	var ferme: Dictionary = Budget.compter(p._racine_decor)
+	gut.p("plateau du premier tour, tout fermé : %s" % ferme)
+	for etat: Dictionary in [apres, ferme]:
+		assert_lte(int(etat["triangles"]), Budget.TRIANGLES_PLATEAU, "triangles")
+		assert_lte(int(etat["dessins"]), Budget.DESSINS_PLATEAU, "appels de dessin")
+		assert_lte(int(etat["matieres"]), Budget.MATIERES_PLATEAU, "matériaux différents")
 	var avec_ombre: int = 0
 	for l: Node in p.find_children("*", "Light3D", true, false):
 		avec_ombre += 1 if (l as Light3D).shadow_enabled and (l as Light3D).is_visible_in_tree() else 0

@@ -24,6 +24,20 @@ func test_le_plateau_finit_par_etre_complet() -> void:
 	assert_false(plateau._racine_decor.visible, "le plateau reste invisible pendant le lobby")
 
 
+## Le dé d’ordre s’annonce avant que l’état du premier tour ne soit appliqué : les cases doivent déjà être fermées.
+func test_au_lobby_les_cases_sont_deja_fermees() -> void:
+	var plateau: Plateau = _nouveau_plateau()
+	await wait_frames(1)
+	plateau.partie.recevoir_etat({"phase": "lobby", "joueurs": [], "plateau": {"nouveautes": []}})
+	await wait_for_signal(plateau.construit, DELAI_MAX_S)
+	assert_eq(plateau.donnees.nouveautes, [])
+	var types: Dictionary = {}
+	for cid: String in plateau.cases:
+		types[(plateau.cases[cid] as CasePlateau).type_case] = true
+	for ferme: String in ["rouge", "chaos", "boutique"]:
+		assert_false(types.has(ferme), "case « %s » visible avant le premier tour" % ferme)
+
+
 func test_lancement_anticipe_termine_avant_de_jouer() -> void:
 	var plateau: Plateau = _nouveau_plateau()
 	await wait_frames(1)

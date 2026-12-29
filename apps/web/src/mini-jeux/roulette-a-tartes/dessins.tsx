@@ -43,7 +43,7 @@ function Confettis() {
       <rect x="100" y="36" width="13" height="10" rx="2" transform="rotate(-24 106 41)" fill="var(--c-store)" {...FIN} />
       <rect x="86" y="88" width="15" height="11" rx="2" transform="rotate(-18 93 93)" fill="var(--j-lilas)" {...FIN} />
       <rect x="30" y="20" width="13" height="10" rx="2" transform="rotate(36 36 25)" fill="var(--j-ciel)" {...FIN} />
-      <circle cx="79" cy="44" r="7" fill="var(--c-chaos)" {...FIN} />
+      <circle cx="79" cy="44" r="7" fill="var(--j-rose)" {...FIN} />
       <circle cx="107" cy="80" r="5.5" fill="var(--j-ciel)" {...FIN} />
     </>
   );

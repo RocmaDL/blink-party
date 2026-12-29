@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { dureeMs, type ActionAttendue, type EtatPrive, type EtatPublic, type IdObjet, type JoueurPublic, type OffreStation } from "@blink/shared";
-import { Bouton, Icone, Ligne } from "../composants";
-import { Piece } from "../da";
+import { useCallback, useContext, useEffect, useState } from "react";
+import type { ActionAttendue, EtatPrive, EtatPublic, IdObjet, JoueurPublic, OffreStation } from "@blink/shared";
+import { Bouton, DemandeAction, Icone } from "../composants";
 import { pluriel } from "../lib/format";
 import { OBJET } from "../lib/libelles";
-import { EcranAction, ImageObjet, JaugeBlink, Tuile, useEnvoi, vibrer } from "./commun";
-import { PAR_PAGE, phraseApresStation, rangerEtal } from "./tour";
+import { LienContexte, Prix, useEnvoi, vibrer } from "./commun";
+import { FicheObjet, PLACES, Sac } from "./FicheObjet";
+import { phraseApresStation } from "./tour";
 
 type ActionStation = Extract<ActionAttendue, { type: "station" }>;
 
@@ -32,7 +32,7 @@ function relireAchats(cle: string, restants: number): Achats {
 }
 
 /**
- * Les achats sont réglés à la fermeture de la Station : jusque-là, ni la bourse ni l’inventaire ne bougent dans l’état
+ * Les achats sont réglés à la fermeture de la boutique : jusque-là, ni la bourse ni l’inventaire ne bougent dans l’état
  * du serveur. On les compte ici, un par un, quand `achatsRestants` confirme la demande.
  */
 export function useAchatsStation(action: ActionStation | null, etat: EtatPublic | null): { achats: Achats; demander: (o: OffreStation) => void } {
@@ -52,141 +52,128 @@ export function useAchatsStation(action: ActionStation | null, etat: EtatPublic 
       if (cle && achats.liste.length > 0) sessionStorage.setItem(CLE_ACHATS, JSON.stringify({ cle, restants, achats }));
       else if (ferme) sessionStorage.removeItem(CLE_ACHATS); // réglés par le serveur
     } catch {
-      /* stockage refusé : seul un rechargement dans la Station s’en ressent */
+      /* stockage refusé : seul un rechargement dans la boutique s’en ressent */
     }
   }, [cle, restants, achats, ferme]);
   const demander = useCallback((o: OffreStation) => setMemo((m) => ({ ...m, demande: o })), []);
   return { achats: memo.cle === cle && cle ? memo.achats : AUCUN, demander };
 }
 
-function raisonRefus(o: OffreStation, bourse: number): string {
-  if (/pièces/i.test(o.raison ?? "") && o.prix > bourse) return `Il te manque ${pluriel(o.prix - bourse, "pièce", "pièces")}`;
-  if (o.raison === "Inventaire plein") return "Tes 3 places sont prises";
-  return o.raison ?? "Pas disponible";
+/** Pourquoi cet objet ne se prend pas, avec ce qu’il faudrait. */
+function raisonRefus(o: OffreStation, bourse: number): string | null {
+  if (o.achetable) return null;
+  if (o.raison === "Épuisé") return "Il n’en reste plus.";
+  if (o.raison === "Inventaire plein") return "Ton sac est plein. Jette un objet pour lui faire une place.";
+  if (/achats/.test(o.raison ?? "")) return `${o.raison}.`;
+  return o.prix > bourse ? `Il te manque ${pluriel(o.prix - bourse, "pièce", "pièces")}.` : `${o.raison ?? "Pas disponible"}.`;
 }
 
-/** Pourquoi aucun objet n’est achetable : la même raison pour tous (places prises, achats du passage), sinon la bourse. */
-function raisonGenerale(offres: OffreStation[]): string {
-  if (offres.some((o) => o.raison === "Inventaire plein")) return "Tes 3 places sont prises.";
-  const limite = offres.find((o) => /achats/.test(o.raison ?? ""))?.raison;
-  return limite ? `${limite}.` : "Pas assez de pièces pour un objet.";
-}
+/** Ce que je peux prendre d’abord, l’épuisé en dernier ; dans chaque groupe, l’ordre de l’étal de la télé. */
+const ranger = (offres: readonly OffreStation[]): OffreStation[] => {
+  const rang = (o: OffreStation) => (o.achetable ? 0 : o.raison === "Épuisé" ? 2 : 1);
+  return [...offres].sort((a, b) => rang(a) - rang(b));
+};
 
-function TuileOffre({ offre: o, bourse, choisie, desactivee, surAppui }: { offre: OffreStation; bourse: number; choisie: boolean; desactivee: boolean; surAppui: () => void }) {
-  const epuise = o.raison === "Épuisé";
-  const remise = o.prixInitial !== undefined && o.prixInitial > o.prix;
-  const suite = epuise ? "épuisé" : `${pluriel(o.prix, "pièce", "pièces")}${o.achetable ? "" : `, ${raisonRefus(o, bourse)}`}`;
-  return (
-    <Tuile
-      visuel={<ImageObjet id={o.objet} />}
-      nom={OBJET[o.objet].nom}
-      detail={epuise ? "Épuisé" : <><Piece taille={20} />{remise && <s>{o.prixInitial}</s>}<b>{o.prix}</b></>}
-      etiquette={`${OBJET[o.objet].nom}, ${suite}`}
-      choisie={choisie}
-      eteinte={!o.achetable}
-      desactivee={desactivee}
-      surAppui={surAppui}
-    />
-  );
-}
-
-/** L’étal : une tuile par objet. Un appui montre l’effet, un second bouton achète. */
+/** L’étal : chaque objet dit à quoi il sert. On en touche un pour le voir en grand, ici et sur la télé, puis on l’achète. */
 export function Station({ action, moi, prive, etat, achats, surDemande }: { action: ActionStation; moi: JoueurPublic; prive: EtatPrive; etat: EtatPublic; achats: Achats; surDemande: (o: OffreStation) => void }) {
+  const { enLigne, envoyer: dire } = useContext(LienContexte);
   const [choisi, setChoisi] = useState<IdObjet | null>(null);
-  const [suite, setSuite] = useState(false);
   const [jette, setJette] = useState(false);
-  const [aJeter, setAJeter] = useState<IdObjet | null>(null);
+  const [aJeter, setAJeter] = useState<number | null>(null);
   const { enCours, envoyer } = useEnvoi(`${etat.tour}:${action.achatsRestants}:${prive.inventaire.join()}`);
   const bourse = moi.pieces - achats.depense;
-  const offre = action.offres.find((o) => o.objet === choisi) ?? null;
-  const plein = action.offres.some((o) => o.raison === "Inventaire plein") && !action.offres.some((o) => o.achetable);
-  const temps = { finA: etat.phaseFinA, dureeMs: dureeMs("achat_max") };
+  // Les achats rejoignent le sac à la fermeture : on les y montre tout de suite.
+  const sac = [...prive.inventaire, ...achats.liste].slice(0, PLACES);
+  const cle = `station:${etat.tour}:${etat.joueurActifId}:${jette}`;
+  // La boutique s’ouvre aussi quand le pion ne fait que passer : le joueur doit savoir que son tour continue.
+  const ensuite = phraseApresStation(etat.pasRestants);
+
+  // La télé montre l’objet que je regarde : la table donne son avis.
+  const regarder = (objet: IdObjet | null) => {
+    setChoisi(objet);
+    if (enLigne) dire("action", { type: "station_regarder", objet });
+  };
 
   if (jette && prive.inventaire.length > 0) {
+    const jete = aJeter === null ? undefined : prive.inventaire[aJeter];
     const fermer = () => {
       setJette(false);
       setAJeter(null);
     };
     return (
-      <EcranAction titre={"Quel objet jeter\u00A0?"} {...temps}>
-        <div className="offres" role="group" aria-label="Tes objets">
-          {prive.inventaire.map((id, i) => (
-            <Ligne key={`${id}-${i}`} debut={<ImageObjet id={id} />} titre={OBJET[id].nom} detail={OBJET[id].effet} choisie={aJeter === id} surAppui={() => { vibrer(10); setAJeter(aJeter === id ? null : id); }} />
-          ))}
+      <DemandeAction
+        cle={cle}
+        variante="serree"
+        inerte={!enLigne}
+        titre="Ton sac"
+        phrase={"Quel objet jeter\u00A0? Il est perdu pour de bon."}
+        principal={{ libelle: jete ? `Jeter ${OBJET[jete].nom}` : "Choisis un objet", desactivee: !jete || enCours !== null, surAppui: () => { if (jete) envoyer("jeter", { type: "jeter_objet", objet: jete }); fermer(); } }}
+        secondaire={{ libelle: "Annuler", surAppui: fermer }}
+      >
+        <div className="objets" role="group" aria-label="Tes objets">
+          {prive.inventaire.map((id, i) => <FicheObjet key={`${id}-${i}`} id={id} ouverte={aJeter === i} surAppui={() => setAJeter(aJeter === i ? null : i)} />)}
         </div>
-        <div className="duo">
-          <Bouton variante="secondaire" taille="moyen" onClick={fermer}>Annuler</Bouton>
-          <Bouton disabled={!aJeter || enCours !== null} onClick={() => { if (aJeter) envoyer("jeter", { type: "jeter_objet", objet: aJeter }); fermer(); }}>Jeter</Bouton>
-        </div>
-      </EcranAction>
+      </DemandeAction>
     );
   }
 
-  const { devant, derriere } = rangerEtal(action.offres, bourse);
-  const reste = suite && derriere.length > 0;
-  const montres = reste ? derriere : devant;
-  const serre = montres.length >= PAR_PAGE && derriere.length > 0;
-  const rienAPrendre = !action.offres.some((o) => o.achetable);
-  const changer = (vers: boolean) => {
-    setSuite(vers);
-    setChoisi(null);
-  };
   const dernier = achats.liste.at(-1);
-  // La Station s’ouvre aussi quand le pion ne fait que passer : le joueur doit savoir que son tour continue.
-  const ensuite = phraseApresStation(etat.pasRestants);
+  const plein = action.offres.some((o) => o.raison === "Inventaire plein");
   return (
-    <EcranAction titre="La Station" sousTitre={ensuite} {...temps}>
-      {montres.length === 0 ? (
-        <Bouton variante="secondaire" taille="moyen" large onClick={() => changer(true)}>Voir les {derriere.length} objets</Bouton>
-      ) : (
-        <div className={`tuiles tuiles--etal ${serre ? "tuiles--serrees" : ""} ${ensuite ? "tuiles--passage" : ""}`} role="group" aria-label={reste ? "Le reste de l’étal" : "Objets à ta portée"}>
-          {montres.map((o) => (
-            <TuileOffre key={o.objet} offre={o} bourse={bourse} choisie={o.objet === choisi} desactivee={enCours !== null} surAppui={() => setChoisi(o.objet === choisi ? null : o.objet)} />
-          ))}
-          {reste ? devant.length > 0 && (
-            <Tuile classe="tuile--suite" visuel={<Icone nom="gauche" taille={30} />} nom="Retour" etiquette="Retour aux objets à ta portée" surAppui={() => changer(false)} />
-          ) : (
-            derriere.length > 0 && <Tuile classe="tuile--suite" visuel={<b>+{derriere.length}</b>} nom={derriere.length > 1 ? "autres" : "autre"} etiquette={`Voir ${pluriel(derriere.length, "autre objet", "autres objets")}`} surAppui={() => changer(true)} />
-          )}
-        </div>
-      )}
-      <div className={`fiche fiche--etal ${serre ? "fiche--nommee" : ""} ${ensuite ? "fiche--passage" : ""}`} aria-live="polite">
-        {offre ? (
-          <>
-            {serre && <p className="fiche__nom">{OBJET[offre.objet].nom}</p>}
-            <p className="fiche__effet">{offre.achetable ? OBJET[offre.objet].effet : raisonRefus(offre, bourse)}</p>
-          </>
-        ) : dernier ? (
-          <p className="fiche__nom fiche__achete"><Icone nom="coche" />Acheté{"\u00A0"}: {OBJET[dernier].nom}</p>
-        ) : rienAPrendre ? (
-          <p className="fiche__effet">{raisonGenerale(action.offres)}</p>
-        ) : (
-          <JaugeBlink joueur={{ ...moi, pieces: bourse }} />
-        )}
+    <DemandeAction
+      cle={cle}
+      variante="serree"
+      inerte={!enLigne}
+      titre="La boutique"
+      phrase={`${plein ? "Ton sac est plein\u00A0: jette un objet pour en acheter un." : `Tu as ${pluriel(bourse, "pièce", "pièces")}.`}${ensuite ? ` ${ensuite}.` : ""}`}
+      secondaire={{ libelle: ensuite ? "Continuer" : achats.liste.length > 0 ? "J’ai fini" : "Rien pour moi", etat: enCours === "fermer" ? "attente" : "repos", desactivee: enCours !== null, surAppui: () => envoyer("fermer", { type: "station_fermer" }) }}
+    >
+      <div className="etal__sac">
+        <span>Ton sac</span>
+        <Sac objets={sac} />
+        {prive.inventaire.length > 0 && sac.length >= PLACES && <Bouton variante="secondaire" taille="compact" disabled={enCours !== null} onClick={() => setJette(true)}>Jeter</Bouton>}
       </div>
-      <div className="duo">
-        <Bouton variante="secondaire" taille="moyen" etat={enCours === "fermer" ? "attente" : "repos"} disabled={enCours !== null} onClick={() => envoyer("fermer", { type: "station_fermer" })}>
-          {ensuite ? "Continuer" : achats.liste.length > 0 ? "J’ai fini" : "Rien pour moi"}
-        </Bouton>
-        {plein && prive.inventaire.length > 0 ? (
-          <Bouton onClick={() => setJette(true)}>Jeter un objet</Bouton>
-        ) : rienAPrendre ? null : (
-          <Bouton
-            etat={enCours !== null && enCours !== "fermer" ? "attente" : "repos"}
-            disabled={!offre?.achetable || enCours !== null}
-            aria-label={offre ? `Acheter ${OBJET[offre.objet].nom}, ${pluriel(offre.prix, "pièce", "pièces")}` : "Acheter"}
-            onClick={() => {
-              if (!offre) return;
-              vibrer([15, 30, 40]);
-              surDemande(offre);
-              envoyer(offre.objet, { type: "station_acheter", objet: offre.objet });
-              setChoisi(null);
-            }}
-          >
-            Acheter
-          </Bouton>
-        )}
+      <p className="etal__achete" role="status">{dernier && <><Icone nom="coche" />{OBJET[dernier].nom}{"\u00A0"}: c’est à toi</>}</p>
+      <div className="objets" role="group" aria-label="Les objets de la boutique">
+        {ranger(action.offres).map((o) => {
+          const refus = raisonRefus(o, bourse);
+          const epuise = o.raison === "Épuisé";
+          const remise = o.prixInitial !== undefined && o.prixInitial > o.prix;
+          return (
+            <FicheObjet
+              key={o.objet}
+              id={o.objet}
+              ouverte={o.objet === choisi}
+              refus={refus}
+              refusVisible={!epuise && o.raison !== "Inventaire plein"}
+              desactivee={enCours !== null}
+              etiquette={`${OBJET[o.objet].nom}, ${epuise ? "épuisé" : pluriel(o.prix, "pièce", "pièces")}. ${OBJET[o.objet].effet}${refus && !epuise ? ` ${refus}` : ""}`}
+              fin={epuise ? <span className="objet__epuise">Épuisé</span> : <span className="objet__prix">{remise && <s>{o.prixInitial}</s>}<Prix n={o.prix} /></span>}
+              surAppui={() => regarder(o.objet === choisi ? null : o.objet)}
+            >
+              {refus === null && (
+                <>
+                  <p className="objet__reste">Après, il te restera {pluriel(bourse - o.prix, "pièce", "pièces")}.</p>
+                  <Bouton
+                    large
+                    etat={enCours === o.objet ? "attente" : "repos"}
+                    disabled={enCours !== null}
+                    aria-label={`Acheter ${OBJET[o.objet].nom}, ${pluriel(o.prix, "pièce", "pièces")}`}
+                    onClick={() => {
+                      vibrer([15, 30, 40]);
+                      surDemande(o);
+                      envoyer(o.objet, { type: "station_acheter", objet: o.objet });
+                      setChoisi(null);
+                    }}
+                  >
+                    Acheter<Prix n={o.prix} />
+                  </Bouton>
+                </>
+              )}
+            </FicheObjet>
+          );
+        })}
       </div>
-    </EcranAction>
+    </DemandeAction>
   );
 }

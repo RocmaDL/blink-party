@@ -1,16 +1,17 @@
 // Événements aléatoires du plateau : tirage, annonce, choix aux téléphones, danger annoncé (spec du 22/12/2026,
 // docs/superpowers/specs/2026-12-22-evenements-aleatoires.md). Tout se passe dans la phase `annonce_tour`, après
 // l’annonce du tour et avant le premier joueur :
-//   danger annoncé au tour d’avant → tirage et annonce → [choix, 15 s au plus → résultat] → premier joueur.
+//   danger annoncé au tour d’avant → tirage et annonce → [choix, sans délai → résultat] → premier joueur.
 // Reprise après redémarrage : le point de reprise est l’entrée de la phase. L’annonce recommence, l’aléa sauvegardé
 // redonne le même événement, et le choix est reposé.
-import { dureeMs, type DonneesSceneEvenement, type EvenementPublic, type IdCase, type IdEvenement } from "@blink/shared";
+import { dureeMs, tourNouveaute, type DonneesSceneEvenement, type EvenementPublic, type IdEvenement } from "@blink/shared";
 import type { ContexteEvenement, ModuleEvenement, ResultatEvenement } from "../evenements/contrat.js";
 import { REGISTRE_EVENEMENTS } from "../evenements/index.js";
+import { attendreDecision, estAbsent } from "./attente-moteur.js";
 import { deplacerBlink, placesBlinkDuQuartier } from "./blink-moteur.js";
 import { verserEnsemble } from "./citerne-moteur.js";
 import { ErreurJeu } from "./erreurs.js";
-import { dureeLectureMs } from "./notions.js";
+import { typo } from "./notions.js";
 import type { Partie } from "./partie.js";
 import { listeNavettesOuvertes } from "./route-moteur.js";
 import { attendreTele } from "./synchro-tele.js";
@@ -20,11 +21,12 @@ import type { EvenementEtat, JoueurEtat } from "./types.js";
 
 // ---------- Tirage ----------
 
-/** Un événement est-il prévu au début de ce tour ? */
+/** Un événement est-il prévu au début de ce tour ? Le premier arrive avec les cases Chaos. */
 export function estTourEvenement(p: Partie, tour = p.s.tour): boolean {
   const r = p.reglages.evenements;
-  if (!r.actif || tour < r.premier_tour || (tour >= p.s.toursTotal && !r.dernier_tour)) return false;
-  return (tour - r.premier_tour) % Math.max(1, r.tous_les) === 0;
+  const premier = p.reglages.evolution.actif ? Math.max(r.premier_tour, tourNouveaute("chaos", p.s.toursTotal)) : r.premier_tour;
+  if (!r.actif || tour < premier || (tour >= p.s.toursTotal && !r.dernier_tour)) return false;
+  return (tour - premier) % Math.max(1, r.tous_les) === 0;
 }
 
 function contexte(p: Partie, id: IdEvenement): ContexteEvenement {
@@ -37,11 +39,6 @@ function contexte(p: Partie, id: IdEvenement): ContexteEvenement {
     placesBlink: (quartier) => placesBlinkDuQuartier(p, quartier),
     deplacerBlink: (vers) => deplacerBlink(p, vers),
   };
-}
-
-/** Espace insécable devant « : ; ? ! » : une phrase qui passe à la ligne ne laisse pas un signe seul. */
-function typo(texte: string): string {
-  return texte.replace(/ ([:;?!])/g, "\u00A0$1");
 }
 
 function module(id: IdEvenement): ModuleEvenement {
@@ -97,6 +94,13 @@ export function terminerEvenementPasse(p: Partie): void {
 }
 
 const ANNONCE_MIN_MS = 7000;
+const LECTURE_MAX_MS = 11_000;
+
+/** Temps de lire la phrase d’un événement, qui n’a pas de voix : 2 s + 0,35 s par mot. */
+function lectureMs(texte: string): number {
+  const mots = texte.trim().split(/\s+/).filter(Boolean).length;
+  return Math.min(LECTURE_MAX_MS, 2000 + 350 * mots);
+}
 
 function scene(p: Partie, e: EvenementEtat, temps: DonneesSceneEvenement["temps"], texte: string): void {
   const donnees: DonneesSceneEvenement = {
@@ -111,9 +115,8 @@ function scene(p: Partie, e: EvenementEtat, temps: DonneesSceneEvenement["temps"
     ...(e.options ? { options: e.options } : {}),
     ...(temps === "resultat" && e.reponses ? { reponses: e.reponses } : {}),
   };
-  // Le temps de lire la phrase, comme une notion : 2 s + 0,35 s par mot, sans dépasser une scène. Une annonce promène la
-  // caméra d’un bout à l’autre du plateau : jamais moins de 7 s, sinon on ne voit rien.
-  const lecture = temps === "annonce" ? Math.max(dureeLectureMs(texte), ANNONCE_MIN_MS) : dureeLectureMs(texte);
+  // Une annonce promène la caméra d’un bout à l’autre du plateau : jamais moins de 7 s, sinon on ne voit rien.
+  const lecture = temps === "annonce" ? Math.max(lectureMs(texte), ANNONCE_MIN_MS) : lectureMs(texte);
   const duree = Math.min(lecture, dureeMs("scene_max"));
   p.evenement({ type: "scene", nom: "evenement", dureeMs: duree, donnees: donnees as unknown as Record<string, unknown> });
 }
@@ -180,7 +183,7 @@ function choixEnCours(p: Partie): EvenementEtat | null {
 
 /** Joueurs dont on attend la réponse : les bots et les humains connectés. Un absent ne retient jamais la table. */
 export function attendusEvenement(p: Partie): JoueurEtat[] {
-  return p.actifs().filter((j) => j.estBot || j.connecte);
+  return p.actifs().filter((j) => !estAbsent(j));
 }
 
 /** Ce joueur doit-il encore répondre à l’événement en cours ? */
@@ -195,9 +198,7 @@ function ouvrirChoix(p: Partie): void {
   p.annulerMinuteurs();
   e.etape = "choix";
   e.reponses = {};
-  p.minuterPhase(p.reglages.evenements.choix_max_s * 1000, () => fermerChoix(p));
-  p.signaler();
-  p.bots.planifierEtape();
+  attendreDecision(p);
   verifierReponses(p);
 }
 
@@ -218,11 +219,11 @@ export function verifierReponses(p: Partie): void {
   if (e && attendusEvenement(p).every((j) => e.reponses?.[j.id] !== undefined)) fermerChoix(p);
 }
 
-function fermerChoix(p: Partie): void {
+/** Le choix s’arrête là : une réponse qui manque vaut celle par défaut, ou une abstention. */
+export function fermerChoix(p: Partie): void {
   const e = choixEnCours(p);
   if (!e) return;
   p.annulerMinuteurs();
-  p.s.phaseFinA = null;
   const choix = module(e.id).choix;
   if (!choix) return prochainJoueurDuTour(p);
   const reponses = { ...e.reponses };

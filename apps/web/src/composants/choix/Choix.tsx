@@ -12,14 +12,14 @@ export interface OptionChoix<T extends string | number> {
 export interface PropsChoix<T extends string | number> {
   /** Ce qu’on choisit, pour les lecteurs d’écran : « Durée ». */
   etiquette: string;
-  /** Deux à six options. */
+  /** Deux à six options ; huit au plus pour les vignettes. */
   options: readonly OptionChoix<T>[];
   /** L’option choisie, ou `null`. */
   valeur: T | null;
   /** Reçoit la valeur touchée. */
   surChoix: (valeur: T) => void;
-  variante?: "rangee" | "cartes" | "reponses";
-  /** Nombre de colonnes. Par défaut : toutes sur une rangée, deux pour les cartes, une pour les réponses. */
+  variante?: "rangee" | "cartes" | "reponses" | "vignettes";
+  /** Nombre de colonnes. Par défaut : toutes sur une rangée, deux pour les cartes et les vignettes, une pour les réponses. */
   colonnes?: number;
   /** La réponse est partie : le choix reste visible, on ne peut plus en changer. */
   verrouille?: boolean;
@@ -29,7 +29,7 @@ const LETTRES = "ABCDEF";
 
 /** Une réponse à prendre parmi quelques-unes. */
 export function Choix<T extends string | number>({ etiquette, options, valeur, surChoix, variante = "rangee", colonnes, verrouille = false }: PropsChoix<T>) {
-  const n = colonnes ?? (variante === "rangee" ? options.length : variante === "cartes" ? 2 : 1);
+  const n = colonnes ?? (variante === "rangee" ? options.length : variante === "reponses" ? 1 : 2);
   return (
     <div className={classes("bp-choix", `bp-choix--${variante}`, verrouille && "bp-choix--verrouille")} role="group" aria-label={etiquette} style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
       {options.map((o, i) => (

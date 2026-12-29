@@ -26,7 +26,7 @@ Trois indices par case : la forme, la couleur et un symbole nuit au centre. Bo�
 | Rouge | disque, anneau intérieur clair | `#FF6B4A` | − | perd des pièces |
 | Blink | grand disque jaune, 8 rayons courts autour | `#FFD23F` | le Blink | acheter un Blink en passant |
 | La Station | carré aux angles arrondis | `#33D69F` | devanture à auvent festonné | acheter un objet |
-| Chaos | disque festonné (12 festons) | `#FF6FD8` | spirale | effet au hasard |
+| Chaos | disque à 11 dents de scie | `#FF2E3E`, cœur `#1A0509` | tête de mort crème | un sort, bon ou mauvais |
 | Générique | hexagone | `#B9C2F0` par défaut | icône libre dans un cercle pointillé | gabarit des futures cases |
 
 ### États d’une case

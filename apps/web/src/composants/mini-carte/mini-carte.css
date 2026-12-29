@@ -6,7 +6,19 @@ button.bp-mini-carte:active .bp-mini-carte__dessin { transform: scale(0.98); }
 .bp-mini-carte__loupe { position: absolute; right: 8px; bottom: 8px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--c-lampe); color: var(--c-nuit); }
 
 .bp-mini-carte__route { fill: none; stroke: var(--c-trait); stroke-width: 7; stroke-linecap: round; }
-.bp-mini-carte__navette { fill: none; stroke: var(--c-argent); stroke-width: 5; stroke-dasharray: 2 13; stroke-linecap: round; }
+/* Une navette passe au-dessus du plateau : une courbe pleine, fléchée, qu’on ne confond pas avec un chemin de cases. */
+.bp-mini-carte__navette path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.bp-mini-carte__navette .bp-mini-carte__vol-bord { stroke: var(--c-nuit); stroke-width: 14; }
+.bp-mini-carte__navette .bp-mini-carte__vol { stroke: var(--c-argent); stroke-width: 8; }
+.bp-mini-carte__navette .bp-mini-carte__vol-sens { stroke: var(--c-nuit); stroke-width: 2.6; }
+.bp-mini-carte__navette .bp-mini-carte__vol-pointe { fill: var(--c-argent); stroke: var(--c-nuit); stroke-width: 2.5; }
+.bp-mini-carte__navette--blink .bp-mini-carte__vol-pointe { fill: var(--c-blink); }
+.bp-mini-carte__navette--suivie .bp-mini-carte__vol-pointe { fill: var(--joueur); }
+/* Le chemin à suivre : sous les cases, plus large que la route. */
+.bp-mini-carte__itineraire { fill: none; stroke: var(--joueur); stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; }
+.bp-mini-carte__itineraire--blink { stroke: var(--c-blink); }
+.bp-mini-carte__gain rect { fill: var(--c-blink); stroke: var(--c-nuit); stroke-width: 2.5; }
+.bp-mini-carte__gain text { fill: var(--c-nuit); font: 800 14px/1 var(--police-titre); }
 .bp-mini-carte__case > path:first-child { stroke: var(--c-nuit); stroke-width: 2.5; }
 .bp-mini-carte__case--perle circle { fill: var(--c-brume); stroke: var(--c-nuit); stroke-width: 2; }
 .bp-mini-carte__case--hors { opacity: 0.25; }
@@ -15,6 +27,18 @@ button.bp-mini-carte:active .bp-mini-carte__dessin { transform: scale(0.98); }
 .bp-mini-carte__route--ouverte { stroke: var(--c-lampe); }
 .bp-mini-carte__route--fermee { stroke-dasharray: 0.1 12; stroke-width: 5; opacity: 0.7; }
 .bp-mini-carte__case--fermee { opacity: 0; }
+
+/* Lire son parcours : le sens de la marche, les cases que le prochain dé atteint, les pièges, la case touchée. */
+.bp-mini-carte__sens { fill: none; stroke: var(--c-lampe); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0.75; }
+.bp-mini-carte__atteinte { fill: var(--c-lampe); opacity: 0.95; }
+.bp-mini-carte__choisie { fill: none; stroke: var(--joueur); stroke-width: 5; stroke-dasharray: 9 6; }
+.bp-mini-carte__face rect { fill: var(--c-lampe); stroke: var(--c-nuit); stroke-width: 2; }
+.bp-mini-carte__face text { fill: var(--c-nuit); font: 800 14px/1 var(--police-titre); }
+.bp-mini-carte__piege circle { fill: var(--c-nuit); stroke: var(--pion); stroke-width: 2.5; }
+.bp-mini-carte__piege path { fill: var(--c-lampe); }
+.bp-mini-carte__prix rect { fill: var(--c-nuit); stroke: var(--c-blink); stroke-width: 2; }
+.bp-mini-carte__prix circle { fill: var(--c-argent); }
+.bp-mini-carte__prix text { fill: var(--c-lampe); font: 800 14px/1 var(--police-titre); font-variant-numeric: tabular-nums; }
 
 /* Ce que contient la Citerne. */
 .bp-mini-carte__citerne rect { fill: var(--c-nuit); stroke: var(--c-citerne); stroke-width: 2.5; }

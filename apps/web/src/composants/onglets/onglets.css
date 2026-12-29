@@ -1,0 +1,26 @@
+/* Onglets : la barre du bas. L’onglet ouvert a la couleur du joueur et un trait au-dessus : pas la couleur seule. */
+.bp-onglets {
+  flex: 0 0 auto; display: flex; gap: var(--e-1); width: 100%;
+  padding: var(--e-1) var(--e-2) calc(var(--e-1) + var(--bas-sur, 0px));
+  background: var(--c-rue); border-top: 3px solid var(--trait-discret);
+}
+.bp-onglets__onglet {
+  position: relative; flex: 1 1 0; min-width: 0; min-height: 60px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: var(--e-1); border: 0; border-radius: var(--r-bouton);
+  background: transparent; color: var(--texte-doux);
+  font: 700 16px/1.15 var(--police-texte); cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.bp-onglets__onglet:active { background: var(--surface); }
+.bp-onglets__onglet--ouvert { background: var(--joueur); color: var(--joueur-texte); }
+.bp-onglets__onglet--ouvert:active { background: var(--joueur); }
+.bp-onglets__onglet--ouvert::before { content: ""; position: absolute; top: -7px; left: 30%; right: 30%; height: 4px; border-radius: var(--r-pastille); background: var(--c-lampe); }
+.bp-onglets__icone { position: relative; display: inline-flex; font-size: 22px; }
+.bp-onglets__mot { max-width: 100%; overflow-wrap: anywhere; text-align: center; }
+.bp-onglets__compte {
+  position: absolute; left: calc(100% - 6px); top: -7px; min-width: 22px; height: 22px; padding: 0 5px;
+  display: grid; place-items: center; border-radius: var(--r-pastille);
+  background: var(--c-lampe); color: var(--c-nuit); font: 800 16px/1 var(--police-texte);
+}
+.bp-onglets__signal { position: absolute; left: calc(100% - 3px); top: -4px; width: 14px; height: 14px; border: 3px solid var(--c-rue); border-radius: 50%; background: var(--c-lampe); box-sizing: content-box; }

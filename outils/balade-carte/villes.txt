@@ -1,0 +1,217 @@
+# Villes de la carte de « Balade ministère ». Une ligne par pays : code ISO, puis « *Nom latitude longitude rang ; … ».
+# * : capitale. Rang : 1 se voit de loin, 4 seulement de tout près. Coordonnées écrites à la main, à 0,01° près, contrôlées par
+# fabriquer.mjs (chaque ville dans son pays, et comparée aux fuseaux horaires et à la météo du système quand elle y figure).
+FR: *Paris 48.86 2.35 1; Marseille 43.30 5.37 2; Lyon 45.76 4.84 2; Toulouse 43.60 1.44 2; Bordeaux 44.84 -0.58 2; Lille 50.63 3.06 3; Nantes 47.22 -1.55 3; Strasbourg 48.57 7.75 3; Nice 43.70 7.27 3; Rennes 48.11 -1.68 4; Montpellier 43.61 3.88 4; Brest 48.39 -4.49 4; Grenoble 45.19 5.72 4; Dijon 47.32 5.04 4; Clermont-Ferrand 45.78 3.08 4; Le Havre 49.49 0.12 4; Reims 49.26 4.03 4; Limoges 45.83 1.26 4; Ajaccio 41.93 8.74 4; Bastia 42.70 9.45 4
+GB: *Londres 51.51 -0.13 1; Édimbourg 55.95 -3.19 2; Glasgow 55.86 -4.25 3; Manchester 53.48 -2.24 2; Liverpool 53.41 -2.98 3; Birmingham 52.48 -1.90 3; Cardiff 51.48 -3.18 3; Belfast 54.60 -5.93 3; Newcastle 54.97 -1.61 4; Bristol 51.45 -2.59 4; Leeds 53.80 -1.55 4; Aberdeen 57.15 -2.09 4; Inverness 57.48 -4.22 4; Plymouth 50.37 -4.14 4
+IE: *Dublin 53.35 -6.26 2; Cork 51.90 -8.47 3; Galway 53.27 -9.05 4; Limerick 52.66 -8.63 4
+ES: *Madrid 40.42 -3.70 1; Barcelone 41.39 2.17 2; Séville 37.39 -5.98 2; Valence 39.47 -0.38 2; Bilbao 43.26 -2.93 3; Saragosse 41.65 -0.88 3; Malaga 36.72 -4.42 3; Grenade 37.18 -3.60 4; Saint-Jacques-de-Compostelle 42.88 -8.54 4; Palma 39.57 2.65 3; Murcie 37.99 -1.13 4; Valladolid 41.65 -4.72 4; Las Palmas 28.12 -15.43 3; Santa Cruz de Tenerife 28.47 -16.25 4; La Corogne 43.36 -8.41 4
+PT: *Lisbonne 38.71 -9.14 1; Porto 41.15 -8.61 2; Faro 37.02 -7.93 4; Coimbra 40.21 -8.43 4; Funchal 32.65 -16.91 3; Ponta Delgada 37.74 -25.67 3
+IT: *Rome 41.90 12.50 1; Milan 45.46 9.19 2; Naples 40.85 14.27 2; Venise 45.44 12.34 2; Florence 43.77 11.26 2; Turin 45.07 7.69 3; Palerme 38.12 13.36 2; Gênes 44.41 8.93 3; Bologne 44.49 11.34 3; Bari 41.12 16.87 3; Catane 37.50 15.09 4; Cagliari 39.22 9.12 3; Vérone 45.44 10.99 4; Trieste 45.65 13.78 4; Pise 43.72 10.40 4
+DE: *Berlin 52.52 13.41 1; Hambourg 53.55 9.99 2; Munich 48.14 11.58 2; Cologne 50.94 6.96 2; Francfort 50.11 8.68 2; Stuttgart 48.78 9.18 3; Leipzig 51.34 12.37 3; Dresde 51.05 13.74 3; Hanovre 52.37 9.73 3; Nuremberg 49.45 11.08 4; Brême 53.08 8.80 4; Düsseldorf 51.23 6.78 4; Rostock 54.09 12.10 4; Fribourg-en-Brisgau 47.99 7.85 4
+BE: *Bruxelles 50.85 4.35 2; Anvers 51.22 4.40 3; Bruges 51.21 3.22 4; Liège 50.63 5.57 4; Gand 51.05 3.73 4
+NL: *Amsterdam 52.37 4.90 1; Rotterdam 51.92 4.48 3; Utrecht 52.09 5.12 4; Groningue 53.22 6.57 4; Maastricht 50.85 5.69 4
+LU: *Luxembourg 49.61 6.13 3
+CH: *Berne 46.95 7.45 2; Zurich 47.38 8.54 2; Genève 46.20 6.15 3; Bâle 47.56 7.59 4; Lausanne 46.52 6.63 4; Lugano 46.00 8.95 4
+AT: *Vienne 48.21 16.37 1; Salzbourg 47.80 13.04 3; Innsbruck 47.27 11.39 3; Graz 47.07 15.44 4; Linz 48.31 14.29 4
+LI: *Vaduz 47.14 9.52 4
+MC: *Monaco 43.73 7.42 3
+AD: *Andorre-la-Vieille 42.51 1.52 4
+SM: *Saint-Marin 43.94 12.45 4
+MT: *La Valette 35.90 14.51 3
+DK: *Copenhague 55.68 12.57 1; Aarhus 56.16 10.20 3; Odense 55.40 10.39 4; Aalborg 57.05 9.92 4
+FO: *Tórshavn 62.01 -6.77 3
+IS: *Reykjavik 64.15 -21.94 1; Akureyri 65.68 -18.09 3; Höfn 64.25 -15.21 4
+NO: *Oslo 59.91 10.75 1; Bergen 60.39 5.32 2; Trondheim 63.43 10.40 3; Tromsø 69.65 18.96 2; Stavanger 58.97 5.73 4; Bodø 67.28 14.40 4; Longyearbyen 78.22 15.65 3; Ålesund 62.47 6.15 4
+SE: *Stockholm 59.33 18.07 1; Göteborg 57.71 11.97 2; Malmö 55.60 13.00 3; Uppsala 59.86 17.64 4; Umeå 63.83 20.26 4; Kiruna 67.86 20.23 3; Luleå 65.58 22.15 4; Östersund 63.18 14.64 4
+FI: *Helsinki 60.17 24.94 1; Tampere 61.50 23.76 3; Turku 60.45 22.27 4; Oulu 65.01 25.47 3; Rovaniemi 66.50 25.73 3; Kuopio 62.89 27.68 4
+AX: *Mariehamn 60.10 19.94 4
+EE: *Tallinn 59.44 24.75 2; Tartu 58.38 26.72 4
+LV: *Riga 56.95 24.11 2; Daugavpils 55.87 26.54 4
+LT: *Vilnius 54.69 25.28 2; Kaunas 54.90 23.90 4; Klaipėda 55.70 21.14 4
+PL: *Varsovie 52.23 21.01 1; Cracovie 50.06 19.94 2; Gdańsk 54.35 18.65 3; Wrocław 51.11 17.04 3; Poznań 52.41 16.93 3; Łódź 51.76 19.46 4; Lublin 51.25 22.57 4; Szczecin 53.43 14.55 4
+CZ: *Prague 50.09 14.42 1; Brno 49.20 16.61 3; Ostrava 49.82 18.26 4; Pilsen 49.75 13.38 4
+SK: *Bratislava 48.15 17.11 2; Košice 48.72 21.26 4
+HU: *Budapest 47.50 19.04 1; Debrecen 47.53 21.64 4; Szeged 46.25 20.15 4; Pécs 46.07 18.23 4
+SI: *Ljubljana 46.05 14.51 2; Maribor 46.55 15.65 4
+HR: *Zagreb 45.81 15.98 2; Split 43.51 16.44 3; Dubrovnik 42.65 18.09 3; Zadar 44.12 15.23 4; Osijek 45.55 18.69 4
+BA: *Sarajevo 43.86 18.41 2; Mostar 43.34 17.81 4; Banja Luka 44.77 17.19 4
+RS: *Belgrade 44.82 20.46 2; Novi Sad 45.26 19.83 4; Niš 43.32 21.90 4
+ME: *Podgorica 42.43 19.26 3
+XK: *Pristina 42.66 21.17 3
+MK: *Skopje 41.99 21.43 3; Ohrid 41.12 20.80 4
+AL: *Tirana 41.33 19.82 2; Durrës 41.32 19.46 4
+GR: *Athènes 37.98 23.73 1; Thessalonique 40.64 22.94 2; Patras 38.25 21.73 4; Héraklion 35.34 25.13 3; Rhodes 36.44 28.22 4; Ioannina 39.66 20.85 4
+CY: *Nicosie 35.17 33.36 3; Limassol 34.68 33.04 4
+RO: *Bucarest 44.43 26.10 1; Cluj-Napoca 46.77 23.59 3; Timișoara 45.75 21.23 4; Iași 47.16 27.59 4; Constanța 44.17 28.63 4; Brașov 45.65 25.61 4
+MD: *Chișinău 47.01 28.86 3
+BG: *Sofia 42.70 23.32 2; Plovdiv 42.14 24.75 4; Varna 43.21 27.91 3; Bourgas 42.50 27.47 4
+UA: *Kiev 50.45 30.52 1; Odessa 46.48 30.73 2; Lviv 49.84 24.03 3; Kharkiv 49.99 36.23 2; Dnipro 48.46 35.05 3; Donetsk 48.02 37.80 4; Zaporijjia 47.84 35.14 4
+BY: *Minsk 53.90 27.57 2; Homiel 52.43 30.98 4; Brest-Litovsk=Brest 52.10 23.70 4
+RU: *Moscou 55.75 37.62 1; Saint-Pétersbourg 59.93 30.34 1; Kazan 55.79 49.12 2; Nijni Novgorod 56.33 44.00 3; Samara 53.20 50.15 3; Volgograd 48.71 44.51 3; Rostov-sur-le-Don 47.24 39.70 3; Sotchi 43.59 39.73 3; Kaliningrad 54.71 20.51 3; Mourmansk 68.97 33.08 2; Arkhangelsk 64.54 40.54 3; Iaroslavl 57.63 39.87 4; Perm 58.01 56.25 3; Iekaterinbourg 56.84 60.61 2; Tcheliabinsk 55.16 61.40 4; Oufa 54.74 55.97 4; Omsk 54.99 73.37 2; Novossibirsk 55.03 82.92 1; Tomsk 56.49 84.95 4; Krasnoïarsk 56.01 92.87 2; Irkoutsk 52.29 104.28 2; Oulan-Oude 51.83 107.58 3; Tchita 52.03 113.50 3; Iakoutsk 62.03 129.73 1; Khabarovsk 48.48 135.07 2; Vladivostok 43.12 131.89 1; Magadan 59.56 150.80 2; Petropavlovsk-Kamtchatski 53.02 158.65 2; Norilsk 69.35 88.20 2; Sourgout 61.25 73.40 3; Vorkouta 67.50 64.05 3; Astrakhan 46.35 48.04 4; Saratov 51.53 46.03 4; Voronej 51.66 39.20 4; Makhatchkala 42.98 47.50 4; Anadyr 64.73 177.51 2; Tiksi 71.64 128.87 3; Ioujno-Sakhalinsk 46.96 142.74 3; Bratsk 56.13 101.61 4; Tynda 55.15 124.72 4; Tobolsk 58.20 68.25 4; Barnaoul 53.35 83.77 4
+TR: Istanbul 41.01 28.98 1; *Ankara 39.93 32.86 1; Izmir 38.42 27.14 2; Antalya 36.90 30.70 3; Adana 37.00 35.32 3; Trabzon 41.00 39.72 3; Erzurum 39.90 41.27 4; Diyarbakır 37.91 40.22 3; Konya 37.87 32.48 4; Van 38.50 43.37 4; Bursa 40.19 29.06 4; Kayseri 38.73 35.48 4
+GE: *Tbilissi 41.70 44.80 2; Batoumi 41.64 41.64 4; Koutaïssi 42.27 42.70 4
+AM: *Erevan 40.18 44.50 2; Gyumri 40.79 43.85 4
+AZ: *Bakou 40.39 49.87 2; Gandja 40.68 46.36 4
+SY: *Damas 33.51 36.29 2; Alep 36.20 37.16 3; Lattaquié 35.52 35.80 4; Palmyre 34.56 38.27 4
+LB: *Beyrouth 33.89 35.50 2; Tripoli-du-Liban=Tripoli 34.43 35.84 4
+IL: *Jérusalem 31.77 35.21 2; Tel-Aviv 32.08 34.79 3; Haïfa 32.82 34.99 4; Eilat 29.56 34.95 4
+PS: Gaza 31.50 34.47 4; Ramallah 31.90 35.20 4
+JO: *Amman 31.95 35.93 2; Aqaba 29.53 35.01 4; Pétra 30.33 35.44 4
+IQ: *Bagdad 33.31 44.37 1; Bassora 30.51 47.78 3; Mossoul 36.34 43.13 3; Erbil 36.19 44.01 4
+IR: *Téhéran 35.69 51.39 1; Ispahan 32.65 51.67 2; Machhad 36.30 59.61 2; Chiraz 29.59 52.58 2; Tabriz 38.08 46.29 3; Ahvaz 31.32 48.67 4; Kerman 30.28 57.08 3; Bandar Abbas 27.18 56.28 3; Yazd 31.90 54.37 4; Zahedan 29.50 60.86 4
+KW: *Koweït 29.38 47.98 3
+SA: *Riyad 24.71 46.68 1; Djeddah 21.49 39.19 2; La Mecque 21.39 39.86 2; Médine 24.47 39.61 3; Dammam 26.42 50.09 4; Tabuk 28.38 36.57 4; Abha 18.22 42.50 4; Haïl 27.52 41.69 4
+YE: *Sanaa 15.37 44.19 2; Aden 12.79 45.02 3; Al-Mukalla 14.54 49.13 4
+OM: *Mascate 23.59 58.41 2; Salalah 17.02 54.09 3; Nizwa 22.93 57.53 4
+AE: *Abou Dabi 24.45 54.38 2; Dubaï 25.20 55.27 1
+QA: *Doha 25.29 51.53 2
+BH: *Manama 26.22 50.58 4
+AF: *Kaboul 34.53 69.17 1; Kandahar 31.61 65.71 3; Hérat 34.35 62.20 3; Mazar-e-Charif 36.71 67.11 4
+PK: *Islamabad 33.69 73.05 2; Karachi 24.86 67.01 1; Lahore 31.55 74.34 2; Peshawar 34.01 71.58 3; Quetta 30.18 67.00 3; Multan 30.20 71.47 4; Faisalabad 31.42 73.08 4
+IN: *New Delhi 28.61 77.21 1; Bombay 19.08 72.88 1; Calcutta 22.57 88.36 1; Bangalore 12.97 77.59 2; Chennai 13.08 80.27 2; Hyderabad 17.39 78.49 2; Ahmedabad 23.02 72.57 3; Jaipur 26.91 75.79 2; Agra 27.18 78.01 3; Bénarès 25.32 82.97 3; Kochi 9.93 76.27 3; Goa 15.49 73.83 3; Pune 18.52 73.86 4; Nagpur 21.15 79.09 3; Lucknow 26.85 80.95 4; Bhopal 23.26 77.41 4; Visakhapatnam 17.69 83.22 4; Guwahati 26.14 91.74 4; Amritsar 31.63 74.87 4; Srinagar 34.08 74.80 3; Leh 34.16 77.58 4; Pondichéry 11.93 79.83 4; Udaipur 24.58 73.71 4; Madurai 9.93 78.12 4
+NP: *Katmandou 27.71 85.32 2; Pokhara 28.21 83.99 4
+BT: *Thimphou 27.47 89.64 3
+BD: *Dacca 23.81 90.41 1; Chittagong 22.36 91.78 3; Sylhet 24.89 91.87 4
+LK: *Colombo 6.93 79.86 2; Kandy 7.29 80.64 4; Jaffna 9.66 80.02 4
+MV: *Malé 4.18 73.51 3
+KZ: *Astana 51.17 71.43 1; Almaty 43.24 76.95 1; Chymkent 42.32 69.59 3; Karaganda 49.80 73.09 3; Aktaou 43.65 51.16 3; Atyraou 47.11 51.92 4; Aktobe 50.28 57.17 3; Baïkonour 45.62 63.32 3; Öskemen 49.95 82.61 4
+UZ: *Tachkent 41.30 69.24 1; Samarcande 39.65 66.96 2; Boukhara 39.77 64.42 3; Khiva 41.38 60.36 4; Noukous 42.46 59.61 4
+TM: *Achgabat 37.95 58.38 2; Turkmenbachi 40.02 52.97 4; Mary 37.60 61.83 4
+KG: *Bichkek 42.87 74.59 2; Och 40.53 72.80 4; Karakol 42.49 78.39 4
+TJ: *Douchanbé 38.56 68.77 2; Khodjent 40.28 69.63 4; Khorog 37.49 71.55 4
+MN: *Oulan-Bator 47.92 106.92 1; Khovd 48.01 91.64 3; Dalanzadgad 43.57 104.43 4; Tchoïbalsan 48.08 114.54 4
+CN: *Pékin 39.90 116.41 1; Shanghai 31.23 121.47 1; Canton 23.13 113.26 2; Shenzhen 22.54 114.06 3; Chengdu 30.57 104.07 2; Chongqing 29.56 106.55 2; Xi’an 34.34 108.94 2; Wuhan 30.59 114.31 2; Nankin 32.06 118.80 3; Hangzhou 30.27 120.16 4; Tianjin 39.13 117.20 3; Shenyang 41.80 123.43 3; Harbin 45.80 126.53 2; Dalian 38.91 121.61 4; Qingdao 36.07 120.38 3; Kunming 25.04 102.71 2; Nanning 22.82 108.32 4; Guilin 25.27 110.29 4; Changsha 28.23 112.94 4; Xiamen 24.48 118.09 4; Fuzhou 26.07 119.30 4; Haikou 20.04 110.20 4; Lanzhou 36.06 103.83 3; Xining 36.62 101.78 4; Ürümqi 43.83 87.62 1; Kachgar 39.47 75.99 2; Lhassa 29.65 91.17 1; Hohhot 40.84 111.75 3; Yinchuan 38.49 106.23 4; Dunhuang 40.14 94.66 4; Turfan 42.95 89.19 4; Hotan 37.11 79.92 4; Zhengzhou 34.75 113.63 4; Jinan 36.65 117.12 4; Golmud 36.41 94.90 4; Taiyuan 37.87 112.55 4; Guiyang 26.65 106.63 4
+HK: Hong Kong 22.32 114.17 1
+MO: Macao 22.19 113.54 4
+TW: *Taipei 25.03 121.57 1; Kaohsiung 22.63 120.30 3; Taichung 24.15 120.67 4
+KP: *Pyongyang 39.02 125.75 2; Hamhung 39.92 127.54 4
+KR: *Séoul 37.57 126.98 1; Busan 35.18 129.08 2; Daegu 35.87 128.60 4; Gwangju 35.16 126.85 4; Jeju 33.50 126.53 4
+JP: *Tokyo 35.68 139.69 1; Osaka 34.69 135.50 2; Kyoto 35.01 135.77 2; Sapporo 43.06 141.35 2; Fukuoka 33.59 130.40 2; Hiroshima 34.39 132.46 3; Nagoya 35.18 136.91 3; Sendai 38.27 140.87 3; Nagasaki 32.75 129.88 4; Niigata 37.90 139.02 4; Kanazawa 36.56 136.65 4; Kagoshima 31.60 130.56 4; Naha 26.21 127.68 3; Hakodate 41.77 140.73 4; Aomori 40.82 140.74 4; Kochi-au-Japon=Kochi 33.56 133.53 4
+PH: *Manille 14.60 120.98 1; Cebu 10.32 123.89 3; Davao 7.07 125.61 3; Baguio 16.41 120.59 4; Zamboanga 6.92 122.08 4; Puerto Princesa 9.74 118.74 4
+VN: *Hanoï 21.03 105.85 1; Hô Chi Minh-Ville 10.78 106.70 1; Da Nang 16.05 108.20 3; Huê 16.46 107.59 4; Haïphong 20.86 106.68 4; Can Tho 10.03 105.78 4; Nha Trang 12.24 109.19 4
+LA: *Vientiane 17.97 102.60 2; Luang Prabang 19.89 102.13 3; Paksé 15.12 105.80 4
+KH: *Phnom Penh 11.56 104.92 2; Siem Reap 13.36 103.86 3
+TH: *Bangkok 13.76 100.50 1; Chiang Mai 18.79 98.99 2; Phuket 7.88 98.39 3; Khon Kaen 16.44 102.83 4; Hat Yai 7.01 100.47 4; Nakhon Ratchasima 14.97 102.10 4
+MM: *Naypyidaw 19.76 96.08 3; Rangoun 16.84 96.17 1; Mandalay 21.96 96.08 2; Bagan 21.17 94.86 4
+MY: *Kuala Lumpur 3.14 101.69 1; George Town 5.41 100.33 3; Kota Kinabalu 5.98 116.07 3; Kuching 1.55 110.34 3; Johor Bahru 1.49 103.74 4; Kota Bharu 6.13 102.24 4
+SG: *Singapour 1.35 103.82 1
+BN: *Bandar Seri Begawan 4.90 114.94 3
+ID: *Jakarta -6.21 106.85 1; Surabaya -7.26 112.75 2; Bandung -6.91 107.61 4; Yogyakarta -7.80 110.36 3; Denpasar -8.65 115.22 2; Medan 3.59 98.67 2; Palembang -2.99 104.76 3; Padang -0.95 100.35 4; Makassar -5.14 119.42 2; Manado 1.49 124.84 3; Balikpapan -1.24 116.85 3; Pontianak -0.03 109.34 3; Banjarmasin -3.32 114.59 4; Jayapura -2.55 140.70 2; Ambon -3.70 128.18 3; Kupang -10.18 123.60 4; Banda Aceh 5.55 95.32 4; Sorong -0.88 131.26 4; Mataram -8.58 116.12 4
+TL: *Dili -8.56 125.57 3
+AU: Sydney -33.87 151.21 1; Melbourne -37.81 144.96 1; Brisbane -27.47 153.03 2; Perth -31.95 115.86 1; Adélaïde -34.93 138.60 2; *Canberra -35.28 149.13 2; Hobart -42.88 147.33 2; Darwin -12.46 130.84 1; Alice Springs -23.70 133.88 1; Cairns -16.92 145.77 2; Townsville -19.26 146.82 4; Gold Coast -28.02 153.40 4; Broome -17.96 122.24 3; Kalgoorlie -30.75 121.47 4; Mount Isa -20.73 139.49 4; Port Hedland -20.31 118.60 4; Broken Hill -31.95 141.47 4; Rockhampton -23.38 150.51 4; Newcastle-en-Australie=Newcastle -32.93 151.78 4; Launceston -41.44 147.14 4; Coober Pedy -29.01 134.75 4; Esperance -33.86 121.89 4
+NZ: *Wellington -41.29 174.78 1; Auckland -36.85 174.76 1; Christchurch -43.53 172.64 2; Dunedin -45.87 170.50 3; Queenstown -45.03 168.66 4; Hamilton -37.79 175.28 4; Napier -39.49 176.91 4
+PG: *Port Moresby -9.44 147.18 1; Lae -6.72 147.00 4; Rabaul -4.20 152.17 4
+FJ: *Suva -18.14 178.44 2; Nadi -17.80 177.42 4
+NC: *Nouméa -22.27 166.46 2
+PF: *Papeete -17.54 -149.57 2
+VU: *Port-Vila -17.73 168.32 3
+SB: *Honiara -9.43 159.95 3
+WS: *Apia -13.83 -171.77 3
+TO: *Nukuʻalofa -21.14 -175.20 3
+KI: *Tarawa 1.36 172.92 3
+MH: *Majuro 7.10 171.38 3
+PW: *Ngerulmud 7.50 134.62 4
+FM: *Palikir 6.92 158.16 4
+GU: *Hagåtña 13.47 144.75 4
+EG: *Le Caire 30.04 31.24 1; Alexandrie 31.20 29.92 2; Louxor 25.69 32.64 2; Assouan 24.09 32.90 3; Port-Saïd 31.26 32.30 4; Suez 29.97 32.55 4; Charm el-Cheikh 27.92 34.33 4; Siwa 29.20 25.52 4; Hurghada 27.26 33.81 4
+LY: *Tripoli 32.89 13.19 1; Benghazi 32.12 20.07 2; Sebha 27.04 14.43 3; Koufra 24.18 23.31 4; Syrte 31.21 16.59 4
+TN: *Tunis 36.81 10.18 1; Sfax 34.74 10.76 3; Djerba 33.81 10.88 4; Tozeur 33.92 8.13 4; Sousse 35.83 10.64 4
+DZ: *Alger 36.75 3.06 1; Oran 35.70 -0.64 2; Constantine 36.37 6.61 3; Tamanrasset 22.79 5.52 1; Annaba 36.90 7.76 4; Ghardaïa 32.49 3.67 3; Béchar 31.62 -2.22 4; In Salah 27.20 2.48 3; Djanet 24.55 9.48 4; Tlemcen 34.88 -1.32 4; Ouargla 31.95 5.33 4
+MA: *Rabat 34.02 -6.84 2; Casablanca 33.57 -7.59 1; Marrakech 31.63 -7.98 2; Fès 34.03 -5.00 3; Tanger 35.77 -5.80 3; Agadir 30.42 -9.60 3; Ouarzazate 30.92 -6.89 4; Oujda 34.68 -1.91 4; Essaouira 31.51 -9.77 4
+EH: Laâyoune 27.15 -13.20 3; Dakhla 23.68 -15.96 4
+MR: *Nouakchott 18.09 -15.98 2; Nouadhibou 20.93 -17.03 4; Atar 20.52 -13.05 4; Néma 16.62 -7.26 4
+ML: *Bamako 12.64 -8.00 1; Tombouctou 16.77 -3.01 2; Gao 16.27 -0.04 3; Mopti 14.49 -4.18 4; Kidal 18.44 1.41 4
+NE: *Niamey 13.51 2.11 1; Agadez 16.97 7.99 2; Zinder 13.81 8.99 4; Bilma 18.69 12.92 4
+TD: *N’Djamena 12.13 15.06 1; Abéché 13.83 20.83 3; Faya-Largeau 17.93 19.10 3; Moundou 8.57 16.08 4
+SD: *Khartoum 15.50 32.56 1; Port-Soudan 19.62 37.22 2; El-Obeid 13.18 30.22 4; Nyala 12.05 24.88 4; Wadi Halfa 21.80 31.35 4; Dongola 19.18 30.48 4
+SS: *Djouba 4.86 31.58 2; Wau 7.70 27.99 4; Malakal 9.53 31.66 4
+ER: *Asmara 15.32 38.93 2; Massaoua 15.61 39.47 4
+DJ: *Djibouti 11.57 43.15 2
+ET: *Addis-Abeba 9.03 38.74 1; Dire Dawa 9.60 41.86 4; Lalibela 12.03 39.05 4; Gondar 12.60 37.47 4; Mekele 13.50 39.47 4
+SO: *Mogadiscio 2.04 45.34 1; Kismaayo -0.36 42.55 4; Hargeisa 9.56 44.06 3; Bosaso 11.28 49.18 4
+SN: *Dakar 14.69 -17.45 1; Saint-Louis 16.03 -16.50 4; Ziguinchor 12.58 -16.27 4; Tambacounda 13.77 -13.67 4
+GM: *Banjul 13.45 -16.58 3
+GW: *Bissau 11.86 -15.60 3
+GN: *Conakry 9.51 -13.71 2; Kankan 10.39 -9.31 4; Nzérékoré 7.76 -8.82 4
+SL: *Freetown 8.48 -13.23 2
+LR: *Monrovia 6.30 -10.80 2
+CI: *Yamoussoukro 6.82 -5.28 3; Abidjan 5.36 -4.01 1; Bouaké 7.69 -5.03 4; Korhogo 9.46 -5.63 4
+BF: *Ouagadougou 12.37 -1.52 1; Bobo-Dioulasso 11.18 -4.30 4
+GH: *Accra 5.60 -0.19 2; Kumasi 6.69 -1.62 3; Tamale 9.40 -0.84 4
+TG: *Lomé 6.13 1.22 3; Kara 9.55 1.19 4
+BJ: *Porto-Novo 6.50 2.63 3; Cotonou 6.37 2.42 4; Parakou 9.34 2.63 4
+NG: *Abuja 9.06 7.49 2; Lagos 6.45 3.39 1; Kano 12.00 8.52 2; Ibadan 7.38 3.90 4; Port Harcourt 4.82 7.03 3; Maiduguri 11.83 13.15 4; Sokoto 13.06 5.24 4
+CM: *Yaoundé 3.87 11.52 2; Douala 4.05 9.70 3; Garoua 9.30 13.40 4; Maroua 10.59 14.32 4
+CF: *Bangui 4.36 18.56 1; Bangassou 4.74 22.82 4; Ndélé 8.41 20.65 4
+GQ: *Malabo 3.75 8.78 3; Bata 1.86 9.77 4
+GA: *Libreville 0.39 9.45 2; Port-Gentil -0.72 8.78 4; Franceville -1.63 13.58 4
+CG: *Brazzaville -4.27 15.28 2; Pointe-Noire -4.78 11.86 4; Ouesso 1.61 16.05 4
+CD: *Kinshasa -4.33 15.31 1; Lubumbashi -11.66 27.48 1; Kisangani 0.52 25.20 2; Goma -1.66 29.22 3; Mbuji-Mayi -6.15 23.60 3; Mbandaka 0.05 18.26 4; Kananga -5.90 22.42 4; Matadi -5.82 13.46 4; Kalemie -5.93 29.19 4
+RW: *Kigali -1.94 30.06 2
+BI: *Gitega -3.43 29.93 4; Bujumbura -3.38 29.36 3
+UG: *Kampala 0.35 32.58 1; Gulu 2.77 32.30 4; Mbarara -0.61 30.66 4
+KE: *Nairobi -1.29 36.82 1; Mombasa -4.04 39.67 2; Kisumu -0.10 34.75 4; Lamu -2.27 40.90 4; Garissa -0.45 39.65 4; Lodwar 3.12 35.60 4
+TZ: *Dodoma -6.17 35.74 2; Dar es Salam -6.79 39.28 1; Zanzibar -6.16 39.19 3; Arusha -3.37 36.68 3; Mwanza -2.52 32.90 4; Mbeya -8.91 33.46 4; Kigoma -4.88 29.63 4
+MW: *Lilongwe -13.96 33.79 2; Blantyre -15.79 35.01 4
+ZM: *Lusaka -15.39 28.32 1; Livingstone -17.85 25.85 3; Ndola -12.97 28.64 4
+ZW: *Harare -17.83 31.05 2; Bulawayo -20.15 28.58 3
+MZ: *Maputo -25.97 32.57 1; Beira -19.84 34.84 3; Nampula -15.12 39.27 3; Tete -16.16 33.59 4; Pemba -12.97 40.52 4
+AO: *Luanda -8.84 13.23 1; Huambo -12.78 15.74 3; Lobito -12.36 13.54 4; Lubango -14.92 13.49 4; Luena -11.78 19.92 4; Malanje -9.54 16.34 4
+NA: *Windhoek -22.56 17.08 1; Walvis Bay -22.96 14.51 3; Lüderitz -26.65 15.16 4; Oshakati -17.79 15.70 4
+BW: *Gaborone -24.65 25.91 2; Maun -19.99 23.42 3; Francistown -21.17 27.51 4; Ghanzi -21.70 21.65 4
+ZA: *Pretoria -25.75 28.19 2; Johannesburg -26.20 28.05 1; Le Cap -33.92 18.42 1; Durban -29.86 31.02 2; Bloemfontein -29.12 26.21 3; Port Elizabeth -33.96 25.60 3; Kimberley -28.74 24.76 4; Upington -28.45 21.26 4; Polokwane -23.90 29.45 4
+LS: *Maseru -29.31 27.48 3
+SZ: *Mbabane -26.32 31.14 3
+MG: *Antananarivo -18.91 47.54 1; Toamasina -18.15 49.40 4; Toliara -23.35 43.67 3; Antsiranana -12.28 49.29 4; Mahajanga -15.72 46.32 4; Fianarantsoa -21.45 47.09 4
+KM: *Moroni -11.70 43.26 3
+SC: *Victoria-des-Seychelles=Victoria -4.62 55.45 3
+MU: *Port-Louis -20.16 57.50 3
+RE: *Saint-Denis -20.88 55.45 3
+YT: *Mamoudzou -12.78 45.23 4
+CV: *Praia 14.93 -23.51 3
+ST: *São Tomé 0.34 6.73 3
+SH: *Jamestown -15.93 -5.72 3
+US: *Washington 38.91 -77.04 1; New York 40.71 -74.01 1; Los Angeles 34.05 -118.24 1; Chicago 41.88 -87.63 1; Houston 29.76 -95.37 1; Miami 25.76 -80.19 1; San Francisco 37.77 -122.42 1; Seattle 47.61 -122.33 1; Boston 42.36 -71.06 2; Philadelphie 39.95 -75.17 3; Atlanta 33.75 -84.39 2; Dallas 32.78 -96.80 2; Denver 39.74 -104.99 1; Phoenix 33.45 -112.07 2; Las Vegas 36.17 -115.14 2; La Nouvelle-Orléans 29.95 -90.07 2; Détroit 42.33 -83.05 3; Minneapolis 44.98 -93.27 2; Saint-Louis-du-Missouri=Saint-Louis 38.63 -90.20 3; San Diego 32.72 -117.16 3; Portland 45.52 -122.68 3; Salt Lake City 40.76 -111.89 2; Kansas City 39.10 -94.58 3; Nashville 36.16 -86.78 3; Memphis 35.15 -90.05 4; Austin 30.27 -97.74 4; San Antonio 29.42 -98.49 3; El Paso 31.76 -106.49 4; Albuquerque 35.08 -106.65 3; Oklahoma City 35.47 -97.52 4; Omaha 41.26 -95.93 4; Orlando 28.54 -81.38 4; Charleston 32.78 -79.93 4; Pittsburgh 40.44 -80.00 4; Cleveland 41.50 -81.69 4; Milwaukee 43.04 -87.91 4; Buffalo 42.89 -78.88 4; Charlotte 35.23 -80.84 4; Tampa 27.95 -82.46 4; Tucson 32.22 -110.97 4; Boise 43.62 -116.20 3; Billings 45.78 -108.50 3; Fargo 46.88 -96.79 4; Rapid City 44.08 -103.23 4; Reno 39.53 -119.81 4; Sacramento 38.58 -121.49 4; Anchorage 61.22 -149.90 1; Fairbanks 64.84 -147.72 3; Juneau 58.30 -134.42 3; Utqiagvik 71.29 -156.79 3; Honolulu 21.31 -157.86 1; Hilo 19.71 -155.09 4; Duluth 46.79 -92.10 4; Portland-du-Maine=Portland 43.66 -70.26 4; Nome 64.50 -165.41 4; Prudhoe Bay 70.25 -148.50 4
+CA: *Ottawa 45.42 -75.70 2; Toronto 43.65 -79.38 1; Montréal 45.50 -73.57 1; Vancouver 49.28 -123.12 1; Québec 46.81 -71.21 2; Calgary 51.05 -114.07 2; Edmonton 53.55 -113.49 2; Winnipeg 49.90 -97.14 1; Halifax 44.65 -63.58 2; Saint-Jean de Terre-Neuve 47.56 -52.71 2; Regina 50.45 -104.62 3; Saskatoon 52.13 -106.67 4; Whitehorse 60.72 -135.06 2; Yellowknife 62.45 -114.37 1; Iqaluit 63.75 -68.52 1; Churchill 58.77 -94.17 2; Thunder Bay 48.38 -89.25 3; Moncton 46.09 -64.77 4; Victoria 48.43 -123.37 4; Prince George 53.92 -122.75 4; Sept-Îles 50.22 -66.38 4; Inuvik 68.36 -133.72 3; Goose Bay 53.30 -60.33 4; Resolute 74.70 -94.83 3; Chicoutimi 48.43 -71.07 4; Dawson 64.06 -139.43 4; Prince Rupert 54.32 -130.32 4
+GL: *Nuuk 64.18 -51.72 1; Ilulissat 69.22 -51.10 3; Tasiilaq 65.61 -37.64 3; Qaanaaq 77.48 -69.35 3; Ittoqqortoormiit 70.48 -21.97 4
+PM: *Saint-Pierre 46.78 -56.18 4
+BM: *Hamilton-des-Bermudes=Hamilton 32.29 -64.78 3
+MX: *Mexico 19.43 -99.13 1; Guadalajara 20.67 -103.35 2; Monterrey 25.67 -100.31 2; Cancún 21.16 -86.85 2; Tijuana 32.51 -117.04 3; Mérida 20.97 -89.62 3; Acapulco 16.85 -99.90 3; Oaxaca 17.06 -96.72 3; Chihuahua 28.64 -106.09 3; Veracruz 19.17 -96.13 4; Puebla 19.04 -98.21 4; La Paz-du-Mexique=La Paz 24.14 -110.31 4; Hermosillo 29.07 -110.96 4; Mazatlán 23.25 -106.41 4; Tuxtla Gutiérrez 16.75 -93.12 4; Culiacán 24.81 -107.39 4
+GT: *Guatemala 14.63 -90.51 2; Flores 16.93 -89.89 4
+BZ: *Belmopan 17.25 -88.77 4; Belize City 17.50 -88.19 4
+SV: *San Salvador 13.69 -89.22 3
+HN: *Tegucigalpa 14.07 -87.19 3; San Pedro Sula 15.50 -88.03 4
+NI: *Managua 12.13 -86.25 2; Bluefields 12.01 -83.76 4
+CR: *San José 9.93 -84.08 2; Liberia 10.63 -85.44 4
+PA: *Panama 8.98 -79.52 1; David 8.43 -82.43 4; Colón 9.36 -79.90 4
+CU: *La Havane 23.11 -82.37 1; Santiago de Cuba 20.02 -75.82 3; Santa Clara 22.41 -79.96 4; Camagüey 21.38 -77.92 4
+JM: *Kingston 17.97 -76.79 2; Montego Bay 18.47 -77.92 4
+HT: *Port-au-Prince 18.54 -72.34 2; Cap-Haïtien 19.76 -72.20 4
+DO: *Saint-Domingue 18.49 -69.93 2; Punta Cana 18.58 -68.40 4; Santiago de los Caballeros 19.45 -70.70 4
+PR: *San Juan 18.45 -66.08 3
+BS: *Nassau 25.05 -77.35 3
+GP: *Pointe-à-Pitre 16.24 -61.53 3
+MQ: *Fort-de-France 14.61 -61.06 3
+DM: *Roseau 15.30 -61.39 4
+LC: *Castries 14.01 -60.99 4
+VC: *Kingstown 13.16 -61.23 4
+GD: *Saint-Georges 12.05 -61.75 4
+BB: *Bridgetown 13.10 -59.61 4
+TT: *Port-d’Espagne 10.66 -61.51 3
+AG: *Saint John’s 17.12 -61.85 4
+KN: *Basseterre 17.30 -62.72 4
+CW: *Willemstad 12.12 -68.93 4
+CO: *Bogota 4.71 -74.07 1; Medellín 6.24 -75.58 2; Cali 3.45 -76.53 3; Carthagène des Indes 10.40 -75.51 2; Barranquilla 10.97 -74.80 4; Leticia -4.21 -69.94 4; Cúcuta 7.89 -72.50 4; Pasto 1.21 -77.28 4
+VE: *Caracas 10.49 -66.88 1; Maracaibo 10.65 -71.64 3; Ciudad Bolívar 8.12 -63.55 3; Mérida-du-Venezuela=Mérida 8.59 -71.14 4; Puerto Ayacucho 5.66 -67.62 4
+GY: *Georgetown 6.80 -58.16 2; Lethem 3.38 -59.80 4
+SR: *Paramaribo 5.85 -55.20 2
+GF: *Cayenne 4.92 -52.31 2; Kourou 5.16 -52.65 4; Maripasoula 3.64 -54.03 4
+EC: *Quito -0.18 -78.47 1; Guayaquil -2.17 -79.92 2; Cuenca -2.90 -79.00 4; Puerto Ayora -0.74 -90.31 3
+PE: *Lima -12.05 -77.04 1; Cuzco -13.53 -71.97 1; Arequipa -16.41 -71.54 3; Iquitos -3.75 -73.25 2; Trujillo -8.11 -79.03 3; Puno -15.84 -70.02 4; Piura -5.19 -80.63 4; Pucallpa -8.38 -74.55 4; Nazca -14.83 -74.94 4
+BO: *La Paz -16.50 -68.15 1; Sucre -19.05 -65.26 3; Santa Cruz de la Sierra -17.78 -63.18 2; Uyuni -20.46 -66.83 4; Potosí -19.58 -65.75 4; Trinidad -14.83 -64.90 4; Cochabamba -17.39 -66.16 4
+PY: *Asuncion -25.28 -57.63 1; Ciudad del Este -25.51 -54.61 4; Filadelfia -22.35 -60.03 4
+UY: *Montevideo -34.90 -56.16 1; Punta del Este -34.96 -54.95 4; Salto -31.38 -57.96 4
+BR: *Brasília -15.79 -47.88 1; Rio de Janeiro -22.91 -43.17 1; São Paulo -23.55 -46.63 1; Salvador -12.97 -38.50 1; Recife -8.05 -34.88 1; Fortaleza -3.73 -38.53 2; Belém -1.46 -48.49 2; Manaus -3.10 -60.02 1; Porto Alegre -30.03 -51.23 2; Curitiba -25.43 -49.27 3; Belo Horizonte -19.92 -43.94 2; Florianópolis -27.60 -48.55 4; Cuiabá -15.60 -56.10 2; Campo Grande -20.44 -54.65 3; Goiânia -16.69 -49.26 4; São Luís -2.53 -44.30 3; Natal -5.79 -35.21 4; Porto Velho -8.76 -63.90 2; Rio Branco -9.97 -67.81 3; Boa Vista 2.82 -60.67 3; Macapá 0.03 -51.07 4; Santarém -2.44 -54.70 4; Teresina -5.09 -42.80 4; Palmas -10.18 -48.33 3; Foz do Iguaçu -25.55 -54.59 4; Vitória -20.32 -40.34 4; Maceió -9.67 -35.74 4
+AR: *Buenos Aires -34.60 -58.38 1; Córdoba -31.42 -64.18 2; Mendoza -32.89 -68.85 2; Ushuaïa -54.80 -68.30 1; Salta -24.79 -65.41 2; Rosario -32.94 -60.64 4; Bariloche -41.13 -71.31 3; Mar del Plata -38.00 -57.56 3; Neuquén -38.95 -68.06 4; Comodoro Rivadavia -45.86 -67.48 3; Río Gallegos -51.62 -69.22 4; El Calafate -50.34 -72.26 4; Puerto Iguazú -25.60 -54.57 4; Bahía Blanca -38.72 -62.27 4; Posadas -27.37 -55.90 4; San Miguel de Tucumán -26.81 -65.22 4; Trelew -43.25 -65.31 4
+CL: *Santiago -33.45 -70.67 1; Valparaíso -33.05 -71.62 3; Concepción -36.83 -73.05 3; Antofagasta -23.65 -70.40 2; Punta Arenas -53.16 -70.91 2; Puerto Montt -41.47 -72.94 3; Iquique -20.21 -70.15 4; Arica -18.48 -70.31 4; La Serena -29.90 -71.25 4; Coyhaique -45.57 -72.07 4; San Pedro de Atacama -22.91 -68.20 4; Temuco -38.74 -72.59 4; Hanga Roa -27.15 -109.43 2
+FK: *Stanley -51.70 -57.86 3

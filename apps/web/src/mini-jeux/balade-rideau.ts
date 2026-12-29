@@ -18,18 +18,24 @@ export interface MomentBalade {
   litDepuis: number | null;
 }
 
+/**
+ * Une vidéo pas encore partie à cette heure montrerait la ville au lever du rideau, même en l’attendant `RETARD_MAX_MS`. Inutile
+ * de laisser la tablée devant un rideau jusqu’au bout : les indices arrivent tout de suite, avant même l’ouverture.
+ */
+const tropTard = (ouvertA: number): number => ouvertA + RETARD_MAX_MS - HABILLAGE_MS;
+
 export function ecranBalade({ maintenant, ouvertA, litDepuis }: MomentBalade): EcranBalade {
-  if (maintenant < ouvertA) return "rideau";
-  if (litDepuis === null) return "indices";
-  if (maintenant >= litDepuis + HABILLAGE_MS) return "video";
-  // Partie pendant le chargement : un peu de rideau en plus. Partie en retard : les indices sont déjà là, ils restent.
-  if (litDepuis <= ouvertA) return maintenant < ouvertA + RETARD_MAX_MS ? "rideau" : "video";
-  return "indices";
+  const propre = litDepuis === null ? Infinity : litDepuis + HABILLAGE_MS;
+  // Partie à temps : le rideau, puis la vidéo dès que l’habillage est effacé (`RETARD_MAX_MS` après l’ouverture au plus).
+  if (litDepuis !== null && litDepuis <= tropTard(ouvertA)) return maintenant < Math.max(ouvertA, propre) ? "rideau" : "video";
+  // Pas partie, ou trop tard : les indices, et ils restent jusqu’à ce que l’image soit propre.
+  if (maintenant >= propre) return "video";
+  return maintenant < tropTard(ouvertA) ? "rideau" : "indices";
 }
 
 /** Prochaine heure où `ecranBalade` peut changer d’avis, ou `null`. */
 export function prochainChangement({ maintenant, ouvertA, litDepuis }: MomentBalade): number | null {
-  const heures = [ouvertA, ...(litDepuis === null ? [] : [ouvertA + RETARD_MAX_MS, litDepuis + HABILLAGE_MS])];
+  const heures = [tropTard(ouvertA), ouvertA, ...(litDepuis === null ? [] : [litDepuis + HABILLAGE_MS])];
   const suivantes = heures.filter((h) => h > maintenant);
   return suivantes.length > 0 ? Math.min(...suivantes) : null;
 }

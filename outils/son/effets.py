@@ -400,3 +400,199 @@ def blink_filant(rng):
     _pop(m, 1.0, 0.8, 500, 160)
     m.add(cloche(fr("C6"), 0.5, tau=0.2), 1.0, 0.3, 0, 0.4)
     return m.rendre(1.0)
+
+
+# ---------------------------------------------- mini-jeu « Ça va sauter » : la bombe et l’alerte nucléaire de dessin animé
+def bombe_tic_n(haut):
+    """Le réveil de la bombe : un « tic » clair ou un « tac » plus grave. La page télé règle la cadence."""
+    def f(rng):
+        m = _m(0.14, rng)
+        m.add(tic_bois(rng, 2100 if haut else 1450, 0.09), 0, 1.0, 0, 0.04)
+        m.add(marimba(fr("C6" if haut else "G5"), 0.09, tau=0.02), 0, 0.28, 0, 0.04)
+        return m.rendre(0.15)
+    return f
+
+
+def bombe_coeur(rng):
+    """Un battement : deux coups sourds, avec une octave de plus pour les enceintes de télé."""
+    m = _m(0.62, rng)
+    for t, g, h in ((0.0, 1.0, 74), (0.21, 0.72, 62)):
+        n = int(0.24 * SR)
+        ph = 2 * np.pi * np.cumsum(glisse(h * 1.9, h, 0.24, 0.4)) / SR
+        env = exp_dec(n, 0.07) * np.minimum(1, np.arange(n) / SR / 0.004)
+        m.add(np.sin(ph) * env, t, g, 0, 0, bas=True)
+        m.add(np.sin(2 * ph) * env, t, 0.55 * g, 0, 0.05)
+        m.add(np.sin(3 * ph) * env, t, 0.22 * g, 0, 0.05)
+    return m.rendre(0.25)
+
+
+def bombe_geiger(rng):
+    """Une rafale de compteur Geiger : des craquements secs, jamais réguliers."""
+    m = _m(1.1, rng)
+    t = 0.0
+    while t < 1.02:
+        n = int(0.022 * SR)
+        clic_ = filtre(rng.standard_normal(n), bas=1300, haut=5200) * exp_dec(n, 0.0045)
+        clic_ += 0.6 * np.sin(2 * np.pi * 1750 * np.arange(n) / SR) * exp_dec(n, 0.006)
+        m.add(clic_, t, rng.uniform(0.6, 1.0), 0, 0.03)
+        t += 0.012 + rng.exponential(0.038)
+    return m.rendre(0.12)
+
+
+def bombe_souffle(rng):
+    """Quelqu’un souffle sur la bombe : « pffff », des joues gonflées au dernier filet d’air."""
+    d = 1.05
+    n = int(d * SR)
+    u = np.arange(n) / n
+    env = np.minimum(1, u / 0.07) * (1 - u) ** 0.9 * (1 + 0.18 * np.sin(2 * np.pi * 21 * u * d))
+    m = _m(d, rng)
+    m.add(bruit_balaye(rng, d, 1500, 520, 0.75, env), 0, 0.9, -0.15, 0.12)
+    m.add(bruit_balaye(rng, d, 3400, 1300, 0.6, env), 0, 0.35, 0.15, 0.12)
+    return m.rendre(0.4)
+
+
+# ---------------------------------------------- plateau : la case Chaos et les nouveautés
+def _cuivre(f, d, tau, sombre=1500):
+    """Cuivre grave et menaçant : une série d’harmoniques saturée, qui s’ouvre puis se referme."""
+    n = int(d * SR)
+    s = np.arange(n) / SR
+    ph = 2 * np.pi * np.cumsum(f * (1 - 0.012 * np.exp(-s / 0.05))) / SR
+    x = sum(np.sin(k * ph) / k ** 0.9 for k in range(1, 12))
+    return filtre(np.tanh(0.8 * x), bas=70, haut=sombre) * exp_dec(n, tau) * np.minimum(1, s / 0.018)
+
+
+def sirene_chaos(rng):
+    """Alerte rouge : deux cris de sirène serrés sur un bourdon grave."""
+    d = 2.2
+    m = _m(d, rng)
+    for k in range(2):
+        n = int(0.92 * SR)
+        u = np.arange(n) / n
+        f = 330 + 390 * np.sin(np.pi * u) ** 0.6
+        env = np.minimum(1, u / 0.06) * np.minimum(1, (1 - u) / 0.12)
+        for ecart, pan in ((1.0, -0.3), (1.015, 0.3)):
+            ph = 2 * np.pi * np.cumsum(f * ecart) / SR
+            x = sum(np.sin(h * ph) / h ** 1.15 for h in range(1, 8))
+            m.add(filtre(x, bas=250, haut=2600) * env, k * 0.95, 0.42, pan, 0.25)
+    m.add(_cuivre(fr("D2"), 2.0, 1.1, 900), 0, 0.6, 0, 0.1)
+    return m.rendre(0.9)
+
+
+def roulette_tic(rng):
+    """Le cliquet de la roulette des sorts : sec, un peu métallique, rejoué très vite."""
+    m = _m(0.09, rng)
+    m.add(tic_bois(rng, 2500, 0.06), 0, 1.0, 0, 0.03)
+    m.add(cloche(fr("A6"), 0.05, tau=0.012), 0, 0.25, 0, 0.03)
+    return m.rendre(0.12)
+
+
+def crane_claque(rng):
+    """Les dents du crâne : deux os creux qui se cognent."""
+    m = _m(0.26, rng)
+    for t, g in ((0.0, 1.0), (0.035, 0.55)):
+        m.add(tic_bois(rng, 880, 0.12), t, g, 0, 0.08)
+        m.add(marimba(fr("F4"), 0.12, bend=-3, tau=0.035, rng=rng), t, 0.6 * g, 0, 0.08)
+    return m.rendre(0.3)
+
+
+def verdict_mauvais(rng):
+    """Mauvais sort : « pam, pam, PAAAM », le dernier coup un triton plus bas."""
+    m = _m(2.3, rng)
+    for t, notes, d, g in ((0.0, ("D3", "F3"), 0.2, 0.7), (0.19, ("D3", "F3"), 0.2, 0.75), (0.4, ("G#2", "D3", "G#3"), 1.8, 1.0)):
+        for k, n in enumerate(notes):
+            m.add(_cuivre(fr(n), d, 0.1 if d < 1 else 0.75), t, 0.5 * g, (k - 0.5) * 0.3, 0.2)
+        n = int(0.4 * SR)
+        ph = 2 * np.pi * np.cumsum(glisse(150, 48, 0.4, 0.4)) / SR
+        m.add(np.tanh(2 * np.sin(ph)) * exp_dec(n, 0.13), t, 0.8 * g, 0, 0, bas=True)
+    return m.rendre(1.1, 3000)
+
+
+def verdict_bon(rng):
+    """Soulagement : la tension retombe d’un coup sur un accord chaud, puis trois cloches."""
+    m = _m(2.2, rng)
+    for k, n in enumerate(("G4", "C5", "E5", "G5")):
+        m.add(marimba(fr(n), 0.5, tau=0.2, rng=rng), 0.045 * k, 0.8, (k - 1.5) * 0.2, 0.25)
+    for n, g in (("C4", 0.4), ("E4", 0.3), ("G4", 0.3), ("C3", 0.35)):
+        m.add(cor_doux(fr(n), 1.5, att=0.05, rel=0.5), 0.13, g, 0, 0.3)
+    for k, n in enumerate(("C6", "E6", "G6")):
+        m.add(cloche(fr(n), 0.7, tau=0.25), 0.36 + 0.12 * k, 0.32, 0.3 - 0.3 * k, 0.35)
+    return m.rendre(1.1)
+
+
+def grondement(rng):
+    """Le ciel gronde : un roulement grave qui enfle et s’éloigne, audible aussi sur les petites enceintes d’une télé."""
+    d = 3.0
+    s = np.arange(int(d * SR)) / SR
+    env = np.minimum(1, s / 0.55) ** 1.4 * np.exp(-np.maximum(0, s - 0.8) / 0.8)
+    m = _m(d, rng)
+    for pan in (-0.55, 0.55):
+        r = filtre(rng.standard_normal(len(s)), bas=55, haut=430)
+        r /= np.max(np.abs(r))
+        m.add(r * env * (1 + 0.4 * np.sin(2 * np.pi * 4.3 * s + 2 * pan)), 0, 0.9, pan, 0.2)
+    m.add(_cuivre(fr("D2"), 2.4, 0.9, 700), 0.3, 0.35, 0, 0.2)
+    return m.rendre(1.3, 2500)
+
+
+def explosion_plateau(rng):
+    """La bombe du Chaos : un coup de tambour géant et un souffle court. Plus brève que celle du mini-jeu."""
+    d = 1.9
+    m = _m(d, rng)
+    n = int(1.2 * SR)
+    ph = 2 * np.pi * np.cumsum(glisse(190, 36, 1.2, 0.32)) / SR
+    m.add(np.tanh(2.4 * np.sin(ph)) * exp_dec(n, 0.36), 0, 1.0, 0, 0, bas=True)
+    m.add(np.tanh(1.6 * np.sin(2 * ph)) * exp_dec(n, 0.26), 0, 0.45, 0, 0.1)
+    s = np.arange(int(1.7 * SR)) / SR
+    for pan in (-0.5, 0.5):
+        r = filtre(rng.standard_normal(len(s)), bas=60, haut=900)
+        m.add(r / np.max(np.abs(r)) * np.exp(-s / 0.42) * np.minimum(1, s / 0.006), 0, 0.75, pan, 0.15)
+    m.add(bruit_balaye(rng, 0.5, 2800, 260, 1.1, np.exp(-np.arange(int(0.5 * SR)) / SR / 0.11)), 0, 0.55, 0, 0.25)
+    return m.rendre(1.0, 3000)
+
+
+def prison_barreau(rng):
+    """Un barreau qui tombe : fer lourd, partiels faux, courte traînée."""
+    m = _m(0.75, rng)
+    for f, g, tau in ((207, 1.0, 0.16), (543, 0.55, 0.13), (871, 0.4, 0.1), (1390, 0.22, 0.07)):
+        n = int(0.6 * SR)
+        m.add(np.sin(2 * np.pi * f * np.arange(n) / SR) * exp_dec(n, tau) * np.minimum(1, np.arange(n) / SR / 0.001), 0, 0.5 * g, 0, 0.2)
+    m.add(tic_bois(rng, 700, 0.08), 0, 0.7, 0, 0.1)
+    return m.rendre(0.6)
+
+
+def jackpot_pieces(rng):
+    """Pluie de pièces : des tintements de plus en plus serrés, puis qui s’éparpillent."""
+    m = _m(2.0, rng)
+    t = 0.0
+    while t < 1.6:
+        n = ("C7", "D7", "E7", "G7", "A6", "E6")[int(rng.integers(6))]
+        m.add(cloche(fr(n), 0.3, tau=0.06), t, rng.uniform(0.25, 0.5) * (1 - 0.35 * t), rng.uniform(-0.6, 0.6), 0.25)
+        t += rng.uniform(0.02, 0.05) * (1 + 0.9 * t)
+    for k, n in enumerate(("C5", "E5", "G5", "C6")):
+        m.add(marimba(fr(n), 0.3, tau=0.13, rng=rng), 0.07 * k, 0.7, 0, 0.2)
+    return m.rendre(0.8)
+
+
+def fumee_pouf(rng):
+    """Un objet part en fumée : un petit « pouf » d’air."""
+    d = 0.55
+    n = int(d * SR)
+    u = np.arange(n) / n
+    m = _m(d, rng)
+    m.add(bruit_balaye(rng, d, 900, 240, 0.9, np.minimum(1, u / 0.03) * (1 - u) ** 2.2), 0, 0.9, 0, 0.15)
+    m.add(marimba(fr("G3"), 0.25, bend=-4, tau=0.07, rng=rng), 0, 0.5, 0, 0.1)
+    return m.rendre(0.4)
+
+
+def catapulte(rng):
+    """Le pion s’envole : ressort qui lâche, puis un sifflement qui s’éloigne."""
+    m = _m(1.5, rng)
+    n = int(0.5 * SR)
+    tm = np.arange(n) / SR
+    f = glisse(120, 300, 0.5, 0.5) * (1 + 0.2 * np.sin(2 * np.pi * 17 * tm) * np.exp(-tm / 0.2))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    m.add((np.sin(ph) + 0.4 * np.sin(2 * ph)) * exp_dec(n, 0.17) * np.minimum(1, tm / 0.004), 0, 0.9, 0, 0.1)
+    n = int(1.1 * SR)
+    u = np.arange(n) / n
+    x = siffle(glisse(700, 1900, 1.1, 0.5), 0.01)[:n]
+    m.add(x * np.minimum(1, u[:len(x)] / 0.05) * (1 - u[:len(x)]) ** 1.4, 0.12, 0.5, 0, 0.35)
+    return m.rendre(0.9)

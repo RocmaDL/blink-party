@@ -1,20 +1,26 @@
 class_name RegiePomme
 extends RefCounted
-## La mise en scène de « Tout pour ma pomme », en calculs purs : où sont les coffres et les cloches, à quel instant chaque
-## cloche se lève, d’où on la regarde. Tout dépend de la vue et de l’heure : une télé rechargée retrouve la même image.
+## La mise en scène de « Tout pour ma pomme », en calculs purs : où sont le coffre et les cloches, d’où on les regarde, à quel
+## instant du bilan tombe chaque effet. Les cloches, elles, se lèvent à l’heure écrite par le serveur (`leveeMs`). Tout dépend de
+## la vue et de l’heure : une télé rechargée retrouve la même image.
 
-## Rythme de la révélation, celui du serveur (s) : première cloche, écart entre deux cloches, fin.
-const PREMIERE: float = 1.8
-const ECART: float = 1.2
-const FIN: float = 1.7
-## Après la cloche, dans l’ordre : elle est levée, la main jaillit, puis le coffre répond.
-const LEVEE: float = 0.22
+## Après la cloche : la main jaillit, puis elle est sur le coffre (s).
 const MAIN_PART: float = 0.10
 const MAIN_ARRIVE: float = 0.36
-const REPONSE: float = 0.46
-const ECHELLE_DUO: float = 0.8
+## La lumière va d’un joueur au suivant juste avant que sa cloche se lève ; la caméra ne s’approche que de la dernière.
+const APPROCHE: float = 0.35
+const GROS_PLAN: float = 0.45
+## Bilan (s) : le verdict s’écrit, le coffre répond, les pièces volent, puis les comptes changent.
+const VERDICT: float = 0.12
+const REPONSE: float = 0.40
+const CHOC: float = 0.32        # les mains se cognent d’abord : le coffre s’ouvre plus tard
+const VOL: float = 0.62
+const PAS_VOL: float = 0.028
+const COMPTES: float = 0.85     # depuis la réponse
+const MONTEE: float = 0.90
 const HAUT_PLATEAU: float = 1.04     # dessus du plateau tournant
 const AVANCE_CLOCHE: float = 1.3     # de la place du joueur vers le milieu de la table
+const COFFRE: Vector3 = Vector3(0, HAUT_PLATEAU, 0)
 
 static var _plans: Dictionary = {}
 
@@ -25,32 +31,6 @@ static func oublier() -> void:
 
 # ---------------------------------------------------------------- places
 
-## Les places de cette manche : le cercle habituel, ou les duos assis côte à côte.
-static func ordre(cercle: Array, groupes: Array) -> Array:
-	if groupes.size() < 2:
-		return cercle
-	var res: Array = []
-	for g: Variant in groupes:
-		for id: Variant in (g as Dictionary).get("membres", []):
-			if cercle.has(str(id)) and not res.has(str(id)):
-				res.append(str(id))
-	for id: Variant in cercle:
-		if not res.has(id):
-			res.append(id)
-	return res
-
-
-## Angle du milieu d’un groupe, assis de la place `debut` à la place `debut + nombre - 1`.
-static func angle_groupe(debut: int, nombre: int, n: int) -> float:
-	return (RegieRoulette.angle_place(debut, n) + RegieRoulette.angle_place(debut + nombre - 1, n)) * 0.5
-
-
-static func place_coffre(debut: int, nombre: int, n: int, seul: bool) -> Vector3:
-	if seul:
-		return Vector3(0, HAUT_PLATEAU, 0)
-	return RegieRoulette.direction(angle_groupe(debut, nombre, n)) * maxf(RegieRoulette.rayon(n) - 2.6, 1.2) + Vector3(0, HAUT_PLATEAU, 0)
-
-
 static func place_cloche(i: int, n: int) -> Vector3:
 	return RegieRoulette.direction(RegieRoulette.angle_place(i, n)) * (RegieRoulette.rayon(n) - AVANCE_CLOCHE) + Vector3(0, RegieRoulette.HAUT_TABLE + 0.02, 0)
 
@@ -59,18 +39,6 @@ static func place_cloche(i: int, n: int) -> Vector3:
 static func echappee(i: int, n: int) -> Vector3:
 	var a: float = RegieRoulette.angle_place(i, n)
 	return Vector3(cos(a), 0, sin(a)) * (1.0 if a >= 0.0 else -1.0)
-
-
-# ---------------------------------------------------------------- instants
-
-## Durée reçue sur durée prévue : 1 d’habitude, un peu moins quand un retard du réseau se rattrape.
-static func vitesse(duree: float, cloches: int) -> float:
-	return maxf(duree, 0.5) / (PREMIERE + ECART * maxf(cloches - 1, 0) + FIN)
-
-
-## Instant où se lève la cloche de rang `k`, sur `cloches`.
-static func levee(k: int, cloches: int, duree: float) -> float:
-	return (PREMIERE + ECART * k) * vitesse(duree, cloches)
 
 
 ## 0 à 1, avec un dépassement puis un retour : la main à ressort.
@@ -156,8 +124,8 @@ static func boule_cloche(i: int, n: int) -> Vector4:
 	return Vector4(p.x, p.y + 0.4, p.z, 0.5)
 
 
-static func boule_coffre(p: Vector3, echelle: float) -> Vector4:
-	return Vector4(p.x, p.y + 0.7 * echelle, p.z, 1.05 * echelle)
+static func boule_coffre() -> Vector4:
+	return Vector4(COFFRE.x, COFFRE.y + 0.7, COFFRE.z, 1.05)
 
 
 ## Une cloche qui se lève : son joueur, elle, et le coffre qu’elle vise.
@@ -166,18 +134,5 @@ static func vue_cloche(i: int, n: int) -> Transform3D:
 	for k: int in range(n):
 		if k != i:
 			genes.append(boule_pion(k, n))
-	var sujets: Array[Vector4] = [boule_pion(i, n), boule_cloche(i, n), boule_coffre(Vector3(0, HAUT_PLATEAU, 0), 1.0)]
+	var sujets: Array[Vector4] = [boule_pion(i, n), boule_cloche(i, n), boule_coffre()]
 	return vue_sur("c%d/%d" % [i, n], sujets, genes)
-
-
-## Un duo (ou un trio), ses cloches et son coffre.
-static func vue_groupe(debut: int, nombre: int, n: int) -> Transform3D:
-	var genes: Array[Vector4] = []
-	var sujets: Array[Vector4] = [boule_coffre(place_coffre(debut, nombre, n, false), ECHELLE_DUO)]
-	for k: int in range(n):
-		if k >= debut and k < debut + nombre:
-			sujets.append(boule_pion(k, n))
-			sujets.append(boule_cloche(k, n))
-		else:
-			genes.append(boule_pion(k, n))
-	return vue_sur("g%d+%d/%d" % [debut, nombre, n], sujets, genes)

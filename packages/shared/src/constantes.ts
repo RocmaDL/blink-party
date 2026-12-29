@@ -60,6 +60,17 @@ export const OBJETS = [
 ] as const;
 export type IdObjet = (typeof OBJETS)[number];
 
-/** `vol_blink` : la Pie. Les quatre derniers : attractions de quartier (`serre`, `lunette`, `cueillette`) et centre (`citerne`). */
-export const TYPES_CASE = ["bleue", "rouge", "blink", "boutique", "chaos", "cadeau", "vol_blink", "depart", "serre", "lunette", "cueillette", "citerne"] as const;
+/** `petite` : case pas encore ouverte (evolution.ts), +2 pièces ; jamais dans le fichier du plateau. `vol_blink` : la Pie. Les quatre derniers : attractions de quartier (`serre`, `lunette`, `cueillette`) et centre (`citerne`). */
+export const TYPES_CASE = ["bleue", "rouge", "blink", "boutique", "chaos", "cadeau", "vol_blink", "depart", "serre", "lunette", "cueillette", "citerne", "petite"] as const;
 export type TypeCase = (typeof TYPES_CASE)[number];
+
+/** Le Capitaine peut jouer à la place d’un joueur endormi après ce temps d’attente (ms). */
+export const PASSER_APRES_MS = 30_000;
+/** Et si c’est le Capitaine qu’on attend, n’importe quel autre joueur le peut, un peu plus tard (ms). */
+export const PASSER_CAPITAINE_APRES_MS = 90_000;
+
+/** Au bout de combien de temps ce joueur peut passer pour ceux qu’on attend, ou `null` s’il ne le peut pas. */
+export function delaiPourPasser(joueurId: string, capitaineId: string | null, attendus: readonly string[]): number | null {
+  if (joueurId === capitaineId) return PASSER_APRES_MS;
+  return capitaineId !== null && attendus.includes(capitaineId) && !attendus.includes(joueurId) ? PASSER_CAPITAINE_APRES_MS : null;
+}

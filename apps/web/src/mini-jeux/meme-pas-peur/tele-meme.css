@@ -1,15 +1,16 @@
-/* Mème pas peur, écran de la télé : 1728 × 876 px de zone de jeu, 972 px quand un mème prend tout l’écran. */
-.mpp-tele-intro, .mpp-tele-ecriture, .mpp-tele-scene { --mpp-min: var(--tv-min); }
+/* Mème pas peur, écran de la télé : 1728 × 972 px, dont 120 px pour le bandeau du tour. Il en reste 828 au jeu. */
+.mpp-tele { width: 100%; height: 972px; display: grid; grid-template-rows: 120px minmax(0, 1fr); gap: var(--e-5); }
+.mpp-tele-intro, .mpp-tele-ecriture, .mpp-tele-scene, .mpp-tele-grille { --mpp-min: var(--tv-min); }
 .mpp-tele-intro { width: 100%; height: 100%; }
 /* Titre, mème, légende, temps, source : le mème prend ce que les autres laissent. */
-.mpp-tele-ecriture { height: 868px; display: flex; flex-direction: column; justify-content: center; gap: var(--e-4); }
+.mpp-tele-ecriture { height: 828px; display: flex; flex-direction: column; justify-content: center; gap: var(--e-4); }
 .mpp-tele-ecriture p { margin: 0; }
 
-/* Un mème montré à la table : 1728 × 972 px, sans la ligne du haut. L’état tout contre un mème haut ou carré, l’ensemble
-   au milieu. Un mème très étroit s’écarte un peu : à eux deux, ils tiennent 1300 px. */
+/* Un mème montré à la table. L’état tout contre un mème haut ou carré, l’ensemble au milieu. Un mème très étroit s’écarte
+   un peu : à eux deux, ils tiennent 1300 px. */
 .mpp-tele-scene {
-  --cote: min(1232px, 972px * var(--rapport));
-  height: 972px; display: grid; justify-content: center; gap: var(--e-5) max(var(--e-7), 1300px - 448px - var(--cote));
+  --cote: min(1232px, 828px * var(--rapport));
+  height: 828px; display: grid; justify-content: center; gap: var(--e-5) max(var(--e-7), 1300px - 448px - var(--cote));
   grid-template: "meme etat" minmax(0, 1fr) "meme source" auto / var(--cote) 448px;
 }
 .mpp-tele-scene > .mpp-place { grid-area: meme; }
@@ -22,28 +23,48 @@
 .mpp-tele-scene--large > .mpp-tele-source { align-self: end; }
 .mpp-tele-scene--large .mpp-tele-etat { flex-direction: row; align-items: center; justify-content: flex-start; gap: var(--e-7); }
 .mpp-tele-scene--large .mpp-tele-temps { flex: 1 1 0; }
-.mpp-tele-scene--large .mpp-tele-manche { order: 1; margin-left: auto; text-align: right; }
 
-.mpp-tele-manche { font: 700 var(--tv-texte)/1.15 var(--police-texte); color: var(--texte-doux); text-wrap: balance; }
-.mpp-tele-compte { font: 700 var(--tv-texte)/1.2 var(--police-texte); color: var(--texte-doux); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .mpp-tele-legende { font: 400 var(--tv-texte)/1.2 var(--police-texte); color: var(--texte-doux); text-wrap: balance; }
 .mpp-tele-legende b { font-weight: 700; color: var(--texte); }
 .mpp-tele-aucun { color: var(--texte-doux); }
 .mpp-tele-source { font: 400 var(--tv-min)/1.2 var(--police-texte); color: var(--texte-doux); }
 
 .mpp-tele-verdict { display: flex; flex-direction: column; align-items: flex-start; gap: var(--e-3); animation: mpp-tele-arrivee var(--d-moyen) var(--courbe-rebond) both; }
-.mpp-tele-auteur { font: 700 var(--tv-chiffre)/1.1 var(--police-texte); overflow-wrap: anywhere; }
 .mpp-tele-points { font: 800 calc(var(--tv-affiche) * 0.76)/1 var(--police-titre); white-space: nowrap; letter-spacing: var(--approche-titre); font-variant-numeric: tabular-nums; }
 .mpp-tele-votes { list-style: none; margin: var(--e-4) 0 0; padding: 0; display: grid; gap: var(--e-4); }
-.mpp-tele-votes > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-2); }
-.mpp-tele-votes .mpp-dessin { width: 60px; height: 60px; margin-right: var(--e-2); }
+.mpp-tele-votes > li { display: flex; align-items: center; gap: var(--e-3); font: 700 var(--tv-texte)/1.1 var(--police-texte); white-space: nowrap; }
+.mpp-tele-votes b { min-width: 1ch; font: 800 var(--tv-chiffre)/1 var(--police-titre); font-variant-numeric: tabular-nums; }
+.mpp-tele-votes > [data-aucun] { color: var(--texte-doux); }
+.mpp-tele-votes .mpp-dessin { width: 60px; height: 60px; }
 
 .mpp-tele-scene--large .mpp-tele-verdict { width: 100%; flex-direction: row; align-items: center; gap: var(--e-5); }
-.mpp-tele-scene--large .mpp-tele-auteur { font-size: var(--tv-texte); }
 .mpp-tele-scene--large .mpp-tele-points { font-size: var(--tv-titre); }
 .mpp-tele-scene--large .mpp-tele-votes { margin: 0 0 0 auto; display: flex; gap: var(--e-6); }
 
+/* Tous les mèmes de la manche. La hauteur de l’image, `--image`, vient de `placeCase` : elle sert aussi à savoir si les textes
+   tiennent à 36 px. La même au coup de cœur et au dévoilement : les mèmes ne bougent pas. */
+.mpp-tele-grille {
+  height: 796px; margin: 0; padding: 0; list-style: none; display: grid; gap: var(--e-5); justify-content: center; align-content: start;
+  grid-template-columns: repeat(var(--colonnes), minmax(0, 1fr)); grid-auto-rows: auto;
+}
+/* À sept et huit : la deuxième rangée commence toujours 414 px plus bas, que la première porte un numéro (60 px) ou une signature
+   sur deux lignes (88 px). Sans minuteur, la seconde signature descend un peu sous les 796 px : elle a jusqu’à 828. */
+.mpp-tele-grille--serree { gap: var(--e-2) var(--e-5); grid-template-rows: 406px auto; }
+.mpp-tele-case { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--e-2); }
+.mpp-tele-case > .mpp-place { flex: none; height: var(--image); }
+.mpp-tele-signature { flex: none; height: 60px; margin: 0; display: flex; align-items: center; justify-content: center; gap: var(--e-3); font: 700 var(--tv-min)/40px var(--police-texte); white-space: nowrap; }
+.mpp-tele-grille--serree .mpp-tele-signature--signee { height: 88px; flex-wrap: wrap; align-content: center; gap: 0 var(--e-3); }
+.mpp-tele-numero { font: 800 var(--tv-chiffre)/1 var(--police-titre); font-variant-numeric: tabular-nums; }
+.mpp-tele-auteur { display: flex; align-items: center; gap: var(--e-2); min-width: 0; }
+.mpp-tele-coeurs { display: inline-flex; align-items: center; gap: var(--e-1); font-variant-numeric: tabular-nums; }
+.mpp-tele-coeurs .mpp-dessin { width: 36px; height: 36px; color: var(--c-store); }
+.mpp-tele-gain { font: 800 var(--tv-min)/1 var(--police-titre); font-variant-numeric: tabular-nums; }
+.mpp-tele-signature--signee > * { animation: mpp-tele-arrivee var(--d-moyen) var(--courbe-rebond) calc(var(--rang) * 90ms) both; }
+/* Le préféré de la manche : un cadre à la couleur de son auteur. */
+.mpp-tele-case--premiere .mpp-meme { outline: 8px solid var(--joueur); outline-offset: 0; }
+.mpp-tele-fin { margin-top: 12px; }
+
 @keyframes mpp-tele-arrivee { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .mpp-tele-verdict { animation: none; }
+  .mpp-tele-verdict, .mpp-tele-signature--signee > * { animation: none; }
 }

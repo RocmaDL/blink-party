@@ -61,6 +61,11 @@ func baisser(db: float, duree: float) -> void:
 	_js.baisser(db, duree)
 
 
+## Une voix parle : la musique et l’ambiance passent dessous, tout le temps qu’elle dure.
+func voix(active: bool, db: float) -> void:
+	_js.voix(active, db)
+
+
 func couper(muet: bool) -> void:
 	_js.couper(muet)
 
@@ -74,7 +79,8 @@ const SOURCE: String = """
   let ctx;
   try { ctx = new Classe({ sampleRate: 32000 }); } catch (e) { ctx = new Classe(); }
   const gain = (vers, v) => { const g = ctx.createGain(); g.gain.value = v; g.connect(vers); return g; };
-  const sortie = gain(ctx.destination, 1), effets = gain(sortie, 1), baisse = gain(sortie, 1);
+  // `fonds` porte la musique et l’ambiance : une voix les fait passer dessous sans toucher aux effets
+  const sortie = gain(ctx.destination, 1), effets = gain(sortie, 1), fonds = gain(sortie, 1), baisse = gain(fonds, 1);
   const tampons = new Map(), prets = new Map(), rates = new Set(), voies = new Map(), couches = new Map();
   let creux = { db: 0, fin: 0 };
 
@@ -157,7 +163,7 @@ const SOURCE: String = """
         if (!b || voies.get(voie) !== m) return;
         const q = ctx.currentTime + 0.08;
         m.t0 = q - debut;
-        m.lecteur = lancer(b, voie === 'musique' ? baisse : sortie, q, debut, duree, volume, repete ? 1.2 : 0.05, repete);
+        m.lecteur = lancer(b, voie === 'musique' ? baisse : fonds, q, debut, duree, volume, repete ? 1.2 : 0.05, repete);
         if (voie === 'musique') for (const r of couches.keys()) poserCouche(r);
       });
     },
@@ -174,11 +180,12 @@ const SOURCE: String = """
       p.setTargetAtTime(Math.pow(10, -creux.db / 20), t, 0.05);
       p.setTargetAtTime(1, creux.fin, 0.35);
     },
+    voix(active, db) { fonds.gain.setTargetAtTime(active ? Math.pow(10, -db / 20) : 1, ctx.currentTime, active ? 0.08 : 0.4); },
     couper(muet) { sortie.gain.setTargetAtTime(muet ? 0 : 1, ctx.currentTime, 0.05); },
     etat() {
       const m = voies.get('musique');
       return JSON.stringify({ ctx: ctx.state, taux: ctx.sampleRate, musique: m && m.lecteur ? m.cle : '', couches: Object.fromEntries([...couches].map(([r, c]) => [r, c.joue ? c.joue.cle : ''])),
-        baisse: baisse.gain.value, tampons: [...prets].reduce((n, [, b]) => n + b.length * b.numberOfChannels * 4, 0), rates: [...rates] });
+        baisse: baisse.gain.value, fonds: fonds.gain.value, tampons: [...prets].reduce((n, [, b]) => n + b.length * b.numberOfChannels * 4, 0), rates: [...rates] });
     },
   };
 })();

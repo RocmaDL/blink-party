@@ -28,7 +28,7 @@ export function TelephoneMiroir() {
   return (
     <div inert>
       {vu && (
-        <EcranTelephone key={vu.prive.joueurId} etat={vu.etat} prive={vu.prive} statut="connecte" vueMiniJeu={null} erreur={null} envoyer={rien} rejoindre={rien} maintenant={maintenant} />
+        <EcranTelephone miroir key={vu.prive.joueurId} etat={vu.etat} prive={vu.prive} statut="connecte" vueMiniJeu={null} erreur={null} envoyer={rien} rejoindre={rien} maintenant={maintenant} />
       )}
     </div>
   );

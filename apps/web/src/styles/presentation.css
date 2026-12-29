@@ -1,0 +1,35 @@
+/* Films de présentation et entraînement, télé puis téléphone. Le reste vient des composants et des styles du mini-jeu. */
+
+/* ---------- Télé ---------- */
+/* Au-dessus de tout écran de jeu ; sous la pause, les corrections annoncées et les paupières. */
+.presentation { position: absolute; inset: 0; z-index: calc(var(--z-paupieres) - 3); overflow: hidden; }
+.presentation__film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--c-rue); visibility: hidden; }
+.presentation__film--visible { visibility: visible; }
+.presentation__dessin { display: grid; place-items: center; }
+.presentation__dessin svg { overflow: visible; }
+.presentation__objets { display: flex; justify-content: center; gap: 40px; }
+.presentation__passer { position: absolute; right: var(--tv-marge-x); bottom: var(--tv-marge-y); padding: var(--e-2) var(--e-5); border-radius: var(--r-pastille); background: var(--c-nuit); color: var(--c-lampe); font: 700 var(--tv-min)/1.2 var(--police-texte); font-variant-numeric: tabular-nums; }
+
+/* Couleur lampe, bord à bord : ce n’est la couleur d’aucun joueur, on ne le prend pas pour « à qui de jouer ». */
+.essai-tele { position: absolute; z-index: var(--z-hud); left: var(--tv-marge-x); right: var(--tv-marge-x); top: var(--tv-marge-y); height: 76px; padding: 0 var(--e-6); display: flex; align-items: center; justify-content: space-between; gap: var(--e-6); border-radius: var(--r-panneau); background: var(--c-lampe); color: var(--c-nuit); font: 700 var(--tv-texte)/1 var(--police-texte); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.essai-tele b { font: 800 1em/1 var(--police-titre); text-transform: uppercase; }
+.essai-tele--bord { left: 0; right: 0; top: 0; box-sizing: border-box; height: var(--tv-marge-y); padding: 0 var(--tv-marge-x); border-bottom: 6px solid var(--c-nuit); border-radius: 0; font-size: var(--tv-min); }
+
+/* ---------- Téléphone ---------- */
+.presentation-tel__resume { max-width: 22ch; font: 700 22px/1.35 var(--police-texte); text-align: center; text-wrap: balance; }
+.passer-vote { min-height: 56px; }
+.passer-vote > span { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.essai-tel { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); padding: var(--e-1) var(--e-3) var(--e-1) var(--tel-marge); background: var(--c-lampe); color: var(--c-nuit); }
+.essai-tel p { min-width: 0; font: 700 var(--tel-texte)/1.2 var(--police-texte); }
+.essai-tel b { display: block; font: 800 var(--tel-texte)/1.2 var(--police-titre); text-transform: uppercase; }
+/* Le bouton tient à côté du mot jusqu’à 360 px de large : le compte des votes passe sous le texte. */
+.tel .essai-tel .passer-vote { flex: none; gap: var(--e-2); padding: 0 var(--e-3); border-color: var(--c-nuit); color: var(--c-nuit); font: 700 var(--tel-texte)/1.15 var(--police-texte); }
+.essai-tel .passer-vote > span { max-width: 5.6em; white-space: normal; }
+.essai-tel .passer-vote > svg { display: none; }
+/* Plus étroit encore, « Entraînement » prend la police du texte : le mot entier tient à côté du bouton. */
+@media (max-width: 359px) { .essai-tel b { font-family: var(--police-texte); } }
+/* Clavier ouvert : il ne reste qu’un tiers d’écran au jeu. Une ligne suffit, voter attendra. */
+.tel:has(input:focus, textarea:focus) .essai-tel { padding-block: 2px; justify-content: center; }
+.tel:has(input:focus, textarea:focus) .essai-tel b { display: inline; }
+.tel:has(input:focus, textarea:focus) .essai-tel .passer-vote { display: none; }

@@ -7,19 +7,23 @@
 // NON enregistré en production : il n’entre au registre que si `BLINK_MINI_JEUX_EXEMPLES=1` (voir ../index.ts), et la
 // page /dev/mini-jeu le propose toujours. Voir docs/mini-jeux/README.md.
 import type { BotMiniJeu, ContexteMiniJeu, IdJoueur, InstanceMiniJeu, ModuleMiniJeu, ResultatMiniJeu } from "../contrat.js";
+import { derniereManche, dureeJeuManches } from "../manches.js";
 import { S } from "../schema.js";
 
 export const ID_CIBLES = "exemple-cibles";
-/** 12 vagues de 12 cibles : 5 minutes. Le téléphone ne reçoit que la vague en cours. */
+/** 5 vagues (les « manches ») de 12 cibles, une seule à l’entraînement. Le téléphone ne reçoit que la vague en cours. */
 const CIBLES_PAR_VAGUE = 12;
-const VAGUES = 12;
-const NOMBRE_CIBLES = CIBLES_PAR_VAGUE * VAGUES;
+const VAGUES = 5;
 const ECART_MS = 2100;
 /** Durée pendant laquelle une cible reste touchable (ms). */
 const VISIBLE_MS = 1800;
 /** Marge accordée à la latence réseau (ms). */
 const GRACE_MS = 300;
-const DUREE_JEU_S = 305;
+/** Première cible, et tirage de l’instant de chacune. */
+const DEBUT_MS = 1500;
+const ALEA_MS = 400;
+/** Garde-fou à déclarer : toutes les vagues, et la marge de `dureeJeuManches`. */
+const DUREE_JEU_S = dureeJeuManches(VAGUES, CIBLES_PAR_VAGUE * ECART_MS);
 
 export interface Cible {
   id: number;
@@ -42,13 +46,13 @@ function generateur(graine: number): () => number {
 }
 
 /** Les mêmes cibles pour tout le monde (et pour les bots), dérivées de la graine du tour. */
-export function genererCibles(graine: number): Cible[] {
+export function genererCibles(graine: number, vagues = VAGUES): Cible[] {
   const r = generateur(graine ^ 0x5eed);
-  return Array.from({ length: NOMBRE_CIBLES }, (_, id) => ({
+  return Array.from({ length: CIBLES_PAR_VAGUE * vagues }, (_, id) => ({
     id,
     x: Math.round((0.1 + r() * 0.8) * 1000) / 1000,
     y: Math.round((0.15 + r() * 0.7) * 1000) / 1000,
-    apparaitMs: 1500 + id * ECART_MS + Math.floor(r() * 400),
+    apparaitMs: DEBUT_MS + id * ECART_MS + Math.floor(r() * ALEA_MS),
   }));
 }
 
@@ -80,6 +84,7 @@ export const cibles: ModuleMiniJeu = {
     rappelEnUnePhrase: { fr: RAPPEL },
     joueursMin: 3,
     joueursMax: 8,
+    manches: VAGUES,
     dureeJeuSecondes: DUREE_JEU_S,
     dureeMaxSecondes: DUREE_JEU_S + 30,
     retourAutorise: true,
@@ -90,7 +95,7 @@ export const cibles: ModuleMiniJeu = {
   },
 
   creer(ctx: ContexteMiniJeu): InstanceMiniJeu {
-    const liste = genererCibles(ctx.graine);
+    const liste = genererCibles(ctx.graine, ctx.manches);
     const ids = ctx.joueurs.map((j) => j.id);
     const scores = new Map<IdJoueur, number>(ids.map((id) => [id, 0]));
     const touchees = new Map<IdJoueur, Set<number>>(ids.map((id) => [id, new Set()]));
@@ -121,12 +126,19 @@ export const cibles: ModuleMiniJeu = {
       });
     };
 
-    /** Vague suivante : dès que la dernière cible de celle-ci s’est éteinte. */
+    /** Heure où la dernière cible de cette vague s’éteint. */
+    const finVagueA = (numero: number): number => debutA + (liste[(numero + 1) * CIBLES_PAR_VAGUE - 1]?.apparaitMs ?? 0) + VISIBLE_MS;
+
+    /** Vague suivante, ou fin du jeu après la dernière. */
     const programmer = (): void => {
-      const derniere = liste[(vague + 1) * CIBLES_PAR_VAGUE - 1];
-      if (!derniere || vague + 1 >= VAGUES) return;
-      ctx.horloge.apres(Math.max(0, debutA + derniere.apparaitMs + VISIBLE_MS - ctx.horloge.maintenant()), () => {
+      // Un appui parti à temps peut arriver un peu après l’extinction : on l’attend avant de finir.
+      const derniere = derniereManche(ctx, vague + 1);
+      ctx.horloge.apres(Math.max(0, finVagueA(vague) + (derniere ? GRACE_MS : 0) - ctx.horloge.maintenant()), () => {
         if (!phaseJeu) return;
+        if (derniere) {
+          ctx.signaler.jeuTermine();
+          return;
+        }
         vague++;
         for (const id of ids) afficherTelephone(id);
         programmer();
@@ -142,7 +154,7 @@ export const cibles: ModuleMiniJeu = {
       demarrerJeu() {
         phaseJeu = true;
         debutA = ctx.horloge.maintenant();
-        finA = ctx.finJeuA() ?? debutA + DUREE_JEU_S * 1000;
+        finA = Math.min(finVagueA(ctx.manches - 1) + GRACE_MS, ctx.finJeuA() ?? Infinity);
         afficherTele();
         for (const id of ids) afficherTelephone(id);
         programmer();
@@ -160,7 +172,7 @@ export const cibles: ModuleMiniJeu = {
         if (ecoule < 0 || ecoule > VISIBLE_MS + GRACE_MS) return undefined; // pas visible : ignoré
         deja.add(cible);
         const rapidite = Math.max(0, 1 - ecoule / VISIBLE_MS);
-        const valeur = c.id >= NOMBRE_CIBLES - CIBLES_PAR_VAGUE ? 2 : 1;
+        const valeur = !ctx.entrainement && c.id >= liste.length - CIBLES_PAR_VAGUE ? 2 : 1;
         scores.set(joueur, (scores.get(joueur) ?? 0) + valeur * (10 + Math.round(10 * rapidite)));
         afficherTele();
         afficherTelephone(joueur);
@@ -194,7 +206,7 @@ export const cibles: ModuleMiniJeu = {
     };
   },
 
-  messages: S.objet({ cible: S.entier(0, NOMBRE_CIBLES - 1) }),
+  messages: S.objet({ cible: S.entier(0, CIBLES_PAR_VAGUE * VAGUES - 1) }),
 
   vues: {
     tele: S.ou(

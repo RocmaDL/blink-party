@@ -1,22 +1,27 @@
 "use client";
 
-// Vue de secours de la télé : la table et ses coffres sans Godot. En temps normal, le moteur du plateau joue la scène en 3D et
+// Vue de secours de la télé : la table et son coffre sans Godot. En temps normal, le moteur du plateau joue la scène en 3D et
 // cette vue ne sert qu’à l’intro et au classement final. Godot absent ou en panne, elle suffit pour suivre et jouer.
-// Aucun choix n’y paraît avant que sa cloche ne soit levée.
+// Aucun choix n’y paraît avant que sa cloche ne soit levée. La voix off est dans voix.ts : c’est la page qui la dit.
 
 import type { ReactNode } from "react";
-import type { ChoixPomme, IdJoueur, VueTelePomme } from "@blink/shared";
-import { BlocTitre, Classement, Colonnes, ListeJoueurs, Minuteur, type JoueurAffiche } from "../../composants";
-import { insecables, nombre, pluriel, signe } from "../../lib/format";
+import type { IdJoueur, VueTelePomme } from "@blink/shared";
+import { BandeauTour, BlocTitre, Classement, Colonnes, ListeJoueurs, Minuteur, type JoueurAffiche } from "../../composants";
+import { insecables, pluriel, signe } from "../../lib/format";
 import { useFractionRestante } from "../../lib/horloge";
 import type { PropsMiniJeuTele } from "../types";
 import { lireVue } from "../vue";
 import { DessinChoix, DessinCloche, DessinCoffre } from "./dessins";
-import { clochesLevees, coupDe, enumerer, ISSUES, ordreDesCloches, promesseDe, titreVerdict, type VueJeuTele } from "./logique";
+import { enPieces, gesteDe, ISSUES, mainsOuvertes, type VueJeuTele } from "./logique";
 import "./tele-pomme.css";
 
 type JoueurDe = (id: IdJoueur) => JoueurAffiche & { id: string };
 type LigneTele = { statut?: string; valeur?: ReactNode; accent?: "aucun" | "partiel" | "fait" };
+interface PropsTable {
+  v: VueJeuTele;
+  joueurDe: JoueurDe;
+  maintenant: () => number;
+}
 
 export function Tele({ vue, etat, maintenant }: PropsMiniJeuTele) {
   const v = lireVue<VueTelePomme>(vue, ["intro", "jeu", "resultats"]);
@@ -34,98 +39,103 @@ export function Tele({ vue, etat, maintenant }: PropsMiniJeuTele) {
     );
   }
   if (v.etape === "resultats") {
-    return (
-      <Classement
-        variante="ecran"
-        unite="pièces"
-        issue={v.issue}
-        lignes={v.classement.map((c) => ({ joueur: joueurDe(c.joueurId), detail: `${pluriel(c.rafles, "rafle", "rafles")}, ${pluriel(c.mensonges, "mensonge", "mensonges")}`, valeur: c.pieces }))}
-      />
-    );
+    return <Classement variante="ecran" surtitre="Pièces en chocolat" issue={v.issue} lignes={v.classement.map((c) => ({ joueur: joueurDe(c.joueurId), detail: pluriel(c.rafles, "rafle", "rafles"), valeur: c.pieces }))} />;
   }
-  if (v.mode === "revelation") return <TeleCloches key={v.manche.numero} v={v} joueurDe={joueurDe} maintenant={maintenant} />;
-  return <TeleTable v={v} joueurDe={joueurDe} maintenant={maintenant} />;
+  const props = { v, joueurDe, maintenant };
+  if (v.mode === "choix") return <TeleChoix {...props} />;
+  if (v.mode === "revelation") return <TeleCloches key={`${v.entrainement}-${v.manche.numero}`} {...props} />;
+  return <TeleCoffre {...props} />;
 }
 
-/** Les joueurs, coffre par coffre : à deux, chaque paire a son cadre et son nombre de pièces. */
-function TeleCoffres({ v, joueurDe, etiquette, ligneDe }: { v: VueJeuTele; joueurDe: JoueurDe; etiquette: string; ligneDe: (id: IdJoueur) => LigneTele }) {
-  const lignes = (ids: readonly IdJoueur[]) => ids.map((id) => ({ joueur: joueurDe(id), ...ligneDe(id) }));
-  if (v.manche.format === "table") return <ListeJoueurs etiquette={etiquette} lignes={lignes(v.joueurs.map((j) => j.joueurId))} />;
+/** Le bandeau du tour, puis le sujet à gauche et les joueurs à droite. À sept ou huit, leurs lignes se serrent. */
+function Table({ v, joueurDe, bandeau, image, surtitre, titre, sousTitre, minuteur, etiquette, large = false, ligneDe }: Pick<PropsTable, "v" | "joueurDe"> & {
+  bandeau: ReactNode;
+  image: ReactNode;
+  surtitre?: string;
+  titre: string;
+  sousTitre?: string;
+  minuteur?: ReactNode;
+  etiquette: string;
+  /** Plus de place à droite : le gain et le total tiennent à côté du plus long pseudo. */
+  large?: boolean;
+  ligneDe: (id: IdJoueur) => LigneTele;
+}) {
   return (
-    <div className="pom-tele-coffres">
-      {v.groupes.map((g) => (
-        <div key={g.membres.join()} className="pom-tele-coffre">
-          <ListeJoueurs variante="compacte" etiquette={`${etiquette}, coffre de ${enumerer(g.membres.map((id) => joueurDe(id).pseudo))}`} lignes={lignes(g.membres)} />
-          <p className="pom-tele-coffre__pieces"><DessinCoffre /><b>{g.coffre}</b></p>
-        </div>
-      ))}
+    <div className="pom-tele">
+      {bandeau}
+      <Colonnes
+        variante={large ? "classement" : "moities"}
+        gauche={
+          <div className="pom-tele-table">
+            <BlocTitre surtitre={surtitre} titre={titre} media={<span className="pom-tele-image">{image}</span>} sousTitre={sousTitre && insecables(sousTitre)} />
+            {minuteur}
+          </div>
+        }
+        droite={<ListeJoueurs variante={v.joueurs.length > 6 ? "compacte" : "cartes"} etiquette={etiquette} lignes={v.joueurs.map(({ joueurId }) => ({ joueur: joueurDe(joueurId), ...ligneDe(joueurId) }))} />}
+      />
     </div>
   );
 }
 
-/** Annonce, parole, choix et bilan. */
-function TeleTable({ v, joueurDe, maintenant }: { v: VueJeuTele; joueurDe: JoueurDe; maintenant: () => number }) {
-  const { manche, mode } = v;
-  const coup = coupDe(manche);
-  const minutee = mode === "parole" || mode === "choix";
-  const nomDe = (id: IdJoueur) => joueurDe(id).pseudo;
-  const ligneDe = (id: IdJoueur): LigneTele => {
-    if (mode === "annonce") return { valeur: nombre(v.joueurs.find((j) => j.joueurId === id)?.pieces ?? 0) };
-    if (mode === "bilan") {
-      const d = ordreDesCloches(v.verdicts).find((x) => x.joueurId === id);
-      return d ? { statut: d.tenue === false ? "a menti" : d.choix === "rafle" ? "a raflé" : "a partagé", valeur: d.gain > 0 ? signe(d.gain) : 0, accent: d.gain > 0 ? "partiel" : "aucun" } : {};
-    }
-    const promesse = v.promesses.find((p) => p.joueurId === id)?.promesse;
-    return { statut: promesse && promesseDe(promesse).annonce, accent: mode === "choix" && v.ontChoisi.includes(id) ? "fait" : "aucun" };
-  };
+/** Le coffre arrive, puis, une fois les cloches levées, le verdict et le compte de chacun. */
+function TeleCoffre({ v, joueurDe }: PropsTable) {
+  const { manche, verdict } = v;
+  const serre = v.joueurs.length > 6;
+  const total = (id: IdJoueur) => v.joueurs.find((j) => j.joueurId === id)?.pieces ?? 0;
+  if (!verdict) {
+    return (
+      <Table
+        v={v} joueurDe={joueurDe} etiquette="Pièces"
+        bandeau={<BandeauTour variante="attente" consigne="Le coffre arrive" />}
+        image={<DessinCoffre />} surtitre={manche.titre} titre={`${enPieces(v.coffre)} dans le coffre`} sousTitre={v.phrase}
+        ligneDe={(id) => ({ valeur: enPieces(total(id)) })}
+      />
+    );
+  }
   return (
-    <Colonnes
-      gauche={
-        <div className="pom-tele-table">
-          <BlocTitre surtitre={[manche.titre, coup?.nom.toLowerCase()].filter(Boolean).join(", ")} titre={titreDe(v, nomDe)} media={<span className={`pom-tele-image ${minutee ? "pom-tele-image--minutee" : ""}`}>{mode === "choix" ? <DessinCloche /> : <DessinCoffre />}</span>} sousTitre={insecables(mode === "annonce" && coup ? coup.texte : v.phrase)} />
-          {minutee && <Minuteur finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} />}
-        </div>
-      }
-      droite={<TeleCoffres v={v} joueurDe={joueurDe} ligneDe={ligneDe} etiquette={mode === "annonce" ? "Pièces" : mode === "bilan" ? "Gains" : "Promesses"} />}
+    <Table
+      v={v} joueurDe={joueurDe} etiquette="Gains et totaux" large
+      bandeau={<BandeauTour variante="attente" consigne={`${manche.titre}, ${enPieces(v.coffre)}`} />}
+      image={verdict.issue === "partage" ? <DessinChoix quoi="partage" /> : verdict.issue === "rafle" ? <DessinChoix quoi="rafle" /> : <DessinCoffre />}
+      titre={verdict.titre} sousTitre={verdict.detail}
+      ligneDe={(id) => {
+        const main = verdict.mains.find((x) => x.joueurId === id);
+        const gain = main?.gain ?? 0;
+        const geste = main && (serre ? gesteDe(main) : <><span className="sr-only">{gesteDe(main)}</span><span className="pom-tele-signe">{main.aChoisi ? <DessinChoix quoi={main.choix} /> : <DessinCloche />}</span></>);
+        return { valeur: <>{geste && <span className="pom-tele-geste">{geste}</span>}<span className={gain < 0 ? "pom-tele-gain pom-tele-perte" : "pom-tele-gain"}>{gain === 0 ? "0" : signe(gain)}</span><span className="pom-tele-total">{enPieces(total(id))}</span></>, accent: gain > 0 ? "partiel" : "aucun" };
+      }}
     />
   );
 }
 
-function titreDe(v: VueJeuTele, nomDe: (id: IdJoueur) => string): string {
-  if (v.mode === "choix") return v.fuite === null ? "Partager ou rafler\u00a0?" : `${pluriel(v.fuite, "main vise", "mains visent")} le coffre`;
-  if (v.mode === "parole") return "Promettez ce que vous voulez";
-  if (v.mode === "annonce") return v.manche.format === "duo" ? "Face à face" : `${pluriel(v.groupes[0]?.coffre ?? 0, "pièce", "pièces")} dans le coffre`;
-  const [premier] = v.verdicts;
-  if (v.verdicts.length === 1 && premier) return titreVerdict(premier, nomDe);
-  const partages = v.verdicts.filter((x) => x.issue === "partage").length;
-  return partages === 0 ? "Aucun coffre partagé" : `${pluriel(partages, "coffre partagé", "coffres partagés")} sur ${v.verdicts.length}`;
+/** Tout le monde joue : la télé dit qui a choisi, jamais quoi. */
+function TeleChoix({ v, joueurDe, maintenant }: PropsTable) {
+  return (
+    <Table
+      v={v} joueurDe={joueurDe} etiquette="Choix"
+      bandeau={<BandeauTour variante="tous" repondu={v.ontChoisi.length} attendus={v.attendus} />}
+      image={<DessinCloche />} surtitre={`${v.manche.titre}, ${enPieces(v.coffre)}`} titre={"Partager ou rafler\u00a0?"} sousTitre={v.phrase}
+      minuteur={<Minuteur discret finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} />}
+      ligneDe={(id) => ({ accent: v.ontChoisi.includes(id) ? "fait" : "aucun" })}
+    />
+  );
 }
 
-const CHOIX_LEVE: Record<ChoixPomme, string> = { partage: "partage", rafle: "rafle" };
-
 /** Révélation : une cloche après l’autre, à l’heure du serveur. */
-function TeleCloches({ v, joueurDe, maintenant }: { v: VueJeuTele; joueurDe: JoueurDe; maintenant: () => number }) {
-  const cloches = ordreDesCloches(v.verdicts);
-  const levees = clochesLevees(cloches.length, useFractionRestante(v.finA, v.dureeMs, maintenant), v.dureeMs);
-  const vues = cloches.slice(0, levees);
-  const derniere = vues.at(-1);
-  const ligneDe = (id: IdJoueur): LigneTele => {
-    const d = vues.find((x) => x.joueurId === id);
-    return d ? { statut: CHOIX_LEVE[d.choix], valeur: <span className="pom-tele-signe"><DessinChoix quoi={d.choix} /></span>, accent: d === derniere ? "fait" : "partiel" } : { valeur: <span className="pom-tele-signe"><DessinCloche /></span> };
-  };
+function TeleCloches({ v, joueurDe, maintenant }: PropsTable) {
+  const ouvertes = mainsOuvertes(v.verdict?.mains ?? [], useFractionRestante(v.finA, v.dureeMs, maintenant), v.dureeMs);
+  const derniere = ouvertes.at(-1);
   return (
-    <Colonnes
-      gauche={
-        <div className="pom-tele-table">
-          <BlocTitre
-            surtitre={v.manche.titre}
-            titre={derniere ? `${joueurDe(derniere.joueurId).pseudo} ${CHOIX_LEVE[derniere.choix]}` : "Les cloches se lèvent"}
-            media={<span className="pom-tele-image" key={levees}>{derniere ? <DessinChoix quoi={derniere.choix} /> : <DessinCloche />}</span>}
-            sousTitre={derniere?.tenue === false ? "Promesse rompue." : derniere?.tenue ? "Promesse tenue." : undefined}
-          />
-        </div>
-      }
-      droite={<TeleCoffres v={v} joueurDe={joueurDe} ligneDe={ligneDe} etiquette="Choix dévoilés" />}
+    <Table
+      v={v} joueurDe={joueurDe} etiquette="Choix dévoilés"
+      bandeau={<BandeauTour variante="attente" consigne="Les cloches se lèvent" />}
+      image={<span key={ouvertes.length}>{derniere?.aChoisi ? <DessinChoix quoi={derniere.choix} /> : <DessinCloche />}</span>}
+      surtitre={`${v.manche.titre}, ${enPieces(v.coffre)}`}
+      titre={derniere ? `${joueurDe(derniere.joueurId).pseudo} ${gesteDe(derniere)}` : "Qui a raflé\u00a0?"}
+      ligneDe={(id) => {
+        const main = ouvertes.find((x) => x.joueurId === id);
+        return { statut: main && gesteDe(main), valeur: <span className="pom-tele-signe">{main?.aChoisi ? <DessinChoix quoi={main.choix} /> : <DessinCloche />}</span>, accent: !main ? "aucun" : main === derniere ? "fait" : "partiel" };
+      }}
     />
   );
 }

@@ -19,7 +19,7 @@ import {
 import { chargerConfig, urlServeur } from "./config";
 import { HeureServeur } from "./heure-serveur";
 import { surveillerVersion } from "./version-site";
-import { CODE_FERMETURE_AUTRE_ONGLET, CODE_REFUS_JETON, attenteReconnexion, doitRelancerAuRetour, estPartiePleine, garderNeufs, introuvableDefinitif, quatre001Definitif, reconnecterSoiMeme, sansPlace, type DebutConnexion, estRefusJetonTele, garderJetonTele, lireJetonTele } from "./reconnexion";
+import { CODE_FERMETURE_AUTRE_ONGLET, CODE_REFUS_JETON, ENTREE_MAX_MS, attenteReconnexion, avantDelai, doitRelancerAuRetour, estPartiePleine, garderNeufs, introuvableDefinitif, quatre001Definitif, reconnecterSoiMeme, sansPlace, sonder, type DebutConnexion, estRefusJetonTele, garderJetonTele, lireJetonTele } from "./reconnexion";
 
 export type StatutSalle = "connexion" | "connecte" | "reconnexion" | "introuvable" | "retire" | "parti" | "ailleurs" | "refuse";
 
@@ -255,7 +255,7 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
         if (deja) {
           room = deja.room;
         } else {
-          room = await client.joinById(code, entree);
+          room = await avantDelai(client.joinById(code, entree), ENTREE_MAX_MS, (tardive) => void tardive.leave());
         }
         if (!actif) {
           if (!deja) void room.leave();
@@ -322,7 +322,20 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
 
     void joindre();
 
-    // Un téléphone qui sort de veille retente tout de suite.
+    /** Connexion fantôme (réseau coupé sans fermeture signalée) : on la ferme, et on rejoint sans attendre. */
+    const reprendre = (room: Room | null) => {
+      tentative = 0;
+      if (room) {
+        roomRef.current = null;
+        try { void room.leave(); } catch { /* déjà fermée */ }
+        setStatut("reconnexion");
+      }
+      if (minuteur) { clearTimeout(minuteur); minuteur = undefined; }
+      void joindre();
+    };
+
+    // Un téléphone qui sort de veille retente tout de suite. Sa connexion a l’air ouverte ? On demande au serveur.
+    let oublierSonde = () => {};
     const auRetour = () => {
       if (document.visibilityState !== "visible") return;
       const room = roomRef.current;
@@ -333,16 +346,13 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
         salleOuverte: room ? room.connection?.isOpen !== false : false,
         salleExiste: !!room,
       });
-      if (decision === "rien") return;
-      tentative = 0;
-      if (decision === "quitter-puis-joindre" && room) {
-        // Connexion fantôme (réseau coupé sans fermeture signalée) : on la ferme avant de rejoindre.
-        roomRef.current = null;
-        try { void room.leave(); } catch { /* déjà fermée */ }
-        setStatut("reconnexion");
+      oublierSonde();
+      if (decision !== "rien") reprendre(decision === "quitter-puis-joindre" ? room : null);
+      else if (room && actif && !retireRef.current) {
+        oublierSonde = sonder(room, () => {
+          if (actif && roomRef.current === room) reprendre(room);
+        });
       }
-      if (minuteur) { clearTimeout(minuteur); minuteur = undefined; }
-      void joindre();
     };
     document.addEventListener("visibilitychange", auRetour);
     window.addEventListener("online", auRetour);
@@ -350,6 +360,7 @@ export function useSalle(options: OptionsEntree & { code: string }): Salle {
     return () => {
       actif = false;
       if (minuteur) clearTimeout(minuteur);
+      oublierSonde();
       arreterVersion();
       document.removeEventListener("visibilitychange", auRetour);
       window.removeEventListener("online", auRetour);

@@ -125,8 +125,11 @@ static func resultat_de(pseudo: String, valeurs: Array, total: int) -> String:
 
 ## Nom d’une route, comme sur le téléphone : ce qu’on trouve au bout. « route principale », « vers la Serre », « navette vers
 ## le Port ». Une seule source pour les deux écrans : `nomsRoutes`, dans les données du plateau (« P02>B1a »).
+## Tant que les attractions ne sont pas ouvertes, aucune étiquette n’en parle : « autre chemin ».
 static func route(d: DonneesPlateau, de_case: String, vers: String) -> String:
 	var ecrit: String = str(d.noms_routes.get("%s>%s" % [de_case, vers], ""))
+	if ecrit != "" and not Evolution.ouverte("attractions", d.nouveautes) and _nomme_une_attraction(ecrit):
+		return AUTRE_CHEMIN
 	if ecrit != "":
 		return ecrit.left(1).to_lower() + ecrit.substr(1)
 	var n: int = d.navette_du_lien(de_case, vers)
@@ -138,6 +141,13 @@ static func route(d: DonneesPlateau, de_case: String, vers: String) -> String:
 		"ouest":
 			return LIEUX["verger"][1]
 	return "route principale" if vers.begins_with("P") else "détour"
+
+
+const AUTRE_CHEMIN: String = "autre chemin"
+
+
+static func _nomme_une_attraction(texte: String) -> bool:
+	return ATTRACTIONS.values().any(func(a: Array) -> bool: return texte.ends_with(str(a[0])))
 
 
 ## « Navettes ouvertes au Potager et à l’Observatoire. », pour l’annonce du tour ; "" si aucun vaisseau n’est à quai.
@@ -173,6 +183,8 @@ static func _prendre(r: String) -> String:
 		return "part " + r
 	if r == "route principale":
 		return "suit la route principale"
+	if r == AUTRE_CHEMIN:
+		return "prend l’autre chemin"
 	return ("prend le " if r == "détour" else "prend la ") + r
 
 
@@ -240,10 +252,30 @@ static func attraction(pseudo: String, id: String) -> String:
 	return "%s arrive %s." % [pseudo, (ATTRACTIONS.get(id, ["", "à une attraction"]) as Array)[1]]
 
 
-## Arrêté pile sur une attraction ou une Station sans pouvoir rien y prendre (trop pauvre, sac plein, plus de stock).
+## Où l’on peut entrer, étape « halte » : le joueur dit oui ou non sur son téléphone, rien ne bouge en attendant.
+static func halte(pseudo: String, h: Dictionary) -> String:
+	var lieu: String = str(h.get("lieu", ""))
+	if lieu == "boutique":
+		return "%s peut entrer à la boutique." % pseudo
+	if ATTRACTIONS.has(lieu):
+		return "%s peut entrer %s." % [pseudo, (ATTRACTIONS[lieu] as Array)[1]]
+	return choisit(pseudo)
+
+
+## Ligne calme qui remplace les comptes à rebours : personne n’est pressé.
+static func choisit(pseudo: String) -> String:
+	return "%s choisit…" % pseudo
+
+
+## Gros plan sur le Blink : il est à portée, le joueur dit s’il l’achète.
+static func blink_propose(pseudo: String, prix: int) -> String:
+	return typo("Blink à %s : %s achète ?" % [n_pieces(prix), pseudo])
+
+
+## Arrêté pile sur une attraction ou devant la boutique sans pouvoir rien y prendre (trop pauvre, sac plein, plus de stock).
 static func rien_a_portee(pseudo: String, type_case: String) -> String:
 	var id: Variant = Attractions.CASES.find_key(type_case)
-	return typo("%s : %s n’a rien à sa portée." % ["Station" if id == null else str((ATTRACTIONS[id] as Array)[0]), pseudo])
+	return typo("%s : %s n’a rien à sa portée." % ["La boutique" if id == null else str((ATTRACTIONS[id] as Array)[0]), pseudo])
 
 
 ## Pendant que le joueur choisit sur son téléphone.
@@ -431,8 +463,6 @@ static func pieces(groupe: Array, noms: Dictionary, double: bool = false) -> Str
 			return typo("Grand arrosage : %s." % " ; ".join(_par_montant(pertes, noms) + _par_montant(gains, noms, not pertes.is_empty())))
 		"case bleue", "case rouge":
 			titre += " ×2" if double else ""
-		"tarte":
-			titre = "Bonne tarte"
 		"échange de pièces":
 			titre = "Échange"
 	if not gains.is_empty() and not pertes.is_empty():
@@ -447,7 +477,10 @@ static func pieces(groupe: Array, noms: Dictionary, double: bool = false) -> Str
 			return typo("%s : %s offre %s à %d joueurs." % [titre, a, n_pieces(absi(int(gains[0].get("delta", 0)))), gains.size()])
 	if gains.is_empty() and pertes.size() == 1 and PRIX_PAYES.has(r):
 		return typo("%s : %s paie %s." % [titre, a, n_pieces(n)])
-	var qui: Array = _noms(gains if pertes.is_empty() else pertes, noms)
+	var cote: Array[Dictionary] = gains if pertes.is_empty() else pertes
+	if cote.any(func(e: Dictionary) -> bool: return e.get("delta") != cote[0].get("delta")) and not _un_seul(cote):    # l’impôt, la bombe : chacun sa part
+		return typo("%s : %s." % [titre, " ; ".join(_par_montant(cote, noms))])
+	var qui: Array = _noms(cote, noms)
 	var verbe: String = ("gagne" if pertes.is_empty() else "perd") if qui.size() == 1 else ("gagnent" if pertes.is_empty() else "perdent")
 	return typo("%s : %s %s %s." % [titre, liste(qui), verbe, n_pieces(n)])
 
@@ -497,7 +530,7 @@ static func _total(evs: Array[Dictionary]) -> int:
 	return t
 
 
-## Achats à la Station réglés d’un coup : « Station : Léa achète 2 objets pour 24 pièces. »
+## Achats à la boutique réglés d’un coup : « La boutique : Léa achète 2 objets pour 24 pièces. »
 static func achats(groupe: Array, noms: Dictionary) -> String:
 	var objets: int = 0
 	var total: int = 0
@@ -508,14 +541,14 @@ static func achats(groupe: Array, noms: Dictionary) -> String:
 		elif Regroupement.type_de(ev) == "objet_gagne":
 			objets += 1
 	var qui: String = nom(noms, (groupe[0] as Dictionary).get("joueurId"))
-	return typo("Station : %s achète %s pour %s." % [qui, "un objet" if objets < 2 else "%d objets" % objets, n_pieces(total)])
+	return typo("La boutique : %s achète %s pour %s." % [qui, "un objet" if objets < 2 else "%d objets" % objets, n_pieces(total)])
 
 
-## `restants` : pas qu’il reste au joueur s’il ne fait que passer devant la Station.
+## `restants` : pas qu’il reste au joueur s’il ne fait que passer devant la boutique.
 static func station(pseudo: String, restants: int = 0) -> String:
 	if restants <= 0:
-		return "%s fait ses achats à la Station." % pseudo
-	return "%s fait halte à la Station, encore %s ensuite." % [pseudo, n_cases(restants)]
+		return "%s fait ses achats à la boutique." % pseudo
+	return "%s fait halte à la boutique, encore %s ensuite." % [pseudo, n_cases(restants)]
 
 
 static func chaos(pseudo: String, libelle: String) -> String:
@@ -527,16 +560,16 @@ static func chaos(pseudo: String, libelle: String) -> String:
 ## `plafond` : au plus tant de pièces changent de main (0 : le serveur ne le dit pas).
 static func echange(a: String, b: String, plafond: int = 0) -> String:
 	if plafond <= 0:
-		return "%s et %s échangent leurs pièces." % [a, b]
+		return "%s et %s échangent toutes leurs pièces." % [a, b]
 	return typo("%s et %s échangent leurs pièces, %d au plus." % [a, b, plafond])
 
 
 static func objet_gagne(pseudo: String, source: String) -> String:
-	var titre: String = {"cadeau": "Case cadeau", "chaos": "Colis", "mini_jeu": "Mini-jeu", "station": "Station", "serre": "Serre", "evenement": "Événement"}.get(source, "Surprise")
+	var titre: String = {"cadeau": "Case cadeau", "chaos": "Colis", "mini_jeu": "Mini-jeu", "station": "La boutique", "serre": "Serre", "evenement": "Événement"}.get(source, "Surprise")
 	return typo("%s : %s reçoit un objet." % [titre, pseudo])
 
 
-## Un ou plusieurs joueurs en rattrapage, annoncés d’une seule phrase.
+## Un ou plusieurs joueurs en rattrapage, annoncés d’une seule phrase. « En boutique » à plusieurs : trois longs pseudos tiennent en deux lignes.
 static func rattrapage(groupe: Array, noms: Dictionary) -> String:
 	var premier: String = str((groupe[0] as Dictionary).get("description", "Rattrapage"))
 	if groupe.size() == 1 or not premier.contains(" est en rattrapage"):
@@ -544,4 +577,5 @@ static func rattrapage(groupe: Array, noms: Dictionary) -> String:
 	var qui: Array = []
 	for e: Variant in groupe:
 		qui.append(nom(noms, (e as Dictionary).get("joueurId")))
-	return typo(liste(qui) + " sont en rattrapage" + premier.substr(premier.find(" est en rattrapage") + " est en rattrapage".length()))
+	var gain: String = premier.substr(premier.find(" est en rattrapage") + " est en rattrapage".length())
+	return typo(liste(qui) + " sont en rattrapage" + gain.replace("à la boutique", "en boutique"))

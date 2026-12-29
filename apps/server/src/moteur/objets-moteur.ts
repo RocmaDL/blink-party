@@ -1,7 +1,7 @@
 // Objets (game-design/04) en tour par tour : un joueur n’utilise un objet que pendant l’étape « choix » de son
 // propre tour, avant son dé ; l’effet est appliqué tout de suite (plus de couches de résolution simultanée).
 import type { IdJoueur, IdObjet } from "@blink/shared";
-import { OBJETS } from "@blink/shared";
+import { OBJETS, dureeMs } from "@blink/shared";
 import { REGISTRE_OBJETS } from "../objets/index.js";
 import { ErreurJeu } from "./erreurs.js";
 import type { Partie } from "./partie.js";
@@ -94,6 +94,8 @@ export function utiliserObjet(
       effet: module.effet(ctx),
     });
   }
-  j.tour.evenementsChoix.push(...p.idsDepuis(avant));
+  const ids = p.idsDepuis(avant);
+  j.tour.evenementsChoix.push(...ids);
+  j.tour.evenementsChoixFinA = Math.max(p.horloge.maintenant(), j.tour.evenementsChoixFinA ?? 0) + ids.length * dureeMs("effet_case");
   p.signaler();
 }

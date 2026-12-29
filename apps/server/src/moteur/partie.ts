@@ -29,16 +29,28 @@ import type { ApiObjets, EvenementSansId } from "./api.js";
 import { creerApi } from "./api-moteur.js";
 import { ErreurJeu } from "./erreurs.js";
 import { executerAction } from "./actions.js";
+import { passerAttente } from "./attente-moteur.js";
 import type { Horloge, Minuteur } from "./horloge.js";
 import { HorlogePartie } from "./horloge-partie.js";
-import { marquerPret, passerIntroduction } from "./introduction.js";
+import { passerIntroduction } from "./introduction.js";
+import { reunirPassages } from "./notions.js";
 import { entrerPhase, reevaluerFermetures } from "./phases.js";
 import { GRAPHE, graphePourPlateauId, type GraphePlateau } from "./plateau.js";
-import { DUREES, REGLAGES, plafonnerTours, prixBlinkPour, toursPour, type Durees, type Reglages } from "./reglages.js";
+import { DUREES, REGLAGES, plafonnerTours, toursPour, type Durees, type Reglages } from "./reglages.js";
+import {
+  oublierPresentation,
+  presentationTeleArrivee,
+  recevoirPresentationTele,
+  recompterPresentation,
+  voterPresentation,
+  type PresentationEnCours,
+} from "./presentation-moteur.js";
+import { nettoyerPseudo } from "./pseudo.js";
+import { nouvelAlbum, type SouvenirsPartie } from "./souvenirs-moteur.js";
 import { recevoirFiniTele, replanifierAttenteTele, verifierAttenteTele, type AttenteTele } from "./synchro-tele.js";
 import type { EtatMoteur, JoueurEtat, StatsJoueur, TourJoueur } from "./types.js";
 import { construireEtatMiroir, construireEtatPrive, construireEtatPublic } from "./vues.js";
-import { abandonnerMiniJeu, messageMiniJeu, verifierMinimumMiniJeu } from "./mini-jeu-moteur.js";
+import { abandonnerMiniJeu, messageMiniJeu, recompterEntrainement, verifierMinimumMiniJeu, voterEntrainement } from "./mini-jeu-moteur.js";
 
 export interface EcouteurPartie {
   etat?(etat: EtatPublic): void;
@@ -52,6 +64,8 @@ export interface EcouteurPartie {
   instantane?(etat: EtatMoteur): void;
   /** Un joueur a validé son profil : à retenir pour son appareil. */
   profil?(appareilId: string, profil: { pseudo: string; astre: Astre; couleur: Couleur }): void;
+  /** Souvenirs d’un mini-jeu (dessins, mèmes), déjà vérifiés : à enregistrer pour l’album de la partie. */
+  souvenirs?(album: SouvenirsPartie): void;
 }
 
 export interface OptionsPartie {
@@ -143,6 +157,10 @@ export function nouveauTourJoueur(): TourJoueur {
 const PSEUDOS_BOTS = ["Orion", "Vega", "Nova", "Lyra", "Sirius", "Atlas", "Pixel", "Cosmo"];
 
 const DELAI_GRACE_CAPITAINE_MS = 60_000;
+/** Après un redémarrage du serveur, le temps laissé aux téléphones pour revenir avant de jouer à leur place. */
+const GRACE_REPRISE_MS = 15_000;
+/** Dit à la télé pendant ce temps-là. */
+const ATTENTE_RETOUR = "On attend que tout le monde revienne.";
 /** Temps d’affichage à la télé de « Léa devient Capitaine. » */
 const ANNONCE_CAPITAINE_MS = 6_000;
 
@@ -183,6 +201,10 @@ export class Partie {
   private nbTelesSansPlateau = 0;
   /** Attente du « fini » de la télé en cours (hors état sérialisé). */
   attenteTele: AttenteTele | null = null;
+  /** « Fini » de la télé reçus avant que le serveur ne les attende (hors état sérialisé, synchro-tele.ts). */
+  finisTele: string[] = [];
+  /** Suite et minuteur du film de présentation en cours (hors état sérialisé). */
+  presentationEnCours: PresentationEnCours | null = null;
   /** Notion présentée dans le lot d’événements en cours (hors état sérialisé) : lue puis vidée par `attendreTele`. */
   notionLot: { dureeMs: number; ids: string[] } | null = null;
   /** Minuteurs de la phase en cours, annulés à chaque changement de phase. */
@@ -190,11 +212,8 @@ export class Partie {
   minuteursBots: Minuteur[] = [];
   /** Délai de grâce du Capitaine déconnecté : à l’échéance, le rôle est réévalué. Survit aux changements de phase. */
   private minuteurCapitaine: Minuteur | null = null;
-  /**
-   * Échéance normale de l’étape du tour qui attend le joueur actif (heure de l’horloge), hors état sérialisé : un
-   * retour du joueur reprend cette échéance au lieu de relancer le délai complet (tour-joueur.ts).
-   */
-  echeanceEtapeA: number | null = null;
+  /** Coup des absents (et des bots en panne) sur la décision en cours, hors état sérialisé (attente-moteur.ts). */
+  minuteursAttente: Minuteur[] = [];
   /** Événements à diffuser au prochain envoi. */
   fileEvenements: Evenement[] = [];
   /** Effets de case différés (déplacements forcés, échanges), appliqués après les effets de case. */
@@ -240,11 +259,12 @@ export class Partie {
         toursTotal: 0,
         dureeMinutes: DUREE_MINUTES_DEFAUT,
         modeTest: false,
-        prixBlink: this.reglages.prix_blink,
         rattrapageActif: false,
         preset: "fete",
         introductionActive: true,
-        intro: null,
+        presentation: null,
+        presentationsVues: [],
+        souvenirs: null,
         notionsVues: [],
         notionEnCours: null,
         capitaineId: null,
@@ -307,9 +327,12 @@ export class Partie {
     copie.preset ??= "fete";
     // Nouvelle époque d’identifiants : les événements émis après la reprise ne répètent pas ceux d’avant l’arrêt.
     copie.epoqueEvenements = (copie.epoqueEvenements ?? 0) + 1;
-    // Instantané d’avant l’introduction et les notions : réglage actif, aucune notion vue, aucune étape en cours.
+    // Instantané d’avant l’introduction et les notions : réglage actif, aucune notion vue.
     copie.introductionActive ??= true;
-    copie.intro ??= null;
+    // La phase rejouée relance elle-même son film, s’il n’a pas déjà été vu.
+    copie.presentation = null;
+    copie.presentationsVues ??= [];
+    copie.souvenirs ??= null;
     copie.notionsVues ??= [];
     copie.notionEnCours ??= null;
     // Instantané d’avant les événements du plateau : aucun en cours, aucun déjà tiré.
@@ -350,17 +373,45 @@ export class Partie {
 
   /**
    * Partie reprise suspendue : aucun humain n’est encore revenu, la phase n’a pas été rejouée (aucun minuteur, aucun
-   * bot). Le premier humain qui revient (ou qui arrive) la relance (`relancerReprise`). Même état après un retour à une
+   * bot). Le premier humain qui revient (ou qui arrive) la relance (`relancerReprise`) ; un mini-jeu attend les autres. Même état après un retour à une
    * sauvegarde (moteur/secours.ts) : la phase est rejouée à la fin de la pause.
    */
   repriseEnAttente = false;
+  /** Jusqu’à cette heure, un humain déconnecté est seulement en train de revenir : rien ne se joue à sa place. */
+  graceJusquA = 0;
 
-  /** Relance une partie reprise suspendue : la phase en cours recommence à son début. */
-  relancerReprise(): void {
+  /** Court à partir du premier retour, tant qu’un mini-jeu repris attend le reste de la table. */
+  private minuteurReprise: Minuteur | null = null;
+
+  /**
+   * Relance une partie reprise suspendue : la phase en cours recommence à son début. Un mini-jeu se joue tous ensemble et
+   * n’attend personne une fois parti : il laisse d’abord aux autres `GRACE_REPRISE_MS` pour revenir, sauf si l’on force.
+   */
+  relancerReprise(force = false): void {
     if (!this.repriseEnAttente || this.enPause) return;
+    if (!force && this.s.phase === "mini_jeu" && this.humainsManquants() > 0) {
+      if (this.minuteurReprise) return;
+      this.annoncer(ATTENTE_RETOUR, GRACE_REPRISE_MS);
+      this.minuteurReprise = this.planifier(GRACE_REPRISE_MS, () => {
+        this.minuteurReprise = null;
+        // Tout le monde est reparti entre-temps : le prochain retour relancera.
+        if (this.s.joueurs.some((j) => !j.estBot && j.connecte)) this.relancerReprise(true);
+      });
+      return;
+    }
+    this.minuteurReprise?.annuler();
+    this.minuteurReprise = null;
+    for (const a of this.annonces) if (a.texte === ATTENTE_RETOUR) a.minuteur.annuler();
+    this.annonces = this.annonces.filter((a) => a.texte !== ATTENTE_RETOUR);
     this.repriseEnAttente = false;
+    this.graceJusquA = this.horloge.maintenant() + GRACE_REPRISE_MS;
     entrerPhase(this);
     this.signaler();
+  }
+
+  /** Joueurs humains de la table qui ne sont pas (encore) revenus. */
+  private humainsManquants(): number {
+    return this.s.joueurs.filter((j) => !j.estBot && !j.retire && j.profilValide && !j.connecte).length;
   }
 
   // ---------- Transactions et envoi ----------
@@ -541,7 +592,9 @@ export class Partie {
     for (const m of this.minuteursBots) m.annuler();
     this.minuteurs = [];
     this.minuteursBots = [];
+    this.minuteurReprise = null;
     this.attenteTele = null;
+    oublierPresentation(this);
   }
 
   /** Passe à la phase donnée : sauvegarde l’état d’avant l’entrée, puis exécute l’entrée. */
@@ -553,7 +606,6 @@ export class Partie {
     this.s.annonceFaite = false;
     this.s.notionEnCours = null;
     this.notionLot = null;
-    if (phase !== "introduction") this.s.intro = null;
     if (phase !== "tour_joueur") {
       this.s.etape = null;
       this.s.pasRestants = null;
@@ -664,7 +716,6 @@ export class Partie {
   reposerEtat(ancien: EtatMoteur): void {
     this.annulerMinuteurs();
     this.abandonnerEnvoi();
-    this.echeanceEtapeA = null;
     try {
       this.miniJeuEnCours?.instance.detruire();
     } catch (e) {
@@ -685,7 +736,10 @@ export class Partie {
     s.capitaineId = vivant.capitaineId;
     s.capitaineChoisi = vivant.capitaineChoisi ?? null;
     s.pause = vivant.pause ?? null;
-    s.notionsVues = [...new Set([...(s.notionsVues ?? []), ...(vivant.notionsVues ?? [])])];
+    s.notionsVues = reunirPassages(s.notionsVues, vivant.notionsVues);
+    s.presentation = null;
+    s.presentationsVues = [...new Set([...(s.presentationsVues ?? []), ...(vivant.presentationsVues ?? [])])];
+    s.souvenirs = vivant.souvenirs ?? null; // les souvenirs sont en base : ils ne reculent pas
     if (vivant.sonTele !== undefined) s.sonTele = vivant.sonTele;
     if (vivant.jetonTele !== undefined) s.jetonTele = vivant.jetonTele;
     for (const j of s.joueurs) {
@@ -716,7 +770,14 @@ export class Partie {
     const ids = [...this.presencesEnAttente];
     this.presencesEnAttente.clear();
     for (const id of ids) this.presenceRendue(id);
+    this.recompterPassages();
     verifierAttenteTele(this);
+  }
+
+  /** Votes « Passer » : un départ ou un retour change le nombre de voix qu’il faut. */
+  private recompterPassages(): void {
+    recompterPresentation(this);
+    recompterEntrainement(this);
   }
 
   /** Un joueur n’est plus dans l’état où le jeu l’avait laissé (pause finie, place rendue par un bot) : tout s’y accorde. */
@@ -727,18 +788,23 @@ export class Partie {
     }
     const j = this.trouver(joueurId);
     if (!j) return;
-    if (!j.estBot) {
-      const parti = this.s.miniJeu?.departs.includes(joueurId) ?? false;
-      if (!j.connecte && !parti) this.notifierMiniJeuDepart(joueurId);
-      else if (j.connecte && parti) this.notifierMiniJeuRetour(joueurId);
-    }
+    // Un bot compte comme présent : sans cela, celui qui remplace un absent finirait dernier quoi qu’il joue.
+    const parti = this.s.miniJeu?.departs.includes(joueurId) ?? false;
+    const present = j.estBot || j.connecte;
+    if (!present && !parti) this.notifierMiniJeuDepart(joueurId);
+    else if (present && parti) this.notifierMiniJeuRetour(joueurId);
+    this.recompterPassages();
     reevaluerFermetures(this, joueurId);
   }
 
   /** Un joueur part ou revient : les attentes sont recalculées tout de suite, ou à la reprise si la partie est en pause. */
   reevaluer(joueurId: IdJoueur): void {
-    if (this.enPause) this.presencesEnAttente.add(joueurId);
-    else reevaluerFermetures(this, joueurId);
+    if (this.enPause) {
+      this.presencesEnAttente.add(joueurId);
+      return;
+    }
+    this.recompterPassages();
+    reevaluerFermetures(this, joueurId);
   }
 
   /** Enregistre le point de reprise à l’arrêt du serveur. */
@@ -800,6 +866,7 @@ export class Partie {
     this.nbTeles += 1; // aucun changement d’état public : pas de diffusion
     // L’attente en cours passe en mode « attendre la télé » (durée prévue + délai de secours).
     replanifierAttenteTele(this);
+    if (this.s.presentation) this.transaction(() => presentationTeleArrivee(this));
   }
 
   /** Une télé se déconnecte : sans télé, l’attente en cours se contente de la durée prévue. `avecPlateau` : son dernier `telePlateau`. */
@@ -824,6 +891,11 @@ export class Partie {
   /** La télé a fini de jouer ces événements (message `tele:fini`). */
   teleFini(ids: string[]): void {
     this.transaction(() => recevoirFiniTele(this, ids));
+  }
+
+  /** La télé a fini le film de présentation, ou n’a pas pu le lire (message `tele:presentation`). */
+  telePresentation(id: string, etat: "finie" | "absente"): void {
+    this.transaction(() => recevoirPresentationTele(this, id, etat));
   }
 
   // ---------- Accès aux joueurs ----------
@@ -1071,8 +1143,8 @@ export class Partie {
     const mj = this.s.miniJeu;
     const en = this.miniJeuEnCours;
     if (!mj || !en || !mj.participants.includes(joueurId)) return;
-    // Retour autorisé pendant l’intro (avant le jeu) comme pendant le jeu : il redevient un joueur à part entière.
-    if (en.module.declaration.retourAutorise && (mj.sousPhase === "jeu" || mj.sousPhase === "intro")) {
+    // Retour autorisé avant les résultats (intro, entraînement, jeu) : il redevient un joueur à part entière.
+    if (en.module.declaration.retourAutorise && mj.sousPhase !== "resultats") {
       mj.departs = mj.departs.filter((id) => id !== joueurId);
       try {
         en.instance.joueurReconnecte(joueurId);
@@ -1180,7 +1252,6 @@ export class Partie {
     if (this.s.phase !== "lobby") return;
     const n = Math.max(JOUEURS_MIN, this.participantsPrevus().length);
     this.s.toursTotal = plafonnerTours(toursPour(this.s.dureeMinutes, n, this.reglages), process.env["BLINK_TOURS_MAX"]);
-    this.s.prixBlink = prixBlinkPour(this.s.toursTotal, this.reglages);
   }
 
   definirProfil(joueurId: IdJoueur, profil: { pseudo: unknown; astre: unknown; couleur: unknown }): void {
@@ -1188,11 +1259,11 @@ export class Partie {
       const j = this.joueur(joueurId);
       if (this.s.phase !== "lobby" && j.profilValide) throw new ErreurJeu("hors_phase", "Le profil ne peut plus changer en cours de partie.");
       if (j.retire) throw new ErreurJeu("spectateur", "Tu regardes la partie : tu ne peux plus jouer.");
-      const pseudo = typeof profil.pseudo === "string" ? profil.pseudo.replace(/\s+/g, " ").trim() : "";
+      const pseudo = nettoyerPseudo(profil.pseudo);
       if (pseudo.length === 0) throw new ErreurJeu("profil_invalide", "Choisis un pseudo.");
       if ([...pseudo].length > PSEUDO_MAX) throw new ErreurJeu("profil_invalide", `Ton pseudo doit faire ${PSEUDO_MAX} caractères au plus.`);
       if (typeof profil.astre !== "string" || !(ASTRES as readonly string[]).includes(profil.astre)) throw new ErreurJeu("profil_invalide", "Cet astre n’existe pas.");
-      if (typeof profil.couleur !== "string" || !(profil.couleur in COULEURS)) throw new ErreurJeu("profil_invalide", "Cette couleur n’existe pas.");
+      if (typeof profil.couleur !== "string" || !Object.hasOwn(COULEURS, profil.couleur)) throw new ErreurJeu("profil_invalide", "Cette couleur n’existe pas.");
       const astre = profil.astre as Astre;
       const couleur = profil.couleur as Couleur;
       if (this.astresPris(j.id).has(astre)) throw new ErreurJeu("astre_pris", "Cet astre est déjà pris.");
@@ -1263,6 +1334,10 @@ export class Partie {
       this.exigerCapitaine(joueurId);
       if (typeof actif !== "boolean") throw new ErreurJeu("son_invalide", "Le son de la télé est activé ou coupé.");
       this.s.sonTele = actif;
+      this.modifierPointReprise((e) => {
+        e.sonTele = actif;
+      });
+      this.lobbyModifie = true;
       this.signaler();
     });
   }
@@ -1331,43 +1406,60 @@ export class Partie {
    * Un joueur quitte la partie de lui-même. Dans le lobby, il est retiré (comme par le Capitaine). Ensuite, un bot prend
    * sa place : pseudo, pion, position, pièces, Blinks, objets et rang sont conservés, et le bot joue aussitôt ce que le
    * joueur devait faire (tour, route, Blink, Station, mini-jeu), sans attendre le chrono. Le rôle de Capitaine passe
-   * au suivant, sans retour possible.
+   * au suivant, sans retour possible. Parti avant d’avoir choisi son profil, il n’a jamais joué : personne ne le remplace.
    */
   quitter(joueurId: IdJoueur): void {
     this.transaction(() => {
       const j = this.joueur(joueurId);
       if (j.estBot && !j.confie) throw new ErreurJeu("joueur_introuvable", "Ce joueur ne fait pas partie de la partie.");
-      if (this.s.phase === "lobby") {
+      const jamaisJoue = this.s.phase === "lobby" || !j.profilValide;
+      if (jamaisJoue) {
         this.s.joueurs = this.s.joueurs.filter((x) => x.id !== joueurId);
         this.recalculerReglagesLobby();
       } else {
-        if (!j.profilValide) {
-          j.pseudo = j.pseudo || `Joueur ${j.arriveeSeq}`;
-          j.profilValide = true;
-          j.profilPropose = null;
-        }
-        j.estBot = true;
-        j.confie = null;
-        j.appareilId = null;
-        j.connecte = true;
-        j.connecteDepuis = null;
-        j.deconnecteDepuis = null;
-        j.toursAbsence = 0;
+        this.remplacerParUnBot(j);
       }
       this.derniersPrives.delete(joueurId);
       this.verifierCapitaine();
+      if (!jamaisJoue) this.noterRemplacement(j);
       this.lobbyModifie = true;
       this.signaler();
-      if (this.s.phase !== "lobby") this.bots.reprendre(joueurId);
-      // Pendant l’introduction, le joueur devenu bot compte prêt : l’étape « Tous prêts ? » peut se terminer.
-      if (this.s.phase === "introduction") this.reevaluer(joueurId);
+      if (!jamaisJoue) {
+        this.bots.reprendre(joueurId);
+        this.presenceRendue(joueurId);
+      }
+      // Le joueur devenu bot n’a plus de voix : un film ou un entraînement que les autres veulent passer peut s’arrêter.
+      if (!this.enPause) this.recompterPassages();
     });
   }
 
-  /** « Je suis prêt » pendant l’introduction. */
-  introPret(joueurId: IdJoueur): void {
+  /** Un bot prend la place de ce joueur pour le reste de la partie, avec tout ce qu’il a. */
+  remplacerParUnBot(j: JoueurEtat): void {
+    Object.assign(j, { estBot: true, confie: null, appareilId: null, connecte: true, connecteDepuis: null, deconnecteDepuis: null, toursAbsence: 0 });
+  }
+
+  /** Un redémarrage au milieu de la phase ne doit pas ramener celui qui est parti : son téléphone ne reviendra pas. */
+  private noterRemplacement(j: JoueurEtat): void {
+    const { capitaineId, capitaineChoisi } = this.s;
+    this.modifierPointReprise((e) => {
+      const x = e.joueurs.find((y) => y.id === j.id);
+      if (!x) return;
+      this.remplacerParUnBot(x);
+      e.capitaineId = capitaineId;
+      e.capitaineChoisi = capitaineChoisi;
+    });
+  }
+
+  /**
+   * Vote « Passer » pour le film ou l’entraînement en cours. `cle` désigne l’écran que le joueur avait sous les yeux : un
+   * appui arrivé trop tard est ignoré, sans erreur.
+   */
+  passer(joueurId: IdJoueur, cle: string): void {
     this.exigerHorsPause();
-    this.transaction(() => marquerPret(this, this.joueur(joueurId)));
+    this.transaction(() => {
+      const j = this.joueur(joueurId);
+      if (!voterPresentation(this, j, cle)) voterEntrainement(this, j, cle);
+    });
   }
 
   /** Le Capitaine passe l’introduction. */
@@ -1376,6 +1468,15 @@ export class Partie {
       this.exigerCapitaine(joueurId);
       this.exigerHorsPause();
       passerIntroduction(this);
+    });
+  }
+
+  /** Le Capitaine joue à la place d’un joueur endormi, au bout de 30 s d’attente ; un autre à la place du Capitaine, au bout de 90 s. */
+  passerAttente(joueurId: IdJoueur): void {
+    this.transaction(() => {
+      const j = this.joueur(joueurId);
+      this.exigerHorsPause();
+      passerAttente(this, j.id);
     });
   }
 
@@ -1408,7 +1509,6 @@ export class Partie {
       }
       this.s.modeTest = this.s.joueurs.some((j) => j.estBot);
       this.s.toursTotal = plafonnerTours(toursPour(this.s.dureeMinutes, this.s.joueurs.length, this.reglages), process.env["BLINK_TOURS_MAX"]);
-      this.s.prixBlink = prixBlinkPour(this.s.toursTotal, this.reglages);
       this.s.tour = 0;
       const premierBlink = this.reglages.blink.initial ?? CASE_PREMIER_BLINK;
       this.s.caseBlink = this.graphe.emplacementsBlink.includes(premierBlink) ? premierBlink : this.rng.choisir(this.graphe.emplacementsBlink);
@@ -1422,6 +1522,7 @@ export class Partie {
       this.s.notionsVues = [];
       this.s.notionEnCours = null;
       this.reinitialiserManche();
+      this.s.souvenirs = nouvelAlbum();
       for (const j of enRetard) {
         j.stats = nouveauxStats();
         j.tour = nouveauTourJoueur();
@@ -1467,7 +1568,9 @@ export class Partie {
     s.pasRestants = null;
     s.ordreJets = {};
     s.ordreAttendus = [];
-    s.intro = null;
+    s.presentation = null;
+    s.presentationsVues = [];
+    s.souvenirs = null;
     s.pause = null;
     s.numeroSauvegarde = 0;
     this.sauvegardes = [];

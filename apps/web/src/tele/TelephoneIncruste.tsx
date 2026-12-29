@@ -2,7 +2,7 @@
 
 // Un téléphone en bas à droite de la télé : le vrai écran du joueur dont c’est le tour, pour suivre la partie depuis le
 // canapé. Touche T, ou `?telephone=1`. Le serveur retire de cet écran ce que les autres ne doivent pas voir.
-// À la Station, il se range : l’étal prend tout l’écran et montre déjà les objets, les prix et le temps restant. Il ne revient
+// À la boutique, il se range : l’étal prend tout l’écran et montre déjà les objets, les prix et le temps restant. Il ne revient
 // qu’une fois l’étal refermé sur la télé, pas dès que le serveur passe à la suite.
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -34,7 +34,7 @@ export function useTelephoneMontre(): boolean {
   return montre;
 }
 
-/** L’étal de la Station couvre l’écran, y compris pendant que Godot finit de le montrer. Sans Godot, l’étape suffit. */
+/** L’étal de la boutique couvre l’écran, y compris pendant que Godot finit de le montrer. Sans Godot, l’étape suffit. */
 export function useEtalOuvert(etape: EtatPublic["etape"], evenements: readonly Evenement[], plateauPret: boolean): boolean {
   const [avant, setSuivi] = useState<readonly string[] | null>(null);
   const suivi = suivreEtal(avant, etape, evenements);

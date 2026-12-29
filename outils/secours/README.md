@@ -34,7 +34,7 @@ Claude voit les objets de tout le monde. Il ne te les dit pas, sauf si tu insist
 1. Ouvre une nouvelle session de Claude Code dans le dossier BlinkParty. Elle retrouve la partie, il n’y a rien à lui réexpliquer.
 2. Dans un terminal, tu peux aussi taper `/mcp`, choisir « blink-secours », puis « Reconnect ».
 3. La télé affiche « Reconnexion… » pendant plus d’une minute : relance le jeu avec la commande du départ. La partie est enregistrée, elle repart au début du tour en cours. Ne recharge pas les pages, elles reviennent seules.
-4. En attendant, on peut toujours jouer : quand un joueur ne fait rien, le jeu joue pour lui au bout d’une quinzaine de secondes.
+4. En attendant, on peut toujours jouer : le jeu attend chaque joueur, sans limite de temps. Si quelqu’un ne répond pas, le Capitaine voit après 30 secondes un bouton pour jouer à sa place.
 
 ## Après la partie
 

@@ -1,4 +1,4 @@
-import { jouerAvecSession, lancerNavigateur, ouvrirTele, ouvrirTelephone, passerIntroduction } from "../outils.mjs";
+import { jouerAction, jouerAvecSession, lancerNavigateur, ouvrirTele, ouvrirTelephone, passerIntroduction } from "../outils.mjs";
 
 // La carte graphique lâche en pleine partie. Une fois : le plateau revient tout de suite. Deux fois de suite : Chrome refuse la
 // 3D à la page pendant deux minutes ; la télé doit le dire, continuer sans plateau, puis le remettre toute seule, ou dès que
@@ -26,16 +26,33 @@ const chronometrer = (tele) => tele.evaluate(() => {
   }, 50);
 });
 
+/** Joue pour ce téléphone jusqu’à `arreter()` : sur le plateau, la partie attend son joueur sans limite de temps. */
+function jouerEnFond(page) {
+  let fini = false;
+  const boucle = (async () => {
+    while (!fini) {
+      await jouerAction(page).catch(() => false);
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  })();
+  return () => {
+    fini = true;
+    return boucle;
+  };
+}
+
 /** Ouvre une partie, fait lâcher la carte graphique deux fois, et attend le message. `suite` reçoit la télé sans plateau. */
 async function partieSans3D(cas, serveur, suite) {
   const browser = await lancerNavigateur();
+  let arreter = async () => undefined;
   try {
     await jouerAvecSession(`panne-3d-${cas}`, browser, async (s) => {
       const { page: tele, code } = await ouvrirTele(s);
       const { page: tel } = await ouvrirTelephone(s, code, "Capitaine");
       for (let i = 0; i < 2; i += 1) await tel.getByRole("button", { name: "Ajouter un bot" }).click();
       await tel.getByRole("button", { name: "Lancer la partie" }).click();
-      await passerIntroduction(tel);
+      await passerIntroduction([{ page: tel }]);
+      arreter = jouerEnFond(tel);
       await tele.waitForFunction(() => window.__plateauTele?.etat?.phase === "tour_joueur", undefined, { timeout: 90_000 });
       await pret(tele, 60_000);
 
@@ -89,6 +106,7 @@ async function partieSans3D(cas, serveur, suite) {
       return `retour en ${retourCourt} s après une panne ; après deux, ${retour} ; un nouvel événement joué ${secondes(depuis)} s plus tard${miniJeuPasse ? " (mini-jeu passé)" : ""}`;
     });
   } finally {
+    await arreter();
     await browser.close();
   }
 }

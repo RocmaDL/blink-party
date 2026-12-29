@@ -9,6 +9,9 @@
 .bp-minuteur-chiffre--urgent { color: var(--c-store); animation: bp-minuteur-battement 1s var(--courbe-sortie) infinite; }
 @keyframes bp-minuteur-battement { from { transform: scale(1.14); } 40%, to { transform: none; } }
 
+/* Discret : sa place est gardée, rien ne saute quand il apparaît. */
+.bp-minuteur--cache, .bp-minuteur-chiffre--cache { visibility: hidden; }
+
 .bp-tele .bp-minuteur { height: 20px; background: var(--c-nuit); }
 .bp-tele .bp-minuteur:not(.bp-minuteur--urgent) > i { background: var(--c-lampe); }
 .bp-tele .bp-minuteur-chiffre { font-size: var(--tv-chiffre); }

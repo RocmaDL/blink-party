@@ -1,5 +1,5 @@
-// Quels mots proposer au dessinateur de « Trait pour trait », et quand leurs lettres tombent. Un mot proposé ne revient pas dans la même partie ; d’un tour à
-// l’autre de la soirée, on lit la suite de la même liste mélangée, donc d’autres mots.
+// Quels mots proposer au dessinateur de « Trait pour trait », et quand leurs lettres tombent. Un mot proposé ne revient pas dans
+// la même partie ; d’un tour à l’autre de la soirée, on lit la suite de la même liste mélangée, donc d’autres mots.
 import type { ContexteMiniJeu } from "./contrat.js";
 import { Alea } from "../moteur/alea.js";
 import { DESSINS } from "./trait-pour-trait-dessins.js";
@@ -13,7 +13,7 @@ const PAR_TOUR_BOT = 11;
 const PARTS = 4;
 
 /** Les lettres tombent entre ces deux parts du temps de dessin. */
-const LETTRES_DE = 0.3;
+const LETTRES_DE = 0.25;
 const LETTRES_A = 0.88;
 
 /** Jamais plus de la moitié du mot. */
@@ -24,8 +24,8 @@ export const partDeLaLettre = (k: number, lettres: number): number | null =>
   k < lettresAuPlus(lettres) ? LETTRES_DE + ((LETTRES_A - LETTRES_DE) * k) / lettresAuPlus(lettres) : null;
 
 export interface TirageMots {
-  /** Trois mots, du plus facile au plus difficile. */
-  proposer(pourUnBot: boolean): MotTrait[];
+  /** Trois mots, du plus facile au plus difficile. `faciles` : trois mots faciles, pour l’entraînement. */
+  proposer(pourUnBot: boolean, faciles?: boolean): MotTrait[];
   /** Le mot choisi ne servira plus. */
   retirer(mot: MotTrait): void;
 }
@@ -50,7 +50,9 @@ export function creerTirage(ctx: Pick<ContexteMiniJeu, "alea" | "numeroTour"> & 
   const pileBots = pile(dessinables, PAR_TOUR_BOT);
 
   return {
-    proposer(pourUnBot) {
+    proposer(pourUnBot, faciles = false) {
+      // L’essai prend la fin des listes : ses mots ne reviennent pas dans la partie qui suit.
+      if (faciles) return (pourUnBot ? pileBots.filter((m) => m.difficulte === 0) : (piles[0] as MotTrait[])).slice(-3);
       // Les mots qu’un bot écarte, personne ne les a vus : le prochain bot les retrouve.
       if (pourUnBot) return pileBots.slice(0, 3).sort((a, b) => a.difficulte - b.difficulte);
       return piles.map((p) => {

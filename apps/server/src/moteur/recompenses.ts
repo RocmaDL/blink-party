@@ -1,7 +1,9 @@
 // Récompenses de mini-jeu : gains par rang, prime de rattrapage, objet gratuit du gagnant.
-import type { IdJoueur, IdObjet } from "@blink/shared";
+import { JOUEURS_MIN, objetsEnVente, type IdJoueur, type IdObjet } from "@blink/shared";
 import { REGISTRE_OBJETS } from "../objets/index.js";
+import { attendreDecision, estAbsent } from "./attente-moteur.js";
 import { ErreurJeu } from "./erreurs.js";
+import { estOuverte, ouvertes } from "./evolution-moteur.js";
 import type { Partie } from "./partie.js";
 import { fanerPoussesDe } from "./pousses-moteur.js";
 import { fenetreStationOuverte } from "./station-moteur.js";
@@ -11,6 +13,12 @@ import type { JoueurEtat } from "./types.js";
 export function gainsPourNombre(p: Partie, n: number): number[] {
   const ligne = Math.min(8, Math.max(3, n));
   return p.reglages.gains_mini_jeu_par_rang[String(ligne)] ?? [];
+}
+
+/** Objets que l’on peut recevoir sans les acheter : la liste des réglages, limitée à ce que la Station vend déjà. */
+export function objetsGratuits(p: Partie): IdObjet[] {
+  const enVente = objetsEnVente(ouvertes(p));
+  return (p.reglages.objets_gratuits as IdObjet[]).filter((o) => enVente.includes(o) && p.reglages.objets[o]?.actif && REGISTRE_OBJETS.has(o));
 }
 
 export function entrerRecompenses(p: Partie): void {
@@ -49,21 +57,24 @@ export function entrerRecompenses(p: Partie): void {
   }
 
   p.s.recompenses = { gagnant: null, propositions: [], choixFait: false };
-  if (gagnant && p.reglages.mini_jeu.objet_gratuit_gagnant && mj && !mj.annule) {
+  // Avant l’ouverture de la Station, il n’y a pas d’objets dans la partie : le gagnant n’a que ses pièces.
+  if (gagnant && p.reglages.mini_jeu.objet_gratuit_gagnant && mj && !mj.annule && estOuverte(p, "boutique")) {
     const j = p.joueur(gagnant);
     const plein = j.inventaire.length >= p.reglages.inventaire_max;
-    if (plein && (j.estBot || !j.connecte)) {
+    // Juste après un redémarrage du serveur, un déconnecté est en train de revenir : son choix l’attend.
+    const seul = j.estBot || (estAbsent(j) && p.horloge.maintenant() >= p.graceJusquA);
+    if (plein && seul) {
       // Un bot ou un absent ne peut pas choisir quoi jeter : consolation en pièces.
       p.api.gagnerPieces(gagnant, p.reglages.cases.cadeau_pieces_si_plein, "objet gratuit (inventaire plein)");
     } else {
-      const possibles = p.reglages.objets_gratuits.filter((o) => p.reglages.objets[o]?.actif && REGISTRE_OBJETS.has(o as IdObjet)) as IdObjet[];
-      const propositions = p.rng.melanger(possibles).slice(0, 3);
+      const propositions = p.rng.melanger(objetsGratuits(p)).slice(0, 3);
       p.s.recompenses = { gagnant, propositions, choixFait: false, ...(plein ? { inventairePlein: true } : {}) };
       // Un bot ou un absent prend la première proposition.
-      if (j.estBot || !j.connecte) recevoirObjetGratuit(p, j, propositions[0] as IdObjet);
+      if (seul) recevoirObjetGratuit(p, j, propositions[0] as IdObjet);
     }
   }
-  p.minuterPhase(objetAChoisir(p) ? p.durees.objetGratuitMs : p.durees.recompensesMs, () => finRecompenses(p));
+  if (objetAChoisir(p)) attendreDecision(p);
+  else p.minuterPhase(p.durees.recompensesMs, () => finRecompenses(p));
 }
 
 /** Le gagnant du mini-jeu qui n’a pas encore choisi son objet, ou null. */
@@ -92,7 +103,7 @@ export function jeterObjet(p: Partie, j: JoueurEtat, objet: IdObjet): void {
   const r = p.s.recompenses;
   const gratuitEnAttente = p.s.phase === "recompenses" && !!r && r.gagnant === j.id && !r.choixFait && r.propositions.length > 0;
   if (!gratuitEnAttente && !fenetreStationOuverte(p, j)) {
-    throw new ErreurJeu("hors_phase", "Tu ne peux jeter un objet qu’à la Station ou en recevant un objet gratuit.");
+    throw new ErreurJeu("hors_phase", "Tu ne peux jeter un objet qu’à la boutique ou en recevant un objet gratuit.");
   }
   retirerDeLInventaire(j, objet);
   p.evenement({ type: "message", texte: `${j.pseudo} jette un objet.` });
@@ -106,8 +117,25 @@ export function refuserObjetGratuit(p: Partie, j: JoueurEtat): void {
   }
   if (r.choixFait) throw new ErreurJeu("deja_choisi", "Tu as déjà choisi ton objet.");
   consolation(p, j);
+  objetChoisi(p);
+}
+
+/** Choix fait : le temps de voir la récompense, et de lire les gains de tout le monde si le gagnant a été très vif. */
+function objetChoisi(p: Partie): void {
+  const affiche = p.horloge.maintenant() - (p.s.attenteDepuis ?? 0);
   p.annulerMinuteurs();
-  p.minuterPhase(2500, () => finRecompenses(p));
+  p.minuterPhase(Math.max(p.durees.objetChoisiMs, p.durees.recompensesMs - affiche), () => finRecompenses(p));
+}
+
+/** Sans réponse du gagnant (absent, ou passé par le Capitaine) : le premier objet proposé, ou des pièces s’il n’a plus de place. */
+export function objetParDefaut(p: Partie): void {
+  const id = objetAChoisir(p);
+  const objet = p.s.recompenses?.propositions[0];
+  if (!id || !objet) return;
+  const j = p.joueur(id);
+  if (j.inventaire.length < p.reglages.inventaire_max) recevoirObjetGratuit(p, j, objet);
+  else consolation(p, j);
+  objetChoisi(p);
 }
 
 function consolation(p: Partie, j: JoueurEtat): void {
@@ -130,19 +158,12 @@ export function choisirObjetGratuit(p: Partie, j: JoueurEtat, objet: IdObjet, je
     throw new ErreurJeu("inventaire_plein", "Ton inventaire est plein : jette un objet ou refuse.");
   }
   recevoirObjetGratuit(p, j, objet);
-  // Choix fait : inutile d’attendre la fin du délai, on laisse seulement le temps de voir la récompense.
-  p.annulerMinuteurs();
-  p.minuterPhase(2500, () => finRecompenses(p));
+  objetChoisi(p);
 }
 
 /** Fin de la manche : objet gratuit par défaut, absences, protections, pièges, puis manche suivante ou fin de partie. */
 export function finRecompenses(p: Partie): void {
-  const r = p.s.recompenses;
-  if (r?.gagnant && !r.choixFait && r.propositions[0]) {
-    const j = p.joueur(r.gagnant);
-    if (j.inventaire.length < p.reglages.inventaire_max) recevoirObjetGratuit(p, j, r.propositions[0]);
-    else consolation(p, j); // inventaire resté plein : pas de réponse = consolation en pièces
-  }
+  objetParDefaut(p); // étape sautée par l’outil de secours : le gagnant ne perd pas son objet
   finDeTour(p);
   if (p.s.tour >= p.s.toursTotal) p.aller("bonus_fin");
   else p.aller("annonce_tour");
@@ -156,7 +177,13 @@ function finDeTour(p: Partie): void {
     if (j.estBot || j.retire) continue;
     // Absence : 2 tours « en veille », 4 tours retiré de la partie.
     j.toursAbsence = j.connecte ? 0 : j.toursAbsence + 1;
-    if (j.toursAbsence >= 4 && p.estActif(j)) retirerJoueur(p, j);
+    if (j.toursAbsence < 4 || !p.estActif(j)) continue;
+    // Sous le minimum, plus aucun mini-jeu ne se jouerait jusqu’au podium : un bot prend sa place.
+    if (s.joueurs.filter((x) => p.estActif(x)).length > JOUEURS_MIN) retirerJoueur(p, j);
+    else {
+      p.remplacerParUnBot(j);
+      p.evenement({ type: "message", texte: `Un bot prend la place de ${j.pseudo}, qui n’est plus là depuis 4 tours.` });
+    }
   }
   s.pieges = s.pieges.filter((t) => t.jusquAuTour > s.tour);
   p.verifierCapitaine();

@@ -23,8 +23,6 @@ var id: String = ""
 var joueur_id: String = ""
 var panneau: PanneauAttraction
 var cueillette: ArbreCueillette = null
-var _fin: float = 0.0
-var _duree: float = 0.0
 var _ferme: bool = false
 
 
@@ -32,8 +30,8 @@ static func en_cours(arbre: SceneTree) -> SceneAttraction:
 	return arbre.get_first_node_in_group(GROUPE) as SceneAttraction
 
 
-## `a` : `EtatPublic.attraction` ; `maintenant` : heure du serveur (ms).
-func ouvrir(p: Plateau, a: Dictionary, maintenant: float) -> void:
+## `a` : `EtatPublic.attraction`. Aucune minuterie : le joueur prend son temps.
+func ouvrir(p: Plateau, a: Dictionary) -> void:
 	plateau = p
 	add_to_group(GROUPE)
 	id = str(a.get("id", ""))
@@ -46,27 +44,23 @@ func ouvrir(p: Plateau, a: Dictionary, maintenant: float) -> void:
 		cueillette = ArbreCueillette.new()
 		add_child(cueillette)
 		cueillette.preparer(plateau)
-	actualiser(a, maintenant)
+	actualiser(a, true)
 	panneau.modulate.a = 0.0
 	panneau.create_tween().tween_property(panneau, "modulate:a", 1.0, 0.25)
 	Sons.jouer("station_ouvre")
 
 
-func actualiser(a: Dictionary, maintenant: float) -> void:
-	if _ferme or not is_instance_valid(panneau) or a.get("finA") == null and panneau.nom != "":
+## `question` : la table attend sa réponse.
+func actualiser(a: Dictionary, question: bool) -> void:
+	if _ferme or not is_instance_valid(panneau) or not question and panneau.nom != "":
 		return    # pendant l’effet d’une réponse, ce sont les événements qui racontent : l’état a déjà une pomme d’avance
 	cadrer(plateau, id, joueur_id, true)
 	panneau.choisie = ""
 	panneau.montrer(a)
 	panneau.position = Vector2(Cadrage.gauche_panneau(_ecran()), ZoneEcran.MARGE_HAUT)
 	plateau.interface.places_reservees = [Rect2(panneau.position, panneau.size)] as Array[Rect2]
-	var fin: Variant = a.get("finA")
-	if fin != null and maintenant > 0.0:
-		_fin = maxf((float(fin) - maintenant) / 1000.0, 0.0)
-		_duree = maxf(_duree, _fin)
 	var c: Variant = a.get("cueillette")
 	if cueillette != null and typeof(c) == TYPE_DICTIONARY:
-		_duree = maxf(_fin, 0.1)    # chaque pomme rend tout son temps
 		cueillette.poser(int((c as Dictionary).get("cueillies", 0)))
 		var panier: int = int((c as Dictionary).get("panier", 0))
 		if panier > 0:
@@ -128,12 +122,6 @@ func _exit_tree() -> void:
 		plateau.interface.etiquettes.effacer_fixe("panier")
 		if not _ferme:
 			plateau.interface.places_reservees = [] as Array[Rect2]
-
-
-func _process(delta: float) -> void:
-	_fin = maxf(_fin - delta, 0.0)
-	if is_instance_valid(panneau):
-		panneau.reste = _fin / _duree if _duree > 0.0 else 0.0
 
 
 func _ecran() -> Vector2:

@@ -151,6 +151,20 @@ export function reaction(v: VueJeu, nomDe: NomDe): Reaction | null {
   return { image, titre: tarte ? `Splatch${NB}!` : `Confettis${NB}!`, texte: pourLui, ton: "neutre", pari: null };
 }
 
+// ---------- Parier ----------
+
+/** Dans le bandeau, à côté du nom de qui tire : ce que je fais, moi, pendant ce temps. */
+export function consignePari(v: VueJeu): string {
+  if (v.cibleChoisie) return v.pari === null ? `Vite, ton pari${NB}!` : "La cible est choisie.";
+  return v.pari === null ? "Toi, tu paries." : "Ton pari est pris.";
+}
+
+/** Sous les deux cartes, sur toute la largeur : le gadget qui sert, nom compris (à côté d’un long pseudo, il était coupé). */
+export function notePari(v: VueJeu, nomDe: NomDe): string {
+  if (v.mode === "gadget") return `${attente(v, nomDe).titre}.`;
+  return v.pari === null ? "Un pari juste rapporte des points." : "Tu peux changer d’avis jusqu’au tir.";
+}
+
 // ---------- Vibrations ----------
 
 /** Ce que le téléphone fait sentir à l’arrivée d’une vue ; `null` : rien. */
@@ -180,9 +194,9 @@ export function attente(v: VueJeu, nomDe: NomDe): Attente {
   const moi = v.moi.joueurId;
   const aMoi = v.actifId === moi;
   const actif = nomDe(v.actifId);
-  if (v.mode === "charge") return { titre: "On charge le canon", texte: "Regarde la télé et compte les tartes." };
+  if (v.mode === "charge") return { titre: "On charge le canon", texte: "Compte bien les tartes." };
   if (v.mode === "tir") {
-    const texte = v.doubleCreme ? `Double crème${NB}: une tarte coûterait deux vies.` : `Tarte ou confettis${NB}? Regarde la télé.`;
+    const texte = v.doubleCreme ? `Double crème${NB}: une tarte coûterait deux vies.` : `Tarte ou confettis${NB}?`;
     if (v.cibleId === moi) return { titre: aMoi ? "Ferme les yeux…" : `C’est toi qu’on vise${NB}!`, texte };
     return { titre: v.cibleId === null ? "Le canon tourne…" : `Le canon vise ${nomDe(v.cibleId)}`, texte };
   }
@@ -204,6 +218,6 @@ export function attente(v: VueJeu, nomDe: NomDe): Attente {
     }
   }
   // Mode « choix » : j’ai visé, les autres ont encore quelques secondes pour parier.
-  if (aMoi) return { titre: `C’est parti${NB}!`, texte: "Les derniers paris tombent. Regarde la télé." };
-  return { titre: `${actif} choisit sa cible`, texte: "Regarde la télé." };
+  if (aMoi) return { titre: `C’est parti${NB}!`, texte: "Les derniers paris tombent." };
+  return { titre: v.cibleChoisie ? "Cible choisie" : "Cible en vue", texte: "" };
 }

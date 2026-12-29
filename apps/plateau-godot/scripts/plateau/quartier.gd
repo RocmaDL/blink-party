@@ -24,6 +24,9 @@ const VENT_PLANTE: float = 0.10
 const EMPRISE_STATION: Array = [Vector3(-0.85, 0.1, 0.95), Vector3(0.15, 0.1, 0.95), Vector3(1.15, 0.1, 0.80)]
 const ECHELLE_STATION: float = 0.86
 const HAUT_STATION: float = 3.4
+## La Station sous sa bâche : demi-largeur, demi-profondeur, et hauteur sans l’enseigne (m, à l’échelle 1).
+const DEMI_STATION: Vector2 = Vector2(1.85, 1.15)
+const HAUT_BACHE_STATION: float = 3.2
 ## Deux Stations voisines partagent une devanture : pas deux boutiques à moins de cela (m).
 const ECART_STATIONS: float = 7.5
 
@@ -36,6 +39,8 @@ var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var yaw_camera: float = 0.0
 var stations: Array[Vector2] = []      # centres des Stations posées
 var attractions: Dictionary = {}       # « serre », « pie »… -> Node3D au pied du modèle, avant (+Z) vers la caméra
+## Ce qu’une bâche couvre tant que la nouveauté n’est pas arrivée (voir `Baches`) : { cle, repere, demi, haut }.
+var bachables: Array[Dictionary] = []
 var _cases_q: Array[String] = []
 var _scenes: Array[Vector2] = []       # centres des petites scènes déjà posées
 
@@ -264,6 +269,7 @@ func _attraction(id: String, cid: String) -> void:
 	add_child(n)
 	Attractions.garnir(id, n)
 	attractions[id] = n
+	bachables.append({"cle": "attractions", "repere": n.transform, "demi": Attractions.DEMIS_BACHE.get(id, Vector2.ONE * Attractions.RAYON), "haut": float(Attractions.HAUTEURS[id])})
 	_scenes.append(pp)
 	for e: Vector3 in emprise:
 		occupation.occuper(pp + vers_plan(Vector2(e.x, e.y)), e.z)
@@ -289,6 +295,7 @@ func _stations() -> void:
 		n.position = Vector3(lieu_.x, altitude(lieu_, 1.3), lieu_.y)
 		n.rotation_degrees.y = yaw_camera + hasard(-5.0, 5.0)
 		add_child(n)
+		bachables.append({"cle": "boutique", "repere": n.transform.orthonormalized(), "demi": DEMI_STATION * ECHELLE_STATION, "haut": HAUT_BACHE_STATION * ECHELLE_STATION})
 		for e: Vector3 in emprise:
 			occupation.occuper(lieu_ + vers_plan(Vector2(e.x, e.y)), e.z)
 

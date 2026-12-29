@@ -1,11 +1,13 @@
 // Vues d’exemple de « La roulette à tartes » pour /apercu : trois et huit joueurs, chaque moment du téléphone, et la vue de
 // secours de la télé.
-import { ASTRES, COULEURS, type Couleur, type EtatPublic, type JoueurRoulette, type VerdictRoulette, type VueTeleRoulette, type VueTelephoneRoulette } from "@blink/shared";
+import { ASTRES, COULEURS, ROULETTE_VIES, type Couleur, type EtatPublic, type JoueurRoulette, type VerdictRoulette, type VueTeleRoulette, type VueTelephoneRoulette } from "@blink/shared";
 import { etatMiniJeu, joueurs } from "./fixtures";
 
 const PSEUDOS = ["Maximilienne", "Tom", "Anne-Sophie!", "Wilhelmina M", "Léa", "Konstantinos", "Mohammed-Ali", "Bot Orion"];
 const REGLE = "Vise la personne de ton choix, ou toi\u00a0: tarte ou confettis, personne ne sait ce qui va sortir.";
 const MANCHE = { numero: 1, titre: "Manche 1" };
+/** Les dix dernières secondes : le compte à rebours paraît. */
+const FIN = () => ({ finA: Date.now() + 9_000 });
 
 export function etatRoulette(sous: "intro" | "jeu" | "resultats", n = 8): EtatPublic {
   const base = etatMiniJeu(sous);
@@ -16,7 +18,6 @@ export function etatRoulette(sous: "intro" | "jeu" | "resultats", n = 8): EtatPu
 const joueur = (joueurId: string, viesMax: number, surcharge: Partial<JoueurRoulette> = {}): JoueurRoulette => ({ joueurId, vies: viesMax, viesMax, points: 0, gadgets: [], ficele: false, tartes: 0, serie: null, ...surcharge });
 
 const table = (n: number): JoueurRoulette[] => {
-  const max = n > 5 ? 2 : 3;
   const etats: Partial<JoueurRoulette>[] = [
     { points: 180, gadgets: ["loupe", "double_creme", "ficelle"] },
     { points: 240, vies: 1, tartes: 1 },
@@ -27,7 +28,7 @@ const table = (n: number): JoueurRoulette[] => {
     { points: 75, vies: 1, tartes: 1 },
     { points: 310 },
   ];
-  return Array.from({ length: n }, (_, i) => joueur(`j${i + 1}`, max, etats[i]));
+  return Array.from({ length: n }, (_, i) => joueur(`j${i + 1}`, ROULETTE_VIES, etats[i]));
 };
 
 type JeuTel = Extract<VueTelephoneRoulette, { etape: "jeu" }>;
@@ -40,7 +41,7 @@ function tel(n: number, surcharge: Partial<Omit<JeuTel, "moi">> & { moi?: Partia
   const moi = js[0]!;
   return {
     etape: "jeu", mode: "choix", manche: MANCHE, coup: 12, actifId: "j1", moi, aMoi: (reste.actifId ?? "j1") === "j1", cibles: [...js.slice(1).filter((j) => j.vies > 0).map((j) => j.joueurId), "j1"],
-    vu: null, pari: null, peutParier: false, finA: Date.now() + 9_000, dureeMs: 12_000, gain: 0, joueurs: js, cibleId: null, gadget: null, doubleCreme: false, verdict: null, gainSoi: 50, ...reste,
+    vu: null, pari: null, peutParier: false, finA: Date.now() + 42_000, dureeMs: 60_000, gain: 0, joueurs: js, cibleId: null, cibleChoisie: false, gadget: null, doubleCreme: false, verdict: null, gainSoi: 100, gadgetsPermis: true, ...reste,
   };
 }
 const pari = (n: number, s: Parameters<typeof tel>[1] = {}) => tel(n, { actifId: "j2", peutParier: true, ...s });
@@ -53,11 +54,15 @@ export function vuesRoulette() {
     intro: { etape: "intro", regle: REGLE },
     charge: tel(8, { mode: "charge", actifId: "j2" }),
     tour: tel(8),
+    "tour-fin": tel(8, FIN()),
+    "tour-sans-permis": tel(4, { gadgetsPermis: false, manche: { numero: 2, titre: "Dernière fournée" } }),
+    vise: tel(8, { aMoi: false, cibleChoisie: true, ...FIN() }),
     "tour-trois": tel(3, { moi: { gadgets: ["serviette"] } }),
     "tour-six": tel(6, { moi: { gadgets: ["gouteur", "loupe"], ficele: false } }),
     "tour-sans-gadget": tel(5, { moi: { gadgets: [] } }),
     "tour-loupe": tel(8, { vu: "tarte", doubleCreme: true, moi: { gadgets: ["double_creme", "ficelle"] } }),
     pari: pari(8),
+    "pari-derniers": pari(8, { cibleChoisie: true, ...FIN() }),
     "pari-fait": pari(8, { pari: "confettis" }),
     "pari-elimine": pari(8, { moi: { vies: 0, serie: 1, tartes: 2, gadgets: [] } }),
     "pari-perdu": pari(8, { pari: "tarte", moi: { vies: 0, serie: null, tartes: 2, gadgets: [] } }),
@@ -81,12 +86,13 @@ export function vuesRoulette() {
 
   const scene = (n: number, s: Partial<JeuTele> = {}): JeuTele => ({
     etape: "jeu", mode: "choix", manche: MANCHE, coup: 12, joueurs: table(n), actifId: "j2", charge: null, restants: 5, cibleId: null, gadget: null, doubleCreme: false, verdict: null, parieurs: ["j1", "j4"],
-    phrase: "Le canon est chaud, les serviettes sont prêtes.", finA: Date.now() + 9_000, dureeMs: 12_000, ...s,
+    phrase: "Le canon est chaud, les serviettes sont prêtes.", finA: Date.now() + 42_000, dureeMs: 60_000, cibleChoisie: false, attendus: n - 1, ...s,
   });
   const tele = {
     intro: { etape: "intro", regle: REGLE },
     charge: scene(8, { mode: "charge", charge: { tartes: 3, confettis: 5 }, restants: 8, phrase: "Regardez bien, on ne le montrera pas deux fois." }),
     choix: scene(8),
+    "choix-derniers": scene(8, { cibleChoisie: true, ...FIN() }),
     "choix-trois": scene(3, { parieurs: ["j3"] }),
     gadget: scene(8, { mode: "gadget", gadget: { type: "ficelle", victimeId: "j4", montre: null }, phrase: "Wilhelmina M passera son prochain tour." }),
     tir: scene(8, { mode: "tir", cibleId: "j6", doubleCreme: true, phrase: "Konstantinos regrette d’être venu." }),

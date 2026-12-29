@@ -1,11 +1,15 @@
-// « Trait pour trait » : l’espacement des points, le lissage, l’usure du crayon, la file d’envoi, la lecture en direct, les cases.
+// « Trait pour trait » : l’espacement des points, le lissage, l’usure du crayon, la file d’envoi, la lecture en direct, les cases, la voix.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import type { VueTeleTrait } from "@blink/shared";
 import type { Envoi } from "./trait-pour-trait/expediteur";
 import type { TraitLocal } from "./trait-pour-trait/logique";
 
 const m = (await import(new URL("./trait-pour-trait/logique.ts", import.meta.url).href)) as typeof import("./trait-pour-trait/logique");
 const { Expediteur } = (await import(new URL("./trait-pour-trait/expediteur.ts", import.meta.url).href)) as typeof import("./trait-pour-trait/expediteur");
+
+const { voixTrait } = (await import(new URL("./trait-pour-trait/voix.ts", import.meta.url).href)) as typeof import("./trait-pour-trait/voix");
 
 /** Passe un geste dans le filtre, comme le fait le téléphone. */
 function filtrer(geste: [number, number][], facteur = 1): number[] {
@@ -330,18 +334,53 @@ describe("Trait pour trait : les cases du mot", () => {
   });
 
   it("donne des cases qui tiennent dans la largeur", () => {
-    const cote = m.coteDesCases(couper("MONTGOLFIERE"), 712, 8, 104);
-    assert.ok(cote * 12 + 8 * 11 <= 712 && cote >= 44);
-    assert.equal(m.coteDesCases(couper("ANE"), 712, 8, 104), 104);
+    const cote = m.coteDesCases(couper("MONTGOLFIERE"), 856, 8, 104);
+    assert.ok(cote * 12 + 8 * 11 <= 856 && cote >= 44);
+    assert.equal(m.coteDesCases(couper("ANE"), 856, 8, 104), 104);
   });
 
   it("rapetisse un mot sur deux rangées quand la place manque en hauteur, sans passer sous 60", () => {
     const deux = couper("CERF-VOLANT");
     assert.equal(deux.length, 2);
-    for (const place of [225, 239]) {
-      const cote = m.coteDesCases(deux, 712, 8, 104, place);
+    for (const place of [242, 256]) {
+      const cote = m.coteDesCases(deux, 856, 8, 104, place);
       assert.ok(cote >= 60 && 22 + 26 + 2 * (1.12 * cote + 14) <= place, `${cote} px de côté pour ${place} px`);
     }
-    assert.equal(m.coteDesCases(couper("ANE"), 712, 8, 104, 225), 104);
+    assert.equal(m.coteDesCases(couper("ANE"), 856, 8, 104, 242), 104);
+  });
+});
+
+describe("Trait pour trait : la voix", () => {
+  const base = { etape: "jeu" as const, tour: 1, titre: "Dessin 1 sur 3", dessinateurId: "j1", essai: false };
+  const joueurs = (...rangs: (number | null)[]) => rangs.map((trouve, i) => ({ joueurId: `j${i + 1}`, points: 0, trouve }));
+  const choix: VueTeleTrait = { ...base, mode: "choix", joueurs: joueurs(null, null, null), finA: 60_000, dureeMs: 60_000 };
+  const dessin = (dureeMs = 90_000): VueTeleTrait => ({ ...base, mode: "dessin", joueurs: joueurs(null, null, null), traits: [], cases: [], essais: [], finA: dureeMs, dureeMs });
+  const revelation = (...rangs: (number | null)[]): VueTeleTrait => ({ ...base, mode: "revelation", joueurs: joueurs(...rangs), traits: [], mot: "CHAT", gains: [], finA: 5_000, dureeMs: 5_000 });
+  const passe: VueTeleTrait = { ...base, mode: "passe", joueurs: joueurs(null, null, null) };
+
+  it("se tait à la première vue reçue, et quand un trait ou une réponse de plus arrive", () => {
+    for (const v of [choix, dessin(), revelation(null, 1, null), passe]) assert.deepEqual(voixTrait(v, null), []);
+    assert.deepEqual(voixTrait({ ...dessin(), traits: [{ id: 1, couleur: 0, taille: 0, points: "AAA" }] }, dessin()), []);
+    assert.deepEqual(voixTrait({ etape: "resultats" }, revelation(null, 1, null)), []);
+  });
+
+  it("demande un mot à chaque nouveau dessinateur, puis presse dix secondes avant la fin du dessin", () => {
+    // Le premier choix ne coupe pas « D’abord, un essai pour rire. », dit au même instant.
+    assert.deepEqual(voixTrait(choix, { etape: "intro" }), [{ id: "trait.choisis", urgente: false }]);
+    assert.deepEqual(voixTrait({ ...choix, tour: 2 }, revelation(null, 1, null)), [{ id: "trait.choisis", urgente: true }]);
+    assert.deepEqual(voixTrait(dessin(), choix), [{ id: "commun.temps", dansMs: 80_000 }]);
+    assert.deepEqual(voixTrait(dessin(8_000), choix), []);
+  });
+
+  it("à la révélation, parle toujours : c’est ce qui annule « Plus que quelques secondes »", () => {
+    assert.deepEqual(voixTrait(revelation(null, 1, null), dessin()), [{ id: "trait.trouve", urgente: true }]);
+    assert.deepEqual(voixTrait(revelation(null, null, null), dessin()), [{ id: "commun.regarde_tele", urgente: true }]);
+  });
+
+  it("ne cite que des répliques qui existent", () => {
+    const textes = JSON.parse(readFileSync(new URL("../../../../outils/voix/repliques.json", import.meta.url), "utf8")) as Record<string, string>;
+    const dites = [voixTrait(choix, passe), voixTrait(dessin(), choix), voixTrait(revelation(1), dessin()), voixTrait(revelation(null), dessin())].flat();
+    assert.equal(dites.length, 4);
+    for (const { id } of dites) assert.ok(textes[id], id);
   });
 });

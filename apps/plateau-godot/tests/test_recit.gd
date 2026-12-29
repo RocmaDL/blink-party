@@ -119,12 +119,33 @@ func test_prix_paye_et_crepuscule() -> void:
 	assert_eq(_nu(Recit.crepuscule(1)), "Crépuscule : tout compte double pendant le dernier tour.")
 
 
-## Le Chaos « Échange de pièces » est plafonné : le texte le dit, avec le nombre du serveur.
-func test_l_echange_est_plafonne() -> void:
+## Le sort « Troc total » n’a plus de plafond : le texte n’en invente pas ; un serveur plus ancien qui en donne un le voit dit.
+func test_l_echange_dit_ce_qui_change_de_main() -> void:
+	assert_eq(_nu(Recit.echange("Léa", "Samir")), "Léa et Samir échangent toutes leurs pièces.")
 	assert_eq(_nu(Recit.echange("Léa", "Samir", 8)), "Léa et Samir échangent leurs pièces, 8 au plus.")
-	var chemin: String = ProjectSettings.globalize_path("res://").path_join("../server/src/moteur/reglages.json")
-	if not FileAccess.file_exists(chemin):
-		return
-	for c: Dictionary in (JSON.parse_string(FileAccess.get_file_as_string(chemin)) as Dictionary)["chaos"]:
-		if c["id"] == "echange_pieces":
-			assert_eq(int(c["plafond"]), AnimateurPlateau.PLAFOND_ECHANGE)
+
+
+## L’impôt et la bombe ne prennent pas la même somme à chacun : une part par montant, jamais « tous perdent 9 pièces ».
+func test_des_pertes_inegales_se_disent_une_par_une() -> void:
+	_dit([_p("a", -9, "impôt surprise"), _p("b", -4, "impôt surprise")], "Impôt surprise : Léa perd 9 pièces ; Inès perd 4 pièces.")
+	_dit([_p("a", -10, "bombe"), _p("b", -10, "bombe")], "Bombe : Léa et Inès perdent 10 pièces.")
+
+
+## La table attend quelqu’un : une ligne calme, sans compte à rebours.
+func test_lignes_d_attente() -> void:
+	assert_eq(_nu(Recit.choisit("Léa")), "Léa choisit…")
+	assert_eq(_nu(Recit.halte("Léa", {"lieu": "boutique"})), "Léa peut entrer à la boutique.")
+	for lieu: String in Recit.ATTRACTIONS:
+		assert_true(_nu(Recit.halte("Léa", {"lieu": lieu})).begins_with("Léa peut entrer "), lieu)
+	assert_eq(_nu(Recit.halte("Léa", {"lieu": "manège"})), "Léa choisit…", "un lieu inconnu ne casse pas la phrase")
+	assert_eq(_nu(Recit.blink_propose("Léa", 30)), "Blink à 30 pièces : Léa achète ?")
+
+
+## Un seul nom pour ce lieu, le même qu’au téléphone : « la boutique ».
+func test_la_boutique_n_a_qu_un_nom() -> void:
+	var achat: Array = [_p("a", -12, "Station"), {"id": "o", "type": "objet_gagne", "joueurId": "a", "source": "station"}]
+	assert_eq(_nu(Recit.achats(achat, NOMS)), "La boutique : Léa achète un objet pour 12 pièces.")
+	assert_eq(_nu(Recit.rien_a_portee("Léa", "boutique")), "La boutique : Léa n’a rien à sa portée.")
+	assert_eq(_nu(Recit.objet_gagne("Léa", "station")), "La boutique : Léa reçoit un objet.")
+	assert_eq(Recit.station("Léa"), "Léa fait ses achats à la boutique.")
+	assert_eq(Recit.station("Léa", 3), "Léa fait halte à la boutique, encore 3 cases ensuite.")

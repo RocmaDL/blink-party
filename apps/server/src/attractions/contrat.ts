@@ -1,6 +1,6 @@
 // Contrat d’une attraction de quartier (docs/superpowers/specs/2026-12-22-plateau-carrefours-et-attractions.md, section 4).
 // Un fichier par attraction. Un module décrit ce qu’il propose et ce que fait chaque réponse ; le moteur
-// (moteur/attraction-moteur.ts) s’occupe de la halte, du délai, des absents et de la télé.
+// (moteur/halte-moteur.ts et attraction-moteur.ts) s’occupe de la halte, des absents et de la télé.
 import type { IdAttraction, IdCase, OptionAttraction, QuartierPlateau, TypeCase } from "@blink/shared";
 import type { Alea } from "../moteur/alea.js";
 import type { ApiObjets } from "../moteur/api.js";
@@ -37,10 +37,8 @@ export interface ModuleAttraction {
   options(ctx: ContexteAttraction): OptionAttraction[];
   /** Applique une réponse disponible. */
   choisir(ctx: ContexteAttraction, option: OptionAttraction): SuiteAttraction;
-  /** Temps écoulé, joueur absent ou `passer` : la réponse jouée alors ; null, ou absente : repartir sans rien faire. */
+  /** Joueur absent, ou `passer` : la réponse jouée alors ; null, ou absente : repartir sans rien faire. */
   parDefaut?(ctx: ContexteAttraction): string | null;
-  /** Temps de réflexion total de la halte, si elle pose plusieurs questions (ms). */
-  reflexionMs?: number;
   /** Réponse d’un bot parmi les options disponibles, ou `passer`. */
   bot(ctx: ContexteAttraction, options: OptionAttraction[], alea: Alea): string;
 }

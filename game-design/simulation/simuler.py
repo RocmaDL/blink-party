@@ -1,6 +1,8 @@
 """REMPLACÉ le 22 décembre 2026 par apps/server/outils/equilibre.ts, qui fait jouer de vraies parties au moteur.
 Gardé pour ses mesures passées (02-economie.md) : il ignore la Clairière, le Tournesol, les attractions, les duels et le
 Crépuscule. Ne plus s’en servir pour régler le jeu.
+Seul le prix du Blink a suivi les règles du 28 décembre 2026 (`prix_blink_paliers`). Le plateau qui se transforme, l’achat
+au choix et les nouveaux événements Chaos n’y sont pas : une case ou un événement Chaos inconnus ici restent sans effet.
 
 Simulation séquentielle de Blink Party, alignée sur le moteur (apps/server) le 22 décembre 2026 :
 0 pièce au départ, premier Blink sur P11, objet gratuit du gagnant actif, 12 catégories de Blinks filants, durée d’une
@@ -12,7 +14,7 @@ dés, les mêmes choix au hasard et les mêmes résultats de mini-jeu. Elles se 
 Usage : python3 -I simuler.py [parties=3000] [reglages.json]. Les résultats ne sont écrits dans resultats.json et
 resultats.txt que pour le fichier de réglages par défaut ; un autre fichier ne fait qu’afficher.
 Les joueurs sont contrôlés par des heuristiques simples ; les résultats indiquent des tendances, pas un équilibre humain garanti."""
-import functools, json, random, sys, math, statistics as st, pathlib
+import datetime, functools, json, random, sys, math, statistics as st, pathlib
 ICI = pathlib.Path(__file__).resolve().parent
 PARTIES = int(sys.argv[1]) if len(sys.argv) > 1 else 2000
 R = json.loads(pathlib.Path(sys.argv[2] if len(sys.argv) > 2 else ICI/"reglages.json").read_text())
@@ -34,25 +36,43 @@ VOLS = {(l["de"], l["vers"]) for l in PL["liens"] if "navette" in l}
 POIDS_CHASSE_SANS_PIECES = 0.3
 OBJ = {k: v for k, v in R["objets"].items() if v["actif"]}
 
+def prix_plein(j, possedes):
+    """Prix du prochain Blink hors promotion (moteur : `prixPleinBlink`). Il monte par paliers avec les Blinks déjà achetés,
+    par toute la table ou par ce joueur seul (`prix_blink_portee`) : 20, 30, puis 40.
+    Un fichier de réglages d’avant le 28 décembre 2026 n’a pas de paliers : le prix de base y augmente de
+    `prix_blink_hausse` fois ce prix par Blink déjà possédé. Hausse à 1 et base à 30 : 30, 60, 90, 120."""
+    if PALIERS:
+        achats = ACHATS if R.get("prix_blink_portee") == "table" else j.blinks_achetes
+        return PALIERS[min(achats, len(PALIERS) - 1)]
+    return math.floor(PRIX_BASE * (1 + R.get("prix_blink_hausse", 0) * possedes) + 0.5)
+
 def prix_blink(j):
-    """Prix du prochain Blink pour ce joueur : le prix de base, augmenté de `prix_blink_hausse` fois ce prix par Blink
-    déjà possédé (moteur : `prixBlinkJoueur`). Hausse à 1 et base à 30 : 30, 60, 90, 120."""
-    return max(1, math.floor(PRIX_BASE * (1 + R.get("prix_blink_hausse", 0) * j.blinks) + 0.5) - REMISE)
+    """Prix du prochain Blink pour ce joueur, promotion comprise (moteur : `prixBlinkJoueur`)."""
+    return max(1, prix_plein(j, j.blinks) - REMISE)
 
 def prix_base_pour(tours):
-    """Prix de base selon le nombre de tours de la partie (moteur : `prixBlinkPour`)."""
-    return next((l["prix"] for l in R.get("prix_blink_par_tours", []) if tours <= l["tours_max"]), R["prix_blink"])
+    """Anciens réglages seulement : prix de base selon le nombre de tours de la partie."""
+    return next((l["prix"] for l in R.get("prix_blink_par_tours", []) if tours <= l["tours_max"]), R.get("prix_blink"))
 
-PRIX_BASE = R["prix_blink"]
+PALIERS = R.get("prix_blink_paliers")
+ACHATS = 0    # Blinks achetés par toute la table depuis le début de la partie
+PRIX_BASE = R.get("prix_blink")
 REMISE = 0    # événement « Blink en promotion » : remise en cours
 
+def filants_pour(n):
+    """Nombre de Blinks filants tirés : une valeur par effectif, ou la même pour tous dans les anciens réglages."""
+    tirees = R["bonus_fin"]["categories_tirees"]
+    return tirees[str(n)] if isinstance(tirees, dict) else tirees
+
 def libelle_prix(tours=None):
+    if PALIERS:
+        return ", puis ".join(map(str, PALIERS)) + (" pour toute la table" if R.get("prix_blink_portee") == "table" else " pour chacun")
     hausse = R.get("prix_blink_hausse", 0)
     if tours is not None:
         base = prix_base_pour(tours)
         return f"{base}" + (f" (+ {round(base * hausse)} par Blink possédé)" if hausse else "")
     lignes = R.get("prix_blink_par_tours", [])
-    prix = ", ".join(f"{l['prix']} jusqu’à {l['tours_max']} tours" for l in lignes) or f"{R['prix_blink']}"
+    prix = ", ".join(f"{l['prix']} jusqu’à {l['tours_max']} tours" for l in lignes) or f"{R.get('prix_blink')}"
     return prix + (f" (plus {hausse:g} fois ce prix par Blink possédé)" if hausse else "")
 
 def aretes(table, node, ouvertes):
@@ -265,8 +285,9 @@ def appliquer_evenement(e, js, blink, alea):
 def jouer(n, tours, graine=0, evenements=True, force=None, relance=None):
     """Une partie. `evenements=False` : la même sans événement. `force` : {tour: événement} au lieu du tirage.
     `relance` : à ce tour, le premier joueur relance son dé (repère : ce que change le plus petit des hasards)."""
-    global PRIX_BASE, REMISE
+    global PRIX_BASE, REMISE, ACHATS
     PRIX_BASE = prix_base_pour(tours)
+    ACHATS = 0
     REMISE = 0
     random.seed(f"{graine}|joueurs")
     js = [J(i) for i in range(n)]
@@ -395,7 +416,7 @@ def jouer(n, tours, graine=0, evenements=True, force=None, relance=None):
                         "bleue": 1.5, "rouge": -1.5, "chaos": 0,
                         "boutique": 0,
                         "cadeau": 1.5, "vol_blink": 1 if j is not lead else -1,
-                    }["bleue" if actif == "jour_bleu" and TYPE[fin] == "rouge" else TYPE[fin]]
+                    }.get("bleue" if actif == "jour_bleu" and TYPE[fin] == "rouge" else TYPE[fin], 0)    # case inconnue ici : sans attrait
                     if j.pieces >= 8 and any(TYPE[c] == "boutique" for c in route): score += 1.0
                     if actif == "floraison" and QUARTIER[fin] == ev["quartier"]: score += 1.5
                     elif actif == "grand_arrosage" and QUARTIER[fin] == ev["quartier"]: score -= 1.5
@@ -424,6 +445,7 @@ def jouer(n, tours, graine=0, evenements=True, force=None, relance=None):
                     j.pieces -= prix
                     j.blinks += 1
                     j.blinks_achetes += 1
+                    ACHATS += 1
                     j.depense_blink += prix
                     achete = True
                     premier_achat.setdefault(j.i, t)
@@ -510,7 +532,7 @@ def jouer(n, tours, graine=0, evenements=True, force=None, relance=None):
     # Blinks filants : tirage parmi les catégories qui ont au moins un joueur éligible ; égalité = le moins bien classé.
     tirables = [c for c in CATEGORIES.values() if any(c[1](j) for j in js)]
     gains_bonus = []
-    for valeur, eligible in random.sample(tirables, min(R["bonus_fin"]["categories_tirees"], len(tirables))):
+    for valeur, eligible in random.sample(tirables, min(filants_pour(n), len(tirables))):
         # `un_par_joueur` (levier d’exploration, absent du moteur) : un joueur déjà servi laisse le Blink filant suivant au meilleur des autres.
         servis = gains_bonus if R["bonus_fin"].get("un_par_joueur") else []
         candidats = [j for j in js if eligible(j) and j not in servis]
@@ -536,7 +558,7 @@ def jouer(n, tours, graine=0, evenements=True, force=None, relance=None):
         zero_fin=sum(1 for j in js if j.blinks == 0) / n,
         zero_blink=sum(1 for b in bl_avant if b == 0) / n,
         fin_zero_pieces=sum(1 for j in js if j.pieces == 0) / n,
-        peuvent_payer=sum(1 for j, b in zip(js, bl_avant) if j.pieces >= PRIX_BASE * (1 + R.get("prix_blink_hausse", 0) * b)) / n,
+        peuvent_payer=sum(1 for j, b in zip(js, bl_avant) if j.pieces >= prix_plein(j, b)) / n,
         gagne=sum(j.gagne_total for j in js) / n,
         vols=sum(j.navettes for j in js) / (n * tours),
         vainqueur=fin[0].i,
@@ -705,12 +727,12 @@ if __name__ == "__main__":
     resultats = {}
     lignes = [
         f"Simulation séquentielle du Potager de Saturne — {PARTIES:,} parties par configuration".replace(",", " "),
-        f"Date : 22 décembre 2026. Réglages : {'simulation/reglages.json' if par_defaut else sys.argv[2]}.",
+        f"Date : {datetime.date.today():%d/%m/%Y}. Réglages : {'simulation/reglages.json' if par_defaut else sys.argv[2]}.",
         f"Configuration : {R['pieces_depart']} pièce au départ, Blink à {libelle_prix()}, premier Blink sur "
         f"{R['blink'].get('initial') or 'l’emplacement le plus proche du départ'}, case bleue +{R['cases']['bleue']}, "
         f"rouge −{R['cases']['rouge']}, {R['navettes_ouvertes']} navette(s) ouverte(s) par tour, gains de mini-jeu {R['mini_jeu']['gain_rang_1']} à {R['mini_jeu']['gain_dernier_rang']}, "
         f"objet gratuit du gagnant {'actif' if R['mini_jeu']['objet_gratuit_gagnant'] else 'coupé'}, "
-        f"{R['boutique']['objets_proposes']} objets à la Station, {R['bonus_fin']['categories_tirees']} catégories de bonus, "
+        f"{R['boutique']['objets_proposes']} objets à la Station, {filants_pour(4)} catégories de bonus à 4 joueurs, "
         f"manche = {R['duree']['plateau_base_s']} + {R['duree']['plateau_par_joueur_s']:g} × N + {R['duree']['mini_jeu_nominal_s']} s.",
         "",
         ENTETE,
@@ -767,11 +789,12 @@ if __name__ == "__main__":
         for x in l: print(x)
         lignes += l
     resultat_complet = {
-        "date": "2026-12-22",
+        "date": datetime.date.today().isoformat(),
         "parties_par_configuration": PARTIES,
         "duree_tour_formule": f"{R['duree']['plateau_base_s']} + N × {R['duree']['plateau_par_joueur_s']:g} + {R['duree']['mini_jeu_nominal_s']} secondes",
         "temps_hors_tours_s": R["duree"]["ouverture_et_fin_s"],
-        "prix_blink_base": R["prix_blink"],
+        "prix_blink_paliers": PALIERS,
+        "prix_blink_base": R.get("prix_blink"),
         "prix_blink_hausse": R.get("prix_blink_hausse", 0),
         "premier_blink": R["blink"].get("initial"),
         "navettes_ouvertes": R["navettes_ouvertes"],

@@ -24,9 +24,11 @@ export const NOM_COULEUR: Record<Couleur, string> = {
 
 export interface InfoObjet {
   nom: string;
-  /** Ce que l’objet fait, en une phrase, comme le serveur l’applique (`apps/server/src/objets/`). */
+  /** À quoi ça sert, en 12 mots au plus, comme le serveur l’applique (`apps/server/src/objets/`). */
   effet: string;
-  /** La même chose en 16 caractères au plus : texte de l’étal de la télé, repris là où la place manque. */
+  /** Quand le jouer : un conseil d’ami, en une phrase. */
+  quand: string;
+  /** L’effet en 16 caractères au plus : texte de l’étal de la télé, repris là où la place manque. */
   court: string;
   /** Vrai si le serveur demande un joueur à viser (`cible: "joueur"` dans le module de l’objet). */
   cible: boolean;
@@ -34,20 +36,40 @@ export interface InfoObjet {
 
 /** Les nombres (6 pièces, 5 pièces, 3 à 6 cases) viennent du serveur : `libelles.test.ts` vérifie qu’ils restent justes. */
 export const OBJET: Record<IdObjet, InfoObjet> = {
-  de_double: { nom: "Dé double", effet: "Lance deux dés et avance de leur somme.", court: "Lance deux dés", cible: false },
-  de_choisi: { nom: "Dé choisi", effet: "Choisis la valeur de ton dé, de 1 à 6.", court: "Choisis ton dé", cible: false },
-  demi_tour: { nom: "Demi-tour", effet: "Ce tour-ci, avance dans l’autre sens.", court: "Pars en arrière", cible: false },
-  cle_navette: { nom: "Clé de navette", effet: "Ce tour-ci, les trois navettes s’ouvrent pour toi.", court: "Ouvre 3 navettes", cible: false },
-  main_baladeuse: { nom: "Main baladeuse", effet: "Chipe 6 pièces au joueur de ton choix.", court: "Chipe 6 pièces", cible: true },
-  ancre: { nom: "Ancre", effet: "Divise par deux le prochain déplacement d’un joueur.", court: "Freine un rival", cible: true },
-  peau_de_banane: { nom: "Peau de banane", effet: "Piège 3 à 6 cases devant un joueur. Qui s’y arrête perd 5 pièces.", court: "Piège une case", cible: true },
-  echangeur: { nom: "Échangeur de places", effet: "Échange ta place avec un joueur.", court: "Échange 2 places", cible: true },
-  bouclier: { nom: "Bouclier", effet: "Pare le premier objet qui te vise, jusqu’à ton prochain tour.", court: "Pare un objet", cible: false },
-  graine: { nom: "Graine", effet: "Plante-la avant ton dé, sur du bleu ou du rouge. Péage\u00A0: 5\u00A0pièces.", court: "Plante un péage", cible: false },
+  de_double: { nom: "Dé double", effet: "Lance deux dés et avance de leur somme.", quand: "Quand le Blink est loin devant toi.", court: "Lance deux dés", cible: false },
+  de_choisi: { nom: "Dé choisi", effet: "Choisis la valeur de ton dé, de 1 à 6.", quand: "Quand une bonne case est à six pas ou moins.", court: "Choisis ton dé", cible: false },
+  demi_tour: { nom: "Demi-tour", effet: "Ce tour-ci, avance dans l’autre sens.", quand: "Quand le Blink vient de passer derrière toi.", court: "Pars en arrière", cible: false },
+  cle_navette: { nom: "Clé de navette", effet: "Ce tour-ci, les trois navettes s’ouvrent pour toi.", quand: "Quand tu approches d’une navette encore fermée.", court: "Ouvre 3 navettes", cible: false },
+  main_baladeuse: { nom: "Main baladeuse", effet: "Chipe 6 pièces au joueur de ton choix.", quand: "Quand il te manque un peu pour le Blink.", court: "Chipe 6 pièces", cible: true },
+  ancre: { nom: "Ancre", effet: "Divise par deux le prochain dé d’un joueur.", quand: "Quand quelqu’un va arriver au Blink avant toi.", court: "Freine un rival", cible: true },
+  peau_de_banane: { nom: "Peau de banane", effet: "Piège 3 à 6 cases devant un joueur\u00A0: 5 pièces perdues.", quand: "Quand des joueurs se suivent\u00A0: le premier qui s’y arrête paie.", court: "Piège une case", cible: true },
+  echangeur: { nom: "Échangeur de places", effet: "Échange ta place avec celle d’un joueur.", quand: "Quand un autre est tout près du Blink.", court: "Échange 2 places", cible: true },
+  bouclier: { nom: "Bouclier", effet: "Pare le premier objet qui te vise, jusqu’à ton prochain tour.", quand: "Quand tu as beaucoup de pièces, ou une bonne place.", court: "Pare un objet", cible: false },
+  graine: { nom: "Graine", effet: "Plante une Pousse sur ta case\u00A0: les autres y paient 5\u00A0pièces.", quand: "Avant ton dé, sur une case bleue ou rouge très fréquentée.", court: "Plante un péage", cible: false },
 };
 
-/** Le nombre de titres tirés dépend du nombre de joueurs (`bonus_fin.categories_tirees`) : la phrase n’en donne aucun. */
-export const REGLE_FILANTS = "À la fin, plusieurs titres tirés au sort donnent un Blink à leur premier. Un seul par joueur.";
+/** Ce que rapportent et coûtent les cases, recopié de `apps/server/src/moteur/reglages.json` (vérifié par `libelles.test.ts`). */
+export const MONTANTS = {
+  bleue: 4,
+  rouge: 2,
+  petite: 2,
+  cadeauSiPlein: 3,
+  graine: 5,
+  peage: 5,
+  banane: 5,
+  lunette: 10,
+  pieVol: 5,
+  pieBlinkEnPlus: 10,
+  pommes: 6,
+  parPomme: 3,
+  tournesol: 5,
+  /** Le Crépuscule multiplie les cases bleues et rouges. */
+  soir: 2,
+  navettesParTour: 2,
+} as const;
+
+/** Trois titres à toutes les tailles de table (`bonus_fin.categories_tirees`). Un gagnant différent à chaque fois, si possible. */
+export const REGLE_FILANTS = "À la fin, trois titres tirés au sort donnent chacun un Blink. Le premier en a déjà un\u00A0? Il va au suivant.";
 
 export function nomObjet(id: string): string {
   return (OBJET as Record<string, InfoObjet | undefined>)[id]?.nom ?? id;
@@ -63,7 +85,7 @@ export const LIBELLE_PHASE: Record<string, string> = {
   deplacement: "Déplacement",
   blink: "Le Blink",
   resolution: "Les cases",
-  station: "La Station",
+  station: "La boutique",
   transition_mini_jeu: "Clin d’œil",
   mini_jeu: "Clin d’œil",
   recompenses: "Récompenses",

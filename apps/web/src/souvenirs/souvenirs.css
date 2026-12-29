@@ -1,0 +1,29 @@
+/* L’album de fin de partie, sur le téléphone. Une page ordinaire, qui défile : chaque image a toute la largeur. */
+.souvenirs { box-sizing: border-box; max-width: 720px; min-height: 100svh; margin: 0 auto; padding: calc(var(--e-5) + env(safe-area-inset-top)) var(--e-4) calc(var(--e-6) + env(safe-area-inset-bottom)); font: 400 var(--tel-texte)/1.4 var(--police-texte); }
+.souvenirs h1 { margin: 0; font: 800 34px/1.08 var(--police-titre); letter-spacing: var(--approche-titre); }
+/* Pas les `p` des mèmes : leurs mots gardent leur encre. */
+.souvenirs__tete p, .souvenirs--seul > p { margin: 0; color: var(--texte-doux); }
+.souvenirs--seul { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-4); text-align: center; text-wrap: balance; }
+.souvenirs__tete { display: grid; gap: var(--e-2); margin-bottom: var(--e-5); }
+.souvenirs__tete .bp-bouton { margin-top: var(--e-3); min-height: 56px; }
+.souvenirs__liste { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--e-6); }
+/* Hors de l’écran, une image ne coûte rien : un album peut en avoir trente. */
+.souvenir { position: relative; content-visibility: auto; contain-intrinsic-size: auto 300px; }
+/* Toute l’image s’agrandit ; le bouton d’enregistrement passe par-dessus la légende, à droite. */
+.souvenir figcaption { min-height: 56px; padding-right: 68px; }
+.souvenir__voir { position: absolute; inset: 0; padding: 0; border: 0; border-radius: var(--r-champ); background: transparent; cursor: zoom-in; -webkit-tap-highlight-color: transparent; }
+.souvenir__garder { position: absolute; right: 0; bottom: 0; width: 56px; height: 56px; display: grid; place-items: center; padding: 0; border: 3px solid var(--trait); border-radius: 50%; background: var(--c-nuit); color: var(--c-lampe); cursor: pointer; }
+.souvenir__garder:active { background: var(--surface); }
+.souvenir__garder[disabled] { opacity: 0.5; }
+.souvenir__garder[aria-busy="true"] { opacity: 1; background: var(--joueur); color: var(--joueur-texte); }
+.souvenirs__message { position: fixed; z-index: 5; left: var(--e-3); right: var(--e-3); bottom: calc(var(--e-3) + env(safe-area-inset-bottom)); }
+
+.souvenir-grand { box-sizing: border-box; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); border: 0; background: var(--c-rue); color: var(--c-lampe); }
+.souvenir-grand[open] { display: flex; flex-direction: column; }
+.souvenir-grand__tete { flex: none; display: flex; align-items: center; justify-content: space-between; padding: var(--e-2) var(--e-2) var(--e-2) var(--e-4); font: 700 17px/1 var(--police-texte); font-variant-numeric: tabular-nums; }
+.souvenir-grand__tete button, .souvenir-grand__fleche { width: 56px; height: 56px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
+.souvenir-grand__image { flex: 1; min-height: 0; overflow: auto; display: grid; align-items: center; padding: 0 var(--e-2); touch-action: pan-y pinch-zoom; }
+.souvenir-grand__image > figure { max-width: min(100%, 80svh); margin: auto; }
+.souvenir-grand__message { flex: none; padding: 0 var(--e-3); }
+.souvenir-grand__bas { flex: none; display: grid; grid-template-columns: 56px minmax(0, 1fr) 56px; align-items: center; gap: var(--e-2); padding: var(--e-3) var(--e-2) var(--e-4); }
+.souvenir-grand__fleche[disabled] { opacity: 0.35; }

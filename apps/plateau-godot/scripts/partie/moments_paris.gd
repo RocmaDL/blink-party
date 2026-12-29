@@ -40,6 +40,17 @@ static func compter(p: Plateau, ev: Dictionary) -> Array[Dictionary]:
 	return res
 
 
+## Pari réglé à l’avance (`pari_avance`) : le résultat à côté de la ligne du parieur, comme les autres.
+static func regler_avance(a: AnimateurPlateau, ev: Dictionary) -> void:
+	var r: Array[Dictionary] = compter_avance(a.plateau, ev)
+	a.plateau.interface.cartes.montrer_paris(r)
+
+
+static func compter_avance(p: Plateau, ev: Dictionary) -> Array[Dictionary]:
+	return compter(p, {"resultats": [{"joueurId": ev.get("joueurId", ""), "delta": ev.get("delta", 0), "pieces": ev.get("pieces")}]}) if ev.get("pieces") != null \
+			else compter(p, {"resultats": [{"joueurId": ev.get("joueurId", ""), "delta": ev.get("delta", 0)}]})
+
+
 static func _objets(v: Variant) -> Array[Dictionary]:
 	var res: Array[Dictionary] = []
 	if typeof(v) == TYPE_ARRAY:

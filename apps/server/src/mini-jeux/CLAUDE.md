@@ -49,16 +49,24 @@ pour chaque nouvel écran, la procédure de la bibliothèque pour un composant. 
 
 ## Règles du contrat
 
-- Déclaration : `contrat: 1`, `absent`, 3 ≤ `joueursMin` ≤ `joueursMax` ≤ 8, `dureeJeuSecondes` de 300 à 390,
-  `dureeMaxSecondes` ≤ 420 et ≥ 15 + jeu + 15, textes `fr` pour `nom`, `regleEnUnePhrase`, `rappelEnUnePhrase`,
+- Déclaration : `contrat: 1`, `absent`, 3 ≤ `joueursMin` ≤ `joueursMax` ≤ 8, `manches` de 1 à 12, `dureeJeuSecondes` de 30 à
+  900 (garde-fou), `dureeMaxSecondes` ≤ 930 et ≥ 15 + jeu + 15, textes `fr` pour `nom`, `regleEnUnePhrase`, `rappelEnUnePhrase`,
   `regleDepartage`. Besoins couverts : `audioTele`, `saisieTexte` seulement (sinon le jeu n’est jamais tiré).
 - Tout l’état vit dans la fermeture de `creer`. Hasard : `ctx.alea`. Temps : `ctx.horloge` (minuteurs annulés par le
   moteur à chaque changement de sous-phase : les reposer dans `demarrerJeu`).
-- **Au moins 5 minutes de jeu** (300 s sans l’explication ni les résultats), même si tout le monde répond aussitôt. Une
-  manche s’arrête dès que tous ont répondu ; c’est leur nombre qui s’adapte. Prendre `./manches.ts` :
-  `dureeJeuPour(durees)` pour la déclaration, `estDerniereManche(ctx, durees)` au début de chaque manche,
-  `avancement(ctx, debutA)` pour les corser. Jamais de temps mort pour remplir, jamais « Manche 3 sur 6 ». Cinq minutes
-  de la même chose lassent : une progression, un classement provisoire, une dernière manche qui compte plus.
+- **Peu de manches, chacune prend son temps.** `declaration.manches` en fixe le nombre, `ctx.manches` le rend (1 à
+  l’entraînement). Le jeu s’arrête de lui-même après la dernière. Prendre `./manches.ts` : `derniereManche(ctx, numero)`,
+  `avancementManche(ctx, numero)` pour les corser, `dureeJeuManches(manches, mancheMaxMs)` pour la déclaration.
+- **60 s au moins par action laissée au joueur** (`ACTION_MIN_MS`), et la manche s’arrête dès que tout le monde a répondu.
+  Le compte à rebours ne se montre que dans les 10 dernières secondes (`<Minuteur discret>`). Seule exception : le temps
+  EST le jeu (mèche, extrait, bocal), avec sa raison dans `delaisCourts`.
+- **Entraînement** : la première fois, le moteur joue le film du jeu, puis une instance avec `ctx.entrainement === true`.
+  Une seule manche, facile, en moins de 90 s, puis `ctx.signaler.jeuTermine()`. Son résultat, ses souvenirs et ses départs
+  sont jetés, l’instance est détruite, et une instance neuve joue le vrai jeu. Rien n’y compte double.
+- **À qui c’est de jouer** : la télé et chaque téléphone le disent à tout moment, avec `BandeauTour`.
+- **Voix** : un texte dit à voix haute part de la page télé, `direVoix(id)` (`apps/web/src/lib/voix.ts`). Les ids et les
+  textes viennent de `outils/voix/repliques.json` : ne pas en inventer. Le jeu doit rester jouable sans elle.
+- **Souvenirs** (dessins, mèmes) : `terminer` les rend dans `souvenirs`, 64 Ko au plus chacun, 200 par partie.
 - Attendre `ctx.presents()`, jamais `ctx.joueurs` ni `connecte`, pour décider que tout le monde a joué.
 - Borner toute fin affichée par `ctx.finJeuA()`, jamais « maintenant + durée déclarée ».
 - `recevoir` valide entièrement le message (même avec un schéma) et ne lève jamais d’exception. Refus : renvoyer un

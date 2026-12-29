@@ -18,4 +18,8 @@ describe("nombres et phrases", () => {
   it("un nom de lieu perd son article pour une étiquette", () => {
     assert.deepEqual(["la Station", "le Port", "l’Observatoire", "Lunette"].map(F.sansArticle), ["Station", "Port", "Observatoire", "Lunette"]);
   });
+
+  it("« de » s’élide devant une voyelle", () => {
+    assert.deepEqual(["Léa", "Inès", "Élodie", "Hugo", "8bits"].map((n) => `${F.de(n)}${n}`), ["de Léa", "d’Inès", "d’Élodie", "de Hugo", "de 8bits"]);
+  });
 });

@@ -321,3 +321,22 @@ describe("Peau de banane", () => {
     expect(pertes[0]?.delta).toBe(-5);
   });
 });
+
+describe("le prochain dé, tel que la carte du téléphone l’annonce", () => {
+  const prochain = (banc: Banc, id: string) => banc.partie.etatPublic().joueurs.find((j) => j.id === id)?.prochainDe;
+
+  it("deux dés, un compte connu, ou à reculons : seulement pour celui qui a joué l’objet, le temps de son tour", () => {
+    const banc = banc3();
+    installer(banc, { j1: { inventaire: ["de_double", "demi_tour"] }, j2: { inventaire: ["de_choisi"] } });
+    expect(prochain(banc, "j1")).toBeUndefined();
+    utiliser(banc, "j1", "de_double");
+    expect(prochain(banc, "j1")).toEqual({ des: 2, connu: 0 });
+    utiliser(banc, "j1", "demi_tour");
+    expect(prochain(banc, "j1")).toEqual({ des: 2, connu: 0, arriere: true });
+    expect(prochain(banc, "j2")).toBeUndefined();
+    avancerJusquaTour(banc, "j2");
+    expect(prochain(banc, "j1")).toBeUndefined();
+    utiliser(banc, "j2", "de_choisi", { valeur: 4 });
+    expect(prochain(banc, "j2")).toEqual({ des: 0, connu: 4 });
+  });
+});

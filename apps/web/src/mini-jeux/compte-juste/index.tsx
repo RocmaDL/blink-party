@@ -4,7 +4,7 @@
 // Types de la vue et des messages : @blink/shared (mini-jeux/compte-juste.ts), écrits par le module serveur.
 // Interface : composants de la bibliothèque (src/composants, REGISTRE.md). Seuls le pot et son établi sont dessinés, dans ./bocal.tsx.
 
-import { useState, type CSSProperties } from "react";
+import { useCallback, useState, type CSSProperties } from "react";
 import {
   COMPTE_JUSTE_MAX,
   COMPTE_JUSTE_MIN,
@@ -14,10 +14,11 @@ import {
   type VueTeleCompteJuste,
   type VueTelephoneCompteJuste,
 } from "@blink/shared";
-import { BlocTitre, Bouton, Champ, Classement, Colonnes, EcranCentre, Gabarit, ListeJoueurs, Minuteur } from "../../composants";
+import { BandeauTour, BlocTitre, Bouton, Champ, Classement, Colonnes, EcranCentre, Gabarit, Icone, ListeJoueurs, Minuteur } from "../../composants";
 import type { ModuleMiniJeu, PropsMiniJeuTele, PropsMiniJeuTelephone } from "../types";
 import { nombre } from "../../lib/format";
 import { useApresLaTele } from "../apres-la-tele";
+import { useBrouillon } from "../brouillon";
 import { useEnvoi } from "../envoi";
 import { useSonFin } from "../notes";
 import { lireVue } from "../vue";
@@ -70,7 +71,7 @@ function Epreuve({ v, maintenant }: { v: Montre; maintenant: () => number }) {
 // ---------- Textes ----------
 
 const points = (n: number) => `${nombre(n)}\u00a0${n >= 2 ? "points" : "point"}`;
-const nomDuPot = (v: PotCompteJuste) => `${v.dernier ? "Dernier pot" : `Pot\u00a0${v.pot}`}, ${points(v.points)}`;
+const nomDuPot = (v: PotCompteJuste) => (v.essai ? "Pot d’essai" : `${v.dernier ? "Dernier pot" : `Pot\u00a0${v.pot} sur\u00a0${v.pots}`}, ${points(v.points)}`);
 
 const CONSIGNE: Record<EpreuveCompteJuste, string> = {
   "coup-d-oeil": "Compte les pièces du pot",
@@ -85,7 +86,7 @@ const QUESTION: Record<EpreuveCompteJuste, string> = {
   perce: "Combien de pièces à la fin\u00a0?",
 };
 const ecartEnClair = (valeur: number | null, ecart: number | null) => (valeur === null ? "pas de réponse" : ecart ? `${valeur} (écart ${ecart})` : `${valeur}, compte juste`);
-const annonce = (dernier: boolean, n: number) => (dernier ? `Le dernier pot vaut ${points(n)}, le double pour un compte juste.` : `Les pots valent maintenant ${points(n)}.`);
+const annonce = (n: number) => `Le dernier pot vaut ${points(n)}, le double pour un compte juste.`;
 const comptesJustes = (n: number) => (n === 0 ? null : `${n}\u00a0${n >= 2 ? "comptes justes" : "compte juste"}`);
 
 // ---------- Télé ----------
@@ -116,51 +117,76 @@ function Tele({ vue, etat, maintenant }: PropsMiniJeuTele) {
 
   if (v.etape === "montre") {
     return (
-      <div className="cj-montre">
+      <>
         <Decor />
-        <BlocTitre centre surtitre={nomDuPot(v)} titre={CONSIGNE[v.mode]} />
-        <Epreuve key={v.pot} v={v} maintenant={maintenant} />
-      </div>
+        <div className="cj-tele">
+          <BandeauTour variante="tous" consigne={nomDuPot(v)} />
+          <div className="cj-montre">
+            <BlocTitre centre titre={CONSIGNE[v.mode]} />
+            <Epreuve key={`${v.essai}-${v.pot}`} v={v} maintenant={maintenant} />
+          </div>
+        </div>
+      </>
     );
   }
 
   if (v.etape === "saisie") {
     return (
-      <><Decor voile="question" /><Colonnes
-        gauche={<div className="cj-cote"><BlocTitre surtitre={nomDuPot(v)} titre={QUESTION[v.mode]} /><Bocal forme={BOCAL_QUESTION} toile="posee" troue={v.mode === "perce"} etiquette={texteFerme(v.depart)} /><div className="cj-minuteur"><Minuteur finA={v.finA} maintenant={maintenant} /></div></div>}
-        droite={
-          <ListeJoueurs
-            etiquette="Réponses"
-            lignes={etat.joueurs.filter((j) => v.repondus.includes(j.id) || v.attendus.includes(j.id)).map((joueur) => {
-              const repondu = v.repondus.includes(joueur.id);
-              return { joueur, statut: repondu ? "a répondu" : "réfléchit", accent: repondu ? "fait" : "aucun" };
-            })}
+      <>
+        <Decor voile="question" />
+        <div className="cj-tele">
+          <BandeauTour variante="tous" repondu={v.repondus.length} attendus={v.repondus.length + v.attendus.length} consigne="Réponds sur ton téléphone" />
+          <Colonnes
+            gauche={<div className="cj-cote"><BlocTitre surtitre={nomDuPot(v)} titre={QUESTION[v.mode]} /><Bocal forme={BOCAL_QUESTION} toile="posee" troue={v.mode === "perce"} etiquette={texteFerme(v.depart)} /><div className="cj-minuteur"><Minuteur discret finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} /></div></div>}
+            droite={
+              <ListeJoueurs
+                etiquette="Réponses"
+                lignes={etat.joueurs.filter((j) => v.repondus.includes(j.id) || v.attendus.includes(j.id)).map((joueur) => {
+                  const repondu = v.repondus.includes(joueur.id);
+                  return { joueur, statut: repondu ? "a répondu" : "réfléchit", accent: repondu ? "fait" : "aucun" };
+                })}
+              />
+            }
           />
-        }
-      /></>
+        </div>
+      </>
     );
   }
 
   if (v.etape === "revelation") {
     return (
-      <><Decor voile="question" /><Colonnes
-        variante="etroite"
-        gauche={<div className="cj-cote"><BlocTitre variante="chiffre" surtitre="Le bon compte" titre={<Compteur key={v.pot} total={v.bonNombre} />} /><Bocal forme={REPONSE} toile="leve"><Contenu pieces={v.bonNombre} des={v.des} graine={v.pot} forme={REPONSE} compte /></Bocal></div>}
-        droite={
-          <div className="cj-apres"><ListeJoueurs
-            etiquette="Réponses, de la plus proche à la plus lointaine"
-            lignes={v.reponses.flatMap((r) => {
-              const joueur = etat.joueurs.find((j) => j.id === r.joueurId);
-              return joueur ? [{ joueur, statut: ecartEnClair(r.valeur, r.ecart), valeur: r.gain > 0 ? `+${nombre(r.gain)}` : null, accent: r.ecart === 0 ? ("fait" as const) : r.gain > 0 ? ("partiel" as const) : ("aucun" as const) }] : [];
-            })}
-          /></div>
-        }
-      /></>
+      <>
+        <Decor voile="question" />
+        <div className="cj-tele">
+          <BandeauTour variante="attente" consigne={v.essai ? "Le plus proche l’emporte" : "Le bon compte"} />
+          <Colonnes
+            variante="etroite"
+            gauche={<div className="cj-cote"><BlocTitre variante="chiffre" titre={<Compteur key={`${v.essai}-${v.pot}`} total={v.bonNombre} />} /><Bocal forme={REPONSE} toile="leve"><Contenu pieces={v.bonNombre} des={v.des} graine={v.pot} forme={REPONSE} compte /></Bocal></div>}
+            droite={
+              <div className="cj-apres"><ListeJoueurs
+                etiquette="Réponses, de la plus proche à la plus lointaine"
+                lignes={v.reponses.flatMap((r) => {
+                  const joueur = etat.joueurs.find((j) => j.id === r.joueurId);
+                  return joueur ? [{ joueur, statut: ecartEnClair(r.valeur, r.ecart), valeur: r.gain > 0 ? `+${nombre(r.gain)}` : null, accent: r.ecart === 0 ? ("fait" as const) : r.gain > 0 ? ("partiel" as const) : ("aucun" as const) }] : [];
+                })}
+              /></div>
+            }
+          />
+        </div>
+      </>
     );
   }
 
   if (v.etape === "classement") {
-    return <><Decor voile="classement" /><Classement variante="ecran" etiquette="Classement provisoire" surtitre={v.dernier ? "Avant le dernier pot" : "À mi-partie"} lignes={lignes(v.classement)} note={annonce(v.dernier, v.points)} /></>;
+    return (
+      <>
+        <Decor voile="classement" />
+        <div className="cj-tele">
+          <BandeauTour variante="attente" consigne="Avant le dernier pot" />
+          <Classement variante="ecran" etiquette="Classement provisoire" lignes={lignes(v.classement)} note={annonce(v.points)} />
+        </div>
+      </>
+    );
   }
 
   return <><Decor voile="classement" /><Classement variante="ecran" issue={v.issue} lignes={lignes(v.classement)} /></>;
@@ -181,20 +207,26 @@ function Telephone({ vue, maintenant, envoyer, joueur }: PropsMiniJeuTelephone) 
 
   if (v.etape === "montre") {
     return (
-      <EcranCentre variante="intro" joueur={joueur} surtitre={nomDuPot(v)} titre="Regarde la télé">
-        {CONSIGNE[v.mode]}{v.depart !== null && ` ${auDepart(v.depart)}.`}
-        <span className="cj-mini"><Bocal forme={BOCAL_QUESTION} toile="posee" troue={v.mode === "perce"} /></span>
-      </EcranCentre>
+      <>
+        <BandeauTour variante="attente" moi={false} />
+        <EcranCentre surtitre={nomDuPot(v)} titre={CONSIGNE[v.mode]} note={v.essai ? "Ensuite, tu écriras ton nombre ici." : null}>
+          {v.depart !== null && `${auDepart(v.depart)}.`}
+          <span className="cj-mini"><Bocal forme={BOCAL_QUESTION} toile="posee" troue={v.mode === "perce"} /></span>
+        </EcranCentre>
+      </>
     );
   }
 
-  if (v.etape === "revelation") return <TelephoneCompte key={v.pot} v={v} />;
+  if (v.etape === "revelation") return <><BandeauTour variante="attente" moi={false} /><TelephoneCompte key={`${v.essai}-${v.pot}`} v={v} /></>;
 
   if (v.etape === "classement") {
     return (
-      <EcranCentre surtitre="Ton rang pour l’instant" geant={v.rang} note={annonce(v.dernier, v.points)}>
-        {points(v.total)}
-      </EcranCentre>
+      <>
+        <BandeauTour variante="attente" moi={false} />
+        <EcranCentre surtitre="Ton rang avant le dernier pot" geant={v.rang} note={annonce(v.points)}>
+          {points(v.total)}
+        </EcranCentre>
+      </>
     );
   }
 
@@ -207,27 +239,29 @@ function Telephone({ vue, maintenant, envoyer, joueur }: PropsMiniJeuTelephone) 
     );
   }
 
-  return <TelephoneSaisie key={v.pot} v={v} maintenant={maintenant} envoyer={envoyer} joueur={joueur} />;
+  return <TelephoneSaisie key={`${v.essai}-${v.pot}`} v={v} maintenant={maintenant} envoyer={envoyer} joueur={joueur} />;
 }
 
 /** Le compte grimpe d’abord à la télé : le téléphone ne donne le résultat qu’une fois le bon nombre atteint. */
 function TelephoneCompte({ v }: { v: Extract<VueTelephoneCompteJuste, { etape: "revelation" }> }) {
   const compte = useApresLaTele(COMPTE_DEPART_MS + COMPTE_MS);
-  if (!compte) return <EcranCentre titre="Regarde la télé" surtitre={v.maReponse === null ? "Tu n’as pas répondu" : `Tu as dit ${v.maReponse}`} />;
+  if (!compte) return <EcranCentre surtitre={v.maReponse === null ? "Tu n’as pas répondu" : "Tu as dit"} geant={v.maReponse} />;
   return (
     <EcranCentre
       surtitre={v.ecart === 0 ? "Compte juste\u00a0!" : `Le bon compte\u00a0: ${v.bonNombre}`}
-      geant={`+${nombre(v.gain)}`}
-      note={`Total\u00a0: ${points(v.total)}`}
+      geant={v.essai ? (v.ecart ?? "–") : `+${nombre(v.gain)}`}
+      note={v.essai ? "Le plus petit écart l’emporte. Cette fois, rien ne compte." : `Total\u00a0: ${points(v.total)}`}
     >
-      {v.maReponse === null ? "Tu n’as pas répondu." : v.ecart === 0 ? `Il y avait bien ${v.bonNombre}\u00a0pièces.` : `Tu as dit ${v.maReponse}, écart ${v.ecart}.`}
+      {v.maReponse === null ? "Tu n’as pas répondu." : v.ecart === 0 ? `Il y avait bien ${v.bonNombre}\u00a0pièces.` : v.essai ? `d’écart\u00a0: tu as dit ${v.maReponse}.` : `Tu as dit ${v.maReponse}, écart ${v.ecart}.`}
     </EcranCentre>
   );
 }
 
 function TelephoneSaisie({ v, maintenant, envoyer, joueur }: { v: Extract<VueTelephoneCompteJuste, { etape: "saisie" }> } & Pick<PropsMiniJeuTelephone, "maintenant" | "envoyer" | "joueur">) {
-  const [saisie, setSaisie] = useState("");
+  const [saisie, setSaisie] = useState(() => (v.brouillon === null ? "" : String(v.brouillon)));
   const [valeurEnvoyee, noterEnvoi] = useEnvoi(v.valeurEnvoyee);
+  /** Clavier ouvert : sur un petit téléphone, il ne reste pas la place d’un bouton sous le champ. Il passe à côté. */
+  const [clavier, setClavier] = useState(false);
 
   const envoye = valeurEnvoyee !== null;
   const compte = Number(saisie);
@@ -235,6 +269,13 @@ function TelephoneSaisie({ v, maintenant, envoyer, joueur }: { v: Extract<VueTel
   const max = Math.min(v.max, COMPTE_JUSTE_MAX);
   const trop = saisie !== "" && compte > max;
   const valide = saisie !== "" && Number.isInteger(compte) && compte >= min && !trop;
+
+  // Tapé mais pas envoyé : le serveur le garde, et le compte si le temps s’arrête.
+  const garder = useCallback((texte: string) => {
+    const message: MessageCompteJuste = { valeur: texte === "" ? null : Number(texte), brouillon: true };
+    envoyer(message);
+  }, [envoyer]);
+  useBrouillon(valide ? saisie : "", v.brouillon === null ? "" : String(v.brouillon), garder, !envoye);
 
   const valider = () => {
     if (!valide || envoye) return;
@@ -244,23 +285,45 @@ function TelephoneSaisie({ v, maintenant, envoyer, joueur }: { v: Extract<VueTel
   };
 
   return (
-    <Gabarit
-      consigne={<><b>{QUESTION[v.mode]}</b>{v.depart !== null && ` ${auDepart(v.depart)}.`}</>}
-      minuteur={<Minuteur finA={v.finA} maintenant={maintenant} />}
-      bas={
-        <Bouton large etat={envoye ? "fait" : "repos"} disabled={!valide && !envoye} onClick={valider}>
-          {envoye ? "Envoyé" : "Envoyer"}
-        </Bouton>
-      }
-    >
-      {envoye ? (
-        <EcranCentre variante="envoye" joueur={joueur} geant={valeurEnvoyee}>
-          Réponse envoyée. Regarde la télé.
-        </EcranCentre>
-      ) : (
-        <Champ variante="nombre" etiquette="Ton compte" valeur={saisie} surChange={setSaisie} surValide={valider} maxLength={3} erreur={trop ? `${max} au plus.` : null} />
-      )}
-    </Gabarit>
+    <>
+      <BandeauTour variante="tous" moi={!envoye} consigne={envoye ? null : "Écris ton compte"} />
+      <Gabarit
+        consigne={<><b>{QUESTION[v.mode]}</b>{v.depart !== null && ` ${auDepart(v.depart)}.`}</>}
+        minuteur={<Minuteur discret finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} />}
+        bas={
+          clavier && !envoye ? undefined : (
+            <Bouton large etat={envoye ? "fait" : "repos"} disabled={!valide && !envoye} onClick={valider}>
+              {envoye ? "Envoyé" : "Envoyer"}
+            </Bouton>
+          )
+        }
+      >
+        {envoye ? (
+          <EcranCentre variante="envoye" joueur={joueur} geant={valeurEnvoyee}>
+            Réponse envoyée.
+          </EcranCentre>
+        ) : (
+          <Champ
+            variante="nombre"
+            etiquette="Ton compte"
+            valeur={saisie}
+            surChange={setSaisie}
+            surValide={valider}
+            maxLength={3}
+            erreur={trop ? `${max} au plus.` : null}
+            aide={v.essai ? "Le nombre de pièces que tu as vues." : null}
+            onFocus={() => setClavier(true)}
+            onBlur={() => setClavier(false)}
+            action={clavier && (
+              // Garder le champ actif : si le clavier se ferme entre l’appui et le relâchement, le bouton bouge sous le doigt.
+              <Bouton taille="carre" aria-label="Envoyer" disabled={!valide} onPointerDown={(e) => e.preventDefault()} onClick={valider}>
+                <Icone nom="droite" />
+              </Bouton>
+            )}
+          />
+        )}
+      </Gabarit>
+    </>
   );
 }
 

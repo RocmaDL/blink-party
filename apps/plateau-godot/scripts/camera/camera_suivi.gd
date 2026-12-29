@@ -57,6 +57,12 @@ var _yaw_voulu: float = 0.0
 var _libre: bool = false
 var _tween: Tween = null
 var _survol_actif: bool = false
+## Présentation (`presenter`) : part de chaque étape passée à bouger, et durée maximale d’un trajet (s). Le reste est immobile.
+const PART_TRAJET: float = 0.5
+const TRAJET_MAX_S: float = 2.6
+## Au-delà de cet écart d’angle (degrés), une présentation commence par une coupe : se retrouver du bon côté se lit mieux
+## qu’un demi-tour du plateau.
+const COUPE_DEG: float = 25.0
 ## Volumes que la caméra ne doit pas traverser (quais et vaisseaux).
 ## Pendant le suivi, la caméra raccourcit son bras (distance) juste avant d’en toucher un, comme un bras à ressort :
 ## sans cela, elle passait dans les anciennes cases suspendues et un grand aplat vert cachait l’écran.
@@ -74,6 +80,9 @@ var _accroche: bool = false               # le regard a rejoint le pion
 var _v_regard: Vector3 = Vector3.ZERO
 var _v_yaw: float = 0.0
 var _reexamen: float = 0.0
+var _secousse: float = 0.0                # force de départ (m), éteinte en `_secousse_s`
+var _secousse_s: float = 0.0
+var _secousse_t: float = 0.0
 
 
 func _ready() -> void:
@@ -203,6 +212,11 @@ func ensemble(centre: Vector3) -> void:
 	_elevation_voulue = elevation_ensemble_deg
 
 
+## La vue d’ensemble, de face, pour une étape de `presenter`.
+func cadre_ensemble(centre: Vector3) -> Dictionary:
+	return {"regard": centre + DECALAGE_ENSEMBLE, "distance": distance_ensemble, "elevation": elevation_ensemble_deg}
+
+
 ## Survol : la caméra passe d’un point à l’autre pendant `duree` secondes
 ## (`yaws` : angle voulu à chaque point, en degrés).
 func survoler(points: Array[Vector3], duree: float, yaws: Array[float] = [], distance: float = 40.0, elevation: float = 46.0) -> void:
@@ -223,6 +237,35 @@ func survoler(points: Array[Vector3], duree: float, yaws: Array[float] = [], dis
 		_tween.tween_property(self, "_regard_voulu", points[i], par_point).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		if i < yaws.size():
 			_tween.parallel().tween_callback(regler_yaw.bind(yaws[i]))
+	_tween.tween_callback(_terminer_survol)
+
+
+## Présentation posée : la caméra va d’un cadrage au suivant, lentement et sans jamais tourner, puis reste immobile le temps de
+## lire. Une étape : {"regard": Vector3, "distance": float, "elevation": float, "s": secondes}. `survol_fini` à la fin.
+func presenter(etapes: Array[Dictionary], yaw: float = 0.0) -> void:
+	if etapes.is_empty():
+		survol_fini.emit()
+		return
+	_arreter_tween()
+	_liberer()
+	_yaw_voulu = deg_to_rad(yaw)
+	if absf(wrapf(_yaw_voulu - _yaw, -PI, PI)) > deg_to_rad(COUPE_DEG):
+		_regard_voulu = etapes[0]["regard"]
+		_distance_voulue = etapes[0]["distance"]
+		_elevation_voulue = etapes[0]["elevation"]
+		snap()
+	else:
+		_regard_voulu = _regard
+		_distance_voulue = _distance
+		_elevation_voulue = _elevation
+	_survol_actif = true
+	_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	for e: Dictionary in etapes:
+		var trajet: float = minf(float(e["s"]) * PART_TRAJET, TRAJET_MAX_S)
+		_tween.tween_property(self, "_regard_voulu", e["regard"] as Vector3, trajet)
+		_tween.parallel().tween_property(self, "_distance_voulue", float(e["distance"]), trajet)
+		_tween.parallel().tween_property(self, "_elevation_voulue", float(e["elevation"]), trajet)
+		_tween.tween_interval(maxf(float(e["s"]) - trajet, 0.01))
 	_tween.tween_callback(_terminer_survol)
 
 
@@ -303,6 +346,40 @@ func _process(delta: float) -> void:
 	var vitesse: float = 9.0 if libre < _distance_effective or (_cible == null and libre > _distance) else 1.6
 	_distance_effective = lerpf(_distance_effective, libre, 1.0 - exp(-vitesse * delta))
 	_appliquer()
+	_trembler(delta)
+
+
+## L’image tremble de `force` mètres, de moins en moins, pendant `duree` secondes (Chaos). Une secousse plus faible que celle
+## en cours ne la calme pas.
+func secouer(force: float, duree: float) -> void:
+	if force < _force_restante():
+		return
+	_secousse = force
+	_secousse_s = duree
+	_secousse_t = 0.0
+
+
+func calmer() -> void:
+	_secousse = 0.0
+	h_offset = 0.0
+	v_offset = 0.0
+
+
+func _force_restante() -> float:
+	return _secousse * pow(1.0 - clampf(_secousse_t / maxf(_secousse_s, 0.01), 0.0, 1.0), 1.5)
+
+
+## Deux battements qui ne tombent jamais ensemble dans chaque sens : un vrai tremblement, sans tirage au sort.
+func _trembler(delta: float) -> void:
+	if _secousse <= 0.0:
+		return
+	_secousse_t += delta
+	var force: float = _force_restante()
+	if force <= 0.001:
+		calmer()
+		return
+	h_offset = force * (0.65 * sin(_secousse_t * 71.0) + 0.35 * sin(_secousse_t * 113.0 + 1.3))
+	v_offset = force * (0.65 * sin(_secousse_t * 83.0 + 0.7) + 0.35 * sin(_secousse_t * 127.0))
 
 
 ## Ressort à amortissement critique (exact, stable quel que soit le pas) : (écart, vitesse) après `dt`.

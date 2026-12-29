@@ -1,19 +1,19 @@
 "use client";
 
-// « Tout pour ma pomme » au téléphone : promettre, choisir en secret, découvrir son gain. Le coffre et les cloches sont à la
-// télé ; ici, un seul geste par écran.
+// « Tout pour ma pomme » au téléphone : choisir en secret, découvrir son gain. Le coffre et les cloches sont à la télé ; ici, un
+// seul geste par écran.
 //
 // SECRET. Un voisin regarde cet écran. Rien n’y distingue un partage d’une rafle avant le bilan : ni mot, ni dessin, ni
 // couleur, ni attribut, ni vibration (ce jeu n’en a aucune), ni durée. Seul l’œil maintenu montre le choix.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import type { ChoixPomme, JoueurPublic, PromessePomme, VueTelephonePomme } from "@blink/shared";
-import { Bouton, Choix, EcranCentre, Gabarit, Icone, Message, Minuteur, PionJoueur } from "../../composants";
+import type { ChoixPomme, VueTelephonePomme } from "@blink/shared";
+import { BandeauTour, Bouton, Choix, EcranCentre, Gabarit, Message, Minuteur } from "../../composants";
 import { insecables, pluriel, signe } from "../../lib/format";
 import type { PropsMiniJeuTelephone } from "../types";
 import { lireVue } from "../vue";
 import { DessinChoix, DessinCloche, DessinCoffre, DessinOeil } from "./dessins";
-import { autresDuCoffre, bilanDe, MON_CHOIX, optionsChoix, PROMESSES, primeDe, promesseDe, type VueJeu } from "./logique";
+import { bilanDe, enPieces, MON_CHOIX, optionsChoix, rappelVoleurs, type VueJeu } from "./logique";
 import "./telephone-pomme.css";
 
 /** Sans confirmation du serveur au bout de ce temps, le message est considéré comme perdu : on redemande. */
@@ -23,16 +23,16 @@ const APPUI_EN_TROP_MS = 350;
 /** Durée d’appui avant que l’œil ne s’ouvre : un appui par erreur ne montre rien. */
 const OUVRIR_OEIL_MS = 180;
 
-const chocolat = (n: number) => `${pluriel(n, "pièce", "pièces")} en chocolat`;
+const chocolat = (n: number) => `${enPieces(n)} en chocolat`;
 
-type PropsJeu = Pick<PropsMiniJeuTelephone, "maintenant" | "envoyer"> & { v: VueJeu; joueurDe: (id: string) => JoueurPublic | undefined; nomDe: (id: string) => string };
+type PropsJeu = Pick<PropsMiniJeuTelephone, "maintenant" | "envoyer"> & { v: VueJeu };
 
 export function Telephone({ vue, etat, joueur, maintenant, envoyer }: PropsMiniJeuTelephone) {
   const v = lireVue<VueTelephonePomme>(vue, ["intro", "jeu", "resultats"]);
   if (!v || v.etape === "intro") {
     return (
-      <EcranCentre variante="intro" joueur={joueur} titre="Tout pour ma pomme" note="Mentir ne coûte rien, mais ça se voit.">
-        <p>{insecables(v?.regle ?? "Promets ce que tu veux, puis choisis en secret : partager le coffre, ou tout rafler.")}</p>
+      <EcranCentre variante="intro" joueur={joueur} titre="Tout pour ma pomme" note="Garde ton choix pour toi.">
+        <p>{insecables(v?.regle ?? "En secret, partage le coffre ou rafle-le.")}</p>
       </EcranCentre>
     );
   }
@@ -40,44 +40,36 @@ export function Telephone({ vue, etat, joueur, maintenant, envoyer }: PropsMiniJ
     return (
       <EcranCentre surtitre="Ton rang" geant={v.rang} note={v.issue.departage ?? undefined}>
         <p><b>{chocolat(v.pieces)}</b></p>
-        <p>{pluriel(v.rafles, "rafle", "rafles")}, {pluriel(v.mensonges, "promesse rompue", "promesses rompues")}</p>
+        <p>{pluriel(v.rafles, "rafle", "rafles")}</p>
         {v.plusGrosCoup > 0 && <p>Ton plus gros coup{"\u00a0"}: {signe(v.plusGrosCoup)}</p>}
       </EcranCentre>
     );
   }
-  const joueurDe = (id: string) => etat.joueurs.find((j) => j.id === id);
-  const props: PropsJeu = { v, joueurDe, nomDe: (id) => joueurDe(id)?.pseudo ?? "quelqu’un", maintenant, envoyer };
-  const cle = `${v.mode}-${v.manche.numero}`;
-  if (v.mode === "annonce") return <TelephoneAnnonce key={cle} {...props} />;
-  if (v.mode === "parole") return <TelephoneParole key={cle} {...props} />;
-  if (v.mode === "choix") return <TelephoneChoix key={cle} {...props} />;
-  if (v.mode === "bilan") return <TelephoneBilan key={cle} {...props} />;
-  return <TelephoneCloches />;
+  const cle = `${v.entrainement}-${v.mode}-${v.manche.numero}`;
+  if (v.mode === "choix") return <TelephoneChoix key={cle} v={v} maintenant={maintenant} envoyer={envoyer} />;
+  return (
+    <>
+      <BandeauTour variante="attente" moi={false} />
+      {v.mode === "annonce" && <TelephoneAnnonce key={cle} v={v} />}
+      {v.mode === "revelation" && <TelephoneCloches />}
+      {v.mode === "bilan" && <TelephoneBilan key={cle} v={v} nomDe={(id) => etat.joueurs.find((j) => j.id === id)?.pseudo ?? "Quelqu’un"} />}
+    </>
+  );
 }
 
 // ---------- Rien à faire : le coffre arrive, les cloches se lèvent ----------
 
-/** La télé compte les pièces et annonce le coup : ici, seulement ce qu’elle ne peut pas dire à chacun, avec qui on joue. */
-function TelephoneAnnonce({ v, joueurDe }: PropsJeu) {
-  const { manche } = v;
+function TelephoneAnnonce({ v }: { v: VueJeu }) {
   return (
-    <EcranCentre surtitre={manche.titre} geant={<span className="pom-image"><DessinCoffre /></span>} note="Regarde la télé.">
-      <p className="pom-titre">{manche.format === "duo" ? "Un coffre à te disputer avec" : "Un coffre pour toute la table"}</p>
-      {manche.format === "duo" && (
-        <span className="pom-face">
-          {autresDuCoffre(v).map((id) => {
-            const j = joueurDe(id);
-            return j && <PionJoueur key={id} variante="pastille" joueur={j} />;
-          })}
-        </span>
-      )}
+    <EcranCentre surtitre={v.manche.titre} geant={<span className="pom-image"><DessinCoffre /></span>} note={v.entrainement ? "Cette fois, rien ne compte." : `Tu as ${chocolat(v.moi.pieces)}.`}>
+      <p className="pom-titre">{enPieces(v.coffre)} dans le coffre</p>
     </EcranCentre>
   );
 }
 
 function TelephoneCloches() {
   return (
-    <EcranCentre geant={<span className="pom-image"><DessinCloche /></span>} note="Regarde la télé.">
+    <EcranCentre geant={<span className="pom-image"><DessinCloche /></span>}>
       <p className="pom-titre">Les cloches se lèvent</p>
     </EcranCentre>
   );
@@ -112,65 +104,30 @@ function useEcranPret(): () => boolean {
   return useCallback(() => performance.now() - arrive.current > APPUI_EN_TROP_MS, []);
 }
 
-// ---------- Parole ----------
-
-function TelephoneParole({ v, maintenant, envoyer }: PropsJeu) {
-  const { montre, perdu, toucher } = useTouche<PromessePomme>(v.maPromesse);
-  const pret = useEcranPret();
-  const promettre = (promesse: PromessePomme) => {
-    if (promesse === montre || !pret()) return;
-    toucher(promesse);
-    envoyer({ manche: v.manche.numero, promesse });
-  };
-  return (
-    <Gabarit
-      variante="plein"
-      consigne={<><h1>Que promets-tu{"\u00a0"}?</h1><p className="pom-doux">Mentir ne coûte rien, mais ça se voit.</p></>}
-      minuteur={<Minuteur finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} />}
-      bas={perdu ? <Message variante="erreur">Ta promesse n’est pas partie. Touche encore.</Message> : <p className="pom-note">{montre ? "Toute la table le voit. Tu peux changer." : "Toute la table le verra."}</p>}
-    >
-      <div className="pom-options">
-        <Choix
-          variante="cartes"
-          colonnes={1}
-          etiquette="Ta promesse"
-          valeur={montre}
-          surChoix={promettre}
-          options={PROMESSES.map(({ valeur, bouton }) => ({
-            valeur,
-            libelle: (
-              <span className="pom-option">
-                <DessinChoix quoi={valeur} />
-                <span className="pom-option__texte">
-                  <span className="pom-option__nom">{bouton}</span>
-                  <span>{valeur === "mystere" ? "Rien à tenir, rien à gagner" : `${signe(primeDe(v, valeur))} si tu tiens parole`}</span>
-                </span>
-                {montre === valeur && <Icone nom="coche" taille={26} />}
-              </span>
-            ),
-          }))}
-        />
-      </div>
-    </Gabarit>
-  );
-}
-
 // ---------- Choix : deux boutons, puis un écran qui ne dit rien ----------
 
-function TelephoneChoix({ v, nomDe, maintenant, envoyer }: PropsJeu) {
+function TelephoneChoix({ v, maintenant, envoyer }: PropsJeu) {
   const { montre, perdu, toucher } = useTouche<ChoixPomme>(v.monChoix);
   const [rouvert, setRouvert] = useState(false);
-  const minuteur = <Minuteur finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} />;
-  if (montre !== null && !rouvert && !perdu) return <TelephoneSousCloche choix={montre} minuteur={minuteur} fuite={v.manche.coup === "fuite"} changer={() => setRouvert(true)} />;
+  const minuteur = <Minuteur discret finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} />;
+  const enregistre = montre !== null && !rouvert && !perdu;
   const choisir = (choix: ChoixPomme) => {
     toucher(choix);
     setRouvert(false);
     envoyer({ manche: v.manche.numero, choix });
   };
-  return <TelephoneDeuxBoutons v={v} nomDe={nomDe} minuteur={minuteur} dejaChoisi={montre !== null} perdu={perdu} choisir={choisir} />;
+  return (
+    <>
+      <BandeauTour variante="tous" moi={!enregistre} consigne={enregistre ? undefined : "Choisis en secret."} repondu={v.ontChoisi.length} attendus={v.attendus} />
+      {enregistre
+        ? <TelephoneSousCloche choix={montre} minuteur={minuteur} changer={() => setRouvert(true)} />
+        : <TelephoneDeuxBoutons v={v} minuteur={minuteur} dejaChoisi={montre !== null} perdu={perdu} choisir={choisir} />}
+    </>
+  );
 }
 
-interface PropsDeuxBoutons extends Pick<PropsJeu, "v" | "nomDe"> {
+interface PropsDeuxBoutons {
+  v: VueJeu;
   minuteur: ReactNode;
   /** Il revient sur son choix. L’écran le dit, sans dire lequel. */
   dejaChoisi: boolean;
@@ -178,18 +135,21 @@ interface PropsDeuxBoutons extends Pick<PropsJeu, "v" | "nomDe"> {
   choisir: (choix: ChoixPomme) => void;
 }
 
-/** Les deux boutons. En y revenant, rien ne rappelle l’ancien choix. */
-export function TelephoneDeuxBoutons({ v, nomDe, minuteur, dejaChoisi, perdu, choisir }: PropsDeuxBoutons) {
+/** Les deux boutons, et la règle dessous. En y revenant, rien ne rappelle l’ancien choix. */
+export function TelephoneDeuxBoutons({ v, minuteur, dejaChoisi, perdu, choisir }: PropsDeuxBoutons) {
   const pret = useEcranPret();
-  const { maPromesse } = v;
-  const promis = maPromesse && promesseDe(maPromesse).rappel;
-  const sansPromesse = v.manche.coup === "silence" ? "Chut\u00a0! Personne n’a rien promis." : "Personne ne saura avant les cloches.";
   return (
     <Gabarit
       variante="plein"
-      consigne={<><h1>Que fais-tu{"\u00a0"}?</h1><p className="pom-doux">{promis ? `${promis}${maPromesse === "mystere" ? "" : ` Parole tenue\u00a0: ${signe(primeDe(v, maPromesse))}.`}` : sansPromesse}</p></>}
+      consigne={<h1 className="pom-coffre">{enPieces(v.coffre)} dans le coffre</h1>}
       minuteur={minuteur}
-      bas={perdu ? <Message variante="erreur">Ton choix n’est pas parti. Touche encore.</Message> : <p className="pom-note">{dejaChoisi ? "Si tu ne touches rien, ton choix reste." : "Cache ton écran, on te regarde."}</p>}
+      bas={
+        <>
+          {perdu && <Message variante="erreur">Ton choix n’est pas parti. Touche encore.</Message>}
+          <p className="pom-regle">{rappelVoleurs(v.mise)}</p>
+          {!perdu && dejaChoisi && <p className="pom-regle"><b>Si tu ne touches rien, ton choix reste.</b></p>}
+        </>
+      }
     >
       <div className="pom-options">
         {/* `valeur` reste `null`, même en revenant sur son choix : l’ancien ne doit pas se voir. */}
@@ -199,12 +159,13 @@ export function TelephoneDeuxBoutons({ v, nomDe, minuteur, dejaChoisi, perdu, ch
           etiquette="Ton choix secret"
           valeur={null}
           surChoix={(choix) => { if (pret()) choisir(choix); }}
-          options={optionsChoix(v, nomDe).map(({ valeur, nom, detail, risque }) => ({
+          options={optionsChoix(v).map(({ valeur, nom, detail }) => ({
             valeur,
             libelle: (
               <span className="pom-option">
                 <DessinChoix quoi={valeur} />
-                <span className="pom-option__texte"><span className="pom-option__nom">{nom}</span><span>{detail}</span><span className="pom-doux">{risque}</span></span>
+                <span className="pom-option__nom">{nom}</span>
+                <span className="pom-option__detail">{detail}</span>
               </span>
             ),
           }))}
@@ -214,8 +175,8 @@ export function TelephoneDeuxBoutons({ v, nomDe, minuteur, dejaChoisi, perdu, ch
   );
 }
 
-/** Choix enregistré. Au coup « fuite », le compte des mains reste à la télé : ici, il bougerait avec mon choix. `choix` ne sert qu’à l’œil maintenu : tant qu’il est fermé, il n’est nulle part dans la page. */
-export function TelephoneSousCloche({ choix, minuteur, fuite = false, changer }: { choix: ChoixPomme; minuteur: ReactNode; fuite?: boolean; changer: () => void }) {
+/** Choix enregistré. `choix` ne sert qu’à l’œil maintenu : tant qu’il est fermé, il n’est nulle part dans la page. */
+export function TelephoneSousCloche({ choix, minuteur, changer }: { choix: ChoixPomme; minuteur: ReactNode; changer: () => void }) {
   const [voit, setVoit] = useState(false);
   const attente = useRef<number | undefined>(undefined);
   const pret = useEcranPret();
@@ -241,7 +202,7 @@ export function TelephoneSousCloche({ choix, minuteur, fuite = false, changer }:
   return (
     <Gabarit
       variante="plein"
-      consigne={<div role="status"><h1>Choix enregistré</h1><p className="pom-doux">{fuite ? "Regarde la télé, elle compte les mains." : "Personne ne saura avant les cloches."}</p></div>}
+      consigne={<div role="status"><h1>Choix enregistré</h1><p className="pom-doux">Personne ne saura avant les cloches.</p></div>}
       minuteur={minuteur}
       bas={
         <>
@@ -272,17 +233,11 @@ export function TelephoneSousCloche({ choix, minuteur, fuite = false, changer }:
 
 // ---------- Bilan ----------
 
-function TelephoneBilan({ v, nomDe }: PropsJeu) {
-  const { choix, titre, texte, tenue, prime } = bilanDe(v, nomDe);
+function TelephoneBilan({ v, nomDe }: { v: VueJeu; nomDe: (id: string) => string }) {
+  const { choix, titre, texte } = bilanDe(v, nomDe);
   return (
-    <EcranCentre surtitre={choix && <span className="pom-geste"><DessinChoix quoi={choix} /></span>} titre={titre} geant={v.gain > 0 ? signe(v.gain) : "Rien"} ton={v.gain > 0 ? "neutre" : "perte"} note={`Tu en es à ${chocolat(v.moi.pieces)}.`}>
+    <EcranCentre surtitre={choix && <span className="pom-geste"><DessinChoix quoi={choix} /></span>} titre={titre} geant={v.gain === 0 ? "0" : signe(v.gain)} ton={v.gain < 0 ? "perte" : "neutre"} note={v.entrainement ? "C’était pour de faux." : `Tu as ${chocolat(v.moi.pieces)}.`}>
       <p className="pom-raison">{texte}</p>
-      {tenue !== null && (
-        <p className={`pom-tampon ${tenue ? "" : "pom-tampon--rompue"}`}>
-          <Icone nom={tenue ? "coche" : "croix"} />
-          {tenue ? `Promesse tenue\u00a0: ${signe(prime)}` : "Promesse rompue"}
-        </p>
-      )}
     </EcranCentre>
   );
 }

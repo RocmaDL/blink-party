@@ -11,15 +11,18 @@ import type {
   IdEvenement,
   IdJoueur,
   IdObjet,
+  LieuHalte,
   MonPari,
   OptionAttraction,
   OptionEvenement,
+  ParisAvancePrive,
   Phase,
   PresetPartie,
   QuartierPlateau,
   ResultatFinal,
   ResultatPari,
   SousPhaseMiniJeu,
+  TicketPari,
 } from "@blink/shared";
 
 export interface StatsJoueur {
@@ -82,19 +85,21 @@ export interface TourJoueur {
   routeChoisie: IdCase | null;
   /** Ce joueur a pris un Blink ce tour-ci (un seul par tour). */
   acheteurBlink: boolean;
-  /** Pause prévue à la fin de la course en cours : embranchement, Blink, Station ou attraction. */
-  pause: "route" | "blink" | "station" | "attraction" | null;
+  /** Pause prévue à la fin de la course en cours : embranchement, Blink, ou halte (Station, attraction). */
+  pause: "route" | "blink" | "halte" | null;
   /** Événements du choix (objets utilisés) à faire jouer à la télé avant le dé. */
   evenementsChoix: string[];
+  /** Heure prévue de leur fin à la télé (ms) : le dé n’attend que ce qu’il en reste. */
+  evenementsChoixFinA?: number;
   /** Le pion s’est arrêté, à l’arrivée, sur la case du Blink (l’effet bleu est alors suspendu). */
   arriveSurBlink: boolean;
-  /** A visité une Station ce tour-ci, à l’arrêt ou en passant. */
+  /** A vu une Station ce tour-ci : il y est entré, ou il a passé. */
   presentStation: boolean;
   stationDemandes: IdObjet[];
   stationFerme: boolean;
-  /** Attractions déjà visitées ce tour-ci : une halte de chaque sorte au plus. */
+  /** Attractions déjà vues ce tour-ci, visitées ou passées : une halte de chaque sorte au plus. */
   attractions: IdAttraction[];
-  /** Case du Blink acheté où une Pousse attend son péage : l’achat passe avant. */
+  /** Case du Blink où une Pousse attend son péage : la question du Blink passe avant. */
   peageDu: IdCase | null;
   /** L’effet de sa case l’a emmené ailleurs (téléportation, recul, échange de places) : pas de duel. */
   deplaceForce: boolean;
@@ -104,6 +109,10 @@ export interface TourJoueur {
   adeplace: boolean;
   /** A frappé son dé, qui attend la fin des paris (paris-moteur.ts). */
   lancerDemande?: boolean;
+  /** Chaos « Un tour de plus » : ce joueur rejoue dès que ce tour est fini (chaos-moteur.ts). */
+  rejouera?: boolean;
+  /** En prison : ce tour est sauté, il n’y a pas de dé. */
+  saute?: boolean;
 }
 
 export interface JoueurEtat {
@@ -142,6 +151,11 @@ export interface JoueurEtat {
   /** Paris : bonnes réponses d’affilée. Absent d’un ancien instantané : 0. */
   serieParis?: number;
   /**
+   * Ce que la case Chaos lui laisse (chaos-moteur.ts). Absent : rien. `dernierMauvais` : son dernier tirage était mauvais, le
+   * prochain sera bon. `prison` : son prochain tour saute. `rejoue` : il joue en ce moment son tour de plus.
+   */
+  chaos?: { dernierMauvais?: boolean; prison?: boolean; rejoue?: boolean };
+  /**
    * Un bot joue à sa place le temps d’un dépannage (outil de secours) : `estBot` est vrai, l’appareil garde la place.
    * `connecte` retient si le téléphone est là, pour le lui rendre. Absent : le joueur joue lui-même.
    */
@@ -158,9 +172,18 @@ export interface PiegeEtat {
 export interface StationEtat {
   offres: { objet: IdObjet; stock: number; prixBase: number }[];
   presents: IdJoueur[];
-  fenetreFinA: number | null;
   /** Vrai tant que la fenêtre d’achat accepte des demandes. */
   ouverte: boolean;
+  /** Objet que l’acheteur regarde sur son téléphone, montré à la télé. */
+  regarde?: IdObjet | null;
+}
+
+/** Halte proposée au joueur actif (halte-moteur.ts), jusqu’à sa réponse. */
+export interface HalteEtat {
+  joueurId: IdJoueur;
+  lieu: LieuHalte;
+  nom: string;
+  caseId: IdCase;
 }
 
 /** Pousse plantée par un joueur (pousses-moteur.ts). */
@@ -176,8 +199,6 @@ export interface AttractionEtat {
   ouverte: boolean;
   /** La question se repose après l’effet en cours (Cueillette). */
   encore: boolean;
-  /** Temps de réflexion qu’il reste pour toute la halte. */
-  resteMs: number;
   /** Ce qui était proposé, gardé à l’écran pendant que l’effet se joue. */
   options: OptionAttraction[];
   /** Cueillette : pièces du panier et bonnes pommes. */
@@ -210,6 +231,22 @@ export interface ParisEtat {
   resultats: Record<IdJoueur, ResultatPari> | null;
 }
 
+/** Un ticket de paris d’avance (paris-avance-moteur.ts). La mise est déjà retirée. */
+export interface TicketEtat {
+  id: string;
+  joueurId: IdJoueur;
+  mise: number;
+  selections: TicketPari["selections"];
+}
+
+export interface ParisAvanceEtat {
+  /** Dernier numéro de ticket donné. */
+  compteur: number;
+  tickets: TicketEtat[];
+  /** Tickets réglés depuis peu, du plus récent au plus ancien. */
+  derniers: Record<IdJoueur, ParisAvancePrive["derniers"]>;
+}
+
 export interface MiniJeuEtat {
   id: string;
   numero: number;
@@ -222,6 +259,22 @@ export interface MiniJeuEtat {
   classement: IdJoueur[] | null;
   annule: boolean;
   faitsMarquants: string[];
+  /** Ont voté « Passer » pendant l’entraînement. Absent d’un ancien instantané : personne. */
+  passes?: IdJoueur[];
+}
+
+/** Film de présentation en cours (presentation-moteur.ts). */
+export interface PresentationEtat {
+  /** Clé du catalogue (`PRESENTATIONS` de @blink/shared). */
+  id: string;
+  /** Ont voté « Passer ». */
+  passes: IdJoueur[];
+  /** Le serveur passe à la suite à cette heure-là, même si la télé ne dit rien. */
+  finA: number;
+  /** La télé n’a pas pu lire le film : elle montre le titre et le résumé. */
+  absente?: boolean;
+  /** La télé a dit « finie » pendant une pause : le film s’arrête à la reprise. */
+  finie?: boolean;
 }
 
 export interface RecompensesEtat {
@@ -264,8 +317,6 @@ export interface EtatMoteur {
   toursTotal: number;
   dureeMinutes: DureeMinutes;
   modeTest: boolean;
-  /** Prix de base du Blink dans cette partie ; le prix de chaque joueur : `prixBlinkJoueur` (blink-moteur.ts). */
-  prixBlink: number;
   rattrapageActif: boolean;
   /** Préréglage de la partie (absent d’un ancien instantané = « fete »). */
   preset: PresetPartie;
@@ -273,12 +324,22 @@ export interface EtatMoteur {
   sonTele?: boolean;
   /** Introduction de début de partie activée (absent d’un ancien instantané = vrai). */
   introductionActive?: boolean;
+  /** Film de présentation en cours, ou null (absent d’un ancien instantané). La phase rejouée relance le film. */
+  presentation?: PresentationEtat | null;
   /**
-   * Étape de l’introduction en cours (phase `introduction`), null hors phase. `appuis` : humains qui ont appuyé sur
-   * « Je suis prêt » (les bots et les absents comptent prêts sans appui). Absent d’un ancien instantané.
+   * Films déjà montrés dans cette partie (`<id>`) et entraînements déjà joués (`entrainement:<id>`) : après un
+   * redémarrage du serveur, rien ne se rejoue. Remis à zéro au lancement.
    */
-  intro?: { etape: "regles" | "prets" | "visite"; appuis: IdJoueur[] } | null;
-  /** Notions déjà présentées dans cette partie (« une notion, un moment »), remis à zéro au lancement. */
+  presentationsVues?: string[];
+  /**
+   * Album de la partie : jeton de sa page et nombre de souvenirs gardés. Les souvenirs eux-mêmes sont en base, jamais
+   * dans l’état. Absent d’un ancien instantané : créé au premier souvenir.
+   */
+  souvenirs?: { jeton: string; nombre: number } | null;
+  /**
+   * Astuces déjà passées dans cette partie, une fois par passage (notions.ts) : deux passages au plus. Remis à zéro au
+   * lancement.
+   */
   notionsVues?: string[];
   /** Notion en cours d’affichage, remise à null à l’étape suivante. */
   notionEnCours?: { notion: string; texte: string; premiere: boolean } | null;
@@ -297,10 +358,17 @@ export interface EtatMoteur {
   citerne: number;
   /** Pousses des joueurs, de la plus ancienne à la plus récente. */
   pousses: PousseEtat[];
+  /** Depuis quand on attend la décision en cours (attente-moteur.ts). Ne vaut que tant que l’on attend quelqu’un. */
+  attenteDepuis?: number;
+  /** Questions de l’étape `blink` et de l’étape `halte`, jusqu’à la réponse. Absents d’un ancien instantané. */
+  blinkPropose?: { joueurId: IdJoueur; prix: number } | null;
+  halte?: HalteEtat | null;
   attraction: AttractionEtat | null;
   duel: DuelEtat | null;
   /** Absent d’un ancien instantané, ou null : pas de pari sur ce dé. */
   paris?: ParisEtat | null;
+  /** Paris d’avance et combinés en cours. Absent d’un ancien instantané, ou null : aucun. */
+  parisAvance?: ParisAvanceEtat | null;
   station: StationEtat | null;
   /** Ordre de passage fixé au début de la partie (dé d’ordre) ; un arrivant en retard s’ajoute à la fin. */
   ordre: IdJoueur[];

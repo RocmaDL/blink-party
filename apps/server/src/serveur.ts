@@ -1,27 +1,25 @@
-// Amorçage du serveur Colyseus : salle « partie », route HTTP /sante, CORS ouvert pour le réseau local,
+// Amorçage du serveur Colyseus : salle « partie », routes HTTP /sante et /souvenirs, CORS ouvert pour le réseau local,
 // reprise des parties en cours (avant d’accepter les connexions), fermeture de la persistance à l’arrêt.
+import { randomUUID } from "node:crypto";
 import { NOM_SALLE } from "@blink/shared";
 import { Server, WebSocketTransport, matchMaker } from "colyseus";
 import { HorlogeReelle, type Horloge } from "./moteur/horloge.js";
 import { graphePourPlateauId } from "./moteur/plateau.js";
 import type { OptionsPartie, Partie } from "./moteur/partie.js";
+import type { EtatMoteur } from "./moteur/types.js";
 import type { Persistance } from "./persistance/interface.js";
 import { creerClasseSalle } from "./salle/PartieRoom.js";
 import { ouvrirPortSecours, type OptionsSecours, type PortSecours } from "./secours/port.js";
+import { ImagesFond, type Telecharger } from "./souvenirs/images.js";
+import { repondreAlbum, repondreImage, type ReponseSouvenirs, type RequeteSouvenirs } from "./souvenirs/routes.js";
 
 /** Le strict nécessaire d’Express (les types complets ne sont pas installés) : middleware et route GET. */
-interface RequeteMinimale {
+interface RequeteMinimale extends RequeteSouvenirs {
   method: string;
 }
-interface ReponseMinimale {
-  setHeader(nom: string, valeur: string): void;
-  status(code: number): ReponseMinimale;
-  end(): void;
-  json(corps: unknown): void;
-}
 interface AppMinimale {
-  use(fn: (req: RequeteMinimale, res: ReponseMinimale, suite: () => void) => void): void;
-  get(chemin: string, fn: (req: RequeteMinimale, res: ReponseMinimale) => void | Promise<void>): void;
+  use(fn: (req: RequeteMinimale, res: ReponseSouvenirs, suite: () => void) => void): void;
+  get(chemin: string, fn: (req: RequeteMinimale, res: ReponseSouvenirs) => void | Promise<void>): void;
 }
 
 export interface OptionsServeur {
@@ -32,6 +30,8 @@ export interface OptionsServeur {
   optionsPartie?: Partial<OptionsPartie>;
   /** Port privé de l’outil de secours (src/secours/port.ts) ; absent : éteint. */
   secours?: OptionsSecours;
+  /** Télécharge les images de fond des mèmes (`fetch`) ; absent : aucun accès à Internet, seules les images déjà gardées servent. */
+  telechargerImages?: Telecharger;
   /** Faux dans les tests : pas de gestion des signaux d’arrêt du processus. */
   arretPropre?: boolean;
 }
@@ -52,6 +52,7 @@ export async function demarrerServeur(options: OptionsServeur): Promise<ServeurJ
   const horloge = options.horloge ?? new HorlogeReelle();
   const demarre = Date.now();
   const parties = new Map<string, Partie>();
+  const images = new ImagesFond(options.persistance, options.telechargerImages ?? null);
   let secours: PortSecours | null = null;
   const server = new Server({
     transport: new WebSocketTransport(),
@@ -81,9 +82,12 @@ export async function demarrerServeur(options: OptionsServeur): Promise<ServeurJ
           res.status(503).json({ statut: "degrade", base: "ko", detail: e instanceof Error ? e.message : String(e), ...commun });
         }
       });
+      app.get("/souvenirs/image/:id", (req, res) => repondreImage(images, req, res));
+      app.get("/souvenirs/:jeton", (req, res) => repondreAlbum(options.persistance, req, res));
     },
   });
-  server.define(NOM_SALLE, creerClasseSalle({ persistance: options.persistance, horloge, parties, ...(options.optionsPartie ? { optionsPartie: options.optionsPartie } : {}) }));
+  const aReprendre = new Map<string, EtatMoteur>();
+  server.define(NOM_SALLE, creerClasseSalle({ persistance: options.persistance, horloge, parties, images, aReprendre, ...(options.optionsPartie ? { optionsPartie: options.optionsPartie } : {}) }));
   // Arrêt propre (SIGTERM, SIGINT, ou `arreter`) : Colyseus enregistre les instantanés (onBeforeShutdown des salles),
   // ferme les salles (onDispose attend leurs écritures), puis la persistance est fermée en dernier.
   server.onShutdown(async () => {
@@ -95,7 +99,7 @@ export async function demarrerServeur(options: OptionsServeur): Promise<ServeurJ
   // serveur accepte les connexions (sinon « salle introuvable » pendant la reprise). Le matchmaker est prêt
   // (`onReady`) avant `listen` ; les salles sont créées sur ce processus.
   await matchMaker.onReady;
-  const reprises = await reprendreParties(options.persistance);
+  const reprises = await reprendreParties(options.persistance, aReprendre);
   await server.listen(options.port, options.hote);
   if (options.secours) secours = await ouvrirPortSecours(options.secours, parties);
 
@@ -125,7 +129,7 @@ async function verifierBase(persistance: Persistance): Promise<void> {
 }
 
 /** Recrée les salles des parties en cours : chaque partie recommence au début de sa phase. */
-async function reprendreParties(persistance: Persistance): Promise<number> {
+async function reprendreParties(persistance: Persistance, aReprendre: Map<string, EtatMoteur>): Promise<number> {
   let reprises = 0;
   try {
     for (const etat of await persistance.chargerPartiesEnCours()) {
@@ -134,7 +138,9 @@ async function reprendreParties(persistance: Persistance): Promise<number> {
         continue;
       }
       try {
-        await matchMaker.createRoom(NOM_SALLE, { restaurer: etat });
+        const reprise = randomUUID();
+        aReprendre.set(reprise, etat);
+        await matchMaker.createRoom(NOM_SALLE, { reprise });
         reprises += 1;
       } catch (e) {
         console.error(`[reprise] partie ${etat.code} impossible à reprendre :`, e);

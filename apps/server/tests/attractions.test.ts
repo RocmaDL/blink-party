@@ -1,5 +1,5 @@
 // Les attractions de quartier : Serre et Graine, Pousses, Lunette, Pie, Cueillette. Et ce qui vaut pour toutes : la halte,
-// le délai, l’absent, le bot, la reprise.
+// l’attente, l’absent, le bot, la reprise.
 import { LIBELLE_QUARTIER, PLATEAU_POTAGER_SATURNE, dureeMs, type IdJoueur, type OptionAttraction } from "@blink/shared";
 import { describe, expect, it } from "vitest";
 import { REGISTRE_ATTRACTIONS } from "../src/attractions/index.js";
@@ -12,7 +12,7 @@ import { retirerJoueur } from "../src/moteur/recompenses.js";
 import { REGLAGES } from "../src/moteur/reglages.js";
 import { mettreEnPause, preparerConfier, reprendre } from "../src/moteur/secours.js";
 import type { EtatMoteur } from "../src/moteur/types.js";
-import { avancerJusqua, avancerJusquaEtape, avancerJusquaTour, bancPotager, evenementsDe, installer, lancerDeImpose, type Banc } from "./aides.js";
+import { avancerJusqua, avancerJusquaEtape, avancerJusquaTour, bancPotager, entrerALaHalte, evenementsDe, installer, lancerDeImpose, type Banc } from "./aides.js";
 
 const A = REGLAGES.attractions;
 const PRIX_GRAINE = REGLAGES.objets["graine"]!.prix;
@@ -24,7 +24,7 @@ const options = (banc: Banc): OptionAttraction[] => banc.partie.etatPublic().att
 const option = (banc: Banc, id: string): OptionAttraction | undefined => options(banc).find((o) => o.id === id);
 const choisir = (banc: Banc, id: IdJoueur, choix: string): void => banc.partie.agir(id, { type: "choisir_attraction", option: choix });
 
-/** j1, juste avant l’attraction, avance de `de` cases et s’y arrête : la télé montre son arrivée. */
+/** j1, juste avant l’attraction, avance de `de` cases et accepte d’y entrer : la télé montre son arrivée. */
 function arriver(banc: Banc, depart: string, de: number, route?: string): void {
   installer(banc, { j1: { position: depart } });
   lancerDeImpose(banc, de);
@@ -32,7 +32,8 @@ function arriver(banc: Banc, depart: string, de: number, route?: string): void {
     avancerJusquaEtape(banc, "route", "j1");
     banc.partie.agir("j1", { type: "choisir_route", direction: route });
   }
-  avancerJusquaEtape(banc, "attraction", "j1");
+  entrerALaHalte(banc);
+  expect(banc.partie.s.etape).toBe("attraction");
 }
 
 /** Le même, une fois la question ouverte. */
@@ -75,10 +76,10 @@ describe("la halte, pour toutes les attractions", () => {
     installer(banc, { j1: { pieces: 30 } });
     arriver(banc, "P02", 1, "B1a");
     expect(action(banc, "j1")?.type).toBe("attente");
-    expect(banc.partie.etatPublic().phaseFinA).toBeNull();
+    expect(banc.partie.etatPublic()).toMatchObject({ phaseFinA: null, attente: null });
     avancerJusqua(banc, () => attractionOuverte(banc.partie, j(banc, "j1")), 5_000, 50);
     expect(action(banc, "j1")?.type).toBe("attraction");
-    expect(banc.partie.etatPublic().phaseFinA).toBe(banc.horloge.maintenant() + dureeMs("attraction_max"));
+    expect(banc.partie.etatPublic()).toMatchObject({ phaseFinA: null, attente: { joueurs: ["j1"] } });
   });
 
   it("à l’arrivée aussi, mais une fois seulement", () => {
@@ -91,7 +92,7 @@ describe("la halte, pour toutes les attractions", () => {
     expect(j(banc, "j1").inventaire).toEqual(["graine"]);
   });
 
-  it("rien à y faire : le pion passe sans s’arrêter ; pile dessus, le jeu le dit", () => {
+  it("rien à y faire : le pion passe sans s’arrêter ; pile dessus, le jeu le dit sans jouer d’arrivée", () => {
     const banc = bancPotager();
     installer(banc, { j1: { position: "P02", pieces: PRIX_GRAINE - 1 }, j2: { position: "P02", pieces: 0 } });
     lancerDeImpose(banc, 2);
@@ -103,18 +104,19 @@ describe("la halte, pour toutes les attractions", () => {
     avancerJusquaEtape(banc, "route", "j2");
     banc.partie.agir("j2", { type: "choisir_route", direction: "B1a" });
     avancerJusquaTour(banc, "j3");
-    expect(evenementsDe(banc, "attraction")).toHaveLength(1);
+    expect(evenementsDe(banc, "attraction")).toEqual([]);
     expect(evenementsDe(banc, "message").map((e) => e.texte)).toContain("Rien à ta portée pour l’instant.");
     expect(j(banc, "j2").pieces).toBe(0);
   });
 
-  it("sans réponse, le tour repart au bout du délai, sans rien acheter", () => {
+  it("sans réponse, la question attend ; le Capitaine passe, et rien n’est acheté", () => {
     const banc = bancPotager();
     installer(banc, { j1: { pieces: 30 } });
     halte(banc, "P02", 1, "B1a");
-    const debut = banc.horloge.maintenant();
-    avancerJusqua(banc, () => banc.partie.s.etape !== "attraction", 60_000, 50);
-    expect(banc.horloge.maintenant() - debut).toBeLessThanOrEqual(dureeMs("attraction_max") + 100);
+    banc.horloge.avancer(10 * 60_000);
+    expect(attractionOuverte(banc.partie, j(banc, "j1"))).toBe(true);
+    banc.partie.passerAttente(banc.capitaine);
+    expect(banc.partie.s.etape).not.toBe("attraction");
     expect(j(banc, "j1").inventaire).toEqual([]);
     expect(j(banc, "j1").pieces).toBe(30);
   });
@@ -153,7 +155,7 @@ describe("la halte, pour toutes les attractions", () => {
     expect(banc.partie.s.attraction).toBeNull();
   });
 
-  it("la pause arrête le délai, la reprise le rend", () => {
+  it("la pause garde la question ouverte, la reprise la rend", () => {
     const banc = bancPotager();
     installer(banc, { j1: { pieces: 30 } });
     halte(banc, "P02", 1, "B1a");
@@ -179,6 +181,7 @@ describe("la halte, pour toutes les attractions", () => {
     lancerDeImpose(banc, 1);
     avancerJusquaEtape(banc, "route", "j2");
     banc.partie.agir("j2", { type: "choisir_route", direction: "B1a" });
+    entrerALaHalte(banc, "j2");
     avancerJusqua(banc, () => attractionOuverte(banc.partie, j(banc, "j2")), 60_000, 50);
     choisir(banc, "j2", "graine");
     const horloge = new HorlogeSimulee();
@@ -226,18 +229,20 @@ describe("la Serre, la Graine et les Pousses", () => {
     installer(banc, { j2: { position: "P06", pieces: 40 } });
     avancerJusquaTour(banc, "j2");
     lancerDeImpose(banc, 1);
-    avancerJusquaEtape(banc, "station", "j2");
+    entrerALaHalte(banc, "j2");
     expect(banc.partie.s.station?.offres.map((o) => o.objet)).not.toContain("graine");
   });
 
-  it("sac plein : la Serre le dit, et le pion passe", () => {
+  it("sac plein : la Serre ne se propose pas, et le jeu dit qu’il n’y a rien à portée", () => {
     const banc = bancPotager();
     installer(banc, { j1: { position: "P02", pieces: 40, inventaire: ["bouclier", "bouclier", "bouclier"] } });
     lancerDeImpose(banc, 1);
     avancerJusquaEtape(banc, "route", "j1");
     banc.partie.agir("j1", { type: "choisir_route", direction: "B1a" });
-    avancerJusquaEtape(banc, "attraction", "j1");
-    expect(options(banc)[0]).toMatchObject({ disponible: false, raison: "Tes 3 places sont prises" });
+    avancerJusquaTour(banc, "j2");
+    expect(evenementsDe(banc, "attraction")).toEqual([]);
+    expect(evenementsDe(banc, "message").map((e) => e.texte)).toContain("Rien à ta portée pour l’instant.");
+    expect(j(banc, "j1").pieces).toBe(40);
   });
 
   /** j1 plante une Graine sur sa case, au début de son tour. */
@@ -305,6 +310,8 @@ describe("la Serre, la Graine et les Pousses", () => {
     banc.partie.s.pousses = [{ caseId: "P05", joueurId: "j2" }];
     installer(banc, { j1: { position: "P04", pieces: prix }, j2: { pieces: 0 } });
     lancerDeImpose(banc, 3);
+    avancerJusquaEtape(banc, "blink", "j1");
+    banc.partie.agir("j1", { type: "repondre_blink", acheter: true });
     avancerJusquaTour(banc, "j2");
     expect(j(banc, "j1").blinks).toBe(1);
     expect(j(banc, "j2").pieces).toBe(0); // il ne restait rien pour le péage
@@ -314,6 +321,9 @@ describe("la Serre, la Graine et les Pousses", () => {
     riche.partie.s.pousses = [{ caseId: "P05", joueurId: "j2" }];
     installer(riche, { j1: { position: "P04", pieces: prix + 10 }, j2: { pieces: 0 } });
     lancerDeImpose(riche, 1);
+    avancerJusquaEtape(riche, "blink", "j1");
+    expect(evenementsDe(riche, "peage")).toEqual([]);
+    riche.partie.agir("j1", { type: "repondre_blink", acheter: true });
     avancerJusquaTour(riche, "j2");
     expect(j(riche, "j2").pieces).toBe(A.pousses.peage);
     const ordre = riche.rec.evenements.map((e) => e.type).filter((t) => t === "blink_achete" || t === "peage");
@@ -404,7 +414,7 @@ describe("la Pie", () => {
     installer(banc, { j2: { position: "P05" }, j3: { position: "B3b", pieces: 60 } });
     avancerJusquaTour(banc, "j3");
     lancerDeImpose(banc, 1);
-    avancerJusquaEtape(banc, "attraction", "j3");
+    entrerALaHalte(banc, "j3");
     expect(option(banc, "blink:j2")).toMatchObject({ disponible: false, raison: "Protégé" });
     expect(option(banc, "pieces:j2")).toMatchObject({ disponible: false, raison: "Protégé" });
   });
@@ -500,7 +510,7 @@ describe("la Cueillette", () => {
     expect(j(banc, "j1").pieces).toBe((A.cueillette.pommes - 1) * A.cueillette.par_pomme);
   });
 
-  it("temps écoulé : le panier est gardé ; « passer » aussi", () => {
+  it("le Capitaine passe : le panier est gardé ; « passer » aussi", () => {
     for (const passer of [true, false]) {
       const banc = bancPotager();
       installer(banc, { j1: { pieces: 0 } });
@@ -514,23 +524,22 @@ describe("la Cueillette", () => {
     }
   });
 
-  it("le temps de réflexion est compté pour toute la halte", () => {
+  it("aucun délai : il réfléchit dix minutes avant chaque pomme, la Cueillette l’attend", () => {
     const banc = bancPotager();
     installer(banc, { j1: { pieces: 0 } });
     halte(banc, "B4a", 1);
     truquer(banc, 0);
-    let reflexion = 0;
+    let cueillies = 0;
     while (banc.partie.s.etape === "attraction") {
       if (attractionOuverte(banc.partie, j(banc, "j1"))) {
-        const debut = banc.horloge.maintenant();
-        const fin = banc.partie.s.phaseFinA ?? 0;
-        banc.horloge.avancer(Math.max(0, fin - debut - 200)); // il traîne jusqu’au dernier moment
-        reflexion += banc.horloge.maintenant() - debut;
+        banc.horloge.avancer(10 * 60_000);
+        expect(banc.partie.etatPublic()).toMatchObject({ phaseFinA: null, attente: { joueurs: ["j1"] } });
         choisir(banc, "j1", "cueillir");
+        cueillies += 1;
       }
       banc.horloge.avancer(50);
     }
-    expect(reflexion).toBeLessThanOrEqual(dureeMs("cueillette_max") + (A.cueillette.pommes - 2) * 6000);
+    expect(cueillies).toBe(A.cueillette.pommes - 1);
   });
 
   it("la véreuse sort une fois sur six à la première pomme, une sur deux à la cinquième (tirage du jeu)", () => {
@@ -556,7 +565,7 @@ describe("la Cueillette", () => {
     commun.partie.annulerMinuteurs();
     s.phase = "tour_joueur";
     s.etape = "attraction";
-    s.attraction = { id: "cueillette", ouverte: true, encore: false, resteMs: 20_000, options: [] };
+    s.attraction = { id: "cueillette", ouverte: true, encore: false, options: [] };
     commun.partie.rng.poserEtat(graine * 7919);
     return commun;
   }

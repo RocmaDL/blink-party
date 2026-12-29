@@ -44,37 +44,6 @@ static func _sans_fleche(source: Mesh) -> ArrayMesh:
 	return res
 
 
-## Une part de table à part : de l’angle `a` à l’angle `b`, sur la table puis sur le plateau tournant, cernée de nuit comme tout le
-## reste. Elle dit qui joue ensemble. Deux surfaces : le trait, puis la part.
-static func secteur(a: float, b: float, large: float, teinte: Color) -> MeshInstance3D:
-	var mi: MeshInstance3D = MeshInstance3D.new()
-	mi.mesh = _part(a - 0.012, b + 0.012, large, 0.05, 0.0, _part(a + 0.004, b - 0.004, large, 0.0, 0.006, null))
-	for s: int in range(2):
-		var m: StandardMaterial3D = StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		m.render_priority = 1 - s
-		m.albedo_color = Color(teinte if s == 0 else ModelesRoulette.NUIT, 0.0)
-		mi.set_surface_override_material(s, m)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return mi
-
-
-static func _part(a: float, b: float, large: float, bord: float, haut: float, suite: ArrayMesh) -> ArrayMesh:
-	var st: SurfaceTool = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for bande: Vector3 in [Vector3(0.45, 1.62, RegiePomme.HAUT_PLATEAU - 0.03), Vector3(2.42, 4.02, RegieRoulette.HAUT_TABLE + 0.012)]:
-		for k: int in range(14):
-			var u: Vector3 = RegieRoulette.direction(lerpf(a, b, k / 14.0)) * large
-			var v: Vector3 = RegieRoulette.direction(lerpf(a, b, (k + 1) / 14.0)) * large
-			var h: Vector3 = Vector3(0, bande.z + haut, 0)
-			for p: Vector3 in [u * (bande.x - bord) + h, u * (bande.y + bord) + h, v * (bande.y + bord) + h, u * (bande.x - bord) + h, v * (bande.y + bord) + h, v * (bande.x - bord) + h]:
-				st.set_normal(Vector3.UP)
-				st.add_vertex(p)
-	return st.commit(suite)
-
-
 ## Pièce dont le liseré prend la couleur du joueur.
 static func piece_peinte(nom: String, couleur: Color) -> Node3D:
 	var peints: int = Astres._peints.size()

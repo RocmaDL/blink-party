@@ -13,7 +13,6 @@ export const cueillette: ModuleAttraction = {
   typeCase: "cueillette",
   nom: "La Cueillette",
   consigne: ({ reglages }) => `${reglages.cueillette.pommes}\u00a0pommes, dont une véreuse`,
-  reflexionMs: dureeMs("cueillette_max"),
   options(ctx) {
     const { panier } = panierDe(ctx);
     const cueillir = option({ id: "cueillir", libelle: panier > 0 ? "Encore une" : "Cueillir une pomme", detail: `${nPieces(ctx.reglages.cueillette.par_pomme)} de plus` });

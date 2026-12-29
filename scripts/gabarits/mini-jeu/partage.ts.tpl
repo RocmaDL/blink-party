@@ -22,10 +22,12 @@ export interface Message__PASCAL__ {
   valeur: number;
 }
 
-/** Ce que tous les écrans savent de la question en cours. Leur nombre dépend de la vitesse des joueurs : jamais annoncé. */
+/** Ce que tous les écrans savent de la question en cours. */
 export interface Tour__PASCAL__ {
   /** Numéro de la question, à partir de 1. */
   manche: number;
+  /** Nombre de questions du jeu ; une seule à l’entraînement. */
+  manches: number;
   /** La dernière question compte double, et tout le monde le sait avant d’y répondre. */
   derniere: boolean;
 }

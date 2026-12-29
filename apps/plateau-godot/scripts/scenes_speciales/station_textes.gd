@@ -1,25 +1,30 @@
 class_name StationTextes
 extends Control
 ## Les textes de l’étal, écrits par-dessus la 3D aux ancres du modèle : nom et prix de chaque objet, cadre sur l’objet
-## présenté, son effet sur l’ardoise, et le temps qui reste sous l’ardoise. Rien de plus : neuf objets, c’est déjà beaucoup.
+## présenté et son effet sur l’ardoise. Quand l’acheteur en regarde un, tout s’efface sauf lui : son nom, sa phrase, son prix.
 
 const NUIT: Color = Color("0E1652")
 const LAMPE: Color = Color("FFF3D6")
 const BRUME: Color = Color("B9C2F0")
 const ARGENT: Color = Color("DCE3FF")
-const TURQUOISE: Color = Color("33D69F")
 const TAILLE_NOM: int = 36
 const TAILLE_PRIX: int = 42
 const TAILLE_ARDOISE: int = 44
 const LARGEUR_NOM: float = 236.0
 const COTE_PIECE: float = 36.0
+## La fiche de l’objet regardé, à droite de lui.
+const FICHE: Vector2 = Vector2(1000.0, 330.0)
+const LARGEUR_FICHE: float = 800.0
+const TAILLE_FICHE: int = 84
+const TAILLE_PHRASE: int = 52
 ## Du bord gauche du cadre à celui du texte, et taille du cadre : l’objet et son texte.
 const CADRE: Rect2 = Rect2(-160.0, -78.0, 396.0, 156.0)
 
 var scene: SceneStation
 var ancres: Array[Vector3] = []
 var ardoise: Vector3 = Vector3.ZERO
-var reste: float = 0.0
+## Part du chemin de l’objet regardé vers le premier plan : les textes de l’étal s’effacent d’autant.
+var devant: float = 0.0
 var merci: bool = false
 var _cadre: Rect2 = Rect2()
 var _police_nom: Font = Polices.texte(700)
@@ -52,6 +57,10 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if scene == null or not is_instance_valid(scene) or get_viewport().get_camera_3d() == null:
 		return
+	if scene.regarde >= 0 and scene.regarde < scene.offres.size():
+		_fiche(scene.offres[scene.regarde], devant)
+	if devant > 0.35:
+		return
 	for i: int in range(mini(scene.offres.size(), ancres.size())):
 		_offre(scene.offres[i], _ecran(ancres[i]))
 	if merci or scene.en_vue < 0:
@@ -67,11 +76,32 @@ func _draw() -> void:
 	var o: Array = SceneStation.OBJETS.get(scene.offres[scene.en_vue]["objet"], ["", ""])
 	var effet: String = str(o[1])
 	_centrer("%s\u00A0: %s" % [o[0], effet.left(1).to_lower() + effet.substr(1)], _ecran(ardoise))
-	if reste > 0.0:
-		var large: float = 560.0
-		var p: Vector2 = _ecran(ardoise) + Vector2(-large * 0.5, 44.0)
-		_barre(Rect2(p, Vector2(large, 12.0)), NUIT)
-		_barre(Rect2(p, Vector2(maxf(large * reste, 12.0), 12.0)), TURQUOISE)
+
+
+## Ce que l’acheteur regarde sur son téléphone : le nom en grand, ce que l’objet fait en une phrase, et son prix.
+func _fiche(o: Dictionary, force: float) -> void:
+	var infos: Array = SceneStation.OBJETS.get(o["objet"], [str(o["objet"]), "", ""])
+	var y: float = FICHE.y
+	var nom: Dictionary = CadreTexte.mesurer(str(infos[0]), _police_prix, TAILLE_FICHE, LARGEUR_FICHE, 2)
+	y = _bloc(nom, y, _police_prix, Color(LAMPE, force)) + 14.0
+	y = _bloc(CadreTexte.mesurer(str(infos[2]), _police_nom, TAILLE_PHRASE, LARGEUR_FICHE, 3), y, _police_nom, Color(ARGENT, force)) + 44.0
+	if int(o["stock"]) <= 0:
+		_ecrire("Épuisé", Vector2(FICHE.x, y), _police_nom, TAILLE_PHRASE, Color(BRUME, force))
+		return
+	draw_texture_rect(IMAGE, Rect2(FICHE.x, y - 30.0, 60, 60), false, Color(1, 1, 1, force))
+	var x: float = FICHE.x + 74.0
+	x += _ecrire(str(o["prix"]), Vector2(x, y), _police_prix, 64, Color(ARGENT, force)) + 28.0
+	if not bool(o["portee"]):
+		_ecrire("Trop cher", Vector2(x, y), _police_nom, TAILLE_NOM, Color(BRUME, force))
+
+
+func _bloc(m: Dictionary, y: float, police: Font, couleur: Color) -> float:
+	var lignes: PackedStringArray = m["lignes"]
+	var pas: float = (m["boite"] as Vector2).y / maxf(lignes.size(), 1)
+	for l: String in lignes:
+		_ecrire(l, Vector2(FICHE.x, y + pas * 0.5), police, int(m["taille"]), couleur)
+		y += pas
+	return y
 
 
 func _offre(o: Dictionary, p: Vector2) -> void:
@@ -111,10 +141,3 @@ func _centrer(texte: String, centre: Vector2) -> void:
 func _ecrire(texte: String, p: Vector2, police: Font, taille: int, couleur: Color) -> float:
 	draw_string(police, Vector2(p.x, p.y + (police.get_ascent(taille) - police.get_descent(taille)) * 0.5), texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, couleur)
 	return police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
-
-
-func _barre(r: Rect2, couleur: Color) -> void:
-	var s: StyleBoxFlat = StyleBoxFlat.new()
-	s.bg_color = couleur
-	s.set_corner_radius_all(6)
-	draw_style_box(s, r)

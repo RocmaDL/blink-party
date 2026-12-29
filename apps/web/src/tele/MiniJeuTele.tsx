@@ -6,6 +6,7 @@ import { Mira, Pion } from "../da";
 import { useDepart } from "../lib/horloge";
 import { jouerSon } from "../lib/sons";
 import { trouverMiniJeu } from "../mini-jeux";
+import { EssaiTele } from "./PresentationTele";
 
 /** Transition « Clin d’œil n° X » : le nom du mini-jeu, avant l’intro. */
 export function TransitionClin({ etat }: { etat: EtatPublic }) {
@@ -41,18 +42,21 @@ function Joueurs({ etat }: { etat: EtatPublic }) {
   );
 }
 
-/** Godot joue ce mini-jeu, seul à l’écran : il ne reste ici que le texte pour lecteurs d’écran. */
+/** Godot joue ce mini-jeu, seul à l’écran : il ne reste ici que le texte pour lecteurs d’écran, et le bandeau de l’entraînement. */
 export function MiniJeuParLePlateau({ etat, vue }: { etat: EtatPublic; vue: unknown }) {
   const phrase = (vue as { phrase?: unknown } | null)?.phrase;
   return (
-    <div className="sr-only">
-      <h1>{etat.miniJeu?.nom}</h1>
-      <p role="status">{typeof phrase === "string" ? phrase : etat.miniJeu?.regle}</p>
-    </div>
+    <>
+      {etat.miniJeu?.sousPhase === "entrainement" && <EssaiTele vote={etat.miniJeu.entrainement} bord />}
+      <div className="sr-only">
+        <h1>{etat.miniJeu?.nom}</h1>
+        <p role="status">{typeof phrase === "string" ? phrase : etat.miniJeu?.regle}</p>
+      </div>
+    </>
   );
 }
 
-/** Hôte du mini-jeu : intro (règle), jeu et résultats sont dessinés par le module du mini-jeu. */
+/** Hôte du mini-jeu : intro (règle), entraînement, jeu et résultats sont dessinés par le module du mini-jeu. */
 export function HoteMiniJeu({
   etat,
   vue,
@@ -110,7 +114,8 @@ export function HoteMiniJeu({
   const entiere = mod.teleEntiere?.(vue) === true;
   return (
     <div className="hote-jeu tele-ecran--releve" style={{ background: "var(--c-releve)" }}>
-      {!entiere && <div className="hote-jeu__barre">
+      {sous === "entrainement" && <EssaiTele vote={mj.entrainement} bord={entiere} />}
+      {!entiere && sous !== "entrainement" && <div className="hote-jeu__barre">
         <span className="clin__num" style={{ color: "var(--c-lampe)" }}>
           Clin d’œil n°{" "}{mj.numero}{" "}: {mj.nom}
         </span>

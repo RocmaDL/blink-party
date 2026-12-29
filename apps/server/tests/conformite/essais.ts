@@ -29,6 +29,8 @@ export interface EssaisMiniJeu<Vue = never, Reponse = never> extends Record<Excl
   parfait(ctx: { vue: Vue; reponse: Reponse; joueur: IdJoueur; maintenant: number }): unknown;
   /** Essais des écrans. Un jeu en iframe n’a pas d’écran React : écrire la raison à la place des essais. */
   rendu: EssaisFamille | { sansEcranReact: string };
+  /** Le temps EST le jeu (mèche qui brûle, extrait qui défile…) : écrire pourquoi une action peut durer moins de 60 s. */
+  delaisCourts?: string;
   /** Les choix des joueurs sont publics pendant la question (enchères, vote à main levée…) : écrire pourquoi. */
   choixPublics?: string;
   /**

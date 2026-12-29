@@ -1,28 +1,28 @@
 # 07. Règles générales
 
-Valeurs de départ à valider en test. La boucle courante (tour par tour) est décrite dans `01-boucle-de-tour.md` ; les durées viennent de `apps/server/src/moteur/reglages.ts` (`dureeTourSecondes`, `toursPour`) et de `packages/shared/src/rythme.json`.
+Règles revues le 28 décembre 2026 après la première vraie soirée : en cas de doute, `docs/superpowers/specs/2026-12-28-retours-soiree.md` l’emporte. La boucle courante (tour par tour) est décrite dans `01-boucle-de-tour.md` ; les durées viennent de `apps/server/src/moteur/reglages.ts` (`dureeTourSecondes`, `toursPour`) et de `packages/shared/src/rythme.json`.
 
 ## Préréglages de durée et nombre de tours
 
-Le chef choisit 60, 90 ou 120 minutes ; 90 par défaut. Un mini-jeu dure au moins 5 minutes (décision de Rocma, 22 décembre 2026) : une partie de 30 minutes n’avait plus de sens. Le moteur calcule le nombre de tours et affiche l’heure de fin estimée dans le lobby.
+Le chef choisit 60, 90 ou 120 minutes ; 90 par défaut. Le moteur calcule le nombre de tours et affiche l’heure de fin estimée dans le lobby.
 
 **Formule.**
 
-- Durée d’une manche : `18 + 29 × N + 360` secondes (N = joueurs présents au lancement ; 18 s d’annonce, 29 s de plateau par joueur, 360 s de mini-jeu tout compris ; voir `01-boucle-de-tour.md`).
+- Durée d’une manche : `18 + 35 × N + 330` secondes (N = joueurs présents au lancement ; 18 s d’annonce, 35 s de plateau par joueur, 330 s de mini-jeu tout compris ; voir `01-boucle-de-tour.md`).
 - Temps réservé hors manches : 420 s (`duree.ouverture_et_fin_s` : règles, bonus et classement final).
-- Nombre de tours : `arrondi((durée × 60 − 420) / durée d’une manche)`, minimum 4.
+- Nombre de tours : `arrondi((durée × 60 − 420) / durée d’une manche)`, 6 au moins pour que le plateau ait le temps de s’ouvrir, 12 au plus.
 
 | Durée | 3 joueurs | 4 joueurs | 5 joueurs | 6 joueurs | 7 joueurs | 8 joueurs |
 | --- | --- | --- | --- | --- | --- | --- |
-| 60 min | 7 | 6 | 6 | 6 | 5 | 5 |
-| **90 min** | 11 | 10 | 10 | 9 | 9 | 8 |
-| 120 min | 15 | 14 | 13 | 12 | 12 | 11 |
+| 60 min | 7 | 7 | 6 | 6 | 6 | 6 |
+| **90 min** | 11 | 10 | 10 | 9 | 8 | 8 |
+| 120 min | 12 | 12 | 12 | 12 | 11 | 11 |
 
-(Durées de manche : 465 s, 494 s, 523 s, 552 s, 581 s, 610 s de 3 à 8 joueurs. Le moteur propose aussi `tours_par_defaut` = 12 quand aucune durée n’est choisie.)
+(Durées de manche : 453 s, 488 s, 523 s, 558 s, 593 s, 628 s de 3 à 8 joueurs.)
 
-Le prix de base du Blink suit la longueur de la partie : 20 pièces jusqu’à 8 tours, 30 jusqu’à 11, 40 au-delà (`prix_blink_par_tours`). Chaque joueur paie ce prix, plus une fois ce prix par Blink qu’il possède déjà (`02-economie.md`). Un mini-jeu qui dépasse son temps nominal retarde l’heure de fin ; le lobby l’indique comme « estimation ».
+La longueur de la partie ne change plus le prix du Blink : 20, 30 puis 40 pièces, le même pour toute la table (`02-economie.md`). Personne n’est pressé et les mini-jeux n’ont pas tous la même longueur : l’heure de fin est une estimation, et le lobby le dit.
 
-Le chef peut aussi fixer **à la main** un nombre de tours (de 4 à 20), l’heure de fin se recalcule.
+Pour un essai, `BLINK_TOURS_MAX` plafonne le nombre de tours (`README.md`).
 
 ## Réglages du chef de partie
 
@@ -61,15 +61,17 @@ Statuts d’un joueur : connecté, déconnecté, en veille.
 | Événement | Règle |
 | --- | --- |
 | Déconnexion | La partie ne s’arrête jamais. Le joueur apparaît grisé avec une icône. |
-| Phase objets et dé | Dé lancé automatiquement après 1,5 s (`auto_absent`) pour un absent, ou à 20 s (`choix_max`) sans réponse. Aucun objet utilisé. |
-| Route | Route par défaut (12 s, `route_max`, ou 1,5 s pour un absent). |
-| Achat du Blink | D’office, comme pour un joueur présent, s’il passe dessus avec assez de pièces. |
-| Boutique | Aucun achat, et aucune halte en passant devant une Station. |
+| Phase objets et dé | Dé lancé automatiquement après 1,5 s (`auto_absent`). Aucun objet utilisé. |
+| Route | Route par défaut, après 1,5 s. |
+| Achat du Blink | Aucun : un absent passe sans qu’on lui pose la question. |
+| Boutique et attractions | Aucun achat, aucune halte en passant devant. |
+| Présent, mais endormi | Rien ne se joue tout seul : la table le réveille. Après 30 s, le Capitaine peut jouer à sa place le choix par défaut. |
 | Mini-jeu | Classé dernier (PRD), sauf si le mini-jeu autorise le retour (`08-contrat-mini-jeu.md`). Il reçoit les gains du dernier rang. |
 | Retour | Il reprend la main à l’étape en cours, profil, pièces, Blinks et objets intacts. Retour pendant un mini-jeu : voir le contrat. |
 | Objet utilisé contre lui | Autorisé (`01-boucle-de-tour.md`). |
 | 2 tours consécutifs d’absence | « En veille » : il n’est plus ciblable par les objets ; son pion reste. |
-| 4 tours consécutifs d’absence | Le chef peut le retirer de la partie ; son pion disparaît à la fin du tour et son rang est fixé. S’il revient ensuite, il devient spectateur. |
+| 4 tours consécutifs d’absence | Il est retiré de la partie : son pion disparaît à la fin du tour et son rang est fixé. S’il revient ensuite, il devient spectateur. S’il ne devait plus rester que deux joueurs, un bot prend sa place, comme après « Quitter » : à deux, aucun mini-jeu ne se joue. |
+| À trois, un absent depuis un tour entier | Pas de mini-jeu ce tour-ci, et la télé dit pourquoi. Joué à deux, il serait annulé à la fin. |
 | Retrait sans retour | Les joueurs restants ne reçoivent pas de compensation. |
 
 Moins de 3 joueurs connectés pendant plus de 2 minutes : le chef voit une alerte et peut terminer la partie. La partie continue sinon.
@@ -100,4 +102,4 @@ Pourquoi tard permis : la soirée du 31 voit des gens arriver. Pourquoi plafonn
 
 ## Fin de partie
 
-Dernier tour terminé : 2 catégories de Blinks filants (`06-bonus-de-fin.md`, `bonus_fin.categories_tirees`), tirage éventuel, classement final avec les 3 premiers sur un podium, puis retour au lobby (même code, mêmes joueurs) pour rejouer.
+Dernier tour terminé : 3 catégories de Blinks filants, quel que soit le nombre de joueurs (`06-bonus-de-fin.md`, `bonus_fin.categories_tirees`), tirage éventuel, classement final avec les 3 premiers sur un podium, puis retour au lobby (même code, mêmes joueurs) pour rejouer.

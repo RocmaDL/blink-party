@@ -2,18 +2,18 @@ extends GutTest
 ## La Station à la télé : mêmes mots que sur le téléphone, prix justes, tout à sa place à l’écran.
 
 func _offre(liste: Array) -> Dictionary:
-	return {"offres": liste, "presents": ["a"], "fenetreFinA": 12000}
+	return {"offres": liste, "presents": ["a"], "fenetreFinA": null}
 
 
 func test_memes_noms_et_effets_que_sur_le_telephone() -> void:
 	var chemin: String = ProjectSettings.globalize_path("res://").path_join("../web/src/lib/libelles.ts")
-	var source: String = FileAccess.get_file_as_string(chemin)
+	var source: String = FileAccess.get_file_as_string(chemin).replace("\\u00A0", "\u00A0")    # l’espace insécable y est écrite en toutes lettres
 	assert_ne(source, "", "libelles.ts introuvable")
-	var motif: RegEx = RegEx.create_from_string("(?m)^\\s*(\\w+): \\{ nom: \"([^\"]+)\", effet: \"[^\"]+\", court: \"([^\"]+)\"")
+	var motif: RegEx = RegEx.create_from_string("(?m)^\\s*(\\w+): \\{ nom: \"([^\"]+)\", effet: \"([^\"]+)\",(?: quand: \"[^\"]+\",)? court: \"([^\"]+)\"")
 	var vus: int = 0
 	for m: RegExMatch in motif.search_all(source):
 		vus += 1
-		assert_eq(SceneStation.OBJETS.get(m.get_string(1)), [m.get_string(2), m.get_string(3)], m.get_string(1))
+		assert_eq(SceneStation.OBJETS.get(m.get_string(1)), [m.get_string(2), m.get_string(4), m.get_string(3)], m.get_string(1))
 	assert_eq(vus, SceneStation.OBJETS.size(), "un objet du téléphone manque à la télé, ou l’inverse")
 
 

@@ -60,22 +60,12 @@
 }
 @keyframes question { from { transform: translateY(-24px); } to { transform: none; } }
 .action__question p { font: 700 var(--tel-texte)/1.25 var(--police-texte); text-wrap: balance; }
-.action__temps { flex: none; height: 12px; margin: 14px var(--tel-marge) 0; }
 .action__reponses { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-end; gap: var(--e-3); padding: 10px var(--tel-marge) calc(20px + var(--bas-sur)); transition: opacity var(--d-court); }
 .action__reponses--centre { align-items: center; }
 .action__reponses--centre > :not(.bp-bouton-de):not(.de-pose) { align-self: stretch; }
 .action__reponses[inert] { opacity: 0.35; pointer-events: none; }
 
-/* Deux boutons : le choix discret à gauche, l’action à droite, sous le pouce. Jamais l’inverse d’un écran à l’autre. */
-.duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e-2); align-items: stretch; }
-.duo .bp-bouton { min-width: 0; padding: 0 var(--e-1); font-size: 16px; letter-spacing: -0.03em; }
-.duo--vues .bp-bouton--secondaire { font-size: 15px; gap: 6px; }
-.duo--action { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
-.duo > :only-child { grid-column: 1 / -1; }
-.compte { min-width: 26px; height: 26px; display: inline-grid; place-items: center; padding: 0 6px; border-radius: var(--r-pastille); background: var(--joueur); color: var(--joueur-texte); font: 800 var(--tel-label)/1 var(--police-titre); font-variant-numeric: tabular-nums; }
-
-/* ---------- Tuiles : objets, étal, joueurs ---------- */
-.tuiles { flex: none; width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--e-2); }
+/* ---------- Tuiles : les joueurs à viser ---------- */
 .tuile {
   min-width: 0; min-height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: var(--e-2) 4px;
   border: 3px solid transparent; border-radius: var(--r-bouton); background: var(--c-releve); color: var(--c-lampe);
@@ -93,23 +83,6 @@
 .tuile--eteinte { background: transparent; border: 3px dashed var(--c-trait); color: var(--c-brume); }
 .tuile--eteinte[aria-pressed="true"] { border-style: solid; }
 .image-objet { display: block; flex: none; }
-.tuile .image-objet { width: 48px; height: 48px; }
-.tuiles--etal .tuile { gap: 2px; padding: 3px; }
-.tuiles--etal .image-objet { width: 44px; height: 44px; }
-.tuile--eteinte .image-objet { opacity: 0.45; }
-.tuile--suite { border-color: var(--c-trait); background: transparent; }
-.tuile--suite b { font: 800 26px/1.2 var(--police-titre); font-variant-numeric: tabular-nums; }
-/* Le reste de l’étal, plus de six cases : dessin et prix seulement, le nom vient avec l’effet quand on touche. */
-.tuiles--serrees .tuile { min-height: 64px; gap: 2px; padding: 2px; }
-.tuiles--serrees .tuile__nom { display: none; }
-.tuiles--serrees .image-objet { width: 36px; height: 36px; }
-.tuiles--serrees .tuile--suite .tuile__nom { display: block; }
-.tuiles--serrees .tuile--suite svg { width: 24px; height: 24px; }
-/* Station en passant : une ligne de plus dans la question, reprise ici au format compact (Safari avec ses deux barres). */
-.tuiles--passage .image-objet { width: 36px; height: 36px; }
-.tuiles--passage { gap: 6px; }
-.tuiles--passage .tuile { gap: 1px; }
-
 /* Les joueurs à viser : deux colonnes, pour que sept noms tiennent au-dessus du bouton. */
 .cibles { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e-2); }
 .cibles .tuile { min-height: 56px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: center; gap: 2px 6px; padding: 4px; text-align: left; }
@@ -118,32 +91,12 @@
 .cibles .tuile__nom:last-child { grid-row: 1 / 3; }
 .cibles .tuile__visuel > * { max-width: 36px; }
 .cibles .tuile__detail { font-size: var(--tel-label); }
-.cibles--grandes .tuile { min-height: clamp(58px, 12.5cqh, 100px); column-gap: 8px; padding: 4px 6px; }
+.cibles--grandes .tuile { min-height: clamp(58px, 10svh, 100px); column-gap: 8px; padding: 4px 6px; }
 /* Un long pseudo passe à la ligne au lieu d’être coupé : on vise quelqu’un. */
 .cibles--grandes .tuile__nom { display: -webkit-box; white-space: normal; overflow-wrap: anywhere; font-size: 16px; line-height: 1.12; }
 .cibles--grandes .tuile__visuel > * { max-width: 50px; }
 
-/* Plus de place (iPhone 12 et au-delà, barres dépliées) : tout respire un peu plus. La mesure est celle de l’écran du
-   jeu, fixe : elle ne change pas quand les barres se replient. */
-@container (min-height: 560px) {
-  .tuiles .tuile { min-height: 112px; }
-  .tuile .image-objet, .tuiles--etal .image-objet { width: 56px; height: 56px; }
-  .tuiles--etal .tuile { gap: 5px; padding: var(--e-2) 4px; }
-  .tuiles--serrees .tuile { min-height: 84px; }
-  .tuiles--serrees .image-objet { width: 46px; height: 46px; }
-  .cibles .tuile { min-height: 68px; }
-}
-
-.fiche { display: flex; flex-direction: column; gap: var(--e-3); }
-.fiche__nom { font: 800 20px/1.15 var(--police-titre); letter-spacing: -0.02em; }
-.fiche__effet { font: 400 var(--tel-texte)/1.3 var(--police-texte); text-wrap: pretty; }
-.fiche--etal { height: 52px; gap: 4px; justify-content: center; }
-.fiche--nommee { height: 72px; }
-.fiche--passage { height: 44px; }
-.fiche--nommee.fiche--passage { height: 66px; }
-.fiche--bas { margin-top: auto; }
-.fiche--bas .fiche__effet { text-align: center; }
-.fiche__achete { font-size: 17px; display: flex; align-items: center; gap: var(--e-2); }
+@media (min-height: 700px) { .cibles .tuile { min-height: 68px; } }
 
 /* Le chemin vers le prochain Blink */
 .jauge-blink { display: flex; align-items: center; gap: var(--e-3); min-height: 40px; }
@@ -228,59 +181,8 @@
 .duel__coche { position: absolute; right: -10px; bottom: -6px; width: 34px; height: 34px; display: grid; place-items: center; border: 3px solid var(--c-nuit); border-radius: 50%; background: var(--c-lampe); color: var(--c-nuit); }
 
 /* ---------- Carte ---------- */
-.carte-route { flex: 1 1 0; min-height: 96px; }
-.carte-grande { flex: 1 1 0; min-height: 200px; }
-.legende { flex: none; display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: var(--e-2) var(--e-3); margin: 0; padding: 0; list-style: none; font: 700 var(--tel-label)/1.2 var(--police-texte); }
-.legende li { display: flex; align-items: center; gap: 6px; }
-.attente__carte { flex: 1 1 0; min-height: 160px; margin: var(--e-3) 0; }
-.attente__carte--serree { min-height: 120px; }
-/* Au moment du dé : la carte prend la place libre au-dessus. Avec des objets, seulement si l’écran est assez haut. */
-.tour-carte { flex: 1 1 0; min-height: 96px; }
-@media (max-height: 649px) { .tour-carte--si-haut { display: none; } }
-@media (min-height: 650px) { .menu-tel__bouton.bouton-carte--si-bas { display: none; } }
-.attente__tete { flex: none; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: var(--e-3); text-align: left; }
-.attente__tete > :only-child { text-align: center; }
-.attente__blink > svg { width: clamp(150px, 32vh, 220px); height: auto; }
-
-/* ---------- Parier sur le dé d’un autre ----------
-   Tout tient sans défiler au plus petit format (375 × 547) : cibles de 48 px, le minimum. Dès qu’il y a de la place, elles
-   grandissent. La couleur du joueur est réservée aux choix, où un appui envoie le pari ; la mise se règle en contour. */
-.tel__corps.pari { container-type: size; gap: 0; padding: 0; }
-.pari__bloc {
-  --pari-cible: var(--tel-cible-min); --pari-blocs: var(--e-2);
-  flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-end; gap: var(--pari-blocs);
-  padding: var(--e-2) var(--e-4) calc(var(--e-2) + var(--bas-sur)); transition: opacity var(--d-court);
-}
-.pari__bloc[inert] { opacity: 0.35; pointer-events: none; }
-.pari__tete { display: flex; align-items: center; gap: var(--e-3); }
-.pari__tete > :last-child { min-width: 0; display: grid; gap: var(--e-1); }
-.tel .pari__long { font-size: var(--tel-bouton); overflow-wrap: anywhere; }
-.serie { display: inline-flex; align-items: center; gap: var(--e-2); font: 700 var(--tel-label)/1.2 var(--police-texte); color: var(--texte-doux); }
-.serie__points { flex: none; display: inline-flex; gap: 6px; }
-.serie__points i { width: 14px; height: 14px; border: 2px solid var(--c-lampe); border-radius: 50%; }
-.serie__points .serie__plein { background: var(--c-lampe); }
-.pari__reglage { display: grid; gap: var(--e-2); }
-.pari__mise { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--e-2); }
-.pari__nombre { display: flex; align-items: center; justify-content: center; gap: var(--e-2); font: 800 var(--tel-chiffre)/1 var(--police-titre); font-variant-numeric: tabular-nums; }
-.pari__raccourcis { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: var(--e-2); }
-.pari__raccourcis .bp-bouton { padding: 0; font: 700 var(--tel-texte)/1 var(--police-texte); }
-.pari__raccourcis .bp-bouton[aria-pressed="true"] { border-color: var(--c-lampe); background: var(--c-lampe); color: var(--c-nuit); }
-.pari__offerte { display: grid; gap: var(--e-3); padding: var(--e-2) 0; text-align: center; text-wrap: balance; font: 700 var(--tel-texte)/1.25 var(--police-texte); }
-.pari__groupe { display: grid; gap: var(--e-1); }
-.pari__ligne { display: flex; align-items: baseline; justify-content: space-between; gap: var(--e-2); font: 700 var(--tel-label)/1.2 var(--police-texte); color: var(--texte-doux); }
-.pari__ligne strong { font: 800 var(--tel-texte)/1 var(--police-titre); font-variant-numeric: tabular-nums; color: var(--c-lampe); }
-.pari__choix { display: grid; gap: var(--e-2); }
-.pari__choix--deux { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.pari__choix--six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.pari__bloc .bp-bouton { min-height: var(--pari-cible); }
-.pari__choix .bp-bouton { padding: 0; border-color: var(--joueur); }
-.pari__choix .bp-bouton[disabled] { border-color: var(--surface); }
-.pari__bloc .pari__passer { min-height: var(--tel-cible-min); color: var(--texte-doux); font: 700 var(--tel-texte)/1 var(--police-texte); }
-.pari__gain { display: inline-flex; align-items: center; gap: var(--e-3); }
-@container (min-height: 560px) {
-  .pari__bloc { --pari-cible: 54px; --pari-blocs: var(--e-3); padding-bottom: calc(var(--e-4) + var(--bas-sur)); }
-}
-
+.carte-route { flex: 1 1 0; min-height: 190px; }
+@media (max-height: 600px) { .carte-route { min-height: 136px; } }
 .offres { display: flex; flex-direction: column; gap: var(--e-2); }
 .offres .bp-ligne { min-height: 84px; }
 .offres .bp-ligne__detail { -webkit-line-clamp: 3; line-clamp: 3; line-height: 1.25; }
@@ -289,14 +191,11 @@
 .tel__corps.attente { gap: 0; padding: var(--e-4) var(--tel-marge) calc(var(--e-4) + var(--bas-sur)); }
 .attente__centre { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-3); padding: var(--e-3) 0; text-align: center; }
 .attente__phrase { font: 700 var(--tel-texte)/1.3 var(--police-texte); }
-.attente__rappel { align-self: center; text-align: center; text-wrap: balance; padding: 6px var(--e-3); border: 3px solid var(--c-trait); border-radius: var(--r-carte); font: 700 var(--tel-label)/1.2 var(--police-texte); }
 .attente__bas { flex: none; display: flex; flex-direction: column; gap: var(--e-3); }
 .vedette { position: relative; flex: none; width: 168px; height: 168px; display: grid; place-items: center; border-radius: 50%; border: 4px solid var(--c-rue); background: var(--joueur); animation: vedette 420ms var(--courbe-rebond) both; }
 @keyframes vedette { from { transform: scale(0.8); } to { transform: none; } }
 
-.vue { flex: 1 0 auto; display: flex; flex-direction: column; gap: var(--e-3); padding-bottom: var(--e-3); }
 .filants { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
-.filants--deux { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .filants li { min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 2px 10px; border: 2px solid transparent; border-radius: var(--r-champ); background: var(--c-releve); font: 400 var(--tel-label)/1.15 var(--police-texte); }
 .filants li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .filants .filants__tete { border-color: var(--joueur); }
@@ -309,14 +208,6 @@
 @keyframes coupure { from { opacity: 0; } to { opacity: 1; } }
 .revoila-tel { position: absolute; left: 50%; top: calc(var(--e-3) + env(safe-area-inset-top)); z-index: 60; padding: var(--e-3) var(--e-5); border-radius: 999px; background: var(--c-lampe); color: var(--c-nuit); font: 700 17px/1.2 var(--police-texte); white-space: nowrap; pointer-events: none; animation: revoila-tel 1800ms var(--courbe-sortie) both; }
 @keyframes revoila-tel { 0% { transform: translate(-50%, -16px); opacity: 0; } 15%, 80% { transform: translate(-50%, 0); opacity: 1; } 100% { transform: translate(-50%, -8px); opacity: 0; } }
-
-/* ---------- Introduction ---------- */
-.intro { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; gap: var(--e-5); padding: var(--e-3) 0; }
-.intro h1 { text-align: center; }
-.intro-regles { list-style: none; counter-reset: regle; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--e-5); }
-.intro-regles li { counter-increment: regle; display: flex; align-items: center; gap: var(--e-4); font: 700 var(--tel-texte)/1.3 var(--police-texte); }
-.intro-regles li::before { content: counter(regle); flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: var(--joueur); color: var(--joueur-texte); font: 800 22px/1 var(--police-titre); }
-.intro-prets { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--e-4); max-width: 300px; padding: var(--e-3) 0; }
 
 /* ---------- Fin ---------- */
 .tel__corps.fin { gap: 0; padding: 0; }
@@ -348,12 +239,12 @@
 
 /* ---------- Boutons des feuilles (invitation, plein écran, lobby) ---------- */
 .bp-bouton--ghost { background: transparent; color: var(--c-lampe); border: 3px solid var(--c-trait); box-shadow: none; }
-.bp-bouton--moyen { min-height: 52px; font-size: 17px; padding: 0 var(--e-4); }
+.bp-bouton--moyen { min-height: 56px; font-size: 17px; padding: 0 var(--e-4); }
 
 /* ---------- Réglages du lobby, code de la partie (page /j) ---------- */
 .lobby-duree { display: flex; flex-direction: column; gap: var(--e-2); }
 .segments { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--e-2); }
-.segment { min-height: 56px; border-radius: var(--r-bouton); border: 3px solid var(--c-trait); background: transparent; padding: 0; white-space: nowrap; font: 800 clamp(15px, 4.4vw, 18px)/1 var(--police-titre); cursor: pointer; }
+.segment { min-height: 56px; border-radius: var(--r-bouton); border: 3px solid var(--c-trait); background: transparent; padding: 0; white-space: nowrap; font: 800 clamp(16px, 4.4vw, 18px)/1 var(--police-titre); cursor: pointer; }
 .segment[aria-pressed="true"] { background: var(--joueur); color: var(--c-nuit); border-color: var(--c-nuit); }
 .code-cases { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--e-3); }
 .code-cases input { width: 100%; height: 76px; text-align: center; border-radius: var(--r-champ); border: 3px solid var(--c-trait); background: var(--c-rue); color: var(--c-lampe); font: 700 28px/1 var(--police-code); text-transform: uppercase; padding: 0; }
@@ -361,8 +252,8 @@
 
 /* ---------- Navigateur intégré ---------- */
 .bandeau-nav { flex: none; display: flex; align-items: center; gap: var(--e-3); padding: var(--e-2) var(--tel-marge); background: var(--c-lampe); color: var(--c-nuit); font: 700 var(--tel-label)/1.2 var(--police-texte); }
-.bandeau-nav .bp-bouton { flex: none; font-size: 15px; padding: 0 var(--e-3); }
-.bandeau-nav > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.bandeau-nav .bp-bouton { flex: none; font-size: 16px; padding: 0 var(--e-3); }
+.bandeau-nav > span { flex: 1; min-width: 0; overflow-wrap: break-word; }
 /* L’écran partage sa hauteur avec ce bandeau : le titre s’efface, le reste se resserre. */
 .tel-pile .profil h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .tel-pile .tel__corps.profil { gap: 10px; padding-bottom: 6px; }
@@ -389,9 +280,9 @@ button.lobby-joueur:focus-visible { outline: 3px solid var(--c-lampe); outline-o
 .lobby-joueur > .pion-boite, .lobby-joueur > svg { flex: none; }
 .lobby-joueur__identite { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .lobby-joueur__pseudo { overflow: hidden; overflow-wrap: normal; hyphens: auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font: 700 17px/1.1 var(--police-texte); }
-.lobby-joueur__pseudo--long { font-size: 15px; letter-spacing: -0.03em; }
+.lobby-joueur__pseudo--long { font-size: 16px; letter-spacing: -0.03em; }
 .lobby-joueur--sous-ligne .lobby-joueur__pseudo { display: block; white-space: nowrap; text-overflow: ellipsis; hyphens: none; }
-.lobby-joueur__bot { color: var(--c-brume); font: 400 15px/1 var(--police-texte); }
+.lobby-joueur__bot { color: var(--c-brume); font: 400 16px/1 var(--police-texte); }
 .lobby-ajouter, .lobby-inviter {
   box-sizing: border-box; height: 64px; display: flex; align-items: center; justify-content: center; gap: 8px;
   border: 3px dashed var(--c-trait); border-radius: 16px; background: transparent;
@@ -416,21 +307,21 @@ button.lobby-joueur:focus-visible { outline: 3px solid var(--c-lampe); outline-o
   background: var(--c-releve); color: var(--c-lampe);
 }
 .lobby-dialogue h2 { font-size: 22px; }
-.lobby-sous-titre { color: var(--c-brume); font: 400 15px/1.3 var(--police-texte); }
+.lobby-sous-titre { color: var(--c-brume); font: 400 16px/1.3 var(--police-texte); }
 .lobby-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e-2); }
 .lobby-preset {
   min-height: 76px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
   gap: 6px; padding: var(--e-3); border: 3px solid var(--c-trait); border-radius: var(--r-bouton);
   background: transparent; color: var(--c-lampe); font: 700 17px/1.15 var(--police-texte); text-align: left; cursor: pointer;
 }
-.lobby-preset small { color: var(--c-brume); font: 400 15px/1.2 var(--police-texte); }
+.lobby-preset small { color: var(--c-brume); font: 400 16px/1.2 var(--police-texte); }
 .lobby-preset[aria-pressed="true"] { border-color: var(--joueur); background: var(--c-rue); }
 .lobby-son {
   min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); padding: 0 var(--e-3);
   border: 3px solid var(--c-trait); border-radius: var(--r-bouton); background: transparent; color: var(--c-lampe);
   font: 700 17px/1.15 var(--police-texte); cursor: pointer; touch-action: manipulation;
 }
-.lobby-son__etat { color: var(--c-brume); font: 400 15px/1.2 var(--police-texte); }
+.lobby-son__etat { color: var(--c-brume); font: 400 16px/1.2 var(--police-texte); }
 .lobby-son[aria-checked="true"] { border-color: var(--joueur); background: var(--c-rue); }
 .lobby-son[aria-checked="true"] .lobby-son__etat { color: var(--c-lampe); }
 .lobby-confirmation { align-self: center; }
@@ -442,7 +333,7 @@ button.lobby-joueur:focus-visible { outline: 3px solid var(--c-lampe); outline-o
 /* ---------- Menu ---------- */
 .menu-tel { position: relative; flex: none; }
 .menu-tel__bouton {
-  width: 48px; height: 48px; display: grid; place-items: center; padding: 0; flex: none;
+  width: 56px; height: 56px; display: grid; place-items: center; padding: 0; flex: none;
   border: 3px solid var(--c-nuit); border-radius: 50%; background: transparent; color: var(--c-nuit);
   cursor: pointer; touch-action: manipulation;
 }
@@ -453,11 +344,11 @@ button.lobby-joueur:focus-visible { outline: 3px solid var(--c-lampe); outline-o
   padding: 6px; border: 3px solid var(--c-trait); border-radius: var(--r-carte); background: var(--c-releve); color: var(--c-lampe);
 }
 .menu-tel__entree {
-  min-height: 52px; display: flex; align-items: center; padding: 0 var(--e-3); border: 0; border-radius: var(--r-champ);
+  min-height: 56px; display: flex; align-items: center; padding: 0 var(--e-3); border: 0; border-radius: var(--r-champ);
   background: transparent; color: inherit; font: 700 17px/1.2 var(--police-texte); text-align: left; cursor: pointer;
 }
 .menu-tel__entree--bascule { justify-content: space-between; gap: var(--e-3); }
-.menu-tel__etat { color: var(--c-brume); font: 400 15px/1.2 var(--police-texte); }
+.menu-tel__etat { color: var(--c-brume); font: 400 16px/1.2 var(--police-texte); }
 .menu-tel__entree[aria-checked="true"] .menu-tel__etat { color: var(--c-lampe); }
 .menu-tel__entree:hover { background: var(--c-rue); }
 .menu-tel__entree--danger:not(:first-child) { color: var(--c-lampe); box-shadow: inset 0 3px 0 var(--c-trait); border-radius: 0 0 var(--r-champ) var(--r-champ); }
@@ -470,19 +361,14 @@ button.lobby-joueur:focus-visible { outline: 3px solid var(--c-lampe); outline-o
 .invitation__adresse { font: 700 17px/1.2 var(--police-code); color: var(--c-brume); overflow-wrap: anywhere; }
 .invitation__code { font: 800 34px/1 var(--police-code); letter-spacing: .12em; }
 .invitation__actions { align-self: stretch; display: grid; grid-template-columns: auto auto 1fr; gap: var(--e-2); }
-.invitation__actions .bp-bouton { padding: 0 8px; font-size: 15px; white-space: nowrap; text-decoration: none; min-width: 48px; }
+.invitation__actions .bp-bouton { padding: 0 8px; font-size: 16px; white-space: nowrap; text-decoration: none; min-width: 48px; }
 .invitation .bp-bouton--large { align-self: stretch; }
 .invitation .lobby-sous-titre { min-height: 20px; }
 @media (max-width: 380px) {
   .bp-entete--menu { gap: 6px; }
   .bp-entete--menu .bp-entete__pseudo { font-size: 18px; }
   .invitation { padding: var(--e-3); }
-  .invitation__actions .bp-bouton { font-size: 15px; padding: 0 6px; }
-}
-/* Moins de 360 px : six chiffres de 48 px ne tiennent plus de front. Quatre puis deux, et « Je passe » prend la place libre à leur droite. */
-@media (max-width: 359px) {
-  .pari__choix--six { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .pari__bloc .pari__passer { align-self: flex-end; width: calc(50% - var(--e-2) / 2); min-height: var(--pari-cible); margin-top: calc(-1 * (var(--pari-cible) + var(--pari-blocs))); }
+  .invitation__actions .bp-bouton { font-size: 16px; padding: 0 6px; }
 }
 /* Petits Android (360 px) : le pion cède la place au nom. */
 @media (max-width: 374px) {
@@ -496,14 +382,20 @@ button.lobby-joueur:focus-visible { outline: 3px solid var(--c-lampe); outline-o
   .tel__compteurs { gap: 10px; }
   .tel__compteurs .bp-compteur { gap: 4px; }
 }
+/* 320 px : les compteurs se serrent quand la carte prend sa place à côté du menu. */
+@media (max-width: 340px) {
+  .bandeau-nav { gap: var(--e-2); }
+  .bandeau-nav .bp-bouton { padding: 0 var(--e-2); }
+  .bp-entete--jeu:has(.bouton-carte) { gap: 0; padding-right: var(--e-2); }
+  .bp-entete--jeu:has(.bouton-carte) .tel__compteurs { gap: 6px; font-size: 17px; }
+  .bp-entete--jeu:has(.bouton-carte) .bp-compteur { gap: 3px; }
+  .bp-entete--jeu:has(.bouton-carte) .bp-compteur :is(svg, img) { height: 18px; }
+}
 
 /* Texte agrandi à 200 % (la page ne fait plus que 190 px de large environ) : une colonne, et le corps défile. */
 @media (max-width: 300px) {
-  .tuiles, .astres, .couleurs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .duo, .duo--action, .cibles, .lobby-grille, .filants--deux, .lobby-presets, .lobby-confirmation__actions, .pari__choix--deux { grid-template-columns: minmax(0, 1fr); }
-  .pari__tete { flex-wrap: wrap; }
-  .pari__choix--six { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .pari__bloc .pari__passer { width: 100%; margin-top: 0; }
+  .astres, .couleurs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cibles, .lobby-grille, .lobby-presets, .lobby-confirmation__actions { grid-template-columns: minmax(0, 1fr); }
   .profil__identite, .bandeau-nav { flex-direction: column; align-items: stretch; }
   .bp-entete--menu { gap: 2px; padding-left: var(--e-2); padding-right: var(--e-2); }
   .bp-entete--menu .bp-entete__droite { gap: var(--e-1); }

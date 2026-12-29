@@ -1,8 +1,7 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { ActionJoueur, EtatPublic, JoueurPublic, MessagesClient } from "@blink/shared";
-import { Minuteur } from "../composants";
 import { Blink, Casquette, Piece, Pion } from "../da";
 
 export type Envoyer = <K extends keyof MessagesClient>(type: K, message?: MessagesClient[K]) => void;
@@ -48,14 +47,20 @@ export function useEnvoi(cle: string): { enCours: string | null; envoyer: (quoi:
   const reference = `${cle}|${jeton}`;
   const [envoi, setEnvoi] = useState<{ quoi: string; reference: string } | null>(null);
   const enCours = envoi && envoi.reference === reference ? envoi.quoi : null;
+  /** Lu dans l’appui même : deux appuis avant que l’écran se redessine n’envoient qu’une action. */
+  const parti = useRef<string | null>(null);
   useEffect(() => {
-    if (!envoi) return;
+    if (!envoi) {
+      parti.current = null;
+      return;
+    }
     const id = setTimeout(() => setEnvoi(null), DELAI_REARMEMENT_MS);
     return () => clearTimeout(id);
   }, [envoi]);
   const envoyer = useCallback(
     (quoi: string, action: ActionJoueur) => {
-      if (!enLigne || enCours !== null) return;
+      if (!enLigne || enCours !== null || parti.current === reference) return;
+      parti.current = reference;
       setEnvoi({ quoi, reference });
       partir("action", action);
     },
@@ -63,6 +68,8 @@ export function useEnvoi(cle: string): { enCours: string | null; envoyer: (quoi:
   );
   return { enCours, envoyer };
 }
+
+export type Envoi = ReturnType<typeof useEnvoi>;
 
 // ---------- Bandeau ----------
 
@@ -101,18 +108,17 @@ export function Compteurs({ joueur, pieces = joueur.pieces }: { joueur: JoueurPu
 // ---------- Mise en page d’une action ----------
 
 /**
- * Écran d’action : la question dans la couleur du joueur, en haut ; le temps qui reste ; les réponses, ancrées en bas,
- * sous le pouce. Une seule question par écran.
+ * Écran d’un moment calme : une phrase dans la couleur du joueur, en haut, et ce qu’il y a à voir dessous. Quand le jeu attend
+ * une réponse, c’est `DemandeAction` (bibliothèque). Aucun compte à rebours sur le parcours : c’est la table qui presse.
  */
-export function EcranAction({ titre, sousTitre, finA = null, dureeMs, centre = false, children }: { titre: ReactNode; sousTitre?: ReactNode; finA?: number | null; dureeMs?: number; centre?: boolean; children: ReactNode }) {
-  const { enLigne, maintenant } = useContext(LienContexte);
+export function EcranAction({ titre, sousTitre, centre = false, children }: { titre: ReactNode; sousTitre?: ReactNode; centre?: boolean; children: ReactNode }) {
+  const { enLigne } = useContext(LienContexte);
   return (
     <div className="tel__corps action">
       <div className="action__question">
         <h1>{titre}</h1>
         {sousTitre && <p>{sousTitre}</p>}
       </div>
-      <div className="action__temps">{finA !== null && <Minuteur finA={finA} dureeMs={dureeMs} maintenant={maintenant} />}</div>
       <div className={`action__reponses ${centre ? "action__reponses--centre" : ""}`} inert={!enLigne}>
         {children}
       </div>
@@ -120,10 +126,13 @@ export function EcranAction({ titre, sousTitre, finA = null, dureeMs, centre = f
   );
 }
 
+/** Un prix, avec sa pièce : le même dessin partout. */
+export const Prix = ({ n }: { n: number }) => <span className="prix-tel"><Piece taille={22} />{n}</span>;
+
 /** L’image d’un objet : le même modèle que sur l’étal de la télé. Le nom est toujours écrit à côté ou dit par le bouton. */
 export { ImageObjet } from "../da/objet";
 
-/** Une tuile : un dessin, un nom, un détail. Objets, étal de la Station et joueurs à viser ont la même. */
+/** Une tuile : un dessin, un nom, un détail. Objets, étal de la boutique et joueurs à viser ont la même. */
 export function Tuile({ visuel, nom, detail, choisie, eteinte = false, attente = false, desactivee, classe = "", etiquette, surAppui }: { visuel: ReactNode; nom?: ReactNode; detail?: ReactNode; choisie?: boolean; eteinte?: boolean; attente?: boolean; desactivee?: boolean; classe?: string; etiquette?: string; surAppui: () => void }) {
   return (
     <button

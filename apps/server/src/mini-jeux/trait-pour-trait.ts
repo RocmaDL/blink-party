@@ -1,11 +1,11 @@
 // Mini-jeu « Trait pour trait » : un joueur dessine un mot au doigt, la télé montre le trait en direct, les autres l’écrivent.
 // Contrat : docs/mini-jeux/README.md. Critères de qualité : docs/mini-jeux/normes.md.
 //
-// Un dessin : le choix d’un mot parmi trois, le dessin, la révélation. Les lettres tombent peu à peu dans leurs cases.
+// Chacun dessine une fois : `manches` ne dépend pas du nombre de joueurs, c’est donc une manche, un tour de table.
+// Un dessin : le choix d’un mot parmi trois (60 s), le dessin (90 s au plus, fini dès que tout le monde a trouvé), la révélation.
+// Sans choix, ce joueur passe son tour. Les lettres tombent peu à peu dans leurs cases ; aucun thème, aucun autre indice.
 // Points : 100 pour une réponse immédiate, 50 à la dernière seconde. Le dessinateur gagne la moyenne de ce que gagnent ceux
 // qui cherchent : dessiner vaut exactement autant que deviner. Feuille blanche ou mot introuvable : rien.
-// Durée : chacun dessine une ou deux fois, puis le dernier du classement dessine pour des points doublés. Le temps de dessin
-// se recalcule à chaque fois sur ce qu’il reste : un groupe rapide a plus de temps, puis un tour de table de plus.
 // Mots : trait-pour-trait-mots.ts et -tirage.ts. Feuille : -feuille.ts. Bots : -bot.ts et -dessins.ts.
 import {
   ID_TRAIT_POUR_TRAIT,
@@ -15,10 +15,11 @@ import {
   TRAIT_COULEURS,
   TRAIT_TAILLES,
   type CaseMot,
+  type DonneesDessin,
   type IssueMiniJeu,
   type JoueurTrait,
+  type Souvenir,
   type TourTrait,
-  type TraitDessine,
   type VueTeleTrait,
   type VueTelephoneTrait,
 } from "@blink/shared";
@@ -29,6 +30,7 @@ import { botTraitPourTrait } from "./trait-pour-trait-bot.js";
 import { estNumero, estPortion, Feuille } from "./trait-pour-trait-feuille.js";
 import { compacter, juger, type MotTrait } from "./trait-pour-trait-mots.js";
 import { creerTirage, partDeLaLettre } from "./trait-pour-trait-tirage.js";
+import { DUREE_JEU_MAX_S } from "./verification.js";
 
 const REGLE = "Un joueur dessine un mot, les autres l’écrivent\u00a0: plus vite c’est trouvé, plus ça rapporte.";
 const RAPPEL = "Devine le dessin le plus vite possible, ou fais deviner le tien.";
@@ -42,24 +44,25 @@ const PAS_COMMENCE = "Attends le début du dessin.";
 const DEJA_TROUVE = "Tu as déjà trouvé le mot.";
 const USE = "Crayon usé\u00a0: annule ou efface pour continuer.";
 
-const DUREE_JEU_S = 390;
-
-/** Durées en ms, pour une phase entière. Dans une phase raccourcie par un essai, elles raccourcissent d’autant. */
+/** Durées en ms. */
 const D = {
-  choix: 8_000,
+  choix: 60_000,
+  dessin: 90_000,
   revelation: 5_000,
+  /** « Léa passe son tour » : le temps de le lire. */
+  passe: 3_000,
   /** Dessinateur parti : on l’attend ce temps, puis un autre dessine. */
   absent: 6_000,
-  /** Sous ce temps, un dessin ne vaut plus la peine d’être commencé. */
-  dessinMin: 10_000,
-  dessinMax: 60_000,
-  /** Un tour de table de plus vaut le coup dès que chaque dessin y a ce temps. */
-  dessinConfort: 25_000,
-  /** Un dernier dessin dure rarement moins : commencé plus tôt, il finirait avant les 5 minutes. */
-  finale: 25_000,
   /** Le moteur ne doit jamais couper la dernière révélation. */
   marge: 1_000,
 } as const;
+/** À sept ou huit, si la table met longtemps à choisir, le temps se partage ; personne n’a jamais moins que ça. */
+const PLANCHER = { choix: 20_000, dessin: 40_000 } as const;
+const TOUR_MIN_MS = PLANCHER.choix + PLANCHER.dessin + D.revelation;
+/** Ce qu’un choix prend d’habitude : de quoi donner 90 s au premier dessin sans voler le dernier. */
+const CHOIX_COURANT_MS = 18_000;
+/** L’entraînement tient en 90 s : un seul dessin. */
+const ESSAI = { choix: 25_000, dessin: 50_000 } as const;
 
 /** La télé reçoit au plus cinq vues par seconde pendant le dessin. */
 const TELE_MS = 200;
@@ -75,6 +78,8 @@ const GAIN_MAX = 100;
 /** L’initiale ne tombe jamais avant cette part du temps de dessin. */
 const MI_TEMPS = 0.5;
 
+const borner = (n: number, min: number, max: number): number => Math.max(min, Math.min(max, n));
+
 interface Joueur {
   id: IdJoueur;
   bot: boolean;
@@ -82,11 +87,9 @@ interface Joueur {
   trouves: number;
   /** Temps mis à trouver, tous dessins compris : départage. */
   tempsMs: number;
-  /** Derniers dessins et prolongations dessinés. */
-  finales: number;
 }
 
-type Etape = "intro" | "choix" | "dessin" | "revelation" | "fini";
+type Etape = "intro" | "choix" | "dessin" | "revelation" | "passe" | "fini";
 
 export const traitPourTrait: ModuleMiniJeu = {
   declaration: {
@@ -98,8 +101,9 @@ export const traitPourTrait: ModuleMiniJeu = {
     rappelEnUnePhrase: { fr: RAPPEL },
     joueursMin: 3,
     joueursMax: 8,
-    dureeJeuSecondes: DUREE_JEU_S,
-    dureeMaxSecondes: DUREE_JEU_S + 30,
+    manches: 1,
+    dureeJeuSecondes: DUREE_JEU_MAX_S,
+    dureeMaxSecondes: DUREE_JEU_MAX_S + 30,
     retourAutorise: true,
     regleDepartage: { fr: DEPARTAGE },
     besoins: ["saisieTexte"],
@@ -109,14 +113,13 @@ export const traitPourTrait: ModuleMiniJeu = {
   },
 
   creer(ctx: ContexteMiniJeu): InstanceMiniJeu {
-    const joueurs = ctx.joueurs.map((j): Joueur => ({ id: j.id, bot: j.bot === true, points: 0, trouves: 0, tempsMs: 0, finales: 0 }));
+    const joueurs = ctx.joueurs.map((j): Joueur => ({ id: j.id, bot: j.bot === true, points: 0, trouves: 0, tempsMs: 0 }));
     const parId = new Map(joueurs.map((j) => [j.id, j]));
     const joueur = (id: IdJoueur): Joueur => parId.get(id) as Joueur;
     const tirage = creerTirage(ctx, joueurs.some((j) => j.bot));
-    /** L’ordre des dessinateurs : tiré au sort une fois, le même à chaque tour de table. */
-    const ordre = ctx.classer(new Map(joueurs.map((j) => [j.id, ctx.alea.suivant()]))).map(joueur);
-    /** Deux dessins chacun à trois ou quatre, un seul au-delà. */
-    const boucles = joueurs.length <= 4 ? 2 : 1;
+    const essai = ctx.entrainement;
+    /** L’ordre des dessinateurs, tiré au sort. À l’entraînement, un seul dessin : plutôt celui d’une personne que d’un bot. */
+    const ordre = ctx.classer(new Map(joueurs.map((j) => [j.id, ctx.alea.suivant() - (essai && j.bot ? 1 : 0)]))).map(joueur);
     const maintenant = (): number => ctx.horloge.maintenant();
 
     let etape: Etape = "intro";
@@ -130,22 +133,13 @@ export const traitPourTrait: ModuleMiniJeu = {
     /** Dernier message de dessin arrivé, même sans effet visible. */
     let dessinRecuA = 0;
     let finUtileA = 0;
-    let auPlusTotA = 0;
-    /** 1, ou moins dans une phase raccourcie par un essai. */
-    let echelle = 1;
-    const duree = (quoi: keyof typeof D): number => D[quoi] * echelle;
 
-    /** Ceux qui ont encore à dessiner dans ce tour de table. */
+    /** Ceux qui ont encore à dessiner. */
     let file: Joueur[] = [];
-    let boucle = 0;
-    /** Dessins faits avant le tour de table en plus : le total annoncé au départ reste vrai, ce tour-là compte à part. */
-    let faitsAvant = 0;
-    let dessinsFaits = 0;
-    let tempsDessine = 0;
-    /** Le dernier dessin a eu lieu : la suite, s’il en faut une, est une prolongation. */
-    let finaleFaite = false;
+    /** Tours finis, dessinés ou passés. */
+    let faits = 0;
 
-    let infos: TourTrait = { tour: 0, titre: "", fois: 1, dessinateurId: "" };
+    let infos: TourTrait = { tour: 0, titre: "", dessinateurId: "", essai };
     let dessinateur: Joueur | null = null;
     let propositions: MotTrait[] = [];
     let mot: MotTrait | null = null;
@@ -159,9 +153,10 @@ export const traitPourTrait: ModuleMiniJeu = {
     let gains = new Map<IdJoueur, number>();
     let numeroEssai = 0;
     let essais: { id: number; joueurId: IdJoueur; mot: string }[] = [];
-    let mesEssais = new Map<IdJoueur, Extract<VueTelephoneTrait, { etape: "devine" }>["essai"]>();
+    let mesEssais = new Map<IdJoueur, Extract<VueTelephoneTrait, { etape: "devine" }>["dernier"]>();
 
-    let meilleur: { dessinateurId: IdJoueur; mot: string; traits: TraitDessine[]; trouves: number; gain: number } | null = null;
+    /** Tous les dessins de la partie : les souvenirs, et le mieux deviné. */
+    const dessins: (DonneesDessin & { dessinateurId: IdJoueur; gain: number })[] = [];
     let classement: IdJoueur[] = [];
     let issue: IssueMiniJeu = { gagnant: false, departage: null };
 
@@ -192,8 +187,9 @@ export const traitPourTrait: ModuleMiniJeu = {
       teleA = maintenant();
       let vue: VueTeleTrait;
       if (etape === "choix") vue = { ...infos, etape: "jeu", mode: "choix", joueurs: vueJoueurs(), finA, dureeMs };
+      else if (etape === "passe") vue = { ...infos, etape: "jeu", mode: "passe", joueurs: vueJoueurs() };
       else if (etape === "dessin")
-        vue = { ...infos, etape: "jeu", mode: "dessin", joueurs: vueJoueurs(), traits: feuille.lire(), theme: (mot as MotTrait).theme, cases: cases(), essais, finA, dureeMs };
+        vue = { ...infos, etape: "jeu", mode: "dessin", joueurs: vueJoueurs(), traits: feuille.lire(), cases: cases(), essais, finA, dureeMs };
       else if (etape === "revelation") {
         const liste = joueurs.map((j) => ({ joueurId: j.id, gain: gains.get(j.id) ?? 0 })).sort((a, b) => b.gain - a.gain);
         vue = { ...infos, etape: "jeu", mode: "revelation", joueurs: vueJoueurs(), traits: feuille.lire(), mot: (mot as MotTrait).mot, gains: liste, finA, dureeMs };
@@ -209,15 +205,14 @@ export const traitPourTrait: ModuleMiniJeu = {
 
     const afficherTelephone = (j: Joueur): void => {
       let vue: VueTelephoneTrait;
-      if (etape === "choix") {
-        const mots = j === dessinateur ? propositions.map(({ mot: texte, theme }) => ({ mot: texte, theme })) : null;
-        vue = { ...infos, etape: "choix", mots, finA, dureeMs };
-      } else if (etape === "dessin" && j === dessinateur)
+      if (etape === "choix") vue = { ...infos, etape: "choix", mots: j === dessinateur ? propositions.map((m) => m.mot) : null, finA, dureeMs };
+      else if (etape === "passe") vue = { ...infos, etape: "passe" };
+      else if (etape === "dessin" && j === dessinateur)
         vue = { ...infos, etape: "dessine", mot: (mot as MotTrait).mot, traits: feuille.lire(), trouves: trouvailles.size, sur: chercheurs().length, finA, dureeMs };
       else if (etape === "dessin") {
         const t = trouvailles.get(j.id);
-        const essai = mesEssais.get(j.id) ?? null;
-        vue = { ...infos, etape: "devine", traits: t ? [] : feuille.lire(), theme: (mot as MotTrait).theme, commence, cases: cases(), essai, trouve: t?.rang ?? null, gain: t?.gain ?? 0, finA, dureeMs };
+        const dernier = mesEssais.get(j.id) ?? null;
+        vue = { ...infos, etape: "devine", traits: t ? [] : feuille.lire(), commence, cases: cases(), dernier, trouve: t?.rang ?? null, gain: t?.gain ?? 0, finA, dureeMs };
       } else if (etape === "revelation") vue = { ...infos, etape: "revelation", mot: (mot as MotTrait).mot, gain: gains.get(j.id) ?? 0, points: j.points, rang: classer().indexOf(j.id) + 1 };
       else return;
       ctx.telephone(j.id).afficher(vue);
@@ -234,45 +229,21 @@ export const traitPourTrait: ModuleMiniJeu = {
     };
 
     // ─── Déroulement ──────────────────────────────────────────────────────────────────────────────────────────────
-    /** Temps de chaque dessin s’il en reste `n` à partir de maintenant, choix et révélations comptés au plus long. */
-    const partage = (n: number): number => (finUtileA - maintenant()) / n - duree("choix") - duree("revelation");
-
-    /** Un tour de table de plus : quand le groupe a été si rapide que le dernier dessin finirait avant les 5 minutes. */
-    const encoreUneBoucle = (): boolean => {
-      if (boucle < boucles) return true;
-      if (maintenant() + duree("finale") >= auPlusTotA) return false;
-      const chacun = partage(joueurs.filter(present).length + 1);
-      const moyenne = tempsDessine / Math.max(1, dessinsFaits);
-      return chacun >= Math.max(duree("dessinMin"), Math.min(duree("dessinConfort"), 1.6 * moyenne));
-    };
-
     const prochain = (): void => {
       arreter();
-      if (ctx.presents().size === 0 || (finaleFaite && maintenant() >= auPlusTotA) || partage(1) < duree("dessinMin") / 2) return finir();
-      if (!finaleFaite) {
-        if (!file.some(present) && encoreUneBoucle()) {
-          file = [...ordre];
-          if (++boucle > boucles) faitsAvant = dessinsFaits;
-        }
-        const suivant = file.find(present);
-        const restants = file.filter(present).length;
-        if (suivant && partage(restants + 1) >= duree("dessinMin")) {
-          file = file.filter((j) => j !== suivant);
-          const prevus = restants + Math.max(0, boucles - boucle) * joueurs.filter(present).length;
-          const faits = dessinsFaits - faitsAvant;
-          return commencer(suivant, 1, `${boucle > boucles ? "Tour en plus, dessin" : "Dessin"} ${faits + 1} sur ${faits + prevus}`);
-        }
-      }
-      // Dernier dessin : au dernier du classement. En prolongation, d’abord à ceux qui en ont eu le moins.
-      const dehors = classer().map(joueur).filter(present).reverse();
-      const moins = Math.min(...dehors.map((j) => j.finales));
-      commencer(dehors.find((j) => j.finales === moins) as Joueur, 2, `${finaleFaite ? "Prolongation" : "Dernier dessin"}, points doublés`);
+      const suivant = file.find(present);
+      const tropTard = finUtileA - maintenant() < TOUR_MIN_MS - PLANCHER.dessin / 2;
+      if (!suivant || tropTard || (essai && faits > 0)) return finir();
+      const restants = file.filter(present).length;
+      file = file.filter((j) => j !== suivant);
+      commencer(suivant, restants);
     };
 
-    const commencer = (j: Joueur, fois: number, titre: string): void => {
+    /** `restants` : combien de joueurs présents ont encore à dessiner, celui-ci compris. */
+    const commencer = (j: Joueur, restants: number): void => {
       dessinateur = j;
-      infos = { tour: infos.tour + 1, titre, fois, dessinateurId: j.id };
-      propositions = tirage.proposer(j.bot);
+      infos = { ...infos, tour: infos.tour + 1, titre: essai ? "Dessin d’essai" : `Dessin ${faits + 1} sur ${faits + restants}`, dessinateurId: j.id };
+      propositions = tirage.proposer(j.bot, essai);
       mot = null;
       feuille = new Feuille();
       commence = false;
@@ -282,10 +253,20 @@ export const traitPourTrait: ModuleMiniJeu = {
       essais = [];
       mesEssais = new Map();
       etape = "choix";
-      dureeMs = duree("choix");
+      const place = finUtileA - maintenant() - restants * TOUR_MIN_MS + PLANCHER.choix;
+      dureeMs = essai ? ESSAI.choix : Math.round(borner(place, PLANCHER.choix, D.choix));
       finA = maintenant() + dureeMs;
       afficherTout();
-      programmer(dureeMs, () => choisir(0));
+      programmer(dureeMs, passer);
+    };
+
+    /** Pas de choix à temps : ni mot imposé, ni feuille blanche. Le suivant prend le crayon. */
+    const passer = (): void => {
+      arreter();
+      faits++;
+      etape = "passe";
+      afficherTout();
+      programmer(D.passe, prochain);
     };
 
     const choisir = (i: number): void => {
@@ -293,14 +274,18 @@ export const traitPourTrait: ModuleMiniJeu = {
       tirage.retirer(mot);
       etape = "dessin";
       debutA = maintenant();
-      // Les dessins qui restent après celui-ci, le dernier compris.
-      const apres = infos.fois > 1 ? 0 : file.filter(present).length + Math.max(0, boucles - boucle) * joueurs.filter(present).length + 1;
-      const tenue = finUtileA - debutA - duree("revelation") - apres * (duree("choix") + duree("revelation"));
-      dureeMs = Math.round(Math.max(duree("dessinMin") / 2, Math.min(duree("dessinMax"), tenue / (apres + 1))));
+      dureeMs = essai ? ESSAI.dessin : tempsDeDessin(file.filter(present).length);
       finA = debutA + dureeMs;
       afficherTout();
       programmer(dureeMs, reveler);
       programmerLettre();
+    };
+    /** 90 s, ou une part égale de ce qui reste quand il manque du temps. `apres` : combien de joueurs dessinent encore ensuite. */
+    const tempsDeDessin = (apres: number): number => {
+      const reste = finUtileA - maintenant();
+      const part = (reste - (apres + 1) * D.revelation - apres * CHOIX_COURANT_MS) / (apres + 1);
+      const possible = reste - D.revelation - apres * TOUR_MIN_MS;
+      return Math.round(Math.min(reste - D.revelation, Math.max(PLANCHER.dessin, Math.min(possible, part, D.dessin))));
     };
 
     // ─── Lettres ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -335,22 +320,14 @@ export const traitPourTrait: ModuleMiniJeu = {
         joueur(id).tempsMs += t.ms;
       }
       for (const [id, gain] of gains) joueur(id).points += gain;
-      const gain = duDessin / infos.fois;
-      if (trouvailles.size > 0 && commence && (!meilleur || trouvailles.size > meilleur.trouves || (trouvailles.size === meilleur.trouves && gain > meilleur.gain))) {
-        meilleur = { dessinateurId: j.id, mot: (mot as MotTrait).mot, traits: feuille.lire(), trouves: trouvailles.size, gain };
-      }
-      tempsDessine += maintenant() - debutA;
-      dessinsFaits++;
-      if (infos.fois > 1) {
-        j.finales++;
-        finaleFaite = true;
-      }
+      faits++;
+      if (commence) dessins.push({ dessinateurId: j.id, mot: (mot as MotTrait).mot, traits: feuille.lire(), trouves: trouvailles.size, gain: duDessin });
     };
     const reveler = (): void => {
       arreter();
       regler();
       etape = "revelation";
-      dureeMs = duree("revelation");
+      dureeMs = D.revelation;
       finA = maintenant() + dureeMs;
       afficherTout();
       programmer(dureeMs, prochain);
@@ -359,9 +336,10 @@ export const traitPourTrait: ModuleMiniJeu = {
     const verifierTrouve = (): void => {
       if (etape === "dessin" && trouvailles.size > 0 && chercheurs().every((j) => trouvailles.has(j.id))) reveler();
     };
-    /** Le dessinateur n’est pas revenu : ce dessin ne compte pas, un autre dessine. Il repasse à la fin du tour de table. */
+    /** Le dessinateur n’est pas revenu : ce dessin ne compte pas, un autre dessine. S’il revient, il passera en dernier. */
     const annulerDessin = (): void => {
-      if (infos.fois === 1) file.push(dessinateur as Joueur);
+      if (essai) return finir();
+      file.push(dessinateur as Joueur);
       prochain();
     };
     const finir = (): void => {
@@ -369,6 +347,8 @@ export const traitPourTrait: ModuleMiniJeu = {
       etape = "fini";
       ctx.signaler.jeuTermine();
     };
+    /** Le dessin trouvé par le plus de monde ; à égalité, le plus vite. */
+    const mieuxDevine = () => dessins.filter((d) => d.trouves > 0).sort((a, b) => b.trouves - a.trouves || b.gain - a.gain)[0] ?? null;
 
     // ─── Messages ─────────────────────────────────────────────────────────────────────────────────────────────────
     const repondre = (j: Joueur, texte: string): string | undefined => {
@@ -377,14 +357,14 @@ export const traitPourTrait: ModuleMiniJeu = {
       if (etape !== "dessin") return undefined;
       if (trouvailles.has(j.id)) return DEJA_TROUVE;
       const { verdict, montrable } = juger(texte, mot as MotTrait);
-      const essai = { id: ++numeroEssai, mot: texte.trim().replace(/\s+/g, " ") };
-      mesEssais.set(j.id, { ...essai, verdict });
+      const reponse = { id: ++numeroEssai, mot: texte.trim().replace(/\s+/g, " ") };
+      mesEssais.set(j.id, { ...reponse, verdict });
       if (verdict === "juste") {
         const ms = maintenant() - debutA;
-        const gain = Math.round(GAIN_MIN + (GAIN_MAX - GAIN_MIN) * Math.max(0, 1 - ms / dureeMs)) * infos.fois;
+        const gain = Math.round(GAIN_MIN + (GAIN_MAX - GAIN_MIN) * Math.max(0, 1 - ms / dureeMs));
         trouvailles.set(j.id, { rang: trouvailles.size + 1, gain, ms });
         if (dessinateur) afficherTelephone(dessinateur);
-      } else if (montrable) essais = [...essais, { ...essai, joueurId: j.id }].slice(-ESSAIS_MONTRES);
+      } else if (montrable) essais = [...essais, { ...reponse, joueurId: j.id }].slice(-ESSAIS_MONTRES);
       afficherTelephone(j);
       if (verdict === "juste" || montrable) rafraichirTele();
       verifierTrouve();
@@ -421,11 +401,8 @@ export const traitPourTrait: ModuleMiniJeu = {
       },
 
       demarrerJeu() {
-        const debut = maintenant();
-        const finJeuA = ctx.finJeuA() ?? debut + DUREE_JEU_S * 1000;
-        echelle = Math.min(1, (finJeuA - debut) / (DUREE_JEU_S * 1000));
-        finUtileA = finJeuA - duree("marge");
-        auPlusTotA = ctx.finAuPlusTotA() ?? debut;
+        finUtileA = (ctx.finJeuA() ?? maintenant() + DUREE_JEU_MAX_S * 1000) - D.marge;
+        file = [...ordre];
         prochain();
       },
 
@@ -463,7 +440,7 @@ export const traitPourTrait: ModuleMiniJeu = {
           if (etape === "dessin") afficherTelephone(dessinateur as Joueur);
           return verifierTrouve();
         }
-        if (etape === "choix" || etape === "dessin") minuteurAbsent ??= ctx.horloge.apres(duree("absent"), annulerDessin);
+        if (etape === "choix" || etape === "dessin") minuteurAbsent ??= ctx.horloge.apres(D.absent, annulerDessin);
       },
 
       joueurReconnecte(id) {
@@ -485,15 +462,21 @@ export const traitPourTrait: ModuleMiniJeu = {
         etape = "fini";
         classement = classer();
         issue = issueDuClassement(new Map(joueurs.map((j) => [j.id, j.points])), joueurs.length, { regle: DEPARTAGE, personne: PERSONNE });
-        const auteur = ctx.joueurs.find((j) => j.id === meilleur?.dessinateurId)?.pseudo;
+        const meilleur = mieuxDevine();
+        const auteur = (id: IdJoueur | undefined) => ctx.joueurs.find((j) => j.id === id);
         return {
           classement,
           stats: Object.fromEntries(joueurs.map((j) => [j.id, { points: j.points, trouves: j.trouves }])),
-          faitsMarquants: meilleur ? [`Le dessin le mieux deviné est de ${auteur}\u00a0: ${meilleur.mot}`] : [],
+          faitsMarquants: meilleur ? [`Le dessin le mieux deviné est de ${auteur(meilleur.dessinateurId)?.pseudo}\u00a0: ${meilleur.mot}`] : [],
+          souvenirs: dessins.map(({ dessinateurId, mot: titre, traits, trouves }): Souvenir => {
+            const donnees: DonneesDessin = { mot: titre, traits, trouves };
+            return { genre: "dessin", titre, auteur: { pseudo: auteur(dessinateurId)?.pseudo ?? "", couleur: (auteur(dessinateurId)?.couleur ?? "") as Souvenir["auteur"]["couleur"] }, donnees };
+          }),
         };
       },
 
       demarrerResultats() {
+        const meilleur = mieuxDevine();
         const vueTele: VueTeleTrait = {
           etape: "resultats",
           classement: classement.map((id) => ({ joueurId: id, points: joueur(id).points, trouves: joueur(id).trouves })),

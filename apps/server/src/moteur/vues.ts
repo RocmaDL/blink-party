@@ -6,23 +6,31 @@ import {
   type EtatPublic,
   type IdObjet,
   type JoueurPublic,
+  type ProchainDe,
 } from "@blink/shared";
 import { REGISTRE_BONUS } from "../bonus/index.js";
 import { REGISTRE_MINI_JEUX } from "../mini-jeux/index.js";
+import { attentePublique } from "./attente-moteur.js";
 import { attractionOuverte, attractionPublique } from "./attraction-moteur.js";
-import { prixBlinkJoueur } from "./blink-moteur.js";
+import { prixBlinkJoueur, prixPleinBlink } from "./blink-moteur.js";
 import { citerneActive } from "./citerne-moteur.js";
 import { crepusculeActif } from "./crepuscule-moteur.js";
 import { actionDuel, duelPublic, participeAuDuel } from "./duel-moteur.js";
+import { aUnSecondDe, deCommun } from "./evenements-effets.js";
 import { consigneEvenement, doitRepondre, evenementPublic } from "./evenements-moteur.js";
-import { joueursPrets } from "./introduction.js";
+import { ouvertes } from "./evolution-moteur.js";
+import { actionBlink, actionHalte } from "./halte-moteur.js";
+import { entrainementPublic } from "./mini-jeu-moteur.js";
 import { ciblesPossibles, objetsUtilisables } from "./objets-moteur.js";
+import { parisAvancePrive } from "./paris-avance-moteur.js";
 import { pariPrive } from "./paris-moteur.js";
 import type { Partie } from "./partie.js";
 import { montantPeage } from "./pousses-moteur.js";
+import { presentationPublique } from "./presentation-moteur.js";
 import { objetAChoisir } from "./recompenses.js";
 import { dureeTourSecondes } from "./reglages.js";
 import { listeNavettesOuvertes, routeParDefaut } from "./route-moteur.js";
+import { souvenirsPublics } from "./souvenirs-moteur.js";
 import { achatsRestants, fenetreStationOuverte, offresPourJoueur, offresPubliques } from "./station-moteur.js";
 import { tournesolActif } from "./tournesol-moteur.js";
 import type { JoueurEtat } from "./types.js";
@@ -31,12 +39,23 @@ function effetsPublics(p: Partie, j: JoueurEtat): string[] {
   const effets: string[] = [];
   if (j.tour.modif.bouclier) effets.push("bouclier");
   if (j.tour.modif.ancre) effets.push("ancre");
+  if (j.chaos?.prison) effets.push("prison"); // case Chaos : son prochain tour saute
   if (j.immuniteVol > 0) effets.push("immunite_vol");
   if (p.estVeille(j)) effets.push("veille");
   if (j.retire) effets.push("retire");
   if (p.s.enRattrapage.includes(j.id) && p.s.rattrapageActif) effets.push("rattrapage");
   if (!p.estActif(j) && !j.retire && p.s.phase !== "lobby") effets.push("arrive_au_prochain_tour");
   return effets;
+}
+
+/** Le dé de ce joueur à la manche en cours, s’il sort de l’ordinaire : la carte de son téléphone annonce où il peut aller. */
+function prochainDe(p: Partie, j: JoueurEtat): ProchainDe | null {
+  // Hors de son tour, `modif` garde les objets du tour précédent.
+  const modif = p.s.phase === "tour_joueur" && p.s.joueurActifId === j.id ? j.tour.modif : null;
+  const connu = modif?.deChoisi ?? deCommun(p);
+  const des = (connu === null ? 1 : 0) + (modif?.deDouble ? 1 : 0) + (aUnSecondDe(p, j) ? 1 : 0);
+  if (connu === null && des === 1 && !modif?.demiTour) return null;
+  return { des, connu: connu ?? 0, ...(modif?.demiTour ? { arriere: true as const } : {}) };
 }
 
 /** A déjà agi pendant la phase en cours (dé lancé, route choisie…), pour l’affichage. */
@@ -76,31 +95,39 @@ export function construireEtatPublic(p: Partie): EtatPublic {
   // Heure de la montre : les pauses de secours repoussent la fin d’autant.
   const heureFinEstimee = s.phase === "podium" ? null : debut + p.horloge.retardMs + (p.reglages.duree.ouverture_et_fin_s + s.toursTotal * dureeTour) * 1000;
 
-  const joueurs: JoueurPublic[] = visibles.map((j) => ({
-    id: j.id,
-    pseudo: j.pseudo,
-    astre: j.astre,
-    couleur: j.couleur,
-    estBot: j.estBot,
-    connecte: j.estBot || j.connecte,
-    position: j.position,
-    pieces: j.pieces,
-    blinks: j.blinks,
-    prixBlink: prixBlinkJoueur(p, j),
-    nbObjets: j.inventaire.length,
-    rang: rang.get(j.id) ?? 0,
-    effets: effetsPublics(p, j),
-    aAgi: aAgi(p, j),
-    tourArrivee: j.tourArrivee,
-  }));
+  const joueurs: JoueurPublic[] = visibles.map((j) => {
+    const de = prochainDe(p, j);
+    return {
+      id: j.id,
+      pseudo: j.pseudo,
+      astre: j.astre,
+      couleur: j.couleur,
+      estBot: j.estBot,
+      connecte: j.estBot || j.connecte,
+      position: j.position,
+      pieces: j.pieces,
+      blinks: j.blinks,
+      prixBlink: prixBlinkJoueur(p, j),
+      nbObjets: j.inventaire.length,
+      rang: rang.get(j.id) ?? 0,
+      effets: effetsPublics(p, j),
+      aAgi: aAgi(p, j),
+      tourArrivee: j.tourArrivee,
+      ...(de ? { prochainDe: de } : {}),
+    };
+  });
 
   const mj = s.miniJeu;
   const declaration = mj ? REGISTRE_MINI_JEUX.get(mj.id)?.declaration : undefined;
+  const entrainement = entrainementPublic(p);
+  // Au lobby aussi : la télé construit le plateau derrière le quai, et l’annonce « Qui commence ? » peut passer avant l’état suivant.
+  const nouveautes = s.phase === "lobby" && p.reglages.evolution.actif ? [] : ouvertes(p);
   const station = s.station && s.station.presents.length > 0 && s.phase === "tour_joueur" && s.etape === "station"
     ? {
         offres: offresPubliques(p),
         presents: [...s.station.presents],
-        fenetreFinA: s.station.ouverte ? s.station.fenetreFinA : null,
+        regarde: s.station.regarde ?? null,
+        fenetreFinA: null,
       }
     : null;
 
@@ -111,8 +138,13 @@ export function construireEtatPublic(p: Partie): EtatPublic {
     sousPhase: s.sousPhase,
     maintenantServeur: p.horloge.maintenant(),
     phaseFinA: s.phaseFinA,
+    attente: attentePublique(p),
+    halte: s.halte ?? null,
+    blinkPropose: s.blinkPropose ?? null,
     reglages: { dureeMinutes: s.dureeMinutes, toursTotal: s.toursTotal, modeTest: visibles.some((j) => j.estBot && !j.confie), preset: s.preset, sonTele: s.sonTele !== false, introduction: s.introductionActive !== false },
-    introduction: s.phase === "introduction" && s.intro ? { etape: s.intro.etape, prets: joueursPrets(p) } : null,
+    // Le film `intro` a remplacé les étapes « prets » et « visite » : gardé pour les écrans qui lisent encore ce champ.
+    introduction: s.phase === "introduction" ? { etape: "regles", prets: [] } : null,
+    presentation: presentationPublique(p),
     notion: s.notionEnCours ?? null,
     heureFinEstimee,
     tour: s.tour,
@@ -128,7 +160,8 @@ export function construireEtatPublic(p: Partie): EtatPublic {
       navetteOuverte: navetteOuverteAuTour(Math.max(1, s.tour)),
       navettesOuvertes: listeNavettesOuvertes(p, s.phase === "tour_joueur" && s.joueurActifId ? p.joueur(s.joueurActifId) : null),
       caseBlink: s.caseBlink,
-      prixBlink: s.prixBlink,
+      prixBlink: prixPleinBlink(p),
+      ...(nouveautes ? { nouveautes } : {}),
       ...(p.reglages.attractions.actif
         ? {
             ...(tournesolActif(p) ? { tournesol: { cote: s.tournesol, prix: p.reglages.attractions.tournesol.prix } } : {}),
@@ -155,10 +188,12 @@ export function construireEtatPublic(p: Partie): EtatPublic {
             regle: (s.historiqueMiniJeux.filter((id) => id === mj.id).length > 1 ? declaration.rappelEnUnePhrase : declaration.regleEnUnePhrase).fr,
             numero: mj.numero,
             sousPhase: mj.sousPhase,
+            ...(entrainement ? { entrainement } : {}),
           }
         : null,
     numeroClin: s.phase === "transition_mini_jeu" ? s.historiqueMiniJeux.length + 1 : null,
     fin: s.fin,
+    souvenirs: souvenirsPublics(p),
     pieges: s.pieges.map((t) => ({ caseId: t.caseId, poseurId: t.poseurId, jusquAuTour: t.jusquAuTour })),
     station,
     evenement: evenementPublic(p),
@@ -204,6 +239,10 @@ function actionAttendue(p: Partie, j: JoueurEtat): ActionAttendue | null {
             };
           }
           return attente;
+        case "blink":
+          return actionBlink(p, j) ?? attente;
+        case "halte":
+          return actionHalte(p) ?? attente;
         case "station":
           if (fenetreStationOuverte(p, j)) return { type: "station", offres: offresPourJoueur(p, j), achatsRestants: achatsRestants(p, j) };
           return attente;
@@ -253,7 +292,7 @@ export function construireEtatMiroir(p: Partie): EtatPrive | null {
   const id = p.s.phase === "tour_joueur" ? p.s.joueurActifId : p.s.phase === "annonce_tour" ? p.s.ordre[0] : null;
   const j = id ? p.trouver(id) : undefined;
   if (!j) return null;
-  const { blinksFilants: _secret, ...prive } = construireEtatPrive(p, j);
+  const { blinksFilants: _secret, parisAvance: _paris, ...prive } = construireEtatPrive(p, j);
   let action = prive.actionAttendue;
   // Choisir une cible, ou pouvoir utiliser un objet, dirait ce qu’il a dans son sac.
   if (action?.type === "cible") action = { type: "mon_tour", objetsUtilisables: [], deJaLance: false };
@@ -269,6 +308,7 @@ export function construireEtatPrive(p: Partie, j: JoueurEtat): EtatPrive {
   if (p.s.phase === "ordre_passage") deTire = (p.s.ordreJets[j.id] ?? []).at(-1) ?? null;
   else if (p.s.phase === "tour_joueur" && p.s.joueurActifId === j.id) deTire = j.tour.deFinal;
   const pari = pariPrive(p, j);
+  const parisAvance = parisAvancePrive(p, j);
   return {
     joueurId: j.id,
     estCapitaine: p.s.capitaineId === j.id,
@@ -277,6 +317,7 @@ export function construireEtatPrive(p: Partie, j: JoueurEtat): EtatPrive {
     ...(p.s.phase !== "lobby" && !j.retire ? { blinksFilants: positionsBlinksFilants(p, j) } : {}),
     actionAttendue: actionAttendue(p, j),
     ...(pari ? { pari } : {}),
+    ...(parisAvance ? { parisAvance } : {}),
     ...(j.confie ? { confie: true as const } : {}),
     profilPropose: j.profilValide ? null : j.profilPropose,
     astresPris: autres.map((x) => x.astre),

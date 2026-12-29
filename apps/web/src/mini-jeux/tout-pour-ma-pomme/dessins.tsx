@@ -2,7 +2,7 @@
 // ressort, œil. Aplats et contour nuit, comme les pions. Aucun jaune : il est au Blink. Les pièces sont en chocolat, dans
 // un papier cuivré frappé d’une pomme.
 import type { ReactNode } from "react";
-import type { ChoixPomme, PromessePomme } from "@blink/shared";
+import type { ChoixPomme } from "@blink/shared";
 import "./dessins-pomme.css";
 
 const NUIT = { stroke: "var(--c-nuit)", strokeWidth: 5, strokeLinejoin: "round", strokeLinecap: "round" } as const;
@@ -43,20 +43,16 @@ export function DessinCoffre() {
   );
 }
 
-function Cloche({ children }: { children?: ReactNode }) {
-  return (
-    <>
-      <circle cx="60" cy="24" r="9" fill="var(--c-argent)" {...NUIT} />
-      <path d="M18 88 Q16 33 60 33 Q104 33 102 88 Z" fill="var(--c-argent)" {...NUIT} />
-      {children ?? <path d="M31 76 Q31 50 50 45" fill="none" stroke="var(--c-lampe)" strokeWidth={7} strokeLinecap="round" />}
-      <path d="M8 88 H112 Q110 102 96 102 H24 Q10 102 8 88 Z" fill="var(--c-argent-fonce)" {...NUIT} />
-    </>
-  );
-}
-
 /** Une cloche de cuisine fermée : le même dessin, quel que soit le choix qu’elle couvre. */
 export function DessinCloche() {
-  return <Svg><Cloche /></Svg>;
+  return (
+    <Svg>
+      <circle cx="60" cy="24" r="9" fill="var(--c-argent)" {...NUIT} />
+      <path d="M18 88 Q16 33 60 33 Q104 33 102 88 Z" fill="var(--c-argent)" {...NUIT} />
+      <path d="M31 76 Q31 50 50 45" fill="none" stroke="var(--c-lampe)" strokeWidth={7} strokeLinecap="round" />
+      <path d="M8 88 H112 Q110 102 96 102 H24 Q10 102 8 88 Z" fill="var(--c-argent-fonce)" {...NUIT} />
+    </Svg>
+  );
 }
 
 /** Partager : deux piles égales dans une assiette. */
@@ -86,18 +82,9 @@ function MainRessort() {
   );
 }
 
-/** Le dessin d’un choix ou d’une promesse. Les deux choix ont la même taille et les mêmes teintes. */
-export function DessinChoix({ quoi }: { quoi: ChoixPomme | PromessePomme }) {
-  return (
-    <Svg>
-      {quoi === "partage" ? <Assiette /> : quoi === "rafle" ? <MainRessort /> : (
-        <Cloche>
-          <path d="M48 57 Q48 45 60 45 Q73 45 73 56 Q73 64 60 68" fill="none" {...NUIT} strokeWidth={8} />
-          <circle cx="60" cy="79" r="4.6" fill="var(--c-nuit)" />
-        </Cloche>
-      )}
-    </Svg>
-  );
+/** Le dessin d’un choix. Les deux ont la même taille et les mêmes teintes. */
+export function DessinChoix({ quoi }: { quoi: ChoixPomme }) {
+  return <Svg>{quoi === "partage" ? <Assiette /> : <MainRessort />}</Svg>;
 }
 
 /** L’œil à maintenir, dans la couleur du texte : fermé au repos, ouvert sous le doigt. */

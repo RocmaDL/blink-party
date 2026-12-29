@@ -34,6 +34,7 @@ Do majeur à couleur lydienne, marimba, cloches douces, piano électrique, basse
 | `mixage.py` | une piste par instrument, son niveau, son filtre, sa part de réverbération, puis le mélange |
 | `musiques.py` | les morceaux |
 | `synth.py`, `effets.py` | les voix et les sons courts |
+| `danger.py`, `echantillons/` | les bruits de la bombe de « Ça va sauter », à partir de vrais bruits en CC0 (sources dans `echantillons/LISEZMOI.md`) |
 | `master.py` | sonie, équilibre du spectre, crêtes |
 | `mesurer.py` | les mesures, identiques avant et après une retouche |
 | `generer.py`, `planche.py` | catalogue, fichiers, copies, page d’écoute |
@@ -64,6 +65,8 @@ Rien n’est fondu au raccord d’une boucle : filtres, échos et réverbératio
 `apps/plateau-godot/scripts/son/sons.gd` (autoload `Sons`) : `jouer`, `musique`, `ambiance`, `quartier`, `tension`, `baisser(db, secondes)`, `regler_actif`.
 
 Dans l’export web, Godot décode un son entier sur le fil principal à sa première lecture : l’image se fige. `moteur_web.gd` confie donc la lecture au navigateur, qui décode en tâche de fond les fichiers servis sous `/son/`. Si un fichier n’y est pas, `Sons` revient aux lecteurs de Godot.
+
+À la télé, `apps/web/src/lib/musique-page.ts` choisit la musique des écrans dessinés par la page. Un mini-jeu déclare la sienne dans `apps/web/src/mini-jeux/index.ts` : une clé, un mélange joué ensemble (`musique_plateau+couche_port`), ou une fonction de la vue quand il fait lui-même du bruit par moments. Une scène jouée par le plateau garde sa propre musique. Le fond de la bombe (`ca-va-sauter/peur.ts`) est calculé en direct par le navigateur, pour monter sans jamais boucler. Le gros de l’explosion (`fracas.ts` : claquement, déflagrations, rugissement), la bête (`bruits.ts` : pas, grognement, mâchoires) et les sons des téléphones (`son-telephone.ts`) le sont aussi : aucun fichier de plus à charger.
 
 ## Ajouter un son
 

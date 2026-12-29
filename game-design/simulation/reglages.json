@@ -2,8 +2,15 @@
   "_commentaire": "Valeurs de départ, à valider à la partie de test. Toutes les valeurs d’économie vivent ici.",
   "tours_par_defaut": 12,
   "pieces_depart": 0,
-  "prix_blink": 30,
-  "prix_blink_hausse": 1,
+  "prix_blink_paliers": [
+    20,
+    30,
+    40
+  ],
+  "prix_blink_portee": "table",
+  "evolution": {
+    "actif": true
+  },
   "des": {
     "faces": 6
   },
@@ -12,6 +19,7 @@
   "cases": {
     "bleue": 4,
     "rouge": 2,
+    "petite": 2,
     "cadeau_pieces_si_plein": 3,
     "vol_blink": {
       "actif": true,
@@ -41,12 +49,12 @@
   "bonus_fin": {
     "blinks_par_categorie": 1,
     "categories_tirees": {
-      "3": 2,
+      "3": 3,
       "4": 3,
       "5": 3,
-      "6": 4,
-      "7": 4,
-      "8": 5
+      "6": 3,
+      "7": 3,
+      "8": 3
     }
   },
   "objets": {
@@ -106,88 +114,105 @@
   ],
   "chaos": [
     {
-      "id": "pluie",
-      "poids": 12,
-      "bon": true,
-      "pieces": 5
-    },
-    {
-      "id": "facture",
-      "poids": 8,
-      "bon": false,
-      "pieces": -5
-    },
-    {
-      "id": "tarte",
+      "id": "braquage",
       "poids": 10,
-      "bon": true,
-      "gain": 4,
-      "perte": 6,
-      "tartes": 6
-    },
-    {
-      "id": "echange_pieces",
-      "poids": 6,
       "bon": false,
-      "plafond": 8
+      "part": 0.5,
+      "max": 25
     },
     {
-      "id": "tournee",
+      "id": "retour_depart",
       "poids": 6,
-      "bon": false,
-      "par_joueur": 1,
-      "max": 4
+      "bon": false
     },
     {
-      "id": "teleport",
-      "poids": 8,
-      "bon": true
+      "id": "blink_perdu",
+      "poids": 1,
+      "bon": false
+    },
+    {
+      "id": "purge",
+      "poids": 7,
+      "bon": false
+    },
+    {
+      "id": "impot",
+      "poids": 10,
+      "bon": false,
+      "part": 0.25
+    },
+    {
+      "id": "troc_total",
+      "poids": 6,
+      "bon": false
+    },
+    {
+      "id": "bombe",
+      "poids": 10,
+      "bon": false,
+      "pieces": 10,
+      "cases": 5
+    },
+    {
+      "id": "boulet",
+      "poids": 7,
+      "bon": false
+    },
+    {
+      "id": "prison",
+      "poids": 5,
+      "bon": false
     },
     {
       "id": "recul",
-      "poids": 8,
+      "poids": 5,
       "bon": false,
-      "cases": 3
-    },
-    {
-      "id": "pot_commun",
-      "poids": 8,
-      "bon": true,
-      "mise": 1
-    },
-    {
-      "id": "cadeau_mystere",
-      "poids": 7,
-      "bon": true
-    },
-    {
-      "id": "taxe_premier",
-      "poids": 7,
-      "bon": true,
-      "montant": 4
-    },
-    {
-      "id": "aubaine_dernier",
-      "poids": 6,
-      "bon": true,
-      "dernier": 8,
-      "autre": 2
+      "cases": 10
     },
     {
       "id": "blink_senvole",
-      "poids": 4,
+      "poids": 3,
       "bon": false
     },
     {
-      "id": "echange_places",
-      "poids": 6,
-      "bon": false
-    },
-    {
-      "id": "dette_effacee",
-      "poids": 4,
+      "id": "jackpot",
+      "poids": 7,
       "bon": true,
-      "pieces": 3
+      "pieces": 25
+    },
+    {
+      "id": "robin",
+      "poids": 6,
+      "bon": true,
+      "pieces": 12
+    },
+    {
+      "id": "rejoue",
+      "poids": 4,
+      "bon": true
+    },
+    {
+      "id": "blink_cadeau",
+      "poids": 1,
+      "bon": true
+    },
+    {
+      "id": "pluie",
+      "poids": 6,
+      "bon": true,
+      "pieces": 10
+    },
+    {
+      "id": "teleport_blink",
+      "poids": 3,
+      "bon": true,
+      "cases": 3
+    },
+    {
+      "id": "cadeau_mystere",
+      "poids": 3,
+      "bon": true,
+      "pieces_si_plein": 10
     }
   ],
   "blink": {
@@ -199,25 +224,11 @@
   },
   "duree": {
     "plateau_base_s": 18,
-    "plateau_par_joueur_s": 29,
-    "mini_jeu_nominal_s": 360,
+    "plateau_par_joueur_s": 35,
+    "mini_jeu_nominal_s": 330,
     "ouverture_et_fin_s": 420,
     "mini_jeu_plafond_s": 420
   },
-  "prix_blink_par_tours": [
-    {
-      "tours_max": 8,
-      "prix": 20
-    },
-    {
-      "tours_max": 11,
-      "prix": 30
-    },
-    {
-      "tours_max": 99,
-      "prix": 40
-    }
-  ],
   "gains_mini_jeu_par_rang": {
     "3": [
       15,
@@ -270,7 +281,6 @@
     "premier_tour": 2,
     "tous_les": 2,
     "dernier_tour": false,
-    "choix_max_s": 15,
     "blinks_max_pour_aide": 3,
     "liste": {
       "panier_garni": {
@@ -368,8 +378,6 @@
       "mise": 5
     },
     "crepuscule": {
-      "part": 0.25,
-      "tours_min": 2,
       "facteur": 2
     }
   }

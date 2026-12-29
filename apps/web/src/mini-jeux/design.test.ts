@@ -1,6 +1,6 @@
 // Contrôle automatique des règles de DESIGN.md dans le code des mini-jeux web (voir design.ts).
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
@@ -152,4 +152,13 @@ describe("contrôle DESIGN : les mini-jeux du dépôt", () => {
   it("couvre de vrais fichiers (le contrôle ne passe pas à vide)", () => {
     assert.ok(d.fichiersDesign(dossier).length >= 3);
   });
+});
+
+it("l’essai et la vraie manche ne partagent jamais un écran : la clé d’une manche dit aussi si c’est l’essai", () => {
+  // Les deux ont le même numéro : avec lui seul pour clé, l’épingle, le mème ou l’animation de l’essai passerait dans le vrai jeu.
+  const ici = dirname(fileURLToPath(import.meta.url));
+  const fautes = readdirSync(ici, { recursive: true, encoding: "utf8" })
+    .filter((f) => f.endsWith(".tsx"))
+    .flatMap((f) => [...readFileSync(join(ici, f), "utf8").matchAll(/key=\{v\.(?:manche|manche\.numero|pot|tour|passage)\}/g)].map((m) => `${f} : ${m[0]}`));
+  assert.deepEqual(fautes, []);
 });

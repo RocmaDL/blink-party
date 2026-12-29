@@ -7,6 +7,7 @@ type TypeDessin = TypeCase | "blink";
 export const NOM_CASE: Record<TypeDessin, string> = {
   ...NOM_LIEU,
   bleue: "case bleue",
+  petite: "petite case",
   rouge: "case rouge",
   blink: "le Blink",
   chaos: "case Chaos",

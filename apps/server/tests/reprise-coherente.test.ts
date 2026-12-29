@@ -4,19 +4,20 @@ import { HorlogeSimulee } from "../src/moteur/horloge.js";
 import { Partie } from "../src/moteur/partie.js";
 import { GraphePlateau } from "../src/moteur/plateau.js";
 import { PLATEAU_POTAGER_SATURNE } from "@blink/shared";
+import type { Reglages } from "../src/moteur/reglages.js";
 import type { EtatMoteur } from "../src/moteur/types.js";
-import { avancerJusquaEtape, avancerJusquaPhase, avancerJusquaTour, banc3, installer, lancerDeImpose, type Banc } from "./aides.js";
+import { avancerJusquaEtape, avancerJusquaPhase, avancerJusquaTour, banc3, entrerALaHalte, fixerPrixBlink, installer, lancerDeImpose, type Banc } from "./aides.js";
 
-function restaurer(etat: EtatMoteur): { p: Partie; h: HorlogeSimulee } {
+function restaurer(etat: EtatMoteur, reglages?: Reglages): { p: Partie; h: HorlogeSimulee } {
   const h = new HorlogeSimulee();
-  return { p: Partie.restaurer({ code: "ABCD", horloge: h }, JSON.parse(JSON.stringify(etat)) as EtatMoteur), h };
+  return { p: Partie.restaurer({ code: "ABCD", horloge: h, reglages }, JSON.parse(JSON.stringify(etat)) as EtatMoteur), h };
 }
 
 /** Prépare j1 et j2 (A2, 50 pièces, Blink en A5 à 10) ; j1 joue son tour (sans rien acheter), on arrive au choix de j2. */
 function jusquaTourDeJ2(): Banc {
   const banc = banc3();
   banc.partie.s.caseBlink = "A5";
-  banc.partie.s.prixBlink = 10;
+  fixerPrixBlink(banc, 10);
   installer(banc, { j1: { position: "A6", pieces: 50 }, j2: { position: "A2", pieces: 50 } });
   avancerJusquaTour(banc, "j2");
   return banc;
@@ -29,7 +30,8 @@ function jouerJusquaStation(banc: Banc): void {
   avancerJusquaEtape(banc, "route", "j2");
   p.agir("j2", { type: "choisir_route", direction: "A4" });
   avancerJusquaEtape(banc, "blink", "j2");
-  avancerJusquaEtape(banc, "station", "j2");
+  p.agir("j2", { type: "repondre_blink", acheter: true });
+  entrerALaHalte(banc, "j2");
 }
 
 describe("points de reprise cohérents", () => {
@@ -57,7 +59,7 @@ describe("points de reprise cohérents", () => {
     jouerJusquaStation(banc);
     expect(banc.partie.joueur("j2").position).toBe("A8");
     expect(banc.partie.joueur("j2").blinks).toBe(1);
-    const { p, h } = restaurer(banc.partie.instantaneArret());
+    const { p, h } = restaurer(banc.partie.instantaneArret(), banc.partie.reglages);
     const j2 = p.joueur("j2");
     expect(p.s.joueurActifId).toBe("j2");
     expect(p.s.etape).toBe("annonce");
@@ -73,6 +75,8 @@ describe("points de reprise cohérents", () => {
     for (let t = 0; t < 4000 && p.s.joueurActifId === "j2"; t++) {
       h.avancer(50);
       if (p.s.etape === "route" && j2.tour.routes.length > 0) p.agir("j2", { type: "choisir_route", direction: "A4" });
+      if (p.s.blinkPropose) p.agir("j2", { type: "repondre_blink", acheter: true });
+      if (p.s.halte) p.agir("j2", { type: "repondre_halte", entrer: false });
     }
     expect(j2.blinks).toBe(1);
     expect(j2.stats.piecesDepensees).toBe(10);

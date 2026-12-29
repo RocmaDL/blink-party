@@ -11,10 +11,10 @@ function prive(banc: ReturnType<typeof banc3>, id: string): EtatPrive {
 }
 
 describe("jeter un objet", () => {
-  it("refusé hors Station et hors objet gratuit (pas d’esquive d’un vol)", () => {
+  it("refusé hors de la boutique et hors objet gratuit (pas d’esquive d’un vol)", () => {
     const banc = banc3();
     installer(banc, { j1: { inventaire: [...PLEIN] } });
-    expect(() => banc.partie.agir("j1", { type: "jeter_objet", objet: "bouclier" })).toThrow(/Station/);
+    expect(() => banc.partie.agir("j1", { type: "jeter_objet", objet: "bouclier" })).toThrow(/boutique/);
     expect(banc.partie.joueur("j1").inventaire).toEqual(PLEIN);
   });
 
@@ -27,7 +27,6 @@ describe("jeter un objet", () => {
     p.s.etape = "station";
     p.api.ouvrirStation("j1");
     p.s.station!.ouverte = true;
-    p.s.station!.fenetreFinA = p.horloge.maintenant() + 8000;
     const objet = p.s.station!.offres[0]!.objet;
     expect(() => p.agir("j1", { type: "station_acheter", objet })).toThrow(/plein/i);
     p.agir("j1", { type: "jeter_objet", objet: "ancre" });

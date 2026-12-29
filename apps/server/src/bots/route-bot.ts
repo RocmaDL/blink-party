@@ -3,6 +3,7 @@
 import type { IdCase, TypeCase } from "@blink/shared";
 import { attractionAVisiter } from "../moteur/attraction-moteur.js";
 import { BLINKS_MAX, peutAcheterBlink } from "../moteur/blink-moteur.js";
+import { typeCase } from "../moteur/evolution-moteur.js";
 import type { Partie } from "../moteur/partie.js";
 import { montantPeage, pousseSur } from "../moteur/pousses-moteur.js";
 import { routeParDefaut } from "../moteur/route-moteur.js";
@@ -25,7 +26,7 @@ function noter(p: Partie, bot: JoueurEtat, r: RouteCandidate): number {
   const { cases } = p.reglages;
   const soir = p.api.facteurDuSoir;
   const arrivee = r.chemin[r.chemin.length - 1] as IdCase;
-  const type = p.graphe.type(arrivee);
+  const type = typeCase(p, arrivee);
   const reste = bot.pieces - (r.prix ?? 0);
   const manque = p.api.prixBlink(bot.id) - reste;
   const peutPayer = manque <= 0;
@@ -42,6 +43,7 @@ function noter(p: Partie, bot: JoueurEtat, r: RouteCandidate): number {
     if (pousse && pousse.joueurId !== bot.id) note -= Math.min(reste, montantPeage(p));
   }
   if (type === "bleue") note += cases.bleue * soir;
+  else if (type === "petite") note += cases.petite;
   else if (type === "rouge") note -= cases.rouge * soir;
   else if (type === "citerne") note += p.s.citerne;
   else note += VALEUR_ARRET[type] ?? 0;

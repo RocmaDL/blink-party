@@ -2,11 +2,9 @@
 // Contrat v1 : ./contrat.ts et ./README.md. Guide : docs/ajouter-un-mini-jeu.md.
 //
 // Règle : une balade filmée (vidéo YouTube) passe à la télé ; chacun pose une épingle sur la carte du monde de son
-// téléphone. Plus l’épingle est proche de l’endroit filmé, plus elle rapporte (1 000 points au plus), avec un bonus
-// de rapidité de 10 % au plus. Chaque balade est suivie d’une révélation sur la carte de la télé.
-// Trois temps, sur 5 minutes au moins (./manches.ts) : une première série, une seconde série aux points doubles avec moins
-// de temps pour poser, puis une dernière balade aux points triples. Le classement provisoire s’affiche entre deux temps,
-// pendant que la vidéo suivante se charge. Aucun lieu ne revient, et deux balades de suite changent de pays.
+// téléphone. Plus l’épingle est proche de l’endroit filmé, plus elle rapporte. Quatre balades, la dernière aux points doubles.
+// Une épingle posée compte, même sans « J’ai fini » : le téléphone envoie chaque déplacement, on garde le dernier, et on
+// prend ce qu’il y a sur la carte à la fin du temps. « J’ai fini » sert seulement à ne pas attendre, et se défait.
 // Un mini-jeu JOUE ; le moteur décide de ce que ça rapporte. Il ne touche jamais aux pièces, Blinks, objets ni au plateau.
 import {
   ID_BALADE_MYSTERE,
@@ -14,86 +12,80 @@ import {
   type IssueMiniJeu,
   type MessageBaladeMystere,
   type PositionBalade,
-  type SerieBalade,
   type TourBalade,
   type VueTeleBaladeMystere,
   type VueTelephoneBaladeMystere,
 } from "@blink/shared";
-import type { BotMiniJeu, ContexteMiniJeu, IdJoueur, InstanceMiniJeu, ModuleMiniJeu, ResultatMiniJeu } from "./contrat.js";
+import type { BotMiniJeu, ContexteMiniJeu, IdJoueur, InstanceMiniJeu, MinuteurMiniJeu, ModuleMiniJeu, ResultatMiniJeu } from "./contrat.js";
 import { distanceKm, indicesPour, RAYON_TERRE_KM } from "./balade-mystere-indices.js";
 import { LIEUX_BALADE, type LieuVideo } from "./balade-mystere-lieux.js";
 import { issueDuClassement } from "./classement.js";
-import { avancement, dureeJeuPour, estDerniereManche } from "./manches.js";
+import { derniereManche, dureeJeuManches } from "./manches.js";
 import { S } from "./schema.js";
 
+const MANCHES = 4;
 /**
- * Chargement de la vidéo au début de chaque manche : la télé la charge derrière « La balade commence… », le chrono
- * ne part qu’ensuite. Le serveur ne sait pas quand la télé est prête (elle n’envoie rien) : le délai est fixe.
- * 8 s couvrent aussi l’habillage que le lecteur YouTube montre seul au démarrage (icône pause au centre, titre,
- * logo), qui s’efface 6 à 7 s après la création du lecteur (constaté le 21/12/2026).
+ * Chargement de la vidéo au début de chaque manche : la télé la charge derrière un rideau, le chrono ne part qu’ensuite. Le
+ * serveur ne sait pas quand la télé est prête (elle n’envoie rien) : le délai est fixe. La première n’a pas pu se lancer
+ * pendant une révélation : 11 s couvrent aussi l’habillage que le lecteur YouTube montre à son démarrage (icône pause, titre),
+ * qui s’efface 6 à 7 s après la création du lecteur (constaté le 21/12/2026).
  */
-const CHARGEMENT_MS = 8_000;
-/** La première vidéo n’a pas pu se lancer pendant une révélation : on lui laisse un peu plus de temps, et la consigne se lit. */
 const PREMIER_CHARGEMENT_MS = 11_000;
-/** Temps pour regarder la vidéo et poser son épingle, une fois la vidéo chargée, et valeur des points. */
-const SERIES: Record<SerieBalade, { devinetteMs: number; fois: number }> = {
-  premiere: { devinetteMs: 32_000, fois: 1 },
-  double: { devinetteMs: 24_000, fois: 2 },
-  finale: { devinetteMs: 32_000, fois: 3 },
-};
-/** Part des 5 minutes jouée avec la première série. */
-const PART_PREMIERE = 0.5;
-/**
- * Durée de la révélation qui suit chaque manche. Avec le chargement de la suivante, les joueurs n’ont rien à faire
- * pendant 15 s : c’est le plafond des normes (docs/mini-jeux/normes.md, critère `rythme`).
- */
-const REVELATION_MS = 7_000;
-const DUREES = {
-  mancheMaxMs: CHARGEMENT_MS + SERIES.double.devinetteMs + REVELATION_MS,
-  finaleMinMs: CHARGEMENT_MS + REVELATION_MS,
-  finaleMaxMs: CHARGEMENT_MS + SERIES.finale.devinetteMs + REVELATION_MS,
-};
-const DUREE_JEU_S = dureeJeuPour(DUREES); // 371 s
-/** Au plus vite (tous posent dès l’ouverture), une balade toutes les 15 s : le tirage en prévoit assez, et une de plus. */
-const TIRAGE = Math.ceil((DUREE_JEU_S * 1000) / DUREES.finaleMinMs) + 1;
-/** Points d’une épingle posée pile au bon endroit, avant le bonus de rapidité. */
-const POINTS_MAX = 1000;
-/** Distance (km) qui divise les points par e : 100 km ≈ 951 points, 1 000 km ≈ 607, 5 000 km ≈ 82. */
-const ECHELLE_KM = 2000;
-/** Bonus de rapidité : jusqu’à 10 % des points, selon le temps restant à la pose. */
-const BONUS_RAPIDITE = 0.1;
+/** Les suivantes sont lancées dès la révélation d’avant : elles tournent déjà. Avec elle, 15 s sans rien à faire, le plafond des normes. */
+const CHARGEMENT_MS = 5_000;
+/** Temps pour regarder et poser, au plus : la manche s’arrête dès que tous les présents ont fini. */
+const DEVINETTE_MS = 90_000;
+const DEVINETTE_ESSAI_MS = 60_000;
+/** Un indice pour tous à ces moments de la devinette. */
+const INDICES_MS = [35_000, 60_000] as const;
+const INDICES_ESSAI_MS = [20_000, 40_000] as const;
+const REVELATION_MS = 10_000;
 
-const REGLE = "Une balade filmée passe à la télé : pose ton épingle sur la carte, au plus près de l’endroit filmé.";
+/** La balade de l’entraînement : la ville que tout le monde sait placer. Elle ne revient pas dans le vrai jeu. */
+const VILLE_ESSAI = "Paris";
+
+const DUREE_JEU_S = dureeJeuManches(MANCHES, PREMIER_CHARGEMENT_MS + DEVINETTE_MS + REVELATION_MS); // 454 s
+
+const POINTS_MAX = 1000;
+/** Une épingle posée vaut toujours quelque chose, même aux antipodes. */
+const POINTS_MIN = 50;
+/** Sous cette distance, c’est la bonne ville : le doigt n’a pas à viser le monument. */
+const PILE_KM = 50;
+/** Au-delà, ce qui dépasse le plancher est divisé par e tous les 3 000 km : le bon pays vaut environ 850 points, le bon continent 500. */
+const ECHELLE_KM = 3000;
+
+const REGLE = "Une balade filmée passe à la télé\u00A0: pose ton épingle sur la carte, au plus près de l’endroit filmé.";
 const RAPPEL = "Pose ton épingle au plus près de l’endroit filmé.";
 const DEPARTAGE = "En cas d’égalité, la plus petite distance cumulée, puis un tirage au sort.";
 const PERSONNE = "Personne n’a posé d’épingle\u00A0: rangs tirés au sort.";
-const PERSONNE_PROCHE = "Aucun point marqué\u00A0: la plus petite distance cumulée départage.";
+const TROP_TARD = "Trop tard\u00A0: la manche est finie.";
+const PAS_ENCORE = "Attends\u00A0: la balade commence.";
 
-/** Points d’une épingle : décroissance avec la distance, plus le bonus selon la part de temps restant (0 à 1). */
-export function pointsPour(distance: number, partRestante: number): number {
-  const base = POINTS_MAX * Math.exp(-distance / ECHELLE_KM);
-  const bonus = base * BONUS_RAPIDITE * Math.max(0, Math.min(1, partRestante));
-  return Math.round(base + bonus);
+/** Points d’une épingle selon sa distance au lieu : 1 000 dans la ville, 984 à 100 km, 742 à 1 000 km, 232 à 5 000 km, 50 au pire. */
+export function pointsPour(distance: number): number {
+  return Math.round(POINTS_MIN + (POINTS_MAX - POINTS_MIN) * Math.exp(-Math.max(0, distance - PILE_KM) / ECHELLE_KM));
 }
 
 export { distanceKm };
 
 interface Epingle extends PositionBalade {
-  heure: number;
+  fini: boolean;
 }
 
 interface Manche {
   lieu: LieuVideo;
-  serie: SerieBalade;
-  /** Première balade d’une nouvelle série : le classement provisoire habille le chargement. */
-  annonce: boolean;
   debutVideo: number;
-  /** Fin du chargement, donc départ du chrono, et fin de la devinette (ms, horloge du jeu). */
+  derniere: boolean;
+  /** Début de la manche, fin du chargement (départ du chrono) et fin de la devinette (ms, horloge du jeu). */
+  debutA: number;
   ouvertA: number;
   finA: number;
   /** Fin de la révélation, une fois la devinette close. */
   finRevelationA: number;
   epingles: Map<IdJoueur, Epingle>;
+  /** Phrases calculées depuis les coordonnées, et combien ont été données à tous. */
+  indices: string[];
+  indicesDonnes: number;
   /** Estimations calculées à la clôture de la devinette. */
   estimations: EstimationBalade[] | null;
 }
@@ -115,14 +107,14 @@ const ERREURS_KM = [
 ] as const;
 
 /**
- * Un bot pose son épingle 5 à 24 s après le départ du chrono (jamais dans les deux dernières secondes). Il vise un lieu connu, plus ou moins loin du bon. Il
- * vise une autre ville de la liste plutôt qu’un point au hasard : une épingle en pleine mer ne ressemblerait à personne.
- * À travers le réseau (simulateur), il n’a pas la bonne réponse et vise n’importe quelle ville.
+ * Un bot pose son épingle 8 à 30 s après le départ du chrono, parfois la déplace un peu, puis dit « J’ai fini » ; un sur sept
+ * oublie, comme un joueur. Il vise un lieu connu, plus ou moins loin du bon : une épingle en pleine mer ne ressemblerait à
+ * personne. À travers le réseau (simulateur), il n’a pas la bonne réponse et vise n’importe quelle ville.
  */
 const bot: BotMiniJeu<VueTelephoneBaladeMystere, MessageBaladeMystere, PositionBalade> = {
-  question: (vue) => (vue.etape === "devinette" && vue.envoye === null ? `manche-${vue.manche}` : null),
+  question: (vue) => (vue.etape === "devinette" ? `manche-${vue.manche}` : null),
   repondre({ vue, reponse, niveau, alea, maintenant }) {
-    if (vue.etape !== "devinette") return [];
+    if (vue.etape !== "devinette" || vue.fini) return [];
     let vise: PositionBalade = alea.choisir(LIEUX_BALADE);
     if (reponse) {
       const tirage = alea.suivant();
@@ -135,12 +127,21 @@ const bot: BotMiniJeu<VueTelephoneBaladeMystere, MessageBaladeMystere, PositionB
       });
       if (bons.length > 0) vise = alea.choisir(bons);
     }
-    // Le doigt n’est pas précis : jusqu’à 2 degrés d’écart, environ 200 km.
-    const lat = Math.max(-85, Math.min(85, vise.lat + (alea.suivant() - 0.5) * 4));
-    const lon = Math.max(-180, Math.min(180, vise.lon + (alea.suivant() - 0.5) * 4));
-    const attente = Math.max(0, vue.ouvertA - maintenant);
-    const auPlusTard = Math.max(5_000, Math.min(24_000, vue.finMancheA - vue.ouvertA - 2_000));
-    return [{ apresMs: attente + alea.entier(5_000, auPlusTard), message: { manche: vue.manche, lat: arrondi(lat, 4), lon: arrondi(lon, 4) } }];
+    // Le doigt n’est pas précis : jusqu’à `ecart` degrés de chaque côté (2 degrés font environ 200 km).
+    const autour = (p: PositionBalade, ecart: number): PositionBalade => ({
+      lat: arrondi(Math.max(-85, Math.min(85, p.lat + (alea.suivant() * 2 - 1) * ecart)), 4),
+      lon: arrondi(Math.max(-180, Math.min(180, p.lon + (alea.suivant() * 2 - 1) * ecart)), 4),
+    });
+    const { manche } = vue;
+    const ouverture = Math.max(0, vue.ouvertA - maintenant);
+    const auPlusTard = Math.max(8_000, Math.min(30_000, vue.finMancheA - vue.ouvertA - 12_000));
+    const poseA = ouverture + alea.entier(8_000, auPlusTard);
+    const premiere = autour(vise, 2);
+    const etapes = [{ apresMs: poseA, message: { manche, ...premiere, verrou: false } }];
+    const derniere = alea.suivant() < 0.4 ? autour(premiere, 0.5) : premiere;
+    if (derniere !== premiere) etapes.push({ apresMs: poseA + alea.entier(1_500, 4_000), message: { manche, ...derniere, verrou: false } });
+    if (alea.suivant() < 6 / 7) etapes.push({ apresMs: poseA + alea.entier(4_500, 9_000), message: { manche, ...derniere, verrou: true } });
+    return etapes;
   },
 };
 
@@ -154,6 +155,7 @@ export const baladeMystere: ModuleMiniJeu = {
     rappelEnUnePhrase: { fr: RAPPEL },
     joueursMin: 3,
     joueursMax: 8,
+    manches: MANCHES,
     dureeJeuSecondes: DUREE_JEU_S,
     dureeMaxSecondes: DUREE_JEU_S + 30,
     retourAutorise: true,
@@ -167,44 +169,42 @@ export const baladeMystere: ModuleMiniJeu = {
 
   creer(ctx: ContexteMiniJeu): InstanceMiniJeu {
     const ids = ctx.joueurs.map((j) => j.id);
+    const essai = ctx.entrainement;
 
-    // Tirage des lieux : tous distincts, jamais deux fois de suite le même pays, chacun avec une seconde de départ hors
-    // générique.
-    const restants = [...LIEUX_BALADE];
+    // Tirage des lieux : tous distincts, chacun dans un autre pays, avec une seconde de départ hors générique.
     const tirage: { lieu: LieuVideo; debutVideo: number }[] = [];
-    while (tirage.length < TIRAGE && restants.length > 0) {
-      const ailleurs = restants.filter((l) => l.pays !== tirage.at(-1)?.lieu.pays);
-      const lieu = ctx.alea.choisir(ailleurs.length > 0 ? ailleurs : restants);
-      restants.splice(restants.indexOf(lieu), 1);
-      const debutVideo = ctx.alea.entier(Math.floor(lieu.dureeS * 0.15), Math.floor(lieu.dureeS * 0.7));
-      tirage.push({ lieu, debutVideo });
+    const restants = LIEUX_BALADE.filter((l) => (l.ville === VILLE_ESSAI) === essai);
+    while (tirage.length < ctx.manches) {
+      const ailleurs = restants.filter((l) => !tirage.some((t) => t.lieu.pays === l.pays));
+      const lieu = ctx.alea.choisir(ailleurs.length > 0 ? ailleurs : LIEUX_BALADE);
+      tirage.push({ lieu, debutVideo: ctx.alea.entier(Math.floor(lieu.dureeS * 0.15), Math.floor(lieu.dureeS * 0.7)) });
     }
 
     const manches: Manche[] = [];
     const totaux = new Map<IdJoueur, number>(ids.map((id) => [id, 0]));
     const distances = new Map<IdJoueur, number>(ids.map((id) => [id, 0]));
     let mode: "attente" | "devinette" | "revelation" | "fini" = "attente";
-    let debutJeuA = 0;
-    let minuteur: { annuler(): void } | null = null;
+    let minuteurs: MinuteurMiniJeu[] = [];
     let resultat: ResultatMiniJeu | null = null;
     let issue: IssueMiniJeu = { gagnant: false, departage: PERSONNE };
 
     const mancheCourante = (): Manche | undefined => manches[manches.length - 1];
-    const enTete = (m: Manche): TourBalade => ({ manche: manches.length - 1, serie: m.serie, fois: SERIES[m.serie].fois });
+    const fois = (m: Manche): number => (m.derniere && !essai ? 2 : 1);
+    const enTete = (m: Manche): TourBalade => ({ manche: manches.length - 1, manches: ctx.manches, fois: fois(m), derniere: m.derniere && !essai, entrainement: essai });
 
-    const poser = (ms: number, rappel: () => void): void => {
-      minuteur?.annuler();
-      minuteur = ctx.horloge.apres(ms, rappel);
+    const arreterMinuteurs = (): void => {
+      minuteurs.forEach((x) => x.annuler());
+      minuteurs = [];
     };
 
     const classementTotaux = (): IdJoueur[] =>
       ctx.classer(totaux, (a, b) => (distances.get(a) ?? 0) - (distances.get(b) ?? 0));
 
-    const afficherDevinette = (): void => {
-      const m = mancheCourante();
-      if (!m) return;
-      const provisoire = m.annonce ? classementTotaux() : null;
-      const vueTele: VueTeleBaladeMystere = {
+    const finis = (m: Manche): IdJoueur[] => ids.filter((id) => m.epingles.get(id)?.fini);
+    const presents = (): IdJoueur[] => ids.filter((id) => ctx.presents().has(id));
+
+    const montrerTele = (m: Manche): void => {
+      const vue: VueTeleBaladeMystere = {
         etape: "jeu",
         mode: "devinette",
         ...enTete(m),
@@ -212,24 +212,40 @@ export const baladeMystere: ModuleMiniJeu = {
         ouvertA: m.ouvertA,
         son: ctx.reglages.sonTele,
         finMancheA: m.finA,
-        repondus: ids.filter((id) => m.epingles.has(id)),
-        attendus: ids.filter((id) => !m.epingles.has(id)),
-        indices: indicesPour(m.lieu),
-        classement: provisoire?.map((id) => ({ joueurId: id, total: totaux.get(id) ?? 0 })) ?? null,
+        chargementMs: m.ouvertA - m.debutA,
+        devinetteMs: m.finA - m.ouvertA,
+        poses: ids.filter((id) => m.epingles.has(id)),
+        finis: finis(m),
+        attendus: presents().filter((id) => !m.epingles.get(id)?.fini),
+        indices: m.indices.slice(0, m.indicesDonnes),
+        secours: m.indices,
+        classement: m.derniere && !essai ? classementTotaux().map((id) => ({ joueurId: id, total: totaux.get(id) ?? 0 })) : null,
       };
-      ctx.tele.afficher(vueTele);
-      for (const id of ids) {
-        const e = m.epingles.get(id);
-        const vue: VueTelephoneBaladeMystere = {
-          etape: "devinette",
-          ...enTete(m),
-          ouvertA: m.ouvertA,
-          finMancheA: m.finA,
-          envoye: e ? { lat: e.lat, lon: e.lon } : null,
-          rang: provisoire ? provisoire.indexOf(id) + 1 : null,
-        };
-        ctx.telephone(id).afficher(vue);
-      }
+      ctx.tele.afficher(vue);
+    };
+
+    const montrerTelephone = (m: Manche, id: IdJoueur): void => {
+      const e = m.epingles.get(id);
+      const attendus = presents();
+      const vue: VueTelephoneBaladeMystere = {
+        etape: "devinette",
+        ...enTete(m),
+        ouvertA: m.ouvertA,
+        finMancheA: m.finA,
+        epingle: e ? { lat: e.lat, lon: e.lon } : null,
+        fini: e?.fini ?? false,
+        finis: attendus.filter((x) => m.epingles.get(x)?.fini).length,
+        presents: attendus.length,
+        indices: m.indices.slice(0, m.indicesDonnes),
+      };
+      ctx.telephone(id).afficher(vue);
+    };
+
+    const afficherDevinette = (): void => {
+      const m = mancheCourante();
+      if (!m) return;
+      montrerTele(m);
+      for (const id of ids) montrerTelephone(m, id);
     };
 
     const lieuVisible = (l: LieuVideo) => ({ ville: l.ville, pays: l.pays, lat: l.lat, lon: l.lon, chaine: l.chaine });
@@ -238,7 +254,8 @@ export const baladeMystere: ModuleMiniJeu = {
       const m = mancheCourante();
       if (!m?.estimations) return;
       const lieu = lieuVisible(m.lieu);
-      const suivant = m.serie === "finale" ? undefined : tirage[manches.length];
+      const suivant = tirage[manches.length];
+      const ordre = classementTotaux();
       const vueTele: VueTeleBaladeMystere = {
         etape: "jeu",
         mode: "revelation",
@@ -247,7 +264,7 @@ export const baladeMystere: ModuleMiniJeu = {
         lieu,
         estimations: m.estimations,
         sansEpingle: ids.filter((id) => !m.epingles.has(id)),
-        totaux: classementTotaux().map((id) => ({ joueurId: id, total: totaux.get(id) ?? 0 })),
+        totaux: ordre.map((id) => ({ joueurId: id, total: totaux.get(id) ?? 0 })),
         finRevelationA: m.finRevelationA,
       };
       ctx.tele.afficher(vueTele);
@@ -258,15 +275,15 @@ export const baladeMystere: ModuleMiniJeu = {
           lieu,
           mien: m.estimations.find((e) => e.joueurId === id) ?? null,
           total: totaux.get(id) ?? 0,
+          rang: ordre.indexOf(id) + 1,
         };
         ctx.telephone(id).afficher(vue);
       }
     };
 
-    /** Clôt la devinette en cours : calcule distances et points (une seule fois par manche). */
+    /** Clôt la devinette en cours : calcule distances et points (une seule fois par manche), verrouillée ou non. */
     const compter = (m: Manche): void => {
       if (m.estimations) return;
-      const duree = Math.max(1, m.finA - m.ouvertA);
       const estimations: EstimationBalade[] = [];
       for (const id of ids) {
         const e = m.epingles.get(id);
@@ -276,53 +293,62 @@ export const baladeMystere: ModuleMiniJeu = {
           continue;
         }
         const d = distanceKm(e, m.lieu);
-        const points = SERIES[m.serie].fois * pointsPour(d, (m.finA - e.heure) / duree);
+        const points = fois(m) * pointsPour(d);
         totaux.set(id, (totaux.get(id) ?? 0) + points);
         distances.set(id, (distances.get(id) ?? 0) + d);
         estimations.push({ joueurId: id, lat: e.lat, lon: e.lon, distanceKm: Math.round(d), points });
       }
-      // Par points : la rapidité compte aussi, et un « +8 » au-dessus d’un « +9 » se lirait comme une erreur.
-      estimations.sort((a, b) => b.points - a.points || a.distanceKm - b.distanceKm);
-      m.estimations = estimations;
+      m.estimations = estimations.sort((a, b) => a.distanceKm - b.distanceKm);
     };
 
-    // On enchaîne les balades jusqu’aux 5 minutes, puis vient la dernière. Plus personne à attendre : on s’arrête là.
     const ouvrirManche = (): void => {
       const suivant = tirage[manches.length];
-      const avant = mancheCourante()?.serie;
-      if (!suivant || avant === "finale" || ctx.presents().size === 0) {
+      // Plus de balade, ou plus personne à attendre : on s’arrête là.
+      if (!suivant || ctx.presents().size === 0) {
         mode = "fini";
         ctx.signaler.jeuTermine();
         return;
       }
-      const maintenant = ctx.horloge.maintenant();
-      const serie: SerieBalade = estDerniereManche(ctx, DUREES) ? "finale" : avancement(ctx, debutJeuA) < PART_PREMIERE ? "premiere" : "double";
+      const debutA = ctx.horloge.maintenant();
+      const numero = manches.length + 1;
+      const derniere = derniereManche(ctx, numero);
+      const chargement = numero === 1 ? PREMIER_CHARGEMENT_MS : CHARGEMENT_MS;
       // Jamais au-delà de la fin du jeu imposée par le moteur.
       const finJeu = ctx.finJeuA() ?? Number.POSITIVE_INFINITY;
-      const ouvertA = Math.min(maintenant + (manches.length === 0 ? PREMIER_CHARGEMENT_MS : CHARGEMENT_MS), finJeu);
-      const finA = Math.min(ouvertA + SERIES[serie].devinetteMs, finJeu);
-      manches.push({ ...suivant, serie, annonce: avant !== undefined && avant !== serie, ouvertA, finA, finRevelationA: 0, epingles: new Map(), estimations: null });
+      const ouvertA = Math.min(debutA + chargement, finJeu);
+      const finA = Math.min(ouvertA + (essai ? DEVINETTE_ESSAI_MS : DEVINETTE_MS), finJeu);
+      const m: Manche = { ...suivant, derniere, debutA, ouvertA, finA, finRevelationA: 0, epingles: new Map(), indices: indicesPour(suivant.lieu), indicesDonnes: 0, estimations: null };
+      manches.push(m);
       mode = "devinette";
       afficherDevinette();
-      poser(Math.max(0, finA - maintenant), reveler);
-      if (toutLeMondeAPose()) reveler();
+      minuteurs = [
+        ctx.horloge.apres(Math.max(0, finA - debutA), reveler),
+        ...(essai ? INDICES_ESSAI_MS : INDICES_MS).flatMap((ms, i) => {
+          const a = ouvertA + ms;
+          if (a >= finA) return [];
+          return [ctx.horloge.apres(a - debutA, () => {
+            m.indicesDonnes = i + 1;
+            afficherDevinette();
+          })];
+        }),
+      ];
     };
 
     const reveler = (): void => {
       const m = mancheCourante();
       if (!m || mode !== "devinette") return;
+      arreterMinuteurs();
       compter(m);
       mode = "revelation";
       m.finRevelationA = ctx.horloge.maintenant() + REVELATION_MS;
       afficherRevelation();
-      poser(REVELATION_MS, ouvrirManche);
+      minuteurs = [ctx.horloge.apres(REVELATION_MS, ouvrirManche)];
     };
 
-    // Un joueur déconnecté ne bloque jamais la manche : on n’attend que ctx.presents().
-    const toutLeMondeAPose = (): boolean => {
+    // Un joueur déconnecté ne bloque jamais la manche : on n’attend que les présents.
+    const toutLeMondeAFini = (): boolean => {
       const m = mancheCourante();
-      if (!m) return false;
-      return [...ctx.presents()].every((id) => m.epingles.has(id));
+      return m !== undefined && presents().every((id) => m.epingles.get(id)?.fini);
     };
 
     /** L’épingle la plus proche de toute la partie. */
@@ -343,32 +369,35 @@ export const baladeMystere: ModuleMiniJeu = {
       },
 
       demarrerJeu() {
-        debutJeuA = ctx.horloge.maintenant();
         ouvrirManche();
       },
 
       recevoir(joueur, message) {
-        if (mode !== "devinette") return "Trop tard\u00A0: la manche est finie.";
         if (!ids.includes(joueur)) return undefined;
-        if (!message || typeof message !== "object" || Array.isArray(message)) return "Épingle invalide.";
-        const { manche, lat, lon } = message as Record<string, unknown>;
-        if (typeof manche !== "number" || typeof lat !== "number" || typeof lon !== "number") return "Épingle invalide.";
-        if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
-          return "Épingle hors de la carte.";
-        }
+        const { manche, lat, lon, verrou } = (message ?? {}) as Partial<MessageBaladeMystere>;
+        // Le cœur a déjà vérifié la forme (`messages`) ; le jeu se défend quand même s’il est appelé sans lui.
+        if (typeof lat !== "number" || typeof lon !== "number" || !(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180)) return "Épingle hors de la carte.";
         const m = mancheCourante();
-        if (!m || manche !== manches.length - 1) return "Trop tard\u00A0: la manche est finie.";
-        if (ctx.horloge.maintenant() < m.ouvertA) return "Attends\u00A0: la balade commence.";
-        if (m.epingles.has(joueur)) return "Ton épingle est déjà posée."; // on garde la première
-        m.epingles.set(joueur, { lat: arrondi(lat, 4), lon: arrondi(lon, 4), heure: ctx.horloge.maintenant() });
-        afficherDevinette();
-        if (toutLeMondeAPose()) reveler();
+        if (!m || mode !== "devinette" || manche !== manches.length - 1) return TROP_TARD;
+        const avant = m.epingles.get(joueur);
+        const ouverte = ctx.horloge.maintenant() >= m.ouvertA;
+        const apres: Epingle = { lat: arrondi(lat, 4), lon: arrondi(lon, 4), fini: verrou === true && ouverte };
+        m.epingles.set(joueur, apres);
+        // La télé ne dit que qui a posé et qui a fini : une épingle déplacée ne la concerne pas.
+        if (!avant || avant.fini !== apres.fini) montrerTele(m);
+        // Les autres téléphones comptent seulement les « J’ai fini ».
+        for (const id of ids) if (id === joueur || (avant?.fini ?? false) !== apres.fini) montrerTelephone(m, id);
+        if (verrou && !ouverte) return PAS_ENCORE; // l’épingle, elle, est gardée
+        if (toutLeMondeAFini()) reveler();
         return undefined;
       },
 
       joueurDeconnecte() {
         // Le moteur a déjà retiré le joueur de ctx.presents().
-        if (mode === "devinette" && toutLeMondeAPose()) reveler();
+        const m = mancheCourante();
+        if (mode !== "devinette" || !m) return;
+        if (ctx.horloge.maintenant() >= m.ouvertA && toutLeMondeAFini()) reveler();
+        else afficherDevinette();
       },
 
       joueurReconnecte() {
@@ -382,13 +411,13 @@ export const baladeMystere: ModuleMiniJeu = {
       },
 
       terminer(): ResultatMiniJeu {
-        minuteur?.annuler();
+        arreterMinuteurs();
         // Fin forcée pendant une devinette : la manche en cours compte avec les épingles déjà posées.
         const m = mancheCourante();
         if (m && mode === "devinette") compter(m);
         mode = "fini";
         const ordre = classementTotaux();
-        issue = issueDuClassement(totaux, ids.length, { regle: DEPARTAGE, personne: manches.some((x) => x.epingles.size > 0) ? PERSONNE_PROCHE : PERSONNE });
+        issue = issueDuClassement(totaux, ids.length, { regle: DEPARTAGE, personne: PERSONNE });
         const proche = laPlusProche();
         resultat = {
           classement: ordre,
@@ -421,14 +450,13 @@ export const baladeMystere: ModuleMiniJeu = {
       },
 
       detruire() {
-        minuteur?.annuler();
-        minuteur = null;
+        arreterMinuteurs();
         mode = "fini";
       },
     };
   },
 
-  messages: S.objet({ manche: S.entier(0, 200), lat: S.nombre(-90, 90), lon: S.nombre(-180, 180) }),
+  messages: S.objet({ manche: S.entier(0, 20), lat: S.nombre(-90, 90), lon: S.nombre(-180, 180), verrou: S.booleen() }),
 
   bot,
 };

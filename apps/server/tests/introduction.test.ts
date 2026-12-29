@@ -1,20 +1,24 @@
-// Lot P2 (serveur) : phase d’introduction, dé d’ordre recalé sur le nombre de joueurs, registre des notions.
+// Lot P2 (serveur) : phase d’introduction (le film, puis le dé d’ordre ; votes et télé : presentation.test.ts), dé d’ordre recalé sur le nombre de joueurs, registre des notions.
 import { describe, expect, it } from "vitest";
-import { DUREES_MINUTES, RYTHME, dureeMs, type EtatPublic } from "@blink/shared";
+import { DUREES_MINUTES, PRESENTATIONS, dureeMs, type EtatPublic } from "@blink/shared";
 import { attendreTele } from "../src/moteur/synchro-tele.js";
 import { HorlogeSimulee } from "../src/moteur/horloge.js";
 import { dureeRevelationOrdreMs } from "../src/moteur/ordre-passage.js";
 import { Partie } from "../src/moteur/partie.js";
-import { NOTIONS, dureeLectureMs, notionVue, presenterNotion, presenterNotionSiNouvelle } from "../src/moteur/notions.js";
-import { REGLAGES, dureeTourSecondes, toursPour } from "../src/moteur/reglages.js";
+import { NOTIONS, dureeRepliqueMs, passages, presenterNotion } from "../src/moteur/notions.js";
+import { MARGE_FILM_MS } from "../src/moteur/presentation-moteur.js";
+import { REGLAGES, TOURS_MAX, TOURS_MIN, dureeTourSecondes, toursPour } from "../src/moteur/reglages.js";
 import type { EtatMoteur } from "../src/moteur/types.js";
-import { avancerJusquaEtape, banc3, creerBanc, evenementsDe, installer, lancerDeImpose, type Banc } from "./aides.js";
+import { avancerJusquaEtape, banc3, creerBanc, entrerALaHalte, evenementsDe, installer, lancerDeImpose, type Banc } from "./aides.js";
 
 function etatPublic(banc: Banc): EtatPublic {
   const e = banc.rec.etats.at(-1);
   if (!e) throw new Error("aucun état public diffusé");
   return e;
 }
+
+/** Durée de l’astuce à la télé : celle de sa voix. */
+const dureeNotion = (id: string, rappel = false): number => dureeRepliqueMs(`notion.${id}${rappel ? ".rappel" : ""}`, NOTIONS[id]![rappel ? "rappel" : "texte"]);
 
 function benchIntro(humains = 3, bots = 0): Banc {
   const banc = creerBanc({ humains, bots, introduction: true, partie: { botsActifs: false } });
@@ -52,138 +56,29 @@ describe("réglage « Introduction »", () => {
 });
 
 describe("phase d’introduction", () => {
-  it("« lancer » entre en introduction, étape « regles » de 20 s", () => {
-    const banc = benchIntro();
-    const e = etatPublic(banc);
-    expect(e.phase).toBe("introduction");
-    expect(e.introduction).toEqual({ etape: "regles", prets: [] });
-    expect(e.phaseFinA).toBe(banc.horloge.maintenant() + 20_000);
-    expect(RYTHME.intro_regles).toBe(20);
-  });
-
-  it("regles → prets à 20 s, puis visite à 30 s de plus si personne n’appuie", () => {
-    const banc = benchIntro();
-    banc.horloge.avancer(19_900);
-    expect(etatPublic(banc).introduction?.etape).toBe("regles");
-    banc.horloge.avancer(200);
-    const prets = etatPublic(banc);
-    expect(prets.introduction?.etape).toBe("prets");
-    expect(prets.phaseFinA).toBe(banc.horloge.maintenant() + 30_000 - 100);
-    banc.horloge.avancer(30_000);
-    expect(etatPublic(banc).introduction?.etape).toBe("visite");
-  });
-
-  it("sortie anticipée de « prets » quand tous les humains connectés sont prêts", () => {
-    const banc = benchIntro();
-    banc.horloge.avancer(20_000);
-    banc.partie.introPret("j1");
-    banc.partie.introPret("j2");
-    expect(etatPublic(banc).introduction).toEqual({ etape: "prets", prets: ["j1", "j2"] });
-    banc.partie.introPret("j2"); // sans effet la seconde fois
-    banc.partie.introPret("j3");
-    expect(etatPublic(banc).introduction?.etape).toBe("visite");
-  });
-
-  it("un « Je suis prêt » tardif (visite commencée ou introduction passée) est ignoré sans erreur", () => {
-    const banc = benchIntro();
-    banc.horloge.avancer(20_000);
-    banc.horloge.avancer(30_000);
-    expect(etatPublic(banc).introduction?.etape).toBe("visite");
-    expect(() => banc.partie.introPret("j1")).not.toThrow();
-    banc.partie.introPasser(banc.capitaine);
-    expect(banc.partie.s.phase).toBe("ordre_passage");
-    expect(() => banc.partie.introPret("j2")).not.toThrow();
-  });
-
-  it("« Je suis prêt » est refusé pendant les règles", () => {
-    const banc = benchIntro();
-    expect(() => banc.partie.introPret("j1")).toThrow(/prêt/);
-  });
-
-  it("les bots et les absents comptent comme prêts", () => {
-    const banc = benchIntro(2, 2);
-    banc.partie.deconnecter("j2");
-    banc.horloge.avancer(20_000);
-    const e = etatPublic(banc);
-    expect(e.introduction?.etape).toBe("prets");
-    expect(e.introduction?.prets.sort()).toEqual(["j2", "j3", "j4"]);
-    banc.partie.introPret("j1");
-    expect(etatPublic(banc).introduction?.etape).toBe("visite");
-  });
-
-  it("un humain qui se déconnecte pendant « prets » ne retient pas la table", () => {
-    const banc = benchIntro();
-    banc.horloge.avancer(20_000);
-    banc.partie.introPret("j1");
-    banc.partie.introPret("j2");
-    banc.partie.deconnecter("j3");
-    expect(etatPublic(banc).introduction?.etape).toBe("visite");
-  });
-
-  it("un joueur qui quitte pendant « prets » est remplacé par un bot déjà prêt", () => {
-    const banc = benchIntro();
-    banc.horloge.avancer(20_000);
-    banc.partie.introPret("j1");
-    banc.partie.introPret("j2");
-    banc.partie.quitter("j3");
-    expect(etatPublic(banc).introduction?.etape).toBe("visite");
-  });
-
-  it("que des bots et des absents : « prets » est franchi tout de suite", () => {
-    const banc = benchIntro(1, 2);
-    banc.partie.deconnecter("j1");
-    banc.horloge.avancer(20_000);
-    expect(etatPublic(banc).introduction?.etape).toBe("visite");
-  });
-
-  it("visite : un seul lot de trois scènes « visite_plateau » de 9 s, puis le dé d’ordre après 27 s", () => {
-    const banc = benchIntro();
-    banc.horloge.avancer(20_000);
-    for (const id of ["j1", "j2", "j3"]) banc.partie.introPret(id);
-    const scenes = evenementsDe(banc, "scene").filter((e) => e.nom === "visite_plateau");
-    expect(scenes.map((e) => e.donnees)).toEqual([
-      { partie: 1, total: 3 },
-      { partie: 2, total: 3 },
-      { partie: 3, total: 3 },
-    ]);
-    expect(scenes.every((e) => e.dureeMs === 9000)).toBe(true);
-    expect(etatPublic(banc).phaseFinA).toBe(banc.horloge.maintenant() + 27_000);
-    banc.horloge.avancer(26_900);
-    expect(banc.partie.s.phase).toBe("introduction");
-    banc.horloge.avancer(200);
-    expect(banc.partie.s.phase).toBe("ordre_passage");
-    expect(etatPublic(banc).introduction).toBeNull();
-  });
-
-  it("visite : la télé acquitte les trois scènes, le dé d’ordre arrive sans attendre la fin", () => {
+  it("« lancer » joue le film « Le but du jeu », puis le dé d’ordre : ni « Tous prêts ? », ni visite", () => {
     const banc = benchIntro();
     banc.partie.teleArrivee();
-    banc.horloge.avancer(20_000);
-    for (const id of ["j1", "j2", "j3"]) banc.partie.introPret(id);
-    const ids = evenementsDe(banc, "scene").map((e) => e.id);
-    banc.horloge.avancer(5000);
-    banc.partie.teleFini(ids);
+    expect(etatPublic(banc)).toMatchObject({ phase: "introduction", introduction: { etape: "regles", prets: [] }, presentation: { id: "intro" } });
+    banc.partie.telePresentation("intro", "finie");
     expect(banc.partie.s.phase).toBe("ordre_passage");
+    expect(etatPublic(banc).introduction).toBeNull();
+    expect(evenementsDe(banc, "scene").filter((e) => e.nom === "visite_plateau")).toEqual([]);
   });
 
-  for (const [nom, avance] of [
-    ["regles", 1000],
-    ["prets", 25_000],
-    ["visite", 51_000],
-  ] as const) {
-    it(`« Passer » : le Capitaine passe l’introduction pendant « ${nom} » (et seulement lui)`, () => {
-      const banc = benchIntro();
-      banc.horloge.avancer(avance);
-      expect(etatPublic(banc).introduction?.etape).toBe(nom);
-      expect(() => banc.partie.introPasser("j2")).toThrow(/Capitaine/);
-      expect(banc.partie.s.phase).toBe("introduction");
-      banc.partie.introPasser(banc.capitaine);
-      expect(banc.partie.s.phase).toBe("ordre_passage");
-      // Plus aucune sortie programmée de l’introduction : le dé d’ordre n’est pas dérangé.
-      banc.horloge.avancer(10_000);
-      expect(banc.partie.s.phase).toBe("ordre_passage");
-    });
-  }
+  it("« Passer » : le Capitaine passe l’introduction pour tout le monde (et seulement lui)", () => {
+    const banc = benchIntro();
+    banc.horloge.avancer(1000);
+    expect(() => banc.partie.introPasser("j2")).toThrow(/Capitaine/);
+    expect(banc.partie.s.phase).toBe("introduction");
+    banc.partie.introPasser(banc.capitaine);
+    expect(banc.partie.s.phase).toBe("ordre_passage");
+    // Le film abandonné ne revient pas déranger le dé d’ordre.
+    banc.partie.telePresentation("intro", "finie");
+    banc.horloge.avancer(10_000);
+    expect(banc.partie.s.phase).toBe("ordre_passage");
+    expect(etatPublic(banc).presentation).toBeNull();
+  });
 
   it("« Passer » hors introduction est refusé", () => {
     const banc = creerBanc({ humains: 3, introduction: true });
@@ -198,8 +93,11 @@ describe("phase d’introduction", () => {
     banc.horloge.avancer(1000);
     const r = banc.partie.rejoindre("appareil-retard");
     expect(r.joueurId).not.toBeNull();
+    // Sans profil, il ne retient pas le film ; profil validé, sa voix compte.
+    expect(etatPublic(banc).presentation?.attendus).toBe(3);
     const j = banc.partie.joueur(r.joueurId as string);
     banc.partie.definirProfil(j.id, { pseudo: "Retard", astre: j.astre, couleur: j.couleur });
+    expect(etatPublic(banc).presentation?.attendus).toBe(4);
     banc.partie.introPasser(banc.capitaine);
     expect(banc.partie.s.ordreAttendus).toContain(r.joueurId);
     expect(banc.partie.s.ordreAttendus).toHaveLength(4);
@@ -217,58 +115,47 @@ describe("phase d’introduction", () => {
     expect(banc.partie.s.ordreAttendus).toContain(r.joueurId);
   });
 
-  it("reprise après redémarrage : l’introduction reprend à l’étape « regles »", () => {
+  it("reprise après redémarrage : le film recommence, et la partie avance même si personne ne revient", () => {
     const banc = benchIntro();
-    banc.horloge.avancer(25_000);
-    expect(etatPublic(banc).introduction?.etape).toBe("prets");
+    banc.horloge.avancer(1000);
     const etat = JSON.parse(JSON.stringify(banc.partie.instantaneArret())) as EtatMoteur;
     const h = new HorlogeSimulee();
     const reprise = Partie.restaurer({ code: "ABCD", horloge: h }, etat);
-    expect(reprise.s.phase).toBe("introduction");
-    expect(reprise.s.intro?.etape).toBe("regles");
-    expect(reprise.s.phaseFinA).toBe(h.maintenant() + 20_000);
-    h.avancer(20_000);
-    // Après une reprise, tous les humains sont déconnectés : ils comptent prêts, la visite suit les règles.
-    expect(reprise.s.intro?.etape).toBe("visite");
+    expect(["introduction", "ordre_passage"]).toContain(reprise.s.phase);
+    h.avancer(60_000);
+    expect(reprise.s.phase).not.toBe("introduction");
   });
 
-  it("migration : un instantané ancien sans les champs de l’introduction se charge", () => {
+  it("migration : un instantané ancien, avec l’étape « prets » et sans les champs des films, se charge", () => {
     const banc = creerBanc({ humains: 2 });
     const etat = JSON.parse(JSON.stringify(banc.partie.instantaneArret())) as Record<string, unknown>;
-    delete etat["introductionActive"];
-    delete etat["intro"];
-    delete etat["notionsVues"];
-    delete etat["notionEnCours"];
+    for (const cle of ["introductionActive", "presentation", "presentationsVues", "souvenirs", "notionsVues", "notionEnCours"]) delete etat[cle];
+    etat["intro"] = { etape: "prets", prets: ["j1"] };
     const reprise = Partie.restaurer({ code: "ABCD", horloge: new HorlogeSimulee() }, etat as unknown as EtatMoteur);
-    expect(reprise.s.introductionActive).toBe(true);
-    expect(reprise.s.notionsVues).toEqual([]);
-    expect(reprise.s.intro).toBeNull();
+    expect(reprise.s).toMatchObject({ introductionActive: true, presentation: null, presentationsVues: [], souvenirs: null, notionsVues: [] });
   });
 
-  it("des bots seuls jouent l’introduction (aucun appui requis) jusqu’au dé d’ordre", () => {
+  it("des bots et un absent : l’introduction n’attend personne", () => {
     const banc = creerBanc({ humains: 1, bots: 2, introduction: true });
-    banc.partie.definirIntroduction(banc.capitaine, true);
     banc.partie.lancer(banc.capitaine);
-    banc.horloge.avancer(20_000);
-    banc.partie.introPret(banc.capitaine);
-    banc.horloge.avancer(27_100);
-    expect(banc.partie.s.phase).toBe("ordre_passage");
+    banc.partie.deconnecter(banc.capitaine);
+    banc.horloge.avancer(60_000);
+    expect(banc.partie.s.phase).not.toBe("introduction");
   });
 });
 
 describe("budget de durée", () => {
-  it("l’introduction (20 + 30 + 27 s) et le dé d’ordre tiennent dans les 2 min de règles des 420 s hors tours", () => {
-    const intro = RYTHME.intro_regles + RYTHME.intro_prets_max + 3 * RYTHME.visite_partie;
-    expect(intro).toBe(77);
-    const ordrePire = RYTHME.choix_max + dureeRevelationOrdreMs(8, false) / 1000;
-    expect(intro + ordrePire).toBeLessThanOrEqual(120);
+  it("le film et la révélation de l’ordre tiennent dans les 2 min de règles des 420 s hors tours", () => {
+    // Lancer son dé d’ordre n’a pas de délai : seul ce qui est chronométré se compte.
+    const film = (PRESENTATIONS["intro"]!.dureeMs + MARGE_FILM_MS) / 1000;
+    expect(film + dureeRevelationOrdreMs(8, false) / 1000).toBeLessThanOrEqual(120);
     expect(REGLAGES.duree.ouverture_et_fin_s).toBe(420);
   });
 
   it("le nombre de tours ne dépend pas de l’introduction", () => {
     for (const n of [3, 5, 8]) {
       for (const minutes of DUREES_MINUTES) {
-        expect(toursPour(minutes, n)).toBe(Math.max(4, Math.floor((minutes * 60 - 420) / dureeTourSecondes(n) + 0.5)));
+        expect(toursPour(minutes, n)).toBe(Math.min(TOURS_MAX, Math.max(TOURS_MIN, Math.floor((minutes * 60 - 420) / dureeTourSecondes(n) + 0.5))));
       }
     }
     const a = creerBanc({ humains: 3, introduction: true });
@@ -325,40 +212,40 @@ describe("dé d’ordre : durées prévues selon le nombre de joueurs", () => {
 });
 
 describe("registre des notions", () => {
-  it("durée de lecture : 2 s + 0,35 s par mot, arrondie à 100 ms, plafonnée à 11 s", () => {
-    expect(dureeLectureMs("un deux trois quatre")).toBe(3400);
-    expect(dureeLectureMs("un")).toBe(2400); // 2350 arrondi à 2400
-    expect(dureeLectureMs(Array.from({ length: 40 }, () => "mot").join(" "))).toBe(11_000);
-    for (const n of Object.values(NOTIONS)) {
-      expect(dureeLectureMs(n.texte)).toBeLessThanOrEqual(11_000);
-      expect(n.rappel.split(" ").length).toBeLessThan(n.texte.split(" ").length);
+  it("une astuce dure le temps de sa voix, et son rappel est plus court", () => {
+    for (const [id, n] of Object.entries(NOTIONS)) {
+      expect(dureeNotion(id), id).toBeGreaterThan(1000);
+      expect(dureeNotion(id), id).toBeLessThanOrEqual(11_000);
+      expect(n.rappel.split(" ").length, id).toBeLessThan(n.texte.split(" ").length);
     }
+    // Sans voix : 1 s et 0,25 s par mot, 7 s au plus.
+    expect(dureeRepliqueMs("inconnue", "un deux trois quatre")).toBe(2000);
+    expect(dureeRepliqueMs("inconnue", Array.from({ length: 40 }, () => "mot").join(" "))).toBe(7000);
   });
 
   it("les notions minimales du contrat existent", () => {
     for (const id of ["blink", "station", "navette", "chaos", "objets", "rattrapage", "blinks_filants"]) expect(NOTIONS[id]).toBeDefined();
   });
 
-  it("première fois : texte complet ; ensuite : demi-phrase de rappel ; état public puis remise à null", () => {
+  it("première fois : la phrase entière ; deuxième : son rappel ; ensuite, plus rien", () => {
     const banc = banc3({ notions: true });
     const p = banc.partie;
     p.s.notionsVues = [];
     p.transaction(() => {
-      expect(presenterNotion(p, "chaos")).toBe(dureeLectureMs(NOTIONS["chaos"]!.texte));
+      expect(presenterNotion(p, "chaos")).toBe(dureeNotion("chaos"));
       attendreTele(p, [], 0, () => undefined); // clôt le lot
     });
     expect(etatPublic(banc).notion).toEqual({ notion: "chaos", texte: NOTIONS["chaos"]!.texte, premiere: true });
-    expect(evenementsDe(banc, "notion").at(-1)).toMatchObject({ notion: "chaos", premiere: true, dureeMs: dureeLectureMs(NOTIONS["chaos"]!.texte) });
-    p.transaction(() => presenterNotion(p, "chaos"));
-    expect(evenementsDe(banc, "notion").at(-1)).toMatchObject({ texte: NOTIONS["chaos"]!.rappel, premiere: false });
-    expect(notionVue(p, "chaos")).toBe(true);
-  });
-
-  it("« rappel » impose la demi-phrase même pour une notion jamais vue (rappels des Blinks filants)", () => {
-    const banc = banc3({ notions: true });
-    const p = banc.partie;
-    p.transaction(() => presenterNotion(p, "blinks_filants", { rappel: true }));
-    expect(evenementsDe(banc, "notion").at(-1)).toMatchObject({ notion: "blinks_filants", premiere: false, texte: NOTIONS["blinks_filants"]!.rappel });
+    expect(evenementsDe(banc, "notion").at(-1)).toMatchObject({ notion: "chaos", premiere: true, dureeMs: dureeNotion("chaos") });
+    p.transaction(() => {
+      presenterNotion(p, "chaos");
+      attendreTele(p, [], 0, () => undefined);
+    });
+    expect(evenementsDe(banc, "notion").at(-1)).toMatchObject({ texte: NOTIONS["chaos"]!.rappel, premiere: false, dureeMs: dureeNotion("chaos", true) });
+    const avant = evenementsDe(banc, "notion").length;
+    p.transaction(() => expect(presenterNotion(p, "chaos")).toBe(0));
+    expect(evenementsDe(banc, "notion")).toHaveLength(avant);
+    expect(passages(p, "chaos")).toBe(2);
   });
 
   it("une seule notion par lot d’événements : la seconde attend sa prochaine occurrence", () => {
@@ -367,22 +254,21 @@ describe("registre des notions", () => {
     p.s.notionsVues = [];
     const avant = evenementsDe(banc, "notion").length;
     p.transaction(() => {
-      expect(presenterNotionSiNouvelle(p, "chaos")).toBeGreaterThan(0);
-      expect(presenterNotionSiNouvelle(p, "objets")).toBe(0);
-      expect(presenterNotion(p, "navette")).toBe(0);
+      expect(presenterNotion(p, "chaos")).toBeGreaterThan(0);
+      expect(presenterNotion(p, "objets")).toBe(0);
       attendreTele(p, [], 0, () => undefined); // clôt le lot
     });
-    expect(notionVue(p, "objets")).toBe(false);
+    expect(passages(p, "objets")).toBe(0);
     expect(evenementsDe(banc, "notion")).toHaveLength(avant + 1);
-    p.transaction(() => expect(presenterNotionSiNouvelle(p, "objets")).toBeGreaterThan(0));
-    expect(notionVue(p, "objets")).toBe(true);
+    p.transaction(() => expect(presenterNotion(p, "objets")).toBeGreaterThan(0));
+    expect(passages(p, "objets")).toBe(1);
     expect(evenementsDe(banc, "notion")).toHaveLength(avant + 2);
   });
 
   it("l’attente de la télé est allongée de la durée de lecture, et la télé acquitte la notion", () => {
     const banc = banc3({ notions: true });
     const p = banc.partie;
-    const dure = dureeLectureMs(NOTIONS["station"]!.texte);
+    const dure = dureeNotion("station");
     let sortie = 0;
     p.transaction(() => {
       presenterNotion(p, "station");
@@ -412,19 +298,19 @@ describe("registre des notions", () => {
     lancerDeImpose(banc, 6);
     avancerJusquaEtape(banc, "route", "j1");
     p.agir("j1", { type: "choisir_route", direction: "A4" });
-    avancerJusquaEtape(banc, "station", "j1");
+    entrerALaHalte(banc);
     expect(p.s.station?.ouverte).toBe(false);
     expect(etatPublic(banc).notion).toMatchObject({ notion: "station", premiere: true });
-    const dure = dureeLectureMs(NOTIONS["station"]!.texte);
+    const dure = dureeNotion("station");
     banc.horloge.avancer(dure - 100);
     expect(p.s.station?.ouverte).toBe(false);
     banc.horloge.avancer(200);
     expect(p.s.station?.ouverte).toBe(true);
-    expect(notionVue(p, "station")).toBe(true);
+    expect(passages(p, "station")).toBe(1);
     expect(evenementsDe(banc, "notion").filter((e) => e.notion === "station")).toHaveLength(1);
   });
 
-  it("première Station sans rien à acheter : notion et « Rien à ta portée », le tour continue", () => {
+  it("Station sans rien à acheter : ni halte ni astuce, le tour continue", () => {
     const banc = banc3();
     const p = banc.partie;
     p.s.notionsVues = Object.keys(NOTIONS).filter((n) => n !== "station");
@@ -433,18 +319,19 @@ describe("registre des notions", () => {
     lancerDeImpose(banc, 6);
     avancerJusquaEtape(banc, "route", "j1");
     p.agir("j1", { type: "choisir_route", direction: "A4" });
-    for (let i = 0; i < 1200 && p.s.joueurActifId === "j1"; i++) banc.horloge.avancer(50);
+    for (let i = 0; i < 1200 && p.s.joueurActifId === "j1"; i++) {
+      expect(["halte", "station"]).not.toContain(p.s.etape);
+      banc.horloge.avancer(50);
+    }
     expect(p.s.joueurActifId).not.toBe("j1");
-    expect(p.s.station?.ouverte).toBeFalsy();
-    expect(evenementsDe(banc, "notion").some((e) => e.notion === "station")).toBe(true);
-    expect(evenementsDe(banc, "message").some((e) => e.texte === "Rien à ta portée pour l’instant.")).toBe(true);
+    expect(evenementsDe(banc, "notion").some((e) => e.notion === "station")).toBe(false);
+    expect(passages(p, "station")).toBe(0);
   });
 
-  it("annonce du premier tour : la navette est présentée, une seule notion dans le lot", () => {
+  it("l’annonce du premier tour ne donne aucune astuce : chacune attend ce dont elle parle", () => {
     const banc = banc3({ notions: true });
-    const notions = evenementsDe(banc, "notion");
-    expect(notions[0]).toMatchObject({ notion: "navette", premiere: true });
-    expect(etatPublic(banc).notion).toBeNull(); // remise à null à l’étape suivante
+    expect(evenementsDe(banc, "notion")).toEqual([]);
+    expect(etatPublic(banc).notion).toBeNull();
   });
 
   it("le registre est vidé au lancement d’une nouvelle partie", () => {
@@ -456,9 +343,6 @@ describe("registre des notions", () => {
   });
 
   it("clés de rythme du contrat", () => {
-    expect(dureeMs("intro_regles")).toBe(20_000);
-    expect(dureeMs("intro_prets_max")).toBe(30_000);
-    expect(dureeMs("visite_partie")).toBe(9000);
     expect(dureeMs("ordre_par_joueur")).toBe(700);
     expect(dureeMs("ordre_liste")).toBe(3000);
   });

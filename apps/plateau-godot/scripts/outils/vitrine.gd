@@ -12,10 +12,10 @@ const TOURS_PAR_S: float = 0.07
 const TITRES: Dictionary = {
 	"arrosoir": "Navette 1 : l’arrosoir", "longue_vue": "Navette 2 : la longue-vue", "conserve": "Navette 3 : la conserve",
 	"case_bleue": "Case bleue : on gagne des pièces", "case_rouge": "Case rouge : on perd des pièces",
-	"case_boutique": "Case de La Station", "case_chaos": "Case Chaos", "case_cadeau": "Case cadeau",
+	"case_boutique": "Case de la boutique", "case_chaos": "Case Chaos", "case_cadeau": "Case cadeau",
 	"case_vol_blink": "Case vol de Blink", "case_serre": "Case de la Serre", "case_lunette": "Case de la Lunette",
 	"case_cueillette": "Case de la Cueillette", "case_citerne": "Case de la Citerne", "case_blink": "Case Blink", "arche": "Arche de départ",
-	"quai": "Quai des navettes", "station": "La Station", "blink": "Le Blink", "de": "Le dé", "piece": "Pièce",
+	"quai": "Quai des navettes", "station": "La boutique", "blink": "Le Blink", "de": "Le dé", "piece": "Pièce",
 }
 
 var _noms: PackedStringArray = PackedStringArray()

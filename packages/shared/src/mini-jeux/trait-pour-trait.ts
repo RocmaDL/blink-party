@@ -4,6 +4,7 @@
 // Contrat : game-design/08-contrat-mini-jeu.md.
 
 import type { IdJoueur } from "../protocole.js";
+import type { Souvenir } from "../souvenirs.js";
 import type { IssueMiniJeu } from "./issue.js";
 
 export const ID_TRAIT_POUR_TRAIT = "trait-pour-trait";
@@ -88,23 +89,40 @@ export interface JoueurTrait {
 export interface TourTrait {
   /** Numéro du dessin, à partir de 1. */
   tour: number;
-  /** « Dessin 3 sur 8 », « Dernier dessin, points doublés ». */
+  /** « Dessin 3 sur 8 », « Dessin d’essai ». */
   titre: string;
-  fois: number;
   dessinateurId: IdJoueur;
+  /** Entraînement : rien ne compte. */
+  essai: boolean;
+}
+
+/** `Souvenir.donnees` d’un dessin (`genre: "dessin"`) : les traits, dans l’ordre où ils ont été faits. */
+export interface DonneesDessin {
+  mot: string;
+  traits: TraitDessine[];
+  /** Combien l’ont trouvé. */
+  trouves: number;
+}
+
+/** Le dessin d’un souvenir, ou `null` si ses données ne sont pas celles d’un dessin (elles sortent d’une base, on ne s’y fie pas). */
+export function lireSouvenirDessin({ genre, donnees }: Pick<Souvenir, "genre" | "donnees">): DonneesDessin | null {
+  const d = donnees as Partial<DonneesDessin> | null;
+  if (genre !== "dessin" || typeof d !== "object" || d === null || typeof d.mot !== "string" || !Array.isArray(d.traits)) return null;
+  const justes = d.traits.every((t: Partial<TraitDessine> | null) => typeof t?.points === "string" && decoderPoints(t.points) !== null && TRAIT_TAILLES[t.taille as number] !== undefined && Number(t.couleur) >= 0 && Number(t.couleur) < TRAIT_COULEURS);
+  return justes ? { mot: d.mot, traits: d.traits, trouves: Number(d.trouves) || 0 } : null;
 }
 
 /** Vue de la Télé. Le mot n’y est jamais avant la révélation. */
 export type VueTeleTrait =
   | { etape: "intro"; regle: string }
   | (TourTrait & { etape: "jeu"; mode: "choix"; joueurs: JoueurTrait[]; finA: number; dureeMs: number })
+  /** Aucun mot choisi à temps : ce joueur passe son tour. */
+  | (TourTrait & { etape: "jeu"; mode: "passe"; joueurs: JoueurTrait[] })
   | (TourTrait & {
       etape: "jeu";
       mode: "dessin";
       joueurs: JoueurTrait[];
       traits: TraitDessine[];
-      /** Thème du mot : « Animal », « À la maison »… */
-      theme: string;
       cases: CaseMot[];
       /** Les dernières réponses fausses, la plus récente à la fin. Jamais une réponse presque juste. */
       essais: { id: number; joueurId: IdJoueur; mot: string }[];
@@ -133,7 +151,8 @@ export type VueTeleTrait =
 /** Vue d’un téléphone. Le mot n’est envoyé qu’au dessinateur, et aux autres à la révélation. */
 export type VueTelephoneTrait =
   | { etape: "intro"; regle: string }
-  | (TourTrait & { etape: "choix"; /** Le dessinateur seulement. */ mots: { mot: string; theme: string }[] | null; finA: number; dureeMs: number })
+  | (TourTrait & { etape: "choix"; /** Le dessinateur seulement : trois mots, du plus facile au plus difficile. */ mots: string[] | null; finA: number; dureeMs: number })
+  | (TourTrait & { etape: "passe" })
   | (TourTrait & { etape: "dessine"; mot: string; /** Pour reprendre après une coupure. */ traits: TraitDessine[]; trouves: number; sur: number; finA: number; dureeMs: number })
   | (TourTrait & {
       etape: "devine";
@@ -141,10 +160,9 @@ export type VueTelephoneTrait =
       commence: boolean;
       /** Le dessin de la télé, en petit au-dessus du clavier : on n’a pas à lever les yeux à chaque lettre. Vide une fois trouvé. */
       traits: TraitDessine[];
-      theme: string;
       cases: CaseMot[];
       /** Mon dernier essai : `presque` à une lettre près, dit à moi seul. */
-      essai: { id: number; mot: string; verdict: "faux" | "presque" | "juste" } | null;
+      dernier: { id: number; mot: string; verdict: "faux" | "presque" | "juste" } | null;
       trouve: number | null;
       gain: number;
       finA: number;

@@ -1,6 +1,7 @@
 // Garanties du cœur des mini-jeux : durcissement des minuteurs, déclaration vérifiée, schémas, débit, vues,
 // minimum de joueurs, bots, besoins de l’hôte, sélection forcée. Les mini-jeux d’essai sont posés dans le registre
 // le temps d’un test.
+import { preparerConfier } from "../src/moteur/secours.js";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { ErreurJeu } from "../src/moteur/erreurs.js";
 import { selectionnerMiniJeu } from "../src/moteur/mini-jeu-moteur.js";
@@ -124,9 +125,12 @@ describe("déclaration vérifiée à l’enregistrement", () => {
     expect(verifierDeclaration(compteJuste.declaration)).toEqual([]);
     expect(verifierDeclaration({ ...declarationBase, joueursMin: 2 })[0]).toMatch(/joueursMin/);
     expect(verifierDeclaration({ ...declarationBase, joueursMax: 9 })[0]).toMatch(/joueursMax/);
-    expect(verifierDeclaration({ ...declarationBase, dureeJeuSecondes: 299 })[0]).toMatch(/dureeJeuSecondes.*au moins 5 minutes/);
-    expect(verifierDeclaration({ ...declarationBase, dureeJeuSecondes: 391, dureeMaxSecondes: 420 })[0]).toMatch(/dureeJeuSecondes/);
-    expect(verifierDeclaration({ ...declarationBase, dureeMaxSecondes: 421 })[0]).toMatch(/dureeMaxSecondes/);
+    expect(verifierDeclaration({ ...declarationBase, dureeJeuSecondes: 29 })[0]).toMatch(/dureeJeuSecondes.*trop court/);
+    expect(verifierDeclaration({ ...declarationBase, dureeJeuSecondes: 901, dureeMaxSecondes: 930 })[0]).toMatch(/dureeJeuSecondes.*trop long/);
+    expect(verifierDeclaration({ ...declarationBase, dureeMaxSecondes: 931 })[0]).toMatch(/dureeMaxSecondes/);
+    expect(verifierDeclaration({ ...declarationBase, manches: 0 })[0]).toMatch(/manches/);
+    expect(verifierDeclaration({ ...declarationBase, manches: 13 })[0]).toMatch(/manches/);
+    expect(verifierDeclaration({ ...declarationBase, manches: 2.5 })[0]).toMatch(/manches/);
     expect(verifierDeclaration({ ...declarationBase, dureeMaxSecondes: 320 })[0]).toMatch(/intro \+ jeu \+ résultats \(330 s\)/);
     expect(verifierDeclaration({ ...declarationBase, id: "Mauvais Id" })[0]).toMatch(/kebab/);
     expect(verifierDeclaration({ ...declarationBase, absent: "x" as never })[0]).toMatch(/absent/);
@@ -509,6 +513,53 @@ describe("bots", () => {
       expect(presents).toBe(2);
       expect(banc.partie.s.miniJeu?.annule).toBe(false);
       expect(erreurs.mock.calls.some((c: unknown[]) => String(c[0]).includes("le bot de « panne »"))).toBe(true);
+    } finally {
+      fin();
+    }
+  });
+
+  /** Le premier joueur mène toujours ; l’écran des résultats montre le classement que le jeu a calculé. */
+  const menePar = (premier: string): ModuleMiniJeu => {
+    const m = moduleEssai({ id: "meneur" });
+    return {
+      ...m,
+      creer(ctx) {
+        let classement: string[] = [];
+        return {
+          ...m.creer(ctx),
+          terminer: () => ({ classement: (classement = ctx.classer(new Map([[premier, 10]]))) }),
+          demarrerResultats: () => ctx.tele.afficher({ etape: "resultats", classement }),
+        };
+      },
+    };
+  };
+
+  it("un joueur parti en tête passe dernier, sur l’écran des résultats comme aux récompenses", () => {
+    poser(menePar("j1"));
+    const { banc, fin } = bancMiniJeu("meneur", 4);
+    try {
+      avancerJusquaSousPhase(banc, "jeu");
+      banc.partie.deconnecter("j1");
+      avancerJusquaSousPhase(banc, "resultats");
+      const { miniJeu } = banc.partie.s;
+      expect(miniJeu?.classement?.at(-1)).toBe("j1");
+      expect(banc.partie.miniJeuEnCours?.derniereVueTele).toEqual({ etape: "resultats", classement: miniJeu?.classement });
+    } finally {
+      fin();
+    }
+  });
+
+  it("un absent confié à un bot joue de nouveau pour de vrai : s’il mène, il gagne", () => {
+    poser(menePar("j2"));
+    const { banc, fin } = bancMiniJeu("meneur", 4);
+    try {
+      avancerJusquaSousPhase(banc, "jeu");
+      banc.partie.deconnecter("j2");
+      expect(banc.partie.s.miniJeu?.departs).toEqual(["j2"]);
+      preparerConfier(banc.partie, "j2").appliquer();
+      expect(banc.partie.s.miniJeu?.departs).toEqual([]);
+      avancerJusquaSousPhase(banc, "resultats");
+      expect(banc.partie.s.miniJeu?.classement?.[0]).toBe("j2");
     } finally {
       fin();
     }

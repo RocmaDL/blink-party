@@ -1,5 +1,5 @@
-// Le pari au téléphone, sur le dé de Léa : l’écran à choix, la mise envoyée, les trois issues, et le déroulé complet.
-import type { ActionJoueur, BaremePari, EtatPrive, EtatPublic, MonPari, PariPrive, ResultatPari } from "@blink/shared";
+// Les paris au téléphone, au tour de Léa : le dé en cours, les suivants, les tickets, les résultats, et le déroulé complet.
+import { gainTicket, type ActionJoueur, type BaremePari, type ChoixPari, type EtatPrive, type EtatPublic, type MonPari, type PariPrive, type ParisAvancePrive, type ResultatPari, type TicketPari } from "@blink/shared";
 import { etatTour, privePour } from "./fixtures";
 
 /** Les valeurs de `reglages.json` (`paris`). */
@@ -12,16 +12,37 @@ export function etatPari(pieces: number, { pseudo = "Léa", etape = "choix" }: {
   return { ...e, joueurs: e.joueurs.map((j) => (j.id === "j5" ? { ...j, pieces } : j.id === "j3" ? { ...j, pseudo } : j)) };
 }
 
-export const privePari = (surcharge: Partial<PariPrive> = {}): EtatPrive =>
-  privePour({ joueurId: "j5", estCapitaine: false, actionAttendue: { type: "attente" }, pari: { ouvert: true, surJoueurId: "j3", serie: 2, bareme: BAREME, mien: null, passe: false, resultat: null, ...surcharge } });
+/** Les dés des autres, dans l’ordre : fin de cette manche, puis la suivante. */
+const DES: ParisAvancePrive["des"] = [[4, "j3"], [4, "j4"], [4, "j6"], [5, "j2"], [5, "j1"], [5, "j3"], [5, "j4"], [5, "j6"]].map(([tour, joueurId]) => ({ tour: Number(tour), joueurId: String(joueurId) }));
+const selection = (tour: number, joueurId: string, choix: ChoixPari, etat: TicketPari["selections"][number]["etat"] = "attente") => ({ tour, joueurId, choix, etat });
+/** Un ticket simple, un combiné à moitié joué, un combiné dont un dé n’a pas eu lieu. */
+export const TICKETS: TicketPari[] = [
+  { id: "t1", mise: 5, gain: 25, annulable: true, selections: [selection(5, "j2", "4")] },
+  { id: "t2", mise: 10, gain: 70, annulable: false, selections: [selection(4, "j1", "grand", "juste"), selection(4, "j3", "petit"), selection(4, "j4", "grand")] },
+  { id: "t3", mise: 1, gain: 1, annulable: true, selections: [selection(4, "j6", "petit"), selection(5, "j1", "grand", "annule")] },
+];
+export const DERNIERS: ParisAvancePrive["derniers"] = [
+  { id: "r3", gagne: true, delta: 70, combine: true },
+  { id: "r2", gagne: false, delta: -5, combine: false },
+  { id: "r1", gagne: false, rendu: true, delta: 0, combine: false },
+];
+
+export const privePari = (surcharge: Partial<PariPrive> = {}, avance: Partial<ParisAvancePrive> = {}): EtatPrive =>
+  privePour({ joueurId: "j5", estCapitaine: false, parisAvance: { des: surcharge.ouvert === false ? DES.slice(1) : DES, tickets: [], derniers: [], ...avance }, actionAttendue: { type: "attente" }, pari: { ouvert: true, surJoueurId: "j3", serie: 2, bareme: BAREME, mien: null, passe: false, resultat: null, ...surcharge } });
 
 export const priveMise = (): EtatPrive => privePari({ mien: MISE });
 
 /** Le dé est arrêté : `serie` compte déjà ce résultat. */
 export const priveResultat = (serie: number, resultat: Omit<ResultatPari, keyof MonPari>): EtatPrive => privePari({ ouvert: false, serie, mien: MISE, resultat: { ...MISE, ...resultat } });
 
-/** Le serveur : parier annule la passe, passer annule le pari, plus rien après le départ du dé. */
+/** Le serveur : parier annule la passe, passer annule le pari, un ticket s’ajoute ou s’annule. */
 export function repondrePari(p: EtatPrive, a: ActionJoueur): EtatPrive {
+  const avance = p.parisAvance ?? { des: [], tickets: [], derniers: [] };
+  if (a.type === "parier_avance") {
+    const ticket: TicketPari = { id: `n${avance.tickets.length + 1}`, mise: a.mise, gain: gainTicket(a.selections, a.mise), annulable: true, selections: a.selections.map((s) => ({ ...s, etat: "attente" })) };
+    return { ...p, parisAvance: { ...avance, tickets: [...avance.tickets, ticket] } };
+  }
+  if (a.type === "annuler_pari_avance") return { ...p, parisAvance: { ...avance, tickets: avance.tickets.filter((t) => t.id !== a.id) } };
   if (!p.pari?.ouvert) return p;
   if (a.type === "passer_pari") return { ...p, pari: { ...p.pari, mien: null, passe: true } };
   return a.type === "parier" ? { ...p, pari: { ...p.pari, mien: { choix: a.choix, mise: a.mise }, passe: false } } : p;

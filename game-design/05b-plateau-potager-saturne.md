@@ -26,7 +26,7 @@ Le plateau compte **78 cases** (40 sur la boucle, 38 à l’écart) et **une pla
 
 **Stations.** Une par quartier sur la boucle (P07, P17, P26, P36) et deux sur la route extérieure (EB2, EC3). Il y a toujours au moins 8 pas de l’une à la suivante, navettes comprises ; `simulation/verifier_plateau.py` le contrôle.
 
-**Blink.** Il n’y en a qu’un à la fois, **sur P11 au début de la partie**. Un joueur qui passe dessus avec assez de pièces l’achète d’office, et le Blink part aussitôt ailleurs. Il peut se poser sur les 36 cases bleues, Clairière et route extérieure comprises, mais jamais sur la case d’un joueur ni à moins de 5 cases devant un joueur (`03-cases.md`).
+**Blink.** Il n’y en a qu’un à la fois, **sur P11 au début de la partie**. Un joueur qui passe dessus avec assez de pièces l’achète ou le laisse ; acheté, le Blink part aussitôt ailleurs. Il peut se poser sur les 36 cases bleues, Clairière et route extérieure comprises, mais jamais sur la case d’un joueur ni à moins de 5 cases devant un joueur (`03-cases.md`).
 
 Pour changer le type d’une case : `python3 simulation/repartir_types.py P07=boutique`, qui met à jour les trois copies du plateau.
 
@@ -103,6 +103,13 @@ Ce que voit le salon :
 - Navette ouverte : le vaisseau est posé, son feu est allumé, un anneau turquoise entoure la case où l’on embarque. Navette fermée : le quai est vide, son feu est éteint. Au changement de tour, les vaisseaux sortent d’une trappe ou s’y enfoncent.
 - Trajet : le pion saute à bord, la trappe s’ouvre, le vaisseau s’enfonce, la caméra glisse jusqu’au quai d’arrivée, le vaisseau ressort et le pion saute sur sa case. L’ensemble dure 5,6 s (`vol_navette` dans `rythme.json`, somme des cinq durées `navette_*`), et le serveur attend cette durée.
 
+Ce que montre le téléphone (retour du 28 décembre 2026 : les raccourcis ne se voyaient pas) :
+
+- Chaque navette ouverte est une courbe fléchée. Le chemin le plus court jusqu’au Blink est en jaune, et passe par la navette si elle fait gagner.
+- Sous la carte, un bouton par raccourci : « −16 cases », « Pas plus court » ou « À 12 cases ». Le toucher cadre le départ et l’arrivée, et dit le dé qu’il faut.
+- Seules comptent les navettes que le prochain dé peut atteindre : plus loin, le quai aura changé. Quand le joueur a déjà joué, la carte montre les navettes et le Tournesol de la manche suivante.
+- À une fourche, chaque route dit à combien de cases est le Blink, et laquelle est la plus courte. Avant de lancer, une ligne annonce le raccourci à portée.
+
 ## Schéma de parcours
 
 ```text
@@ -128,14 +135,14 @@ Positions exactes, liens, quais et places de départ : `packages/shared/src/pla
 
 ## Tour par tour
 
-Les joueurs jouent **à la suite**, dans l’ordre établi. Chacun peut utiliser ses objets, lance son dé, choisit ses routes et subit sa case d’arrivée. Le Blink et la Station se jouent en passant : le premier s’achète d’office, la seconde ouvre sa fenêtre et le pion finit ensuite ses pas. Le mini-jeu vient quand tout le monde a joué.
+Les joueurs jouent **à la suite**, dans l’ordre établi. Chacun peut utiliser ses objets, lance son dé, choisit ses routes et subit sa case d’arrivée. Le Blink et la Station se jouent en passant : le pion s’arrête, le joueur dit s’il achète le Blink ou s’il entre dans la Station, puis le pion finit ses pas. Tout le plateau n’est pas ouvert dès le premier tour : les cases encore fermées donnent 2 pièces (`01-boucle-de-tour.md`). Le mini-jeu vient quand tout le monde a joué.
 
-Une manche dure environ `18 + N × 29 + 360` secondes (494 s à 4 joueurs, 610 s à 8), plus 420 secondes d’ouverture et de fin :
+Une manche dure environ `18 + N × 35 + 330` secondes (488 s à 4 joueurs, 628 s à 8), plus 420 secondes d’ouverture et de fin. Une partie compte de 6 à 12 tours :
 
 | Durée | 3 joueurs | 4 joueurs | 6 joueurs | 8 joueurs |
 |---|---:|---:|---:|---:|
-| 60 min | 7 | 6 | 6 | 5 |
+| 60 min | 7 | 7 | 6 | 6 |
 | **90 min** | 11 | 10 | 9 | 8 |
-| 120 min | 15 | 14 | 12 | 11 |
+| 120 min | 12 | 12 | 12 | 11 |
 
 Prix, gains, objets et mesures dans le vrai moteur : `02-economie.md`.

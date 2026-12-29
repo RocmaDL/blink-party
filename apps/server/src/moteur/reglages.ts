@@ -33,10 +33,11 @@ export interface ReglagesAttractions {
   /** Pommes de l’arbre, véreuse comprise, et pièces par bonne pomme. */
   cueillette: { pommes: number; par_pomme: number };
   duel: { mise: number };
-  /** Part des derniers tours, et facteur des cases bleues et rouges, des péages et des duels. */
-  crepuscule: { part: number; tours_min: number; facteur: number };
+  /** Facteur des cases bleues et rouges, des péages et des duels. Il commence avec la nouveauté `final`. */
+  crepuscule: { facteur: number };
 }
 
+/** Un événement Chaos (cases/chaos/) : son poids au tirage et ses montants. Les poids font 60 pour les mauvais, 40 pour les bons. */
 export interface ReglagesChaos {
   id: string;
   poids: number;
@@ -55,14 +56,12 @@ export interface ReglagesEvenement {
 export interface ReglagesEvenements {
   /** Faux : aucun événement, quel que soit le reste. */
   actif: boolean;
-  /** Premier tour où un événement peut arriver (2 : rien au premier tour). */
+  /** Premier tour où un événement peut arriver, jamais avant la nouveauté `chaos`. */
   premier_tour: number;
-  /** Un événement tous les N tours à partir de `premier_tour`. */
+  /** Un événement tous les N tours à partir du premier. */
   tous_les: number;
   /** Vrai pour en permettre un au dernier tour. */
   dernier_tour: boolean;
-  /** Délai de réponse (secondes) quand l’événement demande un choix au téléphone. */
-  choix_max_s: number;
   /** Dès qu’un joueur a ce nombre de Blinks, les événements qui facilitent l’achat ne sont plus tirés. */
   blinks_max_pour_aide: number;
   liste: Record<string, ReglagesEvenement>;
@@ -84,10 +83,12 @@ export interface ReglagesParis {
 export interface Reglages {
   tours_par_defaut: number;
   pieces_depart: number;
-  /** Prix de base (ce que paie un joueur sans Blink) quand `prix_blink_par_tours` n’a pas de ligne pour la partie. */
-  prix_blink: number;
-  /** Hausse par Blink déjà possédé, en nombre de fois le prix de base (1 : 30, 60, 90… ; 0 : prix fixe). */
-  prix_blink_hausse: number;
+  /** Prix du Blink selon le nombre de Blinks déjà achetés : le premier, le deuxième, puis tous les suivants au dernier palier. */
+  prix_blink_paliers: number[];
+  /** Achats comptés : ceux de toute la table (même prix pour tous), ou ceux du joueur. */
+  prix_blink_portee: "table" | "joueur";
+  /** Le plateau évolue (@blink/shared, evolution.ts). Faux : tout est ouvert dès le premier tour (mesures, essais d’une règle). */
+  evolution: { actif: boolean };
   des: { faces: number };
   inventaire_max: number;
   /** Navettes ouvertes à chaque tour, de 0 à 3 (décision du 22/12/2026 : 2 ; mettre 1 pour revenir à la règle d’avant). */
@@ -95,6 +96,8 @@ export interface Reglages {
   cases: {
     bleue: number;
     rouge: number;
+    /** Case d’une nouveauté pas encore ouverte. */
+    petite: number;
     cadeau_pieces_si_plein: number;
     vol_blink: { actif: boolean; immunite_tours: number };
     boutique_achats_max: number;
@@ -125,8 +128,6 @@ export interface Reglages {
     ouverture_et_fin_s: number;
     mini_jeu_plafond_s: number;
   };
-  /** Prix de base selon la longueur de la partie : la première ligne dont `tours_max` suffit. */
-  prix_blink_par_tours: { tours_max: number; prix: number }[];
   gains_mini_jeu_par_rang: Record<string, number[]>;
   evenements: ReglagesEvenements;
   attractions: ReglagesAttractions;
@@ -137,7 +138,7 @@ export const REGLAGES: Reglages = reglagesJson as unknown as Reglages;
 
 /**
  * Durées des phases hors tour d’un joueur, en millisecondes. Les durées du tour d’un joueur (annonce, dé, saut de
- * case, effet de case, délais de choix…) viennent de la table de rythme partagée (`RYTHME`, @blink/shared).
+ * case, effet de case…) viennent de la table de rythme partagée (`RYTHME`, @blink/shared).
  * Surchargeables pour les tests.
  */
 export interface Durees {
@@ -147,8 +148,8 @@ export interface Durees {
   introMiniJeuConnuMs: number;
   resultatsMiniJeuMs: number;
   recompensesMs: number;
-  /** À la place de `recompensesMs` quand le gagnant choisit un objet : trois effets à lire, après avoir vu les gains à la télé. */
-  objetGratuitMs: number;
+  /** Le gagnant vient de choisir son objet : le temps de le voir à la télé. */
+  objetChoisiMs: number;
   bonusIntroMs: number;
   bonusParCategorieMs: number;
   tirageMs: number;
@@ -163,7 +164,7 @@ export const DUREES: Durees = {
   introMiniJeuConnuMs: 7_000,
   resultatsMiniJeuMs: 15_000,
   recompensesMs: 8000,
-  objetGratuitMs: 15_000,
+  objetChoisiMs: 2500,
   bonusIntroMs: 4000,
   bonusParCategorieMs: 15_000,
   tirageMs: 8000,
@@ -173,18 +174,22 @@ export const DUREES: Durees = {
 
 /**
  * Durée nominale d’une manche en secondes, pour N joueurs (spec de la refonte, section 7), lue dans reglages.json :
- * début de tour (`plateau_base_s`, 18 s, événements du plateau compris) + `plateau_par_joueur_s` (29 s) par joueur + mini-jeu
- * tout compris (`mini_jeu_nominal_s`, 360 s mesurées : au moins 5 minutes de jeu, règle de Rocma du 22/12/2026).
+ * début de tour (`plateau_base_s`, 18 s, événements du plateau compris) + `plateau_par_joueur_s` (35 s, sans délai pour
+ * choisir) par joueur + mini-jeu tout compris (`mini_jeu_nominal_s`, 330 s).
  */
 export function dureeTourSecondes(nbJoueurs: number, r: Reglages = REGLAGES): number {
   const d = r.duree;
   return d.plateau_base_s + nbJoueurs * d.plateau_par_joueur_s + d.mini_jeu_nominal_s;
 }
 
-/** Nombre de tours pour une durée en minutes (minimum 4). */
+/** Moins de 6 tours, les nouveautés du plateau se marchent dessus ; plus de 12, elles se font attendre. */
+export const TOURS_MIN = 6;
+export const TOURS_MAX = 12;
+
+/** Nombre de tours pour une durée en minutes. */
 export function toursPour(dureeMinutes: number, nbJoueurs: number, r: Reglages = REGLAGES): number {
   const brut = (dureeMinutes * 60 - r.duree.ouverture_et_fin_s) / dureeTourSecondes(nbJoueurs, r);
-  return Math.max(4, Math.floor(brut + 0.5));
+  return Math.min(TOURS_MAX, Math.max(TOURS_MIN, Math.floor(brut + 0.5)));
 }
 
 /** Applique BLINK_TOURS_MAX s’il contient un entier positif valide. */
@@ -193,10 +198,4 @@ export function plafonnerTours(tours: number, valeur?: string): number {
   if (!texte || !/^\d+$/.test(texte)) return tours;
   const plafond = Number(texte);
   return Number.isSafeInteger(plafond) && plafond > 0 ? Math.min(tours, plafond) : tours;
-}
-
-/** Prix de base du Blink selon le nombre de tours (02-economie.md) ; le prix de chacun : `prixBlinkJoueur`. */
-export function prixBlinkPour(tours: number, r: Reglages = REGLAGES): number {
-  const ligne = r.prix_blink_par_tours.find((l) => tours <= l.tours_max);
-  return ligne ? ligne.prix : r.prix_blink;
 }

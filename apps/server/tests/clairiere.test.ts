@@ -221,20 +221,20 @@ describe("la Citerne", () => {
     expect(pieces(banc, "j2")).toBe(10); // le trop-plein est perdu, pas rendu
   });
 
-  it("pertes vers la banque : facture et tarte ; vols, échanges, taxe et tournée : rien", () => {
+  it("pertes vers la banque : braquage et impôt ; vols et échanges : rien", () => {
     const verse = (id: string): number => {
       const banc = bancPotager();
       installer(banc, { j1: { pieces: 30 }, j2: { pieces: 60 }, j3: { pieces: 5 } });
       const params = REGLAGES.chaos.find((c) => c.id === id)!;
       const avant = banc.partie.s.joueurs.reduce((t, j) => t + j.pieces, 0);
-      banc.partie.transaction(() => REGISTRE_CHAOS.get(id)!.resoudre({ api: banc.partie.api, joueur: banc.partie.joueur("j1"), params }));
+      banc.partie.transaction(() => REGISTRE_CHAOS.get(id)!.preparer({ api: banc.partie.api, joueur: banc.partie.joueur("j1"), params }).appliquer());
       const apres = banc.partie.s.joueurs.reduce((t, j) => t + j.pieces, 0);
       const coule = banc.partie.s.citerne - CITERNE.depart;
       if (coule > 0) expect(coule).toBe(avant - apres); // rien n’est créé ni perdu en route
       return coule;
     };
-    expect(verse("facture")).toBeGreaterThan(0);
-    for (const id of ["echange_pieces", "taxe_premier", "tournee"]) expect(verse(id)).toBe(0);
+    for (const id of ["braquage", "impot"]) expect(verse(id), id).toBeGreaterThan(0);
+    for (const id of ["troc_total", "robin"]) expect(verse(id), id).toBe(0);
     const banc = bancPotager();
     installer(banc, { j1: { position: "P05" }, j2: { position: "P06", pieces: 20 } });
     const main = REGISTRE_OBJETS.get("main_baladeuse")!;
@@ -250,6 +250,8 @@ describe("la Citerne", () => {
     banc.partie.s.caseBlink = "P01";
     installer(banc, { j1: { position: "P00", pieces: 60 } });
     lancerDeImpose(banc, 1);
+    avancerJusquaEtape(banc, "blink", "j1");
+    banc.partie.agir("j1", { type: "repondre_blink", acheter: true });
     avancerJusquaTour(banc, "j2");
     expect(banc.partie.joueur("j1").blinks).toBe(1);
     expect(pieces(banc, "j1")).toBeLessThan(60);

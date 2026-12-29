@@ -23,3 +23,8 @@ export function urlServeur(port: number): string {
   const proto = window.location.protocol === "https:" ? "wss" : "ws";
   return `${proto}://${window.location.hostname}:${port}`;
 }
+
+/** La même machine en HTTP : les routes simples du serveur de jeu (`/souvenirs/<jeton>`). */
+export function urlServeurHttp(port: number): string {
+  return `${window.location.protocol}//${window.location.hostname}:${port}`;
+}

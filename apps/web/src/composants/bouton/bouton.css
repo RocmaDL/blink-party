@@ -20,7 +20,7 @@
 .bp-bouton--blink { background: var(--c-blink); color: var(--c-nuit); }
 
 .bp-bouton--moyen { min-height: 52px; padding: 0 var(--e-4); font-size: var(--tel-texte); }
-.bp-bouton--compact { min-height: var(--tel-cible-min); padding: 0 var(--e-3); font-size: var(--tel-texte); box-shadow: none; }
+.bp-bouton--compact { min-height: 56px; padding: 0 var(--e-3); font-size: var(--tel-texte); box-shadow: none; }
 .bp-bouton--compact:active { transform: translateY(2px); box-shadow: none; }
 .bp-bouton--carre { width: 52px; min-height: 52px; padding: 0; font-size: var(--tel-titre); }
 

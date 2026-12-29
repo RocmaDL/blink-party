@@ -72,6 +72,29 @@ describe("pont du plateau", () => {
     assert.ok(m.pont.estPret());
   });
 
+  it("voix : prévient au début et à la fin, une seule fois, et de nouveau si le plateau se recharge en pleine phrase", () => {
+    const m = monde();
+    const voix = () => m.recus.filter((r) => r.type === "voix").map((r) => (r.donnees as { active: boolean }).active);
+    m.pont.envoyerVoix(true);
+    assert.deepEqual(voix(), []);
+    m.emettre(m.contentWindow, pret);
+    m.pont.envoyerVoix(true);
+    assert.deepEqual(voix(), [true]);
+    m.emettre(m.contentWindow, pret);
+    m.pont.envoyerVoix(false);
+    m.emettre(m.contentWindow, pret);
+    assert.deepEqual(voix(), [true, true, false]);
+  });
+
+  it("joue : Godot dit quels événements il commence à montrer ; un message abîmé ne casse rien", () => {
+    const m = monde();
+    const vus: string[][] = [];
+    m.pont.surJoue((ids) => vus.push(ids));
+    m.emettre(m.contentWindow, { type: "joue", version: 1, donnees: { ids: ["e1", 3, "e2"] } });
+    m.emettre(m.contentWindow, { type: "joue", version: 1, donnees: null });
+    assert.deepEqual(vus, [["e1", "e2"], []]);
+  });
+
   it("envoie_tout_de_suite_une_fois_pret", () => {
     const m = monde();
     m.emettre(m.contentWindow, pret);

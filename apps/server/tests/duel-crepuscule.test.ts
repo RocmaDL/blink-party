@@ -7,7 +7,7 @@ import { Partie } from "../src/moteur/partie.js";
 import { REGLAGES } from "../src/moteur/reglages.js";
 import { diagnostiquer, mettreEnPause, preparerPassage, reprendre } from "../src/moteur/secours.js";
 import type { EtatMoteur } from "../src/moteur/types.js";
-import { avancerJusqua, avancerJusquaEtape, avancerJusquaPhase, avancerJusquaTour, bancPotager, evenementsDe, installer, lancerDeImpose, sansAttractions, type Banc } from "./aides.js";
+import { avancerJusqua, avancerJusquaEtape, avancerJusquaPhase, avancerJusquaTour, bancPotager, evenementsDe, installer, lancerDeImpose, passerLesEndormis, sansAttractions, type Banc } from "./aides.js";
 
 const A = REGLAGES.attractions;
 const MISE = A.duel.mise;
@@ -81,13 +81,15 @@ describe("le duel de dés", () => {
     expect(banc.partie.s.duel?.defenseurId).toBe("j3");
   });
 
-  it("sans réponse, les dés partent seuls au bout du délai ; un absent, après 1,5 s", () => {
+  it("sans réponse, on attend les deux ; le Capitaine lance leurs dés ; un absent, après 1,5 s", () => {
     const banc = bancPotager();
     duel(banc, { j1: 10, j2: 20 });
     ouvrir(banc);
-    const debut = banc.horloge.maintenant();
-    avancerJusqua(banc, () => evenementsDe(banc, "duel_resultat").length > 0, 60_000, 50);
-    expect(banc.horloge.maintenant() - debut).toBeLessThanOrEqual(dureeMs("duel_max") + 50);
+    banc.horloge.avancer(10 * 60_000);
+    expect(evenementsDe(banc, "duel_resultat")).toEqual([]);
+    expect(banc.partie.etatPublic()).toMatchObject({ phaseFinA: null, attente: { joueurs: ["j1", "j2"] } });
+    banc.partie.passerAttente(banc.capitaine);
+    expect(evenementsDe(banc, "duel_resultat")).toHaveLength(1);
 
     const absent = bancPotager();
     duel(absent, { j1: 10, j2: 20 });
@@ -183,10 +185,11 @@ describe("le duel de dés", () => {
         { partie: { reglages: sansAttractions() } },
       ));
 
-    it("après un échange de places, une téléportation ou un recul", () => {
-      for (const id of ["teleport", "recul", "echange_places"]) {
+    it("après un saut vers le Blink, un recul ou un retour au départ", () => {
+      for (const id of ["teleport_blink", "recul", "retour_depart"]) {
         const r = structuredClone(REGLAGES);
         r.evenements.actif = false;
+        r.evolution.actif = false;
         r.chaos = r.chaos.filter((c) => c.id === id);
         expect(r.chaos, id).toHaveLength(1);
         const banc = bancPotager({ partie: { reglages: r } });
@@ -221,9 +224,9 @@ describe("le Crépuscule", () => {
     return banc;
   }
 
-  it("couvre le dernier quart, arrondi au-dessus, et jamais moins de deux tours", () => {
+  it("commence avec la dernière nouveauté du plateau : les deux derniers tours, le dernier dans une partie de six", () => {
     const banc = bancPotager();
-    for (const [total, premier] of [[4, 3], [5, 4], [8, 7], [10, 8], [12, 10], [20, 16]] as const) {
+    for (const [total, premier] of [[6, 6], [7, 6], [8, 7], [9, 8], [10, 9], [12, 11]] as const) {
       banc.partie.s.toursTotal = total;
       expect(premierTourDuSoir(banc.partie)).toBe(premier);
     }
@@ -246,7 +249,7 @@ describe("le Crépuscule", () => {
     avancerJusquaTour(banc, "j2");
     installer(banc, { j2: { position: "P05", pieces: 50 } });
     lancerDeImpose(banc, 1); // P06 : rouge
-    avancerJusquaTour(banc, "j3");
+    avancerJusqua(banc, () => evenementsDe(banc, "pieces").some((e) => e.joueurId === "j2" && e.raison === "case rouge"), 60_000, 50);
     expect(j(banc, "j2").pieces).toBe(50 - 2 * REGLAGES.cases.rouge);
     avancerJusqua(banc, () => p.s.phase === "podium" || (p.s.tour > premierTourDuSoir(p) && p.s.phase === "tour_joueur"));
     expect(evenementsDe(banc, "crepuscule")).toEqual([]); // vidé plus haut : pas de seconde annonce
@@ -287,7 +290,10 @@ describe("reprise après un redémarrage", () => {
     expect(p.s.duel).toBeNull();
     expect(p.s.joueurActifId).toBe("j1");
     p.rejoindre("appareil-1");
-    for (let i = 0; i < 100_000 && p.s.phase !== "podium"; i++) h.avancer(1000);
+    for (let i = 0; i < 100_000 && p.s.phase !== "podium"; i++) {
+      h.avancer(1000);
+      passerLesEndormis(p); // j1 est revenu, mais il ne joue pas
+    }
     expect(p.s.phase).toBe("podium");
   });
 

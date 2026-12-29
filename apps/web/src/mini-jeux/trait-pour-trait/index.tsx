@@ -6,7 +6,8 @@
 //   tele.tsx, feuille.tsx, sillon.tsx : la scène, le dessin en direct, les cases où tombent les lettres
 //   telephone.tsx, outils.tsx         : choisir, dessiner, deviner ; les outils du dessinateur
 //   crayon.ts, expediteur.ts          : le doigt, puis la file d’envoi      toile.ts, lecteur.ts : la peinture, la lecture
-//   logique.ts                        : ce qui se teste sans écran          entiere.ts : la télé en pleine hauteur
+//   logique.ts, voix.ts               : ce qui se teste sans écran          entiere.ts : la télé en pleine hauteur
+//   SouvenirDessin.tsx, image.ts      : un dessin revu après la partie, et son image à enregistrer
 
 import type { ModuleMiniJeu } from "../types";
 import { Tele } from "./tele";

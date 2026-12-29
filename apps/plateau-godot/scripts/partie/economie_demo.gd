@@ -4,15 +4,15 @@ extends RefCounted
 ## Source : `apps/server/src/moteur/reglages.json` ; `test_demo_honnete.gd` compare chaque valeur à ce fichier.
 
 const PIECES_DEPART: int = 0
-## Prix de base du Blink pour une partie de 8 tours, la durée de la démo (`prix_blink_par_tours`) ; puis hausse par Blink déjà
-## possédé, en nombre de fois ce prix (20, 40, 60…).
-const PRIX_BLINK: int = 20
-const PRIX_BLINK_HAUSSE: float = 1.0
+## Prix du premier Blink acheté par la table, du deuxième, puis de tous les suivants : le même pour tout le monde.
+const PRIX_BLINK_PALIERS: Array[int] = [20, 30, 40]
+const BLINKS_MAX: int = 4
 const CASE_BLINK_INITIALE: String = "P11"
 ## Le Blink ne se pose jamais à moins de tant de cases devant un joueur.
 const DISTANCE_BLINK: int = 5
 const CASE_BLEUE: int = 4
 const CASE_ROUGE: int = 2
+const CASE_PETITE: int = 2
 ## Compensation : sac plein sur une case cadeau, ou aucun Blink à chiper.
 const PIECES_SI_PLEIN: int = 3
 const INVENTAIRE_MAX: int = 3
@@ -37,30 +37,26 @@ const PIE_SUPPLEMENT_BLINK: int = 10
 const CUEILLETTE_POMMES: int = 6
 const CUEILLETTE_PAR_POMME: int = 3
 const DUEL_MISE: int = 5
-const CREPUSCULE_PART: float = 0.25
-const CREPUSCULE_TOURS_MIN: int = 2
 const CREPUSCULE_FACTEUR: int = 2
-const CHAOS_PLUIE: int = 5
-const CHAOS_FACTURE: int = 5
-const CHAOS_POT_COMMUN: int = 1
-const CHAOS_TAXE: int = 4
-const CHAOS_TOURNEE: int = 1
-const CHAOS_TOURNEE_MAX: int = 4
-const CHAOS_RECUL: int = 3
+## Les nombres de chaque sort du Chaos ; les autres n’en ont pas.
+const CHAOS: Dictionary = {
+	"braquage": {"part": 0.5, "max": 25}, "impot": {"part": 0.25}, "bombe": {"pieces": 10, "cases": 5}, "recul": {"cases": 10},
+	"jackpot": {"pieces": 25}, "robin": {"pieces": 12}, "pluie": {"pieces": 10}, "teleport_blink": {"cases": 3},
+}
 const GAINS_MINI_JEU: Dictionary = {
 	3: [15, 9, 4], 4: [15, 11, 8, 4], 5: [15, 12, 10, 7, 4], 6: [15, 13, 10, 8, 6, 4],
 	7: [15, 13, 11, 9, 7, 6, 4], 8: [15, 14, 12, 10, 9, 7, 6, 4],
 }
 
 
-## Même calcul que `prixBlinkJoueur` côté serveur.
-static func prix_blink(blinks: int) -> int:
-	return roundi(PRIX_BLINK * (1.0 + PRIX_BLINK_HAUSSE * blinks))
+## Même calcul que `prixPleinBlink` côté serveur : `achats` est le nombre de Blinks déjà achetés par toute la table.
+static func prix_blink(achats: int) -> int:
+	return PRIX_BLINK_PALIERS[mini(achats, PRIX_BLINK_PALIERS.size() - 1)]
 
 
-## Premier tour du Crépuscule, comme `crepuscule-moteur.ts`.
+## Premier tour du Crépuscule, comme `crepuscule-moteur.ts` : la dernière nouveauté.
 static func debut_crepuscule(tours_total: int) -> int:
-	return maxi(1, tours_total - maxi(CREPUSCULE_TOURS_MIN, ceili(tours_total * CREPUSCULE_PART)) + 1)
+	return Evolution.tour_nouveaute("final", tours_total)
 
 
 static func gain_mini_jeu(nb_joueurs: int, rang: int) -> int:

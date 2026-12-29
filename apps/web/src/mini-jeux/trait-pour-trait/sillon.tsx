@@ -37,13 +37,19 @@ export function TeleSillon({ cases, largeur, max = 104, hauteur, revele = false,
 
   const sonnees = useRef(new Set(auDepart));
   const cle = connues.join();
+  // Annulés au départ de l’écran seulement (pause, fin du tour) : une lettre de plus ne doit pas faire taire les précédentes.
+  const plocs = useRef<number[]>([]);
+  useEffect(() => {
+    const ids = plocs.current;
+    return () => ids.forEach((id) => window.clearTimeout(id));
+  }, []);
   useEffect(() => {
     if (muet) return;
     for (const i of cle ? cle.split(",").map(Number) : []) {
       if (sonnees.current.has(i)) continue;
       sonnees.current.add(i);
       const rang = sonnees.current.size;
-      window.setTimeout(() => sonnerLettre(rang), (revele ? pas(i) : 0) + TOUCHE_MS);
+      plocs.current.push(window.setTimeout(() => sonnerLettre(rang), (revele ? pas(i) : 0) + TOUCHE_MS));
     }
   }, [cle, revele, muet]);
 

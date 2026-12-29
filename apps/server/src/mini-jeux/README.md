@@ -25,13 +25,34 @@ Il ne touche jamais aux pièces, Blinks, objets ni au plateau. Modèle complet :
    `joueursMin`, le tour est annulé : tout de suite si `retourAutorise` est faux, sinon à la fin du jeu (le joueur a pu
    revenir).
 6. **Module vérifié à l’enregistrement** (`verifierModule`) : `bot` et `messages` obligatoires, déclaration valide (`verifierDeclaration`) : id en kebab-case unique, 3 ≤ joueursMin ≤
-   joueursMax ≤ 8, `dureeJeuSecondes` de 300 à 390, `dureeMaxSecondes` ≤ 420 et ≥ intro (15 s) + jeu + résultats (15 s), textes
-   français obligatoires. Sinon le serveur refuse de démarrer, et son
-   message dit quoi écrire.
+   joueursMax ≤ 8, `manches` de 1 à 12, `dureeJeuSecondes` de 30 à 900, `dureeMaxSecondes` ≤ 930 et ≥ intro (15 s) + jeu +
+   résultats (15 s), textes français obligatoires. Sinon le serveur refuse de démarrer, et son message dit quoi écrire.
+
+## Cycle
+
+| Dans la partie | Sous-phases |
+| --- | --- |
+| Première fois | `intro` (film `presentations/<id>.mp4`), `entrainement` (une manche pour de faux), `jeu`, `resultats` |
+| Déjà joué | `intro` (rappel de 7 s, sans film), `jeu`, `resultats` |
+
+Le film s’arrête quand tous les humains connectés ont voté « Passer », quand la télé dit qu’il est fini, ou 3 s après sa
+durée (`moteur/presentation-moteur.ts`). L’entraînement s’arrête sur `signaler.jeuTermine()`, sur le même vote, ou au bout
+de 90 s. Il a sa propre instance : `ctx.entrainement` vaut `true`, `ctx.manches` vaut 1, la graine est différente. Son
+résultat, ses souvenirs et ses départs sont jetés ; une exception y mène au vrai jeu, sans annuler le tour. Une fois
+remplacée, l’instance n’a plus aucun effet. Sans humain connecté, ni film ni entraînement.
+
+## Souvenirs
+
+`terminer` peut rendre `souvenirs` (dessins, mèmes ; types dans `packages/shared/src/souvenirs.ts`). Le moteur vérifie
+chacun (64 Ko au plus, 200 par partie), journalise ce qu’il écarte et enregistre le reste. Ils se relisent sur
+`GET /souvenirs/<jeton>`, dont le jeton est montré au podium. Les images de fond des mèmes sont servies par
+`GET /souvenirs/image/<id du modèle>`.
 
 ## Déclaration (`DeclarationMiniJeu`)
 
-Champs v1 ajoutés (les anciens restent) :
+Champs v1 ajoutés (les anciens restent) :
+- `manches?: number` (défaut 1) : c’est lui qui fixe la longueur du jeu. `dureeJeuSecondes` n’est qu’un garde-fou, au cas
+  où personne ne répond jamais : `dureeJeuManches(manches, mancheMaxMs)` le calcule.
 - `contrat?: 1` : version du contrat visée (mettre `1`).
 - `absent?: "dernier" | "valeur_par_defaut"` (défaut `"dernier"`, comportement actuel) : le moteur classe toujours un
   joueur parti en fin de classement ; `"valeur_par_defaut"` déclare que le jeu applique une réponse neutre aux absents.
@@ -51,13 +72,14 @@ Champs d’origine inchangés (`joueurs`, `classementActuel`, `nombreJoueurs`, `
 | `alea` | `suivant()`, `entier(min, max)` inclus, `choisir(liste)` : dérivé de `graine`. Seule source de hasard autorisée |
 | `horloge.apres(ms, rappel)` | Renvoie `{ annuler() }` (l’ignorer reste permis). Rappel protégé par le cœur |
 | `finJeuA()` | Heure de fin **réelle** du jeu (repère de `horloge.maintenant()`), `null` avant le jeu. À afficher dans la vue (`finA`), jamais « maintenant + durée » : le moteur peut raccourcir la durée déclarée |
-| `finAuPlusTotA()` | Heure à laquelle le jeu a duré ses 5 minutes, `null` avant le jeu. Avant elle, une manche de plus ; après, on finit celle en cours. `manches.ts` s’en sert (`estDerniereManche`, `avancement`, `dureeJeuPour`). Un `jeuTermine()` plus tôt est journalisé et refusé par l’essai `duree-minimale`, sauf si plus personne n’est présent ou si la phase est raccourcie |
+| `manches` | Nombre de manches à jouer : `declaration.manches`, ou 1 à l’entraînement. `manches.ts` s’en sert (`derniereManche`, `avancementManche`) |
+| `entrainement` | `true` pendant la manche pour de faux jouée avant le vrai jeu. La faire courte et facile, puis `signaler.jeuTermine()` |
 | `presents()` | Ids dont on peut attendre un message : humains connectés non partis + bots actifs, sauf un bot en panne. Recalculé à chaque appel |
 | `classer(scores, departage?)` | Classement complet sans ex æquo : plus grand score d’abord ; `departage(a, b) < 0` met `a` devant ; à 0, tirage au sort dérivé de la graine du tour. Un joueur absent de `scores` est derrière |
 
 ### Minuteurs : ce qui se passe au changement de sous-phase
 
-Le moteur **annule tous les minuteurs du jeu** quand la sous-phase change (intro → jeu, jeu → résultats). Un minuteur
+Le moteur **annule tous les minuteurs du jeu** quand la sous-phase change (intro → jeu, jeu → résultats ; de l’entraînement au vrai jeu, l’instance change aussi). Un minuteur
 posé en intro et voulu en jeu doit être reposé dans `demarrerJeu` (idem pour les résultats). Le minuteur renvoyé permet
 d’annuler soi-même un minuteur précis avant. `detruire()` est toujours appelé en fin de parcours.
 

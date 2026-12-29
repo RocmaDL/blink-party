@@ -1,13 +1,13 @@
-// Le Crépuscule : pendant le dernier quart de la partie, et au moins ses deux derniers tours, cases bleues, cases rouges, péages et duels comptent double.
-import { dureeMs } from "@blink/shared";
-import { presenterNotionSiNouvelle } from "./notions.js";
+// Le Crépuscule : à partir de la dernière nouveauté du plateau (`final` : les deux derniers tours, le dernier seulement dans une partie de six), cases bleues, cases
+// rouges, péages et duels comptent double.
+import { dureeMs, tourNouveaute } from "@blink/shared";
+import { presenterNotion } from "./notions.js";
 import type { Partie } from "./partie.js";
 import { attendreTele } from "./synchro-tele.js";
 
-/** Premier tour du Crépuscule : les ⌈tours × part⌉ derniers, `tours_min` au moins. */
+/** Premier tour du Crépuscule : l’ouverture de la nouveauté `final`. */
 export function premierTourDuSoir(p: Partie): number {
-  const { part, tours_min } = p.reglages.attractions.crepuscule;
-  return Math.max(1, p.s.toursTotal - Math.max(tours_min, Math.ceil(p.s.toursTotal * part)) + 1);
+  return Math.max(1, tourNouveaute("final", p.s.toursTotal));
 }
 
 export function crepusculeActif(p: Partie): boolean {
@@ -26,7 +26,7 @@ export function annoncerCrepuscule(p: Partie, suite: () => void): void {
     return;
   }
   const evt = p.evenement({ type: "crepuscule", toursRestants: p.s.toursTotal - p.s.tour + 1 });
-  presenterNotionSiNouvelle(p, "crepuscule");
+  if (!p.reglages.evolution.actif) presenterNotion(p, "crepuscule"); // sinon l’annonce de la nouveauté vient de le dire
   p.signaler();
   attendreTele(p, [evt], dureeMs("crepuscule"), suite);
 }

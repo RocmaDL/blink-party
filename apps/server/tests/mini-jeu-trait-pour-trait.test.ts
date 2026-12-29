@@ -5,14 +5,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   decoderPoints,
   encoderPoints,
+  lireSouvenirDessin,
   ID_TRAIT_POUR_TRAIT,
   TRAIT_POINTS_MAX,
   TRAIT_TRAITS_MAX,
   type MessageTrait,
+  type Souvenir,
   type VueTelephoneTrait,
   type VueTeleTrait,
 } from "@blink/shared";
-import type { ContexteMiniJeu } from "../src/mini-jeux/contrat.js";
+import type { ContexteMiniJeu, ModuleMiniJeu } from "../src/mini-jeux/contrat.js";
 import { DESSINS, tracer } from "../src/mini-jeux/trait-pour-trait-dessins.js";
 import { Feuille } from "../src/mini-jeux/trait-pour-trait-feuille.js";
 import { compacter, juger, MOTS, type MotTrait } from "../src/mini-jeux/trait-pour-trait-mots.js";
@@ -20,6 +22,7 @@ import { creerTirage } from "../src/mini-jeux/trait-pour-trait-tirage.js";
 import { traitPourTrait } from "../src/mini-jeux/trait-pour-trait.js";
 import { VUE_MAX_OCTETS } from "../src/mini-jeux/verification.js";
 import { Alea } from "../src/moteur/alea.js";
+import { avancerJusqua } from "./aides.js";
 import { bancMiniJeu } from "./aides-mini-jeu.js";
 import { dossierEcrans } from "./conformite/ecrans.js";
 import { PartieEssai, verifierMiniJeu } from "./conformite/verifier.js";
@@ -27,9 +30,10 @@ import { PartieEssai, verifierMiniJeu } from "./conformite/verifier.js";
 type Tele<M extends string> = Extract<VueTeleTrait, { mode: M }>;
 type Tel<E extends VueTelephoneTrait["etape"]> = Extract<VueTelephoneTrait, { etape: E }>;
 
-const tele = <M extends "choix" | "dessin" | "revelation">(p: PartieEssai): Tele<M> => p.vue<Tele<M>>("tele");
+type Mode = "choix" | "dessin" | "revelation" | "passe";
+const tele = <M extends Mode>(p: PartieEssai): Tele<M> => p.vue<Tele<M>>("tele");
 const mode = (p: PartieEssai): string | undefined => (p.vue("tele") as { mode?: string }).mode;
-const jusqua = (p: PartieEssai, m: "choix" | "dessin" | "revelation"): void => p.jusqua(() => mode(p) === m, `le mode « ${m} »`);
+const jusqua = (p: PartieEssai, m: Mode): void => p.jusqua(() => mode(p) === m, `le mode « ${m} »`);
 const dessinateur = (p: PartieEssai): string => tele<"dessin">(p).dessinateurId;
 const chercheurs = (p: PartieEssai): string[] => p.joueurs.filter((id) => id !== dessinateur(p));
 const tour = (p: PartieEssai): number => tele<"dessin">(p).tour;
@@ -43,10 +47,18 @@ function commencer(p: PartieEssai, trait = true): void {
   envoyer(p, dessinateur(p), { choix: 0 });
   if (trait) envoyer(p, dessinateur(p), { trait: portion(1) });
 }
+/** Tous choisissent et posent un trait, personne ne trouve. */
+function sansTrouver(p: PartieEssai): void {
+  while (p.etat.sousPhase === "jeu") {
+    commencer(p);
+    jusqua(p, "revelation");
+    p.jusqua(() => mode(p) === "choix" || p.etat.sousPhase !== "jeu", "le dessin suivant");
+  }
+}
 /** Un mot faux, montrable, sans rapport avec la réponse. */
 const mauvais = (p: PartieEssai): string => ["XYLO", "WAGON", "BZZZZ"].find((m) => !m.includes(p.reponse<string>()) && juger(m, motDe(p)).montrable)!;
 const motDe = (p: PartieEssai): MotTrait => MOTS.find((m) => m.formes[0] === p.reponse<string>())!;
-const vuesTele = (p: PartieEssai) => p.vues.filter((v) => v.cible === "tele" && v.sousPhase === "jeu").map((v) => ({ a: v.a, vue: v.vue as Tele<"dessin" | "revelation" | "choix"> }));
+const vuesTele = (p: PartieEssai) => p.vues.filter((v) => v.cible === "tele" && v.sousPhase === "jeu").map((v) => ({ a: v.a, vue: v.vue as Tele<Mode> }));
 const revelations = (p: PartieEssai): Tele<"revelation">[] => vuesTele(p).flatMap(({ vue }) => (vue.mode === "revelation" ? [vue] : []));
 const lettresVisibles = (cases: Tele<"dessin">["cases"]): number => cases.filter((c) => !c.separateur && c.lettre !== null).length;
 const gainDe = (v: Tele<"revelation">, id: string): number => v.gains.find((g) => g.joueurId === id)!.gain;
@@ -84,11 +96,11 @@ verifierMiniJeu<VueTelephoneTrait, string>(traitPourTrait, {
       const d = dessinateur(p);
       const { mots } = p.vue<Tel<"choix">>(d);
       expect(mots).toHaveLength(3);
-      expect(new Set(mots!.map((m) => m.mot)).size).toBe(3);
+      expect(new Set(mots).size).toBe(3);
       for (const id of chercheurs(p)) expect(p.vue<Tel<"choix">>(id).mots).toBeNull();
       expect(envoyer(p, d, { choix: 1 })).toBeNull();
-      expect(p.vue<Tel<"dessine">>(d)).toMatchObject({ etape: "dessine", mot: mots![1]!.mot, traits: [], trouves: 0, sur: 3 });
-      expect(p.vue<Tel<"devine">>(chercheurs(p)[0]!)).toMatchObject({ etape: "devine", theme: mots![1]!.theme, commence: false });
+      expect(p.vue<Tel<"dessine">>(d)).toMatchObject({ etape: "dessine", mot: mots![1]!, traits: [], trouves: 0, sur: 3 });
+      expect(p.vue<Tel<"devine">>(chercheurs(p)[0]!)).toMatchObject({ etape: "devine", dernier: null, commence: false });
       envoyer(p, d, { trait: portion(1) });
       p.avancer(200);
       expect(tele<"dessin">(p).traits).toEqual([{ id: 1, couleur: 0, taille: 1, points: encoderPoints(BOUT) }]);
@@ -96,26 +108,41 @@ verifierMiniJeu<VueTelephoneTrait, string>(traitPourTrait, {
       for (const [i, id] of [a, b].entries()) {
         p.avancer(1_000);
         expect(repondre(p, id)).toBeNull();
-        expect(p.vue<Tel<"devine">>(id)).toMatchObject({ trouve: i + 1, essai: { verdict: "juste" } });
+        expect(p.vue<Tel<"devine">>(id)).toMatchObject({ trouve: i + 1, dernier: { verdict: "juste" } });
         expect(p.vue<Tel<"dessine">>(d).trouves).toBe(i + 1);
         expect(mode(p)).toBe("dessin");
       }
       repondre(p, c);
-      expect(tele<"revelation">(p)).toMatchObject({ mode: "revelation", mot: mots![1]!.mot });
+      expect(tele<"revelation">(p)).toMatchObject({ mode: "revelation", mot: mots![1]! });
       p.avancer(5_000);
       expect(mode(p)).toBe("choix");
       expect(dessinateur(p)).not.toBe(d);
     },
-    "personne ne choisit : le premier mot part après 8 s ; personne ne trouve : le mot est montré, et personne ne gagne rien": (t) => {
+    "personne ne choisit en une minute : ce joueur passe son tour, sans mot imposé, et le suivant prend le crayon": (t) => {
       const p = t.partie(5);
-      const { mots } = p.vue<Tel<"choix">>(dessinateur(p));
-      p.avancer(7_900);
+      const d = dessinateur(p);
+      expect(p.vue<Tel<"choix">>(d).dureeMs).toBe(60_000);
+      p.avancer(59_900);
       expect(mode(p)).toBe("choix");
       p.avancer(200);
-      expect(p.vue<Tel<"dessine">>(dessinateur(p)).mot).toBe(mots![0]!.mot);
-      envoyer(p, dessinateur(p), { trait: portion(1) });
+      expect(tele<"passe">(p)).toMatchObject({ mode: "passe", dessinateurId: d, titre: "Dessin 1 sur 5" });
+      for (const id of p.joueurs) expect(p.vue(id)).toMatchObject({ etape: "passe", dessinateurId: d });
+      p.avancer(3_100);
+      expect(tele<"choix">(p)).toMatchObject({ mode: "choix", titre: "Dessin 2 sur 5" });
+      expect(dessinateur(p)).not.toBe(d);
+      p.finir();
+      expect(revelations(p)).toEqual([]);
+    },
+    "personne ne trouve en 90 s : le mot est montré, et personne ne gagne rien": (t) => {
+      const p = t.partie(5);
+      const { mots } = p.vue<Tel<"choix">>(dessinateur(p));
+      commencer(p);
+      expect(p.vue<Tel<"dessine">>(dessinateur(p)).mot).toBe(mots![0]!);
+      const debut = p.maintenant;
       jusqua(p, "revelation");
-      expect(tele<"revelation">(p).mot).toBe(mots![0]!.mot);
+      expect(p.maintenant - debut).toBeGreaterThan(89_800);
+      expect(p.maintenant - debut).toBeLessThan(90_200);
+      expect(tele<"revelation">(p).mot).toBe(mots![0]!);
       expect(tele<"revelation">(p).gains.map((g) => g.gain)).toEqual([0, 0, 0, 0, 0]);
       // Le même jeu, avec une réponse : elle rapporte.
       commencer(p);
@@ -129,29 +156,29 @@ verifierMiniJeu<VueTelephoneTrait, string>(traitPourTrait, {
       const [a, b] = chercheurs(p) as [string, string];
       const faux = mauvais(p);
       expect(repondre(p, a, faux)).toBeNull();
-      expect(p.vue<Tel<"devine">>(a).essai).toMatchObject({ mot: faux, verdict: "faux" });
+      expect(p.vue<Tel<"devine">>(a).dernier).toMatchObject({ mot: faux, verdict: "faux" });
       p.avancer(300);
       expect(tele<"dessin">(p).essais).toMatchObject([{ joueurId: a, mot: faux }]);
       const presque = `${p.reponse<string>()}QQ`.slice(0, p.reponse<string>().length + 1);
       if (p.reponse<string>().length >= 4) {
         repondre(p, a, presque);
-        expect(p.vue<Tel<"devine">>(a).essai).toMatchObject({ mot: presque, verdict: "presque" });
+        expect(p.vue<Tel<"devine">>(a).dernier).toMatchObject({ mot: presque, verdict: "presque" });
         p.avancer(300);
         expect(tele<"dessin">(p).essais).toHaveLength(1);
-        expect(p.vue<Tel<"devine">>(b).essai).toBeNull();
+        expect(p.vue<Tel<"devine">>(b).dernier).toBeNull();
       }
     },
     "les lettres tombent au fil du temps : jamais plus de la moitié, jamais l’initiale avant la mi-temps, jamais deux fois la même s’il en reste d’autres": (t) => {
       for (let graine = 1; graine <= 12; graine++) {
         const p = t.partie(3, { graine });
-        p.finir();
+        sansTrouver(p);
         for (const { a, vue } of vuesTele(p)) {
           if (vue.mode !== "dessin") continue;
           const part = 1 - (vue.finA - a) / vue.dureeMs;
           const lettres = vue.cases.filter((c) => !c.separateur);
           const vues = lettres.flatMap((c) => (c.lettre ? [c.lettre] : []));
           expect(vues.length).toBeLessThanOrEqual(lettres.length / 2);
-          if (part < 0.299) expect(vues).toEqual([]);
+          if (part < 0.249) expect(vues).toEqual([]);
           if (part < 0.499) expect(lettres[0]!.lettre).toBeNull();
           if (part > 0.9) expect(vues.length).toBe(Math.floor(lettres.length / 2));
           const mot = revelations(p).find((r) => r.tour === vue.tour)?.mot;
@@ -159,20 +186,52 @@ verifierMiniJeu<VueTelephoneTrait, string>(traitPourTrait, {
         }
       }
     },
-    "chacun dessine le même nombre de fois, puis le dernier du classement dessine pour des points doublés": (t) => {
+    "chacun dessine une fois et une seule, dans un ordre tiré au sort": (t) => {
+      const premiers = new Set<string>();
       for (const n of [3, 4, 5, 8]) {
-        const p = t.partie(n, { humains: 0, graine: 5 });
-        p.finir();
-        const liste = revelations(p);
-        const finale = liste.findIndex((v) => v.fois === 2);
-        const avant = liste.slice(0, finale);
-        const compte = p.joueurs.map((id) => avant.filter((v) => v.dessinateurId === id).length);
-        expect(new Set(compte).size, `${n} joueurs : ${compte.join(" ")}`).toBe(1);
-        expect(compte[0]).toBeGreaterThanOrEqual(n <= 4 ? 2 : 1);
-        expect(liste[finale]!.titre).toBe("Dernier dessin, points doublés");
-        const points = avant.at(-1)!.joueurs;
-        expect(points.find((j) => j.joueurId === liste[finale]!.dessinateurId)!.points).toBe(Math.min(...points.map((j) => j.points)));
-        expect(avant.map((v) => v.titre)[0]).toBe(`Dessin 1 sur ${n <= 4 ? 2 * n : n}`);
+        for (const graine of [5, 6, 7]) {
+          const p = t.partie(n, { humains: 0, graine });
+          p.finir();
+          const liste = revelations(p);
+          expect(liste.map((v) => v.dessinateurId).sort(), `${n} joueurs`).toEqual([...p.joueurs].sort());
+          expect(liste.map((v) => v.titre)).toEqual(p.joueurs.map((_, i) => `Dessin ${i + 1} sur ${n}`));
+          premiers.add(liste[0]!.dessinateurId);
+        }
+      }
+      expect(premiers.size).toBeGreaterThan(2);
+    },
+    "ni la télé, ni un téléphone ne donnent le moindre thème : seulement des cases et les lettres tombées": (t) => {
+      const p = t.partie(4, { humains: 0 });
+      p.finir();
+      for (const v of p.vues) expect(JSON.stringify(v.vue), v.cible).not.toMatch(/th[eè]me|cat[eé]gorie/i);
+      // Ce qui reste pour chercher : autant de cases que de lettres, chacun son tour.
+      expect(revelations(p)).toHaveLength(4);
+      for (const { tour, mot } of revelations(p)) {
+        const cases = vuesTele(p).flatMap(({ vue }) => (vue.mode === "dessin" && vue.tour === tour ? [vue.cases] : [])).at(-1);
+        expect(cases, mot).toHaveLength(mot.length);
+        cases!.forEach((c, i) => expect(c.lettre === null || c.lettre === mot[i], mot).toBe(true));
+      }
+    },
+    "l’essai : un seul dessin, trois mots faciles, tout en moins de 90 s, même si personne ne joue": (t) => {
+      for (const n of [3, 5, 8]) {
+        const p = t.partie(n, { entrainement: true });
+        expect(tele<"choix">(p)).toMatchObject({ titre: "Dessin d’essai", essai: true, dureeMs: 25_000 });
+        const { mots } = p.vue<Tel<"choix">>(dessinateur(p));
+        for (const mot of mots!) expect(MOTS.find((m) => m.mot === mot)!.difficulte, mot).toBe(0);
+        commencer(p);
+        jusqua(p, "revelation");
+        p.jusqua(() => p.etat.sousPhase !== "jeu", "la fin de l’essai");
+        expect(revelations(p)).toHaveLength(1);
+        expect(p.temps, `${n} joueurs`).toBeLessThanOrEqual(80_100);
+        const muette = t.partie(n, { entrainement: true });
+        muette.jusqua(() => muette.etat.sousPhase !== "jeu", "la fin de l’essai muet");
+        expect(muette.temps).toBeLessThanOrEqual(30_000);
+      }
+    },
+    "l’essai met le crayon dans la main d’une personne, pas d’un bot": (t) => {
+      for (let graine = 1; graine <= 8; graine++) {
+        const p = t.partie(5, { entrainement: true, humains: 1, graine });
+        expect(p.etat.joueurs.find((j) => j.id === dessinateur(p))!.humain, `tirage ${graine}`).toBe(true);
       }
     },
   },
@@ -201,7 +260,7 @@ verifierMiniJeu<VueTelephoneTrait, string>(traitPourTrait, {
       expect(gainDe(tele<"revelation">(p), d)).toBe(0);
       expect(gainDe(tele<"revelation">(p), chercheurs(p)[0]!)).toBe(100);
     },
-    "les gains s’ajoutent, le dernier dessin compte double, et l’écran final montre les totaux": (t) => {
+    "les gains s’ajoutent, tous les dessins valent autant, et l’écran final montre les totaux": (t) => {
       const p = t.partie(4, { humains: 0, graine: 3 });
       p.finir();
       const total = new Map(p.joueurs.map((id) => [id, 0]));
@@ -209,9 +268,9 @@ verifierMiniJeu<VueTelephoneTrait, string>(traitPourTrait, {
       for (const v of revelations(p)) {
         for (const g of v.gains) {
           total.set(g.joueurId, total.get(g.joueurId)! + g.gain);
-          expect(g.gain).toBeLessThanOrEqual(100 * v.fois);
+          expect(g.gain).toBeLessThanOrEqual(100);
           if (g.joueurId === v.dessinateurId) continue;
-          expect(g.gain === 0 || g.gain >= 50 * v.fois).toBe(true);
+          expect(g.gain === 0 || g.gain >= 50).toBe(true);
           if (g.gain > 0) trouves.set(g.joueurId, trouves.get(g.joueurId)! + 1);
         }
         for (const j of v.joueurs) expect(j.points).toBe(total.get(j.joueurId));
@@ -338,7 +397,7 @@ verifierMiniJeu<VueTelephoneTrait, string>(traitPourTrait, {
       for (let graine = 1; graine <= 6; graine++) {
         const p = t.partie(5, { humains: 0, graine });
         p.finir();
-        expect(revelations(p).length).toBeGreaterThan(5);
+        expect(revelations(p)).toHaveLength(5);
         for (const v of revelations(p)) {
           expect(Object.keys(DESSINS)).toContain(v.mot);
           expect(v.traits.length).toBeGreaterThan(0);
@@ -354,7 +413,7 @@ verifierMiniJeu<VueTelephoneTrait, string>(traitPourTrait, {
         }
       }
     },
-    "les bots essaient des mots du thème, se trompent, trouvent plus souvent avec des lettres, et ne gagnent pas toujours le même": (t) => {
+    "les bots essaient des mots de la bonne longueur, se trompent, trouvent plus souvent avec des lettres, et ne gagnent pas toujours le même": (t) => {
       const premiers = new Set<string>();
       const compte = { juste: 0, faux: 0, presque: 0 };
       const parLettres = [0, 0];
@@ -364,12 +423,12 @@ verifierMiniJeu<VueTelephoneTrait, string>(traitPourTrait, {
         premiers.add(p.classement[0]!);
         for (const v of p.vues) {
           const vue = v.vue as VueTelephoneTrait;
-          if (v.cible === "tele" || vue.etape !== "devine" || !vue.essai) continue;
-          const vu = `${v.cible}/${vue.essai.id}/${graine}`;
+          if (v.cible === "tele" || vue.etape !== "devine" || !vue.dernier) continue;
+          const vu = `${v.cible}/${vue.dernier.id}/${graine}`;
           if (vus.has(vu)) continue;
           vus.add(vu);
-          compte[vue.essai.verdict]++;
-          if (vue.essai.verdict === "juste") parLettres[lettresVisibles(vue.cases) > 0 ? 1 : 0]!++;
+          compte[vue.dernier.verdict]++;
+          if (vue.dernier.verdict === "juste") parLettres[lettresVisibles(vue.cases) > 0 ? 1 : 0]!++;
         }
       }
       expect(premiers.size).toBeGreaterThanOrEqual(4);
@@ -386,14 +445,14 @@ verifierMiniJeu<VueTelephoneTrait, string>(traitPourTrait, {
       const p = t.partie(4);
       commencer(p);
       const [d, n] = [dessinateur(p), tour(p)];
-      expect(tele<"dessin">(p).titre).toBe("Dessin 1 sur 8");
+      expect(tele<"dessin">(p).titre).toBe("Dessin 1 sur 4");
       repondre(p, chercheurs(p)[0]!);
       p.deconnecter(d);
       p.avancer(5_900);
       expect(tour(p)).toBe(n);
       p.avancer(200);
-      // Lui absent, il reste deux dessins pour chacun des trois autres.
-      expect(tele<"choix">(p)).toMatchObject({ mode: "choix", tour: n + 1, titre: "Dessin 1 sur 6" });
+      // Lui absent, il reste un dessin pour chacun des trois autres.
+      expect(tele<"choix">(p)).toMatchObject({ mode: "choix", tour: n + 1, titre: "Dessin 1 sur 3" });
       expect(dessinateur(p)).not.toBe(d);
       expect(tele<"choix">(p).joueurs.map((j) => j.points)).toEqual([0, 0, 0, 0]);
       p.finir();
@@ -449,10 +508,15 @@ verifierMiniJeu<VueTelephoneTrait, string>(traitPourTrait, {
       p.avancer(6_100);
       expect(dessinateur(p)).not.toBe(d);
       p.reconnecter(d);
-      p.finir();
-      const liste = revelations(p).filter((v) => v.fois === 1);
-      expect(liste.map((v) => v.dessinateurId).sort()).toEqual([...p.joueurs].sort());
-      expect(liste.at(-1)!.dessinateurId).toBe(d);
+      for (let i = 0; i < 5; i++) {
+        commencer(p);
+        for (const id of chercheurs(p)) repondre(p, id);
+        p.avancer(5_100);
+      }
+      expect(p.etat.sousPhase).not.toBe("jeu");
+      const liste = revelations(p).map((v) => v.dessinateurId);
+      expect([...liste].sort()).toEqual([...p.joueurs].sort());
+      expect(liste.at(-1)).toBe(d);
     },
   },
 
@@ -462,44 +526,47 @@ verifierMiniJeu<VueTelephoneTrait, string>(traitPourTrait, {
   },
 
   temps: {
-    "de trois à huit joueurs, muets ou aussi rapides que possible : de 300 à 390 s de jeu": (t) => {
+    "de trois à huit joueurs, une table qui prend tout son temps finit avant le garde-fou, avec 90 s par dessin jusqu’à sept": (t) => {
       for (let n = 3; n <= 8; n++) {
-        const muets = t.partie(n);
-        muets.finir();
-        const rapides = t.partie(n);
-        rapides.jusqua(() => {
-          if (rapides.etat.sousPhase !== "jeu") return true;
-          if (mode(rapides) === "choix") commencer(rapides);
-          else if (mode(rapides) === "dessin") for (const id of chercheurs(rapides)) if (mode(rapides) === "dessin") repondre(rapides, id);
-          return false;
-        }, "la fin");
-        for (const p of [muets, rapides]) {
-          expect(p.temps, `${n} joueurs`).toBeGreaterThanOrEqual(300_000);
-          expect(p.temps, `${n} joueurs`).toBeLessThanOrEqual(390_000);
+        const p = t.partie(n);
+        while (p.etat.sousPhase === "jeu") {
+          // Chacun choisit à la dernière seconde, et personne ne trouve.
+          p.avancer(tele<"choix">(p).finA - p.maintenant - 100);
+          commencer(p);
+          jusqua(p, "revelation");
+          p.jusqua(() => mode(p) === "choix" || p.etat.sousPhase !== "jeu", "le dessin suivant");
         }
-        // Le total annoncé ne bouge pas : le tour de table en plus a son nom et son propre compte.
-        const titres = revelations(rapides).map((v) => v.titre);
-        const prevus = n <= 4 ? 2 * n : n;
-        const suite = (nom: string, total: number): string[] => Array.from({ length: total }, (_, i) => `${nom} ${i + 1} sur ${total}`);
-        const enPlus = titres.filter((x) => x.startsWith("Tour en plus"));
-        expect(titres.slice(0, prevus)).toEqual(suite("Dessin", prevus));
-        expect(enPlus.length, `${n} joueurs`).toBeGreaterThan(0);
-        expect(enPlus).toEqual(Array(enPlus.length / n).fill(suite("Tour en plus, dessin", n)).flat());
-        expect(titres.slice(prevus + enPlus.length).every((x) => /^(Dernier dessin|Prolongation), points doublés$/.test(x))).toBe(true);
-        for (const x of titres) expect(x.length, x).toBeLessThanOrEqual(30);
-        // Trouvé en un instant, un tour de table de plus, puis des prolongations : à un dessin près, chacun dessine autant.
-        const compte = rapides.joueurs.map((id) => revelations(rapides).filter((v) => v.dessinateurId === id).length);
-        expect(Math.max(...compte) - Math.min(...compte), compte.join(" ")).toBeLessThanOrEqual(1);
+        expect(revelations(p), `${n} joueurs`).toHaveLength(n);
+        expect(p.maintenant, `${n} joueurs`).toBeLessThan(p.finJeuA);
+        const durees = (m: "choix" | "dessin"): number[] => vuesTele(p).flatMap(({ vue }) => (vue.mode === m ? [(vue as Tele<"choix" | "dessin">).dureeMs] : []));
+        if (n <= 5) expect([Math.min(...durees("choix")), Math.min(...durees("dessin"))], `${n} joueurs`).toEqual([60_000, 90_000]);
+        expect(Math.min(...durees("choix")), `${n} joueurs`).toBeGreaterThanOrEqual(20_000);
+        expect(Math.min(...durees("dessin")), `${n} joueurs`).toBeGreaterThanOrEqual(40_000);
       }
     },
-    "la dernière révélation finit avant la fin imposée, même dans une phase raccourcie, et aucun chrono ne la dépasse": (t) => {
+    "à huit, une table normale garde 90 s pour chaque dessin": (t) => {
+      const p = t.partie(8);
+      while (p.etat.sousPhase === "jeu") {
+        p.avancer(12_000);
+        commencer(p);
+        const ici = tour(p);
+        p.avancer(60_000);
+        for (const id of chercheurs(p)) repondre(p, id);
+        p.jusqua(() => tour(p) !== ici || p.etat.sousPhase !== "jeu", "le dessin suivant");
+      }
+      const dessins = vuesTele(p).flatMap(({ vue }) => (vue.mode === "dessin" ? [vue.dureeMs] : []));
+      expect(new Set(dessins)).toEqual(new Set([90_000]));
+      expect(revelations(p)).toHaveLength(8);
+    },
+    "une phase raccourcie par le moteur : aucun chrono ne dépasse la fin imposée": (t) => {
       for (const options of [{}, { dureeJeuMs: 60_000 }, { dureeJeuMs: 5_000 }]) {
         const p = t.partie(4, options);
-        p.finir();
-        const derniere = vuesTele(p).at(-1)!.vue;
-        expect(derniere).toMatchObject({ mode: "revelation", titre: "Dernier dessin, points doublés" });
-        expect(derniere.finA).toBeLessThan(p.finJeuA);
-        for (const { vue } of vuesTele(p)) expect(vue.finA).toBeLessThanOrEqual(p.finJeuA);
+        while (p.etat.sousPhase === "jeu") {
+          if (mode(p) === "choix") commencer(p);
+          p.jusqua(() => mode(p) === "choix" || p.etat.sousPhase !== "jeu", "le dessin suivant");
+          if (mode(p) === "choix") p.avancer(100);
+        }
+        for (const { vue } of vuesTele(p)) if ("finA" in vue) expect(vue.finA).toBeLessThanOrEqual(p.finJeuA);
       }
     },
   },
@@ -520,9 +587,9 @@ verifierMiniJeu<VueTelephoneTrait, string>(traitPourTrait, {
           if (vue.etape === "choix" && v.cible === vue.dessinateurId) continue;
           const secret = secrets.get(vue.tour);
           // Sa propre bonne réponse, sur son seul téléphone.
-          if (!secret || (vue.etape === "devine" && vue.essai?.verdict === "juste")) continue;
+          if (!secret || (vue.etape === "devine" && vue.dernier?.verdict === "juste")) continue;
           vues++;
-          for (const forme of secret.formes) expect(compacter(lisible({ ...vue, essai: null, joueurs: null })), `${v.cible} : ${forme}`).not.toContain(forme);
+          for (const forme of secret.formes) expect(compacter(lisible({ ...vue, dernier: null, joueurs: null })), `${v.cible} : ${forme}`).not.toContain(forme);
         }
       }
       expect(vues).toBeGreaterThan(1_000);
@@ -536,7 +603,7 @@ verifierMiniJeu<VueTelephoneTrait, string>(traitPourTrait, {
     },
     "les trois mots proposés, puis le mot choisi, ne partent que chez le dessinateur": (t) => {
       const p = t.partie(4);
-      const mots = p.vue<Tel<"choix">>(dessinateur(p)).mots!.map((m) => compacter(m.mot));
+      const mots = p.vue<Tel<"choix">>(dessinateur(p)).mots!.map(compacter);
       for (const cible of ["tele", ...chercheurs(p)]) for (const m of mots) expect(compacter(JSON.stringify(p.vue(cible)))).not.toContain(m);
       expect(p.reponse()).toBeUndefined();
       envoyer(p, dessinateur(p), { choix: 2 });
@@ -560,17 +627,18 @@ verifierMiniJeu<VueTelephoneTrait, string>(traitPourTrait, {
 
   rendu: ecrits
     ? {
-        "la télé montre le thème, une case par lettre et qui dessine": async (t) => {
+        "la télé dit qui dessine, et montre une case par lettre": async (t) => {
           const p = t.partie(4);
           commencer(p);
           p.avancer(300);
           const texte = await p.ecran("tele");
-          expect(texte).toContain(tele<"dessin">(p).theme);
-          expect(texte).toContain(p.etat.joueurs.find((j) => j.id === dessinateur(p))!.pseudo);
+          expect(texte).toContain(`${p.etat.joueurs.find((j) => j.id === dessinateur(p))!.pseudo} dessine`);
+          expect(texte).not.toMatch(/thème/i);
         },
         "le téléphone du dessinateur montre son mot, celui des autres un clavier": async (t) => {
           const p = t.partie(3);
           commencer(p);
+          for (const id of p.joueurs) expect(await p.ecran(id), id).toMatch(/À toi\u00a0!/i);
           expect(compacter(await p.ecran(dessinateur(p)))).toContain(p.reponse<string>());
           const texte = (await p.ecran(chercheurs(p)[0]!)).replace(/\s/g, "");
           for (const touche of "AZERTYUIOPQSDFGHJKLMWXCVBN") expect(texte).toContain(touche);
@@ -721,8 +789,64 @@ describe("« Trait pour trait » : le débit et la taille des vues", () => {
   });
 });
 
+describe("« Trait pour trait » : les souvenirs", () => {
+  /** Joue une partie, et rend ce que le module a donné au moteur. */
+  const souvenirsDe = (n: number, jouer: (p: PartieEssai) => void, options = {}): { p: PartieEssai; souvenirs: Souvenir[] } => {
+    let souvenirs: Souvenir[] = [];
+    const espion: ModuleMiniJeu = {
+      ...traitPourTrait,
+      creer(ctx) {
+        const jeu = traitPourTrait.creer(ctx);
+        return { ...jeu, terminer: () => { const r = jeu.terminer(); souvenirs = r.souvenirs ?? []; return r; } };
+      },
+    };
+    const p = new PartieEssai(espion, n, options);
+    jouer(p);
+    return { p, souvenirs };
+  };
+
+  it("chaque dessin de la partie est gardé, avec son mot, son auteur et combien l’ont trouvé", () => {
+    const { p, souvenirs } = souvenirsDe(4, (q) => q.finir(), { humains: 0, graine: 4 });
+    expect(souvenirs).toHaveLength(4);
+    for (const [i, v] of revelations(p).entries()) {
+      const auteur = p.etat.joueurs.find((j) => j.id === v.dessinateurId)!;
+      expect(souvenirs[i]).toMatchObject({ genre: "dessin", titre: v.mot, auteur: { pseudo: auteur.pseudo, couleur: auteur.couleur } });
+      expect(lireSouvenirDessin(souvenirs[i]!)).toEqual({ mot: v.mot, traits: v.traits, trouves: v.joueurs.filter((j) => j.trouve !== null).length });
+    }
+  });
+
+  it("une feuille blanche n’est pas gardée ; un dessin que personne n’a trouvé, si", () => {
+    const { souvenirs } = souvenirsDe(3, (p) => {
+      commencer(p, false);
+      jusqua(p, "revelation");
+      commencer(p);
+      p.finir();
+    });
+    expect(souvenirs).toHaveLength(1);
+    expect(lireSouvenirDessin(souvenirs[0]!)).toMatchObject({ trouves: 0, traits: [{ id: 1 }] });
+  });
+
+  it("la feuille la plus pleine tient dans 64 Ko, et des données abîmées ne donnent rien", () => {
+    const { souvenirs } = souvenirsDe(3, (p) => {
+      commencer(p);
+      const plein = Array.from({ length: 400 }, (_, i) => 500 - (i % 90));
+      for (let i = 2; i < 60; i++) {
+        p.avancer(150);
+        envoyer(p, dessinateur(p), { trait: portion(i, plein) });
+      }
+      p.finir();
+    });
+    expect(Buffer.byteLength(JSON.stringify(souvenirs[0]))).toBeLessThan(64 * 1024);
+    expect(Buffer.byteLength(JSON.stringify(souvenirs[0]))).toBeGreaterThan(8 * 1024);
+    const bon = souvenirs[0]!;
+    for (const donnees of [null, "x", {}, { mot: "CHAT" }, { mot: "CHAT", traits: [null] }, { mot: "CHAT", traits: [{ id: 1, couleur: 0, taille: 1, points: "é" }] }, { mot: "CHAT", traits: [{ id: 1, couleur: 99, taille: 1, points: encoderPoints(BOUT) }] }])
+      expect(lireSouvenirDessin({ ...bon, donnees }), JSON.stringify(donnees)).toBeNull();
+    expect(lireSouvenirDessin({ ...bon, genre: "meme" })).toBeNull();
+  });
+});
+
 describe("« Trait pour trait » : les mots", () => {
-  it("de 3 à 14 lettres, sans doublon, de chaque difficulté, et leur thème ne les souffle pas", () => {
+  it("de 3 à 14 lettres, sans doublon, une centaine par difficulté au moins", () => {
     expect(MOTS.length).toBeGreaterThanOrEqual(400);
     const formes = MOTS.flatMap((m) => m.formes);
     expect(formes.filter((f, i) => formes.indexOf(f) !== i)).toEqual([]);
@@ -730,7 +854,6 @@ describe("« Trait pour trait » : les mots", () => {
       expect(m.mot, m.mot).toMatch(/^[A-Z]+(?:[ ’-][A-Z]+)*$/);
       expect(m.formes[0]!.length, m.mot).toBeGreaterThanOrEqual(3);
       expect(m.formes[0]!.length, m.mot).toBeLessThanOrEqual(14);
-      for (const f of m.formes) expect(compacter(m.theme), m.mot).not.toContain(f);
     }
     for (const d of [0, 1, 2]) expect(MOTS.filter((m) => m.difficulte === d).length).toBeGreaterThan(100);
   });
@@ -767,7 +890,7 @@ describe("« Trait pour trait » : les dessins des bots", () => {
   });
 
   it("un bot sans dessin pour ses mots trace un point d’interrogation", () => {
-    const vue: VueTelephoneTrait = { etape: "dessine", tour: 1, titre: "", fois: 1, dessinateurId: "j1", mot: "MOT INCONNU", traits: [], trouves: 0, sur: 3, finA: 60_000, dureeMs: 60_000 };
+    const vue: VueTelephoneTrait = { etape: "dessine", tour: 1, titre: "", dessinateurId: "j1", essai: false, mot: "MOT INCONNU", traits: [], trouves: 0, sur: 3, finA: 60_000, dureeMs: 60_000 };
     const alea = new Alea(3);
     const outils = { suivant: () => alea.suivant(), entier: (a: number, b: number) => alea.entier(a, b), choisir: <T>(l: readonly T[]) => alea.choisir(l) };
     const joueur = { id: "j1", pseudo: "Bot", avatar: "", couleur: "", connecte: true };
@@ -817,7 +940,7 @@ describe("« Trait pour trait » : une soirée entière", () => {
     vi.spyOn(traitPourTrait, "creer").mockImplementation((ctx) => (recus.push(ctx), creer(ctx)));
     const { banc, fin } = bancMiniJeu(ID_TRAIT_POUR_TRAIT, 4, { humains: 2, botsActifs: true });
     try {
-      for (let i = 0; i < 40_000 && recus.length < 2; i++) banc.horloge.avancer(500);
+      avancerJusqua(banc, () => recus.length === 2);
     } finally {
       fin();
     }
@@ -830,7 +953,7 @@ describe("« Trait pour trait » : une soirée entière", () => {
 });
 
 describe("« Trait pour trait » : 200 parties de bots", () => {
-  it("de 300 à 390 s de trois à huit joueurs, et dessiner rapporte autant que deviner, en moins d’une minute de calcul", () => {
+  it("moins de deux minutes par dessin, jamais la fin imposée, et dessiner rapporte autant que deviner, en moins d’une minute de calcul", () => {
     const debut = performance.now();
     const durees: number[] = [];
     for (let n = 3; n <= 8; n++) {
@@ -840,10 +963,12 @@ describe("« Trait pour trait » : 200 parties de bots", () => {
         p.jusqua(() => p.etat.sousPhase !== "jeu", "la fin", () => p.pasJusquAuProchainMinuteur());
         expect(p.messages.filter((m) => m.refus !== null)).toEqual([]);
         durees.push(p.temps);
+        expect(p.temps, `${n} joueurs, tirage ${graine}`).toBeLessThan(n * 110_000);
+        expect(p.maintenant).toBeLessThan(p.finJeuA);
         for (const v of revelations(p))
           for (const g of v.gains) {
-            if (g.joueurId === v.dessinateurId) [auDessin, dessins] = [auDessin + g.gain / v.fois, dessins + 1];
-            else [aDeviner, chances] = [aDeviner + g.gain / v.fois, chances + 1];
+            if (g.joueurId === v.dessinateurId) [auDessin, dessins] = [auDessin + g.gain, dessins + 1];
+            else [aDeviner, chances] = [aDeviner + g.gain, chances + 1];
           }
       }
       const rapport = auDessin / dessins / (aDeviner / chances);
@@ -851,8 +976,6 @@ describe("« Trait pour trait » : 200 parties de bots", () => {
       expect(rapport, `${n} joueurs : dessiner rapporte ${rapport.toFixed(2)} fois deviner`).toBeLessThan(1.1);
     }
     expect(durees).toHaveLength(204);
-    expect(Math.min(...durees)).toBeGreaterThanOrEqual(300_000);
-    expect(Math.max(...durees)).toBeLessThanOrEqual(390_000);
     expect(performance.now() - debut).toBeLessThan(60_000);
   }, 90_000);
 });

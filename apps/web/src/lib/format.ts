@@ -25,6 +25,9 @@ export function insecables(texte: string): string {
 /** « la Station » donne « Station », « l’Observatoire » donne « Observatoire ». */
 export const sansArticle = (nom: string): string => nom.replace(/^(le |la |l’)/i, "");
 
+/** « de » ou « d’ » devant un pseudo : « Au tour de Léa », « Au tour d’Inès ». Le h reste aspiré, on ne peut pas savoir. */
+export const de = (nom: string): string => (/^[aàâäeéèêëiîïoôöuùûüæœ]/i.test(nom.trim()) ? "d’" : "de ");
+
 /** Nombre signé avec le vrai signe moins (U+2212). */
 export function signe(n: number): string {
   return n < 0 ? `−${Math.abs(n)}` : `+${n}`;

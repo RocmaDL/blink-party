@@ -6,6 +6,7 @@ import { verserSansScene } from "./citerne-moteur.js";
 import { ErreurJeu } from "./erreurs.js";
 import { deCommun } from "./evenements-effets.js";
 import { presenterNotionSiNouvelle } from "./notions.js";
+import { aDejaParieDAvance, parisOuverts } from "./paris-avance-moteur.js";
 import type { Partie } from "./partie.js";
 import type { JoueurEtat } from "./types.js";
 
@@ -22,9 +23,9 @@ function parieurs(p: Partie): JoueurEtat[] {
   return p.actifs().filter((j) => !j.estBot && j.id !== p.s.joueurActifId);
 }
 
-/** Pas de pari si la valeur du dé est déjà connue (« Un dé pour tous »). */
+/** Pas de pari avant leur palier, ni si la valeur du dé est déjà connue (« Un dé pour tous »). */
 function parisPossibles(p: Partie): boolean {
-  return p.reglages.paris.actif && deCommun(p) === null && parieurs(p).length > 0;
+  return parisOuverts(p) && deCommun(p) === null && parieurs(p).length > 0;
 }
 
 /**
@@ -42,11 +43,11 @@ export function ouvrirParis(p: Partie): void {
   p.signaler();
 }
 
-/** Temps (ms) que le dé doit encore laisser aux paris : 0 dès que tous ceux qui sont là ont parié ou passé. */
+/** Temps (ms) que le dé doit encore laisser aux paris : 0 dès que tous ceux qui sont là ont parié (d’avance compris) ou passé. */
 export function attenteParisMs(p: Partie): number {
   const paris = p.s.paris;
   if (!paris || paris.ferme) return 0;
-  const attendus = parieurs(p).some((j) => j.connecte && !paris.mises[j.id] && !paris.passes.includes(j.id));
+  const attendus = parieurs(p).some((j) => j.connecte && !paris.mises[j.id] && !paris.passes.includes(j.id) && !aDejaParieDAvance(p, j));
   return attendus ? Math.max(0, paris.ouvertsA + dureeMs("paris_min") - p.horloge.maintenant()) : 0;
 }
 

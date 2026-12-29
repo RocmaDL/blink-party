@@ -7,4 +7,4 @@ Une case = un fichier qui exporte un `ModuleCase` (voir `contrat.ts`) : type, no
 3. Utiliser son identifiant comme `type` d’une case du plateau (`TYPES_CASE` de `@blink/shared`).
 
 Le module décrit ses effets via l’API (`gagnerPieces`, `scene`…) ; il ne touche pas au moteur.
-Les 14 événements Chaos sont dans `chaos/` : même principe (un fichier, `chaos/index.ts`, et une entrée dans `reglages.json`).
+Les 18 événements Chaos sont dans `chaos/` : même principe (un fichier, `chaos/index.ts`, et une entrée dans `reglages.json`).

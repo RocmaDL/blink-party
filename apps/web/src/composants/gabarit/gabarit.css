@@ -18,6 +18,20 @@
 .bp-gabarit--clavier .bp-gabarit__milieu { align-items: stretch; justify-content: flex-start; gap: var(--e-4); padding-top: var(--e-3); }
 
 .bp-gabarit .bp-ecran-centre { padding: 0; }
+/* iPhone SE, barres de Safari dépliées : la réponse envoyée tient entre la consigne et le bouton, qui ne garde que sa hauteur. */
+@media (max-height: 600px) {
+  .bp-gabarit--centre:has(.bp-ecran-centre--envoye) { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .bp-gabarit .bp-ecran-centre--envoye { gap: var(--e-2); }
+  .bp-gabarit .bp-ecran-centre--envoye .bp-pion-joueur { --cote: 64px; }
+}
+
+/* Téléphone très étroit (320 px) : les textes passent à la ligne. Le jeu garde la hauteur de son contenu et l’écran défile, au
+   lieu de laisser le milieu passer sur la note du bas. Une zone en `container-type: size` donne elle-même sa hauteur minimale. */
+@media (max-width: 359px) {
+  .bp-gabarit { grid-template-rows: minmax(15%, auto) minmax(min-content, 1fr) minmax(auto, 30%); padding-top: var(--e-3); padding-bottom: calc(var(--e-3) + var(--bas-sur, env(safe-area-inset-bottom, 0px))); }
+  .bp-gabarit--plein, .bp-gabarit--clavier { grid-template-rows: auto minmax(min-content, 1fr) auto; }
+  .bp-gabarit__milieu { min-height: auto; }
+}
 
 /* Un champ est actif, donc le clavier est ouvert : il reste environ 225 px au jeu sur un iPhone SE. Le champ, son bouton
    et le temps passent devant ; la consigne et la note reviennent quand le clavier se ferme. */

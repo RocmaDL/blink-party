@@ -1,0 +1,21 @@
+/* La carte à explorer. La fenêtre prend toute la place ; la fiche d’une case se pose dessous. */
+.bp-carte-plateau { position: relative; flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; background: var(--c-nuit); }
+.bp-carte-plateau__cadre { position: relative; flex: 1 1 0; min-height: 150px; }
+.bp-carte-plateau__fenetre { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; }
+.bp-carte-plateau__fenetre:active { cursor: grabbing; }
+.bp-carte-plateau__feuille { position: absolute; top: 0; left: 0; visibility: hidden; transform-origin: 0 0; pointer-events: none; }
+.bp-carte-plateau__feuille .bp-mini-carte { border-radius: 0; overflow: visible; }
+
+.bp-carte-plateau__outils { position: absolute; right: var(--e-2); bottom: var(--e-2); display: flex; flex-direction: column; gap: var(--e-2); }
+.bp-carte-plateau__outils button {
+  width: 56px; min-height: 56px; padding: 2px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border: 3px solid var(--c-trait); border-radius: var(--r-bouton); background: var(--c-nuit); color: var(--c-lampe);
+  font: 700 16px/1 var(--police-texte); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.bp-carte-plateau__outils button:active { background: var(--surface); }
+.bp-carte-plateau__outils .bp-carte-plateau__blink { border-color: var(--c-blink); }
+
+/* Au clavier ou au lecteur d’écran : un bouton par case utile, visible seulement quand il a le focus. */
+.bp-carte-plateau__reperes { position: absolute; left: var(--e-2); right: 72px; top: var(--e-2); height: 0; margin: 0; padding: 0; list-style: none; }
+.bp-carte-plateau__reperes button { position: absolute; left: 0; top: 0; max-width: 100%; padding: var(--e-3) var(--e-4); border: 0; border-radius: var(--r-bouton); background: var(--c-lampe); color: var(--c-nuit); font: 700 17px/1.25 var(--police-texte); text-align: left; }
+.bp-carte-plateau__reperes button:not(:focus) { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }

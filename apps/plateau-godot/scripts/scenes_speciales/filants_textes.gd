@@ -1,7 +1,7 @@
 class_name FilantsTextes
 extends Control
 ## Les textes de la remise des Blinks filants : le cadre du haut (numéro, nom du prix, raison), les pseudos sous les pions, le
-## gagnant avec son « +1 », et les trois premiers avec leur valeur. Un nom perd sa place dès qu’un autre gagne : on n’en lit qu’un.
+## gagnant avec son « +1 », la raison de son prix, et les trois premiers avec leur valeur. Un nom perd sa place dès qu’un autre gagne : on n’en lit qu’un.
 
 const NUIT: Color = Color("0E1652")
 const LAMPE: Color = Color("FFF3D6")
@@ -63,13 +63,16 @@ func regler(e: Dictionary, t: float) -> void:
 	var dans: float = e["dans"]
 	_noir.color.a = maxf(1.0 - smoothstep(0.1, 0.6, t), smoothstep(scene.duree() - 0.7, scene.duree() - 0.15, t))
 	var x: Dictionary = _prix()
-	var egalite: bool = not x.is_empty() and (x["gagnants"] as Array).size() > 1 and dans >= FilantsTemps.GAGNANT + 0.4
-	var cle: String = "%s %s %s" % [e["moment"], e["index"], egalite]
+	# le Blink est posé : la règle laisse la place à la raison, car le gagnant n’est pas toujours le premier de la catégorie
+	var pose: bool = not x.is_empty() and dans >= FilantsTemps.GAGNANT + 0.4
+	var egalite: bool = pose and (x["gagnants"] as Array).size() > 1
+	var raison: String = scene.pourquoi(e["index"]) if pose and not egalite else ""
+	var cle: String = "%s %s %s %s" % [e["moment"], e["index"], egalite, raison]
 	if cle != _cle:
 		_cle = cle
-		_ecrire_cadre(x, egalite)
+		_ecrire_cadre(x, egalite, raison)
 	# arrivée d’un cadre : un fondu court, sans rebond, tout de suite lisible
-	var depuis: float = dans if not egalite else dans - FilantsTemps.GAGNANT - 0.4
+	var depuis: float = dans if not egalite and raison == "" else dans - FilantsTemps.GAGNANT - 0.4
 	_cadre.modulate.a = clampf(depuis / 0.3, 0.0, 1.0)
 	_onglet.modulate.a = clampf(dans / 0.3, 0.0, 1.0)
 	queue_redraw()
@@ -79,15 +82,19 @@ func _prix() -> Dictionary:
 	return scene.prix[_e["index"]] if str(_e.get("moment", "")) == "prix" else {}
 
 
-func _ecrire_cadre(x: Dictionary, egalite: bool) -> void:
+func _ecrire_cadre(x: Dictionary, egalite: bool, raison: String) -> void:
 	_onglet.visible = not x.is_empty()
+	_cadre.lignes_corps = 2 if raison != "" else 1    # elle nomme déjà le prix : deux lignes à la place du titre et de la règle
 	if not x.is_empty():
 		_onglet.ecrire("", RecitFilants.numero(int(_e["index"]), scene.prix.size()))
 		var regle: String = x["regle"]
 		if egalite:
 			var top: Array = x["top"]
 			regle = RecitFilants.egalite((x["gagnants"] as Array).size(), str(top[0]["valeur"]) if not top.is_empty() else "")
-		_cadre.ecrire(str(x["libelle"]), Recit.typo(regle))
+		if raison != "":
+			_cadre.ecrire("", Recit.typo(raison))
+		else:
+			_cadre.ecrire(str(x["libelle"]), Recit.typo(regle))
 	elif str(_e["moment"]) == "tirage":
 		_cadre.ecrire("Égalité parfaite en tête", Recit.typo("Le ciel tranche : réponse sur le podium"))
 	else:

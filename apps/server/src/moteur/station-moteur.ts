@@ -1,17 +1,19 @@
 // La Station (boutique) : offre commune à la manche, stock partagé par tous les joueurs de la manche, remise de
 // rattrapage ; en tour par tour, seul le joueur actif y accède, en passant devant ou en s’y arrêtant, une fois par tour.
-// Ses achats sont réglés à la fermeture de sa fenêtre (game-design/04-objets-et-boutique.md).
-import { dureeMs, type IdCase, type IdObjet, type OffreStation } from "@blink/shared";
+// Il prend son temps : ses achats sont réglés quand il ferme (game-design/04-objets-et-boutique.md).
+import { objetsEnVente, type IdCase, type IdObjet, type OffreStation } from "@blink/shared";
 import { REGISTRE_OBJETS } from "../objets/index.js";
 import { ErreurJeu } from "./erreurs.js";
+import { ouvertes, typeCase } from "./evolution-moteur.js";
 import type { Partie } from "./partie.js";
-import { presenterNotionSiNouvelle } from "./notions.js";
+import { presenterNotion } from "./notions.js";
 import { finStation } from "./tour-joueur.js";
 import type { JoueurEtat } from "./types.js";
 
-/** Tire l’offre du tour : `boutique.objets_proposes` objets actifs (reglages.json), 2 exemplaires chacun. */
+/** Tire l’offre du tour : `boutique.objets_proposes` objets (reglages.json) parmi ceux qui sont déjà en vente, 2 exemplaires chacun. */
 export function tirerOffre(p: Partie): { objet: IdObjet; stock: number; prixBase: number }[] {
-  const actifs = [...REGISTRE_OBJETS.keys()].filter((o) => p.reglages.objets[o]?.actif !== false && !p.reglages.objets[o]?.hors_station);
+  const enVente = objetsEnVente(ouvertes(p));
+  const actifs = [...REGISTRE_OBJETS.keys()].filter((o) => enVente.includes(o) && p.reglages.objets[o]?.actif !== false && !p.reglages.objets[o]?.hors_station);
   return p.rng
     .melanger(actifs)
     .slice(0, p.reglages.boutique.objets_proposes)
@@ -98,29 +100,38 @@ export function offresPubliques(p: Partie): { objet: IdObjet; prix: number; stoc
   });
 }
 
-/** Vrai si le joueur peut acheter au moins une offre de la Station (sinon la fenêtre ne s’ouvre pas). */
+/** Vrai si le joueur peut acheter au moins une offre de la Station (sinon elle ne se propose pas). */
 export function peutAcheterStation(p: Partie, j: JoueurEtat): boolean {
   return offresPourJoueur(p, j).some((o) => o.achetable);
 }
 
 /**
- * Le pion s’arrête-t-il à cette Station alors qu’il ne fait que passer ? Seulement s’il peut acheter quelque chose, et une
- * fois par tour : toutes les Stations de la manche vendent la même offre.
+ * Propose-t-on cette Station ? Seulement si le joueur peut y acheter quelque chose, et une fois par tour : toutes les
+ * Stations de la manche vendent la même offre.
  */
 export function halteStation(p: Partie, j: JoueurEtat, caseId: IdCase): boolean {
-  return p.graphe.type(caseId) === "boutique" && !j.tour.presentStation && peutAcheterStation(p, j);
+  return typeCase(p, caseId) === "boutique" && !j.tour.presentStation && peutAcheterStation(p, j);
 }
 
-/** Ouvre la fenêtre d’achat du joueur actif ; le minuteur est posé par l’étape « station ». */
+/** Ouvre la fenêtre d’achat du joueur actif. */
 export function ouvrirFenetreStation(p: Partie): void {
   const station = p.s.station;
   if (!station) return;
   station.ouverte = true;
-  station.fenetreFinA = p.horloge.maintenant() + dureeMs("achat_max");
+  station.regarde = null;
+}
+
+/** L’acheteur regarde un objet sur son téléphone (null : plus aucun) : la télé le montre. */
+export function regarderStation(p: Partie, j: JoueurEtat, objet: IdObjet | null): void {
+  const station = p.s.station;
+  if (!station || !fenetreStationOuverte(p, j)) throw new ErreurJeu("hors_phase", "La boutique n’est pas ouverte pour toi.");
+  if (objet !== null && !station.offres.some((o) => o.objet === objet)) throw new ErreurJeu("objet_inconnu", "Cet objet n’est pas proposé.");
+  station.regarde = objet;
+  p.signaler();
 }
 
 export function acheterStation(p: Partie, j: JoueurEtat, objet: IdObjet): void {
-  if (!fenetreStationOuverte(p, j)) throw new ErreurJeu("hors_phase", "La Station n’est pas ouverte pour toi.");
+  if (!fenetreStationOuverte(p, j)) throw new ErreurJeu("hors_phase", "La boutique n’est pas ouverte pour toi.");
   const offre = offresPourJoueur(p, j).find((o) => o.objet === objet);
   if (!offre) throw new ErreurJeu("objet_inconnu", "Cet objet n’est pas proposé.");
   if (!offre.achetable) throw new ErreurJeu("achat_refuse", `${offre.raison ?? "Achat impossible"}.`);
@@ -131,7 +142,7 @@ export function acheterStation(p: Partie, j: JoueurEtat, objet: IdObjet): void {
 }
 
 export function fermerStationJoueur(p: Partie, j: JoueurEtat): void {
-  if (!fenetreStationOuverte(p, j)) throw new ErreurJeu("hors_phase", "La Station n’est pas ouverte pour toi.");
+  if (!fenetreStationOuverte(p, j)) throw new ErreurJeu("hors_phase", "La boutique n’est pas ouverte pour toi.");
   j.tour.stationFerme = true;
   p.signaler();
   verifierFermetureStation(p);
@@ -150,7 +161,7 @@ export function fermerStation(p: Partie): void {
   if (!station?.ouverte) return;
   const avant = p.s.compteurEvenements;
   station.ouverte = false;
-  station.fenetreFinA = null;
+  station.regarde = null;
   const ordre = new Map(p.s.ordrePriorite.map((id, i) => [id, i]));
   const presents = station.presents.map((id) => p.joueur(id)).sort((a, b) => (ordre.get(a.id) ?? 99) - (ordre.get(b.id) ?? 99));
   for (const j of presents) {
@@ -167,8 +178,8 @@ export function fermerStation(p: Partie): void {
       j.tour.valeurRattrapage += remise;
       p.evenement({ type: "pieces", joueurId: j.id, delta: -prix, raison: "Station" });
       p.evenement({ type: "objet_gagne", joueurId: j.id, source: "station" });
-      if (p.s.phase === "tour_joueur" && p.s.etape === "station") presenterNotionSiNouvelle(p, "objets");
-      if (remise > 0) p.evenement({ type: "rattrapage", joueurId: j.id, description: `Remise de rattrapage : ${remise} pièce${remise > 1 ? "s" : ""} de moins à la Station.` });
+      if (p.s.phase === "tour_joueur" && p.s.etape === "station") presenterNotion(p, "objets");
+      if (remise > 0) p.evenement({ type: "rattrapage", joueurId: j.id, description: `Remise de rattrapage : ${remise} pièce${remise > 1 ? "s" : ""} de moins à la boutique.` });
     }
     j.tour.stationDemandes = [];
     j.tour.stationFerme = true;

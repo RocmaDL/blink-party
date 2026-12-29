@@ -80,9 +80,13 @@ class Ecran {
 
   jouer(): void {
     const a = this.prive?.actionAttendue;
-    if (a?.type === "de_ordre" || (a?.type === "mon_tour" && !a.deJaLance)) this.room.send("action", { type: "lancer_de" });
+    if (a?.type === "de_ordre" || ((a?.type === "mon_tour" || a?.type === "duel") && !a.deJaLance)) this.room.send("action", { type: "lancer_de" });
     else if (a?.type === "route") this.room.send("action", { type: "choisir_route", direction: a.parDefaut });
+    else if (a?.type === "blink") this.room.send("action", { type: "repondre_blink", acheter: true });
+    else if (a?.type === "halte") this.room.send("action", { type: "repondre_halte", entrer: true });
     else if (a?.type === "station") this.room.send("action", { type: "station_fermer" });
+    else if (a?.type === "attraction") this.room.send("action", { type: "choisir_attraction", option: "passer" });
+    else if (a?.type === "evenement") this.room.send("action", { type: "repondre_evenement", option: a.options[0]?.id });
     else if (a?.type === "objet_gratuit") this.room.send("action", { type: "choisir_objet_gratuit", objet: a.propositions[0] });
   }
 }
@@ -132,7 +136,7 @@ describe.skipIf(!existsSync(CLIENT_MCP))("outil de secours de bout en bout", () 
     rmSync(dossier, { recursive: true, force: true });
   });
 
-  it("dépanne une partie et la mène au podium", { timeout: 60_000 }, async () => {
+  it("dépanne une partie et la mène au podium", { timeout: 180_000 }, async () => {
     const client = new Client(`ws://127.0.0.1:${port}`);
     expect(await outil("voir_partie", {}, "refus")).toContain("Aucune partie n’est ouverte");
 
@@ -153,17 +157,19 @@ describe.skipIf(!existsSync(CLIENT_MCP))("outil de secours de bout en bout", () 
     // Lou garde son dé en main : son premier tour attend.
     lou.joue = false;
     await attendre(() => lou.prive?.actionAttendue?.type === "de_ordre", "dé d’ordre");
-    lou.jouer();
     const partie = () => jeu.parties.get(code) as Partie;
     const pieces = (e: Ecran, pseudo = "Lou") => e.etat?.joueurs.find((j) => j.pseudo === pseudo)?.pieces as number;
-    await attendre(() => lou.prive?.actionAttendue?.type === "mon_tour", "tour de Lou", 20_000);
+    await attendre(() => {
+      if (lou.prive?.actionAttendue?.type === "de_ordre") lou.jouer(); // et de nouveau après une égalité
+      return lou.prive?.actionAttendue?.type === "mon_tour";
+    }, "tour de Lou", 20_000);
 
     // 1. Pause : plus rien ne bouge, le téléphone est refusé avec une phrase.
     expect(await outil("mettre_en_pause", { message: "Petit souci de pièces." })).toContain("EN PAUSE");
     await attendre(() => [tele, ...tels].every((e) => e.etat?.pause?.message === "Petit souci de pièces."), "pause sur tous les écrans");
     const fige = JSON.stringify([tele.etat?.phase, tele.etat?.etape, tele.etat?.joueurActifId]);
     lou.jouer();
-    await dormir(800); // vingt-quatre secondes de jeu : le tour serait joué d’office
+    await dormir(800); // vingt-quatre secondes de jeu
     expect(JSON.stringify([tele.etat?.phase, tele.etat?.etape, tele.etat?.joueurActifId])).toBe(fige);
     expect(lou.erreurs.at(-1)).toContain("en pause");
 
@@ -178,10 +184,12 @@ describe.skipIf(!existsSync(CLIENT_MCP))("outil de secours de bout en bout", () 
     await outil("corriger_joueur", { joueur: "Lou", blinks: 4, pieces: -500, raison: "faute de frappe" }, "refus");
     expect(await outil("corriger_joueur", { joueur: "Lou", pieces: -199, raison: "faute de frappe" }, "refus")).toContain("n’a que");
 
-    // 3. Reprise, puis blocage : on perd les minuteurs, comme le ferait un bug, et personne ne joue.
+    // 3. Reprise, puis blocage : Lou lance son dé et les minuteurs se perdent, comme le ferait un bug. (Attendre un joueur
+    // n’est pas un blocage : le plateau n’a pas de délai.)
     await outil("reprendre");
     await attendre(() => tele.etat?.pause === null, "reprise à la télé");
     const p = partie();
+    p.agir(lou.prive!.joueurId, { type: "lancer_de" });
     p.annulerMinuteurs();
     for (const m of p.minuteursBots) m.annuler();
     expect(await outil("voir_partie")).toContain("BLOQUÉE");
@@ -197,7 +205,11 @@ describe.skipIf(!existsSync(CLIENT_MCP))("outil de secours de bout en bout", () 
     const caseAvant = tele.etat?.joueurs.find((j) => j.pseudo === "Lou")?.position;
     lou.jouer();
     await attendre(() => des().length === dejaLances + 1, "dé de Lou");
-    await attendre(() => tele.etat?.joueurActifId !== lou.prive?.joueurId, "tour suivant", 20_000);
+    // Sa case peut lui poser une question (route, Blink, boutique, duel). Le plateau n’a pas de délai : Lou répond.
+    await attendre(() => {
+      if (lou.prive?.actionAttendue && lou.prive.actionAttendue.type !== "mon_tour") lou.jouer();
+      return tele.etat?.joueurActifId !== lou.prive?.joueurId;
+    }, "tour suivant", 20_000);
     await outil("mettre_en_pause");
     const ligne = (await outil("lister_sauvegardes")).split("\n").filter((l) => l.includes("tour de Lou")).at(-1) as string;
     const numero = Number(/n° (\d+)/.exec(ligne)?.[1]);

@@ -2,6 +2,8 @@
 // Durées du serveur : `apps/server/src/moteur/reglages.ts` (`bonusIntroMs`, `bonusParCategorieMs`, `tirageMs`) et
 // `REVELATION_GAGNANT_MS` (`fin-moteur.ts`), instant où le serveur ajoute le +1 Blink au compteur du gagnant.
 
+import type { Evenement } from "@blink/shared";
+
 export const FILANTS_INTRO_MS = 4000;
 export const FILANTS_PAR_CATEGORIE_MS = 15_000;
 export const FILANTS_TIRAGE_MS = 8000;
@@ -36,6 +38,20 @@ export function etapeFilants(ecouleMs: number, nbCategories: number): EtapeFilan
   if (dans >= FILANTS_GAGNANT_MS) return { moment: "gagnant", index, dansMoment: dans - FILANTS_GAGNANT_MS };
   if (dans >= FILANTS_PODIUM_MS) return { moment: "podium", index, dansMoment: dans - FILANTS_PODIUM_MS };
   return { moment: "regle", index, dansMoment: dans };
+}
+
+/**
+ * Pourquoi chaque Blink filant va à son gagnant, par catégorie : le serveur l’écrit dans la scène `blink_filant`. Il ne va pas
+ * toujours au premier : qui en a déjà un laisse la place au suivant. Vide après un rechargement de la télé.
+ */
+export function phrasesFilants(evenements: readonly Evenement[]): Map<string, string> {
+  const phrases = new Map<string, string>();
+  for (const e of evenements) {
+    if (e.type !== "scene" || e.nom !== "blink_filant") continue;
+    const { categorie, phrase } = e.donnees ?? {};
+    if (typeof categorie === "string" && typeof phrase === "string") phrases.set(categorie, phrase);
+  }
+  return phrases;
 }
 
 /** Nombre de marches visibles pendant le podium (de la 3e vers la 1re), au plus `nbTop`. */

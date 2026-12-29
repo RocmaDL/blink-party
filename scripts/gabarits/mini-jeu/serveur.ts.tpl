@@ -2,8 +2,8 @@
 // Contrat : docs/mini-jeux/README.md. Critères de qualité : docs/mini-jeux/normes.md.
 // Un mini-jeu JOUE ; le moteur décide de ce que ça rapporte. Il ne touche jamais aux pièces, Blinks, objets ni au plateau.
 //
-// Jeu d’exemple : la télé montre une addition, chacun envoie le total, les trois plus proches marquent des points. On
-// enchaîne les questions sur 5 minutes au moins (./manches.ts), et la dernière compte double.
+// Jeu d’exemple : la télé montre une addition, chacun envoie le total, les trois plus proches marquent des points. Six
+// questions, et la dernière compte double. À l’entraînement (`ctx.entrainement`), une seule, pour de faux.
 // TODO : remplacer ce jeu par le tien (garder la structure : bot, intro, jeu, terminer, résultats).
 import {
   ID___UPPER__,
@@ -17,15 +17,15 @@ import {
 } from "@blink/shared";
 import type { BotMiniJeu, ContexteMiniJeu, IdJoueur, InstanceMiniJeu, ModuleMiniJeu, ResultatMiniJeu } from "./contrat.js";
 import { issueDuClassement } from "./classement.js";
-import { avancement, dureeJeuPour, estDerniereManche } from "./manches.js";
+import { ACTION_MIN_MS, avancementManche, derniereManche, dureeJeuManches } from "./manches.js";
 import { S } from "./schema.js";
 
-// TODO : durées d’une question et de sa réponse. Une question s’arrête dès que tous ont répondu : c’est leur nombre qui
-// s’adapte, pour que le jeu dure 5 minutes au moins (300 à 390 s de jeu, 420 s au plus tout compris).
-const QUESTION_MS = 20_000;
+// TODO : nombre de questions. Peu, et chacune prend son temps : 60 s au moins pour répondre, et on passe à la suite dès que
+// tout le monde a répondu. `dureeJeuManches` en tire le garde-fou à déclarer.
+const QUESTIONS = 6;
+const QUESTION_MS = ACTION_MIN_MS;
 const REVELATION_MS = 5_000;
-const DUREES = { mancheMaxMs: QUESTION_MS + REVELATION_MS, finaleMinMs: REVELATION_MS, finaleMaxMs: QUESTION_MS + REVELATION_MS };
-const DUREE_JEU_S = dureeJeuPour(DUREES);
+const DUREE_JEU_S = dureeJeuManches(QUESTIONS, QUESTION_MS + REVELATION_MS);
 /** Points du plus proche, du deuxième et du troisième. Doublés à la dernière question : on peut encore repasser devant. */
 const POINTS = [3, 2, 1];
 // TODO : la règle tient en une phrase, le rappel (jeu déjà joué) est plus court encore.
@@ -84,6 +84,7 @@ export const __CAMEL__: ModuleMiniJeu = {
     // TODO : 3 à 8 joueurs (ou un minimum et un maximum que ton jeu assume).
     joueursMin: 3,
     joueursMax: 8,
+    manches: QUESTIONS,
     dureeJeuSecondes: DUREE_JEU_S,
     dureeMaxSecondes: DUREE_JEU_S + 30, // l’explication (15 s) et les résultats (15 s)
     retourAutorise: true,
@@ -101,13 +102,12 @@ export const __CAMEL__: ModuleMiniJeu = {
     const scores = new Map<IdJoueur, number>(); // seulement ceux qui ont marqué
     const justes = new Map<IdJoueur, number>();
     let etape: "attente" | "question" | "revelation" | "fini" = "attente";
-    let debutJeuA = 0;
     let minuteur: { annuler(): void } | null = null;
     let classement: IdJoueur[] = ids;
     let issue: IssueMiniJeu = { gagnant: false, departage: PERSONNE };
 
     const courante = (): Question | undefined => questions.at(-1);
-    const enTete = (q: Question): Tour__PASCAL__ => ({ manche: questions.length, derniere: q.derniere });
+    const enTete = (q: Question): Tour__PASCAL__ => ({ manche: questions.length, manches: ctx.manches, derniere: q.derniere });
 
     /** Réponses de la question, de la plus proche à la plus lointaine, puis ceux qui n’ont rien envoyé. */
     const depouiller = (q: Question) =>
@@ -157,20 +157,22 @@ export const __CAMEL__: ModuleMiniJeu = {
 
     /** Question suivante, ou fin du jeu après la dernière (et tout de suite s’il n’y a plus personne à attendre). */
     const suite = (): void => {
-      if (courante()?.derniere || ctx.presents().size === 0) {
+      if (derniereManche(ctx, questions.length) || ctx.presents().size === 0) {
         etape = "fini";
         ctx.signaler.jeuTermine();
         return;
       }
       // Tout hasard passe par ctx.alea (dérivé de la graine du moteur), jamais Math.random().
-      // TODO : ce qui fait monter ta partie. Ici, trois nombres à additionner au début, puis quatre, puis cinq.
-      const combien = 3 + Math.floor(avancement(ctx, debutJeuA) * 2.99);
+      const numero = questions.length + 1;
+      // TODO : ce qui fait monter ta partie. Ici, trois nombres à additionner au début, puis quatre, puis cinq. À
+      // l’entraînement, l’avancement reste à 0 : la question est facile.
+      const combien = 3 + Math.floor(avancementManche(ctx, numero) * 2.99);
       const nombres = Array.from({ length: combien }, () => ctx.alea.entier(6, Math.floor(__UPPER___MAX / combien) - 2));
       const maintenant = ctx.horloge.maintenant();
       questions.push({
         nombres,
         total: nombres.reduce((somme, n) => somme + n, 0),
-        derniere: estDerniereManche(ctx, DUREES),
+        derniere: !ctx.entrainement && derniereManche(ctx, numero), // rien ne compte double à l’entraînement
         // Jamais au-delà de la fin imposée par le moteur, qui peut raccourcir la phase.
         finA: Math.min(maintenant + QUESTION_MS, ctx.finJeuA() ?? Infinity),
         reponses: new Map(),
@@ -209,7 +211,6 @@ export const __CAMEL__: ModuleMiniJeu = {
       },
 
       demarrerJeu() {
-        debutJeuA = ctx.horloge.maintenant();
         suite();
       },
 
@@ -256,7 +257,7 @@ export const __CAMEL__: ModuleMiniJeu = {
         return {
           classement,
           stats: Object.fromEntries(classement.map((id) => [id, { score: scores.get(id) ?? 0, justes: justes.get(id) ?? 0 }])),
-          faitsMarquants: [`${questions.length} additions en 5 minutes.`],
+          faitsMarquants: [`${justes.size} ${justes.size > 1 ? "joueurs sont tombés" : "joueur est tombé"} juste au moins une fois.`],
         };
       },
 

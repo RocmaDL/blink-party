@@ -37,7 +37,7 @@ export function useClavier(ref: RefObject<HTMLElement | null>): void {
   }, [ref]);
 }
 
-/** Les images d’objets (10 Ko chacune) arrivent pendant le lobby : la Station et le choix avant le dé s’affichent d’un coup. */
+/** Les images d’objets (10 Ko chacune) arrivent pendant le lobby : la boutique et le choix avant le dé s’affichent d’un coup. */
 export function usePrechargerObjets(ids: readonly string[]): void {
   useEffect(() => {
     for (const id of ids) new Image().src = `/objets/${id}.webp`;
