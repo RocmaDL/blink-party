@@ -9,7 +9,7 @@ import { Mira } from "../da";
 import { chargerConfig, urlServeurHttp } from "../lib/config";
 import { modeleDuSouvenir, pngSouvenirMeme, SouvenirMeme } from "../mini-jeux/meme-pas-peur/SouvenirMeme";
 import { pngSouvenirDessin, SouvenirDessin } from "../mini-jeux/trait-pour-trait/SouvenirDessin";
-import { decrireSouvenir, lireAlbum, nomDeFichier, sousTitreAlbum, type LectureAlbum } from "./album";
+import { decrireSouvenir, lireAlbum, nomDeFichier, sousTitreAlbum, type LectureAlbum } from "./lecture-album";
 import "./souvenirs.css";
 
 /** L’image d’un modèle de mème passe par le serveur de jeu : sans lui, le téléphone ne pourrait pas l’enregistrer. */

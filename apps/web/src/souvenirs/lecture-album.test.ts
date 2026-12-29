@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { AlbumSouvenirs } from "@blink/shared";
-import { decrireSouvenir, lireAlbum, nomDeFichier, sousTitreAlbum } from "./album.ts";
+import { decrireSouvenir, lireAlbum, nomDeFichier, sousTitreAlbum } from "./lecture-album.ts";
 
 const dessin = { id: "1", genre: "dessin" as const, titre: "Chat perché", auteur: { pseudo: "Léa", couleur: "mandarine" as const }, donnees: {} };
 const meme = { ...dessin, id: "2", genre: "meme" as const, titre: "« OK » 👵🏻 à une photo de 2014, dans le groupe de famille" };
