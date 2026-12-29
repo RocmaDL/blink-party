@@ -83,6 +83,22 @@
 
 /* ---------- Une case de la carte ---------- */
 .carte-aide { flex: none; display: flex; align-items: center; justify-content: center; gap: var(--e-2); min-height: 48px; padding: var(--e-1) var(--tel-marge); font: 700 16px/1.25 var(--police-texte); color: var(--texte-doux); }
+.carte-aide span { display: inline-flex; align-items: center; gap: var(--e-2); white-space: nowrap; }
+.carte-aide > span + span { margin-left: var(--e-3); }
+.carte-aide__trait { flex: none; width: 26px; height: 8px; border-radius: 4px; background: var(--c-blink); }
+.carte-pied { flex: none; border-top: 3px solid var(--trait-discret); }
+.raccourcis { display: flex; flex-wrap: wrap; gap: var(--e-2); padding: 0 var(--e-2) var(--e-2); }
+.raccourci { flex: 1 1 150px; min-width: 0; min-height: 56px; display: flex; align-items: center; justify-content: center; gap: var(--e-2); padding: var(--e-1) var(--e-2); border: 3px solid var(--c-trait); border-radius: var(--r-bouton); background: var(--c-nuit); color: var(--texte); text-align: left; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.raccourci b { display: block; font: 800 17px/1.15 var(--police-titre); letter-spacing: var(--approche-titre); color: var(--texte); }
+.raccourci__mots { min-width: 0; font: 700 16px/1.2 var(--police-texte); color: var(--texte-doux); }
+/* La même courbe fléchée que sur la carte : on reconnaît la navette sans la lire. */
+.raccourci__vol { flex: none; width: 26px; height: 26px; fill: none; stroke: var(--c-argent); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+/* Petit téléphone : les deux meilleurs, la carte garde sa place. */
+@media (max-height: 640px) { .raccourci:nth-child(n + 3) { display: none; } }
+.raccourci--utile { border-color: var(--c-blink); }
+.raccourci--utile .raccourci__mots { color: var(--c-blink); }
+.raccourci--utile .raccourci__vol { stroke: var(--c-blink); }
+.raccourci[aria-pressed="true"] { background: var(--surface); border-color: var(--c-lampe); }
 .carte-aide__rond { flex: none; width: 18px; height: 18px; border: 4px solid var(--joueur); border-radius: 50%; }
 .fiche-case { flex: none; max-height: 46%; overflow-y: auto; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: var(--e-3); padding: var(--e-3) var(--e-2) var(--e-3) var(--e-4); border-top: 3px solid var(--joueur); background: var(--surface); animation: fiche-case var(--d-court) var(--courbe-sortie); }
 @keyframes fiche-case { from { transform: translateY(16px); } to { transform: none; } }

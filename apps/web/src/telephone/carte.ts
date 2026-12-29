@@ -63,14 +63,44 @@ export function suivre(s: Suivi, e: EtatPublic): Suivi {
 export const estOuvert = (l: Plateau["liens"][number], navettes: readonly number[], cote: CoteTournesol | null = null): boolean =>
   (l.navette === undefined || navettes.includes(l.navette)) && (l.aiguillage === undefined || cote === null || l.aiguillage === cote);
 
+const REBOURS = new WeakMap<object, Plateau>();
+
+/** Le même plateau parcouru à reculons : ni navette, ni Tournesol, et la place de départ se quitte toujours par l’avant (comme au serveur). */
+export function aRebours(plateau: Plateau): Plateau {
+  const garde = REBOURS.get(plateau);
+  if (garde) return garde;
+  const departs = new Set(plateau.cases.filter((c) => c.type === "depart").map((c) => c.id));
+  const liens = plateau.liens.flatMap((l) => departs.has(l.de) ? [{ de: l.de, vers: l.vers }] : l.sensUnique ? [] : [{ de: l.vers, vers: l.de }]);
+  const retourne = { ...plateau, liens };
+  REBOURS.set(plateau, retourne);
+  return retourne;
+}
+
+/** Les cases au plus court et vers l’avant, départ et arrivée compris, par les routes ouvertes. Null si on ne peut pas y aller. */
+export function cheminCourt(plateau: Pick<Plateau, "liens">, de: IdCase | null, vers: IdCase, navettes: readonly number[], cote: CoteTournesol | null = null): IdCase[] | null {
+  if (de === null) return null;
+  const venue = new Map<IdCase, IdCase | null>([[de, null]]);
+  let bord = [de];
+  while (bord.length > 0 && !venue.has(vers)) {
+    bord = bord.flatMap((c) => plateau.liens.filter((l) => l.de === c && !venue.has(l.vers) && estOuvert(l, navettes, cote)).map((l) => (venue.set(l.vers, c), l.vers)));
+  }
+  if (!venue.has(vers)) return null;
+  const cases: IdCase[] = [];
+  for (let c: IdCase | null = vers; c !== null; c = venue.get(c) ?? null) cases.unshift(c);
+  return cases;
+}
+
+/** Les navettes qu’on peut prendre avec `pas` cases à parcourir : s’envoler en coûte une. Au-delà, le quai aura changé d’ici là. */
+export function navettesAPortee(plateau: Pick<Plateau, "liens">, de: IdCase | null, navettes: readonly number[], cote: CoteTournesol | null, pas: number): number[] {
+  return plateau.liens.flatMap((l) => {
+    if (l.navette === undefined || !navettes.includes(l.navette)) return [];
+    const loin = distance(plateau, de, l.de, navettes, cote);
+    return loin !== null && loin < pas ? [l.navette] : [];
+  });
+}
+
 /** Nombre de cases, au plus court et vers l’avant, par les routes ouvertes. Null si on ne peut pas y aller. */
 export function distance(plateau: Pick<Plateau, "liens">, de: IdCase | null, vers: IdCase, navettes: readonly number[], cote: CoteTournesol | null = null): number | null {
-  if (de === null) return null;
-  let bord = [de];
-  const vus = new Set(bord);
-  for (let n = 0; bord.length > 0; n++) {
-    if (bord.includes(vers)) return n;
-    bord = bord.flatMap((c) => plateau.liens.filter((l) => l.de === c && !vus.has(l.vers) && estOuvert(l, navettes, cote)).map((l) => (vus.add(l.vers), l.vers)));
-  }
-  return null;
+  const cases = cheminCourt(plateau, de, vers, navettes, cote);
+  return cases && cases.length - 1;
 }

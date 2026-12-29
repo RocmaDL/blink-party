@@ -13,8 +13,8 @@ import { FicheObjet } from "./FicheObjet";
 import { IconeCase, NOM_CASE } from "./IconeCase";
 import { CartePartie, plateauDe } from "./CartePartie";
 import type { Cliche } from "./carte";
-import { navettesAQuai } from "./parcours";
-import { actionChoisirRoute, choixDeRoute, notesDeRoute, tracerRoute } from "./tour";
+import { estArrivee, navettesAQuai } from "./parcours";
+import { actionChoisirRoute, blinkParRoute, choixDeRoute, notesDeRoute, tracerRoute } from "./tour";
 
 type Action<T extends ActionAttendue["type"]> = Extract<ActionAttendue, { type: T }>;
 
@@ -32,9 +32,11 @@ export function Route({ action, etat, moi, montre }: { action: Action<"route">; 
   const { tournesol, pousses = [], peage, citerne } = etat.plateau;
   // Trop pauvre pour tourner le Tournesol : à la Clairière, la route ouverte est la seule, donc certaine.
   const cote = tournesol && moi.pieces < tournesol.prix ? tournesol.cote : null;
-  const routes = choixDeRoute(action).map((c, i) => {
+  const proposees = choixDeRoute(action);
+  const blinks = blinkParRoute(plateau, moi.position, proposees.map((c) => c.prochaineCase), etat.plateau.caseBlink, navettesAQuai(etat), tournesol?.cote ?? null, Math.max(...proposees.map((c) => c.chemin.length)));
+  const routes = proposees.map((c, i) => {
     const trace = tracerRoute(plateau, c.chemin, etat.plateau.caseBlink, navettesAQuai(etat), moi.position, cote);
-    const notes = notesDeRoute(trace, { manque, nom: c.nom, moi, joueurs: etat.joueurs, pousses, peage, citerne });
+    const notes = notesDeRoute(trace, { manque, nom: c.nom, moi, joueurs: etat.joueurs, pousses, peage, citerne, duels: estArrivee(etat, "attractions"), ...blinks[i] });
     return { ...c, lettre: LETTRES[i] ?? String(i + 1), trace, notes };
   });
   const partir = (id: string) => {

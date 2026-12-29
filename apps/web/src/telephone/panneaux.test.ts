@@ -127,8 +127,8 @@ describe("panneaux du plateau", () => {
 
   it("à la Clairière, chaque voie dit où elle mène, et celle du Tournesol ce qu’elle coûte", () => {
     const html = ecran("tel-route-tournesol");
-    assert.match(bouton(html, "Route A").nom, /^Route A\u00A0: Vers le Verger, arrivée/);
-    assert.match(bouton(html, "Route B").nom, /Tourner le Tournesol, 5\u00A0pièces, vers l’Observatoire/);
+    assert.match(bouton(html, "Route A").nom, /^Route A\u00A0: Vers le Verger, Blink à \d+\u00A0cases, arrivée/);
+    assert.match(bouton(html, "Route B").nom, /Tourner le Tournesol, 5\u00A0pièces, vers l’Observatoire, Blink à 7\u00A0cases, le plus court/);
   });
 
   it("une route annonce la Pousse d’un autre et le duel qui attend au bout", () => {
@@ -178,11 +178,19 @@ describe("panneaux du plateau", () => {
     assert.deepEqual(sur("tel-pari-avance"), [], "le dé est parti : rien que des paris d’avance");
   });
 
+  it("juste avant de lancer, le raccourci à portée se dit en une ligne, et la carte le nomme", () => {
+    assert.match(texte(ecran("tel-mon-tour-raccourci")), /Raccourci\u00A0: navette avec un\u00A04 ou plus\./);
+    assert.doesNotMatch(texte(ecran("tel-mon-tour")), /Raccourci/);
+    const html = ecran("tel-carte-raccourci");
+    assert.match(bouton(html, "Au prochain tour, navette vers le Verger").nom, /\d+\u00A0cases de moins jusqu’au Blink\. À portée avec un\u00A04 ou plus\./);
+    assert.match(html, /bp-mini-carte__itineraire--blink/);
+  });
+
   it("la carte rouverte montre encore la case qu’on y avait touchée", () => {
     const { etat, prive } = lire("tel-au-tour-de");
     const rouvrir = (choisie: string | null) => texte(renderToStaticMarkup(createElement(CarteParcours, { etat, montre: debuterSuivi(etat).montre, moi: etat.joueurs.find((j) => j.id === prive.joueurId)!, memoire: { lire: () => ({ vue: null, choisie }), garder: () => undefined } })));
     assert.match(rouvrir(etat.plateau.caseBlink), /Le Blink est ici/);
-    assert.match(rouvrir(null), /Touche une case\./);
+    assert.match(rouvrir(null), /Blink à \d+\u00A0cases.*Ton prochain dé.*Verger/);
   });
 
   it("aucun compte à rebours pendant le parcours, même si le serveur en annonçait un", () => {
@@ -212,7 +220,8 @@ describe("panneaux du plateau", () => {
 
   it("la carte dit la Citerne et la route ouverte aux lecteurs d’écran", () => {
     const carte = /aria-label="(Carte du plateau[^"]*)"/.exec(ecran("tel-au-tour-de"))?.[1] ?? "";
-    assert.match(carte, /Le Tournesol ouvre la route vers le Verger/);
+    // Il a déjà joué : sa carte montre le côté que son prochain dé trouvera.
+    assert.match(carte, /Le Tournesol ouvre la route vers l’Observatoire/);
     assert.match(carte, /17\u00A0pièces dans la Citerne/);
   });
 

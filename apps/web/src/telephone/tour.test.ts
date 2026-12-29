@@ -11,6 +11,37 @@ const prive = (joueurId: string, a: ActionAttendue) => ({ joueurId, actionAttend
 const monTour: ActionAttendue = { type: "mon_tour", objetsUtilisables: ["bouclier"], deJaLance: false };
 const route: ActionAttendue = { type: "route", choix: [{ direction: "P6", libelle: "Continuer", chemin: ["P6", "P7", "P8"] }, { direction: "Q1", libelle: "Raccourci", chemin: ["Q1", "Q2"] }], parDefaut: "P6" };
 
+describe("quelle route mène au Blink", () => {
+  const liens = [["A", "B"], ["B", "C"], ["C", "D"], ["D", "Z"], ["A", "X"], ["X", "Z"]].map(([de, vers]) => ({ de: de!, vers: vers! })) as Plateau["liens"];
+  const plateau = { liens: [...liens, { de: "C", vers: "Z", navette: 1, sensUnique: true }] } as Pick<Plateau, "liens">;
+
+  it("compte les cases de chaque côté et désigne la plus courte", () => {
+    assert.deepEqual(T.blinkParRoute(plateau, "A", ["B", "X"], "Z", [], null, 6), [{ blinkA: 4, plusCourt: false }, { blinkA: 2, plusCourt: true }]);
+  });
+
+  it("à égalité, aucune n’est « le plus court »", () => {
+    assert.deepEqual(T.blinkParRoute(plateau, "A", ["X", "X"], "Z", [], null, 6).map((r) => r.plusCourt), [false, false]);
+  });
+
+  it("une navette ne compte que si le dé en cours l’atteint", () => {
+    assert.equal(T.blinkParRoute(plateau, "A", ["B", "X"], "Z", [1], null, 3)[0]!.blinkA, 3);
+    assert.equal(T.blinkParRoute(plateau, "A", ["B", "X"], "Z", [1], null, 2)[0]!.blinkA, 4);
+  });
+
+  it("à reculons ou plateau inconnu : on ne dit rien", () => {
+    assert.deepEqual(T.blinkParRoute(plateau, "D", ["C"], "Z", [], null, 6), [{ blinkA: null, plusCourt: false }]);
+    assert.equal(T.blinkParRoute(null, "A", ["B"], "Z", [], null, 6)[0]!.blinkA, null);
+  });
+
+  it("la distance s’écrit en premier, sauf quand la route passe par le Blink", () => {
+    const e = (id: string, blink = false) => ({ id, type: "bleue" as const, blink });
+    const route = { etapes: [e("B"), e("C")], certaines: 1 };
+    assert.deepEqual(T.notesDeRoute(route, { manque: 5, blinkA: 7, plusCourt: true }), ["Blink à 7\u00A0cases, le plus court"]);
+    assert.deepEqual(T.notesDeRoute(route, { manque: 5, blinkA: 12 }), ["Blink à 12\u00A0cases"]);
+    assert.deepEqual(T.notesDeRoute({ etapes: [e("B", true)], certaines: 1 }, { manque: 0, blinkA: 1 }), ["Tu peux y acheter le Blink"]);
+  });
+});
+
 describe("téléphone au tour par tour", () => {
   it("pas_d_action_hors_de_mon_tour : un téléphone non actif ne reçoit aucune action de tour", () => {
     for (const a of [monTour, route, { type: "station", offres: [], achatsRestants: 1 } as ActionAttendue, { type: "cible", objet: "ancre", ciblesPossibles: [] } as ActionAttendue, { type: "attraction", attraction: { id: "serre" } } as ActionAttendue, { type: "blink", prix: 20, pieces: 25, reste: 2 } as ActionAttendue, { type: "halte", lieu: "serre", nom: "La Serre", description: "", enPassant: true } as ActionAttendue]) {
@@ -143,6 +174,15 @@ describe("téléphone au tour par tour", () => {
     assert.deepEqual(T.notesDeRoute({ etapes: [e("citerne", false, "C0")], certaines: 1 }, { manque: null, moi, joueurs, citerne: 23 }), ["Tu vides la Citerne\u00A0: +23\u00A0pièces", "Duel contre Nina"]);
     assert.deepEqual(T.notesDeRoute({ etapes: [e("citerne", false, "C0"), e("bleue")], certaines: 2 }, { manque: null, moi, joueurs, citerne: 23 }), [], "passer sur la Citerne ne donne rien");
     assert.deepEqual(T.notesDeRoute({ etapes: [e("bleue", false, "P1"), e("bleue", false, "P2")], certaines: 1 }, { manque: null, moi, joueurs }), ["Autre choix en route"], "arrivée incertaine : pas de promesse");
+  });
+
+  it("aucun duel promis avant qu’ils soient ouverts, ni contre un joueur en veille ou pas encore entré", () => {
+    const trace = { etapes: [e("bleue", false, "P2")], certaines: 1 };
+    const tom = { id: "c", pseudo: "Tom", position: "P2", pieces: 30 };
+    const lea = { id: "b", pseudo: "Léa", position: "P2", pieces: 4 };
+    assert.deepEqual(T.notesDeRoute(trace, { manque: null, moi, joueurs: [tom], duels: false }), []);
+    assert.deepEqual(T.notesDeRoute(trace, { manque: null, moi, joueurs: [{ ...tom, effets: ["veille"] }, lea] as never }), ["Duel contre Léa"]);
+    assert.deepEqual(T.notesDeRoute(trace, { manque: null, moi, joueurs: [{ ...tom, effets: ["arrive_au_prochain_tour"] }] as never }), []);
   });
 
   it("la Graine reste visible, avec sa raison quand la case ne convient pas", () => {

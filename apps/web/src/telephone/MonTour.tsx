@@ -4,7 +4,7 @@ import { useContext, useEffect, useState } from "react";
 import { dureeMs, type ActionAttendue, type EtatPrive, type EtatPublic, type IdObjet, type JoueurPublic } from "@blink/shared";
 import { Bouton, Choix, DemandeAction } from "../composants";
 import { OBJET } from "../lib/libelles";
-import { phraseBlink, plateauDe } from "./CartePartie";
+import { phraseBlink, phraseRaccourci, plateauDe } from "./CartePartie";
 import type { Cliche } from "./carte";
 import { EcranAction, LienContexte, rappelEvenement, useEnvoi } from "./commun";
 import { BoutonDe, Cube } from "./De3D";
@@ -97,7 +97,7 @@ export function MonTour({ etat, prive, moi, action, montre }: { etat: EtatPublic
   }
 
   const jouer = (id: IdObjet) => envoyer(id, { type: "utiliser_objet", objet: id, ...(id === "de_choisi" && valeur ? { valeur } : {}) });
-  const details = [rappelEvenement(etat), objets.length === 0 ? phraseBlink(etat, montre, moi.id) : null].filter(Boolean);
+  const details = [rappelEvenement(etat), phraseRaccourci(etat, montre, moi) ?? (objets.length === 0 ? phraseBlink(etat, montre, moi.id) : null)].filter(Boolean);
   return (
     <DemandeAction
       cle={`tour:${etat.tour}`}

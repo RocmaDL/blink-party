@@ -63,3 +63,38 @@ export function chevrons(liens: Plateau["liens"], points: Points, taille = 4.4):
     })
     .join("");
 }
+
+export interface ArcNavette {
+  /** Points de la courbe, du bord de la case de départ au bord de la case d’arrivée. */
+  points: PointCarte[];
+  /** Les chevrons le long de la courbe : le sens du vol. */
+  sens: string;
+  /** La pointe, contre la case d’arrivée. */
+  pointe: string;
+  /** Le haut de la courbe : de quoi y écrire. */
+  milieu: PointCarte;
+}
+
+/** Le vol d’une navette : une courbe, pour qu’on ne la prenne pas pour un chemin de cases. `bord` : distance laissée libre aux deux bouts. */
+export function arcNavette(a: PointCarte, b: PointCarte, bord = 15): ArcNavette {
+  const n = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const creux = Math.min(46, n * 0.16);
+  const c = { x: (a.x + b.x) / 2 + ((b.y - a.y) / n) * creux * 2, y: (a.y + b.y) / 2 - ((b.x - a.x) / n) * creux * 2 };
+  const en = (t: number): PointCarte => ({ x: (1 - t) ** 2 * a.x + 2 * t * (1 - t) * c.x + t * t * b.x, y: (1 - t) ** 2 * a.y + 2 * t * (1 - t) * c.y + t * t * b.y });
+  const vers = (t: number): PointCarte => {
+    const d = { x: 2 * (1 - t) * (c.x - a.x) + 2 * t * (b.x - c.x), y: 2 * (1 - t) * (c.y - a.y) + 2 * t * (b.y - c.y) };
+    const l = Math.hypot(d.x, d.y) || 1;
+    return { x: d.x / l, y: d.y / l };
+  };
+  const f = (v: number) => Math.round(v * 10) / 10;
+  const marge = Math.min(0.4, bord / n);
+  const points = Array.from({ length: 25 }, (_, i) => en(marge + ((1 - 2 * marge) * i) / 24)).map((p) => ({ x: f(p.x), y: f(p.y) }));
+  // Un angle ouvert vers l’arrière, planté en `t` ; `q` : sa demi-taille.
+  const angle = (t: number, q: number, fermer: boolean) => {
+    const [p, u] = [en(t), vers(t)];
+    return `M${f(p.x - u.x * q - u.y * q)} ${f(p.y - u.y * q + u.x * q)}L${f(p.x + u.x * q)} ${f(p.y + u.y * q)}L${f(p.x - u.x * q + u.y * q)} ${f(p.y - u.y * q - u.x * q)}${fermer ? "Z" : ""}`;
+  };
+  const pas = Math.max(2, Math.round(n / 42));
+  const sens = Array.from({ length: pas - 1 }, (_, i) => angle((i + 1) / pas, 3.4, false)).join("");
+  return { points, sens, pointe: angle(1 - marge, 9, true), milieu: en(0.5) };
+}

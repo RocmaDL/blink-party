@@ -174,6 +174,7 @@ Mots-clés : carte-plateau, explorer, zoom, pincer, parcours.
 | `surCase` | `(id: string \| null) => void` | requis | On touche une case, ou le vide (null). |
 | `reperes?` | `readonly RepereCarte[]` | `[]` | Les cases qui comptent, dans l’ordre : des boutons, visibles au clavier seulement. |
 | `reprendre?` | `() => VueGardee \| null` |  | La carte repart de cette vue au lieu de se centrer sur soi. Lue une fois, à l’ouverture. |
+| `aMontrer?` | `readonly string[] \| null` | `null` | Cases à montrer toutes ensemble : la carte s’y cadre quand la liste change. Null : elle revient sur soi. |
 | `surVue?` | `(vue: VueGardee) => void` |  | Appelée à chaque mouvement : de quoi rouvrir la carte où on l’a laissée. |
 | `children?` | `ReactNode` |  | La fiche de la case touchée : posée sous la carte, qui se resserre pour lui laisser la place. |
 
@@ -678,7 +679,9 @@ Mots-clés : mini-carte, minicarte, bifurcation, trajet, quartier, attraction, 
 | `moiId?` | `string` |  | Le joueur de ce téléphone : son pion est plus grand, dans un repère clair. |
 | `actifId?` | `string \| null` | `null` | Le joueur dont c’est le tour : un anneau bat autour de son pion. |
 | `caseBlink` | `string` | requis | Case où attend le Blink. |
-| `navettes?` | `readonly number[]` | `[]` | Navettes à quai ce tour-ci. Les autres ne sont pas dessinées. |
+| `navettes?` | `readonly number[]` | `[]` | Navettes à quai ce tour-ci : une courbe fléchée, du départ à l’arrivée. Les autres ne sont pas dessinées. |
+| `gains?` | `ReadonlyMap<number, number>` |  | Cases qu’une navette fait gagner, écrites au milieu de sa courbe : « −7 cases ». Absente ou 0 : rien d’écrit. |
+| `itineraire?` | `{ cases: readonly string[]; blink: boolean } \| null` | `null` | Le chemin à suivre, tracé sous les cases : jaune quand il mène au Blink, à la couleur du joueur sinon. |
 | `tournesol?` | `CoteTournesol \| null` | `null` | Route ouverte à la sortie de la Clairière ; l’autre est barrée. Absent : les deux se ressemblent. |
 | `citerne?` | `number \| null` | `null` | Pièces dans la Citerne, écrites à côté d’elle. 0 ou absent : rien. |
 | `pousses?` | `readonly PousseSurCarte[]` | `[]` | Pousses plantées par les joueurs. |

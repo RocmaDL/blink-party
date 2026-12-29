@@ -3,7 +3,7 @@
 
 import type { ActionAttendue, ActionJoueur, CoteTournesol, EtatPrive, EtatPublic, IdCase, IdObjet, JoueurPublic, LieuHalte, Plateau, PoussePublique, TypeCase } from "@blink/shared";
 import { pluriel, signe } from "../lib/format.ts";
-import { estOuvert } from "./carte.ts";
+import { aRebours, distance, estOuvert, navettesAPortee } from "./carte.ts";
 
 /** Actions que seul le joueur actif peut avoir pendant un tour. */
 const ACTIONS_DE_TOUR: ReadonlySet<ActionAttendue["type"]> = new Set(["mon_tour", "route", "blink", "halte", "station", "cible", "attraction"]);
@@ -124,9 +124,9 @@ export interface TraceRoute {
 
 /** Les liens dans le sens de la marche. Avec un Demi-tour, on les prend à l’envers, sauf ceux à sens unique (navettes, départ). */
 function liensDuSens(plateau: Plateau | null, de: IdCase | null, vers: IdCase | undefined): Plateau["liens"] {
-  const liens = plateau?.liens ?? [];
-  if (de === null || liens.some((l) => l.de === de && l.vers === vers)) return liens;
-  return liens.filter((l) => !l.sensUnique).map((l) => ({ ...l, de: l.vers, vers: l.de }));
+  if (!plateau) return [];
+  if (de === null || plateau.liens.some((l) => l.de === de && l.vers === vers)) return plateau.liens;
+  return aRebours(plateau).liens;
 }
 
 /**
@@ -153,14 +153,39 @@ export interface ContexteRoute {
   /** Nom déjà écrit sur le bouton : on ne répète pas « la Serre » sous « Vers la Serre ». */
   nom?: string;
   moi?: Pick<JoueurPublic, "id" | "pieces">;
-  joueurs?: readonly Pick<JoueurPublic, "id" | "pseudo" | "position" | "pieces">[];
+  joueurs?: readonly (Pick<JoueurPublic, "id" | "pseudo" | "position" | "pieces"> & { effets?: readonly string[] })[];
   pousses?: readonly PoussePublique[];
   peage?: number;
   citerne?: number;
+  /** Cases jusqu’au Blink en prenant cette route ; null si on l’ignore. */
+  blinkA?: number | null;
+  /** Aucune autre route proposée n’y mène en si peu de cases. */
+  plusCourt?: boolean;
+  /** Finir sur une case occupée lance un duel. Faux tant que les attractions ne sont pas arrivées. */
+  duels?: boolean;
+}
+
+/** Ni en veille, ni retiré, ni pas encore entré en jeu : on peut le défier (la règle de `adversaireDuel`, au serveur). */
+const defiable = (j: { effets?: readonly string[] }): boolean => !["veille", "retire", "arrive_au_prochain_tour"].some((e) => j.effets?.includes(e));
+
+/**
+ * Pour chaque route proposée, combien de cases jusqu’au Blink, et laquelle est la plus courte. À reculons (Demi-tour), null :
+ * au tour suivant, le pion repart dans l’autre sens. `pas` : cases qui restent à ce dé, la première comprise ; une navette plus
+ * loin que ça ne compte pas, elle aura changé de quai.
+ */
+export function blinkParRoute(plateau: Pick<Plateau, "liens"> | null, de: IdCase | null, directions: readonly IdCase[], caseBlink: IdCase, navettes: readonly number[], cote: CoteTournesol | null, pas: number): { blinkA: number | null; plusCourt: boolean }[] {
+  const loin = directions.map((d) => {
+    if (!plateau || !plateau.liens.some((l) => l.de === de && l.vers === d)) return null;
+    const n = distance(plateau, d, caseBlink, navettesAPortee(plateau, d, navettes, cote, pas - 1), cote);
+    return n === null ? null : n + 1;
+  });
+  const connus = loin.filter((n): n is number => n !== null);
+  const mieux = Math.min(...connus);
+  return loin.map((n) => ({ blinkA: n, plusCourt: n === mieux && connus.length > 1 && connus.filter((x) => x === mieux).length === 1 }));
 }
 
 /** Ce qu’une route apporte ou coûte, en trois phrases très courtes au plus, la plus importante d’abord. */
-export function notesDeRoute({ etapes, certaines }: TraceRoute, { manque, nom = "", moi, joueurs = [], pousses = [], peage = 0, citerne = 0 }: ContexteRoute): string[] {
+export function notesDeRoute({ etapes, certaines }: TraceRoute, { manque, nom = "", moi, joueurs = [], pousses = [], peage = 0, citerne = 0, blinkA = null, plusCourt = false, duels = true }: ContexteRoute): string[] {
   const notes: string[] = [];
   const sures = etapes.slice(0, certaines);
   const arrivee = certaines === etapes.length ? etapes.at(-1) : undefined;
@@ -168,22 +193,22 @@ export function notesDeRoute({ etapes, certaines }: TraceRoute, { manque, nom = 
   if (blink >= 0 && manque !== null) {
     if (manque > 0) notes.push(`Blink\u00A0: il manque ${pluriel(manque, "pièce", "pièces")}`);
     else notes.push(blink < certaines ? "Tu peux y acheter le Blink" : "Peut mener au Blink");
-  }
+  } else if (blinkA !== null) notes.push(`Blink à ${pluriel(blinkA, "case", "cases")}${plusCourt ? ", le plus court" : ""}`);
   if (arrivee?.type === "citerne" && citerne > 0) notes.push(`Tu vides la Citerne\u00A0: ${signe(citerne)}\u00A0pièces`);
   const dues = pousses.filter((p) => p.joueurId !== moi?.id && sures.some((e) => e.id === p.caseId));
   if (dues.length > 0 && peage > 0) {
     const chez = dues.length === 1 ? joueurs.find((j) => j.id === dues[0]!.joueurId)?.pseudo : undefined;
     notes.push(`${dues.length > 1 ? `${dues.length}\u00A0Pousses` : chez ? `Pousse de ${chez}` : "Une Pousse"}\u00A0: ${signe(-peage * dues.length)}\u00A0pièces`);
   }
-  if (arrivee && moi && arrivee.type !== "depart") {
-    const rival = joueurs.filter((j) => j.id !== moi.id && j.position === arrivee.id).sort((a, b) => b.pieces - a.pieces)[0];
+  if (duels && arrivee && moi && arrivee.type !== "depart") {
+    const rival = joueurs.filter((j) => j.id !== moi.id && j.position === arrivee.id && defiable(j)).sort((a, b) => b.pieces - a.pieces)[0];
     if (rival && rival.pieces + moi.pieces > 0) notes.push(`Duel contre ${rival.pseudo}`);
   }
   // S’arrêter pile sur la Citerne se dit plus haut ; passer dessus ne donne rien.
   const lieux = sures.slice(0, etapes.length - 1).flatMap((e) => (e.type && e.type in NOM_LIEU && e.type !== "citerne" ? [NOM_LIEU[e.type as keyof typeof NOM_LIEU]] : []));
   const croises = [...new Set(lieux)].filter((l) => !nom.endsWith(l));
   if (croises.length > 0) notes.push(`Passe par ${croises.join(", ").replace(/, ([^,]+)$/, " et $1")}`);
-  if (certaines < etapes.length && notes.length < 2) notes.push("Autre choix en route");
+  if (certaines < etapes.length && notes.length < (blinkA === null ? 2 : 1)) notes.push("Autre choix en route");
   return notes.slice(0, 3);
 }
 

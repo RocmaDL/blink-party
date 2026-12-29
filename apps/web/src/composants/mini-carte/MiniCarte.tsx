@@ -3,7 +3,7 @@ import type { Couleur, CoteTournesol, Plateau, TypeCase } from "@blink/shared";
 import { Blink } from "../../da";
 import { FORMES_CASE, Pousse, SymboleCase } from "../../da/cases";
 import { PIONS_SVG } from "../../da/svg.generated";
-import { chevrons, ECHELLE_PLAN as E, type CadrePlan } from "../../lib/plan-plateau";
+import { arcNavette, chevrons, ECHELLE_PLAN as E, type CadrePlan } from "../../lib/plan-plateau";
 import { classes } from "../classes";
 import { Icone } from "../icone/Icone";
 import type { JoueurAffiche } from "../types";
@@ -54,8 +54,12 @@ export interface PropsMiniCarte {
   actifId?: string | null;
   /** Case où attend le Blink. */
   caseBlink: string;
-  /** Navettes à quai ce tour-ci. Les autres ne sont pas dessinées. */
+  /** Navettes à quai ce tour-ci : une courbe fléchée, du départ à l’arrivée. Les autres ne sont pas dessinées. */
   navettes?: readonly number[];
+  /** Cases qu’une navette fait gagner, écrites au milieu de sa courbe : « −7 cases ». Absente ou 0 : rien d’écrit. */
+  gains?: ReadonlyMap<number, number>;
+  /** Le chemin à suivre, tracé sous les cases : jaune quand il mène au Blink, à la couleur du joueur sinon. */
+  itineraire?: { cases: readonly string[]; blink: boolean } | null;
   /** Route ouverte à la sortie de la Clairière ; l’autre est barrée. Absent : les deux se ressemblent. */
   tournesol?: CoteTournesol | null;
   /** Pièces dans la Citerne, écrites à côté d’elle. 0 ou absent : rien. */
@@ -211,7 +215,7 @@ function PionSurCarte({ joueur, x, y, points, liens, cote, moi, actif, hors }: P
 }
 
 /** Le plateau vu de haut : où sont les pions, le Blink et les navettes à quai, et où mène chaque trajet. */
-export function MiniCarte({ plateau, joueurs, moiId, actifId = null, caseBlink, navettes = [], variante = "petite", trajets = [], trajetChoisi = null, surTrajet, tournesol = null, citerne = null, pousses = [], quartiers = [], quartierChoisi = null, surQuartier, pieges = [], atteignables, nombres = true, caseChoisie = null, sens = false, prixBlink = null, cotePion, cadrage, surAppui, etiquette = "Carte du plateau" }: PropsMiniCarte) {
+export function MiniCarte({ plateau, joueurs, moiId, actifId = null, caseBlink, navettes = [], gains, itineraire = null, variante = "petite", trajets = [], trajetChoisi = null, surTrajet, tournesol = null, citerne = null, pousses = [], quartiers = [], quartierChoisi = null, surQuartier, pieges = [], atteignables, nombres = true, caseChoisie = null, sens = false, prixBlink = null, cotePion, cadrage, surAppui, etiquette = "Carte du plateau" }: PropsMiniCarte) {
   const { points, chemins, zones, sorties, fleches } = useMemo(() => {
     const pts = new Map(plateau.cases.map((c) => [c.id, { x: c.x * E, y: c.y * E }]));
     const entre = (l: { de: string; vers: string }) => ligne([pts.get(l.de), pts.get(l.vers)].filter((p): p is Point => !!p));
@@ -235,8 +239,21 @@ export function MiniCarte({ plateau, joueurs, moiId, actifId = null, caseBlink, 
     };
   }, [plateau]);
   const lire = (ids: readonly string[]) => ids.map((id) => points.get(id)).filter((p): p is Point => !!p);
+  const vols = useMemo(() => new Map(plateau.liens.flatMap((l) => {
+    const [a, b] = [points.get(l.de), points.get(l.vers)];
+    return l.navette !== undefined && a && b ? [[`${l.de}>${l.vers}`, { navette: l.navette, ...arcNavette(a, b) }] as const] : [];
+  })), [plateau.liens, points]);
+  /** Une suite de cases, en suivant la courbe des navettes au lieu de couper droit. */
+  const longer = (ids: readonly string[]): Point[] => ids.flatMap((id, i) => {
+    const vol = i > 0 ? vols.get(`${ids[i - 1]}>${id}`) : undefined;
+    return [...(vol?.points ?? []), ...lire([id])];
+  });
 
   const compare = trajets.length > 0;
+  const suivis = new Set((itineraire?.cases ?? []).map((id, i, toutes) => `${toutes[i - 1]}>${id}`));
+  const aLEcran = [...vols]
+    .filter(([, vol]) => navettes.includes(vol.navette))
+    .map(([cle, vol]) => ({ cle, vol, suivie: suivis.has(cle) }));
   const viser = quartiers.length > 0;
   const surTrajets = new Set(trajets.flatMap((t) => t.cases));
   const cotes = cotePion !== undefined ? { moi: cotePion, autre: cotePion * 0.75 } : compare ? { moi: 46, autre: 34 } : viser ? { moi: 58, autre: 44 } : variante === "petite" ? { moi: 72, autre: 54 } : { moi: 64, autre: 46 };
@@ -253,15 +270,15 @@ export function MiniCarte({ plateau, joueurs, moiId, actifId = null, caseBlink, 
   const depart = trajets[0] && points.get(trajets[0].cases[0] ?? "");
   if (depart) evites.push({ x: depart.x, y: depart.y - 34 });
   const traces = trajets.map((t, i) => {
-    const sures = lire(t.cases.slice(0, t.certaines));
-    const suite = lire(t.cases.slice(Math.max(0, t.certaines - 1)));
+    const sures = longer(t.cases.slice(0, t.certaines));
+    const suite = longer(t.cases.slice(Math.max(0, t.certaines - 1)));
     const bout = suite.at(-1) ?? { x: 0, y: 0 };
     const lettre = placerRepere(bout, evites);
     evites.push(lettre);
     return { ...t, i, sures, suite, lettre, arrivee: t.cases.at(-1) ?? "" };
   });
   const arrivees = new Set(traces.map((t) => t.arrivee));
-  const cadre = cadrage ?? (compare ? boite([...lire([...surTrajets]), ...traces.map((t) => t.lettre), ...evites], 24, 24, 230) : boite([...points.values()], cotes.moi * 0.58, cotes.moi * 0.95));
+  const cadre = cadrage ?? (compare ? boite([...traces.flatMap((t) => [...t.sures, ...t.suite, t.lettre]), ...evites], 24, 24, 230) : boite([...points.values()], cotes.moi * 0.58, cotes.moi * 0.95));
   const noms = viser ? placerNoms(quartiers.flatMap((q) => (zones.has(q.id) ? [{ id: q.id, l: q.nom.length * 15 + 30, x: zones.get(q.id)!.x, y: zones.get(q.id)!.y }] : [])), cadre) : null;
 
   const reservoir = plateau.cases.find((c) => c.type === "citerne");
@@ -279,9 +296,19 @@ export function MiniCarte({ plateau, joueurs, moiId, actifId = null, caseBlink, 
         const etat = tournesol === null || viser || compare ? null : tournesol === s.cote ? "ouverte" : "fermee";
         return <path key={s.cote} className={classes("bp-mini-carte__route", etat && `bp-mini-carte__route--${etat}`)} d={ligne(s.points)} />;
       })}
-      {plateau.liens.map((l) =>
-        l.navette !== undefined && navettes.includes(l.navette) ? <path key={`${l.de}-${l.vers}`} className="bp-mini-carte__navette" d={ligne(lire([l.de, l.vers]))} /> : null,
-      )}
+      {aLEcran.map(({ cle, vol }) => (
+        <g key={cle} className={classes("bp-mini-carte__navette", compare && "bp-mini-carte__case--hors")}>
+          <path className="bp-mini-carte__vol-bord" d={ligne(vol.points)} />
+          <path className="bp-mini-carte__vol" d={ligne(vol.points)} />
+        </g>
+      ))}
+      {itineraire && itineraire.cases.length > 1 && <path className={classes("bp-mini-carte__itineraire", itineraire.blink && "bp-mini-carte__itineraire--blink")} d={ligne(longer(itineraire.cases))} />}
+      {aLEcran.map(({ cle, vol, suivie }) => (
+        <g key={cle} className={classes("bp-mini-carte__navette", suivie && (itineraire?.blink ? "bp-mini-carte__navette--blink" : "bp-mini-carte__navette--suivie"), compare && "bp-mini-carte__case--hors")}>
+          <path className="bp-mini-carte__vol-sens" d={vol.sens} />
+          <path className="bp-mini-carte__vol-pointe" d={vol.pointe} />
+        </g>
+      ))}
       {sens && <path className="bp-mini-carte__sens" d={fleches} />}
       {traces.map((t) => (
         <g key={t.id} className={classes("bp-mini-carte__trajet", `bp-mini-carte__trajet--${t.i + 1}`, trajetChoisi !== null && trajetChoisi !== t.id && "bp-mini-carte__trajet--pale")} style={{ ["--trajet" as string]: COULEURS[t.i % COULEURS.length] } as CSSProperties}>
@@ -352,6 +379,18 @@ export function MiniCarte({ plateau, joueurs, moiId, actifId = null, caseBlink, 
           </g>
         );
       })}
+      {nombres && gains && [...vols].map(([cle, vol]) => {
+        const gain = gains.get(vol.navette) ?? 0;
+        if (gain <= 0) return null;
+        const mot = `−${gain}\u00A0case${gain > 1 ? "s" : ""}`;
+        const l = mot.length * 9.4 + 14;
+        return (
+          <g key={cle} className="bp-mini-carte__gain" transform={`translate(${vol.milieu.x} ${vol.milieu.y})`}>
+            <rect x={-l / 2} y={-12} width={l} height={24} rx={12} />
+            <text dy="0.36em" textAnchor="middle">{mot}</text>
+          </g>
+        );
+      })}
       {prixBlink !== null && blink && (
         <g className="bp-mini-carte__prix" transform={`translate(${blink.x} ${blink.y + 25})`}>
           <rect x={-largPrix / 2} y={-10.5} width={largPrix} height={21} rx={10.5} />
@@ -361,7 +400,7 @@ export function MiniCarte({ plateau, joueurs, moiId, actifId = null, caseBlink, 
       )}
       {traces.map((t) => (
         <g key={t.id} className={classes("bp-mini-carte__cible", trajetChoisi !== null && trajetChoisi !== t.id && "bp-mini-carte__trajet--pale")} style={{ ["--trajet" as string]: COULEURS[t.i % COULEURS.length] } as CSSProperties} onClick={surTrajet ? () => surTrajet(t.id) : undefined}>
-          <path className="bp-mini-carte__touche" d={ligne(lire(t.cases.slice(1)))} />
+          <path className="bp-mini-carte__touche" d={ligne(longer(t.cases).slice(1))} />
           <circle cx={t.lettre.x} cy={t.lettre.y} r={23} fill="transparent" />
           <circle className="bp-mini-carte__lettre" cx={t.lettre.x} cy={t.lettre.y} r={17} />
           <text x={t.lettre.x} y={t.lettre.y} dy="0.36em" textAnchor="middle">{t.repere}</text>

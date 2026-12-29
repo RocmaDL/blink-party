@@ -19,7 +19,7 @@ export interface VueGardee extends VueCarte {
   hauteur: number;
 }
 
-export interface PropsCartePlateau extends Pick<PropsMiniCarte, "plateau" | "joueurs" | "moiId" | "actifId" | "caseBlink" | "navettes" | "tournesol" | "citerne" | "pousses" | "pieges" | "atteignables" | "prixBlink"> {
+export interface PropsCartePlateau extends Pick<PropsMiniCarte, "plateau" | "joueurs" | "moiId" | "actifId" | "caseBlink" | "navettes" | "gains" | "itineraire" | "tournesol" | "citerne" | "pousses" | "pieges" | "atteignables" | "prixBlink"> {
   /** Ce que la carte montre, pour les lecteurs d’écran. */
   etiquette: string;
   /** La case touchée, ou null. */
@@ -30,6 +30,8 @@ export interface PropsCartePlateau extends Pick<PropsMiniCarte, "plateau" | "jou
   reperes?: readonly RepereCarte[];
   /** La carte repart de cette vue au lieu de se centrer sur soi. Lue une fois, à l’ouverture. */
   reprendre?: () => VueGardee | null;
+  /** Cases à montrer toutes ensemble : la carte s’y cadre quand la liste change. Null : elle revient sur soi. */
+  aMontrer?: readonly string[] | null;
   /** Appelée à chaque mouvement : de quoi rouvrir la carte où on l’a laissée. */
   surVue?: (vue: VueGardee) => void;
   /** La fiche de la case touchée : posée sous la carte, qui se resserre pour lui laisser la place. */
@@ -41,6 +43,9 @@ const K_MAX = 2.8;
 /** Largeur du plateau montrée au départ, en unités du dessin : six ou sept cases autour de soi. */
 const LARGEUR_DEPART = 300;
 const DUREE_MS = 320;
+/** Place des boutons à droite de la carte, et marge autour de ce qu’on cadre (px). */
+const OUTILS_PX = 72;
+const MARGE_PX = 40;
 
 /** Taille de mon pion sur le dessin : à peu près la même à l’écran quel que soit le zoom, par paliers. */
 const cotePion = (k: number): number => (k < 0.85 ? 62 : k < 1.15 ? 50 : k < 1.7 ? 40 : 28);
@@ -50,7 +55,7 @@ const limites = (l: number, h: number) => (cadre: { largeur: number; hauteur: nu
 };
 
 /** Le plateau à explorer du doigt : pincer, glisser, double appui, et toucher une case pour savoir ce qu’elle fait. */
-export function CartePlateau({ etiquette, caseChoisie, surCase, reperes = [], reprendre, surVue, children, ...carte }: PropsCartePlateau) {
+export function CartePlateau({ etiquette, caseChoisie, surCase, reperes = [], reprendre, surVue, aMontrer = null, children, ...carte }: PropsCartePlateau) {
   const { plateau, joueurs, moiId, caseBlink } = carte;
   const plan = useMemo(() => {
     const points = pointsDuPlan(plateau.cases);
@@ -141,6 +146,30 @@ export function CartePlateau({ etiquette, caseChoisie, surCase, reperes = [], re
   }, [caseChoisie]);
 
   const vers = (id: string | null) => aller((c) => centrer(id, Math.max(vue.current.k, c.kMin, c.largeur / LARGEUR_DEPART), c), DUREE_MS);
+
+  // Un raccourci touché dans la liste : ses deux bouts tiennent à l’écran, à gauche des boutons.
+  const montrer = useRef(() => {});
+  useEffect(() => {
+    montrer.current = () => {
+      const pts = (aMontrer ?? []).map(surPlan).filter((p) => p !== undefined);
+      if (pts.length === 0) return vers(maCase);
+      const [x, y] = [Math.min(...pts.map((p) => p.x)), Math.min(...pts.map((p) => p.y))];
+      const [l, h] = [Math.max(...pts.map((p) => p.x)) - x, Math.max(...pts.map((p) => p.y)) - y];
+      aller((c) => {
+        const place = { l: c.largeur - OUTILS_PX - 2 * MARGE_PX, h: c.hauteur - 2 * MARGE_PX };
+        const k = Math.max(c.kMin, Math.min(place.l / Math.max(l, 1), place.h / Math.max(h, 1), c.largeur / LARGEUR_DEPART));
+        return { k, x: MARGE_PX + place.l / 2 - (x + l / 2) * k, y: c.hauteur / 2 - (y + h / 2) * k };
+      }, DUREE_MS);
+    };
+  });
+  const cleMontrer = aMontrer?.join() ?? null;
+  const dejaMontre = useRef(cleMontrer);
+  useEffect(() => {
+    if (cleMontrer === dejaMontre.current) return;
+    dejaMontre.current = cleMontrer;
+    montrer.current();
+  }, [cleMontrer]);
+
   return (
     <div className="bp-carte-plateau">
       <div className="bp-carte-plateau__cadre">

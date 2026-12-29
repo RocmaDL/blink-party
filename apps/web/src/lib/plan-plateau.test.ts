@@ -46,3 +46,33 @@ describe("le plan du plateau", () => {
     assert.equal(P.chevrons(plateau.liens, points).split("M").length - 1, plateau.liens.length);
   });
 });
+
+describe("le vol d’une navette", () => {
+  const navettes = plateau.liens.filter((l) => l.navette !== undefined);
+  const ecart = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+
+  it("part du bord de la case de départ et finit au bord de celle d’arrivée", () => {
+    assert.equal(navettes.length, 3);
+    for (const l of navettes) {
+      const [a, b] = [points.get(l.de)!, points.get(l.vers)!];
+      const arc = P.arcNavette(a, b);
+      assert.ok(ecart(arc.points[0]!, a) > 11 && ecart(arc.points[0]!, a) < 24, `${l.de} : ${ecart(arc.points[0]!, a)}`);
+      assert.ok(ecart(arc.points.at(-1)!, b) > 11 && ecart(arc.points.at(-1)!, b) < 24, l.vers);
+    }
+  });
+
+  it("se courbe, sans sortir du plan, et porte des chevrons", () => {
+    for (const l of navettes) {
+      const [a, b] = [points.get(l.de)!, points.get(l.vers)!];
+      const arc = P.arcNavette(a, b);
+      assert.ok(ecart(arc.milieu, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }) > 20, "une droite passerait pour un chemin");
+      for (const p of arc.points) assert.ok(p.x >= cadre.x && p.x <= cadre.x + cadre.l && p.y >= cadre.y && p.y <= cadre.y + cadre.h);
+      assert.ok(arc.sens.split("M").length > 3);
+      assert.doesNotMatch(arc.sens + arc.pointe, /NaN/);
+    }
+  });
+
+  it("deux cases au même endroit ne cassent rien", () => {
+    assert.doesNotMatch(JSON.stringify(P.arcNavette({ x: 5, y: 5 }, { x: 5, y: 5 })), /NaN|null/);
+  });
+});

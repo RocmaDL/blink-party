@@ -561,6 +561,13 @@
           "role": "La carte repart de cette vue au lieu de se centrer sur soi. Lue une fois, à l’ouverture."
         },
         {
+          "nom": "aMontrer",
+          "type": "readonly string[] | null",
+          "requis": false,
+          "defaut": "null",
+          "role": "Cases à montrer toutes ensemble : la carte s’y cadre quand la liste change. Null : elle revient sur soi."
+        },
+        {
           "nom": "surVue",
           "type": "(vue: VueGardee) => void",
           "requis": false,
@@ -1896,7 +1903,20 @@
           "type": "readonly number[]",
           "requis": false,
           "defaut": "[]",
-          "role": "Navettes à quai ce tour-ci. Les autres ne sont pas dessinées."
+          "role": "Navettes à quai ce tour-ci : une courbe fléchée, du départ à l’arrivée. Les autres ne sont pas dessinées."
+        },
+        {
+          "nom": "gains",
+          "type": "ReadonlyMap<number, number>",
+          "requis": false,
+          "role": "Cases qu’une navette fait gagner, écrites au milieu de sa courbe : « −7 cases ». Absente ou 0 : rien d’écrit."
+        },
+        {
+          "nom": "itineraire",
+          "type": "{ cases: readonly string[]; blink: boolean } | null",
+          "requis": false,
+          "defaut": "null",
+          "role": "Le chemin à suivre, tracé sous les cases : jaune quand il mène au Blink, à la couleur du joueur sinon."
         },
         {
           "nom": "tournesol",
@@ -2050,6 +2070,12 @@
           "surface": "telephone",
           "variante": "grande",
           "code": "<div style={boite(340)}><MiniCarte variante=\"grande\" plateau={plateau} joueurs={placer(joueurs)} moiId={joueur.id} actifId={joueur.id} caseBlink={cases[20]!} navettes={[1, 2]} tournesol=\"ouest\" citerne={32} pousses={[{ caseId: cases[9]!, couleur: joueur.couleur }]} /></div>"
+        },
+        {
+          "nom": "Une navette raccourcit la route du Blink",
+          "surface": "telephone",
+          "variante": "grande",
+          "code": "const vol = plateau.liens.find((l) => l.navette === 2)!;\nconst arrivee = avancer(vol.vers, 3);\nreturn <div style={boite(340)}><MiniCarte variante=\"grande\" plateau={plateau} joueurs={[{ ...joueur, position: vol.de }]} moiId={joueur.id} actifId={joueur.id} caseBlink={arrivee.at(-1)!} navettes={[1, 2]} gains={new Map([[2, 16]])} itineraire={{ cases: [vol.de, ...arrivee], blink: true }} /></div>;"
         },
         {
           "nom": "Deux trajets",

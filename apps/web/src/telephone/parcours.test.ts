@@ -6,7 +6,7 @@ import type { EtatPublic, JoueurPublic, Plateau } from "@blink/shared";
 const importer = (chemin: string) => import(new URL(chemin, import.meta.url).href);
 await importer("../composants/outils/charger-tsx.mjs");
 const P = (await importer("./parcours.ts")) as typeof import("./parcours");
-const { NOUVEAUTES, PLATEAU_POTAGER_SATURNE, navettesOuvertesAuTour } = await import("@blink/shared");
+const { NOUVEAUTES, PLATEAU_POTAGER_SATURNE, navettesOuvertesAuTour, tournesolAuTour } = await import("@blink/shared");
 type Cliche = import("./carte").Cliche;
 
 const plateau = PLATEAU_POTAGER_SATURNE;
@@ -49,15 +49,33 @@ describe("où mène mon prochain dé", () => {
   });
 
   it("ancré, le dé compte pour moitié, arrondi au supérieur", () => {
-    const m = P.casesAtteignables(ligne, "A", [], null, true);
+    const m = P.casesAtteignables(ligne, "A", [], null, P.lancer({ ancre: true }));
     assert.deepEqual([m.get("B"), m.get("C"), m.get("D"), m.has("E")], [[1, 2], [3, 4], [5, 6], false]);
   });
 
   it("les navettes sont celles du tour où je lancerai : après mon tour, celles de la manche suivante", () => {
-    assert.deepEqual(P.navettesDeMonDe(etat(), "moi"), [1, 2], "je n’ai pas encore joué");
+    assert.deepEqual(P.navettesDeMonDe(etat(), "moi"), navettesOuvertesAuTour(3, 2), "je n’ai pas encore joué : celles de cette manche");
     assert.deepEqual(P.navettesDeMonDe(etat({ joueurActifId: "moi", ordre: ["lea", "moi"] }), "lea"), navettesOuvertesAuTour(4, 2));
     assert.deepEqual(P.navettesDeMonDe(etat({ joueurActifId: "moi", etape: "choix" }), "moi"), [1, 2], "mon dé n’est pas parti");
     assert.deepEqual(P.navettesDeMonDe(etat({ joueurActifId: "moi", etape: "case" }), "moi"), navettesOuvertesAuTour(4, 2));
+  });
+
+  it("pion en chemin : ma manche n’est pas finie, les navettes et le Tournesol restent ceux de maintenant", () => {
+    for (const etape of ["de", "deplacement", "route", "blink", "halte", "station", "attraction"] as const) {
+      const e = etat({ joueurActifId: "moi", etape, pasRestants: 3 });
+      assert.equal(P.dejaJoue(e, "moi"), false, etape);
+      assert.deepEqual(P.navettesDeMonDe(e, "moi"), [1, 2], etape);
+    }
+    assert.equal(P.dejaJoue(etat({ joueurActifId: "moi", etape: "station", pasRestants: 0 }), "moi"), true, "arrivé pile à la boutique : le prochain dé est à la manche suivante");
+    for (const etape of ["case", "duel", "fin"] as const) assert.equal(P.dejaJoue(etat({ joueurActifId: "moi", etape }), "moi"), true, etape);
+  });
+
+  it("la Clé de navette d’un autre n’ouvre rien pour moi ; « Grand départ » ouvre pour tous", () => {
+    const cle = { navettesOuvertes: [1, 2, 3] };
+    assert.deepEqual(P.navettesDeMonDe(etat({}, cle), "moi"), navettesOuvertesAuTour(3, 2), "Léa a la Clé, pas moi");
+    assert.deepEqual(P.navettesDeMonDe(etat({ joueurActifId: "moi" }, cle), "moi"), [1, 2, 3], "ma Clé");
+    const depart = { evenement: { id: "grand_depart", etape: "actif" } as EtatPublic["evenement"] };
+    assert.deepEqual(P.navettesDeMonDe(etat(depart, cle), "moi"), [1, 2, 3]);
   });
 
   it("chaque case du vrai plateau se rejoint depuis le départ, et six pas suffisent aux cases atteignables", () => {
@@ -67,6 +85,59 @@ describe("où mène mon prochain dé", () => {
         assert.ok(faces.length > 0 && faces.every((f) => f >= 1 && f <= 6));
       }
     }
+  });
+});
+
+describe("un dé qui sort de l’ordinaire", () => {
+  const avec = (x: Partial<JoueurPublic>, e: Partial<EtatPublic> = {}) => P.monDe(etat({ joueurActifId: "moi", ...e }), joueur("moi", 20, x));
+
+  it("deux dés vont de 2 à 12, un Dé choisi ne donne qu’un compte, et l’Ancre divise le total", () => {
+    const deux = avec({ prochainDe: { des: 2, connu: 0 } });
+    assert.deepEqual([...deux.pas.keys()], [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    assert.deepEqual([...avec({ prochainDe: { des: 0, connu: 4 } }).pas], [[4, 4]]);
+    assert.deepEqual([...avec({ prochainDe: { des: 1, connu: 4 } }).pas.keys()], [5, 6, 7, 8, 9, 10], "Dé choisi et Dé double");
+    assert.deepEqual([...avec({ effets: ["ancre"], prochainDe: { des: 0, connu: 5 } }).pas], [[5, 3]]);
+    assert.equal(avec({}), P.lancer(), "le même objet : la carte ne se recalcule pas");
+  });
+
+  it("avec deux dés, la carte cercle les cases jusqu’à douze pas, et jamais à un pas", () => {
+    const m = P.casesDeMonDe(plateau, "P01", [], "est", avec({ prochainDe: { des: 2, connu: 0 } }));
+    assert.equal(m.has("P02"), false);
+    assert.deepEqual(m.get("P03"), [2]);
+    assert.ok([...m.values()].some((f) => f.includes(12)));
+  });
+
+  it("en chemin, seules comptent les cases qui restent", () => {
+    const de = avec({}, { etape: "route", pasRestants: 2 });
+    assert.deepEqual([...P.casesDeMonDe(plateau, "P01", [], "est", de).keys()].sort(), ["B1a", "P03"], "les deux routes de la bifurcation");
+    assert.equal(avec({}, { etape: "deplacement", pasRestants: 2 }).pas.size, 0, "le pion saute : rien à annoncer");
+  });
+
+  it("après mon tour, le dé de la manche suivante est ordinaire", () => {
+    assert.equal(avec({ prochainDe: { des: 2, connu: 0, arriere: true } }, { etape: "case" }), P.lancer());
+  });
+
+  it("Demi-tour : la carte regarde derrière moi, sans navette, et ne promet rien au-delà de ce dé", () => {
+    const x = { prochainDe: { des: 1, connu: 0, arriere: true as const } };
+    const moi = joueur("moi", 40, x);
+    const e = etat({ joueurActifId: "moi", joueurs: [moi, joueur("lea")] });
+    assert.deepEqual([...P.casesDeMonDe(plateau, "P05", [1, 2, 3], "est", avec(x)).keys()], ["P04", "P03", "P02", "P01", ...[...P.casesDeMonDe(plateau, "P05", [], "est", avec(x)).keys()].slice(4)]);
+    assert.deepEqual(P.raccourcis(e, plateau, montre("P10"), moi), []);
+    const blink = (id: string) => P.routeDuBlink(e, plateau, { ...montre("P05"), caseBlink: id }, moi);
+    assert.deepEqual(blink("P02"), ["P05", "P04", "P03", "P02"]);
+    assert.equal(blink("P07"), null, "devant moi : pas avec ce dé");
+    const fiche = (id: string) => P.ficheDeCase(e, plateau, montre("P05"), moi, id)!;
+    assert.match(fiche("P03").chemin, /À 2\u00A0cases de toi\. Fais un\u00A02/);
+    assert.deepEqual([fiche("P07").chemin, fiche("P07").trajet], ["Hors de portée\u00A0: avec ton Demi-tour, tu recules.", null]);
+  });
+
+  it("quand le compte est connu, plus aucun nombre à faire", () => {
+    const quatre = P.lancer({ des: 0, connu: 4 });
+    assert.equal(P.phraseChemin({ pas: 4, faces: [4], peage: null }, quatre), "À 4\u00A0cases de toi. Ton dé peut t’y arrêter.");
+    assert.equal(P.phraseAcces(3, quatre), "À portée de ton dé.");
+    assert.equal(P.phraseAcces(4, quatre), "Départ à 4\u00A0cases de toi.");
+    assert.equal(P.phraseAcces(1, P.lancer({ des: 2 })), "À portée de ton dé.", "deux dés font toujours 2 au moins");
+    assert.equal(P.phraseAcces(8, P.lancer({ des: 2 })), "À portée avec un\u00A09 ou plus.");
   });
 });
 
@@ -133,5 +204,82 @@ describe("la fiche d’une case", () => {
     const quai = plateau.liens.find((l) => l.navette === 1)!;
     assert.ok(fiche(quai.de).notes.some((n) => n.genre === "navette"));
     assert.ok(!fiche(quai.de, etat({}, { nouveautes: [] })).notes.some((n) => n.genre === "navette"));
+  });
+});
+
+describe("les raccourcis", () => {
+  const de = (position: string | null, x: { navettes?: number[]; blink?: string; pieces?: number; effets?: string[]; etat?: Partial<EtatPublic> } = {}) => {
+    const moi = joueur("moi", x.pieces ?? 0, { effets: (x.effets ?? []) as JoueurPublic["effets"] });
+    const m = { ...montre(position), caseBlink: x.blink ?? "P37" };
+    const e = etat({ joueurActifId: "moi", ...x.etat }, { navettesOuvertes: x.navettes ?? [2, 3], caseBlink: m.caseBlink });
+    return { liste: P.raccourcis(e, plateau, m, moi), route: P.routeDuBlink(e, plateau, m, moi) };
+  };
+
+  it("la navette qui rapproche du Blink passe en tête, avec les cases gagnées", () => {
+    const { liste, route } = de("P10");
+    assert.deepEqual(liste.map((r) => [r.nom, r.aPortee, r.gain > 0]), [["Navette vers le Verger", true, true], ["Navette vers le Potager", false, false]]);
+    const [verger] = liste;
+    const sans = de("P10", { navettes: [] }).route!.length;
+    assert.equal(route!.length, sans - verger!.gain, "le chemin tracé gagne exactement ce que dit le bouton");
+    assert.ok(route!.join().includes("P13,P34"), "et il prend la navette");
+    assert.equal(verger!.acces, "À portée avec un\u00A04 ou plus.");
+    assert.equal(P.phraseGain(verger!), `−${verger!.gain}\u00A0cases`);
+  });
+
+  it("une navette hors de portée du prochain dé ne promet rien : elle aura changé avant que j’arrive", () => {
+    const { liste, route } = de("P05");
+    const verger = liste.find((r) => r.vers === "P34")!;
+    assert.deepEqual([verger.aPortee, verger.gain, verger.loin], [false, 0, 8]);
+    assert.equal(P.phraseGain(verger), "À\u00A08\u00A0cases");
+    assert.equal(route!.join().includes("P13,P34"), false);
+  });
+
+  it("à portée, mais dans la mauvaise direction : pas plus court", () => {
+    const verger = de("P10", { blink: "P16" }).liste.find((r) => r.vers === "P34")!;
+    assert.deepEqual([verger.aPortee, verger.gain, P.phraseGain(verger)], [true, 0, "Pas plus court"]);
+  });
+
+  it("ancré, le dé porte moitié moins loin", () => {
+    assert.equal(de("P10", { effets: ["ancre"] }).liste.find((r) => r.vers === "P34")!.aPortee, false, "3 cases au plus, et s’envoler en coûte une");
+    assert.equal(de("P11", { effets: ["ancre"] }).liste.find((r) => r.vers === "P34")!.acces, "À portée avec un\u00A05 ou plus.");
+  });
+
+  it("le Tournesol n’est proposé que s’il fait gagner des cases et que je peux le payer", () => {
+    const vers = { blink: "P17", navettes: [] };
+    const riche = de("CS1", { ...vers, pieces: 40, etat: {} });
+    const pauvre = de("CS1", { ...vers, pieces: 0 });
+    const tournesol = (x: typeof riche) => x.liste.find((r) => r.id === "tournesol");
+    assert.equal(tournesol(pauvre), undefined);
+    // `montre` ouvre l’est : la sortie fermée est à l’ouest, qui n’aide que pour un Blink au Verger.
+    assert.equal(tournesol(riche), undefined);
+    const ouest = tournesol(de("CS1", { blink: "P36", navettes: [], pieces: 40 }));
+    assert.ok(ouest && ouest.gain > 0, "vers le Verger, la sortie ouest coupe");
+  });
+
+  it("mon tour passé, ce sont les navettes et le Tournesol de la manche suivante", () => {
+    const e = etat({ joueurActifId: "moi", etape: "case" }, {});
+    assert.equal(P.tournesolDeMonDe(e, "moi", "est"), tournesolAuTour(4));
+    assert.equal(P.tournesolDeMonDe(etat(), "moi", "est"), "est", "pas encore joué : ce que montre la télé");
+    assert.equal(P.tournesolDeMonDe(e, "moi", null), null, "le Tournesol n’est pas encore arrivé");
+    const apres = P.raccourcis(e, plateau, montre("P10"), joueur("moi", 0)).map((r) => r.navette).sort();
+    assert.deepEqual(apres, [...navettesOuvertesAuTour(4, 2)].sort());
+  });
+
+  it("sans case connue, rien", () => {
+    assert.deepEqual(de(null).liste, []);
+    assert.equal(de(null).route, null);
+  });
+
+  it("l’accès se dit avec le dé qu’il faut", () => {
+    assert.equal(P.phraseAcces(0), "Départ de ta case.");
+    assert.equal(P.phraseAcces(5), "À portée avec un\u00A06.");
+    assert.equal(P.phraseAcces(6), "Départ à 6\u00A0cases de toi.");
+    assert.match(P.phraseAcces(null), /Aucune route/);
+  });
+
+  it("la fiche d’une case donne le chemin à tracer, le même que ses mots", () => {
+    const f = P.ficheDeCase(etat({}, { navettesOuvertes: [2, 3] }), plateau, montre("P10"), joueur("moi", 0), "P13")!;
+    assert.deepEqual([f.trajet!.at(0), f.trajet!.at(-1), f.trajet!.length - 1], ["P10", "P13", 3]);
+    assert.match(f.chemin, /À 3\u00A0cases/);
   });
 });
