@@ -1,0 +1,158 @@
+import { describe, expect, it } from "vitest";
+import { genererQuestion } from "../src/mini-jeux/grand-quiz/categories.js";
+import { DRAPEAUX_VOISINS } from "../src/mini-jeux/grand-quiz/drapeaux-voisins.js";
+import { PAYS, type Pays } from "../src/mini-jeux/grand-quiz/pays.js";
+import type { IdCategorieQuiz, Niveau, QuestionQuiz } from "../src/mini-jeux/grand-quiz/question.js";
+import { niveauDeLaQuestion, tirerQuestion } from "../src/mini-jeux/grand-quiz/tirage.js";
+import { Alea } from "../src/moteur/alea.js";
+
+const NIVEAUX: Niveau[] = ["facile", "moyen", "difficile"];
+const GENEREES: IdCategorieQuiz[] = ["drapeaux", "capitales", "carte", "maths"];
+const PAR_ISO = new Map(PAYS.map((p) => [p.iso2, p]));
+const VIDE: ReadonlySet<string> = new Set();
+
+function paysDe(q: QuestionQuiz): Pays {
+  const p = PAR_ISO.get(q.cle.split(":")[1] ?? "");
+  if (!p) throw new Error(`Clé sans pays : ${q.cle}`);
+  return p;
+}
+
+const valeur = (c: QuestionQuiz["choix"][number]): string => ("texte" in c ? c.texte : c.drapeau);
+
+/** Calcul de l’énoncé maths, réécrit en JavaScript. */
+function calculer(enonce: string): number {
+  const expr = enonce
+    .replace(/^Combien font /, "")
+    .replace(/\u00a0\?$/, "")
+    .replace(/(\d+)\u00a0% de (\d+)/g, "($1*$2/100)")
+    .replace(/×/g, "*")
+    .replace(/−/g, "-")
+    .replace(/(\d+)²/g, "($1**2)");
+  expect(expr).toMatch(/^[\d+\-*/() ]+$/);
+  return Function(`return ${expr}`)() as number;
+}
+
+function verifier(q: QuestionQuiz, categorie: IdCategorieQuiz, niveau: Niveau): void {
+  expect(q.categorie).toBe(categorie);
+  expect(q.niveau).toBe(niveau);
+  expect([0, 1, 2, 3]).toContain(q.bonne);
+  expect(new Set(q.choix.map(valeur)).size).toBe(4);
+  const bonne = q.choix[q.bonne];
+  if (categorie === "maths") {
+    expect(q.support.forme).toBe("calcul");
+    expect(Number(valeur(bonne))).toBe(calculer(q.enonce));
+    for (const c of q.choix) expect(Number(valeur(c))).toBeGreaterThan(0);
+    return;
+  }
+  const pays = paysDe(q);
+  if (niveau === "facile") expect(pays.connu).toBe(true);
+  if (categorie === "drapeaux") {
+    if (q.support.forme === "drapeau") {
+      expect(q.support.iso2).toBe(pays.iso2);
+      expect(valeur(bonne)).toBe(pays.nom);
+    } else {
+      expect(q.enonce).toBe(`Quel est le drapeau de ce pays\u00a0: ${pays.nom}\u00a0?`);
+      expect(valeur(bonne)).toBe(pays.iso2);
+    }
+    const groupe = DRAPEAUX_VOISINS.find((g) => g.includes(pays.iso2));
+    if (niveau === "difficile" && groupe) {
+      const isoChoix = q.choix.map((c) => ("drapeau" in c ? c.drapeau : PAYS.find((p) => p.nom === c.texte)?.iso2));
+      expect(isoChoix.filter((iso) => iso !== pays.iso2 && groupe.includes(iso ?? "")).length).toBeGreaterThan(0);
+    }
+  } else if (categorie === "capitales") {
+    expect(pays.capitale).not.toBeNull();
+    if (q.enonce.startsWith("Quelle")) expect(valeur(bonne)).toBe(pays.capitale);
+    else {
+      expect(q.enonce).toContain(pays.capitale ?? "");
+      expect(valeur(bonne)).toBe(pays.nom);
+    }
+  } else if (categorie === "carte") {
+    expect(q.support).toEqual({ forme: "carte", numerique: pays.numerique });
+    expect(pays.surCarte).toBe(true);
+    expect(valeur(bonne)).toBe(pays.nom);
+  }
+}
+
+describe("Grand quiz : questions générées", () => {
+  for (const categorie of GENEREES) {
+    for (const niveau of NIVEAUX) {
+      it(`${categorie} ${niveau} : 2 000 questions justes`, () => {
+        const alea = new Alea(1234);
+        for (let i = 0; i < 2000; i++) {
+          const q = genererQuestion(categorie, niveau, alea, VIDE, {});
+          expect(q).not.toBeNull();
+          verifier(q as QuestionQuiz, categorie, niveau);
+        }
+      });
+    }
+  }
+
+  it("les deux sens des drapeaux et des capitales sortent", () => {
+    const alea = new Alea(5);
+    const formes = new Set<string>();
+    const enonces = new Set<string>();
+    for (let i = 0; i < 200; i++) {
+      formes.add(genererQuestion("drapeaux", "moyen", alea, VIDE, {})?.support.forme ?? "");
+      enonces.add(genererQuestion("capitales", "moyen", alea, VIDE, {})?.enonce.slice(0, 2) ?? "");
+    }
+    expect(formes).toEqual(new Set(["drapeau", "texte"]));
+    expect(enonces).toEqual(new Set(["Qu", "De"]));
+  });
+
+  it("une catégorie épuisée rend null", () => {
+    const alea = new Alea(9);
+    const deja = new Set(PAYS.map((p) => `carte:${p.iso2}`));
+    expect(genererQuestion("carte", "moyen", alea, deja, {})).toBeNull();
+  });
+
+  it("les questions écrites : bon niveau, hors déjà posées, bonne réponse mélangée", () => {
+    const ecrites = {
+      histoire: [
+        { niveau: "facile" as const, question: "Q0", bonne: "B0", leurres: ["L1", "L2", "L3"] as [string, string, string] },
+        { niveau: "moyen" as const, question: "Q1", bonne: "B1", leurres: ["L1", "L2", "L3"] as [string, string, string] },
+      ],
+    };
+    const alea = new Alea(3);
+    const q = genererQuestion("histoire", "moyen", alea, VIDE, ecrites);
+    expect(q?.cle).toBe("histoire:1");
+    expect(q?.enonce).toBe("Q1");
+    expect(q?.support).toEqual({ forme: "texte" });
+    expect(q && valeur(q.choix[q.bonne])).toBe("B1");
+    expect(genererQuestion("histoire", "moyen", alea, new Set(["histoire:1"]), ecrites)).toBeNull();
+    expect(genererQuestion("histoire", "difficile", alea, VIDE, ecrites)).toBeNull();
+  });
+});
+
+describe("Grand quiz : tirage", () => {
+  it("niveaux sur dix questions : 3 faciles, 4 moyennes, 3 difficiles", () => {
+    const niveaux = Array.from({ length: 10 }, (_, i) => niveauDeLaQuestion(i + 1, 10));
+    expect(niveaux).toEqual(["facile", "facile", "facile", "moyen", "moyen", "moyen", "moyen", "difficile", "difficile", "difficile"]);
+    expect(niveauDeLaQuestion(1, 1)).toBe("facile");
+  });
+
+  it("10 questions × 500 graines : catégories alternées, aucune question reposée, bonne réponse répartie", () => {
+    const positions = [0, 0, 0, 0];
+    const categories = new Set<IdCategorieQuiz>();
+    for (let graine = 0; graine < 500; graine++) {
+      const alea = new Alea(graine);
+      const deja = new Set<string>();
+      let precedente: IdCategorieQuiz | null = null;
+      for (let n = 1; n <= 10; n++) {
+        const q = tirerQuestion(n, 10, alea, precedente, deja, {});
+        expect(q.categorie).not.toBe(precedente);
+        expect(deja.has(q.cle)).toBe(false);
+        expect(q.niveau).toBe(niveauDeLaQuestion(n, 10));
+        deja.add(q.cle);
+        precedente = q.categorie;
+        categories.add(q.categorie);
+        positions[q.bonne] = (positions[q.bonne] ?? 0) + 1;
+      }
+    }
+    for (const p of positions) {
+      expect(p / 5000).toBeGreaterThan(0.2);
+      expect(p / 5000).toBeLessThan(0.3);
+    }
+    // Sans questions écrites, seules les catégories générées sortent.
+    expect(categories).toEqual(new Set(GENEREES));
+  });
+});
