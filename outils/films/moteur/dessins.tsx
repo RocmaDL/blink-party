@@ -1,23 +1,34 @@
 // Dessins communs aux films, en SVG, dans un cadre de 1280 × 720. Les pions, le Blink, les cases, les dés et les pièces sont
-// ceux du jeu (apps/web/src/da) ; le reste suit DESIGN.md : aplats, contour nuit, jaune réservé au Blink.
+// ceux du jeu (apps/web/src/da) ; le reste suit DESIGN.md : un sol clair, des aplats, le haut en arc comme une paupière,
+// le trait d’encre aux dessins seulement, le jaune au Blink.
 import type { ReactNode } from "react";
 import type { Astre, Couleur, TypeCase } from "@blink/shared";
 import { FORMES_CASE, SymboleCase } from "../../../apps/web/src/da/cases";
 import { PIONS_SVG } from "../../../apps/web/src/da/svg.generated";
 import JETONS from "jetons";
-import { alea, av, borne, COURBES, fenetre, flotte, mele, ressort } from "./temps";
+import { alea, av, borne, COURBES, fenetre, flotte, mele, ressort, type Sol } from "./temps";
 
 export const L = 1280;
 export const H = 720;
 /** Une couleur du projet, lue dans tokens.css au lancement : rien n’est recopié ici. */
-export function jeton(nom: string): string { const v = JETONS[nom]; if (!v) throw new Error(`couleur inconnue : ${nom}`); return v; }
+export function jeton(nom: string): string { const v = JETONS[nom]; if (!v) throw new Error(`couleur inconnue : ${nom}`); return RESOUDRE(v); }
 export const C = {
   outremer: jeton("--c-outremer"), nuit: jeton("--c-nuit"), rue: jeton("--c-rue"), releve: jeton("--c-releve"), trait: jeton("--c-trait"), lampe: jeton("--c-lampe"),
   brume: jeton("--c-brume"), store: jeton("--c-store"), blink: jeton("--c-blink"), argent: jeton("--c-argent"), argentFonce: jeton("--c-argent-fonce"), bleue: jeton("--c-case-bleue"),
   boutique: jeton("--c-boutique"), ambre: jeton("--d-ambre"), terre: jeton("--d-terre"), braise: jeton("--d-braise"), allee: jeton("--d-allee"), tomate: jeton("--j-tomate"),
   ciel: jeton("--j-ciel"), pomme: jeton("--j-pomme"), lilas: jeton("--j-lilas"), mandarine: jeton("--j-mandarine"), lagon: jeton("--j-lagon"), rose: jeton("--j-rose"),
   lune: jeton("--j-lune"),
+  // Rôles de l’interface.
+  encre: jeton("--encre"), douce: jeton("--encre-douce"), papier: jeton("--papier"), creux: jeton("--creux"), presse: jeton("--creux-presse"), bord: jeton("--bord"), perte: jeton("--perte"),
 } as const;
+/** Les sols du jeu : le pâle porte la scène, le vif fait la colline et les paupières. */
+export const SOLS = {
+  ciel: [jeton("--sol-ciel"), jeton("--sol-ciel-vif")], menthe: [jeton("--sol-menthe"), jeton("--sol-menthe-vif")], peche: [jeton("--sol-peche"), jeton("--sol-peche-vif")],
+  rose: [jeton("--sol-rose"), jeton("--sol-rose-vif")], lilas: [jeton("--sol-lilas"), jeton("--sol-lilas-vif")],
+} as const satisfies Record<Sol, readonly [string, string]>;
+/** Celui du film en cours. Le moteur le pose avant la première image. */
+export const SOL = { pale: SOLS.ciel[0] as string, vif: SOLS.ciel[1] as string };
+export const poserSol = (nom: Sol): void => { [SOL.pale, SOL.vif] = SOLS[nom]; };
 export const TEINTE: Record<Couleur, string> = { tomate: C.tomate, ciel: C.ciel, pomme: C.pomme, lilas: C.lilas, mandarine: C.mandarine, lagon: C.lagon, rose: C.rose, lune: C.lune };
 
 /** La troupe des films. La première est la joueuse dont on voit le téléphone. */
@@ -40,6 +51,21 @@ export function Jeu({ taille, boite = 120, children, ...pose }: Pose & { taille:
   return <G {...pose}><svg x={-taille / 2} y={-taille / 2} width={taille} height={taille} viewBox={`0 0 ${boite} ${boite}`} overflow="visible">{children}</svg></G>;
 }
 
+/** La forme du jeu : le haut en arc, comme une paupière, les coins du bas ronds. Coin haut gauche en (0, 0). */
+export function paupiere(l: number, h: number, arc = Math.min(44, h * 0.18), coin = 22): string {
+  const r = Math.min(coin, l / 2, h - arc);
+  return `M0 ${arc}A${l / 2} ${arc} 0 0 1 ${l} ${arc}V${h - r}Q${l} ${h} ${l - r} ${h}H${r}Q0 ${h} 0 ${h - r}Z`;
+}
+/** Un bloc à cette forme, centré en (x, y) ; son contenu part de son centre. `tranche` : le bas d’une touche, vu de face. */
+export function Bloc({ l, h, fond = C.papier, arc, coin, tranche = 0, children, ...pose }: Pose & { l: number; h: number; fond?: string; arc?: number; coin?: number; tranche?: number; children?: ReactNode }) {
+  return (
+    <G {...pose}>
+      <g transform={`translate(${-l / 2} ${-h / 2})`}>{tranche > 0 && <path d={paupiere(l, h, arc, coin)} fill={melange(fond, C.encre, fond === C.creux || fond === C.papier ? 0.1 : 0.19)} />}<path d={paupiere(l, h - tranche, arc, coin)} fill={fond} /></g>
+      {children}
+    </G>
+  );
+}
+
 // ---------- Images ----------
 /** Remplies par le moteur : adresse intégrée, largeur et hauteur de chaque image demandée. */
 export const IMAGES: Record<string, { url: string; l: number; h: number }> = {};
@@ -54,16 +80,16 @@ export function Image({ nom, x = 0, y = 0, l, h }: { nom: string; x?: number; y?
 export const Objet = ({ id, taille, ...pose }: Pose & { id: string; taille: number }) => <G {...pose}><Image nom={`objets/${id}.webp`} x={-taille / 2} y={-taille / 2} l={taille} /></G>;
 
 // ---------- Lettres ----------
-type Police = "titre" | "titre7" | "texte" | "texte4";
+type Police = "titre" | "texte" | "texte4";
 type Lettres = Record<Police, { em: number; capitale: number; signes: Record<string, [number, string]> }>;
 let LETTRES: Lettres;
 export const chargerLettres = (l: unknown): void => { LETTRES = l as Lettres; };
-export function largeur(texte: string, taille: number, police: Police = "titre", approche = police.startsWith("titre") ? -0.02 : 0): number {
+export function largeur(texte: string, taille: number, police: Police = "titre", approche = 0): number {
   const p = LETTRES[police];
   return [...texte].reduce((s, c) => s + ((p.signes[c]?.[0] ?? p.em * 0.5) / p.em + approche) * taille, 0) - approche * taille;
 }
 /** Texte tracé : (x, y) est sur la ligne de base. `ancre` : g (gauche), m (milieu), d (droite). `lettre` place chaque signe. */
-export function T({ children, x = 0, y = 0, taille, police = "titre", ancre = "m", couleur = C.lampe, contour = 0, teinteContour = C.nuit, approche = police.startsWith("titre") ? -0.02 : 0, max, lettre }: { children: string | number | readonly (string | number)[]; x?: number; y?: number; taille: number; police?: Police; ancre?: "g" | "m" | "d"; couleur?: string; contour?: number; teinteContour?: string; approche?: number; max?: number; lettre?: (i: number, n: number) => Pose }) {
+export function T({ children, x = 0, y = 0, taille, police = "titre", ancre = "m", couleur = C.encre, contour = 0, teinteContour = C.papier, approche = 0, max, lettre }: { children: string | number | readonly (string | number)[]; x?: number; y?: number; taille: number; police?: Police; ancre?: "g" | "m" | "d"; couleur?: string; contour?: number; teinteContour?: string; approche?: number; max?: number; lettre?: (i: number, n: number) => Pose }) {
   const texte = Array.isArray(children) ? children.join("") : String(children), p = LETTRES[police];
   let corps = taille;
   const plein = largeur(texte, corps, police, approche);
@@ -80,25 +106,37 @@ export function T({ children, x = 0, y = 0, taille, police = "titre", ancre = "m
 }
 
 // ---------- Personnages ----------
-/** Un pion du jeu, posé sur son pied en (x, y). `regard` : direction des yeux, de −1 à 1. `clin` : paupières, 0 ouvert, 1 fermé. `ecrase` : 1 au repos, plus grand étiré. */
-export function Pion({ astre, couleur, x = 0, y = 0, taille = 120, regard = [0, 0], clin = 0, ecrase = 1, rot = 0, op = 1, haut = 0, ombre = true, sourcils = 0, children, gris = 0 }: Perso & { x?: number; y?: number; taille?: number; regard?: readonly [number, number] | number[]; clin?: number; ecrase?: number; rot?: number; op?: number; haut?: number; ombre?: boolean; sourcils?: number; gris?: number; children?: ReactNode }) {
-  const brut = PIONS_SVG[astre]!, teinte = gris ? melange(TEINTE[couleur], C.nuit, gris) : TEINTE[couleur], e = taille / 120;
+/** Les humeurs du jeu (apps/web/src/styles/mouvement.css) : bravo, perdu, il joue, il prépare un coup, il dort, il n’en revient pas. */
+export type Humeur = "clin" | "decu" | "concentre" | "malin" | "dort" | "surpris";
+/** Où s’arrête la paupière sous le milieu de l’œil, et comment elle penche, œil par œil. */
+const PAUPIERES: Partial<Record<Humeur, readonly (readonly [number, number] | null)[]>> = { decu: [[-2.5, -22], [-2.5, 22]], concentre: [[-4, 9], [-4, -9]], malin: [null, [-0.5, -10]] };
+/** Un pion du jeu, posé sur son pied en (x, y). `regard` : direction des yeux, de −1 à 1. `clin` : paupières, 0 ouvert, 1 fermé. `ecrase` : 1 au repos, plus grand étiré. `suie` : il a sauté, seuls ses yeux restent blancs. */
+export function Pion({ astre, couleur, x = 0, y = 0, taille = 120, regard = [0, 0], clin = 0, humeur, ecrase = 1, rot = 0, op = 1, haut = 0, ombre = true, children, gris = 0, suie = false }: Perso & { x?: number; y?: number; taille?: number; regard?: readonly [number, number] | number[]; clin?: number; humeur?: Humeur; ecrase?: number; rot?: number; op?: number; haut?: number; ombre?: boolean; gris?: number; suie?: boolean; children?: ReactNode }) {
+  const brut = PIONS_SVG[astre]!, teinte = suie ? C.nuit : gris ? melange(TEINTE[couleur], SOL.pale, gris) : TEINTE[couleur], e = taille / 120;
   let s = brut.slice(brut.indexOf(">") + 1, brut.lastIndexOf("</svg>")).replaceAll("currentColor", teinte);
   const n = s.indexOf('<g class="yeux">');
   let yeux = s.slice(n);
   const [rx, ry] = [borne(regard[0] ?? 0, -1, 1) * 3.4, borne(regard[1] ?? 0, -1, 1) * 4.2];
-  yeux = yeux.replace(/<circle cx="([\d.]+)" cy="([\d.]+)"/g, (_, a, b) => `<circle cx="${(+a - 1.2 + rx).toFixed(2)}" cy="${(+b - 1.5 + ry).toFixed(2)}"`);
-  yeux = clin < 0.04 ? yeux.replace(/<g class="paupieres">.*?<\/g>/, "") : yeux.replace(/height="25"/g, `height="${(25 * borne(clin)).toFixed(2)}"`);
-  s = s.slice(0, n) + yeux;
   const centres = [...yeux.matchAll(/<ellipse cx="([\d.]+)" cy="([\d.]+)"/g)].map((m) => [+m[1]!, +m[2]!] as const);
-  const ey = ecrase, ex = 1 / Math.sqrt(Math.max(0.2, ecrase));
+  const ferme = (i: number) => humeur === "dort" || (humeur === "clin" && i === 1);
+  let i = 0, j = 0;
+  yeux = yeux.replace(/<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"[^>]*\/>/g, (tout, a, b, r) => (ferme(i++) ? "" : tout.replace(/cx="[\d.]+" cy="[\d.]+" r="[\d.]+"/, `cx="${(+a - 1.2 + rx).toFixed(2)}" cy="${(+b - 1.5 + ry).toFixed(2)}" r="${humeur === "surpris" ? (+r * 0.76).toFixed(2) : r}"`)));
+  yeux = yeux.replace(/<ellipse [^>]*\/>/g, (tout) => (ferme(j++) ? "" : tout));
+  yeux = clin < 0.04 || humeur === "clin" || humeur === "dort" ? yeux.replace(/<g class="paupieres">.*?<\/g>/, "") : yeux.replace(/height="25"/g, `height="${(25 * borne(clin)).toFixed(2)}"`);
+  if (humeur === "surpris") { const [mx, my] = [(centres[0]![0] + centres[1]![0]) / 2, (centres[0]![1] + centres[1]![1]) / 2]; yeux = yeux.replace('<g class="yeux">', `<g class="yeux" transform="translate(${mx} ${my}) scale(1.14) translate(${-mx} ${-my})">`); }
+  s = s.slice(0, n) + yeux;
+  const ey = ecrase, ex = 1 / Math.sqrt(Math.max(0.2, ecrase)), id = `oe${astre}${Math.round(x)}-${Math.round(y)}-${Math.round(taille)}`, trait = { fill: "none", stroke: C.nuit, strokeWidth: 4.7, strokeLinecap: "round" } as const;
   return (
     <G x={x} y={y} op={op}>
-      {ombre && <ellipse cx={0} cy={2 * e} rx={(34 - Math.min(16, haut / 12)) * e} ry={(9 - Math.min(5, haut / 40)) * e} fill={C.rue} opacity={0.42} />}
+      {ombre && <ellipse cx={0} cy={2 * e} rx={(34 - Math.min(16, haut / 12)) * e} ry={(9 - Math.min(5, haut / 40)) * e} fill={C.encre} opacity={0.16} />}
       <G y={-haut} e={e} ex={ex} ey={ey} rot={rot}>
         <g transform="translate(-60 -102)">
           <g dangerouslySetInnerHTML={{ __html: s }} />
-          {sourcils !== 0 && centres.map(([a, b], i) => { const d = (i ? -1 : 1) * sourcils * 7; return <path key={i} d={`M${a - 10} ${b - 16 - d}L${a + 10} ${b - 16 + d}`} stroke={C.nuit} strokeWidth={5.5} strokeLinecap="round" />; })}
+          {centres.map(([a, b], k) => {
+            if (ferme(k)) return <path key={k} d={humeur === "clin" ? `M${a - 8} ${b + 4}Q${a} ${b - 9} ${a + 8} ${b + 4}` : `M${a - 7} ${b - 1}Q${a} ${b + 9} ${a + 7} ${b - 1}`} {...trait} />;
+            const p = humeur && PAUPIERES[humeur]?.[k]; if (!p) return null;
+            return <g key={k}><clipPath id={`${id}-${k}`}><ellipse cx={a} cy={b} rx={10.5} ry={12.5} /></clipPath><g clipPath={`url(#${id}-${k})`}><rect x={a - 16} y={b + p[0] - 30} width={32} height={30} transform={`rotate(${p[1]} ${a} ${b + p[0]})`} fill={teinte} stroke={C.nuit} strokeWidth={3.5} /></g></g>;
+          })}
           {children}
         </g>
       </G>
@@ -120,14 +158,13 @@ export function melange(a: string, b: string, q: number): string {
   return `#${[0, 1, 2].map((i) => Math.round(mele(v(a, i), v(b, i), q)).toString(16).padStart(2, "0")).join("")}`;
 }
 
-/** Le Blink, centré en (x, y). `clin` : 0 ouvert, 1 fermé. */
-export function Blink({ x = 0, y = 0, l, clin = 0, rot = 0, op = 1, regard = [0, 0], rayons = 0 }: { x?: number; y?: number; l: number; clin?: number; rot?: number; op?: number; regard?: number[]; rayons?: number }) {
+/** Le Blink, centré en (x, y). `clin` : 0 ouvert, 1 fermé. `cils` : leur couleur, à éclaircir la nuit. */
+export function Blink({ x = 0, y = 0, l, clin = 0, rot = 0, op = 1, regard = [0, 0], cils = C.nuit }: { x?: number; y?: number; l: number; clin?: number; rot?: number; op?: number; regard?: number[]; cils?: string }) {
   const h = mele(-6, 78, borne(clin)), id = `bk${Math.round(x)}-${Math.round(y)}-${Math.round(l)}`, corps = `M8 44Q60 ${h.toFixed(1)} 112 44Q60 94 8 44Z`;
   return (
     <G x={x} y={y} e={l / 120} rot={rot} op={op}>
-      {rayons > 0 && Array.from({ length: 12 }, (_, i) => <path key={i} d={`M-5 -${62 + 6 * (i % 2)}L0 -${62 + (i % 2 ? 26 : 44) * rayons}L5 -${62 + 6 * (i % 2)}Z`} transform={`rotate(${i * 30 + rayons * 8})`} fill={C.blink} opacity={borne(rayons)} />)}
       <g transform="translate(-60 -44)">
-        {clin < 0.5 ? <path d="M34 21L28 8M60 14L60 1M86 21L92 8" stroke={C.nuit} strokeWidth={6} strokeLinecap="round" fill="none" /> : <path d="M36 63L31 76M60 68L60 82M84 63L89 76" stroke={C.nuit} strokeWidth={6} strokeLinecap="round" fill="none" />}
+        {clin < 0.5 ? <path d="M34 21L28 8M60 14L60 1M86 21L92 8" stroke={cils} strokeWidth={6} strokeLinecap="round" fill="none" /> : <path d="M36 63L31 76M60 68L60 82M84 63L89 76" stroke={cils} strokeWidth={6} strokeLinecap="round" fill="none" />}
         <clipPath id={id}><path d={corps} /></clipPath>
         <path d={corps} fill={C.blink} />
         <g clipPath={`url(#${id})`}><circle cx={60 + (regard[0] ?? 0) * 12} cy={44 + (regard[1] ?? 0) * 9} r={18} fill={C.nuit} /><circle cx={67.5 + (regard[0] ?? 0) * 12} cy={36.5 + (regard[1] ?? 0) * 9} r={5.5} fill={C.lampe} /></g>
@@ -174,7 +211,7 @@ export function Case({ type, x = 0, y = 0, r = 60, gain, retourne = 1, enfonce =
   const f = FORMES_CASE[type], e = r / 11, fond = RESOUDRE(f.fond), ey = plat * Math.max(0.05, Math.abs(Math.cos((1 - retourne) * Math.PI)));
   return (
     <G x={x} y={y + enfonce} op={op} rot={rot}>
-      <G y={r * 0.2 * (1 - enfonce / 40)} e={e} ey={ey}><path d={f.d} fill={C.rue} stroke={C.rue} strokeWidth={1.6} strokeLinejoin="round" /></G>
+      <G y={r * 0.2 * (1 - enfonce / 40)} e={e} ey={ey}><path d={f.d} fill={C.nuit} stroke={C.nuit} strokeWidth={1.6} strokeLinejoin="round" /></G>
       <G e={e} ey={ey}>
         <path d={f.d} fill={fond} stroke={C.nuit} strokeWidth={1.4} strokeLinejoin="round" />
         {gain ? <T taille={8.4} y={3.1} couleur={C.nuit}>{gain}</T> : <SymboleCase type={type} />}
@@ -189,53 +226,43 @@ export function RESOUDRE(v: string): string {
 }
 
 // ---------- Décors ----------
-/** Le ciel du jeu : outremer uni, quelques étoiles qui respirent. */
-export function Ciel({ t, fond = C.outremer, graine = 1, n = 38, glisse = 0, bas = H }: { t: number; fond?: string; graine?: number; n?: number; glisse?: number; bas?: number }) {
+/** Le fond du film : son sol pâle, uni. `n` : des étoiles, pour une scène de nuit seulement. */
+export function Ciel({ t = 0, fond = SOL.pale, graine = 1, n = 0, glisse = 0, bas = 540 }: { t?: number; fond?: string; graine?: number; n?: number; glisse?: number; bas?: number }) {
   return (
     <>
       <rect width={L} height={H} fill={fond} />
       {Array.from({ length: n }, (_, i) => {
         const p = 0.4 + alea(i, graine + 2) * 0.6, x = (((alea(i, graine) * (L + 80) - glisse * p) % (L + 80)) + L + 80) % (L + 80) - 40;
-        return <circle key={i} cx={x.toFixed(1)} cy={(alea(i, graine + 1) * bas).toFixed(1)} r={(1.2 + p * 2).toFixed(2)} fill={C.brume} opacity={(0.25 + 0.3 * p + 0.2 * Math.sin(t * (0.7 + p) + i)).toFixed(2)} />;
+        return <circle key={i} cx={x.toFixed(1)} cy={(alea(i, graine + 1) * bas).toFixed(1)} r={(2 + p * 4).toFixed(2)} fill={C.papier} opacity={(0.3 + 0.25 * p + 0.2 * Math.sin(t * (0.7 + p) + i)).toFixed(2)} />;
       })}
     </>
   );
 }
-/** Un sol galbé en deux plans, pour poser les personnages. `y` : hauteur du bord. */
-export function Sol({ y = 560, fond = C.releve, devant = C.allee, courbe = 40 }: { y?: number; fond?: string; devant?: string; courbe?: number }) {
-  return (
-    <>
-      <path d={`M-20 ${y + courbe}Q${L / 2} ${y - courbe} ${L + 20} ${y + courbe}V${H + 20}H-20Z`} fill={fond} stroke={C.nuit} strokeWidth={6} />
-      <path d={`M-20 ${y + courbe + 70}Q${L / 2} ${y - courbe + 70} ${L + 20} ${y + courbe + 70}V${H + 20}H-20Z`} fill={devant} />
-    </>
-  );
-}
+/** La colline du jeu, d’un seul aplat, pour poser les personnages : elle respire à peine. `y` : hauteur du sommet. */
+export const Colline = ({ t = 0, y = 560, fond = SOL.vif, courbe = 74 }: { t?: number; y?: number; fond?: string; courbe?: number }) => <path d={`M-20 ${y + courbe}Q${(L / 2 + 60 * Math.sin(t * 0.5)).toFixed(1)} ${(y - courbe + 6 * Math.sin(t * 0.8)).toFixed(1)} ${L + 20} ${y + courbe}V${H + 20}H-20Z`} fill={fond} />;
 
 // ---------- Écrans ----------
 /** Un téléphone, centré en (x, y). Contenu : repère de 390 × 844, comme les captures. */
 export function Telephone({ x = 0, y = 0, h = 600, rot = 0, op = 1, couleur = C.pomme, ecran, children, id }: { x?: number; y?: number; h?: number; rot?: number; op?: number; couleur?: string; ecran?: string; children?: ReactNode; id: string }) {
   return (
     <G x={x} y={y} e={h / 884} rot={rot} op={op}>
-      <rect x={-223} y={-450} width={446} height={908} rx={66} fill={C.rue} />
       <rect x={-223} y={-460} width={446} height={908} rx={66} fill={couleur} stroke={C.nuit} strokeWidth={8} />
       <rect x={-207} y={-444} width={414} height={876} rx={54} fill={C.nuit} />
       <clipPath id={`tel-${id}`}><rect width={390} height={844} rx={42} /></clipPath>
       <G x={-195} y={-428}>
-        <g clipPath={`url(#tel-${id})`}><rect width={390} height={844} fill={C.nuit} />{ecran && <Image nom={`ecrans/${ecran}.webp`} l={390} h={844} />}{children}</g>
+        <g clipPath={`url(#tel-${id})`}><rect width={390} height={844} fill={C.papier} />{ecran && <Image nom={`ecrans/${ecran}.webp`} l={390} h={844} />}{children}</g>
       </G>
     </G>
   );
 }
-/** La télé, centrée en (x, y), de largeur `l`. Contenu : repère de 1280 × 720. */
-export function Tele({ x = 0, y = 0, l = 800, rot = 0, op = 1, pied = true, children, id }: { x?: number; y?: number; l?: number; rot?: number; op?: number; pied?: boolean; children?: ReactNode; id: string }) {
+/** La télé, centrée en (x, y), de largeur `l`, le haut en arc. Contenu : repère de 1280 × 720. */
+export function Tele({ x = 0, y = 0, l = 800, rot = 0, op = 1, pied = true, fond = SOL.pale, children, id }: { x?: number; y?: number; l?: number; rot?: number; op?: number; pied?: boolean; fond?: string; children?: ReactNode; id: string }) {
   return (
-    <G x={x} y={y} e={l / 1280} rot={rot} op={op}>
-      {pied && <path d="M-250 372L-330 470M250 372L330 470" stroke={C.nuit} strokeWidth={44} strokeLinecap="round" />}
-      {pied && <path d="M-250 372L-330 470M250 372L330 470" stroke={C.argentFonce} strokeWidth={22} strokeLinecap="round" />}
-      <rect x={-680} y={-390} width={1360} height={812} rx={46} fill={C.rue} />
-      <rect x={-680} y={-404} width={1360} height={808} rx={46} fill={C.trait} stroke={C.nuit} strokeWidth={12} />
-      <clipPath id={`tv-${id}`}><rect width={1280} height={720} rx={20} /></clipPath>
-      <G x={-640} y={-364}><g clipPath={`url(#tv-${id})`}><rect width={1280} height={720} fill={C.nuit} />{children}</g><rect width={1280} height={720} rx={20} fill="none" stroke={C.nuit} strokeWidth={10} /></G>
+    <G x={x} y={y} e={l / 1360} rot={rot} op={op}>
+      {pied && <path d="M-250 372L-330 470M250 372L330 470" stroke={C.nuit} strokeWidth={40} strokeLinecap="round" />}
+      <path d={paupiere(1360, 816, 74, 60)} transform="translate(-680 -412)" fill={C.nuit} />
+      <clipPath id={`tv-${id}`}><path d={paupiere(1280, 720, 62, 26)} /></clipPath>
+      <G x={-640} y={-364}><g clipPath={`url(#tv-${id})`}><rect width={1280} height={720} fill={fond} />{children}</g></G>
     </G>
   );
 }
@@ -252,14 +279,14 @@ export function Main({ x, y, appui = 0, couleur = C.pomme, e = 1, rot = -14, op 
   );
 }
 /** L’onde d’un doigt qui touche à l’instant `a`. */
-export function Onde({ t, a, x, y, r = 70, couleur = C.lampe }: { t: number; a: number; x: number; y: number; r?: number; couleur?: string }) {
+export function Onde({ t, a, x, y, r = 70, couleur = C.encre }: { t: number; a: number; x: number; y: number; r?: number; couleur?: string }) {
   const q = av(t, a, 0.45);
   return t < a || q >= 1 ? null : <circle cx={x} cy={y} r={(r * (0.3 + 0.7 * q)).toFixed(1)} fill="none" stroke={couleur} strokeWidth={(12 * (1 - q)).toFixed(1)} opacity={(1 - q * q).toFixed(2)} />;
 }
 
 // ---------- Effets ----------
 /** Éclats qui partent d’un point à l’instant `a`. */
-export function Eclats({ t, a, x, y, n = 14, r = 160, couleurs = [C.lampe, C.store, C.lagon, C.pomme], duree = 0.7, graine = 1, trait = 10 }: { t: number; a: number; x: number; y: number; n?: number; r?: number; couleurs?: readonly string[]; duree?: number; graine?: number; trait?: number }) {
+export function Eclats({ t, a, x, y, n = 14, r = 160, couleurs = [C.papier, C.store, C.encre], duree = 0.7, graine = 1, trait = 10 }: { t: number; a: number; x: number; y: number; n?: number; r?: number; couleurs?: readonly string[]; duree?: number; graine?: number; trait?: number }) {
   const q = borne((t - a) / duree);
   if (t < a || q >= 1) return null;
   return <>{Array.from({ length: n }, (_, i) => { const g = ((i + alea(i, graine) * 0.7) / n) * 2 * Math.PI, d = r * (0.6 + 0.4 * alea(i, graine + 5)), c = COURBES.sortie(q), f = COURBES.sortie(borne(q * 1.5 - 0.5)); return <path key={i} d={`M${(x + Math.cos(g) * d * c).toFixed(1)} ${(y + Math.sin(g) * d * c).toFixed(1)}L${(x + Math.cos(g) * d * mele(0.25, 1, f)).toFixed(1)} ${(y + Math.sin(g) * d * mele(0.25, 1, f)).toFixed(1)}`} stroke={couleurs[i % couleurs.length]} strokeWidth={trait} strokeLinecap="round" />; })}</>;
@@ -267,14 +294,14 @@ export function Eclats({ t, a, x, y, n = 14, r = 160, couleurs = [C.lampe, C.sto
 /** Pluie de papiers, à partir de `a`. */
 export function Confettis({ t, a, n = 70, graine = 4, duree = 3, l = L, x0 = 0 }: { t: number; a: number; n?: number; graine?: number; duree?: number; l?: number; x0?: number }) {
   if (t < a || t > a + duree + 1.5) return null;
-  const teintes = [C.lagon, C.pomme, C.rose, C.store, C.lampe, C.ciel, C.lilas];
+  const teintes = [C.lagon, C.pomme, C.rose, C.store, C.papier, C.bleue, C.lilas];
   return <>{Array.from({ length: n }, (_, i) => { const u = t - a - alea(i, graine) * duree * 0.5; if (u < 0) return null; const y = -30 + u * (260 + alea(i, graine + 1) * 220), x = x0 + alea(i, graine + 2) * l + Math.sin(u * 3 + i) * 26; return y > H + 30 ? null : <rect key={i} x={-9} y={-6} width={18} height={12} rx={2} fill={teintes[i % 7]} transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(u * 260 * (alea(i, graine + 3) - 0.5) * 2 + i * 40).toFixed(0)}) scale(1 ${Math.cos(u * 6 + i).toFixed(2)})`} />; })}</>;
 }
 /** « +4 » et sa pièce, qui montent depuis (x, y). `signe` décide de la couleur : une perte est rouge. */
 export function Gain({ t, a, x, y, texte, taille = 64, tenue = 1, piece = true }: { t: number; a: number; x: number; y: number; texte: string; taille?: number; tenue?: number; piece?: boolean }) {
   if (t < a || t > a + tenue + 0.4) return null;
   const e = ressort(t, a), perte = texte.startsWith("−"), l = largeur(texte, taille), op = 1 - av(t, a + tenue, 0.35, "lin"), dy = av(t, a, 0.9) * (perte ? 26 : -46);
-  return <G x={x} y={y + dy} e={e} op={op}><T taille={taille} x={piece ? -taille * 0.46 : 0} couleur={perte ? C.store : C.lampe} contour={8}>{texte}</T>{piece && <Piece x={l / 2 + taille * 0.14} y={-taille * 0.35} taille={taille * 0.86} />}</G>;
+  return <G x={x} y={y + dy} e={e} op={op}><T taille={taille} x={piece ? -taille * 0.46 : 0} couleur={perte ? C.perte : C.encre}>{texte}</T>{piece && <Piece x={l / 2 + taille * 0.14} y={-taille * 0.35} taille={taille * 0.86} />}</G>;
 }
 /** Pièces qui volent de A vers B l’une après l’autre. */
 export function Vol({ t, a, de, vers: b, n = 6, ecart = 0.07, duree = 0.55, taille = 44, fleche = 130, graine = 2 }: { t: number; a: number; de: readonly [number, number]; vers: readonly [number, number]; n?: number; ecart?: number; duree?: number; taille?: number; fleche?: number; graine?: number }) {
@@ -282,33 +309,38 @@ export function Vol({ t, a, de, vers: b, n = 6, ecart = 0.07, duree = 0.55, tail
 }
 
 // ---------- Ouverture, titre, fermeture ----------
-/** Deux paupières de la couleur des transitions du jeu. `ouvert` : 0 fermé, 1 grand ouvert. */
-export function Paupieres({ ouvert }: { ouvert: number }) {
+/** Deux paupières à la couleur vive du film, celle du bas un ton plus sombre. `ouvert` : 0 fermé, 1 grand ouvert. */
+export function Paupieres({ ouvert, fond = SOL.vif }: { ouvert: number; fond?: string }) {
   if (ouvert >= 0.999) return null;
   const y = 360 * (1 - ouvert), c = 230 * Math.sin(Math.PI * borne(ouvert));
-  return <path d={`M-10-10H${L + 10}V${y.toFixed(1)}Q${L / 2} ${(y - c * 1.6).toFixed(1)} -10 ${y.toFixed(1)}ZM-10 ${H + 10}H${L + 10}V${(H - y).toFixed(1)}Q${L / 2} ${(H - y + c * 1.6).toFixed(1)} -10 ${(H - y).toFixed(1)}Z`} fill={C.rue} />;
+  return (
+    <>
+      <path d={`M-10 ${H + 10}H${L + 10}V${(H - y).toFixed(1)}Q${L / 2} ${(H - y + c * 1.6).toFixed(1)} -10 ${(H - y).toFixed(1)}Z`} fill={melange(fond, C.encre, 0.16)} />
+      <path d={`M-10-10H${L + 10}V${y.toFixed(1)}Q${L / 2} ${(y - c * 1.6).toFixed(1)} -10 ${y.toFixed(1)}Z`} fill={fond} />
+    </>
+  );
 }
 /** Le nom du jeu : il tombe lettre à lettre au début, tient `tenue` secondes, puis file vers le haut. */
-export function Titre({ t, children, y = 150, taille = 92, a = 0.25, tenue = 2.3, max = 1100, couleur = C.lampe, x = L / 2 }: { t: number; children: string; y?: number; taille?: number; a?: number; tenue?: number; max?: number; couleur?: string; x?: number }) {
+export function Titre({ t, children, y = 150, taille = 92, a = 0.25, tenue = 2.3, max = 1100, couleur = C.encre, x = L / 2 }: { t: number; children: string; y?: number; taille?: number; a?: number; tenue?: number; max?: number; couleur?: string; x?: number }) {
   const b = a + tenue;
   if (t < a || t > b + 0.5) return null;
-  return <T x={x} y={y} taille={taille} max={max} couleur={couleur} contour={12} lettre={(i) => { const d = a + i * 0.028, s = av(t, b + i * 0.012, 0.3, "recul"); return { e: ressort(t, d, 7, 1.9), y: -s * (y + 130), rot: (1 - av(t, d, 0.4)) * (i % 2 ? 24 : -24) + flotte(t, i, 1.4) * 1.2 }; }}>{children}</T>;
+  return <T x={x} y={y} taille={taille} max={max} couleur={couleur} lettre={(i) => { const d = a + i * 0.028, s = av(t, b + i * 0.012, 0.3, "recul"); return { e: ressort(t, d, 7, 1.9), y: -s * (y + 130), rot: (1 - av(t, d, 0.4)) * (i % 2 ? 24 : -24) + flotte(t, i, 1.4) * 1.2 }; }}>{children}</T>;
 }
 export { fenetre };
 
 /** Un clin d’œil entre deux plans : fermé pile à `a`. Changer de plan à cet instant. */
-export function Clin({ t, a }: { t: number; a: number }) {
+export function Clin({ t, a, fond }: { t: number; a: number; fond?: string }) {
   const o = t < a ? 1 - av(t, a - 0.2, 0.2, "entree") : av(t, a + 0.05, 0.28, "sortie");
-  return t < a - 0.2 || t > a + 0.34 ? null : <Paupieres ouvert={o} />;
+  return t < a - 0.2 || t > a + 0.34 ? null : <Paupieres ouvert={o} fond={fond} />;
 }
-/** La bourse d’un joueur : pastille nuit, nombre et pièce, comme à la télé. (x, y) : bord gauche, milieu. */
-export function Bourse({ x, y, n, taille = 54, couleur, blinks, op = 1, e = 1 }: { x: number; y: number; n: number; taille?: number; couleur?: string; blinks?: number; op?: number; e?: number }) {
-  const t = String(Math.round(n)), l = Math.max(largeur("00", taille), largeur(t, taille)) + taille * (blinks === undefined ? 1.9 : 4.5), h = taille * 1.5;
+/** La ligne d’un joueur au classement : une barre à sa couleur, ronde au bout, ses pièces et ses Blinks. (x, y) : bord gauche, milieu. */
+export function Bourse({ x, y, n, taille = 54, couleur = C.papier, blinks, op = 1, e = 1 }: { x: number; y: number; n: number; taille?: number; couleur?: string; blinks?: number; op?: number; e?: number }) {
+  const t = String(Math.round(n)), l = Math.max(largeur("00", taille), largeur(t, taille)) + taille * (blinks === undefined ? 2.1 : 4.6), h = taille * 1.5;
   return (
     <G x={x} y={y} op={op} e={e}>
-      <rect x={0} y={-h / 2} width={l} height={h} rx={h / 2} fill={C.nuit} stroke={couleur ?? C.trait} strokeWidth={5} />
+      <path d={`M20 ${-h / 2}H${l - h / 2}A${h / 2} ${h / 2} 0 0 1 ${l - h / 2} ${h / 2}H20Q0 ${h / 2} 0 ${h / 2 - 20}V${20 - h / 2}Q0 ${-h / 2} 20 ${-h / 2}Z`} fill={couleur} />
       <Piece x={h * 0.5} y={0} taille={taille * 0.95} /><T x={h * 0.95} y={taille * 0.36} taille={taille} ancre="g">{t}</T>
-      {blinks !== undefined && <><Blink x={l - taille * 1.95} l={taille * 1.15} /><T x={l - taille * 0.42} y={taille * 0.36} taille={taille} ancre="d">{blinks}</T></>}
+      {blinks !== undefined && <><Blink x={l - taille * 2.05} l={taille * 1.15} /><T x={l - taille * 0.55} y={taille * 0.36} taille={taille} ancre="d">{blinks}</T></>}
     </G>
   );
 }

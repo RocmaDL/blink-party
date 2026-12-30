@@ -12,7 +12,7 @@ p = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_streams
 v = next(s for s in p["streams"] if s["codec_type"] == "video")
 a = next((s for s in p["streams"] if s["codec_type"] == "audio"), None)
 octets, tete = f.stat().st_size, f.read_bytes()
-ms = round(float(p["format"]["duration"]) * 1000)
+ms = round(int(v["nb_frames"]) * 1000 / 30)  # les images : la durée du conteneur, chaque ffmpeg l’arrondit à sa façon
 ebu = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(f), "-af", "ebur128=peak=true", "-f", "null", "-"], capture_output=True, text=True).stderr.rsplit("Summary:", 1)[-1]
 niveau, crete = float(re.search(r"I:\s+(-?[\d.]+|-inf)", ebu)[1]), float(re.search(r"Peak:\s+(-?[\d.]+|-inf)", ebu)[1])
 fautes = [nom for nom, bon in {

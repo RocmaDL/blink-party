@@ -1,0 +1,556 @@
+{
+ "durees": {
+  "film.balade-mystere.1": {
+   "texte": "Une vidéo te promène quelque part dans le monde. Mais où ?",
+   "ms": 3522
+  },
+  "film.balade-mystere.2": {
+   "texte": "Zoome sur la carte et pose ton épingle. Tu peux la déplacer jusqu’à la fin.",
+   "ms": 4427
+  },
+  "film.balade-mystere.3": {
+   "texte": "Plus tu es près, plus tu marques de points.",
+   "ms": 2438
+  },
+  "film.blind-test.1": {
+   "texte": "Écoute l’extrait à la télé, et écris ce que tu reconnais.",
+   "ms": 3020
+  },
+  "film.blind-test.2": {
+   "texte": "Le titre, l’artiste, ou les deux dans la même réponse. Pour un film ou un dessin animé, écris son nom.",
+   "ms": 6663
+  },
+  "film.blind-test.3": {
+   "texte": "Plus tu es rapide, plus ça rapporte.",
+   "ms": 2048
+  },
+  "film.ca-va-sauter.1": {
+   "texte": "Ça va sauter ! La bombe passe de joueur en joueur.",
+   "ms": 3393
+  },
+  "film.ca-va-sauter.2": {
+   "texte": "Quand elle est chez toi, écris un mot qui contient les lettres affichées, et elle passe au suivant.",
+   "ms": 5048
+  },
+  "film.ca-va-sauter.3": {
+   "texte": "Tu n’as qu’une seule vie. Et plus vous allez vite, plus elle s’énerve.",
+   "ms": 4313
+  },
+  "film.ca-va-sauter.4": {
+   "texte": "Le dernier debout gagne.",
+   "ms": 1961
+  },
+  "film.compte-juste.1": {
+   "texte": "Des pièces tombent dans un bocal. Compte-les !",
+   "ms": 3503
+  },
+  "film.compte-juste.2": {
+   "texte": "Quand il se ferme, écris ton nombre sur ton téléphone.",
+   "ms": 2762
+  },
+  "film.compte-juste.3": {
+   "texte": "Le plus proche gagne la manche.",
+   "ms": 1586
+  },
+  "film.intro.1": {
+   "texte": "Bienvenue dans Blink Party !",
+   "ms": 1884
+  },
+  "film.intro.2": {
+   "texte": "Lance ton dé, avance, et ramasse des pièces.",
+   "ms": 2621
+  },
+  "film.intro.3": {
+   "texte": "Avec tes pièces, achète des Blinks. Celui qui a le plus de Blinks gagne la partie.",
+   "ms": 5765
+  },
+  "film.intro.4": {
+   "texte": "Après chaque tour, un mini-jeu rapporte encore plus de pièces.",
+   "ms": 3123
+  },
+  "film.intro.5": {
+   "texte": "Le reste arrivera petit à petit. Prenez vos téléphones, c’est parti !",
+   "ms": 4481
+  },
+  "film.meme-pas-peur.1": {
+   "texte": "Tu reçois une image. À toi d’écrire le texte qui la rend drôle.",
+   "ms": 4298
+  },
+  "film.meme-pas-peur.2": {
+   "texte": "Ensuite, tout le monde vote, sans savoir de qui vient le mème.",
+   "ms": 3632
+  },
+  "film.meme-pas-peur.3": {
+   "texte": "À la fin de la manche, donne ton coup de cœur à ton préféré.",
+   "ms": 3087
+  },
+  "film.objets.1": {
+   "texte": "La boutique est ouverte ! Voilà ce que tu peux y trouver.",
+   "ms": 3711
+  },
+  "film.objets.2": {
+   "texte": "Tu peux porter trois objets au plus. Tu les joues au début de ton tour, avant ton dé.",
+   "ms": 4696
+  },
+  "objet.de_double": {
+   "texte": "Le dé double. Tu lances deux dés au lieu d’un.",
+   "ms": 2857
+  },
+  "objet.bouclier": {
+   "texte": "Le bouclier. Il bloque la prochaine attaque contre toi.",
+   "ms": 3780
+  },
+  "objet.peau_de_banane": {
+   "texte": "La peau de banane. Un piège, posé devant un joueur : le premier qui s’y arrête perd des pièces.",
+   "ms": 6072
+  },
+  "film.objets.3": {
+   "texte": "Et prends ton temps pour choisir. Enfin, si les autres te laissent faire !",
+   "ms": 4623
+  },
+  "film.roulette-a-tartes.1": {
+   "texte": "Un canon, des tartes, et des confettis.",
+   "ms": 2787
+  },
+  "film.roulette-a-tartes.2": {
+   "texte": "À ton tour, vise un joueur, ou vise-toi. Une tarte coûte une vie. Des confettis sur toi, et tu rejoues.",
+   "ms": 6415
+  },
+  "film.roulette-a-tartes.3": {
+   "texte": "Compte bien les tartes qui restent. Le dernier propre gagne.",
+   "ms": 3883
+  },
+  "film.tout-pour-ma-pomme.1": {
+   "texte": "Un coffre plein de pièces, et des amis pas très honnêtes.",
+   "ms": 3344
+  },
+  "film.tout-pour-ma-pomme.2": {
+   "texte": "En secret, choisis : partager, ou tout rafler.",
+   "ms": 3722
+  },
+  "film.tout-pour-ma-pomme.3": {
+   "texte": "Si tu es seul à rafler, tu prends tout. Mais si vous êtes plusieurs, vous perdez, et le coffre va à ceux qui partagent.",
+   "ms": 7092
+  },
+  "film.trait-pour-trait.1": {
+   "texte": "Un joueur dessine sur son téléphone. Les autres devinent.",
+   "ms": 3933
+  },
+  "film.trait-pour-trait.2": {
+   "texte": "Écris ta réponse dès que tu crois savoir. Plus tu es rapide, plus tu gagnes.",
+   "ms": 5214
+  },
+  "film.trait-pour-trait.3": {
+   "texte": "Et chacun dessine à son tour.",
+   "ms": 1508
+  }
+ },
+ "mots": {
+  "film.balade-mystere.1": [
+   {
+    "mot": "Mais",
+    "debut": 2.62
+   },
+   {
+    "mot": "où",
+    "debut": 2.963
+   }
+  ],
+  "film.balade-mystere.2": [
+   {
+    "mot": "Zoome",
+    "debut": 0.0
+   },
+   {
+    "mot": "épingle",
+    "debut": 2.299
+   },
+   {
+    "mot": "déplacer",
+    "debut": 3.561
+   }
+  ],
+  "film.balade-mystere.3": [
+   {
+    "mot": "près",
+    "debut": 0.612
+   },
+   {
+    "mot": "marques",
+    "debut": 1.54
+   }
+  ],
+  "film.blind-test.1": [
+   {
+    "mot": "écris",
+    "debut": 1.643
+   }
+  ],
+  "film.blind-test.2": [
+   {
+    "mot": "titre",
+    "debut": 0.205
+   },
+   {
+    "mot": "artiste",
+    "debut": 1.02
+   },
+   {
+    "mot": "deux",
+    "debut": 1.962
+   },
+   {
+    "mot": "même réponse",
+    "debut": 2.36
+   },
+   {
+    "mot": "Pour un",
+    "debut": 3.06
+   },
+   {
+    "mot": "écris son nom",
+    "debut": 5.761
+   }
+  ],
+  "film.blind-test.3": [
+   {
+    "mot": "rapide",
+    "debut": 0.361
+   }
+  ],
+  "film.ca-va-sauter.1": [
+   {
+    "mot": "bombe",
+    "debut": 1.82
+   },
+   {
+    "mot": "passe",
+    "debut": 2.18
+   }
+  ],
+  "film.ca-va-sauter.2": [
+   {
+    "mot": "écris",
+    "debut": 1.275
+   },
+   {
+    "mot": "lettres",
+    "debut": 2.621
+   },
+   {
+    "mot": "elle passe",
+    "debut": 3.78
+   }
+  ],
+  "film.ca-va-sauter.3": [
+   {
+    "mot": "seule",
+    "debut": 0.418
+   },
+   {
+    "mot": "Et plus",
+    "debut": 1.599
+   }
+  ],
+  "film.ca-va-sauter.4": [
+   {
+    "mot": "gagne",
+    "debut": 1.471
+   }
+  ],
+  "film.compte-juste.2": [
+   {
+    "mot": "ferme",
+    "debut": 0.4
+   },
+   {
+    "mot": "écris",
+    "debut": 0.972
+   },
+   {
+    "mot": "nombre",
+    "debut": 1.339
+   }
+  ],
+  "film.compte-juste.3": [
+   {
+    "mot": "gagne",
+    "debut": 0.876
+   }
+  ],
+  "film.intro.2": [
+   {
+    "mot": "Lance",
+    "debut": 0.0
+   }
+  ],
+  "film.intro.3": [
+   {
+    "mot": "achète",
+    "debut": 1.639
+   },
+   {
+    "mot": "Celui",
+    "debut": 3.28
+   },
+   {
+    "mot": "gagne",
+    "debut": 4.799
+   }
+  ],
+  "film.intro.5": [
+   {
+    "mot": "petit",
+    "debut": 1.159
+   },
+   {
+    "mot": "Prenez",
+    "debut": 2.399
+   },
+   {
+    "mot": "parti",
+    "debut": 3.738
+   }
+  ],
+  "film.intro.1": [
+   {
+    "mot": "Party",
+    "debut": 1.415
+   }
+  ],
+  "film.intro.4": [
+   {
+    "mot": "mini-jeu",
+    "debut": 1.108
+   },
+   {
+    "mot": "rapporte",
+    "debut": 1.72
+   }
+  ],
+  "film.meme-pas-peur.1": [
+   {
+    "mot": "À",
+    "debut": 1.94
+   },
+   {
+    "mot": "écrire",
+    "debut": 1.98
+   }
+  ],
+  "film.meme-pas-peur.2": [
+   {
+    "mot": "vote",
+    "debut": 1.64
+   },
+   {
+    "mot": "sans",
+    "debut": 1.917
+   }
+  ],
+  "film.meme-pas-peur.3": [
+   {
+    "mot": "cœur",
+    "debut": 2.101
+   }
+  ],
+  "film.objets.1": [
+   {
+    "mot": "ouverte",
+    "debut": 0.541
+   },
+   {
+    "mot": "Voilà",
+    "debut": 1.457
+   }
+  ],
+  "film.objets.2": [
+   {
+    "mot": "porter",
+    "debut": 0.22
+   },
+   {
+    "mot": "plus",
+    "debut": 1.359
+   },
+   {
+    "mot": "Tu les",
+    "debut": 2.379
+   },
+   {
+    "mot": "début",
+    "debut": 3.02
+   },
+   {
+    "mot": "tour",
+    "debut": 3.4
+   },
+   {
+    "mot": "dé",
+    "debut": 4.32
+   }
+  ],
+  "objet.bouclier": [
+   {
+    "mot": "bloque",
+    "debut": 1.68
+   },
+   {
+    "mot": "attaque",
+    "debut": 2.399
+   }
+  ],
+  "objet.peau_de_banane": [
+   {
+    "mot": "piège",
+    "debut": 1.981
+   },
+   {
+    "mot": "premier",
+    "debut": 4.16
+   },
+   {
+    "mot": "perd",
+    "debut": 4.179
+   }
+  ],
+  "film.objets.3": [
+   {
+    "mot": "Enfin",
+    "debut": 2.14
+   }
+  ],
+  "film.roulette-a-tartes.1": [
+   {
+    "mot": "canon",
+    "debut": 0.24
+   },
+   {
+    "mot": "des tartes",
+    "debut": 0.939
+   },
+   {
+    "mot": "confettis",
+    "debut": 1.881
+   }
+  ],
+  "film.roulette-a-tartes.2": [
+   {
+    "mot": "vise",
+    "debut": 0.748
+   },
+   {
+    "mot": "vise",
+    "debut": 1.932
+   },
+   {
+    "mot": "vie.",
+    "debut": 3.086
+   },
+   {
+    "mot": "coûte",
+    "debut": 3.26
+   },
+   {
+    "mot": "Des confettis",
+    "debut": 4.46
+   },
+   {
+    "mot": "sur toi",
+    "debut": 4.978
+   },
+   {
+    "mot": "rejoues",
+    "debut": 5.94
+   }
+  ],
+  "film.roulette-a-tartes.3": [
+   {
+    "mot": "restent",
+    "debut": 1.563
+   },
+   {
+    "mot": "Le dernier",
+    "debut": 2.28
+   },
+   {
+    "mot": "gagne",
+    "debut": 3.495
+   }
+  ],
+  "film.tout-pour-ma-pomme.1": [
+   {
+    "mot": "plein",
+    "debut": 0.519
+   },
+   {
+    "mot": "amis",
+    "debut": 1.762
+   }
+  ],
+  "film.tout-pour-ma-pomme.2": [
+   {
+    "mot": "partager",
+    "debut": 1.441
+   },
+   {
+    "mot": "tout rafler",
+    "debut": 2.84
+   }
+  ],
+  "film.tout-pour-ma-pomme.3": [
+   {
+    "mot": "seul",
+    "debut": 0.72
+   },
+   {
+    "mot": "prends",
+    "debut": 1.659
+   },
+   {
+    "mot": "Mais",
+    "debut": 2.96
+   },
+   {
+    "mot": "plusieurs",
+    "debut": 3.66
+   },
+   {
+    "mot": "perdez",
+    "debut": 4.657
+   },
+   {
+    "mot": "coffre",
+    "debut": 5.579
+   }
+  ],
+  "film.trait-pour-trait.1": [
+   {
+    "mot": "dessine",
+    "debut": 0.699
+   },
+   {
+    "mot": "Les",
+    "debut": 2.383
+   }
+  ],
+  "film.trait-pour-trait.2": [
+   {
+    "mot": "Écris",
+    "debut": 0
+   },
+   {
+    "mot": "savoir",
+    "debut": 1.341
+   },
+   {
+    "mot": "Plus",
+    "debut": 2.36
+   },
+   {
+    "mot": "gagnes",
+    "debut": 4.729
+   }
+  ]
+ }
+}

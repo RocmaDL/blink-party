@@ -1,6 +1,6 @@
 // Trois images à mème dessinées pour le film : aucune n’imite un mème existant. Chacune tient dans un cadre de 600 × 450.
 import type { ReactNode } from "react";
-import { C, G, T } from "./dessins";
+import { C, G, paupiere, T } from "./dessins";
 import { borne } from "./temps";
 
 export const ML = 600;
@@ -62,18 +62,18 @@ function Escargot({ t }: { t: number }) {
 }
 const IMAGES = { chat: Chat, hibou: Hibou, escargot: Escargot };
 
-/** L’image et son texte en bas, écrit comme dans le jeu : clair, bordé de nuit. `lignes` : une ou deux lignes. */
-export function Meme({ id, cle, t, l, x = 0, y = 0, rot = 0, e = 1, lignes = [], op = 1, cadre = C.lampe, trace = 12, children }: { id: IdMeme; cle: string; t: number; l: number; x?: number; y?: number; rot?: number; e?: number; lignes?: readonly string[]; op?: number; cadre?: string; trace?: number; children?: ReactNode }) {
+/** L’image au haut en arc et son texte en bas, écrit comme dans le jeu : clair, bordé de nuit. `lignes` : une ou deux, hautes de `corps`. `cadre` : le papier autour. */
+export function Meme({ id, cle, t, l, x = 0, y = 0, rot = 0, e = 1, lignes = [], corps = 84, op = 1, cadre = C.papier, trace = 12, children }: { id: IdMeme; cle: string; t: number; l: number; x?: number; y?: number; rot?: number; e?: number; lignes?: readonly string[]; corps?: number; op?: number; cadre?: string; trace?: number; children?: ReactNode }) {
   const Dessin = IMAGES[id];
   return (
     <G x={x} y={y} e={(l / ML) * e} rot={rot} op={op}>
-      <rect x={-ML / 2 - trace} y={-MH / 2 - trace} width={ML + trace * 2} height={MH + trace * 2} rx={30} fill={cadre} stroke={C.nuit} strokeWidth={9} />
-      <clipPath id={`meme-${cle}`}><rect width={ML} height={MH} rx={20} /></clipPath>
+      <path d={paupiere(ML + trace * 2, MH + trace * 2, 46, 20 + trace)} transform={`translate(${-ML / 2 - trace} ${-MH / 2 - trace})`} fill={cadre} />
+      <clipPath id={`meme-${cle}`}><path d={paupiere(ML, MH, 44, 20)} /></clipPath>
       <G x={-ML / 2} y={-MH / 2}><g clipPath={`url(#meme-${cle})`}><Dessin t={t} /></g></G>
-      {lignes.map((s, i) => s && <T key={i} y={MH / 2 - 34 - (lignes.length - 1 - i) * 66} taille={62} contour={13} max={ML - 44}>{s}</T>)}
       {children}
+      {lignes.map((s, i) => s && <T key={i} y={MH / 2 - 34 - (lignes.length - 1 - i) * corps} taille={corps} police="texte" couleur={C.lampe} contour={corps * 0.14} teinteContour={C.nuit} max={ML - 44}>{s}</T>)}
     </G>
   );
 }
-/** Le texte pas encore écrit : la zone vide du jeu. */
-export const Zone = ({ op }: { op: number }) => <g opacity={borne(op)}><rect x={-270} y={120} width={540} height={84} rx={14} fill={C.nuit} opacity={0.55} /><rect x={-270} y={120} width={540} height={84} rx={14} fill="none" stroke={C.lampe} strokeWidth={6} strokeDasharray="20 14" /></g>;
+/** La place du texte, bordée deux fois pour se voir sur toute image : en pointillés tant qu’elle attend, d’un trait plein à la couleur de qui y écrit. */
+export const Zone = ({ op = 1, couleur }: { op?: number; couleur?: string }) => <g opacity={borne(op)}>{([[C.nuit, 13], [couleur ?? C.lampe, 7]] as const).map(([s, l], i) => <rect key={i} x={-278} y={30} width={556} height={182} rx={22} fill="none" stroke={s} strokeWidth={l} strokeDasharray={i && !couleur ? "26 17" : undefined} />)}</g>;

@@ -6,7 +6,7 @@ import type { Topology } from "topojson-specification";
 import large from "world-atlas/countries-110m.json";
 import fin from "world-atlas/countries-50m.json";
 import { projection, projeter } from "../../../apps/web/src/mini-jeux/balade-mystere/projection";
-import { C } from "./dessins";
+import { C, SOL } from "./dessins";
 
 const pays = (t: unknown) => feature(t as Topology, (t as Topology).objects["countries"]!) as unknown as GeoPermissibleObjects;
 const net = (d: string | null) => (d ?? "").replace(/\d+\.\d+/g, (n) => (+n).toFixed(2));
@@ -25,8 +25,10 @@ export function Carte({ l, h, vue: v, id, rayon = 20, children }: { l: number; h
     <>
       <clipPath id={`carte-${id}`}><rect width={l} height={h} rx={rayon} /></clipPath>
       <g clipPath={`url(#carte-${id})`}>
-        <rect width={l} height={h} fill={C.rue} />
-        <g transform={`translate(${(l / 2 - v.x * v.k).toFixed(2)} ${(h / 2 - v.y * v.k).toFixed(2)}) scale(${v.k.toFixed(4)})`}><path d={detail ? EUROPE : MONDE} fill={C.allee} stroke={C.trait} strokeWidth={(detail ? 1.8 : 1.2) / v.k} strokeLinejoin="round" /></g>
+        <rect width={l} height={h} fill={SOL.vif} />
+        <g transform={`translate(${(l / 2 - v.x * v.k).toFixed(2)} ${(h / 2 - v.y * v.k).toFixed(2)}) scale(${v.k.toFixed(4)})`} strokeLinejoin="round">
+          <path d={detail ? EUROPE : MONDE} fill="none" stroke={SOL.pale} strokeWidth={9 / v.k} /><path d={detail ? EUROPE : MONDE} fill={C.papier} stroke={C.brume} strokeWidth={(detail ? 2 : 1.2) / v.k} />
+        </g>
         {children}
       </g>
     </>

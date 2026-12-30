@@ -6,8 +6,11 @@ export const FERMETURE = 0.55;
 
 export interface Replique { cle: string; texte: string; a: number; b: number }
 export interface Bruit { t: number; son: string; /** en dB */ gain?: number; /** hauteur : 1 = normale */ vitesse?: number; /** coupe le son après n secondes */ duree?: number }
+/** Le sol d’un film : celui de son mini-jeu (apps/web/src/mini-jeux/index.ts). */
+export type Sol = "ciel" | "menthe" | "peche" | "rose" | "lilas";
 export interface Definition {
   id: string;
+  sol: Sol;
   /** Clés des répliques, dans l’ordre du film. */
   voix: string[];
   /** Silence après chaque réplique, en secondes (0,35 par défaut). */

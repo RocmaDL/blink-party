@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import sharp from "sharp";
 import { FILMS } from "../scenes";
-import { C, chargerLettres, H, IMAGES, IMAGES_VOULUES, L, Paupieres, RESOUDRE } from "./dessins";
+import { chargerLettres, H, IMAGES, IMAGES_VOULUES, L, Paupieres, poserSol, RESOUDRE, SOL } from "./dessins";
 import { av, FERMETURE, Montage, OUVERTURE } from "./temps";
 
 const RACINE = process.env["BLINK_RACINE"]!, CACHE = join(homedir(), ".cache/blinkparty-films"), VOIX = join(homedir(), ".cache/blinkparty-voix");
@@ -21,7 +21,8 @@ const def = FILMS[id];
 if (!def) { console.error(`Film inconnu : ${id}. Au choix : ${Object.keys(FILMS).join(", ")}`); process.exit(1); }
 
 // ---------- Matière ----------
-chargerLettres(lire(join(CACHE, "lettres.json")));
+chargerLettres(lire(join(RACINE, "outils/films/lettres.json")));
+poserSol(def.sol);
 
 /** Le fichier de voix d’une réplique : film à part, ou réplique du jeu. */
 export function fichierVoix(cle: string): string | null {
@@ -29,10 +30,13 @@ export function fichierVoix(cle: string): string | null {
   return existsSync(f) ? f : null;
 }
 const textes = lire(join(RACINE, "outils/voix/repliques.json")) as Record<string, string>;
-const dites = { ...lire(join(RACINE, "packages/shared/src/voix.json"), {}), ...lire(join(VOIX, "films.json"), {}) } as Record<string, { texte: string; ms: number }>;
+type Dites = Record<string, { texte: string; ms: number }>;
+/** Durées et mots du dernier montage : de quoi redessiner un film sans ses voix (monter.sh --images). */
+const reperes = lire(join(RACINE, "outils/films/reperes.json")) as { durees: Dites; mots: Record<string, { mot: string; debut: number }[]> };
+const dites: Dites = { ...lire(join(RACINE, "packages/shared/src/voix.json"), {}), ...lire(join(VOIX, "films.json"), {}) };
 const durees: Record<string, number> = {};
-for (const cle of def.voix) if (fichierVoix(cle) && dites[cle]?.texte === textes[cle]) durees[cle] = dites[cle]!.ms / 1000;
-const m = new Montage(def, textes, durees, lire(join(CACHE, "mots.json"), {}));
+for (const cle of def.voix) { const d = fichierVoix(cle) ? dites[cle] : reperes.durees[cle]; if (d && d.texte === textes[cle]) durees[cle] = d.ms / 1000; }
+const m = new Montage(def, textes, durees, { ...reperes.mots, ...lire(join(CACHE, "mots.json"), {}) });
 
 // ---------- Une image ----------
 async function chargerImages(): Promise<void> {
@@ -63,9 +67,9 @@ async function svg(t: number, largeur: number): Promise<Buffer> {
   corps = RESOUDRE(versAttribut(corps));
   const faux = corps.search(/[\s(",]NaN/);
   if (faux >= 0) console.warn(`NaN à ${t.toFixed(2)} s : ${corps.slice(Math.max(0, faux - 120), faux + 20)}`);
-  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${largeur}" height="${(largeur * H) / L}" viewBox="0 0 ${L} ${H}"><rect width="${L}" height="${H}" fill="${C.rue}"/>${corps}</svg>`);
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${largeur}" height="${(largeur * H) / L}" viewBox="0 0 ${L} ${H}"><rect width="${L}" height="${H}" fill="${SOL.vif}"/>${corps}</svg>`);
 }
-const dessiner = async (t: number, l: number) => sharp(await svg(t, l), { unlimited: true, density: 72 }).flatten({ background: C.rue });
+const dessiner = async (t: number, l: number) => sharp(await svg(t, l), { unlimited: true, density: 72 }).flatten({ background: SOL.vif });
 
 // ---------- Sorties ----------
 mkdirSync(join(CACHE, "planches"), { recursive: true });
@@ -79,7 +83,7 @@ if (options.includes("--planche")) {
   console.log(`${f} — durée ${m.duree.toFixed(2)} s, instants ${instants.join(" ")}`);
   console.log(m.r.map((r, i) => `${i + 1}: ${r.a.toFixed(2)}–${r.b.toFixed(2)}`).join("  "), `fin ${m.fin.toFixed(2)}`);
 } else if (options.includes("--reperes")) {
-  const manquantes = def.voix.filter((c) => !durees[c]);
+  const manquantes = def.voix.filter((c) => !fichierVoix(c) || !durees[c]);
   writeFileSync(join(CACHE, `${id}-reperes.json`), JSON.stringify({ id, titre: id, duree: m.duree, fin: m.fin, musique: def.musique, voix: m.r.map((r) => ({ cle: r.cle, t: r.a, fin: r.b, fichier: durees[r.cle] ? fichierVoix(r.cle) : null })), sons: def.sons(m).sort((a, b) => a.t - b.t) }, null, 1));
   console.log(`${id} : ${m.duree.toFixed(2)} s, ${manquantes.length ? `voix manquante : ${manquantes.join(", ")}` : "voix complète"}`);
 } else if (options.includes("--rendre")) {

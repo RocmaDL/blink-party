@@ -12,7 +12,7 @@ if [ ! -d node_modules/sharp ]; then
   # shellcheck disable=SC2046
   npm install --no-audit --no-fund --silent $(cat versions.txt)
   mkdir -p node_modules/@blink && ln -sfn "$racine/packages/shared" node_modules/@blink/shared
-  mkdir -p "$HOME/.cache/blinkparty-films" "$HOME/.cache/blinkparty-voix" && cp lettres.json "$HOME/.cache/blinkparty-films/"
+  mkdir -p "$HOME/.cache/blinkparty-films" "$HOME/.cache/blinkparty-voix"
 fi
 # ctranslate2 cherche les bibliothèques de CUDA 12, que l’image de Colab n’a plus.
 LD_LIBRARY_PATH="$(python3 -c 'import glob, site; print(":".join(p for s in site.getsitepackages() for p in glob.glob(s + "/nvidia/*/lib")))'):${LD_LIBRARY_PATH:-}"
