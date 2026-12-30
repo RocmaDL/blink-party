@@ -1,3 +1,5 @@
 /* Dessins de « Tout pour ma pomme » : ils prennent la taille du texte autour. */
-.pom-dessin { display: block; flex: none; }
+/* `visible` : le contour du doigt de droite dépasse un peu du carré du dessin. */
+.pom-dessin { display: block; flex: none; overflow: visible; }
 .pom-dessin--trait { fill: none; stroke: currentColor; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
+.pom-chocolat { display: inline-flex; align-items: center; gap: 0.14em; }

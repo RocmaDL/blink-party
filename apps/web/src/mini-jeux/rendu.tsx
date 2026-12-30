@@ -8,13 +8,15 @@
 // `modulePourManifeste` fabrique le `ModuleMiniJeu` (`{ Tele, Telephone }`) que le reste du site sait déjà monter :
 // ni `MiniJeuTele.tsx` ni `EcranTelephone.tsx` n’ont besoin de connaître le type de rendu.
 
-import { Component, Suspense, createElement, lazy, type ComponentType, type ReactNode } from "react";
+import { Component, Suspense, createElement, lazy, useState, type ComponentType, type ReactNode } from "react";
 import { EcranCentre } from "../composants";
 import type { ModuleMiniJeu, PropsMiniJeuTele, PropsMiniJeuTelephone, RenduDeclare } from "./types";
 import { composantsIframe, type ConfigIframe } from "./hotes/HoteIframe";
 
-export type DeclarationRenduTele = { type: "react" | "godot"; charger: () => Promise<{ default: ComponentType<PropsMiniJeuTele> }> } | ({ type: "iframe" } & ConfigIframe);
-export type DeclarationRenduTelephone = { type: "react"; charger: () => Promise<{ default: ComponentType<PropsMiniJeuTelephone> }> } | ({ type: "iframe" } & ConfigIframe);
+/** Le composant, s’il est déjà chargé. */
+type Deja<P> = () => ComponentType<P> | null;
+export type DeclarationRenduTele = { type: "react" | "godot"; charger: () => Promise<{ default: ComponentType<PropsMiniJeuTele> }>; deja?: Deja<PropsMiniJeuTele> } | ({ type: "iframe" } & ConfigIframe);
+export type DeclarationRenduTelephone = { type: "react"; charger: () => Promise<{ default: ComponentType<PropsMiniJeuTelephone> }>; deja?: Deja<PropsMiniJeuTelephone> } | ({ type: "iframe" } & ConfigIframe);
 
 export interface ManifesteRendu {
   tele: DeclarationRenduTele;
@@ -32,16 +34,17 @@ export async function prechargerMiniJeux(): Promise<void> {
 /** Fabrique d’un rendu React différé à partir du module qui exporte `{ Tele, Telephone }` (comme `compte-juste`). */
 export function reactDiffere(charger: () => Promise<ModuleMiniJeu>): { tele: DeclarationRenduTele; telephone: DeclarationRenduTelephone } {
   let promesse: Promise<ModuleMiniJeu> | null = null;
+  let jeu: ModuleMiniJeu | null = null;
   // Un échec n’est pas retenu : l’essai suivant recharge.
   const unique = () =>
-    (promesse ??= charger().catch((e: unknown) => {
+    (promesse ??= charger().then((m) => (jeu = m)).catch((e: unknown) => {
       promesse = null;
       throw e;
     }));
   chargeurs.push(unique);
   return {
-    tele: { type: "react", charger: () => unique().then((m) => ({ default: m.Tele })) },
-    telephone: { type: "react", charger: () => unique().then((m) => ({ default: m.Telephone })) },
+    tele: { type: "react", charger: () => unique().then((m) => ({ default: m.Tele })), deja: () => jeu?.Tele ?? null },
+    telephone: { type: "react", charger: () => unique().then((m) => ({ default: m.Telephone })), deja: () => jeu?.Telephone ?? null },
   };
 }
 
@@ -82,15 +85,17 @@ class GardeChargement extends Component<{ rendre: () => ReactNode; surEchec: () 
   }
 }
 
-function differe<P extends object>(charger: () => Promise<{ default: ComponentType<P> }>): ComponentType<P> {
+function differe<P extends object>({ charger, deja }: { charger: () => Promise<{ default: ComponentType<P> }>; deja?: Deja<P> }): ComponentType<P> {
   // `lazy` retient aussi un échec : après chaque échec, il en faut un neuf.
   const neuve = () => lazy(charger) as ComponentType<P>;
   const jeu = { composant: neuve() };
   return function Differe(props: P) {
+    // Déjà chargé, il se monte tout de suite : `lazy` laisserait l’écran vide jusqu’à 300 ms.
+    const [direct] = useState(() => deja?.() ?? null);
     return (
       <GardeChargement
         surEchec={() => { jeu.composant = neuve(); }}
-        rendre={() => <Suspense fallback={<div aria-busy="true" />}>{createElement(jeu.composant, props)}</Suspense>}
+        rendre={() => (direct ? createElement(direct, props) : <Suspense fallback={<div aria-busy="true" />}>{createElement(jeu.composant, props)}</Suspense>)}
       />
     );
   };
@@ -98,7 +103,7 @@ function differe<P extends object>(charger: () => Promise<{ default: ComponentTy
 
 export function modulePourManifeste(m: ManifesteRendu): ModuleMiniJeu {
   const rendu: RenduDeclare = { tele: m.tele.type, telephone: m.telephone.type };
-  const Tele = m.tele.type === "iframe" ? composantsIframe(m.tele).Tele : differe(m.tele.charger);
-  const Telephone = m.telephone.type === "react" ? differe(m.telephone.charger) : composantsIframe(m.telephone).Telephone;
+  const Tele = m.tele.type === "iframe" ? composantsIframe(m.tele).Tele : differe(m.tele);
+  const Telephone = m.telephone.type === "react" ? differe(m.telephone) : composantsIframe(m.telephone).Telephone;
   return { Tele, Telephone, rendu };
 }

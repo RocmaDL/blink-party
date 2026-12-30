@@ -1,50 +1,81 @@
-/* Mini-jeu « Balade ministère » : écrans Télé (canevas 1920 × 1080, texte de 36 px au moins). */
-
-/* Intro : la carte du monde, sous la règle. */
-.bm-tele-intro { position: relative; width: 100%; aspect-ratio: 1000 / 520; border-radius: var(--r-panneau); overflow: hidden; }
-
-/* Balade : tout l’écran, hors de la zone sûre. La vidéo est dessous, le rideau ou la révélation la cachent. */
-.bm-scene, .bm-tele-devinette, .bm-tele-fond { position: absolute; inset: calc(-1 * var(--tv-marge-y)) calc(-1 * var(--tv-marge-x)); overflow: hidden; }
-.bm-scene { background: var(--c-rue); }
+/* Mini-jeu « Balade ministère » à la télé, jusqu’aux bords de l’écran. La vidéo est nue, entre deux paupières : celle du haut porte la
+   question, celle du bas est la colline de l’équipe. Elles s’ouvrent et se ferment ensemble. */
+.bm-scene, .bm-devinette, .bm-revelation { position: absolute; inset: calc(-1 * var(--tv-marge-y)) calc(-1 * var(--tv-marge-x)); overflow: hidden; }
+.bm-scene { background: var(--sol-vif); }
 /* Agrandie de 20 % : le titre et le logo du lecteur, sur ses bords, sortent du cadre. */
 .bm-scene iframe { position: absolute; left: 0; bottom: 0; width: 1920px; height: 1080px; border: 0; transform: scale(1.2); pointer-events: none; }
-.bm-tele-haut { position: absolute; left: var(--tv-marge-x); right: var(--tv-marge-x); top: var(--tv-marge-y); }
-.bm-tele-bas { position: absolute; left: var(--tv-marge-x); right: var(--tv-marge-x); bottom: var(--tv-marge-y); display: grid; justify-items: start; gap: var(--e-5); }
-.bm-tele-barre {
-  justify-self: stretch;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--e-6);
-  padding: var(--e-4) var(--e-6);
-  border-radius: var(--r-panneau);
-  background: color-mix(in srgb, var(--c-rue) 85%, transparent);
-}
-.bm-tele-temps { margin: 0; display: flex; align-items: center; gap: var(--e-5); font-weight: 800; }
-.bm-tele-doux { margin: 0; font-size: var(--tv-min); color: var(--texte-doux); }
-/* Indices donnés en cours de route, ou gestes de l’entraînement. */
-.bm-tele-note { margin: 0; padding: var(--e-5) var(--e-6); border-radius: var(--r-panneau); background: color-mix(in srgb, var(--c-rue) 85%, transparent); font-size: var(--tv-texte); font-weight: 700; line-height: 1.35; }
-.bm-tele-note > p { margin: 0; }
-ol.bm-tele-note { padding-left: calc(var(--e-6) + 1.4em); }
 
-/* La vidéo ne se lance pas : les indices à sa place, au-dessus de la barre des joueurs. */
-.bm-tele-repli { position: absolute; inset: 0; box-sizing: border-box; display: grid; align-content: center; gap: var(--e-7); padding: 200px var(--tv-marge-x); background: var(--c-rue); }
-.bm-tele-indices { display: grid; gap: var(--e-5); }
-.bm-tele-indices > p { margin: 0; padding: var(--e-6) var(--e-7); border-radius: var(--r-panneau); background: var(--c-releve); font: 800 60px/1.15 var(--police-titre); text-wrap: balance; }
+/* ---------- Le rideau ---------- */
+.bm-rideau { position: absolute; left: 0; right: 0; top: 0; height: 1458px; border-radius: var(--r-paupiere); background: var(--sol); transition: transform 760ms var(--courbe-paupiere); }
+.bm-devinette--video > .bm-rideau { transform: translateY(-101%); }
+.bm-rideau--classement { box-sizing: border-box; padding: var(--tv-marge-y) var(--tv-marge-x) calc(378px + var(--tv-marge-y)); display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--e-5); }
+.bm-tele-question { position: absolute; left: var(--tv-marge-x); right: var(--tv-marge-x); top: 236px; display: grid; justify-items: center; gap: var(--e-5); text-align: center; }
+.bm-tele-question > h2 { font: 800 var(--tv-affiche)/1.05 var(--police-titre); transform-origin: 50% 100%; animation: bp-saute 560ms 200ms var(--courbe-ressort) backwards; }
+/* Sous la pastille d’entraînement, au-dessus des épingles de l’équipe. */
+.bm-tele-question[data-repli] { top: 172px; }
+.bm-tele-question[data-repli] > h2 { font-size: 120px; }
+.bm-tele-question > p { font: 700 var(--tv-chiffre)/1.2 var(--police-texte); animation: bp-monte 360ms 280ms var(--courbe-sortie) backwards; }
 
-/* Révélation : le lieu au-dessus de sa carte, sur toute la hauteur de la zone. */
-.bm-tele-fond { background: var(--c-outremer); }
-.bm-tele-corps { position: absolute; left: var(--tv-marge-x); right: var(--tv-marge-x); top: calc(var(--tv-marge-y) + 120px + var(--e-5)); bottom: var(--tv-marge-y); display: grid; }
-.bm-revelation { display: grid; gap: var(--e-4); }
-.bm-revelation__carte { position: relative; width: 100%; height: 540px; border-radius: var(--r-panneau); overflow: hidden; }
+/* L’équipe monte sur sa colline ; quand la vidéo commence, il ne reste d’elle que des têtes au bas de l’écran. */
+.bm-tele-equipe { --bord-x: 0px; --bord-y: 0px; position: absolute; inset: 0; pointer-events: none; transition: transform 760ms var(--courbe-paupiere); }
+.bm-devinette--video > .bm-tele-equipe { transform: translateY(150px); }
+.bm-devinette--rideau > .bm-rideau--classement ~ .bm-tele-equipe { transform: translateY(440px); }
+/* Cachée sous l’écran pendant le classement, elle ne bouge pas pour rien. */
+.bm-devinette--rideau > .bm-rideau--classement ~ .bm-tele-equipe * { animation-play-state: paused; transition: none; }
+.bm-tele-pose { display: block; height: 84px; }
 
-/* Chargement de la vidéo : rideau plein, puis fondu à l’ouverture du chrono. */
-.bm-tele-chargement { position: absolute; inset: 0; display: grid; place-content: center; background: var(--c-rue); transition: opacity 600ms var(--courbe-sortie); }
-.bm-tele-chargement__carte { position: absolute; inset: 0; opacity: 0.4; }
-.bm-tele-chargement__texte { position: relative; max-width: 1300px; text-wrap: balance; }
-/* Classement provisoire : la zone sûre, sous le bandeau. */
-.bm-tele-chargement__classement { position: absolute; inset: calc(var(--tv-marge-y) + 120px + var(--e-5)) var(--tv-marge-x) var(--tv-marge-y); }
-.bm-tele-chargement--fini { opacity: 0; pointer-events: none; }
+/* Sur la vidéo, le repère se pose sur une paupière de papier. */
+.bm-tele-manche { position: absolute; isolation: isolate; left: var(--tv-marge-x); top: var(--tv-marge-y); font: 800 var(--tv-texte)/80px var(--police-titre); transition: transform var(--d-moyen) var(--courbe-paupiere); }
+.bm-tele-repere::before { content: ""; position: absolute; z-index: -1; inset: 0 -28px; border-radius: var(--r-touche); background: var(--papier); transform: scaleY(0); transition: transform var(--d-moyen) var(--courbe-paupiere); }
+.bm-devinette--video > .bm-tele-manche { transform: translateX(28px); }
+.bm-devinette--video .bm-tele-repere::before { transform: none; }
+/* Le classement s’en va avec le rideau : le repère attend que la place soit libre. */
+.bm-rideau--classement ~ .bm-tele-manche > .bm-tele-repere { display: inline-block; animation: bp-ouvre 360ms 560ms var(--courbe-rebond) backwards; }
+.bm-tele-temps { position: absolute; right: var(--tv-marge-x); top: var(--tv-marge-y); }
+
+/* Les indices, sur la vidéo ou à sa place. */
+.bm-tele-indices { list-style: none; display: grid; gap: var(--e-4); }
+/* Sous le repère, ou sous la pastille d’entraînement, haute de 88 px. */
+.bm-devinette > .bm-tele-indices { position: absolute; left: var(--tv-marge-x); top: calc(var(--tv-marge-y) + 88px + var(--e-4)); justify-items: start; }
+.bm-tele-indices > li { padding: 22px var(--e-6) 26px; border-radius: var(--r-carte); background: var(--papier); font: 800 60px/1.1 var(--police-titre); transform-origin: 50% 0; animation: bp-ouvre 460ms var(--courbe-rebond) backwards; }
+/* À la place de la vidéo : la question, puis ce qui se passe, puis de quoi répondre. */
+.bm-tele-question .bm-tele-indices > li { animation-duration: 400ms; animation-delay: 340ms; }
+.bm-tele-question .bm-tele-indices > li + li { animation-delay: 440ms; }
+
+/* ---------- La révélation : le lieu en géant, la carte en feuille, les distances à côté ---------- */
+.bm-revelation { background: var(--sol); animation: bm-tele-tombe 380ms var(--courbe-paupiere) backwards; }
+.bm-tele-lieu { position: absolute; left: var(--tv-marge-x); width: 1130px; bottom: calc(100% - 270px); font: 800 min(168px, calc(1130px / (var(--n) * 0.57)))/0.95 var(--police-titre); white-space: nowrap; transform-origin: 0 80%; animation: bp-ouvre 460ms 2200ms var(--courbe-rebond) backwards; }
+/* Plus bas que sa ligne : la queue du Q de « Québec » descend jusque-là. */
+.bm-tele-lieu > span { display: block; translate: 0 14px; font: 800 var(--tv-chiffre)/1.1 var(--police-titre); }
+/* L’essai : son bandeau garde le coin, le nom se fait plus petit dessous. */
+.bm-revelation--essai > .bm-tele-lieu { font-size: min(100px, calc(1130px / (var(--n) * 0.57))); }
+.bm-revelation--essai > .bm-tele-lieu > span { display: inline; }
+.bm-revelation__carte { position: absolute; left: 0; top: 290px; bottom: 0; width: 1240px; border-radius: var(--r-feuille); overflow: hidden; }
+.bm-tele-credit { position: absolute; left: var(--tv-marge-x); bottom: var(--tv-marge-y); padding: 0 var(--e-5); border-radius: var(--r-pastille); background: var(--papier); font: 700 var(--tv-min)/60px var(--police-texte); }
+
+/* Le plus proche en grand, les autres dessous. */
+.bm-tele-distances { list-style: none; position: absolute; left: 1300px; right: var(--tv-marge-x); top: var(--tv-marge-y); bottom: var(--tv-marge-y); display: flex; flex-direction: column; justify-content: center; }
+.bm-tele-distances > li { --pion: 80px; flex: 0 1 112px; min-height: 0; display: flex; align-items: center; gap: var(--e-5); transform-origin: 0 50%; animation: bp-ouvre 420ms var(--courbe-rebond) backwards; }
+.bm-tele-distances b { flex: 1; font: 800 60px/1 var(--police-titre); }
+.bm-tele-points { font: 800 var(--tv-texte)/1 var(--police-titre); }
+.bm-tele-distances > li:first-child:not(.bm-tele-sans) { --pion: 216px; flex: none; margin-bottom: var(--e-5); flex-wrap: wrap; gap: 0 var(--e-4); }
+/* « Mohammed-Amn », en 36 px, tient tout juste sur ces 292 px. */
+.bm-tele-nom { flex: 1; min-width: 0; font: 800 clamp(var(--tv-min), calc(292px / (var(--m) * 0.59)), 56px)/1.2 var(--police-titre); overflow-wrap: anywhere; }
+.bm-tele-nom > .bm-tele-points { display: block; font: 800 var(--tv-chiffre)/1.1 var(--police-titre); }
+.bm-tele-nom + b { flex-basis: 100%; font-size: min(140px, calc(524px / (var(--n) * 0.56))); }
+.bm-tele-distances > .bm-tele-sans { --pion: 64px; flex: none; flex-wrap: wrap; gap: 10px; margin-top: var(--e-3); font: 800 var(--tv-texte)/1.2 var(--police-titre); }
+/* Personne n’a posé d’épingle : toute l’équipe est là, en grand, l’air penaud. */
+.bm-tele-distances > .bm-tele-sans:first-child { --pion: 220px; font-size: var(--tv-chiffre); }
+.bm-tele-distances > .bm-tele-sans:first-child:has(> :nth-child(6)) { --pion: 160px; }
+
+/* ---------- L’introduction et la fin ---------- */
+/* La carte est la feuille : elle recouvre celle de l’hôte, marges comprises, et un pixel de plus pour que son bord blanc ne dépasse pas. */
+.bm-tele-intro { position: relative; place-self: stretch; margin: -15px -25px; border-radius: var(--r-panneau); overflow: hidden; }
+.bm-tele-resultats { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--e-5); }
+
+@keyframes bm-tele-tombe { from { transform: translateY(-101%); } to { transform: none; } }
+
 @media (prefers-reduced-motion: reduce) {
-  .bm-tele-chargement { transition: none; }
+  .bm-rideau, .bm-tele-equipe, .bm-tele-manche, .bm-tele-repere::before { transition: none; }
+  .bm-tele-question > *, .bm-tele-indices > li, .bm-tele-repere, .bm-revelation, .bm-tele-lieu, .bm-tele-distances > li { animation: none; }
 }

@@ -45,16 +45,35 @@ export function memePosition(a: PositionBalade | null, b: PositionBalade | null)
   return Math.abs(a.lat - b.lat) < 1e-4 && Math.abs(a.lon - b.lon) < 1e-4;
 }
 
-/** Têtes des épingles d’une révélation : celles qui se couvriraient s’écartent de côté, leur pied reste au bon endroit. */
-export function eventail(pieds: readonly { x: number; y: number }[], taille: number): number[] {
-  const tetes: { x: number; y: number }[] = [];
-  return pieds.map((p) => {
-    for (let i = 0; ; i++) {
-      const dx = i === 0 ? 0 : Math.ceil(i / 2) * (i % 2 === 1 ? 1 : -1) * taille * 0.95;
-      const x = p.x + dx;
-      if (i < 16 && tetes.some((t) => Math.abs(t.x - x) < taille * 0.9 && Math.abs(t.y - p.y) < taille * 0.9)) continue;
-      tetes.push({ x, y: p.y });
-      return dx;
-    }
+/** Les places à essayer autour de la place naturelle, en tailles de tête, de la plus proche à la plus loin : jamais plus bas. */
+const PLACES = Array.from({ length: 5 }, (_, j) => Array.from({ length: 33 }, (_, i) => ({ x: (i - 16) / 2, y: 0 - j / 2 }))).flat().sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
+
+/**
+ * Têtes des épingles d’une révélation : celles qui se couvriraient s’écartent de côté ou montent, et restent dans le cadre. Rend le
+ * décalage de chacune ; son pied, lui, ne bouge pas. `prises` : ce qu’aucune tête ne doit cacher.
+ */
+export function eventail(tetes: readonly Tete[], prises: readonly Tete[] = [], largeur = Infinity): { x: number; y: number }[] {
+  const occupe = [...prises];
+  return tetes.map(({ x, y, taille }) => {
+    const libre = PLACES.find((p) => {
+      const [cx, cy] = [x + p.x * taille, y + p.y * taille];
+      return cx >= taille / 2 && cx <= largeur - taille / 2 && cy >= taille / 2 && occupe.every((o) => Math.hypot(o.x - cx, o.y - cy) >= ((o.taille + taille) / 2) * 0.92);
+    }) ?? { x: 0, y: 0 };
+    const ecart = { x: libre.x * taille, y: libre.y * taille };
+    occupe.push({ x: x + ecart.x, y: y + ecart.y, taille });
+    return ecart;
   });
+}
+
+/** Des points le long d’un trait, assez serrés pour qu’aucun nom de la carte ne passe entre deux : barré, il ne se lit plus. */
+export function jalons(a: { x: number; y: number }, b: { x: number; y: number }): { x: number; y: number }[] {
+  const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 24);
+  return Array.from({ length: n }, (_, i) => ({ x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n }));
+}
+
+/** Un rond : son centre et son diamètre, en pixels. */
+export interface Tete {
+  x: number;
+  y: number;
+  taille: number;
 }

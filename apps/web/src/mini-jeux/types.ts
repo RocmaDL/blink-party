@@ -31,12 +31,17 @@ export interface RenduDeclare {
   telephone: "react" | "iframe";
 }
 
+/** Les cinq sols de la télé (tokens.css). Un mini-jeu garde le sien de son titre à ses résultats. */
+export type Sol = "ciel" | "menthe" | "peche" | "rose" | "lilas";
+
 export interface ModuleMiniJeu {
   Tele: ComponentType<PropsMiniJeuTele>;
   Telephone: ComponentType<PropsMiniJeuTelephone>;
-  /** Pour cette vue de la télé, la ligne « Clin d’œil n° 3 : … » s’efface et le jeu prend toute la zone sûre
-   *  (1728 × 972 px). À poser dans le registre (`index.ts`) : le module lui-même n’est chargé qu’à l’affichage. */
+  /** Pour cette vue de la télé, le jeu dessine jusqu’aux bords ou n’a pas de place à céder : le rappel « Entraînement » se range
+   *  dans la marge du haut au lieu de prendre 96 px à la zone sûre (1728 × 972 px). À poser dans le registre (`index.ts`) : le module lui-même n’est chargé qu’à l’affichage. */
   teleEntiere?: (vue: unknown) => boolean;
+  /** Son sol à la télé : `--sol` et `--sol-vif` prennent cette couleur. `ciel` par défaut. À poser dans le registre. */
+  sol?: Sol;
   /** Musique de fond à la télé, de l’intro aux résultats compris : une clé du manifeste (`outils/son`), ou un mélange joué
    *  ensemble (« musique_plateau+couche_port »). Une fonction de la vue quand le jeu fait lui-même du bruit par moments (extrait,
    *  vidéo) : `null`, la page se tait. Sans musique, les résultats ont celle du plateau. À poser dans le registre. */

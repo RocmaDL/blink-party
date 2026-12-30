@@ -60,6 +60,24 @@ describe("La roulette à tartes : viser", () => {
   });
 });
 
+describe("La roulette à tartes : la table", () => {
+  it("de un à sept autres joueurs, chaque rangée est pleine et moi en bas", () => {
+    for (let autres = 1; autres <= 7; autres++) {
+      const cases = m.casesDeLaTable(autres);
+      assert.equal(cases.length, autres + 1);
+      const moi = cases.at(-1)!;
+      for (let rang = 0; rang <= moi.rang; rang++) assert.equal(cases.filter((c) => c.rang === rang).reduce((s, c) => s + c.largeur, 0), 6, `${autres} autres, rangée ${rang}`);
+      assert.equal(Math.max(...cases.map((c) => c.rang)), moi.rang);
+    }
+  });
+
+  it("les yeux et le canon suivent un point, dans les deux sens", () => {
+    assert.deepEqual([[5, 0], [-5, 1], [0, 4], [1, -6], [-5, -5], [5, -5]].map(([x, y]) => m.regardVers(x!, y!)), ["droite", "gauche", "bas", "haut", "haut-gauche", "haut-droite"]);
+    // De −270 à 90 : pour viser en bas à gauche, le fût passe par le haut, pas à travers son affût.
+    assert.deepEqual([[5, 0], [0, -5], [-5, 0], [-5, 5], [5, 5]].map(([x, y]) => m.viseeVers(x!, y!)), [0, -90, -180, -225, 45]);
+  });
+});
+
 describe("La roulette à tartes : parier", () => {
   it("le pari touché s’affiche tout de suite, puis celui du serveur l’emporte", () => {
     assert.equal(m.pariMontre(null, null), null);

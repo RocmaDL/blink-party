@@ -1,7 +1,8 @@
 // « La roulette à tartes » au téléphone : ce qui se décide sans écran (choix en cours, message à envoyer, réaction au
 // verdict). Fonctions pures, testées dans ../roulette-a-tartes.test.ts. Aucune règle du jeu ici : le serveur tranche.
 
-import type { GadgetRoulette, IdJoueur, MessageRoulette, ProjectileRoulette, VueTelephoneRoulette } from "@blink/shared";
+import type { GadgetRoulette, IdJoueur, JoueurRoulette, MessageRoulette, ProjectileRoulette, VueTelephoneRoulette } from "@blink/shared";
+import type { Regard } from "../../da";
 
 export type VueJeu = Extract<VueTelephoneRoulette, { etape: "jeu" }>;
 type NomDe = (id: IdJoueur) => string;
@@ -78,6 +79,38 @@ export function actionPrete(s: Selection, v: VueJeu, nomDe: NomDe): ActionPrete 
   return { message: { coup, cible: s.cible }, bouton: soi ? "Je me vise" : `Viser ${nomDe(s.cible)}`, consigne };
 }
 
+/** Une case de la table, moi compris : sa rangée, son milieu et sa largeur, en sixièmes de l’écran. */
+export interface Case {
+  rang: number;
+  milieu: number;
+  largeur: number;
+}
+
+/** Une, deux ou trois cases par rangée, et moi tout en bas ; à quatre et à huit, je prends la place qui reste à côté du dernier. Jamais de trou. */
+export function casesDeLaTable(autres: number): Case[] {
+  const parRang = autres === 1 ? 1 : autres < 5 ? 2 : 3;
+  const largeurs = Array.from({ length: autres }, (_, i) => (autres === 5 && i > 2 ? 3 : 6 / parRang));
+  let [rang, x] = [0, 0];
+  return [...largeurs, autres === 3 ? 3 : autres === 7 ? 4 : 6].map((largeur) => {
+    if (x + largeur > 6) [rang, x] = [rang + 1, 0];
+    x += largeur;
+    return { rang, milieu: x - largeur / 2, largeur };
+  });
+}
+
+/** Où tourner les yeux vers un point, d’après son écart : `dx` à droite, `dy` vers le bas. */
+export function regardVers(dx: number, dy: number): Regard {
+  const cote = dx < 0 ? "gauche" : "droite";
+  if (dy > -0.4 * Math.abs(dx)) return dy > Math.abs(dx) ? "bas" : cote;
+  return Math.abs(dx) < -0.4 * dy ? "haut" : `haut-${cote}`;
+}
+
+/** L’angle du fût vers ce point, en degrés, de −270 à 90 : il tourne toujours par le haut, jamais à travers son affût. */
+export function viseeVers(dx: number, dy: number): number {
+  const angle = Math.round((180 / Math.PI) * Math.atan2(dy, dx));
+  return angle > 90 ? angle - 360 : angle;
+}
+
 // ---------- Aux autres : le pari ----------
 
 /** Un pari touché, et ce que le serveur gardait à cet instant. */
@@ -101,8 +134,8 @@ export function phraseRetour(serie: number | null, but: number): string {
 // ---------- Le verdict ----------
 
 export interface Reaction {
-  /** `creme` : la tarte est pour moi. */
-  image: "creme" | "tarte" | "confettis" | "retour";
+  /** Ce que joue mon pion : `creme`, la tarte est pour moi ; `confettis`, je suis sauvé ; `mouche` et `pschitt`, mon tir ; `juste` et `rate`, mon pari ; `temoin`, je regarde. */
+  image: "creme" | "confettis" | "mouche" | "pschitt" | "juste" | "rate" | "temoin" | "retour";
   titre: string;
   texte: string;
   ton: "neutre" | "perte";
@@ -131,7 +164,6 @@ export function reaction(v: VueJeu, nomDe: NomDe): Reaction | null {
   const cible = nomDe(r.cibleId);
   const juste = r.paris.find((p) => p.joueurId === moi)?.juste;
   const sonPari = juste === undefined ? null : juste ? "Ton pari était juste." : "Ton pari était faux.";
-  const image = tarte ? "tarte" : "confettis";
 
   if (r.revenantId === moi) return { image: "retour", titre: `Te revoilà${NB}!`, texte: "Tes paris justes te rendent une vie.", ton: "neutre", pari: null };
 
@@ -141,14 +173,14 @@ export function reaction(v: VueJeu, nomDe: NomDe): Reaction | null {
       return { image: "creme", titre: au(TITRES.entarte, v.coup), texte: `${r.tireurId === moi ? "Tu l’as bien cherché." : `Signé ${nomDe(r.tireurId)}.`} ${perte}`, ton: "perte", pari: sonPari };
     }
     // Sans `rejoue`, je n’ai pas choisi : le temps était écoulé, le jeu m’a visé d’office.
-    if (r.tireurId === moi) return r.rejoue ? { image, titre: au(TITRES.culot, v.coup), texte: "Des confettis. Tu rejoues.", ton: "neutre", pari: null } : { image, titre: au(TITRES.ouf, v.coup), texte: "Des confettis, rien de plus.", ton: "neutre", pari: null };
-    return { image, titre: au(TITRES.ouf, v.coup), texte: `${nomDe(r.tireurId)} te visait. Des confettis, rien de plus.`, ton: "neutre", pari: sonPari };
+    if (r.tireurId === moi) return { image: "confettis", titre: au(r.rejoue ? TITRES.culot : TITRES.ouf, v.coup), texte: r.rejoue ? "Des confettis. Tu rejoues." : "Des confettis, rien de plus.", ton: "neutre", pari: null };
+    return { image: "confettis", titre: au(TITRES.ouf, v.coup), texte: `${nomDe(r.tireurId)} te visait. Des confettis, rien de plus.`, ton: "neutre", pari: sonPari };
   }
 
   const pourLui = !tarte ? `Des confettis pour ${cible}.` : r.elimine ? `C’était la dernière vie de ${cible}.` : r.degats > 1 ? `${cible} perd deux vies.` : `${cible} perd une vie.`;
-  if (r.tireurId === moi) return { image, titre: au(tarte ? TITRES.mouche : TITRES.pschitt, v.coup), texte: pourLui, ton: "neutre", pari: null };
-  if (juste !== undefined) return { image, titre: au(juste ? TITRES.juste : TITRES.rate, v.coup), texte: pourLui, ton: "neutre", pari: null };
-  return { image, titre: tarte ? `Splatch${NB}!` : `Confettis${NB}!`, texte: pourLui, ton: "neutre", pari: null };
+  if (r.tireurId === moi) return { image: tarte ? "mouche" : "pschitt", titre: au(tarte ? TITRES.mouche : TITRES.pschitt, v.coup), texte: pourLui, ton: "neutre", pari: null };
+  if (juste !== undefined) return { image: juste ? "juste" : "rate", titre: au(juste ? TITRES.juste : TITRES.rate, v.coup), texte: pourLui, ton: "neutre", pari: null };
+  return { image: "temoin", titre: tarte ? `Splatch${NB}!` : `Confettis${NB}!`, texte: pourLui, ton: "neutre", pari: null };
 }
 
 // ---------- Parier ----------
@@ -185,20 +217,24 @@ export function vibrationPour(v: VueJeu, avant: VueJeu | null): number[] | null 
 
 export interface Attente {
   titre: string;
+  /** Lu, pas écrit : la télé le montre au même moment. */
   texte: string;
+  /** La règle du moment, écrite sous le titre. */
+  regle?: string;
 }
 
 const NOM: Record<ProjectileRoulette, string> = { tarte: "Une tarte", confettis: "Des confettis" };
 
-export function attente(v: VueJeu, nomDe: NomDe): Attente {
+/** Au téléphone, et sur la télé de secours : là, `moi` n’est personne. */
+export function attente(v: Pick<VueJeu, "mode" | "actifId" | "cibleId" | "cibleChoisie" | "doubleCreme" | "gadget" | "vu"> & { moi: Pick<JoueurRoulette, "joueurId"> }, nomDe: NomDe): Attente {
   const moi = v.moi.joueurId;
   const aMoi = v.actifId === moi;
   const actif = nomDe(v.actifId);
-  if (v.mode === "charge") return { titre: "On charge le canon", texte: "Compte bien les tartes." };
+  if (v.mode === "charge") return { titre: "On charge le canon", texte: "", regle: "Compte bien les tartes." };
   if (v.mode === "tir") {
-    const texte = v.doubleCreme ? `Double crème${NB}: une tarte coûterait deux vies.` : `Tarte ou confettis${NB}?`;
-    if (v.cibleId === moi) return { titre: aMoi ? "Ferme les yeux…" : `C’est toi qu’on vise${NB}!`, texte };
-    return { titre: v.cibleId === null ? "Le canon tourne…" : `Le canon vise ${nomDe(v.cibleId)}`, texte };
+    const suite = v.doubleCreme ? { texte: "", regle: `Double crème${NB}: une tarte coûterait deux vies.` } : { texte: `Tarte ou confettis${NB}?` };
+    if (v.cibleId === moi) return { titre: aMoi ? "Ferme les yeux…" : `C’est toi qu’on vise${NB}!`, ...suite };
+    return { titre: v.cibleId === null ? "Le canon tourne…" : `Le canon vise ${nomDe(v.cibleId)}`, ...suite };
   }
   const g = v.gadget;
   if (v.mode === "gadget" && g) {
@@ -208,16 +244,16 @@ export function attente(v: VueJeu, nomDe: NomDe): Attente {
         if (aMoi && v.vu) return { titre: `${NOM[v.vu]}${NB}!`, texte: "Personne d’autre ne le sait. Garde ton sérieux." };
         return { titre: aMoi ? "Tu sors la loupe" : `${actif} sort la loupe`, texte: aMoi ? "Regarde bien." : "Observe bien sa tête." };
       case "serviette":
-        return { titre: aMoi ? "Tout propre" : `${actif} s’essuie`, texte: "Une vie de plus." };
+        return { titre: aMoi ? "Tout propre" : `${actif} s’essuie`, texte: "", regle: "Une vie de plus." };
       case "gouteur":
-        return { titre: g.montre ? `${NOM[g.montre]}, miam${NB}!` : "Le goûteur se sert", texte: "Avalé tout rond. Un projectile de moins dans le canon." };
+        return { titre: g.montre ? `${NOM[g.montre]}, miam${NB}!` : "Le goûteur se sert", texte: "Avalé tout rond.", regle: "Un projectile de moins dans le canon." };
       case "double_creme":
-        return { titre: "Double crème", texte: "Si le prochain tir est une tarte, il coûte deux vies." };
+        return { titre: "Double crème", texte: "", regle: "Si le prochain tir est une tarte, il coûte deux vies." };
       case "ficelle":
-        return victime === "toi" ? { titre: "La ficelle est pour toi", texte: `Merci ${actif}. Tu passeras ton prochain tour.` } : { titre: `La ficelle est pour ${victime ?? "quelqu’un"}`, texte: "Son prochain tour sautera." };
+        return victime === "toi" ? { titre: "La ficelle est pour toi", texte: `Merci ${actif}.`, regle: "Tu passeras ton prochain tour." } : { titre: `La ficelle est pour ${victime ?? "quelqu’un"}`, texte: "", regle: "Son prochain tour sautera." };
     }
   }
   // Mode « choix » : j’ai visé, les autres ont encore quelques secondes pour parier.
-  if (aMoi) return { titre: `C’est parti${NB}!`, texte: "Les derniers paris tombent." };
+  if (aMoi) return { titre: `C’est parti${NB}!`, texte: "", regle: "Les derniers paris tombent." };
   return { titre: v.cibleChoisie ? "Cible choisie" : "Cible en vue", texte: "" };
 }

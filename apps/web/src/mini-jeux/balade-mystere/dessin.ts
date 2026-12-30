@@ -3,7 +3,7 @@
 // Les couleurs sont les jetons du jeu (styles/tokens.css), lus une fois : un canevas ne connaît pas les variables CSS.
 
 import { geoPath, type GeoContext, type GeoPermissibleObjects } from "d3-geo";
-import { feature } from "topojson-client";
+import { feature, mesh } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
 import contours110 from "world-atlas/countries-110m.json";
 import type { PointCarte, VueCarte } from "../../lib/gestes-carte";
@@ -14,8 +14,8 @@ import { projection, projeter } from "./projection";
 
 interface Morceau extends Boite {
   chemin: Path2D;
-  /** Identifiant du pays dans world-atlas. */
-  pays: string;
+  /** Identifiant du pays dans world-atlas ; absent d’un trait. */
+  pays?: string;
 }
 
 /** Un Path2D qui retient ses bornes : on ne dessine que ce qui est à l’écran. */
@@ -54,18 +54,28 @@ function tracer(forme: GeoPermissibleObjects): Crayon {
   return c;
 }
 
-/** Les morceaux de chaque pays, un par un : à l’appelant de souffler entre deux. */
-function* morceaux(monde: unknown): Generator<Morceau> {
+/** Les pays pour les remplir, puis les côtes et les frontières à part : un pays tracé entier repasserait sur les traits de ses voisins. */
+type Contours = Record<"pays" | "cotes" | "frontieres", Morceau[]>;
+
+/** Points d’un bout de côte : assez court pour laisser de côté ce qui est hors de l’écran. */
+const BOUT = 200;
+
+/** Les contours du monde, morceau par morceau : à l’appelant de souffler entre deux. */
+function* contourner(monde: unknown): Generator<[keyof Contours, Morceau]> {
   const topo = monde as Topology<{ countries: GeometryCollection<{ name: string }> }>;
-  for (const f of feature(topo, topo.objects.countries).features) {
+  const { countries } = topo.objects;
+  for (const f of feature(topo, countries).features) {
     const pays = String(f.id ?? f.properties.name);
     const g = f.geometry;
     const polygones = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
     for (const coordinates of polygones) {
       const { chemin, x0, y0, x1, y1 } = tracer({ type: "Polygon", coordinates });
-      yield { chemin, x0, y0, x1, y1, pays };
+      yield ["pays", { chemin, x0, y0, x1, y1, pays }];
     }
   }
+  for (const genre of ["cotes", "frontieres"] as const)
+    for (const ligne of mesh(topo, countries, (a, b) => (a === b) === (genre === "cotes")).coordinates)
+      for (let i = 0; i < ligne.length - 1; i += BOUT) yield [genre, tracer({ type: "LineString", coordinates: ligne.slice(i, i + BOUT + 1) })];
 }
 
 /** Courbe qui passe par tous les points (Catmull-Rom) : un fleuve n’a pas d’angles. */
@@ -85,7 +95,7 @@ function courbe(points: PointCarte[], ferme = false): Path2D {
 // ---------- Ce qui se charge après coup ----------
 
 interface Detail {
-  contours: Morceau[];
+  contours: Contours;
   toponymes: Toponymes;
   /** Identifiant world-atlas de chaque pays nommé : pour retrouver sa forme. */
   formeDe: Map<PaysNomme, string>;
@@ -97,7 +107,7 @@ interface Detail {
   semis: FichierNature["semis"];
 }
 
-let grossiers: Morceau[] | null = null;
+let grossiers: Contours | null = null;
 let globe: Path2D | null = null;
 let detail: Detail | null = null;
 let enCours: Promise<void> | null = null;
@@ -111,10 +121,10 @@ async function preparer(): Promise<void> {
     import("./donnees/villes.json").then((m) => m.default as unknown as FichierVilles),
   ]);
   // Par tranches de 8 ms : la carte reste sous le doigt pendant que le détail se prépare.
-  const contours: Morceau[] = [];
+  const contours: Contours = { pays: [], cotes: [], frontieres: [] };
   let tranche = performance.now();
-  for (const m of morceaux(contours50)) {
-    contours.push(m);
+  for (const [genre, m] of contourner(contours50)) {
+    contours[genre].push(m);
     if (performance.now() - tranche < 8) continue;
     await souffler();
     tranche = performance.now();
@@ -146,20 +156,33 @@ export function chargerDetail(): Promise<void> {
 // ---------- Couleurs et textes ----------
 
 export interface Palette {
-  eau: string;
+  mer: string;
+  /** Les hauts-fonds, autour de chaque terre. */
+  rive: string;
   terre: string;
-  trait: string;
-  clair: string;
+  frontiere: string;
+  encre: string;
+  /** Noms des eaux douces, voies ferrées. */
   doux: string;
+  /** Noms des reliefs et des routes : 4,9:1 sur la terre. */
   sable: string;
+  desert: string;
+  dune: string;
   foret: string;
+  arbre: string;
+  mont: string;
+  ombre: string;
   police: string;
 }
 
 export function lirePalette(el: Element): Palette {
   const s = getComputedStyle(el);
   const j = (nom: string) => s.getPropertyValue(nom).trim();
-  return { eau: j("--c-nuit"), terre: j("--d-allee"), trait: j("--c-trait"), clair: j("--c-lampe"), doux: j("--c-brume"), sable: j("--d-ambre"), foret: j("--c-boutique"), police: j("--police-texte") };
+  // Les sols de la télé, tous les cinq : la carte est du même monde que le reste du jeu.
+  return {
+    mer: j("--sol-ciel-vif"), rive: j("--sol-ciel"), terre: j("--papier"), frontiere: j("--bord"), encre: j("--encre"), doux: j("--encre-douce"), sable: j("--d-braise"),
+    desert: j("--sol-peche"), dune: j("--sol-peche-vif"), foret: j("--sol-menthe"), arbre: j("--sol-menthe-vif"), mont: j("--sol-lilas"), ombre: j("--sol-lilas-vif"), police: j("--police-texte"),
+  };
 }
 
 const GRAS: Record<GenreEtiquette, string> = { pays: "700", capitale: "700", ville: "400", mer: "italic 400", fleuve: "italic 400", lac: "italic 400", relief: "italic 400", axe: "italic 400" };
@@ -187,13 +210,18 @@ export interface Image {
   dpr: number;
   /** Taille du plus petit nom, ou `null` pour un fond sans noms ni relief. */
   texte: number | null;
+  /** `false` : le relief sans les noms. */
+  noms: boolean;
   /** Ce que les épingles couvrent, en pixels du cadre. */
   obstacles?: readonly Boite[];
 }
 
 export function dessinerCarte(ctx: CanvasRenderingContext2D, p: Palette, image: Image): void {
-  const { vue, largeur, hauteur, marge, dpr, texte, obstacles } = image;
-  grossiers ??= [...morceaux(contours110)];
+  const { vue, largeur, hauteur, marge, dpr, texte, noms: nommer, obstacles } = image;
+  if (!grossiers) {
+    grossiers = { pays: [], cotes: [], frontieres: [] };
+    for (const [genre, m] of contourner(contours110)) grossiers[genre].push(m);
+  }
   globe ??= tracer({ type: "Sphere" }).chemin;
   const e = (texte ?? 16) / 16;
   const zoom = vue.k / e;
@@ -212,45 +240,42 @@ export function dessinerCarte(ctx: CanvasRenderingContext2D, p: Palette, image: 
   ctx.lineCap = "round";
 
   const d = texte === null ? null : detail;
-  const terres = (vue.k >= FIN_DES && detail ? detail.contours : grossiers).filter(aLEcran);
+  const contours = vue.k >= FIN_DES && detail ? detail.contours : grossiers;
+  const terres = contours.pays.filter(aLEcran);
   carte();
   ctx.fillStyle = p.terre;
   for (const m of terres) ctx.fill(m.chemin);
   if (d) {
     // Teintes posées sur la terre seulement : leurs bords ne débordent pas en mer.
     ctx.globalCompositeOperation = "source-atop";
-    ctx.fillStyle = p.sable;
-    ctx.globalAlpha = 0.2;
+    ctx.fillStyle = p.desert;
+    ctx.globalAlpha = 0.5;
     for (const c of d.deserts) ctx.fill(c);
     ctx.fillStyle = p.foret;
-    ctx.globalAlpha = 0.15;
     for (const c of d.forets) ctx.fill(c);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
   }
   if (d) {
-    ctx.strokeStyle = p.eau;
+    ctx.strokeStyle = p.mer;
     for (const f of d.fleuves) {
       if (zoom < [0, 1.2, 2.6, 5][f.rang]!) continue;
       ctx.lineWidth = ([0, 2.2, 1.7, 1.4][f.rang]! + Math.min(1.6, zoom / 10)) * e * px;
       ctx.stroke(f.chemin);
     }
   }
-  ctx.strokeStyle = p.trait;
+  // Les frontières seulement : la côte se lit à sa couleur, sans trait.
+  ctx.strokeStyle = p.frontiere;
   ctx.lineWidth = (zoom < 1.5 ? 0.6 : 1) * e * px;
-  for (const m of terres) ctx.stroke(m.chemin);
+  for (const m of contours.frontieres) if (aLEcran(m)) ctx.stroke(m.chemin);
   if (d) {
-    ctx.fillStyle = p.eau;
-    for (const l of d.lacs) {
-      if (zoom < [0, 0.8, 2, 4][l.rang]!) continue;
-      ctx.fill(l.chemin);
-      ctx.stroke(l.chemin);
-    }
+    ctx.fillStyle = p.mer;
+    for (const l of d.lacs) if (zoom >= [0, 0.8, 2, 4][l.rang]!) ctx.fill(l.chemin);
     if (zoom >= 1.5) {
       for (const a of d.axes) {
         if (a.genre === "mer") continue;
         // Une voie ferrée est un trait fin barré de traverses ; une route, des tirets.
-        ctx.strokeStyle = a.genre === "rail" ? p.doux : p.sable;
+        ctx.strokeStyle = a.genre === "rail" ? p.doux : p.dune;
         ctx.globalAlpha = 0.6;
         ctx.lineCap = "butt";
         ctx.lineWidth = 1.2 * e * px;
@@ -268,18 +293,21 @@ export function dessinerCarte(ctx: CanvasRenderingContext2D, p: Palette, image: 
     }
   }
 
-  // Sous les terres : les lignes maritimes, puis l’océan.
+  // Sous les terres : les hauts-fonds, les lignes maritimes, puis l’océan.
   ctx.globalCompositeOperation = "destination-over";
+  ctx.strokeStyle = p.rive;
+  ctx.lineWidth = Math.min(16, 5 + 3 * zoom) * e * px;
+  for (const m of contours.cotes) if (aLEcran(m)) ctx.stroke(m.chemin);
   if (d && zoom >= 0.8) {
-    ctx.strokeStyle = p.doux;
-    ctx.globalAlpha = 0.45;
+    ctx.strokeStyle = p.terre;
+    ctx.globalAlpha = 0.7;
     ctx.lineWidth = 1.6 * e * px;
     ctx.setLineDash([0.1 * px, 6 * e * px]);
     for (const a of d.axes) if (a.genre === "mer") ctx.stroke(a.chemin);
     ctx.setLineDash([]);
     ctx.globalAlpha = 1;
   }
-  ctx.fillStyle = p.eau;
+  ctx.fillStyle = p.mer;
   ctx.fill(globe);
   ctx.globalCompositeOperation = "source-over";
   if (!d || texte === null) return;
@@ -304,8 +332,7 @@ export function dessinerCarte(ctx: CanvasRenderingContext2D, p: Palette, image: 
     dunes.quadraticCurveTo(x - r, y - r, x, y);
     dunes.quadraticCurveTo(x + r, y - r, x + 2 * r, y);
   });
-  ctx.strokeStyle = p.sable;
-  ctx.globalAlpha = 0.6;
+  ctx.strokeStyle = p.dune;
   ctx.lineWidth = 1.3 * grossir;
   ctx.stroke(dunes);
   semer(d.semis.forets, (x, y) => {
@@ -317,9 +344,8 @@ export function dessinerCarte(ctx: CanvasRenderingContext2D, p: Palette, image: 
     cimes.lineTo(x - r, y);
     cimes.closePath();
   });
-  ctx.strokeStyle = p.foret;
-  ctx.fillStyle = p.foret;
-  ctx.globalAlpha = 0.45;
+  ctx.strokeStyle = p.arbre;
+  ctx.fillStyle = p.arbre;
   ctx.stroke(troncs);
   ctx.fill(cimes);
   const [jour, ombre, neige] = [new Path2D(), new Path2D(), new Path2D()];
@@ -343,16 +369,15 @@ export function dessinerCarte(ctx: CanvasRenderingContext2D, p: Palette, image: 
       neige.closePath();
     }),
   );
-  ctx.globalAlpha = 0.9;
-  ctx.fillStyle = p.trait;
+  ctx.fillStyle = p.mont;
   ctx.fill(jour);
-  ctx.fillStyle = p.eau;
+  ctx.fillStyle = p.ombre;
   ctx.fill(ombre);
-  ctx.fillStyle = p.doux;
+  ctx.fillStyle = p.terre;
   ctx.fill(neige);
-  ctx.globalAlpha = 1;
 
   // ---------- Noms ----------
+  if (!nommer) return;
   const mesurer = (t: string, genre: GenreEtiquette, taille: number): number => {
     // Mesuré une fois à 100 px : la largeur suit la taille.
     const cle = `${GRAS[genre]}|${t}`;
@@ -382,22 +407,21 @@ export function dessinerCarte(ctx: CanvasRenderingContext2D, p: Palette, image: 
   ecran();
   ctx.textBaseline = "middle";
   for (const n of noms) {
-    const encre = n.genre === "mer" || n.genre === "fleuve" || n.genre === "lac" ? p.doux : n.genre === "axe" || n.genre === "relief" ? p.sable : p.clair;
     if (n.place === "acote") {
       // Capitale : un point cerclé. Ville : un point plein.
       ctx.beginPath();
       ctx.arc(n.x, n.y, (n.genre === "capitale" ? 4 : 2.8) * e, 0, 2 * Math.PI);
-      ctx.fillStyle = n.genre === "capitale" ? p.eau : p.clair;
+      ctx.fillStyle = n.genre === "capitale" ? p.terre : p.encre;
       ctx.fill();
       ctx.lineWidth = (n.genre === "capitale" ? 2.4 : 1) * e;
-      ctx.strokeStyle = n.genre === "capitale" ? p.clair : p.eau;
+      ctx.strokeStyle = n.genre === "capitale" ? p.encre : p.terre;
       ctx.stroke();
     }
     ctx.font = police(n.genre, n.taille, p);
     ctx.textAlign = n.aligne;
     ctx.lineWidth = 3.5 * e;
-    ctx.strokeStyle = p.eau;
-    ctx.fillStyle = encre;
+    ctx.strokeStyle = n.genre === "mer" ? p.mer : p.terre;
+    ctx.fillStyle = n.genre === "fleuve" || n.genre === "lac" ? p.doux : n.genre === "axe" || n.genre === "relief" ? p.sable : p.encre;
     n.lignes.forEach((t, i) => {
       const y = n.ty + i * n.taille * 1.15;
       ctx.strokeText(t, n.tx, y);

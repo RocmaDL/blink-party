@@ -1,4 +1,25 @@
-/* « Passager clandestin » au téléphone : les joueurs pour qui voter, sur deux colonnes au-delà de quatre. */
-.pc-tel-votes { display: grid; gap: var(--e-2); width: 100%; }
-.pc-tel-votes--deux { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.pc-tel-note { margin: 0; text-align: center; color: var(--texte-doux); font: 400 var(--tel-texte)/1.3 var(--police-texte); }
+/* « Passager clandestin » au téléphone : les suspects sont alignés comme à un tapissage, chacun derrière son étiquette.
+   Les rangées se partagent la hauteur : moins ils sont, plus les têtes et les mots sont grands. */
+.pc-tel-votes { --mot: calc(32px - var(--rangs) * 3px); flex: 1; width: 100%; max-height: calc(var(--rangs) * 222px); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(67px, 1fr); gap: var(--e-2); }
+.pc-tel-suspect { min-width: 0; padding: 0; display: flex; flex-direction: column; border: 0; background: none; color: var(--texte); cursor: pointer; transform-origin: 50% 100%; transition: transform var(--d-moyen) var(--courbe-rebond); }
+.pc-tel-suspect:active { transform: scale(1.02, 0.93); transition: transform 60ms ease-out; }
+/* Le dernier d’un nombre impair se tient au milieu. */
+.pc-tel-suspect:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - var(--e-1)); }
+/* Les pieds passent derrière l’étiquette ; à sept, les têtes mordent un peu sur la rangée du dessus. */
+.pc-tel-suspect__tete { --pion: min(100cqh + 16px, 84cqw); flex: 1; min-height: 0; container-type: size; display: flex; align-items: flex-end; justify-content: center; line-height: 0; }
+.pc-tel-suspect__tete > * { flex: none; transform: translateY(calc(var(--pied) + 6%)); }
+.pc-tel-suspect__etiquette { position: relative; container-type: inline-size; padding: 5px 4px 8px; border-radius: var(--r-touche); background: var(--creux); box-shadow: var(--ombre-tranche-calme); font: 800 16px/1.08 var(--police-titre); color: var(--texte-doux); overflow-wrap: anywhere; hyphens: auto; }
+.pc-tel-suspect__etiquette > b { display: block; color: var(--texte); font-size: clamp(16px, calc(100cqi / (var(--signes) * 0.61)), var(--mot)); line-height: 1.1; text-transform: capitalize; }
+/* Accusé, il fait non de la tête. */
+.pc-tel-suspect[aria-pressed="true"] > .pc-tel-suspect__tete > * { animation: bp-refus 480ms 160ms ease-in-out; }
+.pc-tel-suspect[aria-pressed="true"] > .pc-tel-suspect__etiquette { background: var(--joueur); color: var(--joueur-texte); box-shadow: var(--ombre-tranche); }
+.pc-tel-suspect[aria-pressed="true"] > .pc-tel-suspect__etiquette > b { color: inherit; }
+/* Ma voix se pose à côté de lui, au bord de l’étiquette : jamais sur son nom. */
+.pc-tel-suspect__etiquette > .pc-tete { position: absolute; bottom: calc(100% - 6px); right: -2px; font-size: 34px; }
+/* Il n’a rien écrit : ce n’est pas un mot à juger. */
+.pc-tel-suspect__etiquette > .pc-rien { color: inherit; text-transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-tel-suspect { transition: none; }
+  .pc-tel-suspect[aria-pressed="true"] > .pc-tel-suspect__tete > * { animation: none; }
+}

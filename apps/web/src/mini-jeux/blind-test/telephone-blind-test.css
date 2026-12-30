@@ -1,37 +1,32 @@
-/* Blind test, écran du téléphone : les deux cases, les indices. */
+/* Blind test, écran du téléphone : le champ, les deux cases, le dernier indice. */
 .bt-tel-saisie { width: 100%; display: grid; gap: var(--e-4); }
-.bt-tel-saisie:has(input:focus) { gap: var(--e-2); }
-/* Clavier ouvert, il reste 180 à 270 px : les indices sont à la télé, et reviennent quand il se ferme. */
-@media (max-height: 700px) { .bt-tel-saisie:has(input:focus) .bt-tel-indices { display: none; } }
-/* iPhone SE, barres de Safari dépliées : champ, cases, retour et trois indices sans défiler. Clavier ouvert, le retour (« C’est le
-   titre ! ») prend la place des cases, qui disent la même chose. */
+.bt-tel-saisie:has(input:focus) { gap: var(--e-3); }
+/* Clavier ouvert, il reste 180 à 270 px : les indices sont à la télé, et le dernier revient quand il se ferme. */
+@media (max-height: 700px) { .bt-tel-saisie:has(input:focus) .bt-tel-indice { display: none; } }
+/* iPhone SE, barres de Safari dépliées, clavier ouvert : « non, essaie encore » prend un instant la place des cases. */
 @media (max-height: 600px) {
-  .bt-tel-saisie { gap: var(--e-2); }
-  .bt-tel-saisie:has(input:focus) { gap: var(--e-1); }
-  .bt-tel-extrait { display: none; }
+  .bt-tel-saisie { gap: var(--e-3); }
   .bt-tel-saisie--retour:has(input:focus) .bt-cases { display: none; }
-  .bt-tel-saisie .bt-tel-indices { gap: 2px; line-height: 1.2; }
 }
 
-.bt-cases { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e-2); text-align: left; }
-.bt-cases--finies { margin-top: var(--e-4); }
-.bt-case { box-sizing: border-box; min-height: 64px; display: grid; align-content: center; gap: 2px; padding: var(--e-2) var(--e-3); border: 3px dashed var(--trait); border-radius: var(--r-champ); }
-.bt-case__nom { display: flex; align-items: center; gap: var(--e-1); font: 700 var(--tel-label)/1.2 var(--police-texte); }
-.bt-case__nom b { margin-left: auto; font-variant-numeric: tabular-nums; }
-.bt-case__texte { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font: 400 var(--tel-label)/1.2 var(--police-texte); color: var(--texte-doux); overflow-wrap: anywhere; }
-.bt-case:not(.bt-case--faite) .bt-case__nom > :first-child { display: none; }
-.bt-case--faite { border-style: solid; border-color: var(--c-lampe); background: var(--c-lampe); color: var(--c-nuit); animation: bt-case-coche 360ms var(--courbe-rebond) both; }
-/* Ce qui est trouvé se lit en entier : certains artistes du catalogue font 49 signes. */
-.bt-case--faite .bt-case__texte { display: block; overflow: visible; font: 700 var(--tel-texte)/1.15 var(--police-texte); color: inherit; }
-@media (max-height: 600px) { .bt-case--faite .bt-case__texte { font-size: var(--tel-label); } }
-@keyframes bt-case-coche { from { transform: scale(0.94); } to { transform: none; } }
+/* Deux trous à remplir ; ce qui est trouvé prend ma couleur. */
+.bt-cases { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e-2); text-align: left; }
+.bt-case { box-sizing: border-box; min-height: 104px; display: grid; align-content: center; gap: 2px; padding: var(--e-2) var(--e-3); border: 3px dashed var(--bord); border-radius: var(--r-champ); font: 800 var(--tel-texte)/1.15 var(--police-titre); overflow-wrap: anywhere; }
+.bt-case--faite { border: 0; background: var(--joueur); color: var(--joueur-texte); animation: bp-ouvre 420ms var(--courbe-rebond) both; transform-origin: 50% 100%; }
+.bt-case__nom { display: flex; align-items: center; gap: var(--e-1); font: 800 var(--tel-label)/1.15 var(--police-titre); }
+.bt-case__nom b { margin-left: auto; }
+.bt-case__texte { font-size: 20px; }
+.bt-tel-saisie:has(input:focus) .bt-case { min-height: 60px; }
+@media (max-height: 600px) { .bt-case { min-height: 72px; } .bt-case__texte { font-size: var(--tel-texte); } }
 
-.bt-tel-indices { margin: 0; width: 100%; display: grid; gap: var(--e-2); text-align: left; }
-.bt-tel-indices > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--e-2); animation: bt-indice-arrivee 300ms var(--courbe-sortie) both; }
-.bt-tel-indices dt { color: var(--texte-doux); }
-.bt-tel-indices dd { margin: 0; font-weight: 700; }
-@keyframes bt-indice-arrivee { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (max-width: 300px) { .bt-cases { grid-template-columns: minmax(0, 1fr); } .bt-case { min-height: 56px; } }
+
+/* « Envole-moi, » puis « Jean-Jacques Goldman » : le nom passe à la ligne entier. */
+.bt-tel-artiste { display: inline-block; font-family: var(--police-titre); }
+
+.bt-tel-indice { text-align: left; color: var(--texte-doux); animation: bp-monte 300ms var(--courbe-sortie) both; }
+.bt-tel-indice b { color: var(--texte); font: 800 20px/1.15 var(--police-titre); }
 
 @media (prefers-reduced-motion: reduce) {
-  .bt-case--faite, .bt-tel-indices > div { animation: none; }
+  .bt-case--faite, .bt-tel-indice { animation: none; }
 }

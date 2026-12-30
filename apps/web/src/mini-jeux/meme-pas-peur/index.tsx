@@ -7,7 +7,7 @@
 // Règles : texte Télé 36 px au moins, cibles tactiles 48 px au moins, aucun calcul de score ici,
 // mouvement en transform et opacity seulement (voir DESIGN.md).
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   MEME_POINTS_COEUR,
   VOTES_MEME,
@@ -20,15 +20,18 @@ import {
   type VueTeleMemePasPeur,
   type VueTelephoneMemePasPeur,
 } from "@blink/shared";
-import { BandeauTour, BlocTitre, Bouton, Champ, Choix, Classement, Colonnes, EcranCentre, Gabarit, Icone, ListeJoueurs, Message, Minuteur, PionJoueur } from "../../composants";
-import { insecables, nombre, pluriel } from "../../lib/format";
+import { BandeauTour, Bouton, Champ, Choix, Classement, Colline, Colonnes, EcranCentre, Feuille, Gabarit, Icone, Minuteur, Presence } from "../../composants";
+import { Pion, type Regard } from "../../da";
+import { insecables, nombre, pluriel, rangOrdinal } from "../../lib/format";
 import { useCompteARebours } from "../../lib/horloge";
+import { useApresLaTele } from "../apres-la-tele";
 import { useBrouillon } from "../brouillon";
 import { useSonFin } from "../notes";
 import type { ModuleMiniJeu, PropsMiniJeuTele, PropsMiniJeuTelephone } from "../types";
 import { lireVue } from "../vue";
 import { DessinCoeur, DessinVote } from "./dessins";
-import { classesZone, Meme, MemeEnCase, MemeSansTexte, MemeSeul, Precharge, styleZone, useSupport, type SuiviSupport } from "./meme";
+import { classesZone, Meme, MemeEnCase, MemeSansTexte, MemeSeul, poserTexte, Precharge, useSupport, type SuiviSupport } from "./meme";
+import { largeurTexte } from "./texte";
 import "./tele-meme.css";
 import "./telephone-meme.css";
 
@@ -38,164 +41,248 @@ const points = (n: number) => (n > 0 ? `+${nombre(n)}` : nombre(n));
 const unite = (n: number) => (n > 1 ? "points" : "point");
 const enCoeurs = (n: number) => (n === 0 ? "Aucun coup de cœur" : pluriel(n, "coup de cœur", "coups de cœur"));
 
-/** Ce qu’on demande pendant l’écriture. */
-const consigneDe = (m: MancheMeme): string => m.theme ?? "Fais rire la table";
 const nomManche = (m: MancheMeme): string => (m.essai ? m.titre : `${m.titre} sur ${m.manches}`);
 
 // ---------- Télé ----------
 
-/** D’où vient le modèle, ou pourquoi c’est une autre image. */
-function TeleSource({ support, suivi }: { support: SupportMeme; suivi: SuiviSupport }) {
-  if (suivi.etat === "secours") return <p className="mpp-tele-source" data-repli>Modèle en panne{"\u00a0"}: image de secours.</p>;
-  return support.credit ? <p className="mpp-tele-source">Images{"\u00a0"}: {support.credit}</p> : null;
-}
+/** Un mème qui n’a pas toute la télé : ses textes se lisent à trois mètres (`--tv-min`). */
+const TEXTE_TELE = 36;
 
-type Trouver = (id: string | null) => PropsMiniJeuTele["etat"]["joueurs"][number] | undefined;
+type JoueurVu = PropsMiniJeuTele["etat"]["joueurs"][number];
+type Trouver = (id: string | null) => JoueurVu | undefined;
 type VueDe<E extends VueTeleMemePasPeur["etape"]> = Extract<VueTeleMemePasPeur, { etape: E }>;
+
+/** Le modèle ne s’est pas chargé : on dit pourquoi l’image n’est pas celle du téléphone. */
+function TelePanne({ suivi }: { suivi: SuiviSupport }) {
+  return suivi.etat === "secours" ? <p className="mpp-tele-petit" data-repli>Image de secours</p> : null;
+}
 
 function Tele({ vue, etat, maintenant }: PropsMiniJeuTele) {
   const v = lireVue<VueTeleMemePasPeur>(vue, ["intro", "ecriture", "passage", "coeur", "auteurs", "resultats"]);
   useSonFin(v && "finA" in v ? v.finA : null, maintenant);
   const joueur: Trouver = (id) => etat.joueurs.find((j) => j.id === id);
   if (!v) return null;
-  if (v.etape === "intro") return <div className="mpp-tele-intro"><MemeSeul meme={v.exemple} /></div>;
+  // L’hôte agrandit l’introduction d’un tiers au moins : 28 px en font 37.
+  if (v.etape === "intro") return <div className="mpp-tele-intro"><MemeEnCase meme={v.exemple} place={{ largeur: 760, hauteur: 428 }} taille={28} /></div>;
   if (v.etape === "resultats") return <TeleResultats v={v} joueur={joueur} />;
   return (
     <div className="mpp-tele">
       {v.etape === "ecriture" && <TeleEcriture v={v} joueur={joueur} maintenant={maintenant} />}
-      {v.etape === "passage" && <TelePassage key={`${v.manche.essai}-${v.manche.numero}-${v.passage}`} v={v} maintenant={maintenant} />}
+      {v.etape === "passage" && <TelePassage key={`${v.manche.essai}-${v.manche.numero}-${v.passage}`} v={v} table={etat.joueurs} maintenant={maintenant} />}
       {/* Même liste, même place : au dévoilement, les mèmes ne bougent pas. */}
-      {(v.etape === "coeur" || v.etape === "auteurs") && <TeleGrille v={v} joueur={joueur} maintenant={maintenant} />}
+      {(v.etape === "coeur" || v.etape === "auteurs") && <TeleGrille v={v} table={etat.joueurs} joueur={joueur} maintenant={maintenant} />}
     </div>
   );
 }
 
+/** Le plus long mot du thème tient dans la colonne de 664 px : un mot long n’est jamais plus large en police des titres qu’en Winky, que `largeurTexte` connaît. */
+const corpsTheme = (theme: string): number => Math.min(120, Math.floor(650 / Math.max(...theme.split(" ").map(largeurTexte))));
+
 function TeleEcriture({ v, joueur, maintenant }: { v: VueDe<"ecriture">; joueur: Trouver; maintenant: () => number }) {
   const suivi = useSupport(v.modele.support);
   const auteur = joueur(v.modele.auteurId);
-  const prets = v.joueurs.filter((j) => j.pret).length;
-  // Dès qu’il y a des points, ils prennent la place du mot : la coche du pion dit déjà qui a fini.
-  const lance = v.joueurs.some((j) => j.total !== 0);
+  const theme = v.manche.theme ?? "Faites rire la table";
+  const prets = v.joueurs.filter((j) => j.pret).map((j) => j.joueurId);
   return (
     <>
-      <BandeauTour variante="tous" repondu={prets} attendus={v.attendus} consigne="Écris sur ton téléphone" />
-      <Colonnes
-        variante="large"
-        gauche={
-          <div className="mpp-tele-ecriture">
-            <BlocTitre surtitre={nomManche(v.manche)} titre={consigneDe(v.manche)} />
-            <Meme {...v.modele} suivi={suivi} />
-            <p className="mpp-tele-legende">{auteur ? <>Le meilleur jusqu’ici{"\u00a0"}: <b>{auteur.pseudo}</b>, {points(v.modele.points)}.</> : "Un exemple. Le tien est sur ton téléphone."}</p>
-            <TeleSource support={v.modele.support} suivi={suivi} />
-            <Minuteur discret finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} />
-          </div>
-        }
-        droite={
-          <ListeJoueurs
-            etiquette="Qui a fini"
-            lignes={v.joueurs.flatMap((l) => {
-              const j = joueur(l.joueurId);
-              return j ? [{ joueur: j, statut: lance ? undefined : l.pret ? "prêt" : "écrit", valeur: lance ? nombre(l.total) : undefined, accent: l.pret ? "fait" as const : "aucun" as const }] : [];
-            })}
-          />
-        }
+      <div className="mpp-tele-sujet">
+        <TeleRepere manche={v.manche} court={`${v.manche.titre}/${v.manche.manches}`} long={nomManche(v.manche)} />
+        <h2 style={{ fontSize: `${corpsTheme(theme)}px` }}>{theme}</h2>
+        <p>Écrivez votre mème<span className="sr-only"> sur vos téléphones</span></p>
+        <p className="sr-only">Tout le monde joue. {prets.length} sur {v.attendus}</p>
+      </div>
+      <div className="mpp-tele-modele" style={{ ["--rapport" as string]: v.modele.support.largeur / v.modele.support.hauteur }}>
+        <MemeEnCase meme={v.modele} suivi={suivi} place={{ largeur: 992, hauteur: 558 }} taille={TEXTE_TELE} />
+        <div className="mpp-tele-legende">
+          {auteur ? (
+            <p>Le meilleur{"\u00a0"}: {auteur.pseudo}<span className="sr-only">, {points(v.modele.points)}</span></p>
+          ) : (
+            <p><span aria-hidden="true">Exemple</span><span className="sr-only">Un exemple. Les vôtres sont sur vos téléphones.</span></p>
+          )}
+          <TelePanne suivi={suivi} />
+          {/* Une fois par manche, ici : le nom du site qui prête les modèles. */}
+          {suivi.etat !== "secours" && v.modele.support.credit && <p className="mpp-tele-petit">Images{"\u00a0"}: {v.modele.support.credit}</p>}
+        </div>
+      </div>
+      <Colline
+        joueurs={v.joueurs.flatMap((l) => joueur(l.joueurId) ?? [])}
+        faits={new Set(prets)}
+        statut="prêt"
+        attente="écrit"
+        regard="concentre"
+        regards={new Map(prets.map((id) => [id, id === auteur?.id ? "clin" : "haut"]))}
       />
+      <div className="mpp-tele-temps mpp-tele-temps--coin"><Minuteur variante="chiffre" discret finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} /></div>
       <Precharge supports={v.aCharger} />
     </>
   );
 }
 
-/** Au-delà de cette proportion, l’état passe sous le mème ; en deçà, à sa droite. Dans les deux cas, le mème est au plus grand. */
-const PROPORTION_LARGE = 1.79;
+/** Où en est-on : « Mème 3/6 » de loin, en toutes lettres pour qui écoute l’écran. À l’entraînement, le bandeau de l’hôte suffit. */
+function TeleRepere({ manche, court, long }: { manche: MancheMeme; court: string; long: string }) {
+  return <p className={manche.essai ? "sr-only" : "mpp-tele-repere"}><span aria-hidden="true">{court}</span><span className="sr-only">{long}</span></p>;
+}
 
-function TelePassage({ v, maintenant }: { v: VueDe<"passage">; maintenant: () => number }) {
-  const suivi = useSupport(v.meme.support);
-  const rapport = v.meme.support.largeur / v.meme.support.hauteur;
+/** Ce que la table pense du mème, d’après ce qu’il gagne par vote : elle rit, elle sourit en coin, ou elle s’endort. */
+function humeur({ votes, points: gagnes }: NonNullable<VueDe<"passage">["verdict"]>): Regard {
+  const part = gagnes / (100 * Math.max(1, votes.pour + votes.bof + votes.contre));
+  return part >= 0.6 ? "surpris" : part > 0.25 ? "malin" : "dort";
+}
+
+/** Où se pose celui du dessus, et le vide sous ses pieds, en part de sa boîte : les dessins n’ont pas tous la même hauteur. */
+const TOTEM: Record<JoueurVu["astre"], readonly [assise: number, pied: number]> = {
+  anneau: [0.24, 0.18], croissant: [0.12, 0.05], comete: [0.28, 0.1], caillou: [0.18, 0.12], soleil: [0.08, 0.01], nuage: [0.24, 0.21], satellite: [0.08, 0.2], fusee: [0.1, 0.03],
+};
+const PION_TOTEM = 196;
+
+/**
+ * La moitié de la table, les uns sur les autres, d’un côté du mème. Sans pseudo et tous de la même humeur : rien ne dit qui a
+ * écrit, ni qui a voté. Ils lisent, puis ils rient ; au verdict, ils regardent tomber les votes, puis donnent leur avis.
+ */
+function TeleTotem({ v, joueurs, vers }: { v: VueDe<"passage">; joueurs: readonly JoueurVu[]; vers: "gauche" | "droite" }) {
+  const lu = useApresLaTele(v.mode === "verdict" ? 1_300 : 2_300);
+  const attente: Regard = v.verdict ? `haut-${vers}` : vers;
+  const regard: Regard = !lu || v.mode === "vote" ? attente : v.verdict ? humeur(v.verdict) : "surpris";
+  return (
+    <div className={regard === "surpris" ? "mpp-tele-totem mpp-tele-totem--rit" : "mpp-tele-totem"} aria-hidden="true">
+      {joueurs.map((j, i) => {
+        const rang = 2 * i + (vers === "gauche" ? 1 : 0);
+        const [assise, pied] = TOTEM[j.astre];
+        return (
+          <span key={j.id} style={{ height: PION_TOTEM * (1 - assise - pied), ["--rang" as string]: rang, ["--pied" as string]: `${PION_TOTEM * pied}px` }}>
+            <Pion astre={j.astre} couleur={j.couleur} taille={PION_TOTEM} delai={(rang * 0.37) % 1} regard={regard} />
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Combien ont répondu, jamais qui : une place par joueur attendu, remplie à chaque vote. */
+function TeleVoix({ recus, attendus, dessin }: { recus: number; attendus: number; dessin: ReactNode }) {
   return (
     <>
-      {v.mode === "vote" ? (
-        <BandeauTour variante="tous" repondu={v.votes} attendus={v.attendus} consigne="Vote sur ton téléphone" />
-      ) : (
-        <BandeauTour variante="attente" consigne={v.mode === "lecture" ? "Lisez-le à voix haute" : "La table a voté"} />
-      )}
-      <div className={rapport >= PROPORTION_LARGE ? "mpp-tele-scene mpp-tele-scene--large" : "mpp-tele-scene"} style={{ ["--rapport" as string]: rapport }}>
+      <p className="mpp-tele-voix" aria-hidden="true">{Array.from({ length: attendus }, (_, i) => <span key={i} data-recu={i < recus || undefined}>{dessin}</span>)}</p>
+      <p className="sr-only">{recus} sur {attendus}</p>
+    </>
+  );
+}
+
+function TelePassage({ v, table, maintenant }: { v: VueDe<"passage">; table: readonly JoueurVu[]; maintenant: () => number }) {
+  const suivi = useSupport(v.meme.support);
+  const moitie = Math.ceil(table.length / 2);
+  return (
+    <>
+      <header className="mpp-tele-haut">
+        {v.verdict ? <TeleVerdict {...v.verdict} /> : (
+          <>
+            <div className="mpp-tele-question">
+              <TeleRepere manche={v.manche} court={`Mème\u00a0${v.passage + 1}/${v.passages}`} long={`Mème\u00a0${v.passage + 1} sur\u00a0${v.passages}`} />
+              <TelePanne suivi={suivi} />
+              <h2>{v.mode === "vote" ? "Drôle ou pas drôle\u00a0?" : "Lisez-le à voix haute"}</h2>
+            </div>
+            {v.mode === "vote" && <TeleVoix recus={v.votes} attendus={v.attendus} dessin={<Icone nom="coche" />} />}
+            {v.mode === "vote" && <p className="sr-only">Votez sur vos téléphones</p>}
+            {v.finA !== null && <div className="mpp-tele-temps"><Minuteur variante="chiffre" discret finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} /></div>}
+          </>
+        )}
+      </header>
+      <Colline joueurs={[]} />
+      <div className="mpp-tele-scene" style={{ ["--rapport" as string]: v.meme.support.largeur / v.meme.support.hauteur }}>
+        <TeleTotem key={`${v.mode}-1`} v={v} joueurs={table.slice(0, moitie)} vers="droite" />
         <Meme {...v.meme} suivi={suivi} parEtapes />
-        <div className="mpp-tele-etat">
-          {v.verdict ? (
-            <TeleVerdict {...v.verdict} />
-          ) : (
-            <>
-              <BlocTitre surtitre={v.manche.theme ?? nomManche(v.manche)} titre={v.mode === "vote" ? "Drôle ou pas drôle\u00a0?" : `Mème\u00a0${v.passage + 1} sur\u00a0${v.passages}`} />
-              {v.finA !== null && <div className="mpp-tele-temps"><Minuteur discret finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} /></div>}
-            </>
-          )}
-        </div>
-        <TeleSource support={v.meme.support} suivi={suivi} />
+        <TeleTotem key={`${v.mode}-2`} v={v} joueurs={table.slice(moitie)} vers="gauche" />
       </div>
       {v.suivant && <Precharge supports={[v.suivant]} />}
     </>
   );
 }
 
-/** Ce que la table a voté, et ce que ça rapporte. L’auteur reste secret jusqu’à la fin de la manche. */
+/** Du pire au meilleur : les rires arrivent en dernier. */
+const DU_PIRE = [...VOTES_MEME].reverse();
+
+/** Ce que la table a voté, un rond par vote, puis ce que ça rapporte. L’auteur reste secret jusqu’à la fin de la manche. */
 function TeleVerdict({ votes, points: gagnes }: NonNullable<VueDe<"passage">["verdict"]>) {
   return (
-    <div className="mpp-tele-verdict">
+    <>
+      <p className="sr-only">La table a voté</p>
       <p className="mpp-tele-points">{points(gagnes)}</p>
-      <ul className="mpp-tele-votes">
-        {VOTES_MEME.map(({ vote, nom }) => (
-          <li key={vote} data-aucun={votes[vote] === 0 || undefined}><DessinVote vote={vote} /><b>{votes[vote]}</b> {nom}</li>
+      <ul className="sr-only">{VOTES_MEME.map(({ vote, nom }) => <li key={vote}>{votes[vote]} {nom}</li>)}</ul>
+      <p className="mpp-tele-avis" aria-hidden="true">
+        {DU_PIRE.flatMap(({ vote }) => Array.from({ length: votes[vote] }, () => vote)).map((vote, i) => (
+          <span key={i} style={{ ["--rang" as string]: i }}><DessinVote vote={vote} /></span>
         ))}
-      </ul>
-    </div>
+      </p>
+    </>
   );
 }
 
-const COLONNES = [1, 1, 2, 3, 2, 3, 3, 4, 4] as const;
-/** Taille des textes dans la grille, à trois mètres (`--tv-min`). */
-const TEXTE_TELE = 36;
+const COLONNES = [1, 1, 2, 3, 4, 3, 3, 4, 4] as const;
 
 /** Place de l’image dans sa case, en px : la largeur partagée entre les colonnes, la hauteur entre les rangées (voir tele-meme.css). */
 function placeCase(n: number): { largeur: number; hauteur: number } {
   const colonnes = COLONNES[n] ?? 4;
-  const rangees = Math.ceil(n / colonnes);
-  return { largeur: (1728 - 24 * (colonnes - 1)) / colonnes, hauteur: n > 6 ? 310 : (796 - 24 * (rangees - 1)) / rangees - 68 };
+  return { largeur: (1728 - 24 * (colonnes - 1)) / colonnes, hauteur: n > colonnes ? 276 : 420 };
 }
 
-/** Tous les mèmes de la manche ensemble : numérotés pendant le coup de cœur, signés ensuite. */
-function TeleGrille({ v, joueur, maintenant }: { v: VueDe<"coeur"> | VueDe<"auteurs">; joueur: Trouver; maintenant: () => number }) {
+/** De quel côté tourner les yeux, depuis la case `ici`, pour voir la case `la`. Incomplète, la dernière rangée est centrée. */
+function vers(ici: number, la: number, colonnes: number, n: number): Regard {
+  const x = (i: number) => (i % colonnes) + (i >= n - (n % colonnes) ? (colonnes - (n % colonnes)) / 2 : 0);
+  const [dx, dy] = [x(la) - x(ici), Math.floor(la / colonnes) - Math.floor(ici / colonnes)];
+  const cote = dx < 0 ? "gauche" : "droite";
+  if (dy < 0) return dx === 0 ? "haut" : `haut-${cote}`;
+  return dx === 0 ? "bas" : cote;
+}
+
+/** Tous les mèmes de la manche ensemble. Un numéro dépasse derrière chacun ; au dévoilement il plonge, et l’auteur sort à sa place. */
+function TeleGrille({ v, table, joueur, maintenant }: { v: VueDe<"coeur"> | VueDe<"auteurs">; table: readonly JoueurVu[]; joueur: Trouver; maintenant: () => number }) {
   const signes: readonly (MemeMontre & Partial<MemeSigne>)[] = v.memes;
   const plus = Math.max(1, ...signes.map((m) => m.coeurs ?? 0));
+  const prefere = signes.findIndex((m) => m.coeurs === plus);
   const place = placeCase(v.memes.length);
+  const colonnes = COLONNES[v.memes.length] ?? 4;
+  const enRangee = v.memes.length <= colonnes;
   return (
     <>
-      {v.etape === "coeur" ? (
-        <BandeauTour variante="tous" repondu={v.votes} attendus={v.attendus} consigne="Donne ton coup de cœur" />
-      ) : (
-        <BandeauTour variante="attente" consigne={`Un cœur vaut ${MEME_POINTS_COEUR}\u00a0points`} />
-      )}
-      <div>
-        <ol className={v.memes.length > 6 ? "mpp-tele-grille mpp-tele-grille--serree" : "mpp-tele-grille"} style={{ ["--colonnes" as string]: COLONNES[v.memes.length], ["--image" as string]: `${place.hauteur}px` }}>
-          {signes.map((m, i) => {
-            const auteur = joueur(m.auteurId ?? null);
-            return (
-              <li key={i} className={auteur && m.coeurs === plus ? "mpp-tele-case mpp-tele-case--premiere" : "mpp-tele-case"} style={auteur && { ["--joueur" as string]: `var(--j-${auteur.couleur})` }}>
-                <MemeEnCase meme={m} place={place} taille={TEXTE_TELE} />
-                {auteur && m.coeurs !== undefined && m.points !== undefined ? (
-                  <p className="mpp-tele-signature mpp-tele-signature--signee" style={{ ["--rang" as string]: i }}>
-                    <span className="mpp-tele-auteur"><PionJoueur joueur={auteur} taille={44} />{auteur.pseudo}</span>
-                    <span className="mpp-tele-coeurs"><DessinCoeur />{m.coeurs}</span>
-                    <span className="mpp-tele-gain">{points(m.points)}</span>
-                  </p>
-                ) : (
-                  <p className="mpp-tele-signature mpp-tele-numero">{i + 1}</p>
-                )}
-              </li>
-            );
-          })}
-        </ol>
-        {v.etape === "coeur" && <div className="mpp-tele-fin"><Minuteur discret finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} /></div>}
-      </div>
+      <header className="mpp-tele-haut mpp-tele-haut--grille">
+        {v.etape === "coeur" ? (
+          <>
+            <h2>Votre coup de cœur{"\u00a0"}?</h2>
+            <TeleVoix recus={v.votes} attendus={v.attendus} dessin={<DessinCoeur />} />
+            <div className="mpp-tele-temps"><Minuteur variante="chiffre" discret finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} /></div>
+          </>
+        ) : (
+          <h2 className="mpp-tele-bareme"><DessinCoeur /><span aria-hidden="true">+{MEME_POINTS_COEUR}</span><span className="sr-only">Un cœur vaut {MEME_POINTS_COEUR}{"\u00a0"}points</span></h2>
+        )}
+      </header>
+      {/* Une seule rangée laisse le bas de l’écran : la table y regarde. Au dévoilement, chacun passe derrière son mème ; qui n’en a pas reste là. */}
+      {enRangee && <Colline joueurs={table.filter((j) => !signes.some((m) => m.auteurId === j.id)).map((j) => ({ ...j, pseudo: "" }))} />}
+      {/* Deux rangées le prennent : elle passe juste la tête, puis plonge. */}
+      <Presence>
+        {!enRangee && v.etape === "coeur" && (
+          <div className="mpp-tele-public" aria-hidden="true">
+            {table.map((j, i) => <Pion key={j.id} astre={j.astre} couleur={j.couleur} taille={144} delai={(i * 0.37) % 1} regard={i < table.length / 2 ? "haut-droite" : "haut-gauche"} />)}
+          </div>
+        )}
+      </Presence>
+      <ol className={enRangee ? "mpp-tele-grille" : "mpp-tele-grille mpp-tele-grille--serree"} style={{ ["--colonnes" as string]: colonnes, ["--image" as string]: `${place.hauteur}px` }}>
+        {signes.map((m, i) => {
+          const auteur = joueur(m.auteurId ?? null);
+          return (
+            <li key={i} className={auteur && m.coeurs === plus ? "mpp-tele-case mpp-tele-case--premiere" : "mpp-tele-case"} style={{ ["--rang" as string]: i, ["--rapport" as string]: m.support.largeur / m.support.hauteur }}>
+              {auteur && <span className="mpp-tele-auteur" aria-hidden="true"><Pion astre={auteur.astre} couleur={auteur.couleur} taille={132} delai={(i * 0.37) % 1} regard={m.coeurs === plus ? "clin" : prefere < 0 ? undefined : vers(i, prefere, colonnes, signes.length)} /></span>}
+              <p className="mpp-tele-numero" data-plonge={auteur && ""}>{i + 1}</p>
+              <MemeEnCase meme={m} place={place} taille={TEXTE_TELE} />
+              {auteur && m.coeurs !== undefined && m.points !== undefined && (
+                <>
+                  {m.coeurs > 0 && <p className="mpp-tele-coeurs"><DessinCoeur /><b>{m.coeurs}</b></p>}
+                  <p className="mpp-tele-signature"><span>{auteur.pseudo}</span><b>{points(m.points)}</b></p>
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ol>
     </>
   );
 }
@@ -204,26 +291,30 @@ function TeleResultats({ v, joueur }: { v: VueDe<"resultats">; joueur: Trouver }
   const lignes = v.classement.flatMap((c) => {
     const j = joueur(c.joueurId);
     // Sans aucun mème, pas de score : on n’a pas perdu, on n’a pas joué.
-    return j ? [{ joueur: j, valeur: c.memes === 0 && c.score === 0 ? <span className="mpp-tele-aucun" aria-label="aucun mème">–</span> : nombre(c.score) }] : [];
+    return j ? [{ joueur: j, valeur: c.memes === 0 && c.score === 0 ? <span aria-label="aucun mème">–</span> : nombre(c.score) }] : [];
   });
-  if (!v.meilleur) return <Classement variante="ecran" issue={v.issue} lignes={lignes} />;
+  const auteur = joueur(v.meilleur?.auteurId ?? null);
   return (
     <Colonnes
       variante="classement"
-      gauche={<TeleMeilleur meme={v.meilleur} auteur={joueur(v.meilleur.auteurId)?.pseudo} departage={v.issue.departage} />}
-      droite={<Classement issue={{ ...v.issue, departage: null }} lignes={lignes} />}
+      gauche={v.meilleur && auteur ? <TeleMeilleur meme={v.meilleur} auteur={auteur} /> : <div className="mpp-tele-meilleur"><h2>Aucun mème</h2></div>}
+      droite={<Classement issue={v.issue} lignes={lignes} />}
     />
   );
 }
 
-function TeleMeilleur({ meme, auteur, departage }: { meme: MemeSigne; auteur: string | undefined; departage: string | null }) {
+/** Le mème de la partie : son auteur sort encore une fois de derrière. */
+function TeleMeilleur({ meme, auteur }: { meme: MemeSigne; auteur: JoueurVu }) {
   const suivi = useSupport(meme.support);
   return (
-    <div className="mpp-tele-ecriture">
-      <p className="mpp-tele-legende">Le mème de la partie{"\u00a0"}: <b>{auteur}</b>, {points(meme.points)}</p>
-      <Meme {...meme} suivi={suivi} />
-      {departage && <p className="mpp-tele-legende">{departage}</p>}
-      <TeleSource support={meme.support} suivi={suivi} />
+    <div className="mpp-tele-meilleur">
+      <h2>Le mème de la partie</h2>
+      <div className="mpp-tele-case" style={{ ["--rapport" as string]: meme.support.largeur / meme.support.hauteur }}>
+        <span className="mpp-tele-auteur" aria-hidden="true"><Pion astre={auteur.astre} couleur={auteur.couleur} taille={190} regard="clin" /></span>
+        <MemeEnCase meme={meme} suivi={suivi} place={{ largeur: 720, hauteur: 440 }} taille={TEXTE_TELE} />
+        <p className="mpp-tele-signature"><span>{auteur.pseudo}</span><b>{points(meme.points)}</b></p>
+      </div>
+      <TelePanne suivi={suivi} />
     </div>
   );
 }
@@ -235,57 +326,78 @@ function Telephone({ vue, maintenant, envoyer, joueur }: PropsMiniJeuTelephone) 
 
   if (!v || v.etape === "intro") {
     return (
-      <EcranCentre variante="intro" joueur={joueur} titre="Mème pas peur" note="Prépare ta meilleure blague">
-        {v?.regle}
+      <EcranCentre variante="intro" joueur={joueur} titre="Mème pas peur" note="Regarde la télé">
+        <span className="sr-only">{v?.regle}</span>
       </EcranCentre>
     );
   }
   if (v.etape === "ecriture") return <TelephoneEcriture key={`${v.manche.essai}-${v.manche.numero}`} v={v} maintenant={maintenant} envoyer={envoyer} />;
   if (v.etape === "vote") return <TelephoneVote v={v} maintenant={maintenant} envoyer={envoyer} />;
   if (v.etape === "coeur") return <TelephoneCoeur key={`${v.manche.essai}-${v.manche.numero}`} v={v} maintenant={maintenant} envoyer={envoyer} />;
-  if (v.etape === "resultats") {
-    return (
-      <EcranCentre surtitre="Ton rang" geant={v.rang} note={v.issue.gagnant ? enCoeurs(v.coeurs) : v.issue.departage}>
-        <b>{nombre(v.score)}</b> {unite(v.score)}
-      </EcranCentre>
-    );
-  }
-  return <><BandeauTour variante="attente" moi={false} /><TelephoneAttente v={v} /></>;
+  const gagne = v.etape === "resultats" && v.rang === 1 && v.issue.gagnant;
+  return (
+    <>
+      <BandeauTour variante="attente" moi={false} />
+      {v.etape === "lecture" && (
+        // Le même écran pour tous : à distance, rien ne trahit l’auteur. Seule la petite phrase change.
+        <EcranCentre regard="haut" titre={`Mème\u00a0${v.passage + 1} sur\u00a0${v.passages}`}>
+          {v.mien ? "C’est le tien. Fais comme si de rien n’était." : "Tu votes juste après, sur ton téléphone."}
+        </EcranCentre>
+      )}
+      {v.etape === "verdict" && <TelephoneVerdict v={v} />}
+      {v.etape === "auteurs" && <TelephoneAuteurs v={v} />}
+      {v.etape === "resultats" && (
+        <EcranCentre variante={gagne ? "envoye" : "resultat"} regard={gagne ? "clin" : "haut"} surtitre={<span className="sr-only">Ton rang</span>} geant={rangOrdinal(v.rang)} note={v.issue.gagnant ? <TelephoneCoeurs n={v.coeurs} /> : v.issue.departage}>
+          <b>{nombre(v.score)} {unite(v.score)}</b>
+        </EcranCentre>
+      )}
+    </>
+  );
 }
 
-/** Rien à faire : la télé montre un mème, les votes, ou les auteurs. */
-function TelephoneAttente({ v }: { v: Extract<VueTelephoneMemePasPeur, { etape: "lecture" | "verdict" | "auteurs" }> }) {
-  if (v.etape === "lecture") {
-    return (
-      <EcranCentre titre={`Mème\u00a0${v.passage + 1} sur\u00a0${v.passages}`}>
-        {v.mien ? "C’est le tien. Fais comme si de rien n’était." : "Tu votes juste après."}
-      </EcranCentre>
-    );
-  }
-  if (v.etape === "verdict") {
-    if (v.mien) return <EcranCentre surtitre="Ton mème" geant={points(v.points)} note={"Chut\u00a0! Les auteurs se dévoilent plus tard."} />;
-    return <EcranCentre surtitre={v.vote ? "Ton vote" : null} titre={v.vote ? NOM_VOTE[v.vote] : "Tu n’as pas voté"} />;
-  }
+/** Ses coups de cœur, dessinés un par un : sept au plus, un par autre joueur. */
+function TelephoneCoeurs({ n }: { n: number }) {
+  return <span className="mpp-telephone-coeurs"><span className="sr-only">{enCoeurs(n)}</span>{Array.from({ length: n }, (_, i) => <DessinCoeur key={i} />)}</span>;
+}
+
+type VueSans<E extends VueTelephoneMemePasPeur["etape"]> = Extract<VueTelephoneMemePasPeur, { etape: E }>;
+
+/** Le vote de chacun, l’auteur compris : il a voté pour brouiller les pistes. Ses points sont écrits petit, pour lui seul. */
+function TelephoneVerdict({ v }: { v: VueSans<"verdict"> }) {
+  const montre = useApresLaTele(1_300);
+  return (
+    <EcranCentre regard="haut" surtitre={v.vote && "Ton vote"} geant={v.vote ? NOM_VOTE[v.vote] : undefined} titre={v.vote ? undefined : "Tu n’as pas voté"}>
+      {v.mien ? <>Chut{"\u00a0"}! Ton mème{"\u00a0"}: {montre ? points(v.points) : "…"}</> : "Les auteurs se dévoilent plus tard."}
+    </EcranCentre>
+  );
+}
+
+function TelephoneAuteurs({ v }: { v: VueSans<"auteurs"> }) {
+  const montre = useApresLaTele(1_600);
   const total = v.manche.essai ? null : `Total\u00a0: ${nombre(v.total)}`;
-  if (!v.mien) return <EcranCentre titre={"Qui a écrit quoi\u00a0?"} note={total} />;
-  return <EcranCentre surtitre="Ton mème" geant={points(v.mien.points)} note={total}>{enCoeurs(v.mien.coeurs)}</EcranCentre>;
+  if (!v.mien) return <EcranCentre regard="haut" titre={"Qui a écrit quoi\u00a0?"} note={total} />;
+  if (!montre) return <EcranCentre regard="haut" geant="…" />;
+  return (
+    <EcranCentre key="montre" surtitre={<span className="sr-only">Ton mème</span>} geant={points(v.mien.points)} note={total}>
+      <TelephoneCoeurs n={v.mien.coeurs} />
+    </EcranCentre>
+  );
 }
 
-type VueEcriture = Extract<VueTelephoneMemePasPeur, { etape: "ecriture" }>;
-type VueVote = Extract<VueTelephoneMemePasPeur, { etape: "vote" }>;
-type VueCoeur = Extract<VueTelephoneMemePasPeur, { etape: "coeur" }>;
 type PropsJeu = Pick<PropsMiniJeuTelephone, "maintenant" | "envoyer">;
 
 const ID_SAISIE = "mpp-saisie";
 const memesTextes = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((t, i) => t.trim() === b[i]?.trim());
 
-function TelephoneEcriture({ v, maintenant, envoyer }: { v: VueEcriture } & PropsJeu) {
+function TelephoneEcriture({ v, maintenant, envoyer }: { v: VueSans<"ecriture"> } & PropsJeu) {
   // Une page rechargée reprend le mème déjà envoyé, ou ce qui était en train de s’écrire.
   const depart = v.brouillon ?? v.envoye;
   const [repris, setRepris] = useState(depart?.choix ?? null);
   const [brouillon, setBrouillon] = useState<readonly string[]>(depart?.textes ?? []);
   const [active, setActive] = useState(0);
   const [clavier, setClavier] = useState(false);
+  /** Il reprend un mème déjà envoyé. */
+  const [retouche, setRetouche] = useState(false);
   const saisie = useRef<HTMLInputElement>(null);
 
   // Sans choix de sa part, le modèle affiché est le dernier donné par le serveur.
@@ -306,6 +418,7 @@ function TelephoneEcriture({ v, maintenant, envoyer }: { v: VueEcriture } & Prop
     if (vide || envoye) return;
     const message: MessageMemePasPeur = { manche: v.manche.numero, choix, textes: textes.map((t) => t.trim()), secours };
     envoyer(message);
+    setRetouche(false);
   };
   // Tant que rien n’est validé, le serveur garde ce qui est tapé : le temps peut s’arrêter, le téléphone se verrouiller.
   const { numero } = v.manche;
@@ -344,49 +457,79 @@ function TelephoneEcriture({ v, maintenant, envoyer }: { v: VueEcriture } & Prop
     if (reste === 0) auto.current();
   }, [reste]);
 
+  if (envoye && !retouche) {
+    return (
+      <>
+        <BandeauTour variante="tous" moi={false} />
+        <EcranCentre
+          variante="envoye"
+          coche
+          bas={
+            <Bouton large variante="secondaire" taille="moyen" onClick={() => {
+              // Le champ a disparu clavier ouvert : son `onBlur` n’est pas venu.
+              setClavier(false);
+              setRetouche(true);
+            }}>Retoucher</Bouton>
+          }
+        >
+          <span className="sr-only">Envoyé. Tu peux encore le changer.</span>
+          <div className="mpp-telephone-envoye" style={{ ["--rapport" as string]: support.largeur / support.hauteur }}><Meme support={support} textes={textes} suivi={suivi} /></div>
+        </EcranCentre>
+      </>
+    );
+  }
+
   return (
     <>
-      <BandeauTour variante="tous" moi={!envoye} consigne={envoye ? null : v.manche.essai ? "Écris sur l’image" : "Écris ton mème"} />
+      <BandeauTour variante="tous" moi consigne={v.manche.essai ? "Écris sur l’image" : "Écris ton mème"} />
       <Gabarit
         variante="clavier"
-        consigne={v.manche.essai ? "Touche l’image, écris une légende, puis appuie sur la flèche." : <><b>{consigneDe(v.manche)}</b>. {nomManche(v.manche)}.</>}
+        consigne={v.manche.essai ? <b>Touche l’image et écris</b> : <><b>{v.manche.theme ?? "Fais rire la table"}</b><span className="sr-only">. {nomManche(v.manche)}.</span></>}
         minuteur={<Minuteur discret finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} />}
         bas={
           clavier ? undefined : (
-            <div className="mpp-telephone-bas">
-              {peutChanger ? (
-                <Bouton variante="secondaire" taille="compact" onClick={changer}>
-                  <Icone nom="autre" />
-                  <span className="mpp-telephone-relance">{nomChanger} <small>{detailChanger}</small></span>
-                </Bouton>
-              ) : <span />}
-              {support.credit && !secours && <a className="mpp-telephone-credit" href={`https://${support.credit}`} target="_blank" rel="noreferrer">Images{"\u00a0"}: {support.credit}</a>}
-            </div>
+            <>
+              {(peutChanger || (support.credit && !secours)) && (
+                <div className="mpp-telephone-bas">
+                  {peutChanger ? (
+                    <Bouton variante="secondaire" taille="compact" onClick={changer}>
+                      <Icone nom="autre" />
+                      <span className="mpp-telephone-relance">{nomChanger}<span className="sr-only">, {detailChanger}</span></span>
+                      {v.relances > 0 && <b className="mpp-telephone-reste" aria-hidden="true">{v.relances}</b>}
+                    </Bouton>
+                  ) : <span />}
+                  {support.credit && !secours && <a className="mpp-telephone-credit" href={`https://${support.credit}`} target="_blank" rel="noreferrer"><span className="sr-only">Images{"\u00a0"}: </span>{support.credit}</a>}
+                </div>
+              )}
+              {!vide && <Bouton large onClick={envoye ? () => setRetouche(false) : envoyerMeme}>{envoye ? "Garder comme ça" : "Envoyer"}</Bouton>}
+            </>
           )
         }
       >
-        <Meme
-          support={support}
-          textes={textes}
-          suivi={suivi}
-          zones={zones.map((z, i) => {
-            const texte = textes[i] ?? "";
-            // Les espaces insécables que le serveur posera : le texte se coupe déjà comme sur la télé.
-            const visible = insecables(texte) || (clavier ? "" : z.nom);
-            const place = classesZone(z, secours, texte ? z.ancre : "centre");
-            return (
-              <label
-                key={z.nom}
-                htmlFor={ID_SAISIE}
-                className={`${place} mpp-telephone-zone${i === rang ? " mpp-telephone-zone--active" : ""}`}
-                style={styleZone(z, visible, support.largeur / support.hauteur)}
-                onClick={() => setActive(i)}
-              >
-                <span>{visible}</span>
-              </label>
-            );
-          })}
-        />
+        <div className={clavier ? "mpp-telephone-image mpp-telephone-image--cadre" : "mpp-telephone-image"} style={{ ["--rapport" as string]: support.largeur / support.hauteur, ["--part" as string]: zone.y / Math.max(1, 100 - zone.h) }}>
+          <Meme
+            support={support}
+            textes={textes}
+            suivi={suivi}
+            zones={zones.map((z, i) => {
+              const texte = textes[i] ?? "";
+              // Les espaces insécables que le serveur posera : le texte se coupe déjà comme sur la télé.
+              const { style, lignes } = poserTexte(z, insecables(texte) || (clavier ? "" : z.nom), support.largeur / support.hauteur);
+              const place = classesZone(z, secours, texte ? z.ancre : "centre");
+              return (
+                <label
+                  key={z.nom}
+                  htmlFor={ID_SAISIE}
+                  className={`${place} mpp-telephone-zone${i === rang ? " mpp-telephone-zone--active" : ""}`}
+                  style={style}
+                  onClick={() => setActive(i)}
+                >
+                  <span>{lignes}</span>
+                </label>
+              );
+            })}
+          />
+        </div>
         <div className="mpp-telephone-saisie">
           {/* Clavier ouvert, le bas de l’écran disparaît : changer de mème reste à côté du champ, comme envoyer. */}
           {clavier && peutChanger && (
@@ -409,42 +552,45 @@ function TelephoneEcriture({ v, maintenant, envoyer }: { v: VueEcriture } & Prop
             onFocus={() => setClavier(true)}
             onBlur={() => setClavier(false)}
             action={
-              // Garder le champ actif : si le clavier se ferme entre l’appui et le relâchement, le bouton bouge sous le doigt.
-              <Bouton taille="carre" aria-label={suivante > 0 && !envoye ? `Texte suivant\u00a0: ${zones[suivante]?.nom}` : "Envoyer"} disabled={vide || envoye} onPointerDown={(e) => e.preventDefault()} onClick={avancer}>
+              // Clavier fermé, le grand bouton est là. Garder le champ actif : si le clavier se ferme entre l’appui et le relâchement,
+              // le bouton bouge sous le doigt.
+              clavier && <Bouton taille="carre" aria-label={suivante > 0 && !envoye ? `Texte suivant\u00a0: ${zones[suivante]?.nom}` : "Envoyer"} disabled={vide || envoye} onPointerDown={(e) => e.preventDefault()} onClick={avancer}>
                 <Icone nom={envoye ? "coche" : suivante > 0 ? "bas" : "droite"} />
               </Bouton>
             }
           />
         </div>
         {v.prochain && <Precharge supports={[v.prochain]} />}
-        {!clavier && envoye && <Message variante="succes">Envoyé. Tu peux encore le changer.</Message>}
       </Gabarit>
     </>
   );
 }
 
-function TelephoneVote({ v, maintenant, envoyer }: { v: VueVote } & PropsJeu) {
+function TelephoneVote({ v, maintenant, envoyer }: { v: VueSans<"vote"> } & PropsJeu) {
   const voter = (vote: VoteMeme) => {
     const message: MessageMemePasPeur = { manche: v.manche.numero, passage: v.passage, vote };
     envoyer(message);
   };
   return (
     <>
-      <BandeauTour variante="tous" moi={v.vote === null} consigne={v.vote === null ? "Vote" : null} />
+      <BandeauTour variante="tous" moi={v.vote === null} />
       <Gabarit
         variante="plein"
-        consigne={v.mien ? <><b>C’est ton mème.</b> Vote pour brouiller les pistes{"\u00a0"}: ça ne compte pas.</> : <b>Il t’a fait rire{"\u00a0"}?</b>}
+        envoye={v.vote !== null}
+        // Le même écran pour l’auteur : son voisin de canapé ne voit pas de différence.
+        consigne={<><b>Il t’a fait rire{"\u00a0"}?</b><span className="sr-only"> {v.mien ? "C’est le tien\u00a0: ça ne compte pas." : "Le mème est à la télé."}</span></>}
         minuteur={<Minuteur discret finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} />}
-        bas={<p>{v.vote ? "Tu peux encore changer d’avis." : "Le mème est à la télé."}</p>}
+        bas={v.vote && <span className="sr-only" role="status">Tu peux encore changer d’avis.</span>}
       >
         <p className="sr-only">{v.alt}. {v.textes.filter(Boolean).join(". ")}</p>
         <div className="mpp-telephone-votes">
           <Choix
+            variante="cartes"
             etiquette="Ton vote"
             colonnes={1}
             valeur={v.vote}
             surChoix={voter}
-            options={VOTES_MEME.map(({ vote, nom }) => ({ valeur: vote, libelle: <span className="mpp-telephone-vote"><DessinVote vote={vote} />{nom}</span> }))}
+            options={VOTES_MEME.map(({ vote, nom }) => ({ valeur: vote, libelle: <span className="mpp-telephone-vote"><i><DessinVote vote={vote} /></i>{nom}</span> }))}
           />
         </div>
       </Gabarit>
@@ -453,46 +599,19 @@ function TelephoneVote({ v, maintenant, envoyer }: { v: VueVote } & PropsJeu) {
 }
 
 /** Tous les mèmes de la manche. Un appui agrandit ; le cœur se donne depuis le mème agrandi, et peut changer jusqu’à la fin. */
-function TelephoneCoeur({ v, maintenant, envoyer }: { v: VueCoeur } & PropsJeu) {
+function TelephoneCoeur({ v, maintenant, envoyer }: { v: VueSans<"coeur"> } & PropsJeu) {
   const [ouvert, setOuvert] = useState<number | null>(null);
   const grand = ouvert === null ? undefined : v.memes[ouvert];
-  const bandeau = <BandeauTour variante="tous" moi={v.choix === null} consigne={v.choix === null ? "Un seul cœur" : null} />;
-  const minuteur = <Minuteur discret finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} />;
-
-  if (ouvert !== null && grand) {
-    const donne = v.choix === ouvert;
-    const aimer = () => {
-      const message: MessageMemePasPeur = { manche: v.manche.numero, coeur: ouvert };
-      envoyer(message);
-      setOuvert(null);
-    };
-    return (
-      <>
-        {bandeau}
-        <Gabarit
-          variante="plein"
-          consigne={<b>Mème{"\u00a0"}{ouvert + 1}</b>}
-          minuteur={minuteur}
-          bas={
-            <>
-              {grand.mien ? <p>C’est le tien{"\u00a0"}: ton cœur va à un autre.</p> : <Bouton large etat={donne ? "fait" : "repos"} icone={<DessinCoeur />} onClick={aimer}>{donne ? "Ton coup de cœur" : "Donner mon cœur"}</Bouton>}
-              <Bouton large variante="secondaire" taille="moyen" onClick={() => setOuvert(null)}>Revoir tous les mèmes</Bouton>
-            </>
-          }
-        >
-          <MemeSeul key={ouvert} meme={grand} />
-        </Gabarit>
-      </>
-    );
-  }
+  const fermer = () => setOuvert(null);
   return (
     <>
-      {bandeau}
+      <BandeauTour variante="tous" moi={v.choix === null} consigne={v.choix === null ? "Un seul cœur" : null} />
       <Gabarit
         variante="plein"
-        consigne={<><b>Ton préféré{"\u00a0"}?</b> Touche pour agrandir.</>}
-        minuteur={minuteur}
-        bas={v.choix === null ? undefined : <p>Tu peux encore changer d’avis.</p>}
+        envoye={v.choix !== null}
+        consigne={<><b>Ton préféré{"\u00a0"}?</b><span className="sr-only">Touche pour agrandir.</span></>}
+        minuteur={<Minuteur discret finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} />}
+        bas={v.choix !== null && <span className="sr-only" role="status">Tu peux encore changer d’avis.</span>}
       >
         <div className="mpp-telephone-galerie">
           <Choix
@@ -508,6 +627,28 @@ function TelephoneCoeur({ v, maintenant, envoyer }: { v: VueCoeur } & PropsJeu) 
           />
         </div>
       </Gabarit>
+      <Presence>
+        {ouvert !== null && grand && (
+          <Feuille titre={`Mème\u00a0${ouvert + 1}`} fermer={fermer}>
+            <div className="mpp-telephone-grand" style={{ ["--rapport" as string]: grand.support.largeur / grand.support.hauteur }}><MemeSeul meme={grand} /></div>
+            {grand.mien ? <p>C’est le tien{"\u00a0"}: ton cœur va à un autre.</p> : (
+              <Bouton
+                large
+                etat={v.choix === ouvert ? "fait" : "repos"}
+                icone={<DessinCoeur />}
+                onClick={() => {
+                  const message: MessageMemePasPeur = { manche: v.manche.numero, coeur: ouvert };
+                  envoyer(message);
+                  fermer();
+                }}
+              >
+                {v.choix === ouvert ? "Ton coup de cœur" : "Donner mon cœur"}
+              </Bouton>
+            )}
+            <Bouton large variante="secondaire" taille="moyen" onClick={fermer}>Revoir les autres</Bouton>
+          </Feuille>
+        )}
+      </Presence>
     </>
   );
 }

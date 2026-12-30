@@ -1,81 +1,152 @@
-// Grand quiz, la télé : la catégorie, puis la question et ses quatre réponses avec le temps qui file, puis la bonne réponse et
-// les points de chacun ; à la fin, le classement et le tableau question par question. Jamais la réponse avant la révélation.
+// Grand quiz, la télé : la catégorie, puis la question et ses quatre réponses, l’équipe debout sur sa colline. La réponse tombe sur
+// le même écran : les quatre se ferment, la bonne se rouvre seule, en grand, et les pions réagissent. À la fin, le classement.
+// Jamais la réponse avant la révélation.
 
-import type { ChoixQuiz, IndexChoixQuiz, JoueurPublic, SupportQuiz, VueTeleGrandQuiz } from "@blink/shared";
-import { BandeauTour, BlocTitre, CadreMedia, Classement, Colonnes, Icone, Ligne, ListeJoueurs, Minuteur, PionJoueur } from "../../composants";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import type { ChoixQuiz, JoueurPublic, SupportQuiz, VueTeleGrandQuiz } from "@blink/shared";
+import { BlocTitre, CadreMedia, classes, Classement, Colline, Icone, Minuteur, PionJoueur } from "../../composants";
+import type { Regard } from "../../da";
 import { nombre } from "../../lib/format";
 import type { PropsMiniJeuTele } from "../types";
 import { lireVue } from "../vue";
 import { CartePays } from "./carte-pays";
-import { drapeau, enMots, LETTRES, nomQuestion } from "./textes";
+import { drapeau, LETTRES, nomQuestion } from "./textes";
 import "./grand-quiz.css";
 
 const NIVEAUX = { facile: "Facile", moyen: "Moyen", difficile: "Difficile" } as const;
+/** Les quatre réponses se ferment, personne ne parle, puis la bonne se rouvre. */
+const SILENCE_MS = 400;
+/** Personne n’a encore de mot au-dessus de la tête, mais chacun a déjà sa place. */
+const AUCUN_MOT = new Map<string, ReactNode>();
 
-type Revelation = Extract<VueTeleGrandQuiz, { etape: "revelation" }>;
+type Posee = Extract<VueTeleGrandQuiz, { etape: "question" | "revelation" }>;
 type Resultats = Extract<VueTeleGrandQuiz, { etape: "resultats" }>;
 
 export function Tele({ vue, etat, maintenant }: PropsMiniJeuTele) {
   const v = lireVue<VueTeleGrandQuiz>(vue, ["intro", "annonce", "question", "revelation", "resultats"]);
-  const joueur = (id: string) => etat.joueurs.find((j) => j.id === id);
-
-  if (!v || v.etape === "intro") {
-    return (
-      <div className="gq-ecran">
-        <BandeauTour variante="attente" consigne="Bientôt la première question" />
-        <BlocTitre centre variante="chiffre" titre="Dix questions" sousTitre="Quatre réponses, une seule juste. Le plus rapide marque le plus." />
-      </div>
-    );
-  }
-
+  if (!v || v.etape === "intro") return <TeleIntro joueurs={etat.joueurs.filter((j) => j.connecte)} />;
+  if (v.etape === "resultats") return <TeleResultats v={v} joueurs={etat.joueurs} />;
   if (v.etape === "annonce") {
     return (
-      <div className="gq-ecran">
-        <BandeauTour variante="attente" consigne="Prends ton téléphone" />
-        <BlocTitre centre variante="chiffre" surtitre={nomQuestion(v)} titre={v.categorie} sousTitre={NIVEAUX[v.niveau]} />
-      </div>
+      <>
+        <div className="gq-scene gq-scene--annonce" style={{ "--signes": v.categorie.length } as CSSProperties}>
+          <TeleRepere v={v} />
+          <BlocTitre centre variante="chiffre" titre={v.categorie} />
+          <p className="sr-only">{NIVEAUX[v.niveau]}. Prenez vos téléphones.</p>
+        </div>
+        {/* Cette vue ne dit pas qui joue : l’équipe est là, sans être nommée. */}
+        <Colline joueurs={etat.joueurs.map((j) => ({ ...j, pseudo: "" }))} mots={AUCUN_MOT} />
+      </>
     );
   }
+  // La même page de la question à la réponse : l’œil sait déjà où regarder.
+  return <TeleQuestion key={v.numero} v={v} joueurs={etat.joueurs} maintenant={maintenant} />;
+}
 
-  if (v.etape === "revelation") return <TeleRevelation v={v} joueur={joueur} />;
-  if (v.etape === "resultats") return <TeleResultats v={v} joueur={joueur} />;
-
-  const media = v.support.forme === "drapeau" || v.support.forme === "carte";
-  const drapeaux = v.choix.every((c) => "drapeau" in c);
+/** « 4/10 ». À l’entraînement, le bandeau de l’hôte suffit. */
+function TeleRepere({ v }: { v: { numero: number; total: number } }) {
   return (
-    <div className="gq-ecran gq-ecran--pied">
-      {/* Les attendus de la vue, jamais etat.joueurs : un joueur arrivé pendant le jeu n’est pas attendu. */}
-      <BandeauTour variante="tous" repondu={v.repondus.length} attendus={v.repondus.length + v.attendus.length} consigne="Réponds sur ton téléphone" />
-      <div className={media ? "gq-question gq-question--media" : "gq-question"}>
-        <TeleSupport support={v.support} />
-        <div className="gq-cote">
-          <BlocTitre surtitre={`${nomQuestion(v)}, ${v.categorie}`} titre={v.enonce} />
-          {drapeaux ? <TeleDrapeaux choix={v.choix} /> : <TeleReponses choix={v.choix} une={media} />}
-        </div>
-      </div>
-      <div className="gq-pied">
-        <ListeJoueurs
-          variante="rangee"
-          etiquette="Réponses"
-          lignes={[...v.repondus, ...v.attendus].flatMap((id) => {
-            const j = joueur(id);
-            const fait = v.repondus.includes(id);
-            return j ? [{ joueur: j, statut: fait ? "a répondu" : "réfléchit", accent: fait ? ("fait" as const) : ("aucun" as const) }] : [];
-          })}
-        />
-        <div className="gq-temps">
-          <Minuteur finA={v.fermeA} dureeMs={v.fermeA - v.ouverteA} maintenant={maintenant} />
-        </div>
-      </div>
+    <p className="gq-repere">
+      {v.total > 1 && <span aria-hidden="true">{v.numero}/{v.total}</span>}
+      <span className="sr-only">{nomQuestion(v)}</span>
+    </p>
+  );
+}
+
+/** La règle, jouée en boucle : chaque temps dure (ms)… trois pions se posent, la réponse tombe, tout se referme. */
+const TEMPS = [1_100, 600, 700, 1_000, 3_200, 220];
+const REPONSE = 4;
+/** …et qui se pose où, à quel temps : le premier trouve vite, le deuxième se trompe, le dernier trouve plus tard. */
+const DEMO = [{ temps: 1, touche: 1, gain: 148 }, { temps: 2, touche: 2, gain: 0 }, { temps: 3, touche: 1, gain: 112 }];
+const immobile = () => typeof window === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Le nom et la règle sont déjà à l’écran : il reste à la montrer, avec ceux qui vont jouer. Sans animation, la réponse. */
+function TeleIntro({ joueurs }: { joueurs: readonly JoueurPublic[] }) {
+  const [n, setN] = useState(() => (immobile() ? REPONSE : 0));
+  const temps = n % TEMPS.length;
+  useEffect(() => {
+    if (immobile()) return;
+    const id = window.setTimeout(() => setN(n + 1), TEMPS[temps]);
+    return () => window.clearTimeout(id);
+  }, [n, temps]);
+  return (
+    <div className="gq-intro">
+      <p className="sr-only">Dix questions. Quatre réponses, une seule juste. Le plus rapide marque le plus.</p>
+      {LETTRES.map((lettre, i) => (
+        <span key={`${lettre}${n - temps}`} className={`gq-reponse${temps > REPONSE ? " gq-reponse--fermee" : ""}`} style={{ "--i": i } as CSSProperties} aria-hidden="true">
+          {i === DEMO[0]!.touche && temps >= REPONSE && <i className="gq-lumiere" />}
+          <span className="gq-lettre">{lettre}</span>
+          {DEMO.map(({ temps: pose, touche, gain }, k) => touche === i && temps >= pose && joueurs[k] && (
+            <span key={k} className="gq-intro__pion">
+              {gain > 0 && temps >= REPONSE && <b>+{gain}</b>}
+              <PionJoueur joueur={joueurs[k]} regard={temps < REPONSE ? "haut" : gain > 0 ? "clin" : "decu"} />
+            </span>
+          ))}
+        </span>
+      ))}
     </div>
   );
 }
 
-/** Le drapeau ou la carte de la question. Rien pour une question en mots ou un calcul : l’énoncé suffit. */
+/** La taille de la question suit sa longueur : deux lignes en général, trois au plus. Mesuré sur les vraies questions, dans la vraie police. */
+const tailleQuestion = (n: number) => (n <= 20 ? "gq-scene--courte" : n <= 55 ? "" : n <= 105 ? "gq-scene--longue" : "gq-scene--fleuve");
+
+function TeleQuestion({ v, joueurs, maintenant }: { v: Posee; joueurs: readonly JoueurPublic[]; maintenant: () => number }) {
+  const finie = v.etape === "revelation";
+  // Sans navigateur (essais des écrans), la réponse est là tout de suite.
+  const [ouverte, setOuverte] = useState(() => typeof window === "undefined");
+  useEffect(() => {
+    if (!finie) return;
+    const id = window.setTimeout(() => setOuverte(true), SILENCE_MS);
+    return () => window.clearTimeout(id);
+  }, [finie]);
+  const bonne = finie && ouverte ? v.bonne : null;
+  const media = v.support.forme === "drapeau" || v.support.forme === "carte";
+  const drapeaux = v.choix.every((c) => "drapeau" in c);
+  const longues = v.choix.some((c) => "texte" in c && c.texte.length > 20);
+  const scene = classes("gq-scene", media ? "gq-scene--media" : tailleQuestion(v.enonce.length), drapeaux && "gq-scene--drapeaux", longues && "gq-scene--longues", v.total === 1 && "gq-scene--essai");
+  return (
+    <>
+      <div className={scene}>
+        {media && <TeleRepereCategorie v={v} finie={finie} />}
+        {media && <TeleSupport support={v.support} />}
+        <div className="gq-question">
+          <BlocTitre surtitre={media ? undefined : <TeleRepereCategorie v={v} finie={finie} />} titre={v.enonce} />
+        </div>
+        <ol className="gq-reponses">
+          {v.choix.map((c, i) => <TeleReponse key={i} choix={c} i={i} etat={bonne === null ? finie && "fermee" : bonne === i ? "bonne" : "fausse"} />)}
+        </ol>
+        {v.etape === "question" && (
+          <div className="gq-temps">
+            <Minuteur variante="chiffre" finA={v.fermeA} dureeMs={v.fermeA - v.ouverteA} maintenant={maintenant} />
+            <span className="sr-only">Répondez sur vos téléphones</span>
+          </div>
+        )}
+      </div>
+      <TeleEquipe v={v} ouverte={bonne !== null} joueurs={joueurs} />
+    </>
+  );
+}
+
+/** « Capitales  4/10 ». À l’entraînement, le rappel de l’hôte est à cette place. */
+function TeleRepereCategorie({ v, finie }: { v: Posee; finie: boolean }) {
+  return (
+    <span className={v.total > 1 ? "gq-repere" : "sr-only"}>
+      <b>{v.categorie}</b>
+      {!finie && v.total > 1 && <span aria-hidden="true">{v.numero}/{v.total}</span>}
+      <span className="sr-only">, {nomQuestion(v)}</span>
+    </span>
+  );
+}
+
+/** Le drapeau ou la carte de la question. */
 function TeleSupport({ support }: { support: SupportQuiz }) {
-  if (support.forme === "drapeau") return <div className="gq-support"><CadreMedia variante="libre"><TeleDrapeau iso2={support.iso2} alt="Le drapeau à reconnaître" /></CadreMedia></div>;
-  if (support.forme === "carte") return <div className="gq-support"><CadreMedia variante="libre"><CartePays numerique={support.numerique} /></CadreMedia></div>;
-  return null;
+  if (support.forme !== "drapeau" && support.forme !== "carte") return null;
+  return (
+    <div className="gq-support">
+      <CadreMedia variante="libre">{support.forme === "drapeau" ? <TeleDrapeau iso2={support.iso2} alt="Le drapeau à reconnaître" /> : <CartePays numerique={support.numerique} />}</CadreMedia>
+    </div>
+  );
 }
 
 function TeleDrapeau({ iso2, alt }: { iso2: string; alt: string }) {
@@ -83,117 +154,62 @@ function TeleDrapeau({ iso2, alt }: { iso2: string; alt: string }) {
   return <img className="gq-drapeau" src={drapeau(iso2)} alt={alt} />;
 }
 
-/** Les quatre réponses en mots, avec leur lettre : la même que sur les téléphones. */
-function TeleReponses({ choix, une }: { choix: readonly ChoixQuiz[]; une: boolean }) {
+/** Une réponse et sa lettre, la même que sur les téléphones. */
+function TeleReponse({ choix, i, etat }: { choix: ChoixQuiz; i: number; etat: false | "fermee" | "bonne" | "fausse" }) {
   return (
-    <div className={une ? "gq-choix gq-choix--une" : "gq-choix"}>
-      {choix.map((c, i) => (
-        <Ligne key={i} debut={<span className="gq-lettre" aria-hidden="true">{LETTRES[i]}</span>} titre={enMots(c, i)} />
-      ))}
-    </div>
+    <li className={`gq-reponse${etat ? ` gq-reponse--${etat}` : ""}`} style={{ "--i": i, "--signes": "texte" in choix ? choix.texte.length : 1 } as CSSProperties}>
+      <span className="gq-lettre">{LETTRES[i]}</span>
+      {"drapeau" in choix ? <TeleDrapeau iso2={choix.drapeau} alt={`Drapeau\u00a0${LETTRES[i]}`} /> : <span className="gq-texte">{choix.texte}</span>}
+      {etat === "bonne" && <span className="gq-coche"><Icone nom="coche" etiquette="Bonne réponse" /></span>}
+    </li>
   );
 }
 
-/** Quatre drapeaux côte à côte, chacun avec sa lettre. */
-function TeleDrapeaux({ choix }: { choix: readonly ChoixQuiz[] }) {
+/** L’équipe : qui a répondu saute. La question fermée, tous lèvent les yeux. À la réponse, ceux qui ont trouvé sautent avec leurs points, les autres font la tête. */
+function TeleEquipe({ v, ouverte, joueurs }: { v: Posee; ouverte: boolean; joueurs: readonly JoueurPublic[] }) {
+  const gains = v.etape === "revelation" ? v.gains : [];
+  // Ceux de la vue, jamais tous ceux de la partie : un joueur arrivé pendant le jeu n’est pas attendu. Un absent dort à sa place.
+  const presents = new Set(v.etape === "question" ? [...v.repondus, ...v.attendus] : gains.map((g) => g.joueurId));
+  const faits = v.etape === "question" ? v.repondus : gains.filter((g) => (ouverte ? g.juste : g.ms !== null)).map((g) => g.joueurId);
+  const mots = new Map<string, ReactNode>();
+  if (ouverte && v.etape === "revelation") {
+    for (const g of gains) {
+      if (g.points > 0) mots.set(g.joueurId, <>{v.plusRapide === g.joueurId && <TeleEclair />}+{nombre(g.points)}</>);
+      else if (!g.juste) mots.set(g.joueurId, <span className="sr-only">{g.ms === null ? "sans réponse" : "raté"}</span>);
+    }
+  }
   return (
-    <div className="gq-drapeaux">
-      {choix.map((c, i) => (
-        <CadreMedia key={i} variante="libre" legende={<span className="gq-legende">{LETTRES[i]}</span>}>
-          {"drapeau" in c && <TeleDrapeau iso2={c.drapeau} alt={`Drapeau\u00a0${LETTRES[i]}`} />}
-        </CadreMedia>
-      ))}
-    </div>
+    <Colline
+      joueurs={joueurs.filter((j) => presents.has(j.id) || !j.connecte)}
+      faits={new Set(faits)}
+      statut={ouverte ? "a trouvé" : "a répondu"}
+      mots={mots}
+      regard={ouverte ? "decu" : "haut"}
+      regards={v.etape === "revelation" ? new Map(faits.map((id): [string, Regard] => [id, ouverte ? "clin" : "haut"])) : undefined}
+    />
   );
 }
 
-type Trouver = (id: string) => JoueurPublic | undefined;
-
-function TeleRevelation({ v, joueur }: { v: Revelation; joueur: Trouver }) {
-  const bonne = v.choix[v.bonne];
-  const media = v.support.forme === "drapeau" || v.support.forme === "carte" ? <TeleSupport support={v.support} /> : bonne && "drapeau" in bonne ? <div className="gq-support"><CadreMedia variante="libre"><TeleDrapeau iso2={bonne.drapeau} alt="Le bon drapeau" /></CadreMedia></div> : undefined;
+/** Le plus rapide : un éclair, au trait des pions. */
+function TeleEclair() {
   return (
-    <div className="gq-ecran">
-      <BandeauTour variante="attente" consigne="La bonne réponse" />
-      <Colonnes
-        variante="large"
-        gauche={
-          <div className="gq-revele">
-            <BlocTitre variante="reponse" surtitre={`${nomQuestion(v)}, ${v.categorie}`} media={media} titre={bonne ? <TeleBonne choix={bonne} i={v.bonne} /> : LETTRES[v.bonne]} sousTitre={v.enonce} />
-          </div>
-        }
-        droite={
-          <ListeJoueurs
-            variante="compacte"
-            etiquette="Points de la question"
-            lignes={v.totaux.flatMap(({ joueurId }) => {
-              const j = joueur(joueurId);
-              const g = v.gains.find((x) => x.joueurId === joueurId);
-              if (!j || !g) return [];
-              const statut = g.juste ? (v.plusRapide === joueurId ? "le plus rapide" : "juste") : g.ms === null ? "sans réponse" : "raté";
-              return [{ joueur: j, statut, valeur: g.points > 0 ? `+${nombre(g.points)}` : undefined, accent: g.juste ? ("fait" as const) : ("aucun" as const) }];
-            })}
-          />
-        }
-      />
-    </div>
+    <svg className="gq-eclair" viewBox="0 0 60 80" role="img" aria-label="Le plus rapide">
+      <path d="M37 5 8 45h17l-5 30 32-42H33Z" />
+    </svg>
   );
 }
 
-function TeleBonne({ choix, i }: { choix: ChoixQuiz; i: IndexChoixQuiz }) {
+function TeleResultats({ v, joueurs }: { v: Resultats; joueurs: readonly JoueurPublic[] }) {
   return (
-    <span className="gq-bonne">
-      <Icone nom="coche" etiquette="Bonne réponse" />
-      {enMots(choix, i)}
-    </span>
-  );
-}
-
-/** Le classement, et à côté les points de chacun question par question (une colonne par joueur, dans l’ordre du classement). */
-function TeleResultats({ v, joueur }: { v: Resultats; joueur: Trouver }) {
-  const colonnes = v.tableau.flatMap((t) => {
-    const j = joueur(t.joueurId);
-    return j ? [{ joueur: j, points: t.points }] : [];
-  });
-  const questions = Math.max(0, ...colonnes.map((c) => c.points.length));
-  return (
-    <div className="gq-ecran">
-      <BandeauTour variante="attente" consigne="Résultats du Grand quiz" />
-      <Colonnes
-        variante="classement"
-        gauche={
-          <table className="gq-tableau" aria-label="Points question par question">
-            <thead>
-              <tr>
-                <th scope="col"><span className="sr-only">Question</span></th>
-                {colonnes.map((c) => <th key={c.joueur.id} scope="col"><PionJoueur joueur={c.joueur} taille={48} /></th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {Array.from({ length: questions }, (_, q) => (
-                <tr key={q}>
-                  <th scope="row">{q + 1}</th>
-                  {colonnes.map((c) => {
-                    const p = c.points[q] ?? 0;
-                    return <td key={c.joueur.id} className={p > 0 ? undefined : "gq-zero"}>{nombre(p)}</td>;
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        }
-        droite={
-          <Classement
-            variante="ecran"
-            issue={v.issue}
-            unite="pts"
-            lignes={v.classement.flatMap((c) => {
-              const j = joueur(c.joueurId);
-              // Sans détail : à huit, un pseudo de douze lettres doit tenir en entier ; le tableau dit déjà qui a trouvé quoi.
-              return j ? [{ joueur: j, valeur: nombre(c.points) }] : [];
-            })}
-          />
-        }
+    <div className="gq-resultats">
+      <BlocTitre titre="Grand quiz" />
+      <Classement
+        variante="ecran"
+        issue={v.issue}
+        lignes={v.classement.flatMap((c) => {
+          const joueur = joueurs.find((j) => j.id === c.joueurId);
+          return joueur ? [{ joueur, valeur: nombre(c.points) }] : [];
+        })}
       />
     </div>
   );

@@ -6,8 +6,11 @@ import { etatMemePasPeur, vuesMemePasPeur } from "./meme-pas-peur";
 import { etatRoulette, vuesRoulette } from "./roulette-a-tartes";
 import { DERNIERS, etatPari, priveMise, privePari, priveResultat, repondrePari, SUITE_PARI, TICKETS } from "./paris";
 import { etatPomme, vuesPomme } from "./tout-pour-ma-pomme";
-import { etatBlind, vuesTeleBlind, vuesTelephoneBlind } from "./blind-test";
-import { etatQuiz, vuesTelephoneQuiz, vuesTeleQuiz } from "./grand-quiz";
+import { scenariosBalade } from "./balade-mystere";
+import { etatBlind, scenariosBlind, vuesTeleBlind, vuesTelephoneBlind } from "./blind-test";
+import { scenariosCompte } from "./compte-juste";
+import { scenariosPassager } from "./passager-clandestin";
+import { etatQuiz, scenariosQuiz, vuesTelephoneQuiz, vuesTeleQuiz } from "./grand-quiz";
 import { etatCaVaSauter, vuesTelephoneSauter, vuesTeleSauter } from "./ca-va-sauter";
 import { etatTrait, vuesTelephoneTrait, vuesTeleTrait } from "./trait-pour-trait";
 import { etiquetteChoix } from "../telephone/tickets";
@@ -46,6 +49,13 @@ export interface ScenarioTel {
 }
 
 const act = (a: ActionAttendue) => () => privePour({ actionAttendue: a });
+/** Quelqu’un qui arrive : le serveur lui propose le premier astre libre. */
+const arrivant = (pseudo: string) => privePour({ actionAttendue: { type: "profil" }, estCapitaine: false, joueurId: "j9", profilPropose: { pseudo, astre: "croissant", couleur: "ciel" } });
+/** Nina entre au lobby, puis repart. */
+const ARRIVEE: ScenarioTel["suite"] = [
+  [2000, (e) => ({ ...e, joueurs: [...e.joueurs, { ...joueurs(5)[4]!, position: null, pieces: 0, blinks: 0 }] })],
+  [6000, (e) => ({ ...e, joueurs: e.joueurs.filter((j) => j.pseudo !== "Nina") })],
+];
 
 /** La vraie offre d’une Station : neuf objets, prix de `reglages.json`. */
 const PRIX_STATION: [IdObjet, number][] = [["de_double", 11], ["main_baladeuse", 13], ["echangeur", 22], ["bouclier", 11], ["de_choisi", 20], ["peau_de_banane", 11], ["ancre", 13], ["cle_navette", 11], ["demi_tour", 13]];
@@ -159,9 +169,14 @@ const premierTour = (e: EtatPublic): EtatPublic => {
 
 export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
   "tele-lobby": { type: "tele", titre: "Télé : lobby", etat: () => etatLobby() },
+  "tele-lobby-vide": { type: "tele", titre: "Télé : lobby, personne encore", etat: () => etatLobby({ joueurs: etatLobby().joueurs.slice(0, 0) }) },
+  "tele-lobby-seul": { type: "tele", titre: "Télé : lobby, un joueur", etat: () => etatLobby({ joueurs: etatLobby().joueurs.slice(0, 1) }) },
+  "tele-lobby-deux": { type: "tele", titre: "Télé : lobby, deux joueurs", etat: () => etatLobby({ joueurs: etatLobby().joueurs.slice(0, 2) }) },
+  "tele-lobby-huit": { type: "tele", titre: "Télé : lobby, huit joueurs", etat: () => { const e = enLarge(etatLobby()); return { ...e, joueurs: e.joueurs.map((j) => ({ ...j, pieces: 0, blinks: 0, position: null })), ordre: [] }; } },
   "tele-ordre": { type: "tele", titre: "Télé : ordre de passage, révélation (plateau Godot)", etat: () => etatBase("ordre_passage", { phaseFinA: null, joueurs: joueurs().map((j) => ({ ...j, aAgi: true })) }) },
   "tele-ordre-attente": { type: "tele", titre: "Télé : Qui commence ?", etat: () => etatBase("ordre_passage", { phaseFinA: Date.now() + 14000 }) },
   "tele-pause": { type: "tele", titre: "Télé : partie en pause, corrections annoncées", etat: () => etatTour("choix", "j3", { pause: { message: null }, annoncesSecours: ["Correction\u00a0: Lou récupère 10 pièces.", "Correction\u00a0: le Blink change de case."] }) },
+  "tele-pause-huit": { type: "tele", titre: "Télé : partie en pause, à huit", etat: () => enLarge(etatTour("choix", "j3", { pause: { message: null } })) },
   "tele-pause-capitaine": { type: "tele", titre: "Télé : pause du Capitaine", etat: () => etatTour("choix", "j3", { pause: { message: null, par: "capitaine" }, capitaineId: "j1" }) },
   "tele-annonce": { type: "tele", titre: "Télé : correction annoncée en pleine partie", etat: () => ({ ...etatMiniJeu("jeu"), annoncesSecours: ["Correction\u00a0: Lou récupère 10 pièces, 1 Blink et 1 objet et change de case."] }), vue: () => vuesCompteJuste().tele.jeu },
   "tele-tour": { type: "tele", titre: "Télé : tour d’un joueur (plateau Godot)", etat: () => etatTour("choix", "j3") },
@@ -181,6 +196,14 @@ export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
         },
       }),
   },
+  "tele-station-trois": {
+    type: "tele",
+    titre: "Télé : la boutique, trois objets",
+    etat: () =>
+      etatTour("station", "j3", {
+        station: { offres: [{ objet: "de_double", prix: 11, stock: 2 }, { objet: "ancre", prix: 13, stock: 0 }, { objet: "bouclier", prix: 11, stock: 1 }], presents: ["j3"], fenetreFinA: Date.now() + 10000 },
+      }),
+  },
   "tele-clin": { type: "tele", titre: "Télé : Clin d’œil n° 2", etat: () => etatBase("transition_mini_jeu", { miniJeu: { id: "compte-juste", nom: "Compte juste", regle: "Compte les pièces du pot avant qu’il se ferme\u00a0: le plus proche emporte les points.", numero: 2, sousPhase: "intro" } }) },
   "tele-mj-intro": { type: "tele", titre: "Télé : mini-jeu, intro", etat: () => etatMiniJeu("intro"), vue: () => vuesCompteJuste().tele.intro },
   "tele-mj-depart": { type: "tele", titre: "Télé : mini-jeu, décompte, ça commence à la télé", etat: () => etatDepart(20_000), vue: () => vuesCompteJuste().tele.intro },
@@ -188,8 +211,7 @@ export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
   "tele-mj-jeu": { type: "tele", titre: "Télé : mini-jeu, jeu", etat: () => etatMiniJeu("jeu"), vue: () => vuesCompteJuste().tele.jeu },
   "tele-mj-presque": { type: "tele", titre: "Télé : mini-jeu, les dix dernières secondes", etat: () => etatMiniJeu("jeu"), vue: () => vuesCompteJuste().tele.presque },
   "tele-mj-revelation": { type: "tele", titre: "Télé : mini-jeu, la révélation", etat: () => etatMiniJeu("jeu"), vue: () => vuesCompteJuste().tele.revelation },
-  "tele-mj-essai": { type: "tele", titre: "Télé : mini-jeu, entraînement", etat: () => enEntrainement(etatMiniJeu("jeu"), ["j1", "j3"]), vue: () => vuesCompteJuste().tele.jeu },
-  "tele-mj-essai-entier": { type: "tele", titre: "Télé : mini-jeu plein écran, entraînement", etat: () => enEntrainement(etatCaVaSauter(8), ["j1"]), vue: () => vuesTeleSauter().huit },
+  "tele-mj-essai": { type: "tele", titre: "Télé : mini-jeu, entraînement", etat: () => enEntrainement(etatMiniJeu("jeu"), ["j1", "j3"]), vue: () => ({ ...vuesCompteJuste().tele.jeu, essai: true }) },
   "tele-voix": { type: "tele", titre: "Télé : nouveauté, astuce et Chaos dits à voix haute", etat: () => etatTour("case", "j1"), evenements: evenementsParles },
   "tele-film-intro": { type: "tele", titre: "Télé : film du début (carte s’il manque)", etat: () => enPresentation(etatBase("introduction", { introduction: { etape: "regles", prets: [] }, phaseFinA: null }), "intro") },
   "tele-film-objets": { type: "tele", titre: "Télé : film de la boutique (carte s’il manque)", etat: () => enPresentation(etatBase("tour_joueur"), "objets", ["j1"]) },
@@ -203,6 +225,7 @@ export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
   "tele-meme-coeur-8": { type: "tele", titre: "Télé : Mème pas peur, coup de cœur, à 8, fin proche", etat: () => etatMemePasPeur("jeu", true), vue: () => vuesMemePasPeur().tele.coeur8 },
   "tele-meme-auteurs-5": { type: "tele", titre: "Télé : Mème pas peur, les auteurs, à 5", etat: () => etatMemePasPeur("jeu"), vue: () => vuesMemePasPeur().tele.auteurs5 },
   "tele-meme-auteurs-8": { type: "tele", titre: "Télé : Mème pas peur, les auteurs, à 8", etat: () => etatMemePasPeur("jeu", true), vue: () => vuesMemePasPeur().tele.auteurs8 },
+  "tele-meme-essai": { type: "tele", titre: "Télé : Mème pas peur, l’essai", etat: () => enEntrainement(etatMemePasPeur("jeu"), ["j1"]), vue: () => vuesMemePasPeur().tele.essai },
   "tele-meme-resultats": { type: "tele", titre: "Télé : Mème pas peur, résultats", etat: () => etatMemePasPeur("resultats"), vue: () => vuesMemePasPeur().tele.resultats },
   "tele-blind-annonce": { type: "tele", titre: "Télé : Blind test, la catégorie", etat: () => etatBlind("jeu"), vue: () => vuesTeleBlind().annonce },
   "tele-blind-ecoute": { type: "tele", titre: "Télé : Blind test, l’extrait, à 8", etat: () => etatBlind("jeu"), vue: () => vuesTeleBlind().ecoute },
@@ -239,12 +262,12 @@ export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
   "tele-sauter-boum-trois": { type: "tele", titre: "Télé : Ça va sauter, explosion à 3 joueurs", etat: () => etatCaVaSauter(3), vue: () => vuesTeleSauter().boumTrois },
   "tele-sauter-annonce-duel": { type: "tele", titre: "Télé : Ça va sauter, le duel s’annonce", etat: () => etatCaVaSauter(8), vue: () => vuesTeleSauter().annonceDuel },
   "tele-sauter-duel": { type: "tele", titre: "Télé : Ça va sauter, duel en panique", etat: () => etatCaVaSauter(8), vue: () => vuesTeleSauter().duel },
-  "tele-sauter-essai": { type: "tele", titre: "Télé : Ça va sauter, l’essai", etat: () => etatCaVaSauter(4), vue: () => vuesTeleSauter().essai },
-  "tele-sauter-essai-boum": { type: "tele", titre: "Télé : Ça va sauter, explosion pour de faux", etat: () => etatCaVaSauter(4), vue: () => vuesTeleSauter().essaiBoum },
+  "tele-sauter-essai": { type: "tele", titre: "Télé : Ça va sauter, l’essai", etat: () => enEntrainement(etatCaVaSauter(4), ["j1"]), vue: () => vuesTeleSauter().essai },
+  "tele-sauter-essai-boum": { type: "tele", titre: "Télé : Ça va sauter, explosion pour de faux", etat: () => enEntrainement(etatCaVaSauter(4), ["j1"]), vue: () => vuesTeleSauter().essaiBoum },
   "tele-sauter-resultats": { type: "tele", titre: "Télé : Ça va sauter, résultats", etat: () => etatCaVaSauter(8, "resultats"), vue: () => vuesTeleSauter().resultats },
   "tele-trait-intro": { type: "tele", titre: "Télé : Trait pour trait, introduction", etat: () => etatTrait(8, "intro"), vue: () => vuesTeleTrait().intro },
   "tele-trait-choix": { type: "tele", titre: "Télé : Trait pour trait, le choix du mot", etat: () => etatTrait(8), vue: () => vuesTeleTrait().choix },
-  "tele-trait-essai": { type: "tele", titre: "Télé : Trait pour trait, l’essai, à 3", etat: () => etatTrait(3), vue: () => vuesTeleTrait().essai },
+  "tele-trait-essai": { type: "tele", titre: "Télé : Trait pour trait, l’essai, à 3", etat: () => enEntrainement(etatTrait(3), ["j1"]), vue: () => vuesTeleTrait().essai },
   "tele-trait-passe": { type: "tele", titre: "Télé : Trait pour trait, aucun mot choisi", etat: () => etatTrait(8), vue: () => vuesTeleTrait().passe },
   "tele-trait-blanche": { type: "tele", titre: "Télé : Trait pour trait, feuille blanche, à 3", etat: () => etatTrait(3), vue: () => vuesTeleTrait().blanche },
   "tele-trait-trois": { type: "tele", titre: "Télé : Trait pour trait, le dessin, à 3", etat: () => etatTrait(3), vue: () => vuesTeleTrait().trois },
@@ -254,7 +277,9 @@ export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
   "tele-trait-resultats": { type: "tele", titre: "Télé : Trait pour trait, résultats", etat: () => etatTrait(8, "resultats"), vue: () => vuesTeleTrait().resultats },
   "tele-recompenses": { type: "tele", titre: "Télé : récompenses", etat: () => etatBase("recompenses", { phaseFinA: null }), evenements: evenementsRecompenses },
   "tele-recompenses-choix": { type: "tele", titre: "Télé : récompenses, le gagnant choisit son objet", etat: etatObjetAChoisir, evenements: () => evenementsRecompenses().filter((e) => e.type !== "objet_gagne") },
+  "tele-recompenses-huit": { type: "tele", titre: "Télé : récompenses, à huit", etat: () => enLarge(etatBase("recompenses", { phaseFinA: null })), evenements: () => [...evenementsRecompenses(), { id: "r8", tour: 4, type: "pieces", joueurId: "j7", delta: 1, raison: "clin d’œil, rang 7" }, { id: "r9", tour: 4, type: "pieces", joueurId: "j8", delta: 1, raison: "clin d’œil, rang 8" }] },
   "tele-filants": { type: "tele", titre: "Télé : Blinks filants, introduction", etat: () => etatFin("bonus_fin", 500) },
+  "tele-filants-huit": { type: "tele", titre: "Télé : Blinks filants, introduction, à huit", etat: () => enLarge(etatFin("bonus_fin", 500)) },
   "tele-filants-regle": { type: "tele", titre: "Télé : Blinks filants, règle de la catégorie", etat: () => etatFin("bonus_fin", 5000) },
   "tele-filants-podium": { type: "tele", titre: "Télé : Blinks filants, podium des trois premiers", etat: () => etatFin("bonus_fin", 13_000) },
   "tele-filants-gagnant": { type: "tele", titre: "Télé : Blinks filants, gagnant", etat: () => etatFin("bonus_fin", 16_000), evenements: evenementsFilants },
@@ -263,16 +288,28 @@ export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
   "tele-podium-huit": { type: "tele", titre: "Télé : podium à huit, noms de douze lettres", etat: podiumLarge },
   "tele-podium-album": { type: "tele", titre: "Télé : podium, QR code de l’album (à 8 s)", etat: () => ({ ...etatFin("podium"), souvenirs: ALBUM }) },
   "tele-podium-huit-album": { type: "tele", titre: "Télé : podium à huit, QR code de l’album (à 8 s)", etat: () => ({ ...podiumLarge(), souvenirs: ALBUM }) },
+  "tele-podium-trois-album": { type: "tele", titre: "Télé : podium à trois, QR code de l’album (à 8 s)", etat: () => { const e = etatFin("podium"); const trois = ["j1", "j2", "j3"]; return { ...e, joueurs: e.joueurs.slice(0, 3), classement: trois, fin: e.fin && { ...e.fin, classement: e.fin.classement.filter((c) => trois.includes(c.joueurId)).map((c, i) => ({ ...c, rang: i + 1 })) }, souvenirs: ALBUM }; } },
   "tele-podium-fermee": { type: "tele", titre: "Télé : podium, salle fermée depuis", etat: () => etatFin("podium"), statut: "introuvable" },
 
-  "tel-profil": { type: "tel", titre: "Téléphone : profil", etat: () => etatLobby(), prive: () => privePour({ actionAttendue: { type: "profil" }, estCapitaine: false, joueurId: "j9" }) },
-  "tel-profil-navigateur": { type: "tel", titre: "Téléphone : profil, navigateur intégré", etat: () => etatLobby(), prive: () => privePour({ actionAttendue: { type: "profil" }, estCapitaine: false, joueurId: "j9" }), bandeau: true },
+  "tel-profil": { type: "tel", titre: "Téléphone : profil, première fois", etat: () => etatLobby(), prive: () => arrivant("") },
+  "tel-profil-connu": { type: "tel", titre: "Téléphone : profil, déjà venu", etat: () => etatLobby(), prive: () => arrivant("Nina") },
+  "tel-profil-huit": { type: "tel", titre: "Téléphone : profil, sept joueurs déjà à bord, noms de douze lettres", etat: () => { const e = enLarge(etatLobby()); return { ...e, joueurs: e.joueurs.filter((j) => j.astre !== "croissant") }; }, prive: () => arrivant("Maximilienne") },
+  "tel-profil-navigateur": { type: "tel", titre: "Téléphone : profil, navigateur intégré", etat: () => etatLobby(), prive: () => arrivant("Nina"), bandeau: true },
   "tel-pause": { type: "tel", titre: "Téléphone : partie en pause", etat: () => etatTour("choix", "j1", { pause: { message: "On remet le Blink à sa place." } }), prive: act({ type: "mon_tour", objetsUtilisables: [], deJaLance: false }) },
   "tel-pause-capitaine": { type: "tel", titre: "Téléphone : le Capitaine a mis en pause", etat: () => etatTour("choix", "j1", { pause: { message: null, par: "capitaine" }, capitaineId: "j1" }), prive: () => privePour() },
   "tel-pause-joueur": { type: "tel", titre: "Téléphone : pause du Capitaine, vue d’un autre joueur", etat: () => etatTour("choix", "j1", { pause: { message: null, par: "capitaine" }, capitaineId: "j1" }), prive: () => privePour({ estCapitaine: false, joueurId: "j2" }) },
   "tel-confie": { type: "tel", titre: "Téléphone : un bot joue à ta place", etat: () => etatTour("choix", "j3"), prive: () => privePour({ confie: true, actionAttendue: { type: "attente" } }) },
   "tel-attente-capitaine": { type: "tel", titre: "Téléphone : à bord (Capitaine)", etat: () => etatLobby(), prive: () => privePour() },
   "tel-attente": { type: "tel", titre: "Téléphone : à bord", etat: () => etatLobby(), prive: () => privePour({ estCapitaine: false, joueurId: "j2" }) },
+  "tel-attente-seul": { type: "tel", titre: "Téléphone : à bord, le Capitaine est seul", etat: () => etatLobby({ joueurs: etatLobby().joueurs.slice(0, 1) }), prive: () => privePour() },
+  "tel-attente-manque": { type: "tel", titre: "Téléphone : à bord, il manque un joueur pour lancer", etat: () => etatLobby({ joueurs: etatLobby().joueurs.slice(0, 3).map((j) => ({ ...j, connecte: j.id !== "j3" })) }), prive: () => privePour({ estCapitaine: false, joueurId: "j2" }) },
+  "tel-attente-arrivee": { type: "tel", titre: "Téléphone : à bord, Nina arrive (à 2 s) puis s’en va (à 6 s)", etat: () => etatLobby(), prive: () => privePour({ estCapitaine: false, joueurId: "j2" }), suite: ARRIVEE },
+  "tel-attente-capitaine-arrivee": { type: "tel", titre: "Téléphone : à bord (Capitaine), Nina arrive (à 2 s) puis s’en va (à 6 s)", etat: () => etatLobby(), prive: () => privePour(), suite: ARRIVEE },
+  "tel-attente-reglages": { type: "tel", titre: "Téléphone : à bord (Capitaine), les réglages", etat: () => etatLobby(), prive: () => privePour(), toucher: ["Réglages\u00a0: 90 min · Fête"] },
+  "tel-attente-retirer": { type: "tel", titre: "Téléphone : à bord (Capitaine), retirer un joueur", etat: () => etatLobby(), prive: () => privePour(), toucher: ["Retirer Léa"] },
+  "tel-attente-inviter": { type: "tel", titre: "Téléphone : à bord, inviter quelqu’un", etat: () => etatLobby(), prive: () => privePour({ estCapitaine: false, joueurId: "j2" }), toucher: ["Inviter quelqu’un"] },
+  "tel-attente-menu": { type: "tel", titre: "Téléphone : à bord (Capitaine), le menu ouvert", etat: () => etatLobby(), prive: () => privePour(), toucher: ["Menu"] },
+  "tel-attente-rang": { type: "tel", titre: "Téléphone : à bord (Capitaine), donner son rang", etat: () => etatLobby(), prive: () => privePour(), toucher: ["Menu", "Changer de Capitaine"] },
   "tel-de-ordre": { type: "tel", titre: "Téléphone : dé d’ordre (dé neutre)", etat: () => etatBase("ordre_passage", { phaseFinA: Date.now() + 14000 }), prive: act({ type: "de_ordre" }) },
   "tel-de-ordre-obtenu": { type: "tel", titre: "Téléphone : dé d’ordre, valeur obtenue", etat: () => etatBase("ordre_passage", { phaseFinA: Date.now() + 9000 }), prive: () => privePour({ deTire: 4, actionAttendue: { type: "attente" } }) },
   "tel-de-ordre-egalite": { type: "tel", titre: "Téléphone : dé d’ordre, égalité (relance)", etat: () => etatBase("ordre_passage", { phaseFinA: Date.now() + 18000 }), prive: () => privePour({ deTire: 4, actionAttendue: { type: "de_ordre" } }) },
@@ -329,6 +366,8 @@ export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
   "tel-carte-raccourci": { type: "tel", titre: "Téléphone : la carte, une navette rapproche du Blink, l’autre non", etat: () => placer(surPotager(etatTour("choix", "j3"), "P37", [2, 3]), "j2", "P10"), prive: () => privePour({ joueurId: "j2", estCapitaine: false, actionAttendue: { type: "attente" } }) },
   "tel-carte-raccourci-loin": { type: "tel", titre: "Téléphone : la carte, trois raccourcis, le Tournesol compris", etat: () => placer(surPotager(etatTour("choix", "j3"), "P36", [1, 2, 3]), "j2", "B1b"), prive: () => privePour({ joueurId: "j2", estCapitaine: false, actionAttendue: { type: "attente" } }) },
   "tel-passer": { type: "tel", titre: "Téléphone du Capitaine : Léa tarde depuis 40 s, il peut la passer", etat: () => etatTour("choix", "j3", { attente: { joueurs: ["j3"], depuis: Date.now() - 40_000 } }), prive: () => privePour() },
+  "tel-passer-pari": { type: "tel", titre: "Téléphone du Capitaine : les paris sont ouverts et Léa tarde depuis 40 s", etat: () => ({ ...etatPari(13), capitaineId: "j5", attente: { joueurs: ["j3"], depuis: Date.now() - 40_000 } }), prive: () => ({ ...privePari(), estCapitaine: true }), repondre: repondrePari, toucher: [ONGLET_PARIS] },
+  "tel-passer-confirmer": { type: "tel", titre: "Téléphone du Capitaine : passer Léa, la confirmation", etat: () => etatTour("choix", "j3", { attente: { joueurs: ["j3"], depuis: Date.now() - 40_000 } }), prive: () => privePour(), toucher: ["Ça traîne\u00a0? Passer Léa"] },
   "tel-passer-bientot": { type: "tel", titre: "Téléphone du Capitaine : le bouton arrive dans 3 s", etat: () => etatTour("route", "j3", { attente: { joueurs: ["j3"], depuis: Date.now() - 27_000 } }), prive: () => privePour() },
   "tel-passer-capitaine": { type: "tel", titre: "Téléphone d’un autre joueur : on attend le Capitaine depuis 95 s, il peut le passer", etat: () => etatTour("choix", "j1", { attente: { joueurs: ["j1"], depuis: Date.now() - 95_000 } }), prive: () => privePour({ joueurId: "j2", estCapitaine: false }) },
   "tel-passer-pas-moi": { type: "tel", titre: "Téléphone d’un autre joueur : Léa tarde depuis 95 s, seul le Capitaine peut la passer", etat: () => etatTour("choix", "j3", { attente: { joueurs: ["j3"], depuis: Date.now() - 95_000 } }), prive: () => privePour({ joueurId: "j2", estCapitaine: false }) },
@@ -344,8 +383,8 @@ export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
   "tel-serre": { type: "tel", titre: "Téléphone : la Serre", ...halte("j1", SERRE) },
   "tel-serre-pleine": { type: "tel", titre: "Téléphone : la Serre, trois objets déjà", ...halte("j1", { ...SERRE, options: [{ ...SERRE.options[0], disponible: false, raison: "Tes 3 places sont prises" }] }) },
   "tel-lunette": { type: "tel", titre: "Téléphone : la Lunette", ...halte("j2", LUNETTE) },
-  "tel-pie": { type: "tel", titre: "Téléphone : la Pie, pièces ou Blink", ...halte("j1", pie("j1", 130, 124 + 30)) },
-  "tel-pie-large": { type: "tel", titre: "Téléphone : la Pie, sept victimes, noms de douze lettres", ...halte("j1", pie("j1", 130, 154, joueursLarges())), etat: () => enLarge(halte("j1", pie("j1", 130, 154, joueursLarges())).etat()) },
+  "tel-pie": { type: "tel", titre: "Téléphone : la Pie, pièces ou Blink", ...halte("j1", pie("j1", 120, 124)) },
+  "tel-pie-large": { type: "tel", titre: "Téléphone : la Pie, sept victimes, noms de douze lettres", ...halte("j1", pie("j1", 120, 128, joueursLarges())), etat: () => enLarge(halte("j1", pie("j1", 120, 128, joueursLarges())).etat()) },
   "tel-pie-pauvre": { type: "tel", titre: "Téléphone : la Pie, pas assez de pièces pour un Blink", ...halte("j2", pie("j2", 100, 31)) },
   "tel-cueillette": { type: "tel", titre: "Téléphone : la Cueillette, première pomme", ...halte("j2", verger(0)), repondre: repondreVerger },
   "tel-cueillette-suite": { type: "tel", titre: "Téléphone : la Cueillette, deux pommes au panier", ...halte("j2", verger(2)), repondre: repondreVerger },
@@ -377,7 +416,7 @@ export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
   "tel-balade-chargement": { type: "tel", titre: "Téléphone : Balade ministère, la vidéo se charge", etat: () => etatJeu("balade-mystere", "Balade ministère"), prive: act({ type: "mini_jeu" }), vue: () => vueBalade(-8_000) },
   "tel-balade-carte": { type: "tel", titre: "Téléphone : Balade ministère, la carte", etat: () => etatJeu("balade-mystere", "Balade ministère"), prive: act({ type: "mini_jeu" }), vue: () => vueBalade(10_000) },
   "tel-balade-indice": { type: "tel", titre: "Téléphone : Balade ministère, épingle posée et indice", etat: () => etatJeu("balade-mystere", "Balade ministère"), prive: act({ type: "mini_jeu" }), vue: () => vueBalade(62_000, { epingle: { lat: 41.9, lon: 12.5 }, finis: 3, indices: ["À 1 450 km au sud-est de Paris"] }) },
-  "tel-balade-essai": { type: "tel", titre: "Téléphone : Balade ministère, l’essai", etat: () => etatJeu("balade-mystere", "Balade ministère"), prive: act({ type: "mini_jeu" }), vue: () => vueBalade(4_000, { manche: 0, manches: 1, entrainement: true, finis: 0 }) },
+  "tel-balade-essai": { type: "tel", titre: "Téléphone : Balade ministère, l’essai", etat: () => enEntrainement(etatJeu("balade-mystere", "Balade ministère")), prive: act({ type: "mini_jeu" }), vue: () => vueBalade(4_000, { manche: 0, manches: 1, entrainement: true, finis: 0 }) },
   "tel-quiz-texte": { type: "tel", titre: "Téléphone : Grand quiz, quatre réponses", etat: () => etatQuiz("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneQuiz().texte },
   "tel-quiz-drapeaux": { type: "tel", titre: "Téléphone : Grand quiz, quatre drapeaux", etat: () => etatQuiz("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneQuiz().drapeaux },
   "tel-quiz-envoyee": { type: "tel", titre: "Téléphone : Grand quiz, réponse envoyée", etat: () => etatQuiz("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneQuiz().envoyee },
@@ -397,8 +436,8 @@ export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
   "tel-blind-classement": { type: "tel", titre: "Téléphone : Blind test, classement provisoire", etat: () => etatBlind("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneBlind().classement },
   "tel-blind-resultats": { type: "tel", titre: "Téléphone : Blind test, résultats", etat: () => etatBlind("resultats"), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneBlind().resultats },
   "tel-mj-saisie": { type: "tel", titre: "Téléphone : mini-jeu, saisie", etat: () => etatMiniJeu("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesCompteJuste().telephone.saisie },
-  "tel-mj-essai": { type: "tel", titre: "Téléphone : mini-jeu, entraînement", etat: () => enEntrainement(etatMiniJeu("jeu")), prive: act({ type: "mini_jeu" }), vue: () => vuesCompteJuste().telephone.saisie },
-  "tel-mj-essai-vote": { type: "tel", titre: "Téléphone : mini-jeu, entraînement, j’ai voté pour passer", etat: () => enEntrainement(etatMiniJeu("jeu"), ["j1", "j3"]), prive: act({ type: "mini_jeu" }), vue: () => vuesCompteJuste().telephone.saisie },
+  "tel-mj-essai": { type: "tel", titre: "Téléphone : mini-jeu, entraînement", etat: () => enEntrainement(etatMiniJeu("jeu")), prive: act({ type: "mini_jeu" }), vue: () => ({ ...vuesCompteJuste().telephone.saisie, essai: true }) },
+  "tel-mj-essai-vote": { type: "tel", titre: "Téléphone : mini-jeu, entraînement, j’ai voté pour passer", etat: () => enEntrainement(etatMiniJeu("jeu"), ["j1", "j3"]), prive: act({ type: "mini_jeu" }), vue: () => ({ ...vuesCompteJuste().telephone.saisie, essai: true }) },
   "tel-film": { type: "tel", titre: "Téléphone : film en cours", etat: () => enPresentation(etatMiniJeu("intro"), "ca-va-sauter"), prive: act({ type: "mini_jeu" }) },
   "tel-film-vote": { type: "tel", titre: "Téléphone : film en cours, j’ai voté pour passer", etat: () => enPresentation(etatBase("tour_joueur"), "objets", ["j1", "j3"]), prive: () => privePour() },
   "tel-mj-envoye": { type: "tel", titre: "Téléphone : mini-jeu, envoyé", etat: () => etatMiniJeu("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesCompteJuste().telephone.envoye },
@@ -407,11 +446,12 @@ export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
   "tel-meme-envoye": { type: "tel", titre: "Téléphone : Mème pas peur, envoyé", etat: () => etatMemePasPeur("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesMemePasPeur().telephone.envoye },
   "tel-meme-vote": { type: "tel", titre: "Téléphone : Mème pas peur, vote", etat: () => etatMemePasPeur("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesMemePasPeur().telephone.vote },
   "tel-meme-verdict": { type: "tel", titre: "Téléphone : Mème pas peur, verdict", etat: () => etatMemePasPeur("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesMemePasPeur().telephone.verdict },
-  "tel-meme-essai": { type: "tel", titre: "Téléphone : Mème pas peur, entraînement, écriture", etat: () => etatMemePasPeur("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesMemePasPeur().telephone.essai },
+  "tel-meme-essai": { type: "tel", titre: "Téléphone : Mème pas peur, entraînement, écriture", etat: () => enEntrainement(etatMemePasPeur("jeu")), prive: act({ type: "mini_jeu" }), vue: () => vuesMemePasPeur().telephone.essai },
   "tel-meme-lecture": { type: "tel", titre: "Téléphone : Mème pas peur, son mème passe à la télé", etat: () => etatMemePasPeur("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesMemePasPeur().telephone.lecture },
   "tel-meme-vote-mien": { type: "tel", titre: "Téléphone : Mème pas peur, vote pour son propre mème", etat: () => etatMemePasPeur("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesMemePasPeur().telephone.vote_mien },
   "tel-meme-coeur": { type: "tel", titre: "Téléphone : Mème pas peur, coup de cœur, la galerie", etat: () => etatMemePasPeur("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesMemePasPeur().telephone.coeur },
   "tel-meme-coeur-donne": { type: "tel", titre: "Téléphone : Mème pas peur, coup de cœur donné", etat: () => etatMemePasPeur("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesMemePasPeur().telephone.coeur_donne },
+  "tel-meme-resultats": { type: "tel", titre: "Téléphone : Mème pas peur, résultats", etat: () => etatMemePasPeur("resultats"), prive: act({ type: "mini_jeu" }), vue: () => vuesMemePasPeur().telephone.resultats },
   "tel-meme-auteurs": { type: "tel", titre: "Téléphone : Mème pas peur, les auteurs", etat: () => etatMemePasPeur("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesMemePasPeur().telephone.auteurs },
   "tel-sauter-depart": { type: "tel", titre: "Téléphone : Ça va sauter, la partie s’annonce", etat: () => etatCaVaSauter(8), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneSauter().depart },
   "tel-sauter-attente": { type: "tel", titre: "Téléphone : Ça va sauter, la bombe est chez un autre", etat: () => etatCaVaSauter(8), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneSauter().attente },
@@ -422,10 +462,10 @@ export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
   "tel-sauter-refus": { type: "tel", titre: "Téléphone : Ça va sauter, mot refusé (tape TABLO)", etat: () => etatCaVaSauter(8), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneSauter().refus },
   "tel-sauter-boum": { type: "tel", titre: "Téléphone : Ça va sauter, explosion chez un autre", etat: () => etatCaVaSauter(8), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneSauter().boum },
   "tel-sauter-elimine": { type: "tel", titre: "Téléphone : Ça va sauter, sauté, je souffle", etat: () => etatCaVaSauter(8), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneSauter().elimine },
-  "tel-sauter-essai": { type: "tel", titre: "Téléphone : Ça va sauter, l’essai", etat: () => etatCaVaSauter(8), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneSauter().essai },
+  "tel-sauter-essai": { type: "tel", titre: "Téléphone : Ça va sauter, l’essai", etat: () => enEntrainement(etatCaVaSauter(8)), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneSauter().essai },
   "tel-sauter-resultats": { type: "tel", titre: "Téléphone : Ça va sauter, résultats", etat: () => etatCaVaSauter(8), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneSauter().resultats },
   "tel-trait-choix": { type: "tel", titre: "Téléphone : Trait pour trait, choisir son mot", etat: () => etatTrait(8), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneTrait().choix },
-  "tel-trait-essai": { type: "tel", titre: "Téléphone : Trait pour trait, l’essai, choisir son mot", etat: () => etatTrait(3), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneTrait().essai },
+  "tel-trait-essai": { type: "tel", titre: "Téléphone : Trait pour trait, l’essai, choisir son mot", etat: () => enEntrainement(etatTrait(3)), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneTrait().essai },
   "tel-trait-passe": { type: "tel", titre: "Téléphone : Trait pour trait, un autre passe son tour", etat: () => etatTrait(8), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneTrait().passe },
   "tel-trait-attente": { type: "tel", titre: "Téléphone : Trait pour trait, un autre choisit", etat: () => etatTrait(8), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneTrait().attente },
   "tel-trait-feuille": { type: "tel", titre: "Téléphone : Trait pour trait, la feuille blanche", etat: () => etatTrait(8), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneTrait().feuille },
@@ -452,6 +492,7 @@ export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
   "tel-cible-banane": { type: "tel", titre: "Téléphone : choisir une cible, Peau de banane", etat: () => etatTour("choix", "j1"), prive: act({ type: "cible", objet: "peau_de_banane", ciblesPossibles: ["j2", "j3", "j5", "j6"] }) },
   "tel-cible-large": { type: "tel", titre: "Téléphone : choisir une cible, sept joueurs", etat: () => enLarge(etatTour("choix", "j1")), prive: act({ type: "cible", objet: "echangeur", ciblesPossibles: ["j2", "j3", "j4", "j5", "j6", "j7", "j8"] }) },
   "tel-attente-huit": { type: "tel", titre: "Téléphone : à bord, huit joueurs (Capitaine)", etat: () => { const e = enLarge(etatLobby()); return { ...e, joueurs: e.joueurs.map((j) => ({ ...j, pieces: 0, blinks: 0, position: null })), ordre: [] }; }, prive: () => privePour() },
+  "tel-attente-huit-joueur": { type: "tel", titre: "Téléphone : à bord, huit joueurs, noms de douze lettres", etat: () => enLarge(etatLobby()), prive: () => privePour({ estCapitaine: false, joueurId: "j3" }) },
   "tel-evenement-choix": { type: "tel", titre: "Téléphone : événement, choix secret", etat: () => etatBase("annonce_tour", { phaseFinA: Date.now() + 13000 }), prive: act({ type: "evenement", evenement: "citrouille_geante", titre: "La citrouille géante", consigne: "Personne ne voit ton choix avant la fin.", options: [{ id: "partager", libelle: "Partager", detail: "4 pièces, à coup sûr" }, { id: "tout_prendre", libelle: "Tout prendre", detail: "15 pièces si personne d’autre n’ose, sinon rien" }] }) },
   "tel-evenement-vote": { type: "tel", titre: "Téléphone : événement, vote à trois réponses", etat: () => etatBase("annonce_tour", { phaseFinA: Date.now() + 13000 }), prive: () => privePour({ joueurId: "j2", estCapitaine: false, actionAttendue: { type: "evenement", evenement: "vote_blink", titre: "Le Blink déménage", consigne: "Le quartier le plus choisi gagne.", options: [{ id: "potager", libelle: "Le Potager" }, { id: "port", libelle: "Le Port" }, { id: "observatoire", libelle: "L’Observatoire" }] } }) },
   "tel-evenement-repondu": { type: "tel", titre: "Téléphone : événement, réponse envoyée", etat: () => etatBase("annonce_tour", { phaseFinA: Date.now() + 9000, evenement: { id: "citrouille_geante", nom: "La citrouille géante", texte: "", rappel: "partager ou tout prendre", etape: "choix", tourFin: 7, repondu: ["j1", "j4", "j6"], attendus: 6 } }), prive: act({ type: "attente" }) },
@@ -473,7 +514,10 @@ for (const [surface, vues] of Object.entries(vuesRoulette()) as ["tele" | "telep
   for (const [nom, { etape, joueurs: js }] of Object.entries(vues)) {
     const commun = {
       titre: `${surface === "tele" ? "Télé" : "Téléphone"} : La roulette à tartes, ${nom.replaceAll("-", " ")}`,
-      etat: () => etatRoulette(etape === "intro" || etape === "resultats" ? etape : "jeu", js?.length),
+      etat: () => {
+        const e = etatRoulette(etape === "intro" || etape === "resultats" ? etape : "jeu", js?.length);
+        return nom.endsWith("-essai") ? enEntrainement(e) : e;
+      },
       vue: () => (vuesRoulette() as Record<string, Record<string, unknown>>)[surface]![nom],
     };
     SCENARIOS[`${surface === "tele" ? "tele" : "tel"}-roulette-${nom}`] = surface === "tele" ? { type: "tele", ...commun } : { type: "tel", ...commun, prive: act({ type: "mini_jeu" }) };
@@ -494,6 +538,8 @@ for (const [surface, vues] of Object.entries(vuesPomme()) as ["tele" | "telephon
     SCENARIOS[`${surface === "tele" ? "tele" : "tel"}-pomme-${nom}`] = surface === "tele" ? { type: "tele", ...commun } : { type: "tel", ...commun, prive: () => privePour({ joueurId: v.moi?.joueurId ?? "j1", estCapitaine: false, actionAttendue: { type: "mini_jeu" } }) };
   }
 }
+
+Object.assign(SCENARIOS, scenariosQuiz, scenariosBlind, scenariosCompte, scenariosPassager, scenariosBalade);
 
 for (const s of Object.values(SCENARIOS)) {
   if (s.type !== "tel") continue;

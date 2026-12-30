@@ -6,53 +6,63 @@ import type { ZoneMeme } from "@blink/shared";
 export const INTERLIGNE = 1.08;
 /** Plus gros, un mot seul écraserait l’image. */
 const TAILLE_MAX = 10.5;
-const TAILLE_MIN = 2.5;
+/** Soixante lettres larges y tiennent dans toutes les zones. En dessous, un seul mot sans fin (« hahahaha… ») serait illisible : il se coupe. */
+const TAILLE_MIN = 4;
 const PAS = 0.25;
 
-/** Largeur d’un caractère en em : Atkinson Hyperlegible Next, graisse 800, relevée dans le fichier de police. */
+/** Largeur d’un caractère en em : Winky Sans, graisse 800, relevée dans un navigateur (`measureText`, police du site chargée). Le plus large de chaque groupe. */
 const LARGEURS: [string, number][] = [
-  [" \u00a0.,:;!’'ijI|", 0.32],
-  ["()l-frt\"", 0.41],
-  ["1/–cçsz", 0.52],
-  ["CRVKYU«»ADHXGN&O", 0.72],
-  ["wQ…—", 0.8],
-  ["MmWœŒ%", 0.95],
+  [" \u00a0.,:;!’'ijîï|", 0.27],
+  ["l", 0.31],
+  ["ft()/I\"?", 0.4],
+  ["cçrsxz1-CLS", 0.49],
+  ["aàâbdeéèêëgkopqvyEÉÈÊFTY«»–", 0.545],
+  ["ABDHN4ÀÂ=", 0.64],
+  ["wMW…+&#", 0.77],
+  ["mœæ%—", 0.835],
+  ["Œ@", 0.9],
 ];
 const largeurDe = new Map(LARGEURS.flatMap(([lettres, em]) => [...lettres].map((l) => [l, em] as const)));
 
 /** Un dessin (emoji) ou une lettre hors de la police prend la place d’un carré et quart. */
 export function largeurTexte(texte: string): number {
   let em = 0;
-  for (const c of texte.normalize("NFC")) em += largeurDe.get(c) ?? ((c.codePointAt(0) as number) > 0x2fff ? 1.25 : 0.61);
+  for (const c of texte.normalize("NFC")) em += largeurDe.get(c) ?? ((c.codePointAt(0) as number) > 0x2fff ? 1.25 : 0.59);
   return em;
 }
 
-/** Nombre de lignes de ce texte dans `largeur` em, avec les coupures d’un navigateur (`overflow-wrap: anywhere`). */
-export function lignes(texte: string, largeur: number): number {
-  let n = 1;
-  let x = 0;
-  for (const mot of texte.split(" ")) {
-    const l = largeurTexte(mot);
-    const espace = x > 0 ? 0.32 : 0;
-    if (x + espace + l <= largeur) x += espace + l;
-    else {
-      if (x > 0) n++;
-      const morceaux = Math.max(1, Math.ceil(l / largeur));
-      n += morceaux - 1;
-      x = l - (morceaux - 1) * largeur;
+/** Les lignes de ce texte dans `largeur`, mot après mot. Un mot plus long que la place se coupe où il peut. */
+function lignes(texte: string, largeur: number, mesurer: (t: string) => number = largeurTexte): string[] {
+  const rendu: string[] = [];
+  let ligne = "";
+  for (const mot of texte.split(" ").filter(Boolean)) {
+    const essai = ligne ? `${ligne} ${mot}` : mot;
+    if (mesurer(essai) <= largeur) {
+      ligne = essai;
+      continue;
+    }
+    if (ligne) rendu.push(ligne);
+    ligne = "";
+    for (const c of mot) {
+      if (ligne && mesurer(ligne + c) > largeur) {
+        rendu.push(ligne);
+        ligne = "";
+      }
+      ligne += c;
     }
   }
-  return n;
+  return ligne ? [...rendu, ligne] : rendu;
 }
 
 type Place = Pick<ZoneMeme, "l" | "h">;
+/** Le contour déborde un peu des lettres, et la police de secours est plus large : une petite marge dans la zone. */
+const PART_ZONE = 0.95;
 
 /** Ce texte tient-il dans sa zone à cette taille (% de la largeur du mème), sans couper un mot ? */
 function tient(texte: string, zone: Place, rapport: number, taille: number): boolean {
-  // Le contour déborde un peu des lettres, et la police de secours est plus large : une petite marge.
-  const largeur = zone.l * 0.95;
+  const largeur = zone.l * PART_ZONE;
   const plusLong = Math.max(0, ...texte.split(" ").map(largeurTexte));
-  return plusLong * taille <= largeur && lignes(texte, largeur / taille) * INTERLIGNE * taille <= zone.h / rapport;
+  return plusLong * taille <= largeur && lignes(texte, largeur / taille).length * INTERLIGNE * taille <= zone.h / rapport;
 }
 
 /**
@@ -73,41 +83,46 @@ export function tiennentA(taille: number, textes: readonly string[], zones: read
   return zones.every((zone, i) => !textes[i] || tient(textes[i] as string, zone, rapport, (100 * taille) / cote));
 }
 
+/** Marge de chaque côté des textes d’un mème en bandes, en px (la même que dans meme.css) ; au-dessus et au-dessous, la moitié. */
+export const MARGE_BANDES = 16;
+/** Au-delà, on ne voit plus que du texte. */
+const COUVERT_MAX = 0.6;
+
 /**
- * Coupe un texte en lignes, pour le dessiner là où aucun navigateur ne le fait (canvas). `mesurer` : largeur d’un texte, dans la
- * même unité que `largeur`. Les lignes s’équilibrent, comme `text-wrap: balance` à l’écran.
+ * Un mème en bandes, dans une case de `largeur` × `hauteur` px : sa largeur, celle de l’image ou juste assez de plus pour que ses
+ * textes, à `taille` px, ne coupent aucun mot et n’en cachent pas plus de six dixièmes. Et la taille de ses textes : `taille`,
+ * sauf deux longues légendes en capitales dans une petite case, un peu plus petites plutôt que par-dessus le mème voisin.
  */
-export function couper(texte: string, largeur: number, mesurer: (t: string) => number): string[] {
-  const enLignes = (max: number): string[] => {
-    const rendu: string[] = [];
-    let ligne = "";
-    for (const mot of texte.split(" ").filter(Boolean)) {
-      const essai = ligne ? `${ligne} ${mot}` : mot;
-      if (mesurer(essai) <= max) {
-        ligne = essai;
-        continue;
-      }
-      if (ligne) rendu.push(ligne);
-      ligne = "";
-      // Un mot plus long que la place se coupe où il peut.
-      for (const c of mot) {
-        if (ligne && mesurer(ligne + c) > max) {
-          rendu.push(ligne);
-          ligne = "";
-        }
-        ligne += c;
-      }
-    }
-    return ligne ? [...rendu, ligne] : rendu;
-  };
-  const lignesLarges = enLignes(largeur);
+export function bandes(taille: number, textes: readonly string[], rapport: number, { largeur, hauteur }: { largeur: number; hauteur: number }): { largeur: number; taille: number } {
+  const image = Math.min(largeur, hauteur * rapport);
+  const couvert = (l: number, t: number) => textes.reduce((n, texte) => n + lignes(texte, (l - 2 * MARGE_BANDES) / t).length, 0) * INTERLIGNE * t;
+  const mot = Math.max(0, ...textes.flatMap((t) => t.split(" ")).map(largeurTexte)) * taille + 2 * MARGE_BANDES;
+  for (let l = Math.max(image, mot); l < largeur; l += 4) if (couvert(l, taille) <= COUVERT_MAX * (image / rapport)) return { largeur: Math.ceil(l), taille };
+  let t = taille;
+  while (t > taille / 2 && couvert(largeur, t) > hauteur - MARGE_BANDES) t--;
+  return { largeur, taille: t };
+}
+
+/** Coupe un texte en lignes dans `largeur` (en em, sauf `mesurer`), et les équilibre comme `text-wrap: balance`. */
+export function couper(texte: string, largeur: number, mesurer: (t: string) => number = largeurTexte): string[] {
+  const larges = lignes(texte, largeur, mesurer);
   const plusLong = Math.max(0, ...texte.split(" ").map(mesurer));
-  if (lignesLarges.length < 2 || plusLong > largeur) return lignesLarges;
+  if (larges.length < 2 || plusLong > largeur) return larges;
   let [bas, haut] = [plusLong, largeur];
   for (let i = 0; i < 12; i++) {
     const milieu = (bas + haut) / 2;
-    if (enLignes(milieu).length > lignesLarges.length) bas = milieu;
+    if (lignes(texte, milieu, mesurer).length > larges.length) bas = milieu;
     else haut = milieu;
   }
-  return enLignes(haut);
+  return lignes(texte, haut, mesurer);
+}
+
+/**
+ * La taille d’un texte dans sa zone, et ses lignes. Calculées, elles aussi : la télé (Chromium 108) ne connaît pas
+ * `text-wrap: balance`, et le même texte se couperait autrement sur elle, au téléphone et dans l’image à enregistrer.
+ * `minimum` : la plus petite taille permise, dans la même unité.
+ */
+export function composer(texte: string, zone: Place, rapport: number, minimum = 0): { taille: number; lignes: string[] } {
+  const taille = Math.max(minimum, tailleTexte(texte, zone, rapport));
+  return { taille, lignes: couper(texte, (zone.l * PART_ZONE) / taille) };
 }

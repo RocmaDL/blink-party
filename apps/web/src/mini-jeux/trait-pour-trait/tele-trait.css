@@ -1,54 +1,109 @@
-/* Trait pour trait, écran de la télé : 1728 × 972 px, sans la ligne du haut (entiere.ts).
-   Le bandeau du tour, puis la feuille plantée à gauche sur toute la hauteur ; le reste tient dans la colonne de droite. */
-.tpt-tele { display: flex; flex-direction: column; justify-content: space-between; height: 100%; }
-.tpt-tele-scene { display: grid; grid-template-columns: 828px 856px; justify-content: space-between; height: 828px; }
-.tpt-tele p, .tpt-tele-meilleur p { margin: 0; }
+/* Trait pour trait, écran de la télé : la zone sûre, 1728 × 972 px (moins haute à l’essai). La feuille est carrée et prend toute la
+   hauteur sous le mot ; à gauche celui qui dessine, à droite ceux qui cherchent. */
+.tpt-tele { --feuille: calc(100cqh - 140px); --cote-libre: calc((100cqw - var(--feuille)) / 2); container-type: size; position: relative; height: 100%; }
+.tpt-tele p, .tpt-tele h2, .tpt-tele-meilleur p { margin: 0; }
+.tpt-tele ul { list-style: none; margin: 0; padding: 0; }
+
+/* ---------- Le haut : combien de dessins encore, le mot, le temps ---------- */
+.tpt-tele-haut { position: absolute; inset: 0 0 auto; height: 124px; display: flex; justify-content: center; align-items: flex-end; }
+.tpt-tele-haut > p { position: absolute; left: 0; top: 0; font: 800 var(--tv-texte)/1.2 var(--police-titre); }
+.tpt-tele-haut > h2 { font: 800 min(var(--tv-titre), calc(1328px / (var(--m) * 0.51)))/1 var(--police-titre); white-space: nowrap; align-self: center; animation: bp-monte var(--d-long) 240ms var(--courbe-sortie) backwards; }
+.tpt-tele-haut > :last-child:not(h2, .tpt-sillon) { position: absolute; right: 0; top: 0; }
 
 /* ---------- La feuille ---------- */
-.tpt-feuille { position: relative; box-sizing: border-box; width: 100%; aspect-ratio: 1; border-radius: var(--r-panneau); background: var(--c-lampe); overflow: hidden; }
-.tpt-feuille canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.tpt-feuille__milieu { position: absolute; inset: 0; display: grid; place-items: center; color: var(--c-nuit); }
-.tpt-tele-attente { display: grid; justify-items: center; gap: var(--e-6); max-width: 640px; text-align: center; font: 800 56px/1.12 var(--police-titre); letter-spacing: var(--approche-titre); text-wrap: balance; }
+.tpt-feuille { position: relative; box-sizing: border-box; width: 100%; aspect-ratio: 1; border-radius: var(--r-touche); background: var(--papier); }
+/* biblio-ok: deux calques ancrés à leur feuille, pas un décor. Sans `inset`, là où le texte est centré, le dessin partirait du milieu. */
+.tpt-feuille canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; }
+.tpt-tele > .tpt-feuille { position: absolute; left: var(--cote-libre); bottom: 0; width: var(--feuille); animation: bp-ouvre 520ms 120ms var(--courbe-sortie) backwards; transform-origin: 50% 100%; transition: scale 620ms 400ms var(--courbe-feuille); }
+/* Le mot tombe : la feuille recule d’un pas et lui laisse le devant de la scène. `scale` seul : son entrée anime déjà `transform`. */
+.tpt-tele--revelation > .tpt-feuille { scale: 0.9; }
+/* Rien encore : trois pupilles attendent le premier trait. */
+.tpt-feuille__milieu { position: absolute; inset: 0; display: flex; justify-content: center; align-items: center; gap: var(--e-6); }
+.tpt-feuille__milieu i { width: 72px; height: 72px; border-radius: 50%; background: var(--encre); animation: bp-cligne 1.6s var(--courbe-paupiere) infinite; }
+.tpt-feuille__milieu i:nth-child(2) { animation-delay: 160ms; }
+.tpt-feuille__milieu i:nth-child(3) { animation-delay: 320ms; }
 
-/* ---------- La colonne ---------- */
-.tpt-tele-colonne { display: flex; flex-direction: column; justify-content: space-between; gap: var(--e-4); min-width: 0; height: 100%; }
-.tpt-tele-tete { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--e-5); height: 60px; font: 700 var(--tv-min)/40px var(--police-texte); color: var(--texte-doux); }
-.tpt-tele-tete > :last-child:not(p) { color: var(--texte); }
-.tpt-tele-consigne { font: 700 var(--tv-texte)/1.25 var(--police-texte); text-wrap: balance; }
-/* « au crayon », à la place des points du dessinateur. */
-.tpt-tele-crayon { display: block; font: 700 var(--tv-texte)/48px var(--police-texte); color: var(--texte-doux); }
+/* Le crayon : sur le trait pendant qu’il se fait, sinon debout près de celui qui dessine. Il y revient après un temps, d’un geste. */
+.tpt-crayon { position: absolute; inset: 0; pointer-events: none; color: var(--encre); transform: translate(-9%, 90%); transition: transform var(--d-long) 1400ms var(--courbe-feuille); }
+.tpt-crayon[data-ecrit] { transition: none; }
+.tpt-crayon svg { position: absolute; left: -32px; top: -270px; width: 64px; height: 270px; overflow: visible; transform-origin: 32px 270px; transform: rotate(8deg); transition: transform 300ms var(--courbe-sortie); }
+.tpt-crayon[data-ecrit] svg { transform: rotate(32deg) scale(0.72); }
+/* Il cherche une idée : la mine tapote le sol. */
+.tpt-tele[data-blanche] .tpt-crayon svg { animation: tpt-tapote 2.4s 900ms var(--courbe-paupiere) infinite; }
+/* Pas de mot choisi : il l’a laissé tomber, en travers de la feuille restée blanche. */
+.tpt-tele--passe .tpt-crayon { transform: translate(15%, 95%); transition-delay: 0ms; }
+.tpt-tele--passe .tpt-crayon svg { transform: rotate(-93deg); transition: transform var(--d-long) var(--courbe-rebond); }
+.tpt-crayon[data-ecrit="gomme"] svg { transform: rotate(212deg) scale(0.72); transform-origin: 32px 0; }
+
+/* ---------- À gauche : la consigne, et celui qui dessine ---------- */
+.tpt-tele-verbe { position: absolute; left: 0; top: 140px; font: 800 var(--tv-titre)/0.98 var(--police-titre); animation: bp-saute 620ms 240ms var(--courbe-ressort) backwards; transform-origin: 0 100%; }
+.tpt-tele-artiste { --pion: 330px; position: absolute; left: 0; bottom: 30px; width: calc(var(--cote-libre) - 88px); display: grid; grid-template-columns: 100%; justify-items: center; gap: var(--e-4); }
+.tpt-tele-artiste > p { justify-self: start; width: calc(var(--cote-libre) - 16px); display: grid; animation: bp-monte var(--d-long) 380ms var(--courbe-sortie) backwards; }
+.tpt-tele-artiste > p > span:first-child { font: 800 var(--tv-texte)/1.1 var(--police-titre); }
+.tpt-tele-artiste > p > b { font: 800 min(80px, calc(432px / (var(--m) * 0.59)))/1.05 var(--police-titre); overflow-wrap: anywhere; }
+
+/* ---------- À droite : ceux qui cherchent ---------- */
+/* Une pyramide : chaque étage monte sur les épaules du précédent, assez haut pour que ses écriteaux ne cachent aucun visage. */
+.tpt-tele-salle { --etage: 0.92; position: absolute; right: 0; top: 160px; bottom: 26px; width: calc(var(--cote-libre) - var(--e-4)); }
+.tpt-tele-foule > li { position: absolute; left: calc(50% + (var(--x) * 0.8 - 0.5) * var(--pion)); bottom: calc(var(--y) * var(--etage) * var(--pion)); transform-origin: 50% 100%; animation: bp-saute 480ms calc(80ms + var(--delai) / 3) var(--courbe-ressort) backwards; }
+.tpt-tele-foule__corps { position: relative; transition: translate 620ms var(--courbe-ressort); }
+.tpt-tele-foule__corps[data-faux] { animation: bp-refus 400ms ease-in-out; }
+.tpt-tele-foule__corps--debout { translate: 0 -36px; }
+.tpt-tele-foule__corps > :first-child { transform-origin: 50% 100%; }
+/* Le mot est là, les points tombent : ceux qui l’avaient sautent encore. */
+.tpt-tele--revelation .tpt-tele-foule__corps--debout > :first-child { animation: tpt-bond 620ms calc(1400ms + var(--delai) / 4) var(--courbe-sortie); }
+
+/* L’écriteau d’un pion, devant tout le monde : « 1er », « +95 ». */
+.tpt-tele-ecriteau { position: absolute; z-index: 1; left: 50%; bottom: -4px; translate: -50% 0; display: inline-flex; align-items: center; gap: var(--e-1); padding: 0 var(--e-3); border-radius: var(--r-pastille); background: var(--papier); font: 800 var(--tv-min)/52px var(--police-titre); white-space: nowrap; animation: bp-saute 460ms var(--courbe-ressort) backwards; }
+/* Entre deux dessins, les pions arrivent un à un : les points attendent leur propriétaire. */
+.tpt-tele--choix .tpt-tele-ecriteau { animation-duration: 340ms; animation-delay: calc(220ms + var(--delai, 0ms) / 3); }
+
+/* Les réponses fausses sortent de la foule, du côté de leur auteur : la dernière juste au-dessus des têtes, la précédente monte d’un
+   cran, la plus vieille s’efface. */
+.tpt-tele-essais { position: absolute; left: 0; right: 0; bottom: calc((var(--etages) * var(--etage) + 1) * var(--pion) + var(--e-8)); display: grid; align-items: end; }
+.tpt-tele-essais > li { --pion: 76px; grid-area: 1 / 1; max-width: 100%; translate: 0 calc(var(--rang) * -104px); transition: translate 420ms var(--courbe-rebond), opacity var(--d-court) linear; }
+.tpt-tele-essais > li:nth-last-child(n + 3) { opacity: 0; }
+.tpt-tele-essais > li > div { display: flex; align-items: center; gap: var(--e-2); transform-origin: 50% 100%; animation: tpt-bulle 4600ms both; }
+.tpt-tele-essais b { min-width: 0; padding: 12px var(--e-4) 14px; border-radius: var(--r-touche); background: var(--papier); font: 800 max(var(--tv-min), min(var(--tv-texte), calc(300px / (var(--n) * 0.66))))/1.08 var(--police-titre); overflow-wrap: anywhere; }
 
 /* ---------- Le sillon ----------
    Chaque case est un trou dans la terre ; la lettre y tombe depuis le haut de l’écran. */
-.tpt-sillon { display: grid; gap: 26px; padding-top: 22px; }
-.tpt-sillon__rangee { position: relative; isolation: isolate; display: flex; gap: var(--ecart); justify-self: start; padding-bottom: 14px; }
+.tpt-sillon { position: relative; isolation: isolate; display: flex; gap: var(--ecart); padding-bottom: 14px; transform-origin: 50% 100%; transition: transform 620ms 400ms var(--courbe-ressort); }
 /* La terre passe devant le pied des lettres : elles sont plantées, pas posées. */
-.tpt-sillon__rangee::after { content: ""; position: absolute; z-index: 4; left: -6px; right: -6px; bottom: 0; height: 18px; border-radius: var(--r-pastille); background: var(--d-braise); }
-.tpt-sillon__trou { position: relative; box-sizing: border-box; width: var(--cote); height: calc(var(--cote) * 1.12); min-height: 60px; border: 3px solid var(--c-trait); border-bottom: 0; border-radius: var(--r-champ) var(--r-champ) 0 0; background: var(--c-nuit); }
-.tpt-sillon__signe { width: var(--cote); display: grid; place-items: center; font: 800 max(36px, calc(var(--cote) * 0.6))/1 var(--police-titre); color: var(--texte); }
-.tpt-lettre { position: absolute; z-index: 1; inset: -3px; display: grid; place-items: center; border-radius: var(--r-champ) var(--r-champ) 0 0; background: var(--c-lampe); color: var(--c-nuit); font: 800 max(36px, calc(var(--cote) * 0.62))/1 var(--police-titre); transform-origin: 50% 100%; }
+.tpt-sillon::after { content: ""; position: absolute; z-index: 4; left: -10px; right: -10px; bottom: 0; height: 18px; border-radius: var(--r-pastille); background: var(--d-braise); }
+.tpt-sillon__trou { position: relative; width: var(--cote); height: calc(var(--cote) * 1.12); border-radius: var(--r-touche); background: var(--rainure); transform-origin: 50% 100%; animation: bp-ouvre 360ms var(--courbe-sortie) backwards; }
+.tpt-sillon__signe { width: calc(var(--cote) * var(--signe)); display: grid; place-items: center; font: 800 calc(var(--cote) * 0.7)/1 var(--police-titre); }
+.tpt-lettre { position: absolute; z-index: 1; inset: 0; display: grid; place-items: center; border-radius: var(--r-touche); background: var(--papier); font: 800 calc(var(--cote) * 0.7)/1 var(--police-titre); transform-origin: 50% 100%; }
 .tpt-lettre--tombe { z-index: 3; animation: tpt-tombe 860ms both; }
 /* Trois éclats de terre dans un seul dessin : une animation par lettre au lieu de trois. */
 .tpt-motte { position: absolute; z-index: 5; left: calc(50% - 60px); bottom: -8px; width: 120px; height: 56px; fill: var(--d-braise); opacity: 0; transform-origin: 50% 100%; animation: tpt-motte 420ms var(--courbe-sortie); }
 .tpt-pousse { position: absolute; z-index: 4; left: calc(50% - 20px); bottom: calc(100% - 2px); width: 40px; height: 30px; overflow: visible; transform-origin: 50% 100%; animation: tpt-pousse 460ms var(--courbe-rebond) both; }
-
-/* ---------- Les réponses fausses ----------
-   La bulle ne prend aucune place : elle passe devant la ligne de son auteur, sa queue tournée vers son pion. */
-.tpt-bulle { position: relative; display: block; width: 0; height: 0; }
-.tpt-bulle > span { position: absolute; right: 0; top: -26px; padding: 0 var(--e-5); border-radius: var(--r-bouton); background: var(--c-lampe); color: var(--c-nuit); font: 700 var(--tv-min)/52px var(--police-texte); white-space: nowrap; transform-origin: 0 50%; animation: tpt-bulle 4600ms both; }
-.tpt-bulle > span::before { content: ""; position: absolute; left: -11px; top: 15px; width: 22px; height: 22px; background: var(--c-lampe); transform: rotate(45deg); }
+/* Le mot est là : il grandit, devant la feuille, personne ne peut le manquer. Les points viennent après lui. */
+.tpt-tele--revelation > .tpt-tele-haut { z-index: 1; }
+.tpt-tele--revelation .tpt-sillon { transform: translateY(84px) scale(1.28); }
+.tpt-tele--revelation .tpt-tele-ecriteau { animation-delay: calc(1400ms + var(--delai, 0ms) / 4); }
 
 /* ---------- Les résultats et l’introduction ---------- */
-.tpt-tele-meilleur { display: grid; justify-items: center; gap: var(--e-4); }
-.tpt-tele-meilleur > .tpt-feuille { width: 600px; }
-.tpt-tele-meilleur p { display: grid; justify-items: center; gap: var(--e-2); font: 700 var(--tv-texte)/1.1 var(--police-texte); color: var(--texte-doux); text-align: center; }
-.tpt-tele-meilleur b { font: 800 var(--taille)/1.05 var(--police-titre); letter-spacing: var(--approche-titre); color: var(--texte); }
-.tpt-tele-intro { display: grid; grid-template-columns: 324px 350px; gap: 34px; align-items: center; }
-.tpt-tele-intro .tpt-feuille { border-radius: var(--r-carte); }
-.tpt-tele-intro .tpt-lettre { font-family: var(--police-texte); }
+.tpt-tele-meilleur { --pion: 150px; position: relative; display: grid; justify-items: center; gap: var(--e-5); }
+.tpt-tele-meilleur > p { font: 800 var(--tv-texte)/1.1 var(--police-titre); }
+.tpt-tele-meilleur > .tpt-feuille { width: 620px; }
+.tpt-tele-meilleur > b { font: 800 min(var(--tv-titre), calc(640px / (var(--n) * 0.62)))/1 var(--police-titre); }
+.tpt-tele-meilleur > span:not(:last-child) { position: absolute; left: 0; bottom: 96px; }
+/* Le dessin repassé, son auteur garde le crayon dans le dos. */
+.tpt-tele-meilleur .tpt-crayon:not([data-ecrit]) { transform: translate(4%, 97%); }
+.tpt-tele-meilleur .tpt-crayon:not([data-ecrit]) svg { transform: rotate(-10deg) scale(0.8); }
+/* La feuille est blanche sur la carte blanche : seul le dessin compte, et il commence plus loin que le mot ne finit. */
+.tpt-tele-intro { display: grid; grid-template-columns: 340px 350px; gap: 18px; align-items: center; translate: -22px 0; }
+/* Du blanc sur du papier ne se verrait pas : ici les lettres prennent la couleur du sol. Elles tombent de moins haut, sans passer sur la règle. */
+.tpt-tele-intro .tpt-lettre { --chute: -150px; background: var(--sol); }
+.tpt-tele-intro .tpt-sillon__trou { background: var(--creux); }
+.tpt-tele-intro .tpt-crayon[data-ecrit] svg { transform: rotate(32deg) scale(0.42); }
+.tpt-tele-intro .tpt-crayon svg { transform: rotate(-8deg) scale(0.42); }
+/* Son dessin fini, il se range entre la planète et le mot : à gauche, il sortirait de la carte. */
+.tpt-tele-intro .tpt-crayon:not([data-ecrit]) { transform: translate(96%, 92%); }
 
 @keyframes tpt-tombe {
-  0% { opacity: 0; transform: translateY(-300px) rotate(-12deg); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.55); }
+  0% { opacity: 0; transform: translateY(var(--chute, -300px)) rotate(-12deg); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.55); }
   8% { opacity: 1; }
   56% { opacity: 1; transform: none; animation-timing-function: ease-out; }
   62% { transform: scale(1.1, 0.84); animation-timing-function: ease-out; }
@@ -56,12 +111,15 @@
   89% { transform: scale(1.04, 0.94); }
   100% { opacity: 1; transform: none; }
 }
+@keyframes tpt-tapote { 0%, 60%, 100% { transform: rotate(8deg); } 68%, 84% { transform: translateY(-24px) rotate(13deg); } 76%, 92% { transform: rotate(8deg); } }
 @keyframes tpt-motte { 0% { opacity: 1; transform: scale(0.3); } 70% { opacity: 1; } 100% { opacity: 0; transform: none; } }
 @keyframes tpt-pousse { from { opacity: 0; transform: scale(0.2); } to { opacity: 1; transform: none; } }
-@keyframes tpt-bulle { 0% { opacity: 0; transform: scale(0.6); } 6% { opacity: 1; transform: scale(1.04); } 9% { transform: none; } 92% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(18px); } }
+@keyframes tpt-bulle { 0% { opacity: 0; transform: scale(0.6); } 6% { opacity: 1; transform: scale(1.04); } 9% { transform: none; } 92% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-18px); } }
+/* Sauter de joie, au téléphone aussi. */
+@keyframes tpt-bond { from { transform: scale(1.1, 0.84); } 40% { transform: translateY(-24%) scale(0.95, 1.08); } 72% { transform: scale(1.05, 0.93); } to { transform: none; } }
 
 /* Mouvement réduit : la lettre est là, plantée ; la bulle reste jusqu’à la suivante. */
 @media (prefers-reduced-motion: reduce) {
-  .tpt-lettre--tombe, .tpt-pousse, .tpt-bulle > span { animation: none; }
+  .tpt-tele *, .tpt-tele-intro * { animation: none; transition: none; }
   .tpt-motte { display: none; }
 }

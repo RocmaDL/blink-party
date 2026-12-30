@@ -1,43 +1,33 @@
-// Blind test, la télé : la catégorie en grand, la pochette cachée, les indices, qui a trouvé quoi. Jamais la réponse avant la fin.
+// Blind test, la télé : la catégorie, puis un disque qui tourne à moitié sorti de sa pochette fermée, les indices à côté, l’équipe
+// qui marque le temps sur sa colline. La pochette s’ouvre sur la réponse. Jamais la réponse avant la fin.
 
-import { useEffect, useState } from "react";
-import type { ExtraitBlindTest, IndiceBlindTest, PasBlindTest, TrouveBlindTest, VueTeleBlindTest } from "@blink/shared";
-import { BandeauTour, BlocTitre, CadreMedia, Classement, Colonnes, Icone, ListeJoueurs, Message, Minuteur } from "../../composants";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import type { ExtraitBlindTest, IndiceBlindTest, IssueMiniJeu, JoueurPublic, TourBlindTest, VueTeleBlindTest } from "@blink/shared";
+import { BlocTitre, CadreMedia, classes, Classement, Colline, Message, Minuteur, PionJoueur } from "../../composants";
+import type { Regard } from "../../da";
 import { nombre, pluriel } from "../../lib/format";
 import { useCompteARebours } from "../../lib/horloge";
 import { jouerSon } from "../../lib/sons";
+import { useApresLaTele } from "../apres-la-tele";
 import type { PropsMiniJeuTele } from "../types";
 import { lireVue } from "../vue";
 import { arreterTout, precharger, useLecteurExtrait, type EtatLecture } from "./lecteur";
-import { nomCategorie, nomExtrait, resumeTrouve } from "./textes";
+import { ceQuonCherche, nomExtrait, resumeTrouve } from "./textes";
 import "./tele-blind-test.css";
 
 /** La musique ne part pas : au-delà de ce délai après l’heure prévue, la télé montre tous les indices. */
 const LENT_MS = 4000;
-/** Côté de la pochette, cachée puis dévoilée à la même place. */
-const POCHETTE = 380;
-/** Sans son, un message s’ajoute dessous : la pochette lui laisse la place, le temps restant doit tenir dans l’écran. */
-const POCHETTE_SILENCE = 280;
+/** L’extrait se tait à l’écran, personne ne parle, puis la pochette s’ouvre. */
+const SILENCE_MS = 400;
+/** Côté de la pochette, fermée puis ouverte à la même place. */
+const POCHETTE = 520;
+/** Où elle est, dans la largeur de l’écran : c’est elle que l’équipe regarde. */
+const LA_POCHETTE = 0.71;
+/** Personne n’a encore de mot au-dessus de la tête, mais chacun a déjà sa place. */
+const AUCUN_MOT = new Map<string, ReactNode>();
 
-/** Hauteur de chaque barre au repos, en % : une silhouette de musique, pas des plots alignés. */
-const REPOS = [34, 58, 82, 52, 94, 66, 40];
-
-function Egaliseur({ actif }: { actif: boolean }) {
-  return (
-    <div className={`bt-egaliseur${actif ? " bt-egaliseur--actif" : ""}`} aria-hidden="true">
-      {REPOS.map((h, i) => (
-        <i key={i} style={{ transform: `translateY(${100 - h}%)`, animationDelay: `-${(i * 137) % 600}ms`, animationDuration: `${520 + ((i * 89) % 380)}ms` }} />
-      ))}
-    </div>
-  );
-}
-
-/** Pourquoi on n’entend rien, et quoi faire. */
-function raisonSilence(lecture: EtatLecture): string {
-  if (lecture === "bloque") return "Touche l’écran de la télé pour lancer le son.";
-  if (lecture === "muet") return "Le son de la télé est coupé. Devine avec les indices.";
-  return "L’extrait ne se lance pas. Devine avec les indices.";
-}
+type Ecoute = Extract<VueTeleBlindTest, { etape: "ecoute" }>;
+type Revelation = Extract<VueTeleBlindTest, { etape: "revelation" }>;
 
 export function Tele({ vue, etat, maintenant }: PropsMiniJeuTele) {
   const v = lireVue<VueTeleBlindTest>(vue, ["intro", "annonce", "ecoute", "revelation", "classement", "resultats"]);
@@ -59,167 +49,197 @@ export function Tele({ vue, etat, maintenant }: PropsMiniJeuTele) {
     if (annonce !== null) jouerSon("annonce_tour");
   }, [annonce]);
 
-  const joueur = (id: string) => etat.joueurs.find((j) => j.id === id);
-
   if (!v || v.etape === "intro") {
     return (
       <div className="bt-intro">
-        <Egaliseur actif={false} />
-        <BlocTitre centre titre={v ? pluriel(v.manches, "extrait", "extraits") : "Blind test"} sousTitre={v && `${v.categories.slice(0, 3).join(", ")}…`} />
+        <p className="sr-only">{v ? `${pluriel(v.manches, "extrait", "extraits")}\u00a0: ${v.categories.slice(0, 3).join(", ")}…` : "Blind test"}</p>
+        <TeleDisque tourne><Egaliseur actif /></TeleDisque>
+        {/* Deux de ceux qui vont jouer : l’un trouve le titre, l’autre l’artiste. */}
+        {etat.joueurs.filter((j) => j.connecte).slice(0, 2).map((j, i) => (
+          <span key={j.id} className="bt-pastille bt-trouve" aria-hidden="true"><PionJoueur joueur={j} regard="clin" />{i === 0 ? "Titre" : "Artiste"}</span>
+        ))}
       </div>
     );
   }
-
   if (v.etape === "classement") {
     return (
-      <Classement
-        variante="ecran"
-        etiquette="Classement provisoire"
-        surtitre={`Après ${pluriel(v.joues, "extrait", "extraits")}`}
-        unite="pts"
-        lignes={v.classement.flatMap((c) => {
-          const j = joueur(c.joueurId);
-          return j ? [{ joueur: j, valeur: nombre(c.score) }] : [];
-        })}
-        note={`Encore ${pluriel(v.manches - v.joues, "extrait", "extraits")}`}
-      />
+      <TeleClassement titre={`Encore ${pluriel(v.manches - v.joues, "extrait", "extraits")}`} scores={v.classement} joueurs={etat.joueurs}>
+        Classement provisoire, après {pluriel(v.joues, "extrait", "extraits")}
+      </TeleClassement>
     );
   }
-
   if (v.etape === "resultats") {
     return (
-      <Classement
-        variante="ecran"
-        surtitre={v.faitsMarquants[0] ?? pluriel(v.manches, "extrait joué", "extraits joués")}
-        issue={v.issue}
-        lignes={v.classement.flatMap((c) => {
-          const j = joueur(c.joueurId);
-          return j ? [{ joueur: j, detail: `${pluriel(c.titres, "titre", "titres")}, ${pluriel(c.artistes, "artiste", "artistes")}`, valeur: nombre(c.score) }] : [];
-        })}
-      />
+      <TeleClassement titre="Blind test" scores={v.classement} joueurs={etat.joueurs} issue={v.issue}>
+        {v.faitsMarquants[0] ?? pluriel(v.manches, "extrait joué", "extraits joués")}
+      </TeleClassement>
     );
   }
-
   if (v.etape === "annonce") {
     return (
-      <div className="bt-ecran">
-        <BandeauTour variante="attente" consigne={nomExtrait(v)} />
-        <BlocTitre centre variante="chiffre" surtitre={v.categorie.precision} titre={v.categorie.nom} sousTitre={v.categorie.demande} />
-      </div>
+      <>
+        <div className="bt-annonce" style={{ "--signes": v.categorie.nom.length } as CSSProperties}>
+          <p className="bt-repere"><TeleRepere v={v} /></p>
+          <BlocTitre centre variante="chiffre" titre={v.categorie.nom} sousTitre={v.categorie.precision && <span className="bt-precision">{v.categorie.precision}</span>} />
+          <p className="sr-only">{v.categorie.demande}</p>
+        </div>
+        {/* Cette vue ne dit pas qui joue : l’équipe est là, sans être nommée. */}
+        <Colline joueurs={etat.joueurs.map((j) => ({ ...j, pseudo: "" }))} mots={AUCUN_MOT} />
+      </>
     );
   }
+  if (v.etape === "revelation") return <TeleReponse v={v} joueurs={etat.joueurs} tourne={lecture === "lecture"} />;
+  return <TeleEcoute v={v} joueurs={etat.joueurs} lecture={lecture} silence={silence} maintenant={maintenant} />;
+}
 
-  const { ecran } = v.categorie;
-  if (v.etape === "ecoute") {
-    return (
-      <div className="bt-ecran">
-        {/* Sans consigne : à huit joueurs, elle couperait le titre. L’annonce l’a dite, et chaque téléphone la garde. */}
-        <BandeauTour variante="tous" repondu={v.complets} attendus={v.attendus} />
-        <Colonnes
-          variante="large"
-          gauche={
-            <div className="bt-ecoute">
-              {v.pas.length > 0 ? <Etapes pas={v.pas} titre={nomCategorie(v.categorie)} /> : <BlocTitre surtitre={nomExtrait(v)} titre={v.categorie.nom} sousTitre={v.categorie.precision} />}
-              <div className="bt-devinette">
-                <div className="bt-pochette" style={{ width: silence ? POCHETTE_SILENCE : POCHETTE, height: silence ? POCHETTE_SILENCE : POCHETTE }}>
-                  <Egaliseur actif={lecture === "lecture"} />
-                </div>
-                <Indices indices={silence ? v.secours : v.indices} total={v.indicesTotal} />
-              </div>
-              {silence && <div data-repli><Message variante="erreur">{raisonSilence(lecture)}</Message></div>}
-              <Minuteur finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} />
-            </div>
-          }
-          droite={
-            <ListeJoueurs
-              chargee
-              etiquette="Qui a trouvé"
-              lignes={v.joueurs.flatMap(({ joueurId, trouve }) => {
-                const j = joueur(joueurId);
-                return j ? [{ joueur: j, valeur: <Moities trouve={trouve} ecran={ecran} />, accent: accentDe(trouve, ecran) }] : [];
-              })}
-            />
-          }
-        />
-      </div>
-    );
-  }
-
-  const { oeuvre, titre, artiste, annee, pochette } = v.morceau;
+/** « 3/12 ». Rien à l’entraînement : un seul extrait. */
+function TeleRepere({ v }: { v: TourBlindTest }) {
   return (
-    <div className="bt-ecran">
-      <BandeauTour variante="attente" consigne="La réponse" />
-      <Colonnes
-        variante="large"
-        gauche={
+    <>
+      {!v.entrainement && <span aria-hidden="true">{v.manche}/{v.manches}</span>}
+      <span className="sr-only">{nomExtrait(v)}</span>
+    </>
+  );
+}
+
+function TeleEcoute({ v, joueurs, lecture, silence, maintenant }: { v: Ecoute; joueurs: readonly JoueurPublic[]; lecture: EtatLecture; silence: boolean; maintenant: () => number }) {
+  const { nom, precision, ecran } = v.categorie;
+  const complets = v.joueurs.filter(({ trouve }) => trouve.principal && (trouve.second || ecran)).map((j) => j.joueurId);
+  const mots = new Map<string, ReactNode>();
+  for (const { joueurId, trouve } of v.joueurs) {
+    if (complets.includes(joueurId) || !(trouve.principal || trouve.second)) continue;
+    mots.set(joueurId, <><span className="bt-pastille">{trouve.principal ? "Titre" : ecran ? "Bonus" : "Artiste"}</span><span className="sr-only"> trouvé</span></>);
+  }
+  return (
+    <>
+      <div className={classes("bt-scene", "bt-scene--ecoute", v.entrainement && "bt-scene--essai")}>
+        <div className="bt-texte">
           <BlocTitre
-            variante="reponse"
-            surtitre={v.entrainement ? nomCategorie(v.categorie) : `${v.categorie.nom}, ${nomExtrait(v).toLowerCase()}`}
-            media={<div className="bt-devoile"><CadreMedia src={pochette} taille={POCHETTE} repli="Pochette indisponible" /></div>}
-            titre={oeuvre ?? titre}
-            sousTitre={oeuvre ? `«\u00a0${titre}\u00a0», ${artiste}` : `${artiste}, ${annee}`}
+            surtitre={<>{precision && <b className={v.entrainement ? "sr-only" : "bt-genre"}>{precision}</b>}<TeleRepere v={v} /></>}
+            titre={nom}
+            sousTitre={<span className="bt-demande">{ceQuonCherche(v.categorie)}</span>}
           />
-        }
-        droite={
-          <ListeJoueurs
-            chargee
-            etiquette="Points de l’extrait"
-            lignes={v.pointsManche.flatMap(({ joueurId, points, trouve }) => {
-              const j = joueur(joueurId);
-              return j ? [{ joueur: j, statut: resumeTrouve(trouve, ecran), valeur: points > 0 ? `+${nombre(points)}` : undefined, accent: accentDe(trouve, ecran) }] : [];
-            })}
-          />
-        }
+          <TeleIndices indices={silence ? v.secours : v.indices} />
+        </div>
+        <TeleDisque tourne={lecture === "lecture"}>
+          {silence ? <div className="bt-silence" data-repli><Message variante="erreur">{raisonSilence(lecture)}</Message></div> : <Egaliseur actif={lecture === "lecture"} />}
+        </TeleDisque>
+        <div className="bt-temps"><Minuteur variante="chiffre" finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} /></div>
+      </div>
+      <Colline
+        joueurs={joueurs.filter((j) => v.joueurs.some((x) => x.joueurId === j.id))}
+        faits={new Set(complets)}
+        statut="a tout trouvé"
+        attente="pas encore"
+        mots={mots}
+        vers={LA_POCHETTE}
+        regards={new Map(complets.map((id): [string, Regard] => [id, "malin"]))}
+        danse={!silence}
       />
-    </div>
+    </>
   );
 }
 
-const accentDe = (t: TrouveBlindTest, ecran: boolean) => (t.principal && (t.second || ecran) ? "fait" : t.principal || t.second ? "partiel" : "aucun");
-
-/** Les deux moitiés d’un joueur, cochées au fur et à mesure, sans montrer ce qu’il a écrit. Les deux trouvées n’en font plus qu’une : le pseudo garde sa place. */
-function Moities({ trouve, ecran }: { trouve: TrouveBlindTest; ecran: boolean }) {
-  const une = (nom: string, fait: boolean) => (
-    <span className={`bt-moitie${fait ? " bt-moitie--faite" : ""}`}>
-      {fait && <Icone nom="coche" />}
-      {nom}
-      <span className="sr-only">{fait ? " trouvé" : " pas encore"}</span>
-    </span>
-  );
-  if (trouve.principal && trouve.second) return <span className="bt-moities">{une("Tout", true)}</span>;
-  return <span className="bt-moities">{une(ecran ? "Nom" : "Titre", trouve.principal)}{une(ecran ? "Bonus" : "Artiste", trouve.second)}</span>;
+/** Pourquoi on n’entend rien, et quoi faire. */
+function raisonSilence(lecture: EtatLecture): string {
+  if (lecture === "bloque") return "Touchez l’écran de la télé pour lancer le son.";
+  if (lecture === "muet") return "Le son de la télé est coupé. Devinez avec les indices.";
+  return "L’extrait ne se lance pas. Devinez avec les indices.";
 }
 
-/** Les indices déjà donnés. La place des suivants est gardée : rien ne saute quand ils arrivent. */
-function Indices({ indices, total }: { indices: IndiceBlindTest[]; total: number }) {
+/** Les indices déjà donnés, l’un sous l’autre : rien ne bouge quand le suivant arrive. */
+function TeleIndices({ indices }: { indices: IndiceBlindTest[] }) {
   return (
     <dl className="bt-indices" aria-label="Indices">
-      {Array.from({ length: Math.max(total, indices.length) }, (_, i) => {
-        const indice = indices[i];
-        return (
-          <div key={i} className={indice ? "bt-indices__un" : "bt-indices__un bt-indices__un--attendu"}>
-            <dt>{indice ? indice.etiquette : `Indice\u00a0${i + 1}`}</dt>
-            <dd>{indice ? indice.texte : "bientôt"}</dd>
-          </div>
-        );
-      })}
+      {indices.map((i, n) => (
+        <div key={n}>
+          <dt>{i.etiquette}</dt>
+          <dd className={classes(i.texte.length > 40 && "bt-indices__long")}>{i.texte}</dd>
+        </div>
+      ))}
     </dl>
   );
 }
 
-/** L’entraînement : la règle, une étape à la fois. */
-function Etapes({ pas, titre }: { pas: PasBlindTest[]; titre: string }) {
+/** Le disque de l’extrait, à moitié sorti de sa pochette. `children` : ce qu’on voit de la pochette. */
+function TeleDisque({ tourne, children }: { tourne: boolean; children: ReactNode }) {
   return (
-    <div className="bt-pas">
-      <p>{titre}</p>
-      <ol>
-        {pas.map((p) => (
-          <li key={p.texte} data-fait={p.fait || undefined}>
-            {p.texte}
-            {p.fait && <Icone nom="coche" />}
-          </li>
-        ))}
-      </ol>
+    <div className="bt-disque" style={{ "--pochette": `${POCHETTE}px` } as CSSProperties}>
+      <div className="bt-vinyle">
+        <svg className={classes(tourne && "bt-vinyle--tourne")} viewBox="0 0 200 200" aria-hidden="true">
+          <circle cx="100" cy="100" r="99" />
+          <path d="M100 16A84 84 0 0 1 184 100M100 184A84 84 0 0 1 16 100M100 32A68 68 0 0 1 168 100M100 168A68 68 0 0 1 32 100" />
+          <circle className="bt-vinyle__rond" cx="100" cy="100" r="36" />
+        </svg>
+      </div>
+      <div className="bt-pochette">{children}</div>
+    </div>
+  );
+}
+
+/** Hauteur de chaque barre au repos, en % : une silhouette de musique, pas des plots alignés. */
+const REPOS = [34, 58, 82, 52, 94, 66, 40];
+
+function Egaliseur({ actif }: { actif: boolean }) {
+  return (
+    <div className={`bt-egaliseur${actif ? " bt-egaliseur--actif" : ""}`} aria-hidden="true">
+      {REPOS.map((h, i) => (
+        <i key={i} style={{ transform: `translateY(${100 - h}%)`, animationDelay: `-${(i * 617) % 1300}ms`, animationDuration: `${520 + ((i * 89) % 380)}ms` }} />
+      ))}
+    </div>
+  );
+}
+
+/** Taille du titre, en px : le plus long mot tient sur une ligne, le tout sur trois. Mesurée sur les titres du catalogue. */
+const tailleTitre = (t: string) => Math.round(Math.min(190, 1580 / Math.max(...t.split(/\s/).map((mot) => mot.length)), 640 / Math.sqrt(t.length)));
+
+/** La réponse, au même endroit : la pochette s’ouvre comme un œil, le titre saute, ceux qui l’avaient aussi. */
+function TeleReponse({ v, joueurs, tourne }: { v: Revelation; joueurs: readonly JoueurPublic[]; tourne: boolean }) {
+  const ouverte = useApresLaTele(SILENCE_MS);
+  const { oeuvre, titre, artiste, annee, pochette } = v.morceau;
+  const affiche = oeuvre ?? titre;
+  const qui = oeuvre ? `«\u00a0${titre}\u00a0», ${artiste}` : artiste;
+  const gagnants = ouverte ? v.pointsManche.filter((p) => p.points > 0).map((p) => p.joueurId) : [];
+  const mots = new Map<string, ReactNode>();
+  if (ouverte) {
+    for (const { joueurId, points, trouve } of v.pointsManche) mots.set(joueurId, <>{points > 0 && `+${nombre(points)}`}<span className="sr-only"> {resumeTrouve(trouve, v.categorie.ecran)}</span></>);
+  }
+  return (
+    <>
+      <div className={classes("bt-scene", v.entrainement && "bt-scene--essai")}>
+        {ouverte && (
+          <div className="bt-texte bt-reponse" style={{ "--tv-titre": `${tailleTitre(affiche)}px` } as CSSProperties}>
+            <BlocTitre titre={affiche} sousTitre={<><span className={classes("bt-artiste", (oeuvre || qui.length > 22) && "bt-artiste--long")}>{qui}</span><span className="sr-only">, {annee}</span></>} />
+          </div>
+        )}
+        <TeleDisque tourne={tourne}><div className="bt-devoile"><CadreMedia src={pochette} taille={POCHETTE} repli={<Egaliseur actif={tourne} />} /></div></TeleDisque>
+      </div>
+      <Colline
+        joueurs={joueurs.filter((j) => v.pointsManche.some((p) => p.joueurId === j.id))}
+        faits={new Set(gagnants)}
+        mots={mots}
+        regard="decu"
+        vers={ouverte ? undefined : LA_POCHETTE}
+        regards={new Map(gagnants.map((id): [string, Regard] => [id, "clin"]))}
+      />
+    </>
+  );
+}
+
+/** Les scores, à la moitié de la partie et à la fin. `children` : ce que les lecteurs d’écran disent de plus. */
+function TeleClassement({ titre, scores, joueurs, issue, children }: { titre: string; scores: { joueurId: string; score: number }[]; joueurs: readonly JoueurPublic[]; issue?: IssueMiniJeu; children: ReactNode }) {
+  return (
+    <div className="bt-classement">
+      <BlocTitre titre={titre} />
+      <p className="sr-only">{children}</p>
+      <Classement
+        variante="ecran"
+        issue={issue}
+        lignes={scores.flatMap((c) => {
+          const joueur = joueurs.find((j) => j.id === c.joueurId);
+          return joueur ? [{ joueur, valeur: nombre(c.score) }] : [];
+        })}
+      />
     </div>
   );
 }

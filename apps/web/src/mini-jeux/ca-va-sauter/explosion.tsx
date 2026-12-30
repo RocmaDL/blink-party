@@ -9,7 +9,7 @@ import { useEffect, useRef } from "react";
 const alea = (n: number): number => Math.abs(Math.sin(n * 127.1 + 11.7) * 43758.5) % 1;
 
 /** Un contour de fumée : une ellipse faite de grosses bouffées inégales. */
-function bouffees(cx: number, cy: number, rx: number, ry: number, nombre: number, graine: number): string {
+export function bouffees(cx: number, cy: number, rx: number, ry: number, nombre: number, graine: number): string {
   const points = Array.from({ length: nombre }, (_, i) => {
     const a = ((i + 0.5 * alea(graine + i)) / nombre) * 2 * Math.PI;
     const r = 0.9 + 0.2 * alea(graine * 3 + i * 7);
@@ -51,6 +51,7 @@ const GUEULE = { trou: "M520 520Q960 290 1400 520 1440 640 1290 706 960 760 630 
 export function TeleEnfer() {
   return (
     <div className="cvs-tele-enfer" aria-hidden="true">
+      <svg viewBox="0 0 1920 1080"><path d="M-320-320H2240V1400H-320Z" fill="var(--j-tomate)" /><ellipse cx="960" cy="690" rx="1010" ry="650" fill="var(--c-store)" /></svg>
       <svg className="cvs-tele-colonne" viewBox="0 0 1920 1080">
         <path d="M640 1080C800 960 800 760 700 560H1220C1120 760 1120 960 1280 1080Z" fill="var(--c-rue)" />
         <path d="M740 1080C860 940 850 780 790 580H1130C1070 780 1060 940 1180 1080Z" fill="var(--j-tomate)" />
@@ -77,7 +78,7 @@ export function TeleEnfer() {
       </svg>
       <svg className="cvs-tele-flammes" viewBox="0 0 1920 1080"><path d={FEU.loin} fill="var(--j-tomate)" /></svg>
       <svg className="cvs-tele-flammes cvs-tele-flammes--pres" viewBox="0 0 1920 1080"><path d={FEU.pres} fill="var(--c-cueillette)" /></svg>
-      <svg className="cvs-tele-sol" viewBox="0 0 1920 1080"><path d={NUAGE.sol} fill="var(--c-rue)" /></svg>
+      <svg viewBox="0 0 1920 1080"><path d={NUAGE.sol} fill="var(--c-rue)" /></svg>
     </div>
   );
 }
@@ -97,6 +98,8 @@ export function TeleBrasier() {
 
 const TOILE = { large: 960, haut: 540 };
 const DEBRIS_S = 3.2;
+/** La dernière boule, celle de fumée, a commencé à grossir (`BOULES`). */
+const FUMEE_S = 0.44;
 
 /** Des gravats, des braises et du verre projetés vers nous. Quelques-uns frôlent l’écran. Rien en mouvement réduit. */
 export function TeleDebris({ force }: { force: number }) {
@@ -107,14 +110,15 @@ export function TeleDebris({ force }: { force: number }) {
     if (!el || !c || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const style = getComputedStyle(el);
     const teintes = ["--c-rue", "--c-nuit", "--c-rue", "--c-store", "--c-cueillette", "--c-lampe"].map((n) => style.getPropertyValue(n).trim());
-    const debris = Array.from({ length: Math.round(40 + 120 * force) }, (_, i) => {
+    // Ils jaillissent de la fumée noire, peu nombreux mais gros : une nuée sombre devant le feu clair clignoterait plus de trois fois par seconde.
+    const debris = Array.from({ length: Math.round(24 + 48 * force) }, (_, i) => {
       const angle = Math.random() * 6.28;
       const frole = i % 9 === 0;
       const verre = i % 6 === 5;
       const cotes = verre ? 3 : 5 + (i % 3);
       return {
         dx: Math.cos(angle), dy: Math.sin(angle) - 0.35, v: 180 + Math.random() * 520 * (0.6 + 0.6 * force),
-        taille: verre ? 6 + Math.random() * 8 : 4 + Math.random() * 13, frole, retard: frole ? Math.random() * 1.6 : 0, vers: frole ? 4 + 4 * force : Math.random() * 0.8, chute: 90 + Math.random() * 240, tour: (Math.random() - 0.5) * 16,
+        taille: verre ? 8 + Math.random() * 10 : 8 + Math.random() * 14, frole, retard: FUMEE_S + (frole ? Math.random() * 1.4 : 0), vers: frole ? 4 + 4 * force : Math.random() * 0.8, chute: 90 + Math.random() * 240, tour: (Math.random() - 0.5) * 16,
         // Un éclat de verre est long et pointu ; une pierre, cabossée.
         coins: Array.from({ length: cotes }, (_, k) => ({ a: ((k + Math.random() * 0.5) / cotes) * 6.28, r: verre ? (k ? 0.5 : 1.9) : 0.55 + Math.random() * 0.5 })), teinte: teintes[i % teintes.length] as string,
       };
@@ -125,7 +129,6 @@ export function TeleDebris({ force }: { force: number }) {
       const s = Math.max(0, (t - debut) / 1000);
       c.clearRect(0, 0, TOILE.large, TOILE.haut);
       if (s > DEBRIS_S) return;
-      c.globalAlpha = Math.min(1, (DEBRIS_S - s) * 2);
       for (const d of debris) {
         const age = s - d.retard;
         if (age < 0) continue;
@@ -133,7 +136,8 @@ export function TeleDebris({ force }: { force: number }) {
         const pres = 1 + d.vers * age * 1.6;
         // Ceux qui nous frôlent grossissent et sortent de l’image en un quart de seconde : jamais une masse qui cache la bête.
         const ecart = d.v * elan * (d.frole ? pres : 1 + d.vers * age * 0.3);
-        const r = d.taille * pres;
+        // À la fin, ils rapetissent : jamais une pierre à moitié transparente sur le mot.
+        const r = d.taille * pres * Math.min(1, (DEBRIS_S - s) * 3);
         const x = TOILE.large / 2 + d.dx * ecart;
         const y = TOILE.haut / 2 + d.dy * ecart + d.chute * age * age;
         if (x < -r || x > TOILE.large + r || y < -r || y > TOILE.haut + r) continue;

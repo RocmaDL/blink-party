@@ -120,6 +120,16 @@ export const entreDeuxAlarmes = cadence(SEUILS.panique, 2300, 1060);
 export const entreDeuxPas = cadence(0.5, 2600, 520);
 /** Son grognement dure une seconde et demie : elle reprend à peine son souffle. */
 export const entreDeuxGrognements = cadence(0.7, 7000, 2100);
+/**
+ * Les secousses de toute l’image, pas et pannes ensemble. Un trait d’encre qui va et vient est un éclair, et une seconde n’en montre que
+ * trois au plus (épilepsie) : deux ici, la troisième reste à l’explosion, qui peut venir n’importe quand.
+ */
+export const SECOUSSES_MAX = 2;
+/** Les secousses de la dernière seconde, celle-ci comprise ; `null` s’il y en a déjà trop. */
+export const compterSecousse = (passees: readonly number[], maintenant: number): number[] | null => {
+  const recentes = passees.filter((t) => maintenant - t < 1000);
+  return recentes.length < SECOUSSES_MAX ? [...recentes, maintenant] : null;
+};
 /** L’essaim qui tourne autour de celui qui tient la bombe : la part de mouches déjà là, de 0 à 1. */
 export const essaim = (tension: number): number => Math.round(Math.max(0, (borner(tension) - 0.58) / 0.42) * 100) / 100;
 
@@ -135,8 +145,8 @@ export const cassures = (tension: number): number => CASSURES.filter((c) => born
 /** Les impacts dans la vitre de la télé : un de plus à chaque explosion, et ils restent jusqu’à la fin de la partie. */
 export const impacts = (sautes: number): number => (sautes > 0 ? sautes + 1 : 0);
 
-/** Taille de la bombe : elle gonfle avec la tension, depuis ses pieds, et prend toute la place dans la panique. */
-export const gonfle = (tension: number): number => Math.round((0.86 + 0.18 * borner(tension) + 0.1 * folieDe(tension)) * 1000) / 1000;
+/** Taille de la bombe, depuis ses pieds : elle gonfle avec la tension, et d’un cran de plus dans la panique. Sa pointe s’arrête sous le bandeau. */
+export const gonfle = (tension: number): number => Math.round((1.14 + 0.12 * borner(tension) + 0.1 * folieDe(tension)) * 1000) / 1000;
 /** La grande aiguille de l’horloge de l’apocalypse, en degrés : de moins vingt à presque minuit. Minuit, c’est l’explosion. */
 export const aiguilleMinuit = (tension: number): number => Math.round(-120 + 116 * borner(tension));
 /** L’aiguille du compteur Geiger, en degrés : du calme plat au fond du cadran. */
@@ -181,95 +191,72 @@ export const RAFALE = [0, 400, 420, 60, 90, 50, 90, 50, 260, 90, 60, 60, 60, 120
 /** L’image figée avant le souffle : la même pour la télé, le son et les téléphones. */
 export const FIGE_MS = 400;
 
-// ---------- Le cercle des joueurs, sur la télé ----------
+// ---------- La scène, sur la télé : 1728 × 972 px, toute la zone sûre ----------
 
+/** Un pion debout : le milieu de ses pieds, et le côté de sa boîte. */
 export interface Place {
   x: number;
   y: number;
-  /** Direction depuis la bombe, en degrés : 0 vers le haut, 90 vers la droite. */
-  angle: number;
+  taille: number;
 }
 
-/** Le milieu et les demi-axes de l’ovale où se posent les pions, dans la zone de jeu de la télé (1728 × 972), sous le bandeau. */
-export const CERCLE = { x: 864, y: 555, rx: 714, ry: 325 };
-/** Le centre de la bombe, au repos : au-dessus du mot tapé, qui a toujours la même place. */
-export const BOMBE = { x: 864, y: 418 };
+export const LARGE = 1728;
 /** Le bandeau « Au tour de… » finit ici. */
 export const HAUT = 120;
-/** Le mot tapé : un cartouche fixe, sous la bombe. L’œil sait où lire, même quand tout tremble. */
-export const MOT = { haut: 648, bas: 728, large: 880 };
+/** Le mot tapé : une carte qui ne bouge jamais, en bas au milieu. L’œil sait où lire, même quand tout tremble. */
+export const MOT = { gauche: 484, haut: 850, large: 760 };
+/** Celui qui a la bombe la porte sur la tête, immense ; la carte du mot lui cache les pieds. */
+export const PORTEUR: Place = { x: LARGE / 2, y: 930, taille: 400 };
+/** Où sont les pieds de la bombe : sur sa tête, ou par terre en duel et quand personne ne l’a encore. */
+export const PIEDS = { portee: 640, posee: 846 };
+/** Par terre, elle a la place de grandir. */
+export const POSEE = 1.24;
 
-const angleVers = (x: number, y: number): number => (Math.atan2(x - BOMBE.x, BOMBE.y - y) * 180) / Math.PI;
-
-/**
- * Place des joueurs autour de la bombe, dans le sens des aiguilles d’une montre. Le départ est décalé d’un demi-pas :
- * jamais personne juste au-dessus de la bombe, sous le bandeau. L’ovale est écarté vers les côtés : personne sur le mot tapé.
- */
-export function placesDuCercle(nombre: number): Place[] {
-  return Array.from({ length: nombre }, (_, i) => {
-    const t = ((i + 0.5) / nombre) * 2 * Math.PI;
-    const x = Math.round(CERCLE.x + Math.sign(Math.sin(t)) * Math.sqrt(Math.abs(Math.sin(t))) * CERCLE.rx);
-    const y = Math.round(CERCLE.y - Math.cos(t) * CERCLE.ry);
-    return { x, y, angle: angleVers(x, y) };
-  });
-}
-
-/** Le duel : les deux derniers face à face, la bombe entre eux, les autres en bas, petits, qui regardent. */
-export const DUEL = { bond: 150, ecart: 590, y: 540, spectateurs: 890, pas: 118 };
-
-/** `survivants` : la place dans le cercle des deux derniers. Le plus à gauche des deux reste à gauche. */
-export function placesDuDuel(places: Place[], survivants: [number, number]): Place[] {
-  const [a, b] = survivants;
-  const gauche = (places[a]?.x ?? 0) <= (places[b]?.x ?? 0) ? a : b;
-  const autres = places.map((_, i) => i).filter((i) => i !== a && i !== b);
-  return places.map((_, i) => {
-    if (i === a || i === b) return { x: CERCLE.x + (i === gauche ? -DUEL.ecart : DUEL.ecart), y: DUEL.y, angle: i === gauche ? -90 : 90 };
-    return { x: CERCLE.x + Math.round((autres.indexOf(i) - (autres.length - 1) / 2) * DUEL.pas), y: DUEL.spectateurs, angle: 180 };
-  });
-}
-
-/** Le bond de la bombe vers celui qui la reçoit, depuis le centre. */
-export function bondVers(place: Place): { x: number; y: number } {
-  const dx = place.x - BOMBE.x;
-  // Vers un joueur du haut, un bond trop long passerait devant son nom.
-  return { x: Math.round(dx * (place.y < 380 ? 0.06 : 0.15)), y: Math.round(Math.min(6, Math.max(-6, (place.y - BOMBE.y) * 0.03))) };
-}
-
-/** Le bas d’un pion est à cette distance sous le point où il est posé ; il grandit vers le haut. */
-export const PIED = 38;
-
-/** Le gros plan de la panique : de combien grandit le joueur visé, sans toucher ni le bandeau ni le mot tapé. */
-export function grosPlan(place: Place, pion: number): number {
-  const pied = place.y + PIED;
-  const sousLeBandeau = (pied - HAUT - 14) / pion;
-  const aCote = ((Math.abs(place.x - CERCLE.x) - MOT.large / 2 - 8) * 2) / pion;
-  const dessous = pied > MOT.haut ? (pied - MOT.bas - 8) / pion : Infinity;
-  return Math.round(Math.max(1, Math.min(1.8, sousLeBandeau, Math.max(aCote, dessous))) * 100) / 100;
-}
-
-/** Le même angle, écrit pour que l’aiguille y aille en avançant : elle tourne toujours dans le sens du jeu. */
-export function angleSuivant(precedent: number, cible: number): number {
-  const avance = (((cible - precedent) % 360) + 360) % 360;
-  return avance < 0.5 || avance > 359.5 ? precedent : precedent + avance;
-}
-
-/** Où s’arrête l’aiguille : contre la bombe, plus loin sur les côtés, où la pancarte dépasse. */
-export function rayonAiguille(angle: number): number {
-  const a = (angle * Math.PI) / 180;
-  return Math.round(1 / Math.hypot(Math.sin(a) / 262, Math.cos(a) / 178));
-}
+/** Un côté de la scène selon combien s’y tiennent : la colline du bas d’abord, contre le milieu, puis celle du haut. L’autre côté est son miroir. */
+export type Cotes = readonly { taille: number; ou: readonly (readonly [number, number])[] }[];
+const COTES: Cotes = [
+  { taille: 0, ou: [] },
+  { taille: 300, ou: [[262, 802]] },
+  { taille: 250, ou: [[312, 812], [200, 486]] },
+  { taille: 220, ou: [[378, 800], [142, 858], [240, 472]] },
+  { taille: 206, ou: [[372, 800], [142, 858], [142, 506], [372, 444]] },
+];
 
 /**
- * Taille des lettres de la bombe : 112 px, moins pour les plus larges (« MON »), qui toucheraient les mains sur la pancarte.
- * Largeurs lues dans la police des titres, en part de la taille ; 316 px libres entre les deux mains.
+ * Ceux qui attendent la bombe, dans l’ordre où elle leur arrive : le prochain en bas à gauche, tout contre elle, puis le tour de la
+ * scène, et celui qui vient de s’en débarrasser en bas à droite. À chaque passage, la file avance d’un cran. La roulette à tartes a
+ * ses propres `cotes`.
  */
+export function placesDeLaFile(nombre: number, cotes = COTES): Place[] {
+  const gauche = Math.ceil(nombre / 2);
+  const taille = cotes[gauche]?.taille ?? 0;
+  const cote = (n: number): Place[] => (cotes[n]?.ou ?? []).map(([x, y]) => ({ x, y, taille }));
+  return [...cote(gauche), ...cote(nombre - gauche).reverse().map((p) => ({ ...p, x: LARGE - p.x }))];
+}
+
+/** En s’écartant de la bombe, personne ne sort de l’image, ni le nom de douze lettres sous ses pieds (284 px au plus large). */
+export const BORD = 142;
+
+/** Le duel : les deux derniers face à face, aussi grands l’un que l’autre, la bombe entre eux. `bond` : elle se jette vers celui qui l’a. */
+export const DUEL = { ecart: 630, y: 800, taille: 430, bond: 34 };
+export const placeDuDuel = (aGauche: boolean): Place => ({ x: LARGE / 2 + (aGauche ? -DUEL.ecart : DUEL.ecart), y: DUEL.y, taille: DUEL.taille });
+
+/** Les sautés, couchés au ras de l’écran, de part et d’autre du mot, le premier tout contre lui. `rang` : leur ordre de départ, depuis 0. */
+export const placeCouche = (rang: number): Place => {
+  const x = 330 - 118 * Math.floor(rang / 2);
+  return { x: rang % 2 ? LARGE - x : x, y: 974, taille: 124 };
+};
+
+/** Taille des lettres sur la pancarte : elles la remplissent, et les plus larges (« MON ») se serrent entre les deux mains. */
+export const LETTRES_MAX = 154;
 export function tailleDesLettres(lettres: string): number {
-  const large = [...lettres].reduce((s, l) => s + (l === "W" ? 1.39 : l === "M" ? 1.26 : l === "I" ? 0.37 : 0.98), 0);
-  return Math.min(112, Math.floor(314 / large));
+  // Largeurs lues dans la police des titres, en part de la taille ; 332 px libres entre les deux mains.
+  const large = [...lettres].reduce((s, l) => s + (({ W: 1, M: 0.95, I: 0.46, O: 0.73, Q: 0.75, X: 0.72 } as Record<string, number>)[l] ?? 0.7), 0);
+  return Math.min(LETTRES_MAX, Math.floor(332 / large));
 }
 
-/** Taille du mot tapé, dans son cartouche : de 72 px à 46 px pour 25 lettres, toujours plus que le plancher de la télé. */
-export const tailleDuMot = (longueur: number): number => (longueur <= 12 ? 72 : longueur <= 17 ? 58 : 46);
+/** Taille du mot tapé, sur sa carte : de 88 px à 42 px pour 25 lettres. Les mots les plus larges du dictionnaire y tiennent (« COGNITIVOCOMPORTEMENTAUX »). */
+export const tailleDuMot = (longueur: number): number => (longueur <= 9 ? 88 : longueur <= 12 ? 72 : longueur <= 15 ? 60 : 42);
 
 /** Pourquoi le mot est refusé, en trois mots pour la télé et en une phrase pour le téléphone. */
 export type Raison = "lettres" | "inconnu" | "deja_dit";

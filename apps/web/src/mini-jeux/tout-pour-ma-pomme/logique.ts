@@ -2,6 +2,7 @@
 // Fonctions pures, testées dans ../tout-pour-ma-pomme.test.ts. Le serveur seul compte les pièces.
 
 import type { ChoixPomme, IdJoueur, MainPomme, VueTelePomme, VueTelephonePomme } from "@blink/shared";
+import type { Regard } from "../../da";
 import { pluriel } from "../../lib/format";
 
 export type VueJeu = Extract<VueTelephonePomme, { etape: "jeu" }>;
@@ -34,11 +35,11 @@ export const optionsChoix = (v: Pick<VueJeu, "coffre" | "part">): [OptionPomme, 
 /** La règle, toujours sous les deux boutons : ce qui arrive aux voleurs trop nombreux. */
 export const rappelVoleurs = (mise: number): string => `À plusieurs à rafler\u00a0: ${enPieces(mise)} de moins chacun, et le coffre va à ceux qui partagent.`;
 
-/** Les trois fins possibles d’un coffre : tout le jeu est là. Montrées à la télé pendant l’intro. */
-export const ISSUES: readonly { mains: readonly ChoixPomme[]; quand: string; alors: string }[] = [
-  { mains: ["partage"], quand: "Tout le monde partage", alors: "Parts égales" },
-  { mains: ["rafle"], quand: "Une seule personne rafle", alors: "Elle prend tout le coffre" },
-  { mains: ["rafle", "rafle"], quand: "Plusieurs personnes raflent", alors: "Elles perdent, le coffre va aux autres" },
+/** Les trois fins possibles d’un coffre : tout le jeu est là. À la télé, pendant l’intro, `mains` dessine la table et remplace `quand`. */
+export const ISSUES: readonly { mains: readonly ChoixPomme[]; quand: string; alors: string; suite?: string }[] = [
+  { mains: ["partage", "partage", "partage"], quand: "Tout le monde partage", alors: "Parts égales" },
+  { mains: ["partage", "rafle", "partage"], quand: "Une seule personne rafle", alors: "Tout pour sa pomme" },
+  { mains: ["rafle", "partage", "rafle"], quand: "Plusieurs personnes raflent", alors: "Perdu\u00a0!", suite: "Le coffre va aux autres" },
 ];
 
 // ---------- Le bilan ----------
@@ -60,16 +61,24 @@ export function bilanDe(v: VueJeu, nomDe: NomDe): Bilan {
   const { choix } = mien;
   switch (verdict.issue) {
     case "partage":
-      return { choix, titre: "Coffre partagé", texte: "Personne n’a raflé. La confiance, ça rapporte." };
+      return { choix, titre: "Coffre partagé", texte: "Personne n’a raflé." };
     case "rafle":
       return choix === "rafle" ? { choix, titre: "Tout pour ta pomme\u00a0!", texte: "Personne d’autre n’a osé." } : { choix, titre: "Coffre vide", texte: tout ?? "" };
     case "voleurs":
       return choix === "rafle"
-        ? { choix, titre: "Trop de voleurs\u00a0!", texte: `Vous étiez ${voleurs.length} à rafler.${v.gain === 0 ? " Tu n’avais rien à perdre." : ""}` }
-        : { choix, titre: voleurs.length === verdict.mains.length - 1 ? "Le coffre est pour toi" : "Le coffre est pour les honnêtes", texte: `Ils étaient ${voleurs.length} à rafler\u00a0: ils se sont gênés.` };
+        ? { choix, titre: "Trop de voleurs\u00a0!", texte: `Vous étiez ${voleurs.length} à rafler.${v.gain === 0 ? " Tu\u00a0n’avais rien à perdre." : ""}` }
+        : { choix, titre: voleurs.length === verdict.mains.length - 1 ? "Le coffre est pour toi" : "Le coffre est pour les honnêtes", texte: `Ils étaient ${voleurs.length} à rafler.` };
     case "personne":
-      return { choix, titre: "Tout le monde a raflé\u00a0!", texte: `Le coffre se referme.${v.gain === 0 ? " Tu n’avais rien à perdre." : ""}` };
+      return { choix, titre: "Tout le monde a raflé\u00a0!", texte: `Le coffre se referme.${v.gain === 0 ? " Tu\u00a0n’avais rien à perdre." : ""}` };
   }
+}
+
+// ---------- La tête qu’ils font ----------
+
+/** La tête de chacun, sa cloche levée. Seul à rafler, il jubile et les autres sont déçus ; à plusieurs, c’est l’inverse. Qui n’a rien choisi dort. */
+export function humeurs(mains: readonly MainPomme[]): Map<IdJoueur, Regard> {
+  const seul = mains.filter((x) => x.choix === "rafle").length === 1;
+  return new Map(mains.map(({ joueurId, choix, aChoisi }): [IdJoueur, Regard] => [joueurId, !aChoisi ? "dort" : choix === "rafle" ? (seul ? "malin" : "decu") : seul ? "decu" : "clin"]));
 }
 
 // ---------- Télé de secours : lever les cloches ----------

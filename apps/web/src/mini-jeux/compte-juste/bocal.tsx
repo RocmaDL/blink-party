@@ -17,11 +17,10 @@ export interface Forme {
   /** Diamètre d’une pièce quand il y en a peu. */
   piece: number;
 }
-/** Le bocal en grand (pot ouvert), à côté des réponses, sous la question, et celui où tombent les pièces. */
-export const GRAND: Forme = { largeur: 900, hauteur: 630, coin: 120, col: 330, piece: 104 };
-export const REPONSE: Forme = { largeur: 480, hauteur: 540, coin: 92, col: 176, piece: 80 };
-export const QUESTION: Forme = { largeur: 620, hauteur: 420, coin: 96, col: 226, piece: 72 };
-export const CHUTE: Forme = { largeur: 800, hauteur: 400, coin: 104, col: 330, piece: 72 };
+/** Le pot plein, aussi grand que la scène ; un pot plus bas quand les pièces tombent dedans ou qu’il y en a peu ; celui de l’introduction. */
+export const GRAND: Forme = { largeur: 1080, hauteur: 440, coin: 124, col: 400, piece: 104 };
+export const BAS: Forme = { largeur: 860, hauteur: 340, coin: 108, col: 330, piece: 96 };
+export const INTRO: Forme = { largeur: 480, hauteur: 540, coin: 92, col: 176, piece: 80 };
 
 // ---------- Images ----------
 
@@ -104,7 +103,12 @@ function entasser(n: number, f: Forme, graine: number): { taille: number; places
 /** Durée du compte à la révélation, et son départ une fois la toile levée. */
 export const COMPTE_MS = 1_100;
 export const COMPTE_DEPART_MS = 340;
-const VAGUES = 20;
+/** Colline met une demi-seconde à poser un mot : partis à cet instant, les nombres dits tombent juste après le bon. */
+export const DITES_MS = COMPTE_DEPART_MS + COMPTE_MS - 540;
+/** Une seconde après le bon nombre, le plus proche bondit et les points tombent. */
+export const VERDICT_MS = COMPTE_DEPART_MS + COMPTE_MS + 1_000;
+/** Dix, pas plus : à huit, l’équipe a déjà 24 mouvements en cours, et la règle en permet 40. */
+const VAGUES = 10;
 
 /**
  * Le contenu du pot : autant de pièces dessinées qu’annoncées (la salle peut recompter), et des dés mêlés dedans.
@@ -174,7 +178,7 @@ function corps({ largeur: l, hauteur: h, coin, col }: Forme): string {
 function Arriere({ f }: { f: Forme }) {
   const c = f.largeur / 2;
   return (
-    <svg className="cj-trace" viewBox={`0 0 ${f.largeur} ${f.hauteur}`} aria-hidden="true">
+    <svg className="cj-trace" width={f.largeur} height={f.hauteur} viewBox={`0 0 ${f.largeur} ${f.hauteur}`} aria-hidden="true">
       <ellipse cx={c - 34} cy={f.hauteur - 4} rx={c + 26} ry="30" fill="var(--c-nuit)" opacity="0.42" />
       <path d={corps(f)} fill="var(--c-outremer)" fillOpacity="0.86" stroke="var(--c-nuit)" strokeWidth="18" strokeLinejoin="round" />
       <path d={corps(f)} fill="none" stroke="var(--c-brume)" strokeWidth="7" strokeLinejoin="round" />
@@ -190,7 +194,7 @@ function Avant({ f }: { f: Forme }) {
   const c = l / 2;
   const bord = `M${c - col} 34A${col} 26 0 0 0 ${c + col} 34`;
   return (
-    <svg className="cj-trace" viewBox={`0 0 ${l} ${h}`} aria-hidden="true">
+    <svg className="cj-trace" width={l} height={h} viewBox={`0 0 ${l} ${h}`} aria-hidden="true">
       <path d={bord} fill="none" stroke="var(--c-nuit)" strokeWidth="28" strokeLinecap="round" />
       <path d={bord} fill="none" stroke="var(--c-argent)" strokeWidth="14" strokeLinecap="round" />
       <g fill="none" stroke="var(--c-lampe)" strokeLinecap="round">
@@ -217,7 +221,7 @@ function Toile({ f, troue = false }: { f: Forme; troue?: boolean }) {
   const enBas = (i: number) => gauche - 4 + ((droite - gauche + 8) * i) / BANDES;
   const bande = (a: number, b: number) => `M${enHaut(a)} 40C${enHaut(a)} 116 ${enBas(a)} 96 ${enBas(a)} 186V${bas + 30}H${enBas(b)}V186C${enBas(b)} 96 ${enHaut(b)} 116 ${enHaut(b)} 40Z`;
   return (
-    <svg className="cj-trace" viewBox={`0 0 ${l} ${h}`} aria-hidden="true">
+    <svg className="cj-trace" width={l} height={h} viewBox={`0 0 ${l} ${h}`} aria-hidden="true">
       <clipPath id={id}><path d={contour} /></clipPath>
       <path d={contour} fill="var(--c-lampe)" stroke="var(--c-nuit)" strokeWidth="18" strokeLinejoin="round" />
       <g clipPath={`url(#${id})`}>
@@ -237,7 +241,7 @@ function Bourrelet({ f }: { f: Forme }) {
   const c = f.largeur / 2;
   const d = `M${c - f.col - 6} 62A${f.col + 4} 26 0 0 0 ${c + f.col + 6} 62`;
   return (
-    <svg className="cj-trace" viewBox={`0 0 ${f.largeur} ${f.hauteur}`} aria-hidden="true">
+    <svg className="cj-trace" width={f.largeur} height={f.hauteur} viewBox={`0 0 ${f.largeur} ${f.hauteur}`} aria-hidden="true">
       <path d={d} fill="none" stroke="var(--c-nuit)" strokeWidth="38" strokeLinecap="round" />
       <path d={d} fill="none" stroke="var(--c-store)" strokeWidth="22" strokeLinecap="round" />
     </svg>
@@ -245,17 +249,17 @@ function Bourrelet({ f }: { f: Forme }) {
 }
 
 /**
- * Le bocal entier. `toile` : absente (ouvert), posée (fermé), ou animée ; `delais` la lève puis la rabat, ou la lève seulement.
+ * Le bocal entier. `toile` : posée (fermé), qui bouge (`delais` la lève puis la rabat), qui se lève, ou qui cligne sans fin.
  * `children` : ce qui est dedans, entre l’arrière et l’avant du verre.
  */
-export function Bocal({ forme, toile = "absente", delais, troue, etiquette, children }: { forme: Forme; toile?: "absente" | "posee" | "bouge" | "leve"; delais?: string; troue?: boolean; etiquette?: ReactNode; children?: ReactNode }) {
+export function Bocal({ forme, toile, delais, troue, etiquette, children }: { forme: Forme; toile: "posee" | "bouge" | "leve" | "cligne"; delais?: string; troue?: boolean; etiquette?: ReactNode; children?: ReactNode }) {
   return (
     <div className="cj-bocal" style={{ width: forme.largeur, height: forme.hauteur }} aria-hidden={etiquette ? undefined : true}>
       <Arriere f={forme} />
       {children}
       <Avant f={forme} />
-      {toile !== "absente" && <div className={`cj-toile cj-toile--${toile}`} style={{ animationDelay: delais }}><Toile f={forme} troue={troue} /></div>}
-      {toile !== "absente" && <Bourrelet f={forme} />}
+      <div className={`cj-toile cj-toile--${toile}`} style={{ animationDelay: delais }}><Toile f={forme} troue={troue} /></div>
+      <Bourrelet f={forme} />
       {etiquette && <p className="cj-etiquette" style={toile === "bouge" ? { animationDelay: delais?.split(",")[0] } : undefined} data-bouge={toile === "bouge" || undefined} data-troue={troue || undefined}>{etiquette}</p>}
     </div>
   );
@@ -263,11 +267,11 @@ export function Bocal({ forme, toile = "absente", delais, troue, etiquette, chil
 
 // ---------- Le décor ----------
 
-/** L’établi devant les collines du Potager. Le dessin est toujours là ; la photo du plateau se pose dessus une fois chargée. `voile` : en retrait, derrière du texte. */
-export function Decor({ voile, children }: { voile?: "question" | "classement"; children?: ReactNode }) {
+/** L’établi devant les collines du Potager. Le dessin est toujours là ; la photo du plateau se pose dessus une fois chargée. */
+export function Decor({ children }: { children?: ReactNode }) {
   const photo = useImage(IMAGES.fond);
   return (
-    <div className={voile ? `cj-decor cj-decor--${voile}` : "cj-decor"} aria-hidden="true">
+    <div className="cj-decor" aria-hidden="true">
       {photo ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={IMAGES.fond} alt="" />

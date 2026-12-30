@@ -1,30 +1,38 @@
-/* Mini-jeu « Compte juste » : écrans Télé (canevas 1920 × 1080). L’établi, le bocal, sa toile et ses pièces ; le reste vient de la bibliothèque. */
+/* Mini-jeu « Compte juste » : écrans Télé (canevas 1920 × 1080). Le bocal, sa toile et ses pièces ; le reste vient de la bibliothèque. */
 
-/* Le décor remplit l’écran, derrière la zone de jeu (150 px en haut, marges sûres sur les autres bords). */
-.cj-decor { position: absolute; left: calc(-1 * var(--tv-marge-x)); right: calc(-1 * var(--tv-marge-x)); bottom: calc(-1 * var(--tv-marge-y)); height: 1080px; }
-.cj-decor > img, .cj-decor > svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
-.cj-decor--question::after, .cj-decor--classement::after { content: ""; position: absolute; inset: 0; background: var(--c-nuit); opacity: 0.4; }
-.cj-decor--classement::after { opacity: 0.8; }
-.cj-decor ~ * { position: relative; }
+/* Le pot est au sommet de la colline, l’équipe à son pied. */
+.cj-scene { position: absolute; inset: 0; }
+.cj-pot { transform-origin: 50% 100%; transition: scale 420ms var(--courbe-rebond); }
+.cj-sorties { position: absolute; left: 50%; bottom: 382px; }
 
-.cj-score { display: inline-block; }
-.cj-unite { display: inline-block; min-width: 2.75ch; text-align: left; }
+/* La consigne, puis la question, puis le nombre : une seule phrase, toujours à la même place. */
+.cj-phrase { position: absolute; z-index: 1; inset: 0 0 auto; animation: bp-monte 420ms 120ms var(--courbe-sortie) backwards; }
+.cj-scene--saisie { --tv-titre: 92px; }
+.cj-repere { margin: 0; font: 800 var(--tv-texte)/1.1 var(--police-titre); color: var(--texte-doux); }
+/* De part et d’autre du pot : ce qu’il vaut, et le temps des dix dernières secondes. */
+.cj-valeur { position: absolute; left: 0; top: 264px; margin: 0; font: 800 132px/1 var(--police-titre); animation: bp-saute 520ms 480ms var(--courbe-ressort) backwards; }
+.cj-temps { position: absolute; right: 0; top: 260px; }
 
-/* Dans le cadre de l’introduction, il s’arrête aux coins du cadre (24 px de marge intérieure). */
-.cj-intro { position: relative; width: calc(100% + 48px); height: calc(100% + 48px); margin: -24px; border-radius: var(--r-panneau); overflow: hidden; }
-.cj-intro .cj-decor { inset: 0; height: auto; }
-.cj-intro .cj-bocal { left: 50%; bottom: 36px; transform: translateX(-50%) scale(0.66); transform-origin: bottom; }
+.cj-scene--revelation { --tv-affiche: 226px; }
+/* Le nombre se pose : il rebondit une fois, puis chacun montre le sien. */
+.cj-scene--revelation .cj-phrase { animation: bp-chiffre 420ms 1440ms var(--courbe-ressort); }
+/* Au verdict, le plus proche bondit avec son nombre sur la tête (le bond de Colline, au même instant), et ses points le
+   coiffent quand il retombe. */
+.cj-mot { display: grid; justify-items: center; margin-bottom: -4px; font-size: 56px; } /* au milieu, le gain passe sous l’ombre du pot */
+.cj-mot__dit { position: relative; }
+.cj-mot__dit > svg { position: absolute; left: calc(100% + 4px); top: 0; }
+.cj-mot__gain { transform-origin: 50% 100%; animation: bp-saute 520ms 720ms var(--courbe-ressort) backwards; }
+.cj-mot--autre > .cj-mot__dit { opacity: 0.78; }
+.cj-mot--premier { line-height: 0.9; animation: bp-colline-bond 700ms calc(100ms + var(--delai) / 4); }
+.cj-mot--premier > .cj-mot__gain { font-size: 82px; line-height: 0.8; animation-delay: 440ms; }
 
-/* Pendant le jeu : le bandeau du tour, puis 828 px pour le pot ou les réponses. */
-.cj-tele { position: relative; height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--e-5); }
-.cj-montre, .cj-cote { position: relative; width: 100%; height: 100%; }
-.cj-cote { height: 828px; } /* design-ok: la hauteur sous le bandeau, pour poser le bocal sur l’établi */
-.cj-minuteur { width: 100%; position: absolute; left: 0; bottom: 0; }
+/* À l’entraînement, le rappel de l’hôte prend les 80 premiers pixels. */
+.cj-scene--essai { --tv-affiche: 176px; }
+.cj-scene--essai .cj-phrase { top: 96px; }
 
-/* Le bocal est posé sur l’établi, au même endroit d’un écran à l’autre. */
-.cj-bocal { position: absolute; bottom: 66px; left: 0; }
-.cj-montre .cj-bocal { left: 50%; transform: translateX(-50%); }
-.cj-trace { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+/* ---------- Le bocal ---------- */
+.cj-bocal { position: relative; }
+.cj-trace { position: absolute; inset: 0; overflow: visible; }
 .cj-objet { position: absolute; display: block; line-height: 0; }
 .cj-image { display: block; background-size: 900% 100%; background-repeat: no-repeat; }
 
@@ -32,48 +40,56 @@
 .cj-toile { position: absolute; inset: 0; transform-origin: 50% 66px; }
 .cj-toile--bouge { animation: cj-leve 320ms var(--courbe-paupiere) both, cj-tombe 320ms var(--courbe-paupiere) forwards; }
 .cj-toile--leve { animation: cj-leve 320ms var(--courbe-paupiere) both; }
+.cj-toile--cligne { animation: cj-cligne 5s 1.2s linear infinite; }
 @keyframes cj-leve { from { transform: none; } to { transform: scale(0.72, 0); } }
 @keyframes cj-tombe { from { transform: scale(0.72, 0); } to { transform: none; } }
+@keyframes cj-cligne { from { transform: none; animation-timing-function: var(--courbe-paupiere); } 7%, 74% { transform: scale(0.72, 0); animation-timing-function: var(--courbe-paupiere); } 81%, to { transform: none; } }
 
-.cj-etiquette { position: absolute; left: 50%; top: 54%; box-sizing: border-box; width: max-content; max-width: 84%; margin: 0; padding: 14px 32px 18px; border: 6px solid var(--c-nuit); border-radius: var(--r-carte); background: var(--c-lampe); color: var(--c-nuit); text-align: center; text-wrap: balance; font: 800 48px/1.12 var(--police-titre); transform: translate(-50%, -50%) rotate(-2deg); } /* design-ok: une étiquette cousue sur la toile */
-.cj-etiquette[data-troue] { top: 44%; font-size: 44px; } /* le trou reste visible dessous */
+/* Une étiquette cousue sur la toile, au trait du dessin. */
+.cj-etiquette { position: absolute; left: 50%; top: 58%; box-sizing: border-box; width: max-content; max-width: 84%; margin: 0; padding: var(--e-3) var(--e-6) var(--e-4); border: 6px solid var(--encre); border-radius: var(--r-carte); background: var(--papier); text-align: center; font: 800 56px/1.1 var(--police-titre); translate: -50% -50%; } /* design-ok: le trait est celui du dessin, l’étiquette est sur la toile */
+.cj-etiquette b { font-size: 88px; line-height: 0.9; }
+.cj-etiquette[data-troue] { top: 46%; padding: 14px var(--e-6) 4px; border-radius: var(--r-touche); font-size: 52px; } /* entre le bourrelet et le trou */
 .cj-etiquette[data-bouge] { animation: cj-efface 120ms linear both; }
 @keyframes cj-efface { to { opacity: 0; } }
 
-/* À la révélation, les pièces s’allument du fond vers le haut ; les réponses arrivent ensuite. */
+/* À la révélation, les pièces s’allument du fond vers le haut. */
 .cj-vague { position: absolute; inset: 0; animation: cj-allume 160ms var(--courbe-sortie) both; }
 .cj-objet--eteint { opacity: 0.4; }
 @keyframes cj-allume { from { opacity: 0.4; } to { opacity: 1; } }
-.cj-apres { animation: cj-arrive 240ms var(--courbe-sortie) 1480ms both; }
-@keyframes cj-arrive { from { opacity: 0; } to { opacity: 1; } }
 
-/* Les pièces qui entrent par le col, ou qui jaillissent du trou et tombent de l’établi. */
-.cj-chute { position: absolute; inset: 0; }
+/* Les pièces qui entrent par le col, ou qui jaillissent du trou et tombent du sommet. */
 .cj-piece { position: absolute; margin-left: -56px; line-height: 0; animation-duration: 640ms; animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.6); animation-fill-mode: both; } /* design-ok: une chute accélère, aucune courbe des jetons ne le fait */
 .cj-piece--entre { top: 80px; animation-name: cj-entre; }
-.cj-piece--sort { bottom: 66px; animation-name: cj-sort; animation-duration: 760ms; animation-timing-function: linear; }
-@keyframes cj-entre { 0% { opacity: 0; transform: translateY(-330px); } 12% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+.cj-piece--sort { bottom: 0; animation-name: cj-sort; animation-duration: 760ms; animation-timing-function: linear; }
+@keyframes cj-entre { 0% { opacity: 0; transform: translateY(-230px); } 12% { opacity: 1; } 100% { opacity: 1; transform: none; } }
 @keyframes cj-sort {
   0% { opacity: 0; transform: scale(0.5); }
   8% { opacity: 1; }
-  20% { transform: translate(calc(var(--cj-x) * 0.2), -56px); }
-  40% { transform: translate(calc(var(--cj-x) * 0.4), -62px); }
-  60% { transform: translate(calc(var(--cj-x) * 0.6), -18px); }
-  80% { transform: translate(calc(var(--cj-x) * 0.8), 76px); }
+  20% { transform: translate(calc(var(--cj-x) * 0.2), -22px); }
+  40% { transform: translate(calc(var(--cj-x) * 0.4), -20px); }
+  60% { transform: translate(calc(var(--cj-x) * 0.6), 14px); }
+  80% { transform: translate(calc(var(--cj-x) * 0.8), 96px); }
   96% { opacity: 1; }
   100% { opacity: 0; transform: translate(var(--cj-x), 260px); }
 }
 
-/* Sur le téléphone, le même pot fermé, en petit : c’est lui qu’il faut regarder à la télé. */
-.cj-mini { position: relative; display: block; width: 186px; height: 126px; margin: var(--e-5) auto 0; }
-.cj-mini .cj-bocal { bottom: 0; transform: scale(0.3); transform-origin: 0 100%; }
+.cj-classement { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--e-5); }
+
+/* ---------- L’introduction, dans le cadre de l’hôte : le pot sur l’établi du Potager, qui s’ouvre et se ferme ---------- */
+/* Le décor va jusqu’aux bords du cadre (14 et 24 px de marge intérieure). */
+.cj-intro { position: relative; width: calc(100% + 48px); height: calc(100% + 28px); margin: -14px -24px; border-radius: inherit; overflow: hidden; }
+.cj-decor { position: absolute; inset: 0; }
+.cj-decor > img, .cj-decor > svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+.cj-intro .cj-bocal { position: absolute; left: 50%; bottom: 36px; transform: translateX(-50%) scale(0.66); transform-origin: bottom; }
 
 /* Version calme : rien ne se déplace. Chaque pièce apparaît au col ou devant le trou, assez longtemps pour être comptée. */
 @media (prefers-reduced-motion: reduce) {
+  .cj-phrase, .cj-valeur, .cj-mot, .cj-mot__gain { animation: none; }
+  .cj-pot { transition: none; }
+  .cj-toile--cligne { animation: none; transform: scale(0.72, 0); }
   .cj-piece { animation-name: cj-calme; animation-duration: 420ms !important; animation-timing-function: linear; }
   .cj-piece--entre { transform: translateY(-190px); }
   .cj-piece--sort { transform: translate(calc(var(--cj-x) * 0.4), 40px); }
-  .cj-apres { animation-delay: 0ms; }
   .cj-vague { animation: none; }
 }
 @keyframes cj-calme { 0%, 100% { opacity: 0; } 15%, 85% { opacity: 1; } }

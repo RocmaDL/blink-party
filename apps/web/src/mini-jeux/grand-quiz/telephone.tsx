@@ -3,61 +3,57 @@
 
 import { useState } from "react";
 import { type IndexChoixQuiz, type MessageGrandQuiz, type VueTelephoneGrandQuiz } from "@blink/shared";
-import { BandeauTour, Choix, EcranCentre, Gabarit, Message, Minuteur } from "../../composants";
+import { BandeauTour, Choix, EcranCentre, Gabarit, Minuteur } from "../../composants";
+import { nombre, rangOrdinal } from "../../lib/format";
+import { useApresLaTele } from "../apres-la-tele";
 import type { PropsMiniJeuTelephone } from "../types";
 import { lireVue } from "../vue";
 import { drapeau, LETTRES, nomQuestion, points } from "./textes";
 import "./grand-quiz.css";
 
 type Question = Extract<VueTelephoneGrandQuiz, { etape: "question" }>;
+type Revelation = Extract<VueTelephoneGrandQuiz, { etape: "revelation" }>;
 
-export function Telephone({ vue, maintenant, envoyer, joueur }: PropsMiniJeuTelephone) {
+export function Telephone({ vue, maintenant, envoyer }: PropsMiniJeuTelephone) {
   const v = lireVue<VueTelephoneGrandQuiz>(vue, ["intro", "attente", "question", "revelation", "resultats"]);
-
-  if (!v || v.etape === "intro") {
-    return (
-      <>
-        <BandeauTour variante="attente" moi={false} consigne="Bientôt la première question" />
-        <EcranCentre variante="intro" joueur={joueur} titre="Grand quiz" note="Regarde la télé">
-          {v?.etape === "intro" ? v.regle : "Quatre réponses, une seule juste."}
+  if (v?.etape === "question") return <TelephoneQuestion key={v.numero} v={v} maintenant={maintenant} envoyer={envoyer} />;
+  return (
+    <>
+      <BandeauTour variante="attente" moi={false} consigne="Regarde la télé" />
+      {!v || v.etape === "intro" ? (
+        <EcranCentre variante="intro" titre="Grand quiz">
+          <span className="sr-only">{v?.regle ?? "Quatre réponses, une seule juste."}</span>
         </EcranCentre>
-      </>
-    );
-  }
-
-  if (v.etape === "attente") {
-    return (
-      <>
-        <BandeauTour variante="attente" moi={false} consigne="Regarde la télé" />
-        <EcranCentre surtitre={nomQuestion(v)} titre={v.categorie} note="Prépare-toi à répondre" />
-      </>
-    );
-  }
-
-  if (v.etape === "revelation") {
-    const titre = v.juste ? "Bonne réponse" : v.maReponse === null ? "Pas de réponse" : "Mauvaise réponse";
-    return (
-      <>
-        <BandeauTour variante="attente" moi={false} consigne="Regarde la télé" />
-        <EcranCentre surtitre={titre} geant={v.points > 0 ? `+${v.points}` : v.juste ? "Juste\u00a0!" : "Raté"} ton={v.juste ? "neutre" : "perte"} note={`${points(v.cumul)} en tout`}>
-          {v.juste ? <>C’était la réponse <b>{LETTRES[v.bonne]}</b>.</> : <>La bonne réponse était la <b>{LETTRES[v.bonne]}</b>{v.maReponse === null ? "." : `, tu as touché la ${LETTRES[v.maReponse]}.`}</>}
+      ) : v.etape === "attente" ? (
+        <EcranCentre variante="intro" titre={v.categorie} note={nomQuestion(v)} />
+      ) : v.etape === "revelation" ? (
+        <TelephoneRevelation v={v} />
+      ) : (
+        <EcranCentre variante={v.rang === 1 ? "envoye" : "resultat"} regard={v.rang === 1 ? "clin" : "haut"} surtitre={<span className="sr-only">Ton rang</span>} geant={rangOrdinal(v.rang)} note={v.issue.gagnant ? null : v.issue.departage}>
+          <b>{points(v.cumul)}</b>
         </EcranCentre>
-      </>
-    );
-  }
+      )}
+    </>
+  );
+}
 
-  if (v.etape === "resultats") {
-    return (
-      <>
-        <BandeauTour variante="attente" moi={false} consigne="Regarde la télé" />
-        <EcranCentre surtitre="Ton rang" geant={v.rang} note={v.issue.gagnant ? null : v.issue.departage}>
-          <b>{points(v.cumul)}</b> en tout
-        </EcranCentre>
-      </>
-    );
-  }
-
-  return <TelephoneQuestion key={v.numero} v={v} maintenant={maintenant} envoyer={envoyer} />;
+/** La bonne réponse s’ouvre d’abord à la télé : le téléphone retient son souffle. */
+function TelephoneRevelation({ v }: { v: Revelation }) {
+  const montre = useApresLaTele(900);
+  if (!montre) return <EcranCentre geant="…" />;
+  return (
+    <EcranCentre
+      key="montre"
+      variante={v.juste ? "envoye" : "resultat"}
+      surtitre={<span className="sr-only">{v.juste ? "Bonne réponse" : v.maReponse === null ? "Pas de réponse" : "Mauvaise réponse"}</span>}
+      geant={v.points > 0 ? `+${nombre(v.points)}` : v.juste ? "Juste\u00a0!" : "Raté"}
+      ton={v.juste ? "neutre" : "perte"}
+      regard={v.juste ? "clin" : "decu"}
+      note={points(v.cumul)}
+    >
+      {!v.juste && <>C’était <b>{LETTRES[v.bonne]}</b></>}
+    </EcranCentre>
+  );
 }
 
 function TelephoneQuestion({ v, maintenant, envoyer }: { v: Question } & Pick<PropsMiniJeuTelephone, "maintenant" | "envoyer">) {
@@ -65,6 +61,8 @@ function TelephoneQuestion({ v, maintenant, envoyer }: { v: Question } & Pick<Pr
   const [touche, setTouche] = useState<IndexChoixQuiz | null>(null);
   const choisie = v.maReponse ?? touche;
   const drapeaux = v.choix.every((c) => "drapeau" in c);
+  // Une ligne en 26 px, même quand la coche vient se poser au bout : le texte ne bouge pas sous le doigt.
+  const courtes = v.choix.every((c) => "texte" in c && c.texte.length <= 16);
   const choisir = (reponse: IndexChoixQuiz) => {
     if (choisie !== null) return;
     setTouche(reponse);
@@ -74,24 +72,32 @@ function TelephoneQuestion({ v, maintenant, envoyer }: { v: Question } & Pick<Pr
     const valeur = i as IndexChoixQuiz;
     // eslint-disable-next-line @next/next/no-img-element -- drapeau SVG local, à sa taille : rien à optimiser.
     if ("drapeau" in c) return { valeur, libelle: <img src={drapeau(c.drapeau)} alt="" />, detail: LETTRES[i] };
-    return { valeur, libelle: c.texte };
+    return { valeur, libelle: courtes ? <span className="gq-tel-courte">{c.texte}</span> : c.texte };
   });
 
   return (
     <>
-      <BandeauTour variante="tous" moi={choisie === null} consigne={choisie === null ? "Touche la bonne réponse" : undefined} />
+      <BandeauTour variante="tous" moi={choisie === null} />
       <Gabarit
-        variante={drapeaux ? "plein" : "centre"}
-        consigne={<><b>{v.enonce}</b> <span className="gq-tel-categorie">{nomQuestion(v)}, {v.categorie}</span></>}
+        variante="plein"
+        envoye={choisie !== null}
+        consigne={
+          <>
+            {v.enonce.length > 65 ? <span className="gq-tel-longue">{v.enonce}</span> : <b>{v.enonce}</b>}
+            <span className="sr-only">{nomQuestion(v)}, {v.categorie}. {choisie === null && "Touche la bonne réponse."}</span>
+          </>
+        }
         minuteur={<Minuteur finA={v.fermeA} dureeMs={v.fermeA - v.ouverteA} maintenant={maintenant} />}
-        bas={choisie !== null && <Message>Réponse envoyée. Regarde la télé.</Message>}
+        bas={choisie !== null && <span className="sr-only" role="status">Réponse envoyée. Regarde la télé.</span>}
       >
         {drapeaux ? (
           <div className="gq-vignettes">
             <Choix<IndexChoixQuiz> variante="vignettes" remplir="contenir" etiquette={v.enonce} valeur={choisie} surChoix={choisir} verrouille={choisie !== null} options={options} />
           </div>
         ) : (
-          <Choix<IndexChoixQuiz> variante="reponses" etiquette={v.enonce} valeur={choisie} surChoix={choisir} verrouille={choisie !== null} options={options} />
+          <div className="gq-touches">
+            <Choix<IndexChoixQuiz> variante="reponses" etiquette={v.enonce} valeur={choisie} surChoix={choisir} verrouille={choisie !== null} options={options} />
+          </div>
         )}
       </Gabarit>
     </>

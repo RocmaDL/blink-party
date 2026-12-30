@@ -19,7 +19,7 @@ export const CRAYONS: readonly CrayonCouleur[] = [
   { nom: "Rose radis", jeton: "--j-rose" },
   { nom: "Brun terre", jeton: "--d-braise" },
 ];
-export const PAPIER = "--c-lampe";
+export const PAPIER = "--papier";
 export const NOMS_TAILLES = ["fin", "moyen", "épais"] as const;
 
 /** Toutes les encres, la gomme à sa place : elle peint la couleur du papier. */

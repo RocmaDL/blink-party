@@ -1,87 +1,144 @@
-/* Trait pour trait, écrans du téléphone. Référence : 375 × 547 (iPhone SE, barres de Safari dépliées), environ 490 px sous
-   le bandeau du joueur. La hauteur vient de `.tel` (100svh) : elle ne change pas quand les barres se replient. */
-.tpt-tel-mot { font: 800 var(--taille)/1.15 var(--police-texte); letter-spacing: 0.02em; white-space: nowrap; }
-/* Petit téléphone : « montgolfière » reste entier à côté de « À toi ! ». */
-@media (max-width: 359px) { .tpt-tel-mot { font-size: max(14px, calc(var(--taille) * 0.82)); } }
+/* Trait pour trait, écrans du téléphone. Références : 390 × 664, et 375 × 547 (iPhone SE, barres de Safari dépliées). La hauteur
+   vient de `.tel` (100svh) : elle ne change pas quand les barres se replient. */
+
+/* Trois mots à choisir : c’est tout ce qu’on lit. */
+.tpt-tel-choix { font: 800 clamp(24px, 7.6vw, 32px)/1 var(--police-titre); }
+
+/* La révélation : le plus long morceau du mot tient sur une ligne. */
+.tpt-tel-mot { font-size: min(1em, calc((100vw - 2 * var(--tel-marge)) / (var(--n) * 0.7))); }
 
 /* ---------- Dessiner ----------
-   Le mot en haut, la feuille aussi grande que possible, les outils sous le pouce. Rien ne défile, rien ne se sélectionne. */
+   Le mot en grand, la feuille, ses outils sous le pouce. La feuille prend toute la largeur ; le mot et le pion se partagent ce qui
+   reste au-dessus d’elle. Rien ne défile, rien ne se sélectionne. */
 .tpt-dessin {
-  flex: 1; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--e-2); padding-bottom: calc(var(--e-2) + var(--bas-sur, 0px)); overflow: hidden;
-  container-type: size; touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+  position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: calc(var(--e-1) + var(--bas-sur, 0px)); overflow: hidden;
+  touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
 }
-.tpt-dessin__haut { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--e-2); min-height: 32px; padding: 0 var(--e-3); }
-.tpt-dessin__temps { flex: 1; }
-.tpt-dessin__consigne { display: grid; font: 700 var(--tel-min)/1.2 var(--police-texte); }
-.tpt-dessin__trouves { flex: none; display: inline-flex; align-items: center; gap: 5px; font: 700 var(--tel-min)/1 var(--police-texte); color: var(--texte-doux); font-variant-numeric: tabular-nums; }
-.tpt-dessin__place { flex: 1; min-height: 0; margin: 0 var(--e-2); display: grid; place-items: center; container-type: size; }
-.tpt-dessin__feuille { position: relative; width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); border-radius: var(--r-champ); background: var(--c-lampe); overflow: hidden; touch-action: none; cursor: crosshair; }
-.tpt-dessin__feuille { display: grid; }
-.tpt-dessin__feuille canvas { grid-area: 1 / 1; width: 100%; height: 100%; pointer-events: none; }
-.tpt-dessin__usure { position: absolute; left: 50%; top: 10px; width: max-content; max-width: calc(100% - 24px); box-sizing: border-box; padding: 7px 14px; border-radius: var(--r-bouton); background: var(--c-nuit); color: var(--c-lampe); font: 700 var(--tel-min)/1.25 var(--police-texte); text-align: center; pointer-events: none; transform: translateX(-50%); animation: tpt-dire 4200ms both; }
-.tpt-dessin__usure--reste { animation: none; }
+/* Les dernières secondes prennent la place du verbe, à droite de « À toi ! » : il a servi. Le pion s’affole. */
+.tpt-dessin__verbe { display: block; }
+.tpt-dessin__temps { position: absolute; top: 15px; left: 146px; right: 64px; pointer-events: none; }
+.tpt-dessin:has(> .tpt-dessin__temps > [role]) .tpt-dessin__verbe { visibility: hidden; }
+.tpt-dessin:has(> .tpt-dessin__temps > [role]) .tpt-dessin__pion, .tpt-devine:has(> .tpt-devine__temps > [role]) .tpt-devine__pion { animation: tpt-bond 620ms var(--courbe-sortie), bp-respire 420ms 620ms ease-in-out infinite alternate; }
+/* Combien ont trouvé. Sur un écran étroit, les points se serrent. */
+.tpt-dessin__trouves { display: flex; align-items: center; gap: var(--e-1); margin-top: var(--e-1); }
+.tpt-dessin__trouves > svg { flex: none; width: 20px; height: 20px; }
+.tpt-dessin__trouves > i { flex: 0 1 clamp(8px, 50vw - 178px, 12px); aspect-ratio: 1; border-radius: 50%; background: var(--rainure); transition: transform 420ms var(--courbe-ressort); }
+.tpt-dessin__trouves > [data-fait] { background: var(--encre); transform: scale(1.3); }
 
-/* Cinq colonnes : crayons et gomme, crayons et annuler, épaisseurs et tout effacer. */
-.tpt-outils { flex: none; display: grid; grid-template-columns: repeat(5, minmax(48px, 1fr)); gap: var(--e-2); padding: 0 var(--e-2); }
-.tpt-outil { box-sizing: border-box; min-width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; padding: 0; border: 0; border-radius: var(--r-champ); background: var(--c-releve); color: var(--c-lampe); font: 700 var(--tel-min)/17px var(--police-texte); overflow: hidden; cursor: pointer; }
-.tpt-outil > svg { flex: none; display: block; width: 48px; height: 48px; }
-.tpt-outil[aria-pressed="true"] { background: var(--c-lampe); color: var(--c-nuit); }
-.tpt-outil[aria-disabled="true"] { background: var(--c-rue); color: var(--texte-doux); }
-.tpt-outil:active:not([aria-disabled="true"]) { transform: translateY(2px); }
-.tpt-outil:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.tpt-outil--effacer { grid-column: span 2; }
-.tpt-outil--effacer { gap: 0; }
-.tpt-outil--effacer > svg { width: 42px; margin: 0 -6px 0 -8px; }
+/* `--haut` : ce que la feuille laisse au-dessus d’elle, au moins 36 px. */
+.tpt-dessin__place { flex: 1; min-height: 0; margin: 0 var(--e-2); display: grid; align-items: end; justify-items: center; container-type: size; }
+.tpt-dessin__carre {
+  --cote: min(100cqw, 100cqh - 36px); --haut: calc(100cqh - var(--cote)); --pion: clamp(68px, var(--haut) * 1.1, 30cqw); --ligne: calc(var(--cote) - var(--pion) - 34px);
+  position: relative; width: var(--cote); height: var(--cote);
+}
+/* Sur une ligne, ou sur deux là où elles tiennent plus grandes. */
+.tpt-dessin__mot {
+  position: absolute; left: var(--e-2); bottom: 100%; width: var(--ligne); height: var(--haut); display: flex; align-items: center; text-wrap: balance;
+  font: 800 min(44px, var(--haut) - 4px, max(var(--ligne) / (var(--n) * 0.66), min(var(--ligne) / (var(--m) * 0.66), var(--haut) * 0.4)))/1 var(--police-titre);
+  transform-origin: 0 100%; animation: bp-saute 520ms 160ms var(--courbe-ressort) backwards;
+}
+/* Il se penche par-dessus la feuille, sous le menu et sans perdre ses yeux. */
+.tpt-dessin__pion { position: absolute; right: var(--e-4); bottom: calc(100% - 0.25 * var(--pion)); display: flex; pointer-events: none; transform-origin: 50% 100%; animation: tpt-bond 620ms var(--courbe-sortie), bp-respire 1.9s 620ms ease-in-out infinite alternate; }
+/* Téléphone haut : le mot sur toute la largeur, le pion en grand dessous. */
+@container (max-aspect-ratio: 3/4) {
+  .tpt-dessin__carre { --pion: min(220px, (var(--haut) - 60px) / 0.75); --ligne: calc(100cqw - var(--e-4)); }
+  .tpt-dessin__mot { bottom: auto; top: calc(-1 * var(--haut)); height: 56px; font-size: min(48px, var(--ligne) / (var(--n) * 0.66)); }
+}
+/* À l’essai, le menu est sur le bandeau blanc : le pion monte à côté de la consigne. */
+.essai-tel ~ .tpt-dessin .tpt-dessin__carre { --pion: 60px; }
+.essai-tel ~ .tpt-dessin .tpt-dessin__pion { right: 0; }
+@media (min-width: 375px) { .essai-tel ~ .tpt-dessin .tpt-dessin__carre { --pion: clamp(88px, var(--haut) * 1.1, 30cqw); } }
+/* À l’essai sur un petit téléphone, la feuille rétrécit : il se tient à côté, l’épaule derrière elle. */
+@container (min-aspect-ratio: 11/10) {
+  .essai-tel ~ .tpt-dessin .tpt-dessin__carre, .tpt-dessin__carre { justify-self: start; --pion: min(100cqw - var(--cote) + var(--e-3), var(--cote)); --ligne: calc(100cqw - var(--e-4)); }
+  .essai-tel ~ .tpt-dessin .tpt-dessin__pion, .tpt-dessin__pion { right: auto; left: calc(100% - var(--e-3)); bottom: 0; }
+}
+.tpt-dessin__feuille { position: relative; width: 100%; height: 100%; border-radius: var(--r-champ); background: var(--papier); touch-action: none; cursor: crosshair; }
+.tpt-dessin__feuille > canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; }
+/* Blanche sur la feuille blanche, l’annonce ne se verrait pas : elle prend la couleur du joueur. */
+.tpt-dessin__usure { --papier: var(--joueur); position: absolute; inset: var(--e-3) var(--e-3) auto; pointer-events: none; }
+
+/* Deux rangées de touches rondes : 48 px au moins, 8 px entre deux. Sept colonnes tiennent à partir de 390 px, presque au ras de l’écran. */
+.tpt-outils { flex: none; display: grid; grid-auto-flow: column; grid-template: repeat(2, clamp(48px, 8svh, 56px)) / repeat(7, minmax(48px, 1fr)); gap: var(--e-2); padding: 6px clamp(3px, 50vw - 192px, var(--e-2)) 0; }
+.tpt-outil { box-sizing: border-box; min-width: 48px; margin: 0; padding: 0; border: 0; background: none; color: var(--encre); display: grid; place-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tpt-outil > * { box-sizing: border-box; width: 46px; height: 46px; border-radius: 50%; background: var(--papier); pointer-events: none; transition: transform var(--d-moyen) var(--courbe-rebond); }
+.tpt-outil > b { display: grid; place-items: center; background: var(--encre); color: var(--papier); font: 800 var(--tel-min)/1 var(--police-titre); animation: bp-saute 320ms var(--courbe-ressort); }
+.tpt-outil[aria-pressed="true"] > * { background: var(--encre); color: var(--papier); transform: scale(1.12); }
+.tpt-outil[aria-disabled="true"] > * { background: var(--rainure); opacity: 0.6; }
+.tpt-outil:active:not([aria-disabled="true"]) > * { transform: scale(0.88); transition-duration: 60ms; }
+.tpt-outil:focus-visible { outline: 3px solid var(--focus); outline-offset: -2px; border-radius: var(--r-champ); }
 .tpt-outil--tour { display: none; }
-/* Planté : on ne voit que la mine. Choisi : le crayon sort de terre. */
-.tpt-mine { transform: translateY(12px); transition: transform var(--d-court) var(--courbe-rebond); }
-.tpt-outil[aria-pressed="true"] .tpt-mine { transform: translateY(-1px); }
 
-/* Écran court : deux rangées de six, l’épaisseur dans une seule case. La feuille y gagne 56 px. */
-@container (max-height: 560px) {
-  .tpt-outils { grid-template-columns: repeat(6, minmax(48px, 1fr)); }
-  .tpt-outil--taille, .tpt-outil--effacer > span { display: none; }
-  .tpt-outil--tour { display: flex; }
-  .tpt-outil--effacer { grid-column: auto; }
+/* Planté dans son rond, on ne voit que la mine. Choisi, le crayon en sort et son rond blanchit, cerné : sa couleur ne se confond
+   avec rien, même la nuit. Le bas du crayon reste coupé par le rond. */
+.tpt-outil--crayon > svg { overflow: visible; border-radius: 0; background: none; clip-path: inset(-30px 0 0 round 0 0 50% 50%); }
+.tpt-outil--crayon[aria-pressed="true"] > svg { background: none; }
+.tpt-mine { stroke: var(--encre); transform: translateY(13px); transition: transform var(--d-moyen) var(--courbe-rebond); }
+[aria-pressed="false"] .tpt-mine--nuit { stroke: var(--papier); }
+[aria-pressed="true"] .tpt-mine { transform: translateY(-15px); }
+[aria-pressed="true"] > svg > .tpt-mine__rond { fill: var(--papier); stroke: var(--encre); }
+
+/* Moins de 390 px de large : une seule touche pour les trois épaisseurs, six colonnes. */
+@media (max-width: 389px) {
+  .tpt-outils { grid-template-columns: repeat(6, minmax(48px, 1fr)); padding-inline: var(--e-2); }
+  .tpt-outil--taille { display: none; }
+  .tpt-outil--tour { display: grid; }
+}
+/* 320 px : les six colonnes tiennent en se rapprochant. */
+@media (max-width: 343px) { .tpt-outils { column-gap: var(--e-1); padding-inline: var(--e-1); } }
+/* Texte agrandi à 200 % : les crayons gardent la taille qu’ils ont sans agrandissement, comme le clavier ; le mot prend la place du pion. */
+@media (max-width: 300px) {
+  .tpt-outils { zoom: 0.5; }
+  .tpt-dessin__carre { --ligne: calc(var(--cote) - var(--e-4)); }
+  .tpt-dessin__pion { display: none; }
 }
 
-/* 320 px de large : les six outils tiennent en se rapprochant, chaque touche garde ses 48 px. */
-@media (max-width: 359px) { .tpt-outils { gap: var(--e-1); padding: 0 var(--e-1); } }
-
-/* ---------- Deviner ---------- */
+/* ---------- Deviner ----------
+   Le dessin, et à côté mon pion qui le regarde ; les trous à remplir ; le clavier. Le grand dessin est à la télé. */
 .tpt-devine { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; -webkit-touch-callout: none; }
-/* Le dessin en petit à gauche, ce qu’il faut savoir à droite : le regard reste sur le téléphone le temps d’écrire. */
-.tpt-devine__haut { flex: 0 1 clamp(116px, 23svh, 200px); min-height: 0; display: flex; gap: var(--e-3); margin-top: var(--e-2); padding: 0 var(--e-3); }
+.tpt-devine__temps { flex: none; padding: 0 var(--tel-marge); }
+.tpt-devine__haut { flex: 1 1 200px; min-height: 0; max-height: 58vw; display: flex; gap: var(--e-3); padding: var(--e-2) var(--e-3) 0; }
 .tpt-devine__dessin { flex: none; height: 100%; aspect-ratio: 1; }
-.tpt-devine__dessin > .tpt-feuille { border-radius: var(--r-champ); }
-.tpt-devine__cote { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--e-1); font: 400 var(--tel-texte)/1.2 var(--police-texte); }
-/* Un mot en deux rangées garde sa place : le clavier rend quelques pixels, jusqu’à ses touches de 60 px, puis le dessin. */
-.tpt-devine__cases { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 10px var(--e-3); }
-.tpt-devine__cases[data-verdict="faux"] { animation: tpt-non 340ms ease-in-out; }
+.tpt-devine__dessin i { width: 22px; height: 22px; }
+.tpt-devine__dessin > .tpt-feuille > div { gap: var(--e-3); }
+/* Mon pion remplit la place à côté du dessin. Jugé, il se tasse sous sa bulle ; à la lettre suivante, il se redresse. */
+.tpt-devine__cote { flex: 1; min-width: 0; position: relative; display: grid; place-items: end center; container-type: size; }
+.tpt-devine__retour { position: absolute; z-index: 1; inset: 0 0 auto; display: grid; justify-items: center; }
+.tpt-devine__retour p:where(:not(.sr-only)) { margin: 0; padding: var(--e-2) var(--e-4) 10px; border-radius: var(--r-touche); background: var(--papier); font: 700 var(--tel-texte)/1.15 var(--police-texte); transform-origin: 50% 100%; animation: bp-saute 420ms var(--courbe-ressort); }
+.tpt-devine__retour b { display: block; font: 800 22px/1.15 var(--police-titre); white-space: nowrap; }
+.tpt-devine__retour .tpt-devine__attend { display: flex; gap: 6px; padding: 14px var(--e-4); }
+.tpt-devine__attend i { width: 12px; height: 12px; border-radius: 50%; background: var(--encre); animation: bp-cligne 1.6s var(--courbe-paupiere) infinite; }
+.tpt-devine__attend i:nth-child(2) { animation-delay: 160ms; }
+.tpt-devine__attend i:nth-child(3) { animation-delay: 320ms; }
+.tpt-devine__pion { --bulle: 0px; --pion: min(100cqw, 100cqh - var(--bulle), 160px); display: flex; transform-origin: 50% 100%; animation: tpt-redresse 420ms var(--courbe-rebond), bp-respire 1.9s ease-in-out infinite alternate; }
+.tpt-devine__pion--faux { --bulle: 48px; animation: tpt-tasse 320ms var(--courbe-sortie), bp-refus 400ms ease-in-out; }
+.tpt-devine__pion--presque { --bulle: 92px; animation: tpt-tasse 320ms var(--courbe-sortie), tpt-bond 620ms 200ms var(--courbe-sortie); }
+/* « Change une lettre. » tient alors sur une ligne au lieu de deux. */
+@container (min-width: 184px) { .tpt-devine__pion--presque { --bulle: 72px; } }
+
+/* Les trous, comme à la télé : ma lettre y tombe, blanche ; celle que le jeu donne y est déjà plantée. */
+.tpt-devine__cases { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 10px var(--e-2); }
+.tpt-devine__cases[data-verdict="faux"] { animation: bp-refus 400ms ease-in-out; }
 .tpt-devine__rangee { display: flex; justify-content: center; gap: 4px; }
-.tpt-case { box-sizing: border-box; flex: 0 1 42px; min-width: 0; height: 46px; display: grid; place-items: center; border: 2px solid var(--c-trait); border-radius: var(--r-champ); background: var(--c-rue); color: var(--c-brume); font: 700 var(--taille)/1 var(--police-texte); }
-.tpt-devine__rangee:not(:only-child) .tpt-case { height: 38px; }
-.tpt-case--indice { border-style: dashed; }
-.tpt-case--tapee { border-color: var(--c-lampe); background: var(--c-lampe); color: var(--c-nuit); }
-.tpt-case--signe { flex-basis: 16px; border: 0; background: none; color: var(--texte); }
-.tpt-devine__retour { flex: 1; min-height: 0; display: grid; align-items: center; }
-.tpt-devine__retour > p { overflow-wrap: anywhere; }
-.tpt-devine__retour svg { display: inline-block; vertical-align: -0.12em; }
-.tpt-devine__retour > [data-verdict] { font-weight: 700; }
-.tpt-devine__retour > [data-verdict="faux"] { color: var(--perte); }
-/* iPhone SE, barres de Safari dépliées : le clavier prend 254 px sur 420. Les cases se serrent, le temps passe à côté du nombre
-   de lettres, et le dessin garde ce qui reste : 78 à 100 px, le grand est à la télé. */
+.tpt-case { box-sizing: border-box; flex: 0 1 44px; min-width: 0; height: 48px; display: grid; place-items: center; border-radius: var(--r-touche); background: var(--rainure); font: 800 clamp(var(--tel-min), calc((100vw - var(--e-4)) / var(--n) * 0.62), 28px)/1 var(--police-titre); }
+.tpt-devine__rangee:not(:only-child) > .tpt-case { height: 40px; }
+/* Une lettre donnée : à moitié là. Sur le trou, l’encre passerait sous 4,5:1 pour le rouge et le violet. */
+.tpt-case--indice { position: relative; isolation: isolate; background: none; }
+.tpt-case--indice::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--papier); opacity: 0.5; }
+.tpt-case--tapee { background: var(--papier); transform-origin: 50% 100%; animation: bp-chiffre 260ms var(--courbe-rebond); }
+.tpt-case--signe { flex-basis: 16px; background: none; }
+
+/* iPhone SE, barres de Safari dépliées : le clavier prend 254 px sur 473. */
 @media (max-height: 600px) {
-  .tpt-devine__cases { gap: 4px; padding-block: 4px; }
-  .tpt-devine__rangee:not(:only-child) .tpt-case { height: 34px; }
-  .tpt-devine__cote { display: grid; grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr); align-items: center; gap: 0 var(--e-3); }
-  .tpt-devine__retour { grid-column: 1 / -1; align-self: stretch; }
+  .tpt-devine__cases { gap: var(--e-1); padding-block: 6px; }
+  .tpt-case { height: 44px; }
+  .tpt-devine__rangee:not(:only-child) > .tpt-case { height: 36px; }
 }
 
-@keyframes tpt-non { 0%, 100% { transform: none; } 25% { transform: translateX(-8px); } 55% { transform: translateX(7px); } 80% { transform: translateX(-3px); } }
-@keyframes tpt-dire { 0% { opacity: 0; transform: translateX(-50%) translateY(-8px); } 7% { opacity: 1; transform: translateX(-50%); } 88% { opacity: 1; transform: translateX(-50%); } 100% { opacity: 0; transform: translateX(-50%); } }
+@keyframes tpt-tasse { from { scale: 1.4; } }
+@keyframes tpt-redresse { from { scale: 0.7; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .tpt-devine__cases[data-verdict="faux"], .tpt-dessin__usure { animation: none; }
-  .tpt-mine { transition: none; }
+  .tpt-dessin__mot, .tpt-dessin__pion, .tpt-outil > b, .tpt-devine__retour p, .tpt-devine__attend i, .tpt-devine__pion, .tpt-devine__cases[data-verdict="faux"], .tpt-case--tapee { animation: none; }
+  .tpt-mine, .tpt-outil > *, .tpt-dessin__trouves > i { transition: none; }
 }

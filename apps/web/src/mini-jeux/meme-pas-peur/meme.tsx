@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { MemeMontre, SupportMeme, ZoneMeme } from "@blink/shared";
 import { insecables } from "../../lib/format";
-import { tailleTexte, tiennentA } from "./texte";
+import { bandes, composer, couper, MARGE_BANDES, tiennentA } from "./texte";
 import "./meme.css";
 
 /** Au-delà, l’image de secours s’affiche : la table n’attend pas un modèle. */
@@ -106,14 +106,12 @@ export function classesZone(zone: ZoneMeme, secours: boolean, ancre: ZoneMeme["a
   return `mpp-zone mpp-zone--${secours ? "clair" : zone.encre} mpp-zone--${ancre}`;
 }
 
-/** Place et taille d’un texte dans sa zone. */
-export function styleZone(zone: ZoneMeme, texte: string, rapport: number): Record<string, string> {
+/** Un texte dans sa zone : sa place, sa taille et ses lignes. */
+export function poserTexte(zone: ZoneMeme, texte: string, rapport: number, minimum?: number): { style: Record<string, string>; lignes: string } {
+  const { taille, lignes } = composer(texte, zone, rapport, minimum);
   return {
-    left: `${zone.x}%`,
-    top: `${zone.y}%`,
-    width: `${zone.l}%`,
-    height: `${zone.h}%`,
-    "--taille": `${tailleTexte(texte, zone, rapport)}cqi`,
+    style: { left: `${zone.x}%`, top: `${zone.y}%`, width: `${zone.l}%`, height: `${zone.h}%`, "--taille": `${taille}cqi` },
+    lignes: lignes.join("\n"),
   };
 }
 
@@ -125,25 +123,27 @@ export interface PropsMeme extends MemeMontre {
   fige?: boolean;
   /** À la place des textes simples : les zones à toucher de l’aperçu. */
   zones?: ReactNode;
+  /** La plus petite taille des textes, en % de la largeur du mème. */
+  minimum?: number;
 }
 
 /** Moitié haute ou moitié basse de l’image : c’est là que le texte va quand le mème passe en bandes. */
 const enHaut = (z: ZoneMeme): boolean => z.y + z.h / 2 < 50;
 
 /**
- * Un petit mème aux textes trop longs pour leurs zones : l’image au milieu, sans rien rogner, les textes par-dessus, en haut et
- * en bas, sur toute la largeur de la case. Ils gardent ainsi la taille lisible du canapé.
+ * Un petit mème aux textes trop longs pour leurs zones : l’image sans rien rogner, les textes par-dessus, en haut et en bas. Ils
+ * gardent ainsi la taille lisible du canapé. S’ils la couvraient trop, l’image s’élargit de deux bandes nuit. `largeur` et `taille`
+ * en px : voir `bandes`.
  */
-function MemeEnBandes({ meme: { support, textes } }: { meme: MemeMontre }) {
-  const suivi = useSupport(support);
+function MemeEnBandes({ support, textes, suivi, taille, largeur }: MemeMontre & { suivi: SuiviSupport; taille: number; largeur: number }) {
   const bande = (haut: boolean) => (
     <div className="mpp-bande">
-      {support.zones.map((z, i) => (enHaut(z) === haut && textes[i] ? <p key={z.nom} className="mpp-zone--clair">{insecables(textes[i])}</p> : null))}
+      {support.zones.map((z, i) => (enHaut(z) === haut && textes[i] ? <p key={z.nom} className="mpp-zone--clair">{couper(textes[i], (largeur - 2 * MARGE_BANDES) / taille).join("\n")}</p> : null))}
     </div>
   );
   return (
-    <div className="mpp-place">
-      <div className="mpp-meme mpp-meme--bandes">
+    <div className="mpp-place" style={{ ["--rapport" as string]: support.largeur / support.hauteur }}>
+      <div className="mpp-meme mpp-meme--bandes" style={{ width: largeur, ["--mpp-min" as string]: `${taille}px` }}>
         <Support support={support} suivi={suivi} />
         <div className="mpp-bandes">{bande(true)}{bande(false)}</div>
       </div>
@@ -151,10 +151,13 @@ function MemeEnBandes({ meme: { support, textes } }: { meme: MemeMontre }) {
   );
 }
 
-/** Un mème dans une case de `place` px : ses textes ne descendent jamais sous `taille` px. */
-export function MemeEnCase({ meme, place, taille }: { meme: MemeMontre; place: { largeur: number; hauteur: number }; taille: number }) {
-  const { zones, largeur, hauteur } = meme.support;
-  return tiennentA(taille, meme.textes.map(insecables), zones, largeur / hauteur, place) ? <MemeSeul meme={meme} /> : <MemeEnBandes meme={meme} />;
+/** Un mème dans une case de `place` px : ses textes ne descendent jamais sous `taille` px. `suivi` : si l’écran s’en sert aussi. */
+export function MemeEnCase({ meme: { support, textes: bruts }, place, taille, suivi }: { meme: MemeMontre; place: { largeur: number; hauteur: number }; taille: number; suivi?: SuiviSupport }) {
+  const propre = useSupport(support);
+  const rapport = support.largeur / support.hauteur;
+  const textes = bruts.map(insecables);
+  const meme = { support, textes, suivi: suivi ?? propre };
+  return tiennentA(taille, textes, support.zones, rapport, place) ? <Meme {...meme} minimum={(100 * taille) / Math.min(place.largeur, place.hauteur * rapport)} /> : <MemeEnBandes {...meme} {...bandes(taille, textes, rapport, place)} />;
 }
 
 /** L’image seule, pour reconnaître un mème sur le téléphone. Ses textes restent lus par les lecteurs d’écran. */
@@ -168,7 +171,7 @@ export function MemeSansTexte({ meme: { support, textes } }: { meme: MemeMontre 
 }
 
 /** Un mème entier, aussi grand que sa place le permet, sans jamais rogner le modèle. */
-export function Meme({ support, textes, suivi, parEtapes = false, fige = false, zones }: PropsMeme) {
+export function Meme({ support, textes, suivi, parEtapes = false, fige = false, zones, minimum }: PropsMeme) {
   const secours = suivi.etat === "secours";
   const rapport = support.largeur / support.hauteur;
   return (
@@ -177,16 +180,13 @@ export function Meme({ support, textes, suivi, parEtapes = false, fige = false, 
         <Support support={support} suivi={suivi} fige={fige} />
         {zones ??
           support.zones.map((zone, i) => {
-            const texte = insecables(textes[i] ?? "");
-            return texte ? (
-              <p
-                key={zone.nom}
-                className={`${classesZone(zone, secours)}${parEtapes ? " mpp-zone--arrive" : ""}`}
-                style={{ ...styleZone(zone, texte, rapport), ["--rang" as string]: i }}
-              >
-                <span>{texte}</span>
+            if (!textes[i]) return null;
+            const { style, lignes } = poserTexte(zone, insecables(textes[i]), rapport, minimum);
+            return (
+              <p key={zone.nom} className={`${classesZone(zone, secours)}${parEtapes ? " mpp-zone--arrive" : ""}`} style={{ ...style, ["--rang" as string]: i }}>
+                <span>{lignes}</span>
               </p>
-            ) : null;
+            );
           })}
       </div>
     </div>

@@ -3,6 +3,7 @@
 // Un dessin gardé en souvenir, revu après la partie (page /souvenirs/<jeton>) : la feuille, son mot et son auteur.
 // N’a besoin ni de la partie, ni de la salle : tout est dans le souvenir. L’image à enregistrer : `pngSouvenirDessin`.
 import { lireSouvenirDessin, type Souvenir } from "@blink/shared";
+import { de } from "../../lib/format";
 import { SouvenirSigne } from "../souvenir-signe";
 import { TeleFeuille } from "./feuille";
 import { pngDessin } from "./image";
@@ -15,7 +16,7 @@ export function SouvenirDessin({ souvenir }: { souvenir: Souvenir }) {
   const { auteur } = souvenir;
   return (
     <SouvenirSigne auteur={auteur} legende={<span className="tpt-souvenir__mot">{dessin.mot}</span>}>
-      <div className="tpt-souvenir"><TeleFeuille traits={dessin.traits} etiquette={`${dessin.mot}, dessin de ${auteur.pseudo}`} /></div>
+      <div className="tpt-souvenir"><TeleFeuille traits={dessin.traits} etiquette={`${dessin.mot}, dessin ${de(auteur.pseudo)}${auteur.pseudo}`} /></div>
     </SouvenirSigne>
   );
 }

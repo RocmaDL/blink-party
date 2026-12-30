@@ -201,6 +201,20 @@ describe("Ça va sauter : les paliers de la tension", () => {
     assert.ok(emballe(m.entreDeuxPannes, 0.62) > 500);
   });
 
+  it("pas et pannes se partagent deux secousses par seconde : la troisième reste à l’explosion", () => {
+    let passees: number[] = [];
+    const jouees = Array.from({ length: 80 }, (_, i) => i * 50).filter((t) => {
+      const suite = m.compterSecousse(passees, t);
+      if (suite) passees = suite;
+      return suite !== null;
+    });
+    assert.ok(jouees.every((t) => jouees.filter((x) => x >= t && x < t + 1000).length <= 2));
+    assert.deepEqual(jouees.slice(0, 4), [0, 50, 1000, 1050], "la place se libère une seconde après");
+    // Un grand moment prend toutes les places, jusqu’à une seconde après lui.
+    assert.equal(m.compterSecousse(Array.from({ length: m.SECOUSSES_MAX }, () => 700), 1650), null);
+    assert.ok(m.compterSecousse(Array.from({ length: m.SECOUSSES_MAX }, () => 700), 1700));
+  });
+
   it("la bombe se fend cran par cran, et ne se répare jamais", () => {
     const crans = montee.map(m.cassures);
     assert.ok(jamaisDecroissant(crans));
@@ -234,87 +248,74 @@ describe("Ça va sauter : les paliers de la tension", () => {
   });
 });
 
-describe("Ça va sauter : le cercle", () => {
-  const NOMBRES = [3, 4, 5, 6, 7, 8];
-  /** Le nom le plus large (12 lettres et un rang) et sa hauteur, sous le pion. */
-  const NOM = { demi: 150, haut: 34, bas: 82 };
-  const pionDe = (n: number) => (n <= 4 ? 132 : n <= 6 ? 124 : 112);
+describe("Ça va sauter : la scène", () => {
+  /** Ceux qui attendent : de 2 (trois joueurs, dont un porte la bombe) à 8 (le départ, où personne ne l’a). */
+  const NOMBRES = [2, 3, 4, 5, 6, 7, 8];
+  type Boite = readonly [number, number, number, number];
+  /** Un pion, et le nom de douze lettres sous ses pieds : gauche, haut, droite, bas. */
+  const pion = (p: { x: number; y: number; taille: number }): Boite => [p.x - p.taille / 2, p.y - p.taille, p.x + p.taille / 2, p.y];
+  const nom = (p: { x: number; y: number }): Boite => [p.x - 125, p.y + 2, p.x + 125, p.y + 46];
+  const seTouchent = (a: Boite, b: Boite) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+  const CARTE: Boite = [m.MOT.gauche, m.MOT.haut, m.MOT.gauche + m.MOT.large, 972];
 
-  it("tourne dans le sens des aiguilles d’une montre, sans personne juste au-dessus de la bombe", () => {
+  it("le prochain est tout contre la bombe, et celui qui vient de s’en débarrasser est en face", () => {
     for (const n of NOMBRES) {
-      const places = m.placesDuCercle(n);
+      const places = m.placesDeLaFile(n);
       assert.equal(places.length, n);
-      const angles = places.map((p) => (p.angle + 360) % 360);
-      assert.ok(angles.every((a, i) => i === 0 || a > (angles[i - 1] as number)), `${n} joueurs : ${angles.map(Math.round).join(", ")}`);
-      assert.ok(places.every((p) => p.y > m.BOMBE.y || Math.abs(p.x - m.BOMBE.x) > 300));
+      const loin = (p: { x: number; y: number }) => Math.hypot(p.x - m.PORTEUR.x, p.y - m.PORTEUR.y);
+      const [gauche, droite] = [places.filter((p) => p.x < m.PORTEUR.x), places.filter((p) => p.x > m.PORTEUR.x)];
+      assert.equal(places[0], gauche.sort((a, b) => loin(a) - loin(b))[0], `${n}`);
+      assert.equal(places[n - 1], droite.sort((a, b) => loin(a) - loin(b))[0], `${n}`);
     }
   });
 
-  it("de 3 à 8 joueurs, tout le monde tient sous le bandeau et dans la zone sûre, même en gros plan", () => {
-    for (const n of NOMBRES) for (const p of m.placesDuCercle(n)) {
-      const plan = m.grosPlan(p, pionDe(n));
-      assert.ok(plan >= 1 && plan <= 1.8);
-      assert.ok(p.y + m.PIED - pionDe(n) * plan >= m.HAUT, `${n} joueurs : un pion touche le bandeau`);
-      assert.ok(p.y + NOM.bas <= 972 && p.x - NOM.demi >= 0 && p.x + NOM.demi <= 1728, `${n} joueurs : un nom sort de l’image`);
-    }
-  });
-
-  it("deux noms ne se touchent jamais, et aucun nom ne passe sur le mot tapé", () => {
+  it("de 2 à 8, tout le monde tient sous le bandeau et dans l’image, sans qu’un nom se perde", () => {
     for (const n of NOMBRES) {
-      const places = m.placesDuCercle(n);
+      const places = m.placesDeLaFile(n);
       places.forEach((p, i) => {
-        for (const q of places.slice(i + 1)) assert.ok(Math.abs(p.x - q.x) >= 2 * NOM.demi - 24 || Math.abs(p.y - q.y) >= NOM.bas - NOM.haut, `${n} joueurs : ${JSON.stringify([p, q])}`);
-        const surLeMot = Math.abs(p.x - m.CERCLE.x) < m.MOT.large / 2 + NOM.demi - 12 && p.y + NOM.bas > m.MOT.haut && p.y + NOM.haut < m.MOT.bas;
-        assert.ok(!surLeMot, `${n} joueurs : ${JSON.stringify(p)}`);
+        const [boite, texte] = [pion(p), nom(p)];
+        assert.ok(boite[1] >= m.HAUT && p.x >= m.BORD && p.x <= m.LARGE - m.BORD && texte[3] <= 972, `${n} : ${JSON.stringify(p)}`);
+        assert.ok(!seTouchent(texte, CARTE), `${n} : un nom sous la carte du mot`);
+        places.forEach((q, k) => assert.ok(i === k || (!seTouchent(texte, nom(q)) && !seTouchent(texte, pion(q))), `${n} : ${JSON.stringify([p, q])}`));
       });
     }
   });
 
-  it("le gros plan de la panique ne couvre jamais le mot tapé", () => {
-    for (const n of NOMBRES) for (const p of m.placesDuCercle(n)) {
-      const plan = m.grosPlan(p, pionDe(n));
-      if (plan === 1) continue;
-      const demi = (pionDe(n) * plan) / 2;
-      const [haut, bas] = [p.y + m.PIED - pionDe(n) * plan, p.y + m.PIED];
-      assert.ok(Math.abs(p.x - m.CERCLE.x) - demi >= m.MOT.large / 2 || bas <= m.MOT.haut || haut >= m.MOT.bas, `${n} joueurs : ${JSON.stringify({ p, plan })}`);
-    }
+  it("en duel, les deux derniers se font face, aussi grands l’un que l’autre", () => {
+    const [a, b] = [m.placeDuDuel(true), m.placeDuDuel(false)];
+    assert.equal(a.x + b.x, m.LARGE);
+    assert.deepEqual([a.y, a.taille], [b.y, b.taille]);
+    assert.ok(pion(a)[0] >= 0 && !seTouchent(nom(a), CARTE));
   });
 
-  it("laisse voir l’aiguille entre la bombe et le joueur", () => {
-    for (const n of NOMBRES) for (const p of m.placesDuCercle(n)) {
-      const bond = m.bondVers(p);
-      const loin = Math.hypot(p.x - m.BOMBE.x - bond.x, p.y - m.BOMBE.y - bond.y);
-      if (p.y < 800) assert.ok(loin - m.rayonAiguille(p.angle) > 40, `${n} joueurs : ${Math.round(loin)}`);
+  it("les sautés se couchent de part et d’autre du mot, sans s’empiler ni toucher un nom", () => {
+    const couches = Array.from({ length: 6 }, (_, i) => pion(m.placeCouche(i)));
+    couches.forEach((p, i) => {
+      assert.ok(p[0] >= 0 && p[2] <= m.LARGE && !seTouchent(p, CARTE));
+      for (const q of couches.slice(i + 1)) assert.ok(Math.abs(p[0] - q[0]) >= 100);
+    });
+    // À huit au départ, un porte la bombe : ceux qui attendent et les sautés se partagent les sept autres places. Couché, un pion
+    // tourne sur lui-même et descend de 10 px.
+    const duel = [m.placeDuDuel(true), m.placeDuDuel(false)];
+    for (const [places, sautes] of [[duel, 6], ...NOMBRES.map((n) => [m.placesDeLaFile(n), Math.max(0, 7 - n)] as const)] as const) {
+      for (const p of places) for (const [g, h, d, b] of couches.slice(0, sautes)) assert.ok(!seTouchent(nom(p), [g, h + 10, d, b + 10]), JSON.stringify(p));
     }
   });
 
   it("les lettres les plus larges restent entre les deux mains de la pancarte", () => {
-    assert.equal(m.tailleDesLettres("TRI"), 112);
+    assert.equal(m.tailleDesLettres("TRI"), m.LETTRES_MAX);
     assert.ok(m.tailleDesLettres("MMM") < m.tailleDesLettres("MON"));
-    for (const l of ["MMM", "MON", "OUR", "ILL", "ST"]) assert.ok(m.tailleDesLettres(l) >= 80, l);
+    for (const l of ["MMM", "MON", "OUR", "ILL", "ST"]) assert.ok(m.tailleDesLettres(l) >= 100, l);
   });
 
-  it("en duel, les deux derniers se font face, le plus à gauche reste à gauche, les autres regardent", () => {
-    const places = m.placesDuCercle(8);
-    const duel = m.placesDuDuel(places, [1, 6]);
-    assert.equal(duel[1]!.x - m.CERCLE.x, m.DUEL.ecart);
-    assert.equal(duel[6]!.x - m.CERCLE.x, -m.DUEL.ecart);
-    assert.equal(duel[1]!.y, duel[6]!.y);
-    const autres = duel.filter((_, i) => i !== 1 && i !== 6);
-    assert.ok(autres.every((p) => p.y === m.DUEL.spectateurs));
-    assert.equal(new Set(autres.map((p) => p.x)).size, 6);
+  it("à l’essai, la scène laisse la place du mot « Entraînement »", async () => {
+    const { teleEntiere } = (await import(new URL("./ca-va-sauter/entiere.ts", import.meta.url).href)) as typeof import("./ca-va-sauter/entiere");
+    assert.deepEqual([{ etape: "jeu", entrainement: false }, { etape: "jeu", entrainement: true }, { etape: "intro" }, null].map(teleEntiere), [true, false, false, false]);
   });
 
-  it("l’aiguille avance toujours, même en repassant par le haut", () => {
-    assert.equal(m.angleSuivant(350, 10), 370);
-    assert.equal(m.angleSuivant(370, 100), 460);
-    assert.equal(m.angleSuivant(460, 100), 460);
-    assert.equal(m.angleSuivant(90, 89.8), 90);
-  });
-
-  it("garde le mot tapé lisible et dans son cartouche, même à 25 lettres", () => {
-    // Largeur moyenne d’une capitale en gras : 0,68 fois la taille, mesurée large.
-    for (let n = 1; n <= 25; n++) assert.ok(m.tailleDuMot(n) >= 46 && n * m.tailleDuMot(n) * 0.68 <= m.MOT.large, `${n} lettres`);
+  it("garde le mot tapé lisible et sur sa carte, même à 25 lettres", () => {
+    // Largeur moyenne d’une capitale : 0,6 fois la taille, mesurée large.
+    for (let n = 1; n <= 25; n++) assert.ok(m.tailleDuMot(n) >= 42 && n * m.tailleDuMot(n) * 0.66 <= m.MOT.large - 48, `${n} lettres`);
   });
 
   it("dit pourquoi un mot est refusé, à la télé et au téléphone", () => {

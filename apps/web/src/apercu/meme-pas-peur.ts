@@ -57,6 +57,7 @@ export function vuesMemePasPeur() {
         attendus: 6,
         aCharger: [],
       },
+      essai: { etape: "ecriture", manche: ESSAI, ...fin, modele: { support: LOCALE, textes: TEXTES, auteurId: null, points: 0 }, joueurs: ["j1", "j2", "j3", "j4"].map((joueurId, i) => ({ joueurId, pret: i === 0, total: 0 })), attendus: 4, aCharger: [] },
       lecture: { etape: "passage", mode: "lecture", ...passage, meme: HUIT[1] as MemeMontre, suivant: null, finA: null, dureeMs: 0, votes: 0, attendus: 6, verdict: null },
       vote: { etape: "passage", mode: "vote", ...passage, meme: { support: MUR, textes: TEXTES_LONGS }, suivant: null, ...presque, votes: 4, attendus: 6, verdict: null },
       verdict: {
@@ -93,6 +94,7 @@ export function vuesMemePasPeur() {
       coeur: { etape: "coeur", manche: MANCHE, ...presque, memes: HUIT.map((m, i) => ({ ...m, mien: i === 0 })), choix: null },
       coeur_donne: { etape: "coeur", manche: MANCHE, ...vote, memes: HUIT.map((m, i) => ({ ...m, mien: i === 0 })), choix: 2 },
       auteurs: { etape: "auteurs", manche: MANCHE, mien: { coeurs: 2, points: 850 }, total: 1500 },
+      resultats: { etape: "resultats", rang: 2, score: 1500, memes: 2, coeurs: 3, issue },
     } satisfies Record<string, VueTelephoneMemePasPeur>,
   };
 }

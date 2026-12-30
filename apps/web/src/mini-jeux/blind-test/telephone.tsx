@@ -1,89 +1,84 @@
-// Blind test, le téléphone : deux cases qui se cochent, un champ libre, les indices de la télé recopiés à la même heure.
+// Blind test, le téléphone : un champ libre, deux cases qui se remplissent, le dernier indice de la télé. Puis les points.
 
 import { useRef, useState } from "react";
-import { BLIND_TEST_TEXTE_MAX, type CaseBlindTest, type IndiceBlindTest, type MessageBlindTest, type PasBlindTest, type VueTelephoneBlindTest } from "@blink/shared";
-import { BandeauTour, Bouton, Champ, EcranCentre, Gabarit, Icone, Message, Minuteur } from "../../composants";
-import { nombre, pluriel } from "../../lib/format";
+import { BLIND_TEST_TEXTE_MAX, type CaseBlindTest, type MessageBlindTest, type VueTelephoneBlindTest } from "@blink/shared";
+import { BandeauTour, Bouton, Champ, classes, EcranCentre, Gabarit, Icone, Message, Minuteur } from "../../composants";
+import { nombre, pluriel, rangOrdinal } from "../../lib/format";
+import { useApresLaTele } from "../apres-la-tele";
 import type { PropsMiniJeuTelephone } from "../types";
 import { lireVue } from "../vue";
-import { nomCategorie, nomExtrait, retourEssai } from "./textes";
+import { ceQuonCherche, nomCategorie, nomExtrait, retourEssai } from "./textes";
 import "./telephone-blind-test.css";
 
-export function Telephone({ vue, maintenant, envoyer, joueur }: PropsMiniJeuTelephone) {
+type VueSaisie = Extract<VueTelephoneBlindTest, { etape: "saisie" }>;
+type VueRevelation = Extract<VueTelephoneBlindTest, { etape: "revelation" }>;
+
+export function Telephone({ vue, maintenant, envoyer }: PropsMiniJeuTelephone) {
   const v = lireVue<VueTelephoneBlindTest>(vue, ["intro", "annonce", "saisie", "revelation", "classement", "resultats"]);
-
-  if (!v || v.etape === "intro") {
-    return (
-      <EcranCentre variante="intro" joueur={joueur} titre="Blind test" note="Monte le son de la télé">
-        <p>{v?.etape === "intro" ? v.regle : "Écris le titre et l’artiste de la musique qui passe à la télé."}</p>
-        {v?.etape === "intro" && <p><b>{pluriel(v.manches, "extrait", "extraits")}, une catégorie différente à chaque fois</b></p>}
-      </EcranCentre>
-    );
-  }
-
-  if (v.etape === "resultats") {
-    return (
-      <EcranCentre
-        surtitre="Ton rang"
-        geant={v.rang}
-        note={v.issue.gagnant ? `Trouvés\u00a0: ${pluriel(v.titres, "titre", "titres")} et ${pluriel(v.artistes, "artiste", "artistes")}` : v.issue.departage}
-      >
-        <b>{nombre(v.score)}</b> {v.score > 1 ? "points" : "point"}
-      </EcranCentre>
-    );
-  }
-
-  if (v.etape === "classement") {
-    return (
-      <EcranCentre surtitre="Ton rang pour l’instant" geant={v.rang} note={`Encore ${pluriel(v.manches - v.joues, "extrait", "extraits")}`}>
-        <b>{nombre(v.score)}</b> {v.score > 1 ? "points" : "point"}
-      </EcranCentre>
-    );
-  }
-
-  if (v.etape === "annonce") {
-    return (
-      <>
-        <BandeauTour variante="attente" moi={false} consigne="Écoute la télé" />
-        <EcranCentre surtitre={nomExtrait(v)} titre={v.categorie.nom} note={v.categorie.demande}>
-          {v.categorie.precision && <p>{v.categorie.precision}</p>}
+  if (v?.etape === "saisie") return <TelephoneSaisie key={`${v.entrainement}-${v.manche}`} v={v} maintenant={maintenant} envoyer={envoyer} />;
+  return (
+    <>
+      <BandeauTour variante="attente" moi={false} consigne={v?.etape === "annonce" ? "Écoute la télé" : "Regarde la télé"} />
+      {!v || v.etape === "intro" ? (
+        <EcranCentre variante="intro" titre="Blind test" note="Monte le son de la télé">
+          <span className="sr-only">{v ? `${v.regle} ${pluriel(v.manches, "extrait", "extraits")}, une catégorie différente à chaque fois.` : "Écris le titre et l’artiste de la musique qui passe à la télé."}</span>
         </EcranCentre>
-      </>
-    );
-  }
-
-  if (v.etape === "revelation") {
-    const { oeuvre, titre, artiste, annee } = v.morceau;
-    return (
-      <>
-        <BandeauTour variante="attente" moi={false} consigne="Regarde la télé" />
-        <EcranCentre surtitre={nomExtrait(v)} geant={v.points > 0 ? `+${nombre(v.points)}` : "Raté"} ton={v.points > 0 ? "neutre" : "perte"} note={v.entrainement ? "Pour s’exercer, ça ne compte pas" : `Total\u00a0: ${nombre(v.score)}`}>
-          <p><b>{oeuvre ?? titre}</b></p>
-          <p>{oeuvre ? `«\u00a0${titre}\u00a0», ${artiste}` : `${artiste}, ${annee}`}</p>
-          <Cases cases={v.cases} finies />
+      ) : v.etape === "annonce" ? (
+        <EcranCentre variante="intro" surtitre={<span className="sr-only">{nomExtrait(v)}</span>} titre={v.categorie.nom} note={v.categorie.precision}>
+          <span className="sr-only">{v.categorie.demande}</span>
         </EcranCentre>
-      </>
-    );
-  }
-
-  return <Saisie key={`${v.entrainement}-${v.manche}`} v={v} maintenant={maintenant} envoyer={envoyer} />;
+      ) : v.etape === "revelation" ? (
+        <TelephoneRevelation v={v} />
+      ) : (
+        <EcranCentre
+          variante={v.rang === 1 ? "envoye" : "resultat"}
+          regard={v.rang === 1 ? "clin" : "haut"}
+          surtitre={<span className="sr-only">Ton rang{v.etape === "classement" && " pour l’instant"}</span>}
+          geant={rangOrdinal(v.rang)}
+          note={v.etape === "classement" ? `Encore ${pluriel(v.manches - v.joues, "extrait", "extraits")}` : v.issue.gagnant ? null : v.issue.departage}
+        >
+          <b>{nombre(v.score)}{"\u00a0"}{v.score > 1 ? "points" : "point"}</b>
+          {v.etape === "resultats" && <span className="sr-only"> Trouvés{"\u00a0"}: {pluriel(v.titres, "titre", "titres")} et {pluriel(v.artistes, "artiste", "artistes")}</span>}
+        </EcranCentre>
+      )}
+    </>
+  );
 }
 
-type VueSaisie = Extract<VueTelephoneBlindTest, { etape: "saisie" }>;
+/** La pochette s’ouvre d’abord à la télé : le téléphone retient son souffle. */
+function TelephoneRevelation({ v }: { v: VueRevelation }) {
+  const montre = useApresLaTele(900);
+  if (!montre) return <EcranCentre geant="…" />;
+  const { oeuvre, titre, artiste } = v.morceau;
+  return (
+    <EcranCentre
+      key="montre"
+      variante={v.points > 0 ? "envoye" : "resultat"}
+      geant={v.points > 0 ? `+${nombre(v.points)}` : "Raté"}
+      ton={v.points > 0 ? "neutre" : "perte"}
+      regard={v.points > 0 ? "clin" : "decu"}
+      note={!v.entrainement && `Total\u00a0: ${nombre(v.score)}`}
+    >
+      {oeuvre ? <><b>{oeuvre}</b><span className="sr-only">, {titre}, {artiste}</span></> : <><b>{titre}</b>, <span className="bt-tel-artiste">{artiste}</span></>}
+    </EcranCentre>
+  );
+}
 
 /** Près de la fin, le téléphone dit au serveur que son joueur écrit encore : la réponse attend qu’il ait fini. */
 const FIN_PROCHE_MS = 6_000;
 const SIGNAL_MS = 2_000;
 
-function Saisie({ v, maintenant, envoyer }: { v: VueSaisie } & Pick<PropsMiniJeuTelephone, "maintenant" | "envoyer">) {
+function TelephoneSaisie({ v, maintenant, envoyer }: { v: VueSaisie } & Pick<PropsMiniJeuTelephone, "maintenant" | "envoyer">) {
   const [texte, setTexte] = useState("");
   const signaleA = useRef(0);
   const toutTrouve = v.cases.every((c) => c.trouve !== null);
   const valide = texte.trim().length > 0 && !toutTrouve;
   const retour = retourEssai(v);
-  const indices = v.indices.length > 0 && !v.complet;
-  // Dès qu’un essai a répondu ou qu’un indice est là, la règle est comprise : la place leur revient.
-  const note = toutTrouve ? "Regarde la télé" : v.complet ? "Le bonus, si tu le connais." : retour || indices ? null : "Autant d’essais que tu veux, une erreur ne coûte rien.";
+  // La case qui se remplit suffit à dire « trouvé » ; un essai raté, lui, a besoin de mots.
+  const muet = retour?.variante === "succes" && !v.dernier?.presque;
+  // Le dernier indice qui sert encore : celui de l’artiste ne dit plus rien à qui l’a trouvé.
+  const indice = v.complet ? undefined : v.indices.filter((i) => !v.cases.some((c) => c.trouve !== null && c.nom === i.etiquette)).at(-1);
+  const classe = classes("bt-tel-saisie", retour && !muet && "bt-tel-saisie--retour");
 
   const ecrire = (suite: string) => {
     setTexte(suite);
@@ -99,72 +94,64 @@ function Saisie({ v, maintenant, envoyer }: { v: VueSaisie } & Pick<PropsMiniJeu
     setTexte("");
   };
 
+  if (toutTrouve) {
+    return (
+      <>
+        <BandeauTour variante="tous" moi={false} />
+        <EcranCentre variante="envoye" coche regard="clin" geant={`+${nombre(v.points)}`}>
+          <b>{v.cases[0]?.trouve}</b>, <span className="bt-tel-artiste">{v.cases[1]?.trouve}</span>
+          <span className="sr-only">. {retour?.texte}</span>
+        </EcranCentre>
+      </>
+    );
+  }
+
   return (
     <>
-      <BandeauTour variante="tous" moi={!v.complet} repondu={v.complets} attendus={v.attendus} consigne={v.complet ? undefined : v.categorie.demande} />
+      <BandeauTour variante="tous" moi />
       <Gabarit
         variante="clavier"
-        consigne={v.pas.length > 0 ? <Etape pas={v.pas} /> : <><b>{nomCategorie(v.categorie)}</b><span className="bt-tel-extrait">, {nomExtrait(v).toLowerCase()}</span></>}
+        envoye={v.points > 0}
+        consigne={
+          <>
+            {/* À l’entraînement, une étape à la fois. */}
+            <b>{v.pas.find((p) => !p.fait)?.texte ?? (v.complet ? "Le bonus, si tu le connais" : ceQuonCherche(v.categorie))}</b>
+            <span className="sr-only">{nomCategorie(v.categorie)}, {nomExtrait(v).toLowerCase()}</span>
+          </>
+        }
         minuteur={<Minuteur finA={v.finA} dureeMs={v.dureeMs} maintenant={maintenant} />}
-        bas={note && <p>{note}</p>}
+        bas={v.entrainement && !retour && !indice && <p>Autant d’essais que tu veux, une erreur ne coûte rien.</p>}
       >
-        <div className={`bt-tel-saisie${retour ? " bt-tel-saisie--retour" : ""}`}>
-          {!toutTrouve && (
-            <Champ
-              etiquette="Ta réponse"
-              etiquetteMasquee
-              valeur={texte}
-              surChange={ecrire}
-              surValide={valider}
-              maxLength={BLIND_TEST_TEXTE_MAX}
-              autoCapitalize="off"
-              placeholder={`ex.\u00a0: ${v.exemple}`}
-              action={<Bouton taille="carre" aria-label="Envoyer" disabled={!valide} onPointerDown={(e) => e.preventDefault()} onClick={valider}><Icone nom="droite" /></Bouton>}
-            />
-          )}
-          <Cases cases={v.cases} />
-          {retour && <Message key={v.essais} variante={retour.variante}>{retour.texte}</Message>}
-          {indices && <Indices indices={v.indices} />}
+        <div className={classe}>
+          <Champ
+            etiquette="Ta réponse"
+            etiquetteMasquee
+            valeur={texte}
+            surChange={ecrire}
+            surValide={valider}
+            maxLength={BLIND_TEST_TEXTE_MAX}
+            autoCapitalize="off"
+            placeholder={`ex.\u00a0: ${v.exemple}`}
+            action={<Bouton taille="carre" aria-label="Envoyer" disabled={!valide} onPointerDown={(e) => e.preventDefault()} onClick={valider}><Icone nom="droite" /></Bouton>}
+          />
+          <ul className="bt-cases" aria-label="Ce que tu as trouvé">
+            {v.cases.map((c) => <TelephoneCase key={c.cle} c={c} />)}
+          </ul>
+          {retour && (muet ? <p className="sr-only" role="status">{retour.texte}</p> : <Message key={`essai-${v.essais}`} variante={retour.variante}>{retour.texte}</Message>)}
+          {indice && <p className="bt-tel-indice" key={`indice-${v.indices.length}`}>{indice.etiquette}{"\u00a0"}: <b>{indice.texte}</b></p>}
         </div>
       </Gabarit>
     </>
   );
 }
 
-/** « Titre » et « Artiste » : elles se cochent et montrent ce qui est trouvé. */
-function Cases({ cases, finies = false }: { cases: CaseBlindTest[]; finies?: boolean }) {
+/** « Titre » ou « Bonus : chanson ou interprète » : une case vide, puis ce qui est trouvé, écrit juste ; la consigne n’y est plus. */
+function TelephoneCase({ c }: { c: CaseBlindTest }) {
+  if (c.trouve === null) return <li className="bt-case">{c.nom}<span className="sr-only"> à trouver</span></li>;
   return (
-    <ul className={`bt-cases${finies ? " bt-cases--finies" : ""}`} aria-label="Ce que tu as trouvé">
-      {cases.map((c) => (
-        <li key={c.cle} className={`bt-case${c.trouve === null ? "" : " bt-case--faite"}`}>
-          <span className="bt-case__nom">
-            <Icone nom={c.trouve === null ? "autre" : "coche"} />
-            {c.nom}
-            {c.points > 0 && <b>+{nombre(c.points)}</b>}
-          </span>
-          <span className="bt-case__texte">{c.trouve ?? (finies ? "pas trouvé" : c.bonus ? "chanson ou interprète" : "à trouver")}</span>
-        </li>
-      ))}
-    </ul>
+    <li className="bt-case bt-case--faite">
+      <span className="bt-case__nom"><Icone nom="coche" />{c.nom.split("\u00a0:")[0]}<b>+{nombre(c.points)}</b></span>
+      <span className="bt-case__texte">{c.trouve}</span>
+    </li>
   );
-}
-
-function Indices({ indices }: { indices: IndiceBlindTest[] }) {
-  return (
-    <dl className="bt-tel-indices" aria-label="Indices">
-      {indices.map((i, n) => (
-        <div key={n}>
-          <dt>{i.etiquette}{"\u00a0"}:</dt>
-          <dd>{i.texte}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-/** L’entraînement : une étape à la fois, à la place de la catégorie. Le clavier cache la moitié de l’écran, la liste entière est à la télé. */
-function Etape({ pas }: { pas: PasBlindTest[] }) {
-  const n = Math.max(0, pas.findIndex((p) => !p.fait));
-  const fini = pas.every((p) => p.fait);
-  return fini ? <b>Bravo, tu as tout trouvé.</b> : <><b>{`Étape\u00a0${n + 1} sur\u00a0${pas.length}\u00a0:`}</b> {pas[n]?.texte}</>;
 }

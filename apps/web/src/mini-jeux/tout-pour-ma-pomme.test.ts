@@ -106,7 +106,7 @@ describe("Tout pour ma pomme : les mots", () => {
 
   it("trop de voleurs se dit autrement à qui a raflé et à qui a partagé", () => {
     assert.equal(bilan({ j1: "rafle", j2: "rafle", j3: "partage" }, -2).texte, "Vous étiez 2 à rafler.");
-    assert.match(bilan({ j1: "rafle", j2: "rafle", j3: "partage" }, 0).texte, /Tu n’avais rien à perdre/);
+    assert.match(bilan({ j1: "rafle", j2: "rafle", j3: "partage" }, 0).texte, /Tu\u00a0n’avais rien à perdre/);
     assert.equal(bilan({ j1: "partage", j2: "rafle", j3: "rafle" }, 6).titre, "Le coffre est pour toi");
     assert.match(bilan({ j1: "rafle", j2: "rafle", j3: "rafle" }, -2).titre, /Tout le monde a raflé/);
   });
@@ -128,12 +128,22 @@ describe("Tout pour ma pomme : les mots", () => {
   });
 });
 
+describe("Tout pour ma pomme : la tête des pions", () => {
+  const tetes = (choix: (ChoixPomme | null)[]) => [...m.humeurs(choix.map((c, i) => ({ joueurId: `j${i + 1}`, choix: c ?? "partage", aChoisi: c !== null, gain: 0, leveeMs: 0 }))).values()];
+
+  it("seul à rafler il jubile et les autres sont déçus ; à plusieurs, c’est l’inverse ; sans choix, on dort", () => {
+    assert.deepEqual(tetes(["rafle", "partage", null]), ["malin", "decu", "dort"]);
+    assert.deepEqual(tetes(["rafle", "rafle", "partage"]), ["decu", "decu", "clin"]);
+    assert.deepEqual(tetes(["partage", "partage", null]), ["clin", "clin", "dort"]);
+  });
+});
+
 describe("Tout pour ma pomme : le temps", () => {
   it("aucun compte à rebours avant les dix dernières secondes, ni au téléphone ni à la télé", () => {
     for (const [reste, vu] of [[42_000, false], [9_000, true]] as const) {
       const heure = { finA: reste, dureeMs: 60_000 };
       for (const monChoix of [null, "partage", "rafle"]) assert.equal(/progressbar/.test(ecran({ ...vueDe("choix"), monChoix, ...heure })), vu, `téléphone, ${monChoix}, ${reste}`);
-      assert.equal(/progressbar/.test(ecranTele({ ...vueTele("choix"), ...heure })), vu, `télé, ${reste}`);
+      assert.equal(/role="timer"/.test(ecranTele({ ...vueTele("choix"), ...heure })), vu, `télé, ${reste}`);
     }
   });
 

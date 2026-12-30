@@ -1,4 +1,4 @@
-/* Un souvenir de la partie, sur le téléphone. Il prend la largeur qu’on lui donne. */
-.souvenir-signe { margin: 0; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--e-2); }
-.souvenir-signe figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-1) var(--e-3); font: 700 var(--tel-texte)/1.2 var(--police-texte); }
-.souvenir-signe b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: var(--e-1) var(--e-3); border-radius: var(--r-pastille); background: var(--joueur); color: var(--c-nuit); }
+/* Un souvenir de la partie, sur le téléphone : l’image, puis son auteur. Il prend la largeur qu’on lui donne. */
+.souvenir-signe { margin: 0; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-3); color: var(--encre); }
+.souvenir-signe figcaption { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--e-3); font: 800 20px/1.25 var(--police-titre); }
+.souvenir-signe b { flex: 0 0 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 clamp(28px, 9vw, 36px)/1.2 var(--police-titre); }

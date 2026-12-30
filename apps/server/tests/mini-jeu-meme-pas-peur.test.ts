@@ -678,10 +678,10 @@ verifierMiniJeu<VueTelephoneMemePasPeur, undefined>(memePasPeur, {
       ecrire(p, "j2");
       const ecran = await p.ecran("tele");
       expect(ecran).toContain("Tout le monde joue");
-      expect(ecran).toContain("Écris sur ton téléphone");
+      expect(ecran).toContain("Écrivez votre mème");
       expect(ecran).toContain("Manche 1 sur 2");
-      expect(ecran).toContain("Fais rire la table");
-      expect(ecran).toContain("Un exemple. Le tien est sur ton téléphone.");
+      expect(ecran).toContain("Faites rire la table");
+      expect(ecran).toContain("Un exemple. Les vôtres sont sur vos téléphones.");
       expect(ecran).toContain("Images\u00a0: imgflip.com");
       expect(ecran.match(/écrit/g)).toHaveLength(2);
       expect(ecran.match(/prêt/g)).toHaveLength(1);
@@ -708,7 +708,7 @@ verifierMiniJeu<VueTelephoneMemePasPeur, undefined>(memePasPeur, {
       }
       jusquaEtape(p, "coeur");
       const coeur = await p.ecran("tele");
-      expect(coeur).toContain("Donne ton coup de cœur");
+      expect(coeur).toContain("Votre coup de cœur\u00a0?");
       expect(coeur.match(/sa suite/g)).toHaveLength(3);
       for (const pseudo of pseudos) expect(coeur).not.toContain(pseudo);
       for (const id of p.joueurs) if (id !== auteur) aimer(p, id, auteur);

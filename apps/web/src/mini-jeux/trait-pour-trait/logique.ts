@@ -168,11 +168,15 @@ export function poserFrappe(cases: readonly Case[], frappe: string): (string | n
   return cases.map((c) => (c.separateur ? null : (frappe[i++] ?? null)));
 }
 
-/** Le mot tapé, avec les traits d’union et les espaces que le clavier n’a pas. */
-export const avecSignes = (cases: readonly Case[], frappe: string): string => poserFrappe(cases, frappe).map((l, i) => l ?? cases[i]?.lettre ?? "").join("");
-
 /** La réponse telle que le clavier l’aurait écrite : seulement ses lettres, sans accent. */
 export const lettresSeules = (mot: string): string => mot.normalize("NFD").replace(/[^A-Za-z]/g, "").toUpperCase();
+
+/** Une réponse envoyée, avec les traits d’union et les espaces que le clavier n’a pas : ceux du mot cherché. */
+export function ecrireReponse(cases: readonly Case[], mot: string): string {
+  const lettres = lettresSeules(mot);
+  if (lettres.length !== nombreDeLettres(cases)) return mot;
+  return poserFrappe(cases, lettres).map((l, i) => l ?? cases[i]?.lettre ?? "").join("");
+}
 
 /** Le mot lu par un lecteur d’écran : « Mot de 8 lettres : C, vide, vide, O… ». */
 export function lireCases(cases: readonly Case[]): string {
@@ -182,11 +186,11 @@ export function lireCases(cases: readonly Case[]): string {
   return `Mot de ${nombreDeLettres(cases)}\u00a0lettres${connues ? `\u00a0: ${detail}` : ""}`;
 }
 
-/** Côté d’une case pour que la rangée la plus longue tienne dans `largeur`, et toutes les rangées dans `hauteur`. */
-export function coteDesCases(rangees: readonly Rangee[], largeur: number, ecart: number, max: number, hauteur = Infinity): number {
-  const n = Math.max(1, ...rangees.map((r) => r.cases.length));
-  const r = Math.max(1, rangees.length);
-  // Les mesures de .tpt-sillon : 22 px au-dessus, 26 px entre deux rangées, 14 px de terre, des cases de 1 sur 1,12.
-  const parHauteur = (hauteur - 22 - 26 * (r - 1) - 14 * r) / (1.12 * r);
-  return Math.floor(Math.min(max, (largeur - ecart * (n - 1)) / n, parHauteur));
+/** Un signe (espace, trait d’union, apostrophe) prend la moitié de la place d’une lettre. */
+export const PART_SIGNE = 0.5;
+
+/** Côté d’une case pour que tout le mot tienne dans `largeur`. */
+export function coteDesCases(cases: readonly Case[], largeur: number, ecart: number, max: number): number {
+  const places = cases.reduce((n, c) => n + (c.separateur ? PART_SIGNE : 1), 0);
+  return Math.floor(Math.min(max, (largeur - ecart * (cases.length - 1)) / places));
 }

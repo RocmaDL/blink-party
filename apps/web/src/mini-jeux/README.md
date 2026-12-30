@@ -20,22 +20,26 @@ Les écrans se montent avec la [bibliothèque de composants](../composants/READM
 4. **Déclarer dans le registre.** Dans `index.ts`, ajoutez une entrée à `MINI_JEUX`. La clé est l’identifiant du mini-jeu côté serveur (`miniJeu.id` de l’état public). Forme actuelle, qui passe par un manifeste de rendu (`rendu.tsx`) :
 
    ```ts
-   "mon-jeu": modulePourManifeste(reactDiffere(() => import("./mon-jeu").then((m) => m.monJeu))),
+   "mon-jeu": { ...modulePourManifeste(reactDiffere(() => import("./mon-jeu").then((m) => m.monJeu))), sol: "menthe" },
    ```
 
-   `reactDiffere` charge le module React en différé ; pour un rendu en iframe (HTML, canvas, Godot, protocole `blink-hote/1`), déclarez plutôt un rendu `{ type: "iframe", … }` par surface. La forme directe `"mon-jeu": monJeu` reste acceptée (le générateur `scripts/nouveau-mini-jeu.mjs` l’écrit). Détails : [docs/mini-jeux/](../../../../docs/mini-jeux/README.md).
+   `sol` donne à la télé la couleur du jeu, de son titre à ses résultats : `ciel`, `menthe`, `peche`, `rose` ou `lilas`. L’entrée peut aussi porter `voix`, `musique`, `departAuTelephone` et `teleEntiere` : voir `ModuleMiniJeu`, dans `types.ts`.
+
+   `reactDiffere` charge le module React en différé ; pour un rendu en iframe (HTML, canvas, Godot, protocole `blink-hote/1`), déclarez plutôt un rendu `{ type: "iframe", … }` par surface. La forme directe `"mon-jeu": monJeu` reste acceptée : le générateur `scripts/nouveau-mini-jeu.mjs` l’écrit, et `sol` est alors dans le module lui-même. Détails : [docs/mini-jeux/](../../../../docs/mini-jeux/README.md).
 
 ## Ce que l’hôte fait pour vous
 
-- **Télé** : l’annonce « Clin d’œil n° X » (transition), l’intro (nom, règle, cadre 16:9 où s’affiche votre `Tele` pendant `intro`), puis l’écran de jeu avec la barre du haut. Le temps restant de la question, lui, est à afficher par votre `Tele`, avec un seul `Minuteur`. Votre `Tele` occupe la zone sous la barre (1728 × 876 px sur le canevas 1920 × 1080).
-- **Téléphone** : votre `Telephone` remplit l’écran sous l’en-tête du joueur. Le composant `Gabarit` donne règle et minuteur en haut, zone du jeu au milieu, action en bas.
+- **Télé** : le titre du jeu, dans un œil qui s’ouvre. Puis l’intro : le nom, la règle, l’équipe, et un cadre blanc de 760 × 427 px, grossi d’un tiers (`zoom: 1.34`, soit 1 018 × 573 px à l’écran), où s’affiche votre `Tele` pendant `intro`. Ensuite, le jeu a toute la zone sûre, 1728 × 972 px sur le canevas de 1920 × 1080, sans barre au-dessus ; `--bord-x` et `--bord-y` donnent ce qui manque pour toucher les bords de l’écran. À l’essai, « Entraînement » prend 96 px en haut, sauf pour les vues que `teleEntiere` désigne. Le fond vient de `sol` : n’en ajoutez pas. Le temps restant de la question est à afficher par votre `Tele`, avec un seul `Minuteur`.
+- **Téléphone** : votre `Telephone` remplit tout l’écran, à la couleur du joueur. Il ne reste que le menu, en haut à droite : `BandeauTour`, en première ligne, lui garde sa place ; un élément à vous, sur cette ligne, laisse `var(--coin, 0px)` à droite. `Gabarit` met la consigne et le temps en haut, puis le jeu et l’action sur une feuille blanche.
 
 ## Règles à respecter
 
 Les critères et la façon de les vérifier sont dans [les normes](../../../../docs/mini-jeux/normes.md) ; les règles de dessin, dans `DESIGN.md`. S’y ajoutent, propres au web :
 
 - Pas de règle de jeu côté web : n’affichez que ce que la vue contient, ne calculez ni score ni classement.
-- Une seule réponse envoyée : après l’envoi, `EcranCentre` variante `envoye` affiche « Réponse envoyée » et le pion du joueur. `useEnvoi` (`envoi.ts`) la montre tout de suite et rouvre la saisie si le message s’est perdu.
+- Une seule réponse envoyée : après l’envoi, `EcranCentre` variante `envoye` montre la réponse en géant, sous le pion du joueur qui saute. `useEnvoi` (`envoi.ts`) la montre tout de suite et rouvre la saisie si le message s’est perdu.
+- À la télé, `Colline` met l’équipe debout en bas : qui a répondu se dresse avec une coche, puis chacun réagit à la réponse. Une liste « a répondu, réfléchit » ferait double emploi.
+- Un écran dit une seule chose, en grand. Ce que le dessin ou l’autre écran montre déjà passe en `<span className="sr-only">`, au même endroit : les lecteurs d’écran et les tests le lisent encore.
 - Les listes de joueurs se construisent avec les joueurs de la vue, pas avec `etat.joueurs` : un nouveau venu ne joue qu’au mini-jeu suivant.
 - Un son, une vidéo ou une image venus d’Internet peuvent manquer : prévoyez le repli, dans un élément `data-repli`.
 - Dans le dossier du jeu, seulement son dessin propre et ses styles : ses classes à lui, les jetons de `src/styles/tokens.css`, aucune classe `bp-…`.

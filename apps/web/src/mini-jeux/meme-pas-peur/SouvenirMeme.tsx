@@ -30,7 +30,7 @@ export function SouvenirMeme({ souvenir, image, fige }: PropsSouvenirMeme) {
   if (!meme) return null;
   const { auteur, coeurs = 0 } = souvenir;
   return (
-    <SouvenirSigne auteur={auteur} legende={coeurs > 0 && <span className="mpp-souvenir__coeurs" aria-label={pluriel(coeurs, "coup de cœur", "coups de cœur")}><DessinCoeur />{coeurs}</span>}>
+    <SouvenirSigne auteur={auteur} legende={coeurs > 0 && <span className="mpp-souvenir__coeurs"><span className="sr-only">{pluriel(coeurs, "coup de cœur", "coups de cœur")}</span>{Array.from({ length: coeurs }, (_, i) => <DessinCoeur key={i} />)}</span>}>
       <div className="mpp-souvenir__image" style={{ aspectRatio: `${meme.support.largeur} / ${meme.support.hauteur}` }}>
         <MemeSeul meme={image ? { ...meme, support: { ...meme.support, src: image } } : meme} fige={fige} />
       </div>

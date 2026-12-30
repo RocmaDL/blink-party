@@ -1,39 +1,59 @@
-/* « Tout pour ma pomme », écrans du téléphone. Référence : 375 × 547 (iPhone SE, barres de Safari dépliées), environ 426 px
-   sous le bandeau du joueur et celui du tour. Plus de place : les options grandissent. */
-.pom-doux { color: var(--texte-doux); }
-.pom-titre { font: 800 var(--tel-titre)/var(--interligne-titre) var(--police-titre); letter-spacing: var(--approche-titre); text-wrap: balance; }
+/* « Tout pour ma pomme », écrans du téléphone. Référence : 375 × 547 (iPhone SE, barres de Safari dépliées). */
 
-/* ---------- Annonce ---------- */
-.pom-image { display: inline-block; font-size: clamp(104px, 21vh, 176px); line-height: 0; }
+/* ---------- Son pion et ce qui compte : tout suit la hauteur libre au-dessus de la feuille ---------- */
+/* Ses pieds passent derrière la feuille, comme ceux du pion d’un EcranCentre. */
+.tel .pom-scene { container-type: size; align-self: stretch; width: 78vw; max-width: none; max-height: none; margin: 0 0 calc(-24px - var(--e-3)); display: flex; flex-direction: column-reverse; align-items: center; transform-origin: 50% 100%; animation: bp-respire 1.9s ease-in-out infinite alternate; }
+.pom-scene__pion { --pion: min(58cqh, 220px); display: flex; }
+/* Sur sa tête : une cloche qui tombe, un geste qui saute. */
+.pom-scene__objet { position: relative; margin-bottom: -0.3em; font-size: min(54cqh, 200px); line-height: 0; transform-origin: 20% 90%; transition: rotate var(--d-moyen) var(--courbe-rebond), translate var(--d-moyen) var(--courbe-rebond); animation: pom-pose 480ms backwards; }
+.pom-scene--penche .pom-scene__objet { rotate: -16deg; translate: 0 -8%; }
+.pom-scene--tremble .pom-scene__objet { animation: pom-tremble 900ms ease-in-out infinite; }
+/* Rien sur la tête (il n’a pas choisi) : il prend toute la place. */
+.pom-scene:has(> .pom-scene__objet:empty) .pom-scene__pion { --pion: min(90cqh, 260px); }
+/* Devant lui : il regarde par-dessus. La comète a les yeux les plus bas : le coffre s’arrête juste dessous. */
+.tel .pom-scene--devant { flex-direction: column; justify-content: flex-end; }
+.pom-scene--devant .pom-scene__pion { --pion: min(64cqh, 250px); }
+.pom-scene--devant .pom-scene__objet { margin: -0.44em 0 0; font-size: min(64cqh, 250px); }
+
+.pom-phrase { font: 800 26px/1.1 var(--police-titre); }
+.pom-verdict { display: block; font-size: 30px; line-height: 1.1; }
 
 /* ---------- Choix : deux rangées égales, sous le pouce, et la règle dessous ---------- */
 .tel .pom-coffre { font-size: 22px; }
-.pom-options { container-type: size; flex: 1; min-height: 0; max-height: 520px; display: grid; }
+.pom-options { container-type: size; flex: 1; min-height: 0; display: grid; }
 /* Même hauteur pour les deux, même si un texte passe à la ligne : aucun ne doit attirer plus que l’autre. */
 .pom-options > * { grid-auto-rows: 1fr; }
-/* Le dessin et le geste en grand ; dessous, sur toute la largeur, ce qu’il rapporte tient en une ligne. */
-.pom-option { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--e-1) var(--e-4); }
+.pom-option { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 var(--e-5); }
 /* Le dessin suit la hauteur libre : pendant l’entraînement, un bandeau de plus prend sa place. */
-.pom-option .pom-dessin { font-size: clamp(36px, min(20cqh, 28cqw), 112px); }
-@container (max-height: 230px) { .pom-option { row-gap: 0; } }
+.pom-option > .pom-dessin { grid-row: 1 / span 2; font-size: max(56px, min(30cqh, 32cqw)); }
+.pom-option__nom { align-self: end; font: 800 clamp(26px, 8.6vw, 36px)/1.05 var(--police-titre); white-space: nowrap; }
+.pom-option__mise { align-self: start; font: 700 var(--tel-texte)/1.2 var(--police-texte); }
+.pom-option__mise b { display: block; font: 800 32px/1.2 var(--police-titre); }
+.pom-option__mise .pom-dessin { font-size: 0.8em; }
 /* 320 px de large : les textes passent à la ligne. La zone prend la hauteur de ses deux options, l’écran défile s’il le faut. */
 @media (max-width: 359px) {
   .pom-options { container-type: inline-size; min-height: auto; }
-  .pom-option { row-gap: 0; }
-  .pom-option .pom-dessin { font-size: 36px; }
+  .pom-option > .pom-dessin { font-size: 56px; }
+  .pom-option__mise b { line-height: 1.1; }
 }
-.pom-option__nom { font: 800 clamp(24px, 7.4vw, 30px)/1.1 var(--police-titre); letter-spacing: var(--approche-titre); white-space: nowrap; }
-.pom-option__detail { grid-column: 1 / -1; font-weight: 400; line-height: 1.25; text-wrap: balance; }
-.pom-regle { line-height: 1.3; text-wrap: pretty; }
+/* Texte agrandi à 200 % : le dessin passe au-dessus des mots, pareil pour les deux. */
+@media (max-width: 300px) {
+  .pom-option { grid-template-columns: minmax(0, 1fr); }
+  .pom-option > .pom-dessin { grid-row: auto; font-size: 44px; }
+}
 
 /* ---------- Choix enregistré : rien ne change selon ce qui est caché ---------- */
-.pom-sous-cloche { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-2); }
-/* Une ligne toujours présente : ouvrir l’œil ne déplace rien. */
-.pom-secret { min-height: 1.5em; font-weight: 700; text-align: center; }
+.pom-secret { margin-bottom: var(--e-3); font-weight: 700; }
 /* Le doigt reste posé : ni défilement, ni menu du navigateur. */
 .tel .pom-oeil { text-wrap: balance; touch-action: none; -webkit-touch-callout: none; }
 .pom-oeil .pom-dessin { font-size: 36px; }
 
-/* ---------- Bilan ---------- */
-.pom-geste { display: inline-block; font-size: clamp(72px, 15vh, 120px); line-height: 0; }
-.pom-raison { text-wrap: balance; }
+@keyframes pom-pose {
+  from { opacity: 0; transform: translateY(-50%); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+  55% { opacity: 1; transform: scale(1.1, 0.8); animation-timing-function: var(--courbe-sortie); }
+  to { transform: none; }
+}
+@keyframes pom-tremble { 0%, 60%, 100% { rotate: 0deg; } 10%, 34% { rotate: -5deg; } 22%, 46% { rotate: 5deg; } }
+@media (prefers-reduced-motion: reduce) {
+  .tel .pom-scene, .pom-scene .pom-scene__objet { animation: none; transition: none; }
+}

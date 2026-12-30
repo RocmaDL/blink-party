@@ -25,6 +25,16 @@ function Piece({ x, y, r = 14 }: { x: number; y: number; r?: number }) {
   );
 }
 
+/** Une pièce seule : elle vole du coffre à qui la gagne. */
+export function DessinPiece() {
+  return <Svg><Piece x={60} y={60} r={52} /></Svg>;
+}
+
+/** Un nombre et sa pièce : on compte du chocolat, pas les pièces du plateau. */
+export function EnChocolat({ children }: { children: ReactNode }) {
+  return <span className="pom-chocolat">{children}<DessinPiece /></span>;
+}
+
 /** Le coffre ouvert, plein de pièces en chocolat. */
 export function DessinCoffre() {
   return (

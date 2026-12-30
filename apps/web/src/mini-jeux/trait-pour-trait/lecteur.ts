@@ -1,6 +1,8 @@
 // La lecture du dessin sur la télé. En direct : les points d’une vue s’étalent jusqu’à la suivante, le trait avance au lieu
-// de sauter. En reprise : tout le dessin repasse, trait par trait.
+// de sauter. En reprise : tout le dessin repasse, trait par trait. Sur la grande feuille, un crayon suit la tête de lecture.
+import { TRAIT_GOMME, TRAIT_GRILLE } from "@blink/shared";
 import { compterPoints, etalement, pointsCommuns, teteDeLecture, type TraitLocal } from "./logique";
+import { JETONS } from "./palette";
 import type { Toile } from "./toile";
 
 const calme = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -19,9 +21,12 @@ export class Lecteur {
   private peint = { trait: 0, points: 0 };
   private image = 0;
   private imageA = 0;
+  private tete: { trait: TraitLocal; x: number; y: number } | null = null;
+  private readonly crayon: HTMLElement | null;
 
-  constructor(toile: Toile) {
+  constructor(toile: Toile, crayon: HTMLElement | null = null) {
     this.toile = toile;
+    this.crayon = crayon;
   }
 
   /** Une nouvelle vue. `toutDeSuite` : la télé vient de s’ouvrir, elle ne rejoue pas ce qui est déjà dessiné. */
@@ -82,6 +87,7 @@ export class Lecteur {
       this.imageA = t;
       this.vus = Math.min(this.total, this.vus + this.vitesse * ecoule);
       this.peindre();
+      this.guider(this.vus < this.total);
       this.image = this.vus < this.total ? requestAnimationFrame(suite) : 0;
     };
     this.image = requestAnimationFrame(suite);
@@ -105,6 +111,22 @@ export class Lecteur {
     if (n === 0) return this.toile.viderPointe();
     const [x, y] = [t.points[2 * n - 2]!, t.points[2 * n - 1]!];
     const [sx, sy] = [t.points[2 * n] ?? x, t.points[2 * n + 1] ?? y];
-    this.toile.viser(t, n, x + (sx - x) * tete.part, y + (sy - y) * tete.part);
+    this.tete = { trait: t, x: x + (sx - x) * tete.part, y: y + (sy - y) * tete.part };
+    this.toile.viser(t, n, this.tete.x, this.tete.y);
+  }
+
+  /** La mine sur la tête de lecture, à la couleur du trait ; la gomme retourne le crayon. Fini : la feuille de style le ramène
+   *  près de son dessinateur, après un temps où le trait suivant peut le rappeler. */
+  private guider(ecrit: boolean): void {
+    if (!this.crayon || !this.tete) return;
+    const { trait, x, y } = this.tete;
+    if (!ecrit) {
+      delete this.crayon.dataset.ecrit;
+      this.crayon.style.transform = "";
+      return;
+    }
+    this.crayon.dataset.ecrit = trait.couleur === TRAIT_GOMME ? "gomme" : "trait";
+    this.crayon.style.transform = `translate(${(100 * x) / TRAIT_GRILLE}%, ${(100 * y) / TRAIT_GRILLE}%)`;
+    if (trait.couleur !== TRAIT_GOMME) this.crayon.style.color = `var(${JETONS[trait.couleur] ?? JETONS[0]})`;
   }
 }

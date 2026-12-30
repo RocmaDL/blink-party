@@ -414,7 +414,7 @@ verifierMiniJeu<VueTelephoneBlindTest, ReponseBlindTest>(blindTest, {
       expect(revelation).toContain(m.titre);
       expect(revelation).toContain(m.artiste);
       p.couper();
-      expect(await p.ecran("tele")).toContain(points >= 1000 ? `1\u00a0${String(points).slice(1)}` : String(points));
+      expect(await p.ecran("tele")).toContain(points >= 1000 ? `1\u202f${String(points).slice(1)}` : String(points));
     },
   },
 });

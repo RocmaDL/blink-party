@@ -1,131 +1,225 @@
-/* La roulette à tartes, écrans du téléphone. Référence : 375 × 547 (iPhone SE, barres de Safari dépliées), environ 490 px
-   sous le bandeau du joueur, avec huit joueurs et trois gadgets. Plus de place : les tuiles grandissent. */
-.rlt-tour, .rlt-pari, .rlt-regarde, .rlt-verdict {
-  position: relative; flex: 1; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
-  font: 400 var(--tel-texte)/1.3 var(--police-texte); color: var(--texte);
-}
+/* La roulette à tartes, écrans du téléphone. En haut, sur ma couleur : à qui c’est, et ce que j’ai en main. Dessous, la feuille : ce
+   que je touche. Référence : 375 × 547 (iPhone SE, barres de Safari dépliées), à huit joueurs avec trois gadgets. */
+.rlt-tour, .rlt-pari, .rlt-ecran { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+.rlt-feuille { --texte-doux: var(--encre-douce); position: relative; z-index: 1; flex: 1 0 auto; display: flex; flex-direction: column; padding-top: 30px; border-radius: var(--r-feuille); background: var(--papier); }
+/* Dans le creux de l’arc : quand il paraît, rien ne bouge. */
+.rlt-temps { position: absolute; top: 10px; left: 19%; right: 19%; height: 14px; }
+.rlt-question { font: 800 22px/1.05 var(--police-titre); }
+/* Trois lignes tiennent dans la hauteur du bandeau : toucher un gadget ne pousse pas les cibles sous le doigt. */
+.rlt-detail { display: block; font-size: var(--tel-min); line-height: 17px; }
 
-/* ---------- Le temps qui reste, sous le bandeau du tour ---------- */
-.rlt-temps { flex: none; min-height: 12px; padding: 6px var(--tel-marge) 0; }
-
-/* ---------- À moi : les gadgets ---------- */
-.rlt-gadgets { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--e-2); padding: var(--e-2) var(--tel-marge) 0; }
+/* ---------- À moi : ce que j’ai en main ---------- */
+.rlt-gadgets { flex: none; display: flex; gap: var(--e-2); padding: 2px var(--e-3) var(--e-2); }
 .rlt-gadget {
-  box-sizing: border-box; min-width: 0; min-height: 70px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0; padding: 3px 2px 4px;
-  border: 3px solid transparent; border-radius: var(--r-bouton); background: var(--c-releve); color: var(--c-lampe); text-align: center; cursor: pointer;
-  font: 400 var(--tel-min)/17px var(--police-texte); transition: transform var(--d-instant) var(--courbe-sortie);
+  flex: 1 1 0; min-width: 0; min-height: 58px; display: flex; align-items: center; justify-content: center; gap: var(--e-2); margin: 0; padding: 4px 3px 7px;
+  border: 0; border-radius: var(--r-touche); background: var(--papier); color: var(--encre); box-shadow: var(--ombre-tranche-calme); text-align: left; cursor: pointer;
+  font: 800 var(--tel-min)/17px var(--police-titre); transform-origin: 50% 100%; transition: transform var(--d-moyen) var(--courbe-rebond);
 }
-.rlt-gadget .rlt-dessin { font-size: 38px; margin-block: -4px; }
-.rlt-gadget:active { transform: scale(0.95); }
-.rlt-gadget[aria-pressed="true"] { border-color: var(--c-lampe); background: var(--c-rue); transform: translateY(-2px); }
-.rlt-gadget__texte { min-width: 0; display: grid; letter-spacing: -0.02em; white-space: nowrap; }
-.rlt-gadget__texte span { color: var(--c-brume); }
-/* Un ou deux gadgets : le dessin à gauche, plus grand. */
-.rlt-gadgets:not(:has(> :nth-child(3))) .rlt-gadget { flex-direction: row; gap: var(--e-2); min-height: 58px; text-align: left; }
-.rlt-gadgets:not(:has(> :nth-child(3))) .rlt-dessin { font-size: 48px; }
-.rlt-gadget--vu { border: 3px dashed var(--c-lampe); background: transparent; cursor: default; }
+.rlt-gadget > .rlt-dessin { font-size: 50px; transform-origin: 50% 90%; transition: transform var(--d-moyen) var(--courbe-ressort); }
+.rlt-gadget b { display: block; }
+.rlt-gadget:active { transform: translateY(2px) scale(1.02, 0.92); transition: transform 60ms ease-out; }
+/* Sorti : il se dresse, et sa carte passe à l’encre. */
+.rlt-gadget[aria-pressed="true"] { background: var(--encre); color: var(--papier); box-shadow: none; }
+.rlt-gadget[aria-pressed="true"] > .rlt-dessin { transform: translateY(-6px) scale(1.24) rotate(-7deg); }
+/* Trois gadgets : le dessin passe au-dessus. */
+.rlt-gadgets:has(> :nth-child(3)) .rlt-gadget { flex-direction: column; gap: 0; text-align: center; white-space: nowrap; }
+.rlt-gadgets:has(> :nth-child(3)) .rlt-gadget > .rlt-dessin { font-size: 42px; margin: -8px 0 -2px; }
+/* Ce que la loupe a montré n’est pas une touche. */
+.rlt-gadget--vu { background: none; box-shadow: none; cursor: default; }
 
 /* ---------- À moi : viser ---------- */
-/* Les rangées se partagent la hauteur qui reste, de 50 à 84 px chacune. Un pseudo sur deux lignes n’agrandit que la sienne. */
-.rlt-cibles { flex: 1 0 calc(var(--rangs) * 58px - 8px); max-height: calc(var(--rangs) * 92px); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(50px, auto); gap: var(--e-2); padding: var(--e-2) var(--tel-marge) 0; }
+/* Chacun se cache derrière son nom. Les rangées se partagent la hauteur qui reste. */
+.rlt-cibles { --rang: 76px; --rang-moi: 92px; flex: 1 0 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(var(--rangs), minmax(var(--rang), 1fr)) minmax(var(--rang-moi), var(--part-moi)); gap: var(--e-2); padding: 0 var(--e-3); }
 .rlt-cible {
-  box-sizing: border-box; min-width: 0; min-height: 50px; display: flex; align-items: center; gap: 7px; margin: 0; padding: 3px 6px;
-  border: 3px solid transparent; border-radius: var(--r-bouton); background: var(--c-releve); color: var(--c-lampe); text-align: left; cursor: pointer;
-  font: 400 var(--tel-min)/17px var(--police-texte); transition: transform var(--d-instant) var(--courbe-sortie);
+  position: relative; grid-column: span var(--largeur); min-width: 0; display: flex; flex-direction: column; margin: 0; padding: 0; border: 0; background: none; color: var(--encre);
+  font: 800 var(--tel-min)/1.125 var(--police-titre); cursor: pointer; transform-origin: 50% 100%; transition: transform var(--d-moyen) var(--courbe-rebond);
 }
-.rlt-cible:active { transform: scale(0.96); }
-.rlt-cible[aria-pressed="true"] { border-color: var(--c-lampe); background: var(--c-rue); }
-.rlt-cible__texte { min-width: 0; display: grid; gap: 1px; }
-.rlt-cible__texte b { overflow-wrap: anywhere; letter-spacing: -0.02em; }
-.rlt-cible__etat { display: inline-flex; align-items: center; gap: 6px; }
-.rlt-cible__etat .rlt-vies { font-size: 16px; }
-/* Moi : bien à part, à ma couleur, avec ce que l’audace rapporte. */
-.rlt-cible--moi { grid-column: 1 / -1; justify-content: center; gap: var(--e-3); border-color: var(--c-nuit); background: var(--joueur); color: var(--joueur-texte); }
-.rlt-cible--moi[aria-pressed="true"] { border-color: var(--c-lampe); background: var(--joueur); }
-.rlt-cible--moi[disabled] { border: 3px dashed var(--c-trait); background: transparent; color: var(--c-brume); cursor: not-allowed; transform: none; }
-.rlt-cible__soi { flex: none; display: grid; justify-items: center; gap: 3px; font: 800 var(--tel-bouton)/1 var(--police-titre); }
-/* Un petit écran : huit joueurs et trois gadgets doivent tenir au-dessus du bouton, sans rien rogner. */
-@media (max-height: 600px) {
-  .rlt-gadget .rlt-dessin { font-size: 32px; }
-  .rlt-cible__texte { gap: 0; }
-}
-/* Un écran haut : les tuiles prennent la place libre, et les vies se lisent mieux. */
-@media (min-height: 700px) {
-  .rlt-cibles { max-height: calc(var(--rangs) * 116px); }
-  .rlt-cible { font-size: 18px; line-height: 20px; }
-  .rlt-cible__texte { gap: 5px; }
-  .rlt-cible__etat .rlt-vies { font-size: 23px; }
-}
-/* 320 px de large : la marge se réduit, et chaque gadget prend la largeur de son texte (« Double crème » en veut plus que
-   « Loupe »). Trois noms longs passent à la ligne au lieu de sortir de leur carte. */
-@media (max-width: 359px) {
-  .rlt-tour { --tel-marge: var(--e-2); }
-  .rlt-gadgets { grid-auto-columns: auto; }
-  .rlt-gadget__texte { white-space: normal; }
-  .rlt-tour .rlt-bas { padding-top: var(--e-2); }
-}
-/* Huit joueurs : je prends la place qui reste à côté du septième. */
-.rlt-cibles--huit .rlt-cible { gap: 4px; padding-inline: 3px; }
-.rlt-cibles--huit .rlt-cible--moi { grid-column: auto; }
-.rlt-cibles--huit .rlt-cible__soi { font-size: 17px; }
-.rlt-cibles--huit .rlt-cible__suite { display: none; }
-/* Collé en bas : si un pseudo très large fait défiler les joueurs, le bouton reste visible. */
-.rlt-bas { position: sticky; bottom: 0; z-index: 1; flex: none; margin-top: auto; background: var(--fond-profond); padding: 8px var(--tel-marge) calc(14px + var(--bas-sur, 0px)); }
-@media (max-height: 600px) { .rlt-bas { padding: 6px var(--tel-marge) calc(8px + var(--bas-sur, 0px)); } }
+.rlt-cible:active { transform: translateY(2px) scale(1.02, 0.94); transition: transform 60ms ease-out; }
+.rlt-cible__pion { --pion: min(100cqh, 100cqw); flex: 1 1 0; min-height: 0; container-type: size; display: flex; align-items: flex-end; justify-content: center; margin-bottom: -10px; }
+.rlt-cible__pion > * { animation: bp-respire 1.7s var(--delai) ease-in-out infinite alternate; }
+.rlt-cible__carte { position: relative; display: grid; justify-items: center; align-content: center; gap: 3px; box-sizing: border-box; min-height: 46px; padding: 6px 0 7px; border-radius: var(--r-touche); background: var(--creux); overflow-wrap: anywhere; }
+/* « Mohammed-Ali » tient sur une ligne dès 360 px de large : il a le droit de mordre un peu sur le blanc. */
+.rlt-cible__nom { margin-inline: -2px; }
+.rlt-cible[aria-pressed="true"] > .rlt-cible__carte { background: var(--joueur); }
+/* Du corail sur la couleur du joueur tomate ne se verrait pas. */
+.rlt-cible[aria-pressed="true"] .rlt-vies > :not(.rlt-vies__vide) > path { fill: var(--encre); }
+.rlt-cible[aria-pressed="true"] > .rlt-cible__pion > * { animation: rlt-tremble 340ms linear infinite; }
+/* Sur l’épaule de la carte : jamais sur le nom. */
+.rlt-coche { position: absolute; top: -21px; right: -4px; width: 1.75em; height: 1.75em; font-size: 16px; display: grid; place-items: center; border-radius: 50%; background: var(--encre); color: var(--papier); animation: bp-saute 460ms var(--courbe-ressort) backwards; }
+/* Moi : devant ma carte, avec ce que l’audace rapporte. À quatre, ma case est comme les autres : je me cache derrière, moi aussi. */
+.rlt-cible--moi { font-size: clamp(16px, calc(var(--largeur) * 3.3px), 20px); }
+.rlt-cible--large { flex-direction: row; padding-top: 14px; text-align: left; }
+.rlt-cible--large > .rlt-cible__carte { flex: 1; grid-template-columns: minmax(0, 1fr); justify-items: start; padding-left: 39%; }
+.rlt-cible--large > .rlt-cible__pion { --pion: min(100cqh, 88cqw); position: absolute; z-index: 1; left: 1%; top: 0; bottom: 5px; width: 36%; margin: 0; }
+.rlt-cible--large .rlt-coche { top: -10px; }
+.rlt-cible__moi { display: flex; align-items: center; gap: var(--e-2); font: 800 24px/1 var(--police-titre); }
+.rlt-cible--moi[disabled] { opacity: 0.42; cursor: not-allowed; }
+
+/* Le canon suit la case touchée ; un gadget prend sa place. */
+.rlt-bas { position: sticky; bottom: 0; z-index: 1; flex: none; display: flex; align-items: flex-end; gap: var(--e-1); padding: var(--e-3) var(--e-4) calc(var(--e-3) + var(--bas-sur, 0px)) var(--e-2); background: var(--papier); }
+.rlt-bas__arme { flex: none; margin: -14px 0 -4px; font-size: 88px; line-height: 0; transform-origin: 40% 95%; }
+.rlt-bas__arme--gadget { padding: 6px; font-size: 76px; animation: bp-saute 420ms var(--courbe-ressort) backwards; }
 
 /* ---------- Au tour d’un autre : le pari ---------- */
-.tel .rlt-pari__question { flex: none; padding: var(--e-3) var(--tel-marge) 0; font-size: 24px; text-align: center; }
-.rlt-paris { flex: 1 1 200px; min-height: 180px; max-height: 340px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e-3); padding: var(--e-4) var(--tel-marge) var(--e-2); }
+/* Mon pion attend sur la feuille ; je parie, il saute sur ma carte. */
+.rlt-haut { flex: none; position: relative; }
+.rlt-haut--pion { --menu: var(--coin, 0px); }
+.rlt-haut--pion > :first-child { --coin: calc(var(--menu) + 74px); }
+.rlt-haut__moi { position: absolute; right: calc(var(--menu) + 6px); bottom: -17px; --pion: 72px; animation: bp-saute 460ms var(--courbe-ressort) backwards; }
+/* Deux lignes gardées, que la question en prenne une ou deux : les cartes ne bougent pas sous le doigt. */
+.tel .rlt-pari__question { flex: none; height: 1.96em; margin: auto 0; padding: 0 var(--tel-marge); display: grid; align-content: center; font-size: clamp(40px, 13vw, 56px); line-height: 0.98; text-align: center; text-wrap: wrap; }
+.tel .rlt-pari__question--presse { animation: bp-saute 460ms var(--courbe-ressort); }
+.rlt-paris { flex: 1 0 200px; max-height: 320px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e-3); padding: 22px var(--tel-marge) 0; }
 .rlt-carte {
-  position: relative; container-type: size; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-3); margin: 0; padding: var(--e-2) 4px;
-  border: 4px solid var(--c-nuit); border-radius: var(--r-panneau); background: var(--c-releve); color: var(--c-lampe); box-shadow: var(--ombre-relief); cursor: pointer;
-  transition: transform var(--d-instant) var(--courbe-sortie);
+  position: relative; container-type: size; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: var(--r-carte); background: var(--creux); color: var(--encre); cursor: pointer;
+  transform-origin: 50% 100%; transition: transform var(--d-moyen) var(--courbe-rebond);
 }
-.rlt-carte:active { transform: translateY(4px); box-shadow: var(--ombre-relief-presse); }
-.rlt-carte[aria-pressed="true"] { background: var(--joueur); color: var(--joueur-texte); }
-.rlt-carte__dessin { font-size: min(90cqw, 66cqh); transition: transform var(--d-court) var(--courbe-rebond); }
-.rlt-carte--tarte .rlt-carte__dessin { rotate: -6deg; }
-.rlt-carte--confettis .rlt-carte__dessin { rotate: 4deg; }
-.rlt-carte[aria-pressed="true"] .rlt-carte__dessin { transform: scale(1.12) rotate(-4deg); }
-.rlt-carte__nom { font: 800 19px/1 var(--police-titre); letter-spacing: -0.03em; }
-.rlt-carte__coche { position: absolute; top: -10px; right: -6px; width: 40px; height: 40px; display: grid; place-items: center; box-sizing: border-box; border: 3px solid var(--c-nuit); border-radius: 50%; background: var(--c-lampe); color: var(--c-nuit); animation: rlt-surgit 220ms var(--courbe-rebond); }
-.rlt-pari__note { flex: none; padding: var(--e-2) var(--tel-marge) 0; color: var(--texte-doux); text-align: center; }
+.rlt-carte:active { transform: translateY(3px) scale(1.02, 0.95); transition: transform 60ms ease-out; }
+.rlt-carte[aria-pressed="true"] { background: var(--joueur); }
+/* Le dessin au milieu ; choisi, il descend et mon pion saute dessus, l’autre se fait tout petit. */
+.rlt-carte__dessin { --cote: min(102cqw, 100cqh - 46px); --jeu: calc((100cqh - 54px - var(--cote)) / 2); position: absolute; left: 50%; top: var(--jeu); translate: -50% 0; font-size: var(--cote); transform-origin: 50% 90%; transition: transform 460ms var(--courbe-ressort); }
+.rlt-carte__dessin > .rlt-dessin { transform-origin: 50% 90%; animation: rlt-nargue 2.6s ease-in-out infinite; }
+.rlt-carte:last-child .rlt-dessin { animation-delay: -1.1s; }
+.rlt-carte[aria-pressed="true"] > .rlt-carte__dessin { transform: translateY(var(--jeu)) scale(1.05, 0.96); }
+.rlt-paris:has([aria-pressed="true"]) .rlt-carte[aria-pressed="false"] > .rlt-carte__dessin { transform: scale(0.76); }
+.rlt-carte__nom { position: absolute; left: 0; right: 0; bottom: 18px; font: 800 clamp(22px, 17cqw, 32px)/1 var(--police-titre); text-align: center; }
+.rlt-carte__moi { --cote: min(102cqw, 100cqh - 46px); --pion: clamp(72px, 100cqh - 26px - 0.8 * var(--cote), 68cqw); position: absolute; left: 50%; bottom: calc(46px + 0.79 * var(--cote)); translate: -50% 0; transform-origin: 50% 100%; animation: rlt-atterrit 620ms var(--courbe-sortie) backwards; }
+.rlt-note { flex: none; min-height: 36px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: var(--e-2); padding: var(--e-2) var(--tel-marge) 0; font-weight: 700; text-wrap: balance; }
+.rlt-note > .rlt-dessin { font-size: 32px; margin: -4px 0; }
 
-/* ---------- En bas, quand on attend ---------- */
-.rlt-bilan { flex: none; margin-top: auto; min-height: 48px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: var(--e-3); padding: var(--e-3) var(--tel-marge) calc(var(--e-4) + var(--bas-sur, 0px)); text-align: left; }
-.rlt-bilan p { font-weight: 700; text-wrap: balance; }
-.rlt-bilan .rlt-vies { font-size: 26px; }
-.rlt-serie { flex: none; display: inline-flex; gap: 6px; }
-.rlt-serie__fait, .rlt-serie__manque { width: 30px; height: 30px; box-sizing: border-box; display: grid; place-items: center; border: 3px dashed var(--c-trait); border-radius: 50%; }
-.rlt-serie__fait { border: 3px solid var(--c-lampe); background: var(--c-lampe); color: var(--c-nuit); }
+/* Mes vies et mes points, ou le chemin du retour. */
+.rlt-bilan { display: flex; align-items: center; justify-content: center; gap: var(--e-3); min-height: 32px; font: 700 var(--tel-texte)/1.2 var(--police-texte); font-variant-numeric: tabular-nums; }
+.rlt-bilan b { font-family: var(--police-titre); }
+.rlt-bilan p { text-align: left; text-wrap: balance; }
+.rlt-bilan p:only-child { text-align: center; }
+.rlt-bilan .rlt-vies { gap: 4px; font-size: 30px; }
+.rlt-pari > .rlt-feuille > .rlt-bilan { flex: none; margin-top: auto; padding: var(--e-2) var(--tel-marge) calc(var(--e-4) + var(--bas-sur, 0px)); }
 
-/* ---------- Regarder, puis le verdict ---------- */
-.rlt-scene { position: relative; z-index: 1; flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-4); padding: var(--e-4) var(--tel-marge); text-align: center; }
-.rlt-scene__image { font-size: clamp(112px, 24vh, 168px); line-height: 0; animation: rlt-surgit 420ms var(--courbe-rebond); }
-.rlt-scene__image--grande { font-size: clamp(150px, 32vh, 230px); }
-.rlt-scene .rlt-scene__manche { margin-bottom: var(--e-1); font-weight: 700; color: var(--texte-doux); }
-.tel .rlt-scene__titre { overflow-wrap: anywhere; }
-.tel .rlt-scene__titre--grand { font-size: 38px; }
-.tel .rlt-scene__titre--perte { color: var(--perte); }
-.rlt-scene .rlt-scene__texte { max-width: 30ch; margin-top: var(--e-2); text-wrap: balance; }
-.rlt-regarde--vise .rlt-scene__image { animation: rlt-tremble 700ms ease-in-out infinite alternate; }
-.rlt-rappel { flex: none; align-self: center; display: inline-flex; align-items: center; gap: var(--e-2); padding: 6px var(--e-4) 6px 10px; border: 3px solid var(--c-trait); border-radius: var(--r-pastille); font-weight: 700; }
-.rlt-scene .rlt-gain { margin-top: var(--e-3); display: grid; gap: var(--e-1); justify-items: center; }
-.rlt-gain b { font: 800 26px/1.1 var(--police-titre); font-variant-numeric: tabular-nums; }
-.rlt-gain span { color: var(--texte-doux); }
-.rlt-verdict--creme .rlt-scene__image { animation: rlt-recul 520ms var(--courbe-sortie); }
-.rlt-verdict--creme .rlt-creme { animation: rlt-splatch 260ms 60ms var(--courbe-rebond) backwards; }
-.rlt-pluie { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.rlt-pluie i { position: absolute; top: -24px; width: 11px; height: 17px; border: 2px solid var(--c-nuit); animation: rlt-tombe 2s linear both; }
+/* ---------- Regarder, puis le verdict : mon pion joue la scène ---------- */
+/* Tout ce qui est debout est posé sur la feuille, qui lui mange les pieds. */
+.rlt-ecran > * { position: relative; }
+.rlt-ecran > :last-child { overflow: visible; }
+div.rlt-scene { container-type: size; isolation: isolate; position: relative; align-self: stretch; flex: 1; max-width: none; max-height: none; margin: calc(-1 * var(--e-3)) 0 calc(-24px - var(--e-3)); }
+.rlt-scene > span { --cote: min(86cqh, 60cqw); position: absolute; bottom: calc(-0.09 * var(--cote)); width: var(--cote); height: var(--cote); --pion: var(--cote); font-size: var(--cote); line-height: 0; }
+.rlt-scene > span > * { transform-origin: 50% 100%; animation: bp-respire 1.7s ease-in-out infinite alternate; }
+.rlt-scene > .rlt-centre { left: 50%; translate: -50% 0; }
+.rlt-scene > .rlt-gauche { left: 3cqw; }
+.rlt-scene > .rlt-droite { right: 3cqw; }
+.rlt-scene > .rlt-grand { --cote: min(94cqh, 74cqw); }
+.rlt-scene > .rlt-grand.rlt-gauche { left: -2cqw; }
+.rlt-scene > .rlt-grand.rlt-droite { right: -2cqw; }
+.rlt-scene > .rlt-moyen { --cote: min(70cqh, 47cqw); }
+.rlt-scene > .rlt-petit { --cote: min(56cqh, 38cqw); }
+.rlt-scene > .rlt-devant { z-index: 1; }
+/* Ce que la loupe montre se voit dans son verre ; ce que le goûteur avale file dans sa bouche. */
+.rlt-scene > .rlt-vu { --lot: min(70cqh, 47cqw); --cote: calc(0.36 * var(--lot)); z-index: 2; right: calc(3cqw + 0.39 * var(--lot)); bottom: calc(0.32 * var(--lot)); }
+.rlt-scene > .rlt-avale { --cote: min(40cqh, 28cqw); z-index: 2; right: 46cqw; bottom: 30cqh; }
+.rlt-scene > .rlt-avale > * { animation: rlt-avale 700ms 620ms both; }
 
-@keyframes rlt-surgit { from { transform: scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes rlt-tremble { 0% { transform: rotate(-3deg); } 35% { transform: rotate(2deg) translateX(3px); } 70% { transform: rotate(-2deg) translateX(-2px); } 100% { transform: rotate(3deg); } }
-@keyframes rlt-recul { 0% { transform: none; } 25% { transform: translateY(-10px) rotate(-14deg) scale(0.94); } 100% { transform: none; } }
-@keyframes rlt-splatch { from { transform: scale(1.9); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes rlt-tombe { from { transform: translateY(0) rotate(0); } to { transform: translateY(105vh) rotate(540deg); } }
+.rlt-scene > .rlt-gobe > * { animation: rlt-gobe 1.1s ease-in-out infinite; }
+/* Les projectiles tombent dans la gueule, entre « Regarde la télé » et le menu. */
+.rlt-scene > .rlt-gobe { right: -5cqw; }
+.rlt-scene > .rlt-tombe { --cote: min(34cqh, 24cqw); left: calc(105cqw - 0.5833 * min(86cqh, 60cqw)); bottom: calc(0.83 * min(86cqh, 60cqw)); translate: -50% 0; }
+.rlt-scene > .rlt-tombe > * { animation: rlt-tombe 2.2s linear infinite; }
+.rlt-scene > .rlt-tombe:nth-child(2) > * { animation-delay: -1.1s; }
+.rlt-scene > .rlt-tremble > * { animation: rlt-tremble 340ms linear infinite; }
+.rlt-scene > .rlt-balance > * { transform-origin: 50% 90%; animation: rlt-nargue 1.8s ease-in-out infinite; }
+.rlt-scene > .rlt-saute > * { animation: rlt-saute 1.15s infinite; }
+.rlt-scene > .rlt-boude > * { animation: rlt-boude 2.6s ease-in-out infinite; }
+/* Le canon recule ; celui qui prend la tarte part de l’autre côté. */
+.rlt-scene > .rlt-recule > * { animation: rlt-recule 620ms var(--courbe-sortie) backwards; }
+.rlt-scene > .rlt-recule.rlt-grand { --pousse: 1; }
+.rlt-scene > .rlt-surgit > * { animation: rlt-surgit 620ms var(--courbe-rebond) backwards, bp-respire 1.7s 620ms ease-in-out infinite alternate; }
+/* La gueule du canon, droit sur moi, qui avance. */
+.rlt-scene > .rlt-face { --cote: min(118cqh, 110cqw); left: 50%; bottom: -8cqh; translate: -50% 0; }
+.rlt-scene > .rlt-face > * { transform-origin: 50% 10%; animation: rlt-avance 3.2s ease-in both; }
+.rlt-scene > .rlt-face--part > * { animation: rlt-crache 1.25s cubic-bezier(0.6, 0, 0.9, 0.4) both; }
+/* Mon pari, jugé : une coche, ou une grande croix. */
+.rlt-scene > .rlt-juge > :last-child { animation: bp-saute 460ms 260ms var(--courbe-ressort) backwards; }
+.rlt-scene > .rlt-juge > .rlt-coche { top: 4%; right: -4%; font-size: 36px; }
+.rlt-juge > .rlt-rature { position: absolute; inset: 6%; width: 88%; height: 88%; }
+
+.rlt-rappel { display: inline-flex; align-items: center; gap: var(--e-2); font-family: var(--police-titre); }
+.rlt-rappel > .rlt-dessin { font-size: 44px; }
+.tel .rlt-gain { margin-top: var(--e-2); font: 800 32px/1.1 var(--police-titre); animation: bp-saute 520ms 420ms var(--courbe-ressort) backwards; }
+.rlt-ecran .rlt-bilan { margin-top: var(--e-3); }
+.rlt-ecran .rlt-vies { margin-bottom: var(--e-2); gap: 6px; font-size: 46px; }
+/* Le cœur perdu éclate. */
+.rlt-ecran--creme .rlt-vies__vide:first-child, .rlt-ecran--creme :not(.rlt-vies__vide) + .rlt-vies__vide { animation: rlt-creve 620ms 500ms var(--courbe-rebond); }
+
+/* La tarte s’écrase sur l’écran, puis coule. */
+.rlt-ecran > .rlt-nappe { position: absolute; left: 0; top: 0; width: 100%; height: auto; overflow: visible; transform-origin: 50% 0; animation: rlt-coule 2.6s backwards; }
+.rlt-ecran--creme .rlt-creme { transform-origin: 50% 20%; animation: rlt-splatch 420ms 90ms var(--courbe-rebond) backwards; }
+
+/* Des confettis dans l’air, derrière mon pion et derrière la feuille. */
+.rlt-ecran > .rlt-pluie { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.rlt-pluie > i { position: absolute; top: -40px; width: 20px; height: 30px; box-sizing: border-box; border: 4px solid var(--encre); animation: rlt-pluie 2s linear infinite backwards; }
+
+@keyframes rlt-nargue { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg) scale(1.03, 0.98); } }
+/* 340 ms : moins de trois allers-retours par seconde (épilepsie). */
+@keyframes rlt-tremble { 0%, 100% { transform: translateX(1.4%) rotate(1.6deg); } 50% { transform: translateX(-1.4%) rotate(-1.6deg); } }
+@keyframes rlt-gobe { 0%, 34%, 100% { transform: none; } 46% { transform: scale(1.1, 0.86); } 64% { transform: scale(0.96, 1.06); } 82% { transform: none; } }
+@keyframes rlt-tombe { 0% { transform: translateY(-190%) rotate(-40deg); opacity: 1; } 18% { transform: translateY(0) rotate(12deg); opacity: 1; } 22%, 100% { transform: translateY(60%) scale(0.3); opacity: 0; } }
+@keyframes rlt-saute { 0%, 100% { transform: scale(1.07, 0.92); animation-timing-function: var(--courbe-sortie); } 42% { transform: translateY(-15%) scale(0.96, 1.05) rotate(3deg); animation-timing-function: ease-in; } 78% { transform: scale(1.02, 0.97); } }
+@keyframes rlt-boude { 0%, 100% { transform: scale(1.07, 0.88) rotate(-5deg); } 50% { transform: scale(1.1, 0.84) rotate(-7deg); } }
+@keyframes rlt-recule { from { transform: translateX(calc(var(--pousse, -1) * 16%)) rotate(calc(var(--pousse, -1) * 9deg)) scale(0.94, 1.04); } }
+@keyframes rlt-surgit { from { transform: translateY(105%) scale(0.7, 1.2); } }
+@keyframes rlt-avance { from { transform: scale(0.72); } to { transform: scale(1.08); } }
+@keyframes rlt-crache { from { transform: scale(1.08); } to { transform: scale(1.5); } }
+@keyframes rlt-creve { 34% { transform: scale(1.7) rotate(-20deg); } }
+@keyframes rlt-coule { 0% { transform: translateY(-100%); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); } 9% { transform: scaleY(1.12); animation-timing-function: ease-out; } 20% { transform: scaleY(0.84); animation-timing-function: ease-in-out; } 100% { transform: none; } }
+@keyframes rlt-splatch { from { transform: scale(2.4); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes rlt-pluie { 0%, 19% { opacity: 0; } 26% { opacity: 1; } to { opacity: 1; transform: translateY(75svh) rotate(540deg); } }
+@keyframes rlt-atterrit { 0% { transform: translateY(-130%) scale(0.9, 1.12); opacity: 0; } 18% { opacity: 1; } 48% { transform: scale(1.2, 0.74); } 70% { transform: translateY(-7%) scale(0.95, 1.07); } 100% { transform: none; } }
+@keyframes rlt-avale { 45% { transform: translate(20%, -24%) rotate(20deg); } to { transform: translate(92%, 14%) scale(0.12) rotate(120deg); opacity: 0; } }
+
+/* Moins de 380 px : les tuiles prennent presque toute la largeur. */
+@media (max-width: 379px) {
+  .rlt-gadgets, .rlt-cibles { padding-inline: 6px; }
+}
+/* 320 px : mon pion laisse la place au nom de qui joue, et chaque gadget prend la largeur de son nom. */
+@media (max-width: 359px) {
+  .rlt-gadget { flex-basis: auto; }
+  .rlt-gadget[aria-pressed="true"] > .rlt-dessin { transform: rotate(-7deg); }
+  .rlt-cible--large > .rlt-cible__carte { padding-left: 34%; }
+  .rlt-cible--large > .rlt-cible__pion { width: 32%; }
+  /* À côté de « À toi ! », il reste 110 px. Ce que les tuiles et le bouton du bas disent déjà se tait ; « Double crème » s’écrit petit. */
+  .rlt-question--simple, .rlt-detail { position: absolute; opacity: 0; pointer-events: none; }
+  .rlt-question { font: 800 var(--tel-min)/17px var(--police-titre); }
+  .rlt-haut--pion > :first-child { --coin: var(--menu); }
+  .rlt-haut__moi { display: none; }
+}
+/* Texte agrandi à 200 % : les gadgets l’un sous l’autre, deux joueurs par rangée, un pari au-dessus de l’autre. L’écran défile, le bouton reste. */
+@media (max-width: 300px) {
+  .rlt-gadgets { flex-direction: column; }
+  .rlt-gadgets:has(> :nth-child(3)) .rlt-gadget { flex-direction: row; gap: var(--e-2); text-align: left; }
+  .rlt-gadgets:has(> :nth-child(3)) .rlt-gadget > .rlt-dessin { margin: 0; }
+  .rlt-cibles { grid-template-rows: none; grid-auto-rows: minmax(124px, auto); }
+  .rlt-cible { grid-column: span 3; font-size: 14px; }    /* affiché deux fois plus grand : « Maximilienne » tient sur une ligne */
+  .rlt-cible--moi { grid-column: 1 / -1; font-size: 18px; }
+  .rlt-bilan { flex-wrap: wrap; }
+  .rlt-bilan p { text-align: center; }
+  .rlt-bas__arme { display: none; }
+  .tel .rlt-pari__question { height: auto; padding-block: var(--e-2); font-size: 26px; }
+  .rlt-paris { flex: none; max-height: none; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 190px; }
+}
+/* Écran bas : les têtes dépassent de leur rangée, sinon on ne verrait plus qui est qui ; pas plus de 14 px, au-dessus il y a des cœurs. */
+@media (max-height: 600px) {
+  .rlt-cibles { --rang: 62px; --rang-moi: 78px; }
+  /* Ma case donne sa hauteur aux autres rangées : à l’essai, il ne reste que ça. */
+  .rlt-cible--large { padding-top: 4px; }
+  .rlt-cibles:has(> :nth-child(6)) > .rlt-cible--large { font-size: 16px; }
+  .rlt-gadget { min-height: 48px; }
+  .rlt-gadget > .rlt-dessin { margin-block: -6px; }
+  .rlt-cibles:has(> :nth-child(5)) > .rlt-cible:not(.rlt-cible--moi) > .rlt-cible__pion { --pion: min(100cqh + 14px, 88cqw); }
+  .rlt-feuille { padding-top: 22px; }
+  .rlt-temps { top: 6px; }
+  .rlt-bas { --tel-bouton-h: 58px; padding-top: 6px; padding-bottom: calc(var(--e-2) + var(--bas-sur, 0px)); }
+  .rlt-bas__arme { font-size: 78px; }
+  .rlt-bas__arme--gadget { font-size: 66px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .rlt-carte__coche, .rlt-scene__image, .rlt-regarde--vise .rlt-scene__image, .rlt-verdict--creme .rlt-scene__image, .rlt-verdict--creme .rlt-creme { animation: none; }
-  .rlt-gadget, .rlt-cible, .rlt-carte, .rlt-carte__dessin { transition: none; }
-  .rlt-pluie { display: none; }
+  .rlt-tour *, .rlt-pari *, .rlt-ecran * { animation: none !important; transition: none !important; }
+  .rlt-scene > .rlt-tombe:nth-child(2), .rlt-scene > .rlt-avale, .rlt-pluie { display: none; }
 }

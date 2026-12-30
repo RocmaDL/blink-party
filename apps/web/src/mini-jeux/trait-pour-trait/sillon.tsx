@@ -1,23 +1,22 @@
 "use client";
 
 // Le sillon : une case par lettre, creusée dans la terre du potager. Une lettre dévoilée tombe du ciel, rebondit, se plante.
+// Le mot reste sur une seule rangée : quinze cases au plus, il se lit d’un trait.
 import { useEffect, useRef, useState } from "react";
-import { couperMot, coteDesCases, lireCases, type Case } from "./logique";
+import { coteDesCases, lireCases, PART_SIGNE, type Case } from "./logique";
 import { sonnerLettre } from "./son-trait";
 import "./tele-trait.css";
 
 const ECART = 8;
 /** Moment où la lettre touche le fond de sa case, dans la chute de 860 ms (voir @keyframes tpt-tombe). */
 const TOUCHE_MS = 480;
-/** À la révélation, les lettres tombent de gauche à droite, à pas inégaux. */
-const pas = (i: number) => Math.round(i * 78 + 26 * Math.sin(i * 2.3));
+/** À la révélation : 400 ms de silence, puis les lettres tombent de gauche à droite, à pas inégaux. */
+const pas = (i: number) => 400 + Math.round(i * 78 + 26 * Math.sin(i * 2.3));
 
 interface PropsTeleSillon {
   cases: readonly Case[];
   largeur: number;
-  max?: number;
-  /** Place en hauteur : un mot sur deux rangées rapetisse quand la liste des joueurs est longue. */
-  hauteur?: number;
+  max: number;
   /** Le mot est révélé : les dernières lettres tombent à la suite, puis tout pousse. */
   revele?: boolean;
   /** Retard de chaque lettre, à la place des pas de la révélation (introduction). */
@@ -25,9 +24,8 @@ interface PropsTeleSillon {
   muet?: boolean;
 }
 
-export function TeleSillon({ cases, largeur, max = 104, hauteur, revele = false, retards, muet = false }: PropsTeleSillon) {
-  const rangees = couperMot(cases, 10, 15);
-  const cote = coteDesCases(rangees, largeur, ECART, max, hauteur);
+export function TeleSillon({ cases, largeur, max, revele = false, retards, muet = false }: PropsTeleSillon) {
+  const cote = coteDesCases(cases, largeur, ECART, max);
   const connues = cases.flatMap((c, i) => (c.lettre && !c.separateur ? [i] : []));
   /** Déjà là quand la télé s’ouvre : ces lettres ne retombent pas. */
   const [auDepart] = useState(() => (retards ? [] : connues));
@@ -54,21 +52,17 @@ export function TeleSillon({ cases, largeur, max = 104, hauteur, revele = false,
   }, [cle, revele, muet]);
 
   return (
-    <div className="tpt-sillon" role="img" aria-label={lireCases(cases)} style={{ ["--cote" as string]: `${cote}px`, ["--ecart" as string]: `${ECART}px` }}>
-      {rangees.map((r) => (
-        <div key={r.debut} className="tpt-sillon__rangee">
-          {r.cases.map((c, k) => {
-            const i = r.debut + k;
-            if (c.separateur) return <span key={i} className="tpt-sillon__signe">{c.lettre === " " ? "" : c.lettre}</span>;
-            return (
-              <span key={i} className="tpt-sillon__trou">
-                {c.lettre && <TeleLettre lettre={c.lettre} posee={auDepart.includes(i)} retard={retard(i)} terre={terre} />}
-                {revele && <TelePousse retard={760 + pas(i)} penche={i % 2 ? 1 : -1} />}
-              </span>
-            );
-          })}
-        </div>
-      ))}
+    <div className="tpt-sillon" role="img" aria-label={lireCases(cases)} style={{ ["--cote" as string]: `${cote}px`, ["--ecart" as string]: `${ECART}px`, ["--signe" as string]: PART_SIGNE }}>
+      {cases.map((c, i) =>
+        c.separateur ? (
+          <span key={i} className="tpt-sillon__signe">{c.lettre === " " ? "" : c.lettre}</span>
+        ) : (
+          <span key={i} className="tpt-sillon__trou" style={{ animationDelay: `${120 + 45 * i}ms` }}>
+            {c.lettre && <TeleLettre lettre={c.lettre} posee={auDepart.includes(i)} retard={retard(i)} terre={terre} />}
+            {revele && <TelePousse retard={760 + pas(i)} penche={i % 2 ? 1 : -1} />}
+          </span>
+        ),
+      )}
     </div>
   );
 }
@@ -94,7 +88,7 @@ function TeleLettre({ lettre, posee, retard, terre }: { lettre: string; posee: b
 function TelePousse({ retard, penche }: { retard: number; penche: number }) {
   return (
     <svg className="tpt-pousse" viewBox="-20 -30 40 30" style={{ animationDelay: `${retard}ms` }} aria-hidden="true">
-      <g transform={`scale(${penche} 1)`} stroke="var(--c-nuit)" strokeWidth="2.5" strokeLinejoin="round" fill="var(--c-feuille)">
+      <g transform={`scale(${penche} 1)`} stroke="var(--encre)" strokeWidth="2.5" strokeLinejoin="round" fill="var(--c-feuille)">
         <path d="M0 0Q-1-8 1-14" fill="none" stroke="var(--c-feuille)" strokeWidth="4" strokeLinecap="round" />
         <path d="M1-13Q-15-12-17-25-3-27 1-13Z" />
         <path d="M1-13Q3-27 16-28 16-15 1-13Z" />

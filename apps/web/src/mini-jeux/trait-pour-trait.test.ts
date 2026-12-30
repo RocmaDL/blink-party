@@ -323,9 +323,10 @@ describe("Trait pour trait : les cases du mot", () => {
     assert.equal(m.lettresSeules("Pomme-de-térre"), "POMMEDETERRE");
   });
 
-  it("rend au mot tapé ses traits d’union", () => {
-    assert.equal(m.avecSignes(m.casesDuMot("CERF-VOLANT"), "CERFVOLANT"), "CERF-VOLANT");
-    assert.equal(m.avecSignes(m.casesDuMot("PIANO"), "PIANO"), "PIANO");
+  it("rend à la réponse les traits d’union et les espaces du mot cherché", () => {
+    assert.equal(m.ecrireReponse(m.casesDuMot("CERF-VOLANT"), "CERFVOLANT"), "CERF-VOLANT");
+    assert.equal(m.ecrireReponse(m.casesDuMot("PIANO"), "PIANO"), "PIANO");
+    assert.equal(m.ecrireReponse(m.casesDuMot("LE PRE"), "PIANOS"), "PIANOS");
   });
 
   it("se lit à voix haute", () => {
@@ -333,20 +334,13 @@ describe("Trait pour trait : les cases du mot", () => {
     assert.equal(m.lireCases([{ lettre: "A" }, { lettre: " ", separateur: true }, { lettre: null }]), "Mot de 2\u00a0lettres\u00a0: A, espace, vide");
   });
 
-  it("donne des cases qui tiennent dans la largeur", () => {
-    const cote = m.coteDesCases(couper("MONTGOLFIERE"), 856, 8, 104);
-    assert.ok(cote * 12 + 8 * 11 <= 856 && cote >= 44);
-    assert.equal(m.coteDesCases(couper("ANE"), 856, 8, 104), 104);
-  });
-
-  it("rapetisse un mot sur deux rangées quand la place manque en hauteur, sans passer sous 60", () => {
-    const deux = couper("CERF-VOLANT");
-    assert.equal(deux.length, 2);
-    for (const place of [242, 256]) {
-      const cote = m.coteDesCases(deux, 856, 8, 104, place);
-      assert.ok(cote >= 60 && 22 + 26 + 2 * (1.12 * cote + 14) <= place, `${cote} px de côté pour ${place} px`);
+  it("donne des cases qui tiennent sur une rangée, assez grandes pour se lire du canapé", () => {
+    for (const mot of ["MONTGOLFIERE", "TARTE AU CITRON"]) {
+      const signes = [...mot].filter((l) => l === " ").length;
+      const cote = m.coteDesCases(m.casesDuMot(mot), 1328, 8, 96);
+      assert.ok(cote >= 80 && cote * (mot.length - signes * (1 - m.PART_SIGNE)) + 8 * (mot.length - 1) <= 1328, `${mot} : ${cote} px`);
     }
-    assert.equal(m.coteDesCases(couper("ANE"), 856, 8, 104, 242), 104);
+    assert.equal(m.coteDesCases(m.casesDuMot("ANE"), 1328, 8, 96), 96);
   });
 });
 

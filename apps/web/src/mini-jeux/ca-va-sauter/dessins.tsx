@@ -2,7 +2,7 @@
 import { mettreEnValeur } from "./logique";
 import "./sauter.css";
 
-/** Le mot, avec les lettres imposées sur une étiquette claire. Lu en entier, d’un trait. */
+/** Le mot, avec les lettres imposées sur une touche. Lu en entier, d’un trait. */
 export function Mot({ mot, lettres }: { mot: string; lettres: string }) {
   return (
     <>

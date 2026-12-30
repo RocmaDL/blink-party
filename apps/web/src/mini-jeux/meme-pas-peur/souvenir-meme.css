@@ -1,5 +1,6 @@
 /* Mème pas peur : un mème gardé en souvenir, sur le téléphone. */
-/* En vignette, un long texte descend à 12 px plutôt que de couvrir l’autre : un appui l’agrandit. */
-.mpp-souvenir__image { --mpp-min: 12px; position: relative; width: 100%; }
-.mpp-souvenir__coeurs { display: inline-flex; align-items: center; gap: var(--e-1); font-variant-numeric: tabular-nums; }
-.mpp-souvenir__coeurs .mpp-dessin { width: 22px; height: 22px; color: var(--c-store); }
+/* `--libre` : la hauteur que l’album laisse à une image. */
+.mpp-souvenir__image { position: relative; width: 100%; max-height: var(--libre); }
+/* À l’encre : un cœur rouge se perdrait sur la page d’un joueur rouge. */
+.mpp-souvenir__coeurs { display: inline-flex; align-items: center; gap: var(--e-1); }
+.mpp-souvenir__coeurs .mpp-dessin { width: 24px; height: 24px; }

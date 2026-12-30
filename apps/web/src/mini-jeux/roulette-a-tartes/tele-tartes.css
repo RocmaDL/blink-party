@@ -1,18 +1,133 @@
-/* Vue de secours de la télé : la roulette à tartes sans Godot. Canevas 1920 × 1080, zone de 1728 × 876. */
-.rlt-tele-intro { display: flex; align-items: center; justify-content: center; gap: var(--e-5); }
-.rlt-tele-intro .rlt-dessin { font-size: 170px; }
-.rlt-tele-intro .rlt-dessin:nth-child(2) { font-size: 270px; }
-/* Le bandeau du tour en haut, le reste dessous. */
-.rlt-tele { display: flex; flex-direction: column; gap: var(--e-5); height: 100%; width: 100%; }
-.rlt-tele > :last-child { flex: 1; height: auto; min-height: 0; }
-.rlt-tele-table { display: grid; gap: var(--e-5); }
-.rlt-tele-image { display: block; font-size: 280px; line-height: 0; animation: rlt-tele-arrive 420ms var(--courbe-rebond) both; }
-.rlt-tele-charge { display: flex; flex-wrap: wrap; gap: var(--e-4); max-width: 860px; }
-.rlt-tele-charge .rlt-dessin { font-size: 156px; }
-/* Les vies se comptent à trois mètres : 60 px par cœur, moins à sept et huit joueurs. */
-.rlt-vies--tele { font-size: 60px; gap: 8px; }
-.rlt-vies--serrees { font-size: 48px; }
-.rlt-tele-uni { white-space: nowrap; }
-.rlt-tele-reste { margin: 0; font: 700 var(--tv-min)/1.2 var(--police-texte); color: var(--texte-doux); }
-@keyframes rlt-tele-arrive { from { opacity: 0; transform: scale(0.7); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .rlt-tele-image { animation: none; } }
+/* Vue de secours de la télé : la roulette à tartes sans Godot, dans la zone sûre de 1728 × 972 px. */
+.rlt-tele { container-type: size; position: relative; width: 100%; height: 100%; }
+.rlt-tele-scene { position: absolute; inset: auto auto 0 0; width: 1728px; height: 972px; transform-origin: 50% 100%; }
+/* À l’essai, « Entraînement » prend le haut : la table se serre, les têtes restent sous le titre. À 40 px, un prénom en fait encore 36 à l’écran. */
+@container (max-height: 900px) {
+  .rlt-tele-scene { transform: scale(0.9); }
+  .rlt-tele-joueurs .rlt-tele-joueur__nom { max-width: 334px; font-size: 40px; }
+}
+/* Deux collines, comme dans « Ça va sauter ». Elles touchent les bords de l’écran. */
+.rlt-tele-sol { position: absolute; left: var(--bord-x); bottom: var(--bord-y); width: 1920px; height: 1080px; fill: var(--sol-vif); }
+.rlt-tele-sol path:first-child { opacity: 0.45; }
+
+/* ---------- Le canon ---------- */
+.rlt-tele-canon { --cote: 430px; position: absolute; left: calc(864px - 0.4167 * var(--cote)); top: calc(640px - 0.5833 * var(--cote)); font-size: var(--cote); line-height: 0; transform-origin: 42% 92%; }
+.rlt-tele-canon .rlt-fut { transition-duration: 700ms; }
+/* Qui viser ? Il passe la table en revue. */
+.rlt-tele-canon--choix .rlt-fut { animation: rlt-tele-cherche 7s ease-in-out infinite; }
+.rlt-tele-canon--charge { animation: rlt-tele-gobe 1.3s ease-in-out infinite; }
+.rlt-tele-canon--tir .rlt-fut { animation: rlt-tele-tourne 1.5s ease-in-out; }
+.rlt-tele-canon--tir { animation: rlt-tele-tremble 340ms 1.5s linear infinite; }
+/* Il se tasse, il gonfle, et le coup part. */
+.rlt-tele-canon--verdict { animation: rlt-tele-tire 1.7s backwards; }
+
+/* ---------- Autour de la table ---------- */
+/* Les flaques et ce qui gicle passent derrière tout le monde, les noms et les points devant : on les lit toujours. */
+.rlt-tele-joueurs { isolation: isolate; margin: 0; padding: 0; list-style: none; }
+.rlt-tele-joueur > .rlt-flaque, .rlt-tele-joueur > .rlt-tele-eclats { z-index: -1; }
+.rlt-tele-joueur { --coche-bas: 60%; position: absolute; width: 0; height: 0; display: flex; flex-direction: column; align-items: center; }
+.rlt-tele-joueur::before { content: ""; position: absolute; left: calc(var(--pion) * -0.34); top: calc(var(--pion) * -0.05); width: calc(var(--pion) * 0.68); height: calc(var(--pion) * 0.1); border-radius: 50%; background: var(--rainure); }
+.rlt-tele-joueur__corps { position: absolute; bottom: 0; left: calc(var(--pion) / -2); transform-origin: 50% 100%; transition: transform 420ms var(--courbe-rebond); }
+.rlt-tele-joueur__corps > .rlt-pion { animation: bp-respire 1.7s var(--delai) ease-in-out infinite alternate; }
+.rlt-tele-joueur__nom, .rlt-tele-joueur__nom + * { position: relative; z-index: 2; flex: none; }
+/* Un prénom long se serre un peu : personne n’est abrégé. */
+.rlt-tele-joueur__nom { margin-top: 8px; max-width: 300px; overflow: hidden; text-overflow: ellipsis; font: 800 clamp(36px, 250px / (var(--m) * 0.59), 40px)/44px var(--police-titre); white-space: nowrap; }
+.rlt-tele-joueur > .rlt-vies, .rlt-tele-joueur > .rlt-serie { margin-top: 6px; font-size: 44px; gap: 6px; }
+.rlt-tele-joueur__gain, .rlt-tele-joueur__points { margin-top: -4px; font: 800 60px/1 var(--police-titre); white-space: nowrap; animation: bp-saute 520ms 300ms var(--courbe-ressort) backwards; }
+/* « 1 240 pts » tient à côté du nom du voisin. */
+.rlt-tele-joueur__points { font-size: 52px; }
+.rlt-tele-joueur__points small { font: 800 36px/1 var(--police-titre); }
+.rlt-tele-joueur--actif > .rlt-tele-joueur__corps { transform: scale(1.1); }
+/* La cible grandit et tremble ; touchée, elle recule, et les autres rient. */
+.rlt-tele-joueur--cible > .rlt-tele-joueur__corps, .rlt-tele-joueur--entarte > .rlt-tele-joueur__corps, .rlt-tele-joueur--fete > .rlt-tele-joueur__corps { z-index: 1; transform: scale(var(--grandit)); }
+.rlt-tele-joueur--cible > .rlt-tele-joueur__corps > .rlt-pion { animation: rlt-tele-tremble 340ms linear infinite; }
+.rlt-tele-joueur--entarte > .rlt-tele-joueur__corps > .rlt-pion { animation: rlt-tele-choc 700ms var(--courbe-sortie); }
+.rlt-tele-joueur--entarte .rlt-creme { transform-origin: 50% 25%; animation: rlt-tele-splatch 380ms var(--courbe-rebond); }
+.rlt-tele-joueur--fete > .rlt-tele-joueur__corps > .rlt-pion { animation: rlt-tele-saute 900ms infinite; }
+.rlt-tele-joueur--rit > .rlt-tele-joueur__corps > .rlt-pion { animation: rlt-tele-saute 640ms calc(var(--delai) + 1200ms) 3; }
+/* Hors jeu, mais il parie encore : plus petit, et les paris qui le ramènent. */
+.rlt-tele-joueur--hors > .rlt-tele-joueur__corps { transform: scale(0.76); }
+.rlt-tele-joueur > .rlt-serie i { width: 48px; height: 48px; font-size: 36px; }
+
+/* ---------- Ce qui vole ---------- */
+.rlt-tele-objet { position: absolute; z-index: 2; margin: -115px 0 0 -115px; font-size: 230px; line-height: 0; animation: rlt-tele-surgit 620ms var(--courbe-ressort) backwards; }
+.rlt-tele-objet--petit { margin: -95px 0 0 -95px; font-size: 190px; }
+.rlt-tele-objet > .rlt-dessin { animation: rlt-tele-balance 1.9s ease-in-out infinite; }
+/* Ce que le goûteur a pris dans le canon, avant de l’avaler. */
+.rlt-tele-objet__montre { position: absolute; left: 50%; top: -14%; font-size: 130px; translate: -50% 0; animation: rlt-tele-avale 1.5s 500ms ease-in-out infinite; }
+.rlt-tele-vol { position: absolute; z-index: 2; margin: -95px 0 0 -95px; font-size: 190px; line-height: 0; opacity: 0; animation: rlt-tele-vole 320ms 980ms linear; }
+.rlt-tele-eclats { position: absolute; left: 0; top: calc(var(--pion) * -0.62); }
+.rlt-tele-eclats > i { position: absolute; left: -20px; top: -20px; width: 40px; height: 40px; box-sizing: border-box; border: 7px solid var(--encre); border-radius: 50%; background: var(--c-lampe); transform: rotate(var(--angle)) translateY(var(--portee)); animation: rlt-tele-gicle 760ms var(--courbe-sortie) both; }
+.rlt-tele-eclats--papier > i { width: 34px; height: 46px; border-width: 6px; border-radius: 0; animation-duration: 1.6s; }
+
+/* ---------- Le canon se remplit : on compte, il gobe ---------- */
+.rlt-tele-charge > span { position: absolute; left: 864px; top: 640px; width: 0; height: 0; font-size: var(--cote); line-height: 0; transform: rotate(var(--angle)); }
+.rlt-tele-charge .rlt-dessin { position: absolute; left: -0.5em; top: calc(-340px - 0.5em); animation: bp-saute 460ms calc(var(--rang) * 70ms) var(--courbe-ressort) backwards, rlt-tele-tombe 300ms calc(var(--duree) * 0.62 + var(--rang) * 110ms) ease-in forwards; }
+/* Ce qu’il reste, sans dire quoi : à chacun de compter les tartes. */
+.rlt-tele-reste { position: absolute; left: 0; right: 0; top: 836px; display: flex; justify-content: center; gap: 10px; }
+.rlt-tele-reste > i { width: 64px; height: 64px; box-sizing: border-box; display: grid; place-items: center; border: 6px solid var(--encre); border-radius: 50%; background: var(--c-lampe); font: 800 40px/1 var(--police-titre); }
+
+.rlt-tele-consigne { position: absolute; left: 480px; top: 826px; width: 768px; font: 700 52px/1.1 var(--police-texte); text-align: center; text-wrap: balance; }
+
+/* ---------- Ce qu’il faut lire : une chose à la fois ---------- */
+/* « Tom vise Léa » : la bande et le pion de « Au tour de Tom » ne bougent pas, les mots clignent. */
+.rlt-tele-vise { height: 120px; display: flex; align-items: center; gap: var(--e-6); padding: 0 var(--e-7) 0 var(--e-6); border-radius: var(--r-carte); background: var(--joueur); }
+.rlt-tele-vise > span { flex: none; align-self: flex-end; margin: 0 calc(-1 * var(--e-2)) -10px 0; --pion: 168px; line-height: 0; }
+.rlt-tele-vise > p { min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 800 76px/1.5 var(--police-titre); white-space: nowrap; animation: bp-ouvre 380ms var(--courbe-rebond); }
+.rlt-tele-vise small { font: 800 48px/1 var(--police-titre); }
+.rlt-tele-vise b { display: inline-block; padding: 0 28px; border-radius: var(--r-pastille); background: var(--joueur); font: inherit; line-height: 1.2; }
+/* Entre les deux côtés de la table, au-dessus du canon. */
+.rlt-tele-mot { position: absolute; left: 524px; top: 142px; width: 680px; display: grid; justify-items: center; gap: 12px; text-align: center; }
+.rlt-tele-mot > h1 { font: 800 70px/1.04 var(--police-titre); text-wrap: balance; animation: bp-ouvre 380ms var(--courbe-sortie) backwards; }
+.rlt-tele-mot > p { font: 700 48px/1.15 var(--police-texte); text-wrap: balance; }
+/* Le choix en images : c’est ce que les téléphones proposent. */
+.rlt-tele-mot > .rlt-tele-pari { display: flex; align-items: center; gap: var(--e-5); font: 800 70px/1 var(--police-titre); }
+.rlt-tele-pari > .rlt-dessin { font-size: 124px; transform-origin: 50% 90%; animation: rlt-tele-balance 1.9s ease-in-out infinite; }
+.rlt-tele-pari > .rlt-dessin + .rlt-dessin { animation-delay: -0.95s; }
+.rlt-tele-temps { width: 520px; height: 26px; }
+.rlt-tele-titre { position: absolute; z-index: 3; left: 0; right: 0; top: 0; text-align: center; }
+.rlt-tele-titre > h1 { font: 800 min(130px, calc(1728px / (var(--signes) * 0.6)))/1.06 var(--police-titre); white-space: nowrap; animation: bp-ouvre 380ms var(--courbe-sortie) backwards; }
+.rlt-tele-titre > p { font: 700 60px/1.15 var(--police-texte); }
+/* Sur deux lignes au besoin : à côté, la tête du rang de derrière. */
+.rlt-tele-titre > h1 + p { max-width: 700px; margin-inline: auto; text-wrap: balance; animation: bp-monte 360ms 500ms var(--courbe-sortie) backwards; }
+
+/* ---------- L’intro : un tour de canon toutes les 5,6 s, dans le cadre de 712 × 400 px ---------- */
+.rlt-tele-intro { --tour: 5.6s; position: relative; width: 712px; height: 396px; line-height: 0; }
+.rlt-tele-intro > span { position: absolute; bottom: 0; --pion: 246px; }
+.rlt-tele-intro > .rlt-tele-intro__entarte { z-index: 1; left: -8px; }
+.rlt-tele-intro > .rlt-tele-intro__fete { z-index: 1; right: -8px; }
+.rlt-tele-intro__canon { left: 208px; font-size: 320px; transform-origin: 42% 94%; animation: rlt-tele-intro-tire var(--tour) infinite; }
+.rlt-tele-intro__canon .rlt-fut { animation: rlt-tele-intro-tourne var(--tour) infinite var(--courbe-rebond); }
+.rlt-tele-intro > .rlt-tele-intro__tarte { z-index: 2; left: 40px; bottom: 90px; font-size: 150px; opacity: 0; animation: rlt-tele-intro-vole var(--tour) infinite linear; }
+.rlt-tele-intro__entarte > .rlt-pion { animation: rlt-tele-intro-choc var(--tour) infinite; }
+.rlt-tele-intro__entarte .rlt-creme { transform-origin: 50% 25%; animation: rlt-tele-intro-creme var(--tour) infinite; }
+.rlt-tele-intro__fete > .rlt-pion { animation: rlt-tele-intro-saute var(--tour) infinite; }
+.rlt-tele-intro__fete > .rlt-tele-eclats { left: 50%; top: 44%; scale: 0.66; }
+.rlt-tele-intro__fete .rlt-tele-eclats > i { animation: rlt-tele-intro-gicle var(--tour) infinite; }
+
+@keyframes rlt-tele-cherche { 0%, 14% { transform: rotate(-152deg); } 24%, 36% { transform: rotate(-190deg); } 50%, 64% { transform: rotate(-30deg); } 74%, 88% { transform: rotate(8deg); } 100% { transform: rotate(-152deg); } }
+@keyframes rlt-tele-tourne { 0% { transform: rotate(-90deg); } 24% { transform: rotate(-196deg); } 50% { transform: rotate(14deg); } 74% { transform: rotate(-184deg); } }
+/* 340 ms : moins de trois allers-retours par seconde (épilepsie). */
+@keyframes rlt-tele-tremble { 0%, 100% { transform: translateX(1.2%) rotate(1.2deg); } 50% { transform: translateX(-1.2%) rotate(-1.2deg); } }
+@keyframes rlt-tele-gobe { 0%, 100% { transform: none; } 50% { transform: scale(1.04, 0.95); } }
+@keyframes rlt-tele-tire { 0% { transform: none; animation-timing-function: ease-in; } 50% { transform: scale(1.16, 0.82); } 57% { transform: scale(0.88, 1.14); animation-timing-function: ease-out; } 68% { transform: translateY(-5%) scale(1.03, 0.98); } 100% { transform: none; } }
+@keyframes rlt-tele-vole { from { transform: translate(var(--dx), var(--dy)) scale(0.4) rotate(-90deg); opacity: 1; } to { transform: none; opacity: 1; } }
+@keyframes rlt-tele-choc { 16% { transform: translateY(6%) scale(1.16, 0.74) rotate(-8deg); } 52% { transform: scale(0.95, 1.06) rotate(4deg); } }
+@keyframes rlt-tele-splatch { from { transform: scale(2.1); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes rlt-tele-saute { 0%, 100% { transform: scale(1.06, 0.93); animation-timing-function: var(--courbe-sortie); } 44% { transform: translateY(-12%) scale(0.97, 1.04); animation-timing-function: ease-in; } }
+@keyframes rlt-tele-surgit { from { transform: scale(0.1) rotate(-60deg); } }
+@keyframes rlt-tele-balance { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
+@keyframes rlt-tele-avale { 0%, 30% { transform: none; opacity: 1; } 60%, 88% { transform: translateY(92%) scale(0.1); opacity: 0; } 100% { transform: scale(0.6); opacity: 0; } }
+@keyframes rlt-tele-gicle { 0% { transform: rotate(var(--angle)) scale(0.2); opacity: 1; } 60% { transform: rotate(var(--angle)) translateY(var(--portee)) scale(1); opacity: 1; } 100% { transform: rotate(calc(var(--angle) * 1.12)) translateY(calc(var(--portee) * 1.08)) scale(0.5); opacity: 0; } }
+@keyframes rlt-tele-tombe { to { transform: translateY(130px) scale(0.2); opacity: 0; } }
+@keyframes rlt-tele-intro-tourne { 0%, 40% { transform: rotate(-152deg); } 50%, 90% { transform: rotate(-28deg); } 100% { transform: rotate(-152deg); } }
+@keyframes rlt-tele-intro-tire { 0%, 7%, 24%, 53%, 70%, 100% { transform: none; } 12%, 58% { transform: scale(1.16, 0.8); } 14%, 60% { transform: scale(0.9, 1.12); } }
+@keyframes rlt-tele-intro-vole { 0%, 13% { transform: translate(200px, -40px) scale(0.3) rotate(120deg); opacity: 0; } 13.5% { opacity: 1; animation-timing-function: ease-out; } 15.6% { transform: translate(110px, -120px) scale(0.8) rotate(60deg); opacity: 1; animation-timing-function: ease-in; } 18% { transform: none; opacity: 1; } 18.5%, 100% { transform: none; opacity: 0; } }
+@keyframes rlt-tele-intro-creme { 0%, 17.5% { transform: scale(2); opacity: 0; } 23%, 92% { transform: none; opacity: 1; } 98%, 100% { transform: translateY(24%); opacity: 0; } }
+@keyframes rlt-tele-intro-choc { 0%, 6%, 34%, 100% { transform: none; } 12% { transform: scale(1.06, 0.92); } 17.5% { transform: scale(1.04, 0.95); } 21% { transform: translateX(-7%) scale(1.12, 0.78) rotate(-9deg); } 27% { transform: scale(0.95, 1.06) rotate(4deg); } }
+@keyframes rlt-tele-intro-saute { 0%, 50%, 100% { transform: none; } 57% { transform: scale(1.08, 0.88); } 63%, 73%, 83% { transform: translateY(-13%) scale(0.96, 1.05); } 68%, 78%, 88% { transform: scale(1.07, 0.92); } }
+@keyframes rlt-tele-intro-gicle { 0%, 60% { transform: rotate(var(--angle)) scale(0.2); opacity: 0; } 61% { opacity: 1; } 70%, 84% { transform: rotate(var(--angle)) translateY(var(--portee)); opacity: 1; } 92%, 100% { transform: rotate(calc(var(--angle) * 1.12)) translateY(calc(var(--portee) * 1.1)) scale(0.6); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .rlt-tele *, .rlt-tele-intro, .rlt-tele-intro * { animation: none !important; transition: none !important; }
+}

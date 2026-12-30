@@ -77,6 +77,17 @@ function MecheAllumee() {
   );
 }
 
+/** Le goulot et sa mèche. Au téléphone, il pousse en haut de la feuille : c’est elle, la bombe. */
+export function Goulot({ allume = true }: { allume?: boolean }) {
+  return (
+    <>
+      {allume && <MecheAllumee />}
+      <rect x="168" y="50" width="84" height="54" rx="12" fill="var(--c-argent)" stroke={NUIT} strokeWidth="9" />
+      <path d="M226 55v32" stroke="var(--c-argent-fonce)" strokeWidth="14" />
+    </>
+  );
+}
+
 /** Elle se fend cran par cran, du haut vers la pancarte. Dessinées sous les yeux et la pancarte : tout reste lisible. */
 const FENTES = [
   "M240 66 224 98 250 122 236 150",
@@ -87,16 +98,14 @@ const FENTES = [
 ] as const;
 
 function Fentes({ nombre }: { nombre: number }) {
-  if (!nombre) return null;
+  const d = FENTES.slice(0, nombre).join("");
   return (
     <g fill="none">
-      {FENTES.slice(0, nombre).map((d) => (
-        <g key={d}>
-          <path d={d} stroke={NUIT} strokeWidth="15" />
-          <path className="cvs-bombe__feu" d={d} stroke="var(--c-cueillette)" strokeWidth="9" />
-          <path className="cvs-bombe__feu" d={d} stroke="var(--c-lampe)" strokeWidth="2.5" />
-        </g>
-      ))}
+      <path d={d} stroke={NUIT} strokeWidth="15" />
+      <g className="cvs-bombe__feu">
+        <path d={d} stroke="var(--c-cueillette)" strokeWidth="9" />
+        <path d={d} stroke="var(--c-lampe)" strokeWidth="2.5" />
+      </g>
     </g>
   );
 }
@@ -129,7 +138,7 @@ export function Bombe({ angle, palier = "calme", fentes = 0, spectre }: { angle:
             <path d={NEZ} fill="var(--j-tomate)" stroke={NUIT} strokeWidth="9" />
             <path className="cvs-bombe__rouge" d={OGIVE} fill="var(--j-tomate)" />
             <path d={OGIVE} fill="none" stroke={NUIT} strokeWidth="9" />
-            <Fentes nombre={fentes} />
+            {fentes > 0 && <Fentes nombre={fentes} />}
             <Trefle x={210} y={92} taille={0.95} />
             <Visage y={180} angle={angle} palier={palier} />
           </>
@@ -137,14 +146,12 @@ export function Bombe({ angle, palier = "calme", fentes = 0, spectre }: { angle:
           <>
             <ellipse cx="152" cy="388" rx="36" ry="17" fill={NUIT} />
             <ellipse cx="268" cy="388" rx="36" ry="17" fill={NUIT} />
-            {angle !== null && <MecheAllumee />}
-            <rect x="168" y="50" width="84" height="54" rx="12" fill="var(--c-argent)" stroke={NUIT} strokeWidth="9" />
-            <path d="M226 55v32" stroke="var(--c-argent-fonce)" strokeWidth="14" />
+            <Goulot allume={angle !== null} />
             <circle cx="210" cy="232" r="152" fill="var(--c-store)" />
             <path d="M292 104a152 152 0 1 1-226 178 170 170 0 0 0 226-178Z" fill="var(--d-braise)" />
             <circle className="cvs-bombe__rouge" cx="210" cy="232" r="152" fill="var(--j-tomate)" />
             <circle cx="210" cy="232" r="152" fill="none" stroke={NUIT} strokeWidth="9" />
-            <Fentes nombre={fentes} />
+            {fentes > 0 && <Fentes nombre={fentes} />}
             <ellipse cx="122" cy="142" rx="25" ry="13" transform="rotate(-42 122 142)" fill="var(--c-anneau-rouge)" />
             <Visage y={164} angle={angle} palier={palier} />
           </>

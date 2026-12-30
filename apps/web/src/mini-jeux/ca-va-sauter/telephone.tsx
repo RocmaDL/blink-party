@@ -1,20 +1,23 @@
 "use client";
 
 // « Ça va sauter » au téléphone : le clavier du jeu reste en place du début à la fin ; seul ce qui est au-dessus change.
-// Passé le point de non-retour, tous les téléphones rougissent, tremblent et vibrent ; les touches, elles, ne bougent jamais.
-// Les yeux de la bête s’y ouvrent, et le danger s’entend dans la main (son-telephone.ts).
+// Quand la bombe arrive, la feuille devient la bombe : une mèche lui pousse sur l’arc et ses lettres s’ouvrent comme un œil. La même
+// chaleur qu’à la télé monte derrière elles, sur tous les téléphones ; passé le point de non-retour, la bête y ouvre les yeux, et le
+// danger s’entend dans la main (son-telephone.ts). Mon pion, au-dessus, vit la scène.
 // Sauté, on garde un pouvoir : souffler sur la bombe, qui secoue la télé sans rien changer à la mèche.
 
-import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties } from "react";
 import { SAUTER_MOT_MAX, SAUTER_SOUFFLE_MS, type MessageCaVaSauter, type VueTelephoneCaVaSauter } from "@blink/shared";
-import { BandeauTour, Bouton, Clavier, EcranCentre, Message } from "../../composants";
+import { BandeauTour, Bouton, Clavier, EcranCentre, Icone, PionJoueur, type JoueurAffiche } from "../../composants";
+import type { Regard } from "../../da";
 import { pluriel, rangOrdinal } from "../../lib/format";
 import { LienContexte } from "../../telephone/commun";
 import type { PropsMiniJeuTelephone } from "../types";
 import { lireVue } from "../vue";
-import { Bombe } from "./bombe";
+import { Bombe, Goulot } from "./bombe";
 import { Mot } from "./dessins";
-import { ajouterLettre, COUPURE, creerDebit, effacerLettre, folieDe, lettreDeTouche, palierDe, RAFALE, raisonCourte, raisonLongue, tailleDesLettres, vibration, type Debit } from "./logique";
+import { bouffees } from "./explosion";
+import { ajouterLettre, COUPURE, creerDebit, effacerLettre, folieDe, LETTRES_MAX, lettreDeTouche, palierDe, RAFALE, raisonCourte, raisonLongue, tailleDesLettres, vibration, type Debit } from "./logique";
 import { sonCoupeDepuis } from "../../lib/son";
 import { useSonTelephone } from "./son-telephone";
 import "./telephone-sauter.css";
@@ -35,61 +38,83 @@ export function Telephone({ vue, etat, envoyer, joueur }: PropsMiniJeuTelephone)
 
   if (!v || v.etape === "intro") {
     return (
-      <EcranCentre variante="intro" joueur={joueur} titre="Ça va sauter" note="Le clavier est déjà là quand la bombe arrive chez toi.">
-        <p>{v?.regle ?? "Une seule vie : tape un mot qui contient les lettres de la bombe avant qu’elle saute."}</p>
+      <EcranCentre variante="intro" visuel={<div className="cvs-tel-porteur" aria-hidden="true"><span><PionJoueur joueur={joueur} regard="haut" /></span><TelephoneBombe angle={180} lettres="TAB" /></div>} titre="Ça va sauter" note="Regarde la télé">
+        <span className="sr-only">{v?.regle ?? "Une seule vie\u00a0: tape un mot qui contient les lettres de la bombe avant qu’elle saute."} Le clavier est déjà là quand la bombe arrive chez toi.</span>
       </EcranCentre>
     );
   }
 
   if (v.etape === "resultats") {
     return (
-      <EcranCentre surtitre="Ton rang" geant={v.rang} note={v.issue.gagnant ? pluriel(v.mots, "mot trouvé", "mots trouvés") : v.issue.departage}>
-        {v.sangFroid > 0 && <p>{pluriel(v.sangFroid, "mot trouvé", "mots trouvés")} en pleine panique</p>}
-        {v.plusLong && <p>Ton mot le plus long{"\u00a0"}: <b className="cvs-tel-long">{v.plusLong}</b></p>}
+      <EcranCentre variante={v.rang === 1 ? "envoye" : "resultat"} regard={v.rang === 1 ? "clin" : v.rang < etat.joueurs.length ? "haut" : "decu"} surtitre={<span className="sr-only">Ton rang</span>} geant={rangOrdinal(v.rang)} note={v.issue.gagnant ? null : v.issue.departage}>
+        <span className="sr-only">
+          {v.sangFroid > 0 && `${pluriel(v.sangFroid, "mot trouvé", "mots trouvés")} en pleine panique. `}
+          {v.plusLong && `Ton mot le plus long\u00a0: ${v.plusLong}. `}
+          {pluriel(v.mots, "mot trouvé", "mots trouvés")}
+        </span>
       </EcranCentre>
     );
   }
 
-  return <TelephoneJeu v={v} etat={etat} moi={joueur.id} envoyer={envoyer} />;
+  return <TelephoneJeu v={v} etat={etat} joueur={joueur} envoyer={envoyer} />;
 }
+
+const TelephoneBombe = ({ lettres, ...bombe }: ComponentProps<typeof Bombe> & { lettres: string }) => <span className="cvs-tel-bombe"><Bombe {...bombe} /><b>{lettres}</b></span>;
 
 interface PropsTelephoneJeu {
   v: VueJeu;
   etat: PropsMiniJeuTelephone["etat"];
-  moi: string;
+  joueur: PropsMiniJeuTelephone["joueur"];
   envoyer: (m: unknown) => void;
 }
 
-function TelephoneJeu({ v, etat, moi, envoyer }: PropsTelephoneJeu) {
-  const palier = palierDe(v.tension);
-  const boum = v.mode === "boum" && v.fait?.type === "boum" ? v.fait : null;
-  const actif = etat.joueurs.find((j) => j.id === v.actifId);
-  useVibration(v.aMoi, v.mode === "tour" ? v.tension : 0, boum?.n ?? null);
-  useSonTelephone({ aMoi: v.aMoi, tension: v.mode === "tour" ? v.tension : 0, boum: boum?.n ?? null, rang: etat.joueurs.findIndex((j) => j.id === moi), coupe: sonCoupeDepuis(etat.reglages) });
-  const chaleur = v.mode === "depart" ? 0 : Math.min(0.95, v.tension);
+function TelephoneJeu({ v, etat, joueur, envoyer }: PropsTelephoneJeu) {
+  const enTour = v.mode === "tour";
+  const boum = v.mode === "boum" && v.fait?.type === "boum" ? v.fait.n : null;
+  useVibration(v.aMoi, enTour ? v.tension : 0, boum);
+  useSonTelephone({ aMoi: v.aMoi, tension: enTour ? v.tension : 0, boum, rang: etat.joueurs.findIndex((j) => j.id === joueur.id), coupe: sonCoupeDepuis(etat.reglages) });
+  const style = { ["--tension" as string]: enTour ? v.tension : 0, ["--folie" as string]: enTour ? folieDe(v.tension) : 0 } as CSSProperties;
   return (
-    <div className="cvs-tel-jeu" data-palier={v.mode === "depart" ? "calme" : palier} style={{ ["--folie" as string]: v.mode === "tour" ? folieDe(v.tension) : 0 }}>
-      <i className="cvs-tel-chaleur" style={{ opacity: chaleur }} aria-hidden="true" />
-      {palier === "panique" && v.mode === "tour" && (
-        <>
-          <i className="cvs-tel-alarme" aria-hidden="true" />
-          {/* La même bête qu’à la télé, derrière les lettres. */}
-          <svg className="cvs-tel-yeux" viewBox="0 0 390 150" aria-hidden="true">
-            <path d="M8 34Q82 22 158 104 60 138 8 34ZM382 34Q308 22 232 104 330 138 382 34Z" fill="var(--c-rue)" />
-            <path d="M84 52Q100 76 90 104 74 80 84 52ZM306 52Q290 76 300 104 316 80 306 52Z" fill="var(--j-tomate)" />
-          </svg>
-        </>
-      )}
-      {boum ? (
-        <BandeauTour variante="attente" consigne={v.entrainement ? "Boum, pour de faux\u00a0!" : `${actif?.pseudo ?? "Quelqu’un"} a sauté\u00a0!`} />
-      ) : (
-        <BandeauTour joueur={actif} moi={v.aMoi} consigne={v.entrainement ? "Pour de faux" : v.duel ? "Duel" : `Encore ${v.debout} debout`} />
-      )}
-      {v.place === null ? <TelephoneClavier key={`${v.entrainement}`} v={v} etat={etat} moi={moi} envoyer={envoyer} /> : <TelephoneSouffle v={v} etat={etat} envoyer={envoyer} />}
-      {boum && <i key={boum.n} className="cvs-tel-eclair" aria-hidden="true" />}
+    <div className="cvs-tel-jeu" data-palier={enTour ? palierDe(v.tension) : "calme"} style={style}>
+      {v.place === null ? <TelephoneClavier key={`${v.entrainement}`} v={v} etat={etat} joueur={joueur} envoyer={envoyer} /> : <TelephoneSouffle v={v} place={v.place} etat={etat} joueur={joueur} envoyer={envoyer} />}
     </div>
   );
 }
+
+/** Au-dessus de la feuille : à qui c’est, et rien d’autre. La mèche dit que la bombe est ici ; mon pion la surveille. */
+function TelephoneHaut({ v, actif, joueur, regard, moment }: { v: VueJeu; actif?: JoueurAffiche; joueur: JoueurAffiche; regard?: Regard; moment?: string }) {
+  const saute = v.mode === "boum";
+  const commence = v.mode === "depart" && v.actifId === joueur.id;
+  const annonce = saute ? (v.actifId === joueur.id ? "Tu as sauté\u00a0!" : `${actif?.pseudo ?? "Quelqu’un"} a sauté\u00a0!`) : commence ? "Tu commences" : null;
+  return (
+    <div className={`cvs-tel-haut${regard ? " cvs-tel-haut--pion" : ""}${v.aMoi ? " cvs-tel-haut--moi" : ""}`}>
+      {annonce ? <BandeauTour variante="attente" consigne={annonce} /> : <BandeauTour joueur={actif} moi={v.aMoi} />}
+      <p className="sr-only">{v.entrainement ? "Pour de faux." : v.duel ? "Duel." : `Encore ${v.debout} debout.`}</p>
+      {v.aMoi && <svg className="cvs-tel-meche" viewBox="150 -44 120 140" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><Goulot /></svg>}
+      {regard && <span className="cvs-tel-moi" aria-hidden="true"><span key={moment}><PionJoueur joueur={joueur} regard={regard} /></span></span>}
+    </div>
+  );
+}
+
+const FEU = [["var(--j-tomate)", 100, 47], ["var(--c-store)", 78, 33], ["var(--c-cueillette)", 54, 21]] as const;
+
+/** L’explosion dans la main : quatre dixièmes de silence, comme à la télé, puis une boule de feu derrière ce qui se lit. */
+const TelephoneBoum = () => (
+  <svg className="cvs-tel-boum" viewBox="-120 -120 240 240" aria-hidden="true">
+    {FEU.map(([teinte, rayon, graine]) => <path key={teinte} d={bouffees(0, 0, rayon, rayon, 13, graine)} fill={teinte} />)}
+  </svg>
+);
+
+/** La chaleur monte du bas de l’écran, à la même hauteur sur tous les téléphones : du corail, puis du rouge quand tout est perdu. */
+const TelephoneChaleur = () => <><i className="cvs-tel-maree" aria-hidden="true" /><i className="cvs-tel-maree cvs-tel-maree--rouge" aria-hidden="true" /></>;
+
+/** La même bête qu’à la télé, de part et d’autre des lettres. */
+const TelephoneBete = () => (
+  <svg className="cvs-tel-yeux" viewBox="0 0 390 90" aria-hidden="true">
+    <path d="M-20-2Q44-4 80 66 22 92-20 58ZM410-2Q346-4 310 66 368 92 410 58Z" fill="var(--c-cueillette)" />
+    <path d="M44 24Q58 44 50 70 34 48 44 24ZM346 24Q332 44 340 70 356 48 346 24Z" fill="var(--c-nuit)" />
+  </svg>
+);
 
 /** La bombe dans la main : elle bat de plus en plus vite ; dans la panique, tous les téléphones battent. Rien sur Safari, qui ne vibre pas. */
 function useVibration(aMoi: boolean, tension: number, boum: number | null): void {
@@ -119,24 +144,29 @@ function useVibration(aMoi: boolean, tension: number, boum: number | null): void
 
 // ---------- Debout : les lettres, le mot, le clavier, qu’on ait la bombe ou non ----------
 
-/** Le mot rétrécit pour tenir sur une ligne à 360 px, même à 25 lettres. */
-const tailleMot = (n: number) => (n <= 10 ? 36 : n <= 14 ? 27 : n <= 18 ? 21 : 17);
-
 /** Ce qui vient de se passer, ou ce qui m’attend, en une ligne. */
 function nouvelle(v: VueJeu, etat: PropsMiniJeuTelephone["etat"], moi: string): string {
   const { fait } = v;
   const qui = etat.joueurs.find((j) => j.id === fait?.joueurId)?.pseudo ?? "Quelqu’un";
-  if (v.mode === "depart") return v.entrainement ? "Un mot chacun, et personne n’est éliminé." : v.duel ? "Plus que deux. Respirez." : "Une seule vie. Le dernier debout gagne.";
   if (fait?.type === "refus" && fait.joueurId === v.actifId) return `${fait.mot}\u00a0: ${raisonCourte(fait.raison, fait.lettres)}`;
-  if (fait?.type === "boum" || (fait?.type === "passe" && fait.pourquoi === "temps")) return `On pouvait dire ${fait.exemple}.`;
+  if (fait?.type === "passe" && fait.pourquoi === "temps") return `On pouvait dire ${fait.exemple}.`;
   if (fait?.type === "passe") return `${qui} est parti, la bombe passe.`;
   if (v.avantMoi === 1) return "Tu es juste après\u00a0!";
   if (fait?.type === "valide" && fait.joueurId === moi) return `${fait.mot} passe${fait.inExtremis ? ", in extremis\u00a0!" : "."}`;
   return v.avantMoi === null ? "" : `${v.avantMoi} passages avant toi`;
 }
 
-function TelephoneClavier({ v, etat, moi, envoyer }: PropsTelephoneJeu) {
+/** Ce que ressent mon pion, et où il regarde : mes lettres, ou celui qui a la bombe. */
+function humeur(v: VueJeu, moi: string, refuse: boolean, trouve: boolean): Regard {
+  if (v.mode !== "tour") return v.mode === "boum" || v.actifId === moi ? "surpris" : "gauche";
+  if (v.aMoi) return refuse ? "decu" : trouve ? "malin" : palierDe(v.tension) === "panique" ? "surpris" : "bas";
+  if (v.fait?.type === "valide" && v.fait.joueurId === moi) return "malin";
+  return v.avantMoi === 1 ? "surpris" : "gauche";
+}
+
+function TelephoneClavier({ v, etat, joueur, envoyer }: PropsTelephoneJeu) {
   const { tour, lettres, fait, aMoi } = v;
+  const moi = joueur.id;
   /** La frappe appartient à un tour : celle d’avant ne revient pas. */
   const [saisie, setSaisie] = useState({ tour, texte: "" });
   const frappe = aMoi && saisie.tour === tour ? saisie.texte : "";
@@ -219,42 +249,49 @@ function TelephoneClavier({ v, etat, moi, envoyer }: PropsTelephoneJeu) {
   }, [aMoi, lettre, effacer, proposer]);
 
   const montre = aMoi ? frappe : v.mode === "tour" ? v.frappe : "";
-  const classe = refus ? "cvs-tel-tour cvs-tel-tour--moi cvs-tel-tour--refus" : aMoi ? "cvs-tel-tour cvs-tel-tour--moi" : "cvs-tel-tour";
+  const trouve = lettres !== "" && montre.includes(lettres);
+  const exemple = v.mode === "boum" && fait?.type === "boum" ? fait.exemple : "";
+  const mot = (m: string) => <p className="cvs-tel-frappe" style={{ ["--n" as string]: Math.max(6, m.length) }}><Mot mot={m} lettres={lettres} />{aMoi && !refus && <i className="cvs-tel-curseur" aria-hidden="true" />}</p>;
   return (
-    <div ref={cadre} className={classe} role="group" aria-label={aMoi ? "Ton tour" : "La bombe est ailleurs"} tabIndex={-1}>
-      <p className="sr-only" role="status">{aMoi ? `À toi. Un mot avec ${epeler(lettres)}.` : ""}</p>
-      {v.mode === "boum" ? (
-        <p key="boum" className="cvs-tel-lettres cvs-tel-lettres--boum">Boum{"\u00a0"}!</p>
-      ) : lettres ? (
-        <p className="cvs-tel-lettres" style={{ ["--serre" as string]: tailleDesLettres(lettres) / 112 }} aria-label={epeler(lettres)}>{lettres}</p>
-      ) : (
-        <p className="cvs-tel-lettres cvs-tel-lettres--annonce">{v.entrainement ? "Essai" : v.duel ? "Duel" : "Prêts\u00a0?"}</p>
-      )}
-      <div className="cvs-tel-frappe" style={{ ["--taille" as string]: `${tailleMot(montre.length)}px` }}>
-        {montre ? <Mot mot={montre} lettres={lettres} /> : aMoi && <span className="cvs-tel-frappe__vide">Tape ton mot</span>}
+    <>
+      <TelephoneHaut v={v} actif={etat.joueurs.find((j) => j.id === v.actifId)} joueur={joueur} regard={humeur(v, moi, refus !== null, trouve)} moment={`${v.mode}${tour}${refus?.n ?? ""}`} />
+      <div ref={cadre} className={`cvs-tel-feuille${aMoi ? " cvs-tel-feuille--moi" : ""}`} role="group" aria-label={aMoi ? "Ton tour" : "La bombe est ailleurs"} tabIndex={-1}>
+        <TelephoneChaleur />
+        <p className="sr-only" role="status">{aMoi ? `À toi. Un mot avec ${epeler(lettres)}.` : ""}</p>
+        <div className="cvs-tel-scene">
+          {v.mode === "tour" && palierDe(v.tension) === "panique" && <TelephoneBete />}
+          {/* La bombe arrive : un œil s’ouvre derrière ses lettres, et se referme. Rien n’attend, rien n’est caché. */}
+          {aMoi && <svg key={tour} className="cvs-tel-oeil" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M-14 50Q50-50 114 50Q50 150-14 50Z" fill="var(--papier)" /><path d="M-6 50Q50-38 106 50Q50 138-6 50Z" fill="var(--joueur)" /></svg>}
+          {v.mode === "boum" ? (
+            <>
+              <TelephoneBoum />
+              <p className="cvs-tel-lettres cvs-tel-lettres--boum">Boum{"\u00a0"}!</p>
+              {exemple && <><p className="cvs-tel-retour">On pouvait dire</p>{mot(exemple)}</>}
+            </>
+          ) : v.mode === "depart" ? (
+            <>
+              <p className="cvs-tel-lettres cvs-tel-lettres--annonce">{v.duel ? "Duel" : "Prêts\u00a0?"}</p>
+              <p className="sr-only">{v.entrainement ? "Un mot chacun, et personne n’est éliminé." : v.duel ? "Plus que deux. Respirez." : "Une seule vie. Le dernier debout gagne."}</p>
+            </>
+          ) : (
+            <>
+              <p key={`t${tour}`} className={`cvs-tel-lettres${trouve ? " cvs-tel-lettres--placees" : ""}`} style={{ ["--serre" as string]: tailleDesLettres(lettres) / LETTRES_MAX }}><span className="sr-only">{epeler(lettres)}</span><span aria-hidden="true">{lettres}</span></p>
+              {montre ? mot(montre) : <p className="cvs-tel-frappe cvs-tel-frappe--vide">{aMoi && <><i className="cvs-tel-curseur" aria-hidden="true" />Tape ton mot</>}</p>}
+              {refus ? <p key={`r${refus.n}`} className="cvs-tel-retour" role="alert"><Icone nom="croix" />{raisonLongue(refus.raison, refus.lettres)}</p> : <p className={v.avantMoi === 1 ? "cvs-tel-retour cvs-tel-retour--fort" : "cvs-tel-retour"}>{!aMoi && nouvelle(v, etat, moi)}</p>}
+            </>
+          )}
+        </div>
+        <div className="cvs-tel-touches">
+          <Clavier peutEnvoyer={peutEnvoyer} surLettre={lettre} surEffacer={effacer} surEnvoyer={proposer} />
+        </div>
       </div>
-      <div className="cvs-tel-retour">
-        {refus ? <Message key={refus.n} variante="erreur"><span className="cvs-tel-refus--long">{raisonLongue(refus.raison, refus.lettres)}</span><span className="cvs-tel-refus--court">{`${refus.mot}\u00a0: ${raisonCourte(refus.raison, refus.lettres)}`}</span></Message> : !aMoi && <p>{nouvelle(v, etat, moi)}</p>}
-      </div>
-      <div className="cvs-tel-touches">
-        <Clavier peutEnvoyer={peutEnvoyer} surLettre={lettre} surEffacer={effacer} surEnvoyer={proposer} />
-      </div>
-      {/* Par-dessus tout, sans rien bloquer : le clavier, dessous, prend déjà les lettres, et la première enlève l’annonce. */}
-      {aMoi && !frappe && <TelephoneAnnonce key={tour} lettres={lettres} />}
-    </div>
+    </>
   );
-}
-
-/** « À TOI ! » et les lettres, sur tout l’écran, une fois. */
-function TelephoneAnnonce({ lettres }: { lettres: string }) {
-  const [finie, setFinie] = useState(false);
-  if (finie) return null;
-  return <p className="cvs-tel-claque" aria-hidden="true" onAnimationEnd={() => setFinie(true)}><span>À TOI{"\u00a0"}!</span><b>{lettres}</b></p>;
 }
 
 // ---------- Sauté : souffler ----------
 
-function TelephoneSouffle({ v, etat, envoyer }: Omit<PropsTelephoneJeu, "moi">) {
+function TelephoneSouffle({ v, place, etat, joueur, envoyer }: PropsTelephoneJeu & { place: number }) {
   const [recharge, setRecharge] = useState(false);
   useEffect(() => {
     if (!recharge) return;
@@ -262,24 +299,32 @@ function TelephoneSouffle({ v, etat, envoyer }: Omit<PropsTelephoneJeu, "moi">) 
     return () => window.clearTimeout(id);
   }, [recharge]);
   const actif = etat.joueurs.find((j) => j.id === v.actifId);
-  const pret = !recharge && v.mode === "tour";
+  const saute = v.mode === "boum";
   return (
-    <div className="cvs-tel-hors">
-      <p className="cvs-tel-hors__place"><b>{v.place === null ? "Hors jeu" : rangOrdinal(v.place)}</b> <span>Tu as sauté, mais tu as encore du souffle.</span></p>
-      <div className={recharge ? "cvs-tel-hors__bombe cvs-tel-hors__bombe--penche" : "cvs-tel-hors__bombe"} aria-hidden="true"><Bombe angle={180} palier={v.tension >= 0.55 ? "inquiet" : "calme"} /><p>{v.lettres}</p></div>
-      <p className="cvs-tel-hors__suivi">{v.mode === "tour" ? (v.frappe ? <Mot mot={v.frappe} lettres={v.lettres} /> : `${actif?.pseudo ?? "Quelqu’un"} cherche un mot`) : v.mode === "boum" ? "Boum\u00a0!" : "La bombe se rallume"}</p>
-      <Bouton
-        large
-        disabled={!pret}
-        onClick={() => {
-          setRecharge(true);
-          navigator.vibrate?.(30);
-          envoyer({ souffle: true } satisfies MessageCaVaSauter);
-        }}
-      >
-        {recharge ? "Reprends ton souffle" : "Souffler"}
-      </Bouton>
-      <p className="cvs-tel-hors__compte">{v.souffles > 0 ? `${pluriel(v.souffles, "souffle", "souffles")} sur la bombe` : "La télé tremble, la mèche ne change pas."}</p>
-    </div>
+    <>
+      <TelephoneHaut v={v} actif={actif} joueur={joueur} />
+      <div key={v.fait?.type === "boum" && saute ? v.fait.n : "calme"} className={`cvs-tel-feuille cvs-tel-hors${saute ? " cvs-tel-hors--boum" : ""}${recharge ? " cvs-tel-hors--souffle" : ""}`}>
+        <p className="cvs-tel-hors__rang">{rangOrdinal(place)}<span className="sr-only"> Tu as sauté, mais tu as encore du souffle.</span></p>
+        {/* Mon pion, tout en suie, contre la bombe : il gonfle les joues, elle penche. */}
+        <div className="cvs-tel-duo" aria-hidden="true">
+          <span className="cvs-tel-duo__moi"><PionJoueur joueur={joueur} regard={saute ? "surpris" : "droite"} /></span>
+          {saute ? <TelephoneBoum /> : <TelephoneBombe angle={v.mode === "tour" ? 270 : null} palier={v.tension >= 0.55 ? "inquiet" : "calme"} lettres={v.lettres} />}
+          {recharge && <svg className="cvs-tel-vent" viewBox="0 0 120 80" fill="none" stroke="var(--encre)" strokeWidth="6" strokeLinecap="round"><path d="M6 24H74c20 0 22-20 6-20-10 0-12 10-4 13M22 44H104c14 0 16 20 2 20-9 0-11-8-4-11M10 64H58" /></svg>}
+        </div>
+        <p className="cvs-tel-hors__suivi">{v.mode === "tour" ? (v.frappe ? <Mot mot={v.frappe} lettres={v.lettres} /> : `${actif?.pseudo ?? "Quelqu’un"} cherche un mot`) : saute ? "Boum\u00a0!" : "La bombe se rallume"}</p>
+        <Bouton
+          large
+          disabled={recharge || v.mode !== "tour"}
+          onClick={() => {
+            setRecharge(true);
+            navigator.vibrate?.(30);
+            envoyer({ souffle: true } satisfies MessageCaVaSauter);
+          }}
+        >
+          {recharge ? "Reprends ton souffle" : "Souffler"}
+        </Bouton>
+        <p className="sr-only">{v.souffles > 0 ? `${pluriel(v.souffles, "souffle", "souffles")} sur la bombe` : "La télé tremble, la mèche ne change pas."}</p>
+      </div>
+    </>
   );
 }

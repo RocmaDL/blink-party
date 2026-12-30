@@ -9,26 +9,30 @@
 .mpp-media { position: absolute; inset: 0 auto auto 0; width: 100%; height: 100%; object-fit: cover; }
 /* L’image de secours n’a pas la forme du modèle : elle se recadre, les textes ne bougent pas. */
 .mpp-media--secours { object-position: 50% 30%; }
+/* Un vote, un cœur : à la taille du texte, sauf mention contraire. */
+.mpp-dessin { width: 1.2em; height: 1.2em; }
 /* Safari pose un gros bouton de lecture quand il refuse la lecture automatique : un appui suffit, sans lui. */
 .mpp-media::-webkit-media-controls-start-playback-button { display: none; }
 
+/* `--mpp-min` : la télé remonte les textes à 36 px. Au téléphone, ils suivent l’image, et n’en sortent pas. */
 .mpp-zone {
   position: absolute; box-sizing: border-box; margin: 0; display: flex; justify-content: center; align-items: center;
-  font: 800 max(var(--mpp-min, var(--tel-min)), var(--taille))/1.08 var(--police-texte); text-align: center; overflow-wrap: anywhere; pointer-events: none;
+  font: 800 max(var(--mpp-min, 12px), var(--taille))/1.08 var(--police-texte); text-align: center; overflow-wrap: anywhere; pointer-events: none;
 }
 .mpp-zone--haut { align-items: flex-start; }
 .mpp-zone--bas { align-items: flex-end; }
-.mpp-zone > span { max-width: 100%; text-wrap: balance; }
+/* Les lignes viennent de `composer` : les mêmes partout. */
+.mpp-zone > span { max-width: 100%; white-space: pre-line; }
 /* Le contour passe sous la lettre : elle garde son dessin, et se lit sur une image claire comme sur une sombre. */
 .mpp-zone--clair { color: var(--c-lampe); -webkit-text-stroke: 0.2em var(--c-rue); paint-order: stroke fill; stroke-linejoin: round; }
 .mpp-zone--sombre { color: var(--c-rue); }
 
-/* Textes trop longs pour les zones d’une petite case : l’image entière au milieu, les textes en haut et en bas de la case. */
-.mpp-meme--bandes { width: 100%; height: 100%; }
-.mpp-meme--bandes .mpp-media { object-fit: contain; }
-.mpp-bandes { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; font: 800 var(--mpp-min, var(--tel-min))/1.08 var(--police-texte); text-align: center; overflow-wrap: anywhere; }
+/* Textes trop longs pour les zones d’une petite case : ils prennent toute la largeur, et l’image garde sa forme. `largeurBandes`
+   donne la largeur, et compte ces 16 px de marge. */
+.mpp-meme--bandes .mpp-media { inset: auto 0 0; width: min(100cqw, 100cqh * var(--rapport)); height: auto; aspect-ratio: var(--rapport); margin: 0 auto; }
+.mpp-bandes { position: relative; min-height: min(100cqh, 100cqw / var(--rapport)); padding: var(--e-2) var(--e-4); box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; font: 800 var(--mpp-min)/1.08 var(--police-texte); text-align: center; overflow-wrap: anywhere; }
 .mpp-bande { display: grid; gap: var(--e-2); }
-.mpp-bande > p { margin: 0; text-wrap: balance; }
+.mpp-bande > p { margin: 0; white-space: pre-line; }
 
 /* À la télé : l’image d’abord, puis chaque texte à son tour. */
 .mpp-zone--arrive > span { animation: mpp-texte var(--d-moyen) var(--courbe-rebond) calc(700ms + var(--rang) * 750ms) both; }

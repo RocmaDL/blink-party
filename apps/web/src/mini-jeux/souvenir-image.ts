@@ -3,8 +3,8 @@
 
 /** Largeur de l’image. Celle d’un écran de téléphone, en pleine définition. */
 export const LARGEUR_PNG = 1080;
-/** La ligne du bas : qui l’a fait, et à quel jeu. */
-export const PIED_PNG = 96;
+/** Le bas de l’image : qui l’a fait, et le logo du jeu. */
+export const PIED_PNG = 132;
 
 /** Couleurs et polices du jeu, lues dans la page : un canvas ne connaît pas `var(…)`. */
 export function jeton(nom: `--${string}`): string {
@@ -22,21 +22,37 @@ export async function preparerPng(hauteur: number): Promise<{ toile: HTMLCanvasE
   return { toile, dessin };
 }
 
-/** Écrit la ligne du bas, puis rend l’image. */
-export function finirPng(toile: HTMLCanvasElement, dessin: CanvasRenderingContext2D, gauche: string): Promise<Blob> {
+/** Le logo du jeu, ou rien : sans lui, son nom s’écrit à la place. */
+function chargerLogo(): Promise<HTMLImageElement | null> {
+  return new Promise((ok) => {
+    const logo = new Image();
+    logo.onload = () => ok(logo);
+    logo.onerror = () => ok(null);
+    logo.src = "/da/logo-horizontal-lampe.svg";
+  });
+}
+
+/** Écrit le bas de l’image, puis la rend. */
+export async function finirPng(toile: HTMLCanvasElement, dessin: CanvasRenderingContext2D, gauche: string): Promise<Blob> {
   const milieu = toile.height - PIED_PNG / 2;
-  dessin.fillStyle = jeton("--c-nuit");
+  dessin.fillStyle = jeton("--sol");
   dessin.fillRect(0, toile.height - PIED_PNG, toile.width, PIED_PNG);
-  dessin.fillStyle = jeton("--c-lampe");
+  dessin.fillStyle = jeton("--encre");
   dessin.textBaseline = "middle";
-  dessin.textAlign = "right";
-  dessin.font = `800 30px ${jeton("--police-titre")}`;
-  const marque = "Blink Party";
-  dessin.fillText(marque, toile.width - 36, milieu);
-  const place = toile.width - 36 - dessin.measureText(marque).width - 36 - 36;
+  const logo = await chargerLogo();
+  const [l, h] = [330, 72];
+  if (logo) dessin.drawImage(logo, toile.width - 40 - l, milieu - h / 2, l, h);
+  else {
+    dessin.textAlign = "right";
+    dessin.font = `800 48px ${jeton("--police-titre")}`;
+    dessin.fillText("Blink Party", toile.width - 40, milieu, l);
+  }
   dessin.textAlign = "left";
-  dessin.font = `700 38px ${jeton("--police-texte")}`;
-  // `maxWidth` resserre un texte trop long au lieu de le couper.
-  dessin.fillText(gauche, 36, milieu, place);
+  // Un long mot rapetisse d’abord ; `maxWidth` resserre ce qui dépasse encore, au lieu de le couper.
+  const place = toile.width - l - 120;
+  let corps = 48;
+  do dessin.font = `800 ${corps}px ${jeton("--police-titre")}`;
+  while (dessin.measureText(gauche).width > place && (corps -= 2) > 34);
+  dessin.fillText(gauche, 40, milieu, place);
   return new Promise((ok, non) => toile.toBlob((image) => (image ? ok(image) : non(new Error("L’image n’a pas pu être préparée."))), "image/png"));
 }

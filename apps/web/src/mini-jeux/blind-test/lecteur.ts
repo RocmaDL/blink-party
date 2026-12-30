@@ -20,6 +20,7 @@ function element(url: string): HTMLAudioElement {
   if (!a) {
     a = new Audio();
     a.preload = "auto";
+    a.loop = true;    // quelqu’un écrivait encore : la réponse peut dépasser les 30 s de l’extrait
     a.src = url;
     a.volume = VOLUME;
     cache.set(url, a);

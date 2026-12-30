@@ -1,34 +1,61 @@
 /* Mème pas peur, écran du téléphone. */
 
-/* L’aperçu : toucher une zone la choisit et ouvre le clavier. Le trait double se voit sur toutes les images. */
+/* L’image à écrire, presque d’un bord à l’autre : elle a sa hauteur, et la cède quand le clavier monte. */
+.mpp-telephone-image { flex: 0 1 calc((100vw - 16px) / var(--rapport)); min-height: 64px; margin: 4px calc(8px - var(--tel-marge)) 0; display: flex; }
+/* Clavier ouvert, la hauteur manque. L’image reste entière si elle n’y perd pas plus d’un quart (`* 999` : l’un ou l’autre) ; sinon
+   elle garde sa largeur, et on en voit la moitié qu’on écrit. */
+.mpp-telephone-image--cadre { --haut: calc((100vw - 16px) / var(--rapport)); flex: 1 1 64px; max-height: var(--haut); container-type: size; overflow: hidden; border-radius: var(--r-bouton); }
+.mpp-telephone-image--cadre > .mpp-place { flex: none; height: clamp(100cqh, (var(--haut) - 133cqh) * 999, min(var(--haut), 200cqh)); translate: 0 calc(var(--part) * (100cqh - 100%)); transition: translate 260ms var(--courbe-sortie); }
+/* Toucher une zone la choisit et ouvre le clavier. Le trait double se voit sur toutes les images. */
 .mpp-telephone-zone { pointer-events: auto; cursor: text; border: 2px dashed var(--c-lampe); border-radius: var(--r-champ); outline: 1px solid var(--c-rue); touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .mpp-telephone-zone--active { border-style: solid; border-color: var(--joueur); }
 
 .mpp-telephone-saisie { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-flow: column; align-items: center; gap: var(--e-2); }
 .mpp-telephone-saisie:has(> :nth-child(2)) { grid-template-columns: auto minmax(0, 1fr); }
 .mpp-telephone-bas { display: grid; grid-template-columns: max-content minmax(0, auto); place-content: center space-between; gap: var(--e-3); min-height: var(--tel-cible-min); white-space: nowrap; }
-.mpp-telephone-relance { display: grid; justify-items: start; line-height: 1.1; }
-.mpp-telephone-relance > small { font: 400 var(--tel-min)/1.2 var(--police-texte); }
-.mpp-telephone-credit { min-width: 0; white-space: normal; display: inline-flex; align-items: center; min-height: var(--tel-cible-min); font: 400 var(--tel-min)/1.2 var(--police-texte); color: var(--texte-doux); text-underline-offset: 3px; }
+/* Combien il en reste, dans une pupille. */
+.mpp-telephone-reste { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--encre); color: var(--papier); font: 800 var(--tel-min)/1 var(--police-titre); }
+.mpp-telephone-credit { min-width: 0; white-space: normal; display: inline-flex; align-items: center; min-height: var(--tel-cible-min); font: 500 var(--tel-min)/1.2 var(--police-texte); color: var(--texte-doux); text-underline-offset: 3px; }
 
-/* Trois grandes touches : on vote sans quitter la télé des yeux. */
-.mpp-telephone-votes { flex: 1 1 auto; max-height: 480px; display: grid; }
-.mpp-telephone-vote { display: flex; align-items: center; justify-content: center; gap: var(--e-4); padding: var(--e-3) 0; font: 800 22px/1.15 var(--police-titre); }
-.mpp-telephone-vote .mpp-dessin { width: 48px; height: 48px; }
+/* Envoyé, ou agrandi : le mème d’un bord à l’autre, un tiers de l’écran au plus s’il est haut. */
+.mpp-telephone-envoye, .mpp-telephone-grand { --l: min(100vw - 2 * var(--tel-marge), var(--place, 34svh) * var(--rapport)); display: flex; width: var(--l); height: calc(var(--l) / var(--rapport)); }
+.mpp-telephone-envoye { margin-left: 50%; translate: -50% 0; animation: bp-ouvre 460ms var(--courbe-rebond) 120ms backwards; }
+.mpp-telephone-grand { --place: 48svh; align-self: center; }
 
-/* Téléphone très étroit (320 px) : la consigne passe sur deux lignes, les touches lui laissent la place ; « Autre mème » se serre
-   pour que le nom du site des images reste dans la marge. */
-@media (max-width: 359px) {
-  .mpp-telephone-vote { padding: 0; }
-  .mpp-telephone-vote .mpp-dessin { width: 40px; height: 40px; }
-  .mpp-telephone-bas { gap: var(--e-2); }
-  .mpp-telephone-credit { letter-spacing: -0.01em; }
-  .mpp-telephone-relance { font-size: var(--tel-min); }
-  /* Plus petit, les textes du haut et du bas se recouvrent : l’écran défile plutôt. */
-  .mpp-place { min-height: min(220px, (100vw - 2 * var(--tel-marge)) / var(--rapport, 1)); }
-}
+.mpp-telephone-coeurs { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: var(--e-1); }
+.mpp-telephone-coeurs .mpp-dessin { width: 30px; height: 30px; color: var(--c-store); }
+
+/* Trois grandes touches : on vote sans quitter la télé des yeux. Les dessins sont ceux du verdict, à la télé. */
+.mpp-telephone-votes { flex: 1 1 auto; display: grid; }
+.mpp-telephone-vote { display: flex; align-items: center; gap: var(--e-4); font: 800 32px/1.05 var(--police-titre); }
+.mpp-telephone-vote > i { flex: none; width: 80px; height: 80px; display: grid; place-items: center; border-radius: 50%; background: var(--papier); }
+.mpp-telephone-vote .mpp-dessin { width: 50px; height: 50px; }
 
 /* Les mèmes de la manche, tous à l’écran, deux par rangée. Sans texte, il serait trop petit : l’image et le numéro disent lequel
    c’est à la télé, un appui montre le mème entier. */
 .mpp-telephone-galerie { flex: 1 1 0; min-height: 0; }
 .mpp-telephone-galerie .mpp-dessin { width: 20px; height: 20px; }
+
+@media (max-height: 600px) {
+  .mpp-telephone-vote { font-size: 28px; }
+  .mpp-telephone-vote > i { width: 64px; height: 64px; }
+  .mpp-telephone-vote .mpp-dessin { width: 40px; height: 40px; }
+}
+/* Téléphone très étroit (320 px) : « Autre mème » se serre pour que le nom du site des images reste dans la marge. */
+@media (max-width: 359px) {
+  .mpp-telephone-bas { gap: var(--e-2); }
+  .mpp-telephone-relance { font-size: var(--tel-min); }
+  /* Plus petit, les textes du haut et du bas se recouvrent : l’écran défile plutôt. */
+  .mpp-telephone-image:not(.mpp-telephone-image--cadre) { min-height: min(200px, (100vw - 16px) / var(--rapport)); }
+}
+/* Texte agrandi à 200 % : chaque mot garde sa ligne entière. */
+@media (max-width: 300px) {
+  .mpp-telephone-bas { grid-template-columns: minmax(0, 1fr); white-space: normal; }
+  .mpp-telephone-vote { gap: var(--e-2); font-size: 24px; }
+  .mpp-telephone-vote > i { width: 44px; height: 44px; }
+  .mpp-telephone-vote .mpp-dessin { width: 28px; height: 28px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mpp-telephone-envoye { animation: none; }
+  .mpp-telephone-image--cadre > .mpp-place { transition: none; }
+}

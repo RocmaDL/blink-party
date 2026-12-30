@@ -71,6 +71,7 @@ const refus: FaitSauter = { n: 31, type: "refus", joueurId: "j1", mot: "TABLO", 
 
 export function vuesTelephoneSauter() {
   return {
+    intro: { etape: "intro", regle: REGLE },
     depart: tel({ mode: "depart", lettres: "", actifId: "j1", debout: 8, tension: 0 }),
     attente: tel({ frappe: "ETABLISS", tension: 0.4 }),
     juste: tel({ avantMoi: 1, tension: 0.62 }),

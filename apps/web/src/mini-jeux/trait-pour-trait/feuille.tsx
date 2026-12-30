@@ -16,22 +16,38 @@ interface PropsTeleFeuille {
   reprise?: { traits: TraitLocal[]; dureeMs: number };
   /** Ce que montre le dessin, pour les lecteurs d’écran. */
   etiquette: string;
+  /** Un crayon suit le trait. Seulement en grand : au téléphone, il cacherait le dessin. */
+  crayon?: boolean;
   /** Au milieu de la feuille blanche. */
   children?: ReactNode;
 }
 
 const VIDE: readonly TraitDessine[] = [];
 
-export function TeleFeuille({ traits = VIDE, reprise, etiquette, children }: PropsTeleFeuille) {
+/** Le crayon des outils, en grand. Sa mine est au point 0, sa gomme à l’autre bout. */
+const TeleCrayon = () => (
+  <svg viewBox="-32 -270 64 270" aria-hidden="true">
+    <g stroke="var(--encre)" strokeWidth="7" strokeLinejoin="round">
+      <path d="M-24-214V-60L0-4 24-60V-214Z" fill="var(--c-lampe)" />
+      <path d="M-24-214V-62q12 13 24 0 12 13 24 0V-214Z" fill="currentColor" />
+      <path d="M-9-25 0-4 9-25Q0-19-9-25Z" fill="currentColor" />
+      <path d="M-24-214h48v-20h-48Z" fill="var(--c-argent)" />
+      <path d="M-24-234v-14q0-18 18-18H6q18 0 18 18v14Z" fill="var(--j-rose)" />
+    </g>
+  </svg>
+);
+
+export function TeleFeuille({ traits = VIDE, reprise, etiquette, crayon = false, children }: PropsTeleFeuille) {
   const fond = useRef<HTMLCanvasElement>(null);
   const pointe = useRef<HTMLCanvasElement>(null);
+  const main = useRef<HTMLSpanElement>(null);
   const lecteur = useRef<Lecteur | null>(null);
   const premier = useRef(true);
 
   useEffect(() => {
     if (!fond.current || !pointe.current) return;
     const toile = new Toile(fond.current, pointe.current);
-    const l = new Lecteur(toile);
+    const l = new Lecteur(toile, main.current);
     lecteur.current = l;
     premier.current = true;
     toile.dimensionner();
@@ -64,6 +80,7 @@ export function TeleFeuille({ traits = VIDE, reprise, etiquette, children }: Pro
       <canvas ref={fond} />
       <canvas ref={pointe} />
       {children && <div className="tpt-feuille__milieu">{children}</div>}
+      {crayon && <span ref={main} className="tpt-crayon"><TeleCrayon /></span>}
     </div>
   );
 }

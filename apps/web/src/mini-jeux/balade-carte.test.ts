@@ -8,11 +8,14 @@ import { geoContains } from "d3-geo";
 import { feature } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
 import { borner, versEcran, type VueCarte } from "../lib/gestes-carte.ts";
-import { creerExpediteur, DELAI_ENVOI_MS, eventail, memePosition } from "./balade-mystere/epingle.ts";
+import { creerExpediteur, DELAI_ENVOI_MS, eventail, jalons, memePosition } from "./balade-mystere/epingle.ts";
 import { candidats, lireToponymes, placer, VILLE_DES, type Boite, type Etiquette, type FichierNature, type FichierVilles, type Mesure } from "./balade-mystere/etiquettes.ts";
 import { enDeuxLignes, nomPays } from "./balade-mystere/noms-pays.ts";
 import { deprojeter, HAUTEUR_CARTE, LARGEUR_CARTE, projeter } from "./balade-mystere/projection.ts";
 import { voixBalade } from "./balade-mystere/voix.ts";
+
+await import(new URL("../composants/outils/charger-tsx.mjs", import.meta.url).href);
+const { placerTetes } = (await import(new URL("./balade-mystere/partage.tsx", import.meta.url).href)) as typeof import("./balade-mystere/partage");
 
 const lire = (chemin: string): string => readFileSync(new URL(chemin, import.meta.url), "utf8");
 const atlas = (f: string): string => readFileSync(createRequire(import.meta.url).resolve(`world-atlas/${f}`), "utf8");
@@ -110,7 +113,7 @@ test("jamais deux noms qui se touchent, et tous dans l’écran, partout et à t
   }
 });
 
-test("rien d’écrit sous une épingle, et une mer entière ou pas du tout", () => {
+test("rien d’écrit sous une épingle, et chaque nom entier, avec son point, ou pas du tout", () => {
   const vue = centree(47, 8, 6);
   const zone: Boite = { x0: -100, y0: -100, x1: 490, y1: 570 };
   const liste = candidats(toponymes, mesurer, { vue, zone, ecran: TEL, texte: 16 });
@@ -118,12 +121,48 @@ test("rien d’écrit sous une épingle, et une mer entière ou pas du tout", ()
   const obstacles: Boite[] = [{ x0: paris.x - 20, y0: paris.y - 50, x1: paris.x + 40, y1: paris.y + 4 }];
   const poses = placer(liste, mesurer, zone, { ecran: TEL, obstacles });
   assert.ok(poses.length > 10);
-  for (const { boite: b, genre, lignes } of poses) {
+  const entier = (b: Boite) => b.x1 <= TEL.x0 || b.x0 >= TEL.x1 || b.y1 <= TEL.y0 || b.y0 >= TEL.y1 || (b.x0 >= TEL.x0 && b.x1 <= TEL.x1 && b.y0 >= TEL.y0 && b.y1 <= TEL.y1);
+  for (const { boite: b, place, x, y, lignes } of poses) {
     assert.ok(obstacles.every((o) => b.x1 <= o.x0 || o.x1 <= b.x0 || b.y1 <= o.y0 || o.y1 <= b.y0), lignes.join(" "));
-    if (genre !== "mer" && genre !== "relief") continue;
-    const dehors = b.x1 <= TEL.x0 || b.x0 >= TEL.x1 || b.y1 <= TEL.y0 || b.y0 >= TEL.y1;
-    assert.ok(dehors || (b.x0 >= TEL.x0 && b.x1 <= TEL.x1 && b.y0 >= TEL.y0 && b.y1 <= TEL.y1), `${lignes.join(" ")} est coupé`);
+    assert.ok(entier(b) && (place !== "acote" || entier({ x0: x - 5, y0: y - 5, x1: x + 5, y1: y + 5 })), `${lignes.join(" ")} est coupé`);
   }
+});
+
+test("aucun nom barré par le trait d’une épingle, de près comme de loin", () => {
+  for (const [k, texte, ecran] of [[4, 16, TEL], [1.2, 36, { x0: 0, y0: 0, x1: 1240, y1: 790 }], [6, 36, { x0: 0, y0: 0, x1: 1240, y1: 790 }]] as const) {
+    const vue = centree(44, 8, k, ecran);
+    const [rome, lisbonne, stockholm] = [[41.9, 12.5], [38.7, -9.1], [59.3, 18.1]].map(([lat, lon]) => versEcran(vue, projeter({ lat: lat!, lon: lon! })));
+    const traits = [[lisbonne!, rome!], [stockholm!, rome!]] as const;
+    const obstacles = traits.flatMap(([a, b]) => jalons(a, b)).map((p): Boite => ({ x0: p.x - 8, y0: p.y - 8, x1: p.x + 8, y1: p.y + 8 }));
+    const poses = placer(candidats(toponymes, mesurer, { vue, zone: ecran, ecran, texte }), mesurer, ecran, { ecran, obstacles });
+    assert.ok(poses.length > 3);
+    for (const [a, b] of traits) for (let i = 0; i <= 1000; i++) {
+      const [x, y] = [a.x + ((b.x - a.x) * i) / 1000, a.y + ((b.y - a.y) * i) / 1000];
+      const barre = poses.find(({ boite: o }) => x > o.x0 + 4 && x < o.x1 - 4 && y > o.y0 + 4 && y < o.y1 - 4);
+      assert.equal(barre?.lignes.join(" "), undefined, `barré à ×${k}`);
+    }
+  }
+});
+
+test("une épingle plantée sur le nom d’un pays l’écarte sans l’envoyer chez le voisin", () => {
+  const ecran = { x0: 0, y0: 0, x1: 1240, y1: 790 };
+  const grands = toponymes.pays.filter((p) => p.aire > 1000);
+  let ecartes = 0;
+  // À la télé, sur la Terre entière puis de plus près ; un trait qui passe, puis une tête.
+  for (const k of [1.24, 3]) for (const p of grands) for (const r of [8, 48]) {
+    const lieu = deprojeter(p)!;
+    const vue = centree(lieu.lat, lieu.lon, k, ecran);
+    const ici = versEcran(vue, p);
+    const obstacles = [{ x0: ici.x - r, y0: ici.y - r, x1: ici.x + r, y1: ici.y + r }];
+    const poses = placer(candidats(toponymes, mesurer, { vue, zone: ecran, ecran, texte: 36 }), mesurer, ecran, { ecran, obstacles });
+    for (const e of poses.filter((x) => x.genre === "pays" && x.place === "sur" && x.lignes.join(" ") === p.nom)) {
+      const [dx, dy] = [(e.boite.x0 + e.boite.x1) / 2 - ici.x, (e.boite.y0 + e.boite.y1) / 2 - ici.y].map(Math.abs) as [number, number];
+      if (dx + dy > 1) ecartes++;
+      // La place libre est une croix : on glisse sur un axe, jamais en biais. Une capitale peut déplacer le nom d’une ligne.
+      assert.ok((dx < 1 && dy <= Math.max((p.h * k) / 2, e.taille)) || (dy < 1 && dx <= (p.l * k) / 2), `${p.nom} à ×${k} : ${dx.toFixed()}, ${dy.toFixed()}`);
+    }
+  }
+  assert.ok(ecartes > 10, `${ecartes} noms écartés`);
 });
 
 test("plus on s’approche, plus il y a de villes", () => {
@@ -180,10 +219,23 @@ test("l’épingle part après un instant ; un double appui l’en empêche ; la
 });
 
 test("huit épingles au même endroit : leurs têtes s’écartent toutes", () => {
-  const dx = eventail(Array.from({ length: 9 }, () => ({ x: 100, y: 100 })), 40);
-  assert.equal(new Set(dx).size, 9);
-  assert.equal(dx[0], 0);
-  assert.deepEqual(eventail([{ x: 0, y: 0 }, { x: 300, y: 0 }], 40), [0, 0]);
+  const pied = { x: 30, y: 200, taille: 40 };
+  const places = eventail(Array.from({ length: 8 }, () => pied), [], 400).map((e) => ({ x: pied.x + e.x, y: pied.y + e.y }));
+  assert.deepEqual(places[0], { x: 30, y: 200 }, "la première garde sa place");
+  places.forEach((a, i) => places.slice(i + 1).forEach((b) => assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 36, "deux têtes se couvrent")));
+  assert.ok(places.every((p) => p.x >= 20 && p.x <= 380 && p.y >= 20 && p.y <= 200), "une tête sort du cadre, ou descend sous sa place");
+  assert.deepEqual(eventail([{ x: 50, y: 50, taille: 40 }, { x: 350, y: 50, taille: 40 }]), [{ x: 0, y: 0 }, { x: 0, y: 0 }]);
+});
+
+test("huit épingles sur le vrai lieu : aucune tête ne cache le drapeau, à la télé comme au téléphone", () => {
+  for (const [taille, largeur] of [[96, 1240], [60, 390]] as const) for (const x of [taille, largeur / 2, largeur - taille]) {
+    const but = { x, y: 400 };
+    const fanion = { x: x + 0.4 * taille, y: but.y - 0.75 * taille };
+    for (const { tete } of placerTetes(but, Array.from({ length: 8 }, () => but), taille, largeur)) {
+      const ecart = Math.hypot(tete.x - fanion.x, tete.y - fanion.y) / ((tete.taille + taille) / 2);
+      assert.ok(ecart >= 0.9, `une tête à ${ecart.toFixed(2)} du drapeau (taille ${taille}, x ${x})`);
+    }
+  }
 });
 
 // ---------- Voix ----------

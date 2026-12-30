@@ -56,6 +56,11 @@ describe("Blind test : ce qu’un joueur a trouvé", () => {
     assert.equal(t.nomCategorie(CHANSON), "Années 80, chanson française");
     assert.equal(t.nomCategorie(FILM), "Film");
   });
+
+  it("dit ce qu’on cherche sans tutoyer : la télé parle à toute la table", () => {
+    assert.equal(t.ceQuonCherche(CHANSON), "Le titre et l’artiste");
+    assert.equal(t.ceQuonCherche(FILM), "Le nom du film");
+  });
 });
 
 describe("Blind test : la voix", () => {

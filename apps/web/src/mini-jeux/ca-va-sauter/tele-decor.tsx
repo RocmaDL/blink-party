@@ -1,107 +1,91 @@
 "use client";
 
-// Le décor qui devient fou, palier après palier : lueur, collines, silos et missiles en ombre, bandes de chantier, fausse alerte
-// générale, horloge de l’apocalypse, compteur Geiger, fissures. Et après : les cendres et la vitre fendue. L’explosion est dans explosion.tsx.
+// Le décor qui devient fou, palier après palier. Au calme, deux collines. Puis le sol monte et chauffe, de l’orange au rouge ; l’ombre de
+// la bête se lève derrière la bombe, des missiles décollent, la vitre craque, des bandes de chantier courent au ras de l’écran. Sur la
+// bombe : l’horloge de l’apocalypse et le compteur Geiger. L’explosion est dans explosion.tsx.
 // Tout est dessiné pour Blink Party, en aplats : aucune ville, aucune victime, aucune image réelle.
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { Trefle } from "./bombe";
 import { aiguilleGeiger, aiguilleMinuit, essaim, type Palier } from "./logique";
 
 const NUIT = "var(--c-nuit)";
-const OMBRE = "var(--c-rue)";
+/** L’ombre d’une chose : l’encre, très légère, sur la couleur du moment. */
+const OMBRE = "var(--rainure)";
 
-/** Décor pur, répété sans fin : posé par la feuille de style (`content`), rien à lire ni à entendre. */
-const ALERTE = "ALERTE GÉNÉRALE     ÉVACUEZ LE CANAPÉ     CECI N’EST PAS UN EXERCICE     LÂCHEZ LES CHIPS     PAS DE PANIQUE     SI, PANIQUEZ     ";
+/** Un sol : son sommet au milieu de l’image, à zéro. La feuille de style le monte. Il déborde assez pour qu’aucune secousse n’en montre le bord. */
+const SOL = "M-320 368Q960-368 2240 368V1800H-320Z";
 
-/** Où attendent les silos sur la colline, la taille de chacun, et le retard de son missile. */
-const SILOS = [[212, 0.95, 0], [560, 0.7, 900], [1352, 0.74, 450], [1700, 1, 1500]] as const;
+/** D’où partent les missiles, entre les joueurs et la bombe, là où rien ne se lit : place, retard. */
+const MISSILES = [[626, 0], [1294, 1700]] as const;
 
-/** L’écran qui craque, depuis les bords : jamais sur les lettres ni sur le mot. */
+/** L’écran qui craque, depuis plus loin que ses bords : jamais sur les lettres ni sur le mot. */
 const FISSURES = [
-  "M0 236 92 268 128 352 216 384 236 462M128 352 74 430 96 520M216 384 300 372",
-  "M1920 196 1836 252 1812 338 1724 366 1700 452M1812 338 1868 418 1846 500M1724 366 1650 340",
-  "M0 742 104 716 178 772 262 748M178 772 170 858 236 910",
-  "M1920 800 1822 764 1760 812 1668 784M1760 812 1772 896",
-  "M610 1080 640 1004 596 948 652 900M1306 1080 1282 1010 1330 962 1290 906",
+  "M-220 190 0 236 92 268 128 352 216 384 236 462M128 352 74 430 96 520M216 384 300 372",
+  "M2140 150 1920 196 1836 252 1812 338 1724 366 1700 452M1812 338 1868 418 1846 500M1724 366 1650 340",
+  "M-220 790 0 742 104 716 178 772 262 748M178 772 170 858 236 910",
+  "M2140 850 1920 800 1822 764 1760 812 1668 784M1760 812 1772 896",
+  "M590 1200 610 1080 640 1004 596 948 652 900M1330 1200 1306 1080 1282 1010 1330 962 1290 906",
 ].join("");
 
-/** Des yeux qui s’ouvrent dans le noir, tout autour : place, taille, tension à partir de laquelle ils regardent, retard du clignement. */
-const REGARDS = [
-  [96, 640, 1, 0.58, 0], [1812, 600, 0.9, 0.62, 1.7], [330, 812, 0.7, 0.66, 3.1], [1570, 806, 0.75, 0.7, 0.9], [66, 236, 0.8, 0.74, 2.4],
-  [1846, 250, 1.1, 0.78, 3.6], [700, 852, 0.6, 0.82, 1.2], [1228, 846, 0.65, 0.85, 2.9], [210, 430, 0.7, 0.88, 0.5], [1704, 420, 0.7, 0.91, 2.1],
-  [520, 180, 0.6, 0.94, 1.4], [1420, 172, 0.6, 0.97, 3.3],
-] as const;
+/** Le sourire de l’ombre : un croissant plein de dents, qui dépasse de part et d’autre de celui qui tient la bombe. */
+const GUEULE = `${Array.from({ length: 19 }, (_, i) => {
+  const x = 400 + (i * 1120) / 18;
+  return `${i ? "L" : "M"}${x.toFixed(0)} ${(640 + 130 * (1 - ((x - 960) / 560) ** 2) + (i % 2 ? 74 : 0)).toFixed(0)}`;
+}).join("")}Q960 1190 400 640Z`;
 
-/** Le sourire de l’ombre : des dents de scie posées sur un arc, de part et d’autre du mot. */
-const GUEULE = Array.from({ length: 19 }, (_, i) => {
-  const x = 440 + (i * 1040) / 18;
-  return `${i ? "L" : "M"}${x.toFixed(0)} ${(752 + 82 * (1 - ((x - 960) / 520) ** 2) + (i % 2 ? 34 : -26)).toFixed(0)}`;
-}).join("");
-
-function Regards({ tension }: { tension: number }) {
-  return (
-    <svg className="cvs-tele-regards" viewBox="0 0 1920 1080">
-      {REGARDS.filter(([, , , des]) => tension >= des).map(([x, y, taille, , retard]) => (
-        <g key={x} transform={`translate(${x} ${y}) scale(${taille})`}>
-          <g className="cvs-tele-regard" style={{ animationDelay: `0ms, ${retard}s` }}>
-            <path d="M-54 6Q-30-26-8 8-30 20-54 6ZM54 6Q30-26 8 8 30 20 54 6Z" fill="var(--c-lampe)" />
-            <circle cx="-28" cy="3" r="6" fill={OMBRE} /><circle cx="28" cy="3" r="6" fill={OMBRE} />
-          </g>
-        </g>
-      ))}
-    </svg>
-  );
-}
-
-/** Derrière tout le monde. `vers` : de −1 à 1, où se trouve celui que la bête regarde. */
-export function TeleDecor({ palier, tension, vers }: { palier: Palier; tension: number; vers: number }) {
+/** Derrière tout le monde. */
+export function TeleDecor({ palier }: { palier: Palier }) {
   const grave = palier === "alerte" || palier === "panique";
   const panique = palier === "panique";
   return (
     <div className="cvs-tele-fond" aria-hidden="true">
-      <i className="cvs-tele-nuit" />
-      <i className="cvs-tele-lueur" />
+      {/* Les deux collines où tout le monde se tient, puis les deux marées qui les recouvrent. */}
+      {["fond", "colline", "corail", "rouge"].map((sol) => <svg key={sol} className={`cvs-tele-sol cvs-tele-sol--${sol}`} viewBox="0 0 1920 1080"><path d={SOL} /></svg>)}
       {panique && <i className="cvs-tele-gyrophare" />}
-      {/* L’ombre de la bombe se dresse derrière la colline, et finit par regarder tout le monde. */}
+      {/* L’ombre de la bombe se dresse derrière elle, et finit par regarder tout le monde. */}
       {grave && (
         <svg className="cvs-tele-ombre" viewBox="0 0 1920 1080">
-          <path d="M960-20C1300 90 1500 330 1530 700L1700 1300H220L390 700C420 330 620 90 960-20Z" fill={OMBRE} />
-          <path className="cvs-tele-ombre__yeux" d="M500 372Q610 356 728 462 590 520 500 372ZM1420 372Q1310 356 1192 462 1330 520 1420 372Z" fill="var(--j-tomate)" />
-          <g className="cvs-tele-ombre__pupilles" style={{ transform: `translateX(${Math.round(34 * vers)}px)` }}><path className="cvs-tele-ombre__yeux" d="M616 420a34 34 0 1 0 1 0ZM1304 420a34 34 0 1 0 1 0Z" fill={OMBRE} /></g>
-          <path className="cvs-tele-ombre__gueule" d={GUEULE} fill="none" stroke="var(--j-tomate)" strokeWidth="17" strokeLinejoin="miter" strokeMiterlimit="8" />
+          {/* Une tête au menton fin : à sa base, elle laisserait les noms du premier rang sur du rouge sombre. */}
+          <path className="cvs-tele-ombre__corps" d="M960-20C1300 90 1500 330 1530 700C1524 780 1400 900 1250 1080L1180 1500H740L670 1080C520 900 396 780 390 700C420 330 620 90 960-20Z" fill={OMBRE} />
+          {/* Au-dessus de l’horloge et du compteur : la bombe lui sert de nez. */}
+          <g className="cvs-tele-ombre__yeux">
+            <path d="M548 196Q672 172 802 300 646 364 548 196ZM1372 196Q1248 172 1118 300 1274 364 1372 196Z" fill="var(--c-cueillette)" />
+            <path d="M676 218Q706 262 690 318 654 270 676 218ZM1244 218Q1214 262 1230 318 1266 270 1244 218Z" fill={NUIT} />
+          </g>
+          <path className="cvs-tele-ombre__gueule" d={GUEULE} fill="var(--c-cueillette)" />
         </svg>
       )}
-      <svg className="cvs-tele-paysage" viewBox="0 0 1920 1080">
-        {panique && SILOS.map(([x, taille, retard]) => (
-          <g key={x} transform={`translate(${x} 930) scale(${taille})`}>
-            <g className="cvs-tele-missile" style={{ animationDelay: `${retard}ms` }}>
-              <path d="M-30-150Q-44-60 0 20 44-60 30-150Z" fill="var(--c-store)" />
-              <path d="M-15-150Q-22-90 0-40 22-90 15-150Z" fill="var(--c-cueillette)" />
-              <path d="M0-520C34-484 44-446 44-404V-200L74-140H-74L-44-200V-404C-44-446-34-484 0-520Z" fill={OMBRE} stroke="var(--c-trait)" strokeWidth="6" strokeLinejoin="round" />
-              <path d="M-44-392H44" stroke="var(--c-trait)" strokeWidth="6" />
-              <Trefle y={-316} taille={0.8} />
-            </g>
-          </g>
-        ))}
-        <path d="M0 938C220 880 420 934 700 912S1250 872 1500 912 1800 900 1920 924V1080H0Z" fill={OMBRE} />
-        {grave && SILOS.map(([x, taille]) => (
-          <g key={x} transform={`translate(${x} 936) scale(${taille})`}>
-            <path d="M-96 8-78-22H78L96 8Z" fill={NUIT} stroke="var(--c-trait)" strokeWidth="5" strokeLinejoin="round" />
-            {!panique && <path d="M-74-26A74 40 0 0 1 74-26Z" fill="var(--c-releve)" stroke="var(--c-trait)" strokeWidth="5" strokeLinejoin="round" />}
-          </g>
-        ))}
-      </svg>
-      {grave && <Regards tension={tension} />}
-      <i className="cvs-tele-bord" />
       {panique && (
-        <svg className="cvs-tele-fissures" viewBox="0 0 1920 1080" fill="none" strokeLinejoin="round" strokeLinecap="round">
-          <path d={FISSURES} stroke={OMBRE} strokeWidth="14" />
-          <path d={FISSURES} stroke="var(--c-brume)" strokeWidth="4" />
+        <svg viewBox="0 0 1920 1080">
+          {MISSILES.map(([x, retard]) => (
+            <g key={x} transform={`translate(${x} 960) scale(0.62)`}>
+              <g className="cvs-tele-missile" strokeWidth="13" strokeLinejoin="round" style={{ animationDelay: `${retard}ms` }}>
+                <path d="M-30-150Q-44-60 0 20 44-60 30-150Z" fill="var(--c-cueillette)" stroke={NUIT} />
+                <path d="M0-520C34-484 44-446 44-404V-200L74-140H-74L-44-200V-404C-44-446-34-484 0-520Z" fill="var(--c-lampe)" stroke={NUIT} />
+                <Trefle y={-316} taille={0.8} />
+              </g>
+            </g>
+          ))}
         </svg>
       )}
-      {grave && <i className="cvs-tele-bande"><i /></i>}
-      {grave && !panique && <i className="cvs-tele-bande cvs-tele-bande--bas"><i /></i>}
+      {panique && (
+        <svg className="cvs-tele-fissures" viewBox="0 0 1920 1080" fill="none" stroke="var(--papier)" strokeWidth="7" strokeLinejoin="round" strokeLinecap="round"><path d={FISSURES} /></svg>
+      )}
+    </div>
+  );
+}
+
+/** Des bandes de chantier au ras de l’écran : rien à y lire. Hors de la caméra, le zoom les couperait. */
+export const TeleBandes = () => <div className="cvs-tele-bandes" aria-hidden="true"><i /><i /></div>;
+
+/** Les paupières de l’image, ouvertes hors de l’écran. Elles se ferment au point de non-retour et pour la fausse fin (pouls.tsx) ; la bombe et ses lettres restent devant. */
+export function TelePaupieres({ boite }: { boite: RefObject<HTMLDivElement | null> }) {
+  return (
+    <div ref={boite} className="cvs-tele-paupieres" aria-hidden="true">
+      <svg viewBox="0 0 1920 1080"><path d="M-400 1500V700Q960 380 2320 700V1500Z" fill="var(--c-store)" /></svg>
+      {/* Celle du haut passe devant : fermée, son arc dessine un œil clos. */}
+      <svg viewBox="0 0 1920 1080"><path d="M-400-500H2320V560Q960 880-400 560Z" fill="var(--j-tomate)" stroke={NUIT} strokeWidth="18" /></svg>
     </div>
   );
 }
@@ -120,68 +104,67 @@ function crocs(base: number, longueur: number, decale: number, sens: 1 | -1): st
 }
 const CROCS = { haut: crocs(250, 330, 0, 1), bas: crocs(860, 330, 86, -1) };
 
-/** Deux yeux qui avancent dans le noir, puis une gueule qui claque sur l’écran. Cachée : la fausse fin l’anime (pouls.tsx). */
+/** Deux yeux qui avancent sur les paupières closes, puis une gueule qui claque sur l’écran. Cachée : la fausse fin l’anime (pouls.tsx). */
 export function TeleGueule() {
   return (
     <>
       <svg className="cvs-tele-guet" viewBox="0 0 1920 1080" aria-hidden="true">
-        <path d="M300 300Q520 268 742 474 470 590 300 300ZM1620 300Q1400 268 1178 474 1450 590 1620 300Z" fill="var(--j-tomate)" />
-        <path d="M540 352Q588 420 556 500 512 430 540 352ZM1380 352Q1332 420 1364 500 1408 430 1380 352Z" fill={OMBRE} />
+        <path d="M300 300Q520 268 742 474 470 590 300 300ZM1620 300Q1400 268 1178 474 1450 590 1620 300Z" fill="var(--c-cueillette)" stroke={NUIT} strokeWidth="14" strokeLinejoin="round" />
+        <path d="M540 352Q588 420 556 500 512 430 540 352ZM1380 352Q1332 420 1364 500 1408 430 1380 352Z" fill={NUIT} />
       </svg>
       {(["haut", "bas"] as const).map((cote) => (
         <svg key={cote} className={cote === "haut" ? "cvs-tele-gueule cvs-tele-machoire--haut" : "cvs-tele-gueule cvs-tele-machoire--bas"} viewBox="0 0 1920 1080" strokeLinejoin="round" aria-hidden="true">
-          <path d={CROCS[cote]} fill="var(--c-lampe)" stroke={OMBRE} strokeWidth="16" />
+          <path d={CROCS[cote]} fill="var(--c-lampe)" stroke={NUIT} strokeWidth="16" />
           {/* La gencive cache la racine des crocs. */}
-          <path d={cote === "haut" ? "M-300-700H2300V236Q960 316-300 236Z" : "M-300 1800H2300V874Q960 794-300 874Z"} fill={OMBRE} stroke="var(--j-tomate)" strokeWidth="10" />
+          <path d={cote === "haut" ? "M-300-700H2300V236Q960 316-300 236Z" : "M-300 1800H2300V874Q960 794-300 874Z"} fill={NUIT} stroke="var(--j-tomate)" strokeWidth="10" />
         </svg>
       ))}
     </>
   );
 }
 
-const MOUCHES = 110;
-/** Le petit canvas de l’essaim, à demi-définition : il se déplace, au lieu de couvrir tout l’écran. */
-const ESSAIM = { large: 300, haut: 200 };
+/** Pas une nuée : sur du rouge vif, chaque paquet de mouches qui passe compte pour un éclair. */
+const MOUCHES = 44;
+const ESSAIM = { large: 750, haut: 500 };
 
-/** Un essaim qui tourne autour de celui qui tient la bombe, et le suit d’un joueur à l’autre. Rien en mouvement réduit. */
-export function TeleEssaim({ tension, x, y }: { tension: number; x: number; y: number }) {
+/** Un essaim qui tourne autour de celui qui tient la bombe. Rien en mouvement réduit. */
+export function TeleEssaim({ tension }: { tension: number }) {
   const toile = useRef<HTMLCanvasElement>(null);
-  const cible = useRef({ tension, x, y });
+  const courante = useRef(tension);
   useEffect(() => {
-    cible.current = { tension, x, y };
-  }, [tension, x, y]);
+    courante.current = tension;
+  }, [tension]);
   useEffect(() => {
     const el = toile.current;
     const c = el?.getContext("2d");
     if (!el || !c || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const style = getComputedStyle(el);
     const [corps, aile] = ["--c-rue", "--c-lampe"].map((n) => style.getPropertyValue(n).trim()) as [string, string];
-    const nuee = Array.from({ length: MOUCHES }, () => ({ angle: Math.random() * 6.28, rayon: 34 + Math.random() * 72, tour: (2.4 + Math.random() * 3.6) * (Math.random() < 0.5 ? -1 : 1), phase: Math.random() * 6.28, taille: 2.4 + Math.random() * 2 }));
-    const lieu = { x: cible.current.x, y: cible.current.y };
+    const nuee = Array.from({ length: MOUCHES }, () => ({ angle: Math.random() * 6.28, rayon: 110 + Math.random() * 205, tour: (2.4 + Math.random() * 3.6) * (Math.random() < 0.5 ? -1 : 1), phase: Math.random() * 6.28, taille: 3 + Math.random() * 2.4 }));
     let id = 0;
     let avant = performance.now();
     const image = (t: number) => {
       const dt = Math.min(0.05, Math.max(0, (t - avant) / 1000));
       avant = t;
-      const part = essaim(cible.current.tension);
-      const suit = 1 - Math.exp(-dt * 3.4);
-      lieu.x += (cible.current.x - lieu.x) * suit;
-      lieu.y += (cible.current.y - lieu.y) * suit;
-      el.style.transform = `translate(${lieu.x.toFixed(1)}px, ${(lieu.y - 40).toFixed(1)}px)`;
+      const part = essaim(courante.current);
       c.clearRect(0, 0, ESSAIM.large, ESSAIM.haut);
       const places = nuee.slice(0, Math.round(MOUCHES * part)).map((m) => {
         m.angle += m.tour * dt * (0.7 + 0.9 * part);
         const r = m.rayon * (1 + 0.32 * Math.sin(t / 310 + m.phase));
-        return [ESSAIM.large / 2 + Math.cos(m.angle) * r + Math.sin(t / 90 + m.phase) * 4, ESSAIM.haut / 2 + 15 + Math.sin(m.angle) * r * 0.66 + Math.cos(t / 70 + m.phase) * 4, m.taille] as const;
+        return [ESSAIM.large / 2 + Math.cos(m.angle) * r + Math.sin(t / 90 + m.phase) * 10, ESSAIM.haut / 2 + Math.sin(m.angle) * r * 0.58 + Math.cos(t / 70 + m.phase) * 10, m.taille] as const;
       });
-      // Les ailes, pâles, battent une image sur deux ; le corps reste noir.
-      const temps = Math.floor(t / 33);
-      c.globalAlpha = 0.55;
-      c.fillStyle = aile;
-      places.forEach(([x0, y0, n], i) => (i + temps) % 2 && c.fillRect(x0 - n, y0 - 1, n * 3, 1.2));
-      c.globalAlpha = 1;
-      c.fillStyle = corps;
-      places.forEach(([x0, y0, n]) => c.fillRect(x0, y0, n, n));
+      // Des ailes pâles qui ne battent pas : cent petits battements, au même endroit, feraient un éclair.
+      const points = (teinte: string, large: number, haut: number) => {
+        c.fillStyle = teinte;
+        c.beginPath();
+        for (const [x, y, n] of places) {
+          c.moveTo(x, y);
+          c.ellipse(x, y, n * large, n * haut, 0, 0, 6.3);
+        }
+        c.fill();
+      };
+      points(aile, 2.2, 0.6);
+      points(corps, 1, 1.2);
       id = requestAnimationFrame(image);
     };
     id = requestAnimationFrame(image);
@@ -190,14 +173,11 @@ export function TeleEssaim({ tension, x, y }: { tension: number; x: number; y: n
   return <canvas ref={toile} className="cvs-tele-essaim" width={ESSAIM.large} height={ESSAIM.haut} aria-hidden="true" />;
 }
 
-/** Le ruban de la fausse alerte générale, tout en bas. Hors de la caméra : le zoom le couperait. */
-export const TeleAlerte = () => <div className="cvs-tele-alerte" aria-hidden="true"><i data-texte={ALERTE} /></div>;
-
-/** Dans les coins du bas : l’horloge de l’apocalypse et le compteur Geiger. Ils montrent la tension, jamais l’heure. */
+/** Accrochés à la pancarte de la bombe : l’horloge de l’apocalypse et le compteur Geiger. Ils montrent la tension, jamais l’heure. */
 export function TeleInstruments({ tension }: { tension: number }) {
   return (
-    <div className="cvs-tele-instruments" aria-hidden="true">
-      <svg className="cvs-tele-cadran" viewBox="-100 -100 200 200">
+    <>
+      <svg className="cvs-tele-cadran" viewBox="-100 -100 200 200" aria-hidden="true">
         <circle r="88" fill="var(--c-lampe)" stroke={NUIT} strokeWidth="11" />
         <path d="M0 0-41.5-71.9A83 83 0 0 1 0-83Z" fill="var(--c-store)" />
         {Array.from({ length: 12 }, (_, i) => <path key={i} d="M0-78V-66" transform={`rotate(${i * 30})`} stroke={NUIT} strokeWidth={i % 3 ? 5 : 10} strokeLinecap="round" />)}
@@ -205,7 +185,7 @@ export function TeleInstruments({ tension }: { tension: number }) {
         <g className="cvs-tele-aiguillage" style={{ transform: `rotate(${aiguilleMinuit(tension)}deg)` }}><path d="M0 12V-68" stroke="var(--j-tomate)" strokeWidth="9" strokeLinecap="round" /></g>
         <circle r="9" fill={NUIT} />
       </svg>
-      <svg className="cvs-tele-geiger" viewBox="0 0 220 190">
+      <svg className="cvs-tele-geiger" viewBox="0 0 220 190" aria-hidden="true">
         <path d="M70 24V8h80v16" fill="none" stroke={NUIT} strokeWidth="10" strokeLinejoin="round" />
         <rect x="6" y="22" width="208" height="162" rx="20" fill="var(--c-argent-fonce)" stroke={NUIT} strokeWidth="10" />
         <path d="M26 124A84 84 0 0 1 194 124Z" fill="var(--c-lampe)" stroke={NUIT} strokeWidth="7" strokeLinejoin="round" />
@@ -217,7 +197,7 @@ export function TeleInstruments({ tension }: { tension: number }) {
         <Trefle x={44} y={154} taille={0.5} />
         <path d="M84 154h104" stroke={NUIT} strokeWidth="9" strokeLinecap="round" strokeDasharray="1 20" />
       </svg>
-    </div>
+    </>
   );
 }
 
@@ -244,17 +224,18 @@ function choc(cx: number, cy: number, branches: number, portee: number, graine: 
   }
   return { fentes: fentes.join(""), eclats: eclats.join("") };
 }
-const VITRE = [choc(330, 262, 17, 640, 1), choc(1668, 716, 14, 520, 2), choc(1700, 170, 13, 430, 3), choc(210, 850, 13, 430, 4), choc(1180, 1010, 11, 380, 5), choc(70, 520, 12, 400, 6), choc(960, 90, 11, 340, 7)];
+/** Leurs cœurs tombent entre les places des joueurs : jamais dans les yeux de quelqu’un, quel que soit leur nombre. */
+const VITRE = [choc(330, 262, 17, 640, 1), choc(1846, 596, 14, 520, 2), choc(1700, 170, 13, 430, 3), choc(66, 900, 13, 430, 4), choc(1180, 1010, 11, 380, 5), choc(70, 520, 12, 400, 6), choc(960, 90, 11, 340, 7)];
 
-/** L’écran de la télé a pris le choc, et il reste fendu : `nombre` impacts, un de plus à chaque explosion. `use` : ceux des bombes d’avant, derrière la bombe. */
+/** L’écran de la télé a pris le choc, et il reste fendu : `nombre` impacts, un de plus à chaque explosion. `use` : ceux des bombes d’avant, derrière tout le monde. */
 export function TeleVerre({ nombre, use = false }: { nombre: number; use?: boolean }) {
   return (
-    <svg className={use ? "cvs-tele-verre cvs-tele-verre--use" : "cvs-tele-verre"} viewBox="0 0 1920 1080" fill="none" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+    <svg className={use ? "cvs-tele-verre cvs-tele-verre--use" : "cvs-tele-verre"} viewBox="0 0 1920 1080" fill="none" stroke="var(--papier)" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
       {VITRE.slice(0, nombre).map(({ fentes, eclats }) => (
         <g key={fentes}>
-          <path d={eclats} fill="var(--c-lampe)" fillOpacity="0.55" stroke={NUIT} strokeWidth="3" />
-          <path d={fentes} stroke={NUIT} strokeWidth="7" />
-          <path d={fentes} stroke="var(--c-lampe)" strokeWidth="2.5" />
+          <path d={eclats} fill="var(--papier)" fillOpacity="0.5" stroke="none" />
+          {!use && <path d={fentes} stroke={NUIT} strokeWidth="8" />}
+          <path d={fentes} strokeWidth={use ? 4 : 3} />
         </g>
       ))}
     </svg>
@@ -275,7 +256,7 @@ export function TeleParticules({ genre }: { genre: keyof typeof NOMBRE }) {
     const c = el?.getContext("2d");
     if (!el || !c || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const style = getComputedStyle(el);
-    const teintes = (genre === "braises" ? ["--c-cueillette", "--c-store", "--c-lampe"] : ["--c-argent-fonce", "--c-trait", "--c-cueillette", "--c-rue"]).map((n) => style.getPropertyValue(n).trim());
+    const teintes = (genre === "braises" ? ["--c-cueillette", "--c-lampe", "--papier"] : ["--c-argent-fonce", "--c-trait", "--c-cueillette", "--c-rue"]).map((n) => style.getPropertyValue(n).trim());
     const monte = genre === "braises";
     const grains = Array.from({ length: NOMBRE[genre] }, (_, i) => ({
       x: Math.random() * LARGE,

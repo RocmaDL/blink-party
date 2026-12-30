@@ -9,7 +9,7 @@
 // La télé n’envoie rien au serveur (comme pour un jeu React) : `envoyer` y est désactivé.
 
 import { useEffect, useRef, useState } from "react";
-import { EcranCentre } from "../../composants";
+import { Colline, EcranCentre } from "../../composants";
 import JETONS from "../../composants/jetons.json";
 import { seJoue } from "../../lib/presentation";
 import { jouerSon, type NomSon } from "../../lib/sons";
@@ -52,14 +52,17 @@ function sousPhase(etat: Commun["etat"]): "intro" | "jeu" | "resultats" {
   return seJoue(s) ? "jeu" : s === "resultats" ? s : "intro";
 }
 
-function Repli({ surface }: { surface: Surface }) {
+/** Pas encore de page, ou plus de page. À la télé, l’équipe attend en bas, puis fait la tête : à l’intro, elle entoure déjà le cadre. */
+function SansPage({ surface, etat, panne = false }: { surface: Surface; etat: Commun["etat"]; panne?: boolean }) {
+  const cadre = sousPhase(etat) === "intro";
+  let ecran = <EcranCentre regard="haut" note="Chargement du mini-jeu…" />;
+  if (panne && surface === "telephone") ecran = <EcranCentre titre="Ce mini-jeu ne se charge pas" regard="decu">Regarde la télé{"\u00a0"}: la partie continue.</EcranCentre>;
+  else if (panne && cadre) ecran = <EcranCentre>L’écran de ce mini-jeu ne répond pas. La partie continue.</EcranCentre>;
+  else if (panne) ecran = <EcranCentre titre="L’écran de ce mini-jeu ne répond pas">La partie continue.</EcranCentre>;
   return (
-    <div role="alert" style={{ display: "flex", flexDirection: "column", flex: 1, width: "100%", height: "100%", minHeight: 0 }}>
-      {surface === "tele" ? (
-        <EcranCentre>L’écran de ce mini-jeu ne répond pas. La partie continue.</EcranCentre>
-      ) : (
-        <EcranCentre titre="Ce mini-jeu ne se charge pas">Regarde la télé{"\u00a0"}: la partie continue.</EcranCentre>
-      )}
+    <div role={panne ? "alert" : "status"} style={{ display: "flex", flexDirection: "column", flex: 1, width: "100%", height: "100%", minHeight: 0 }}>
+      {ecran}
+      {surface === "tele" && !cadre && <Colline joueurs={etat.joueurs} regard={panne ? "decu" : "haut"} />}
     </div>
   );
 }
@@ -79,6 +82,8 @@ export function HoteIframe({ surface, config, vue, etat, maintenant, envoyer, jo
     setStatut("chargement");
   }
   const phase = sousPhase(etat);
+  /** Dans le cadre blanc de l’introduction, à la télé. Une page qui peint son fond en prend la couleur et l’arrondi. */
+  const encadre = surface === "tele" && phase === "intro";
   const finA = etat.phaseFinA;
 
   useEffect(() => {
@@ -164,6 +169,9 @@ export function HoteIframe({ surface, config, vue, etat, maintenant, envoyer, jo
       }
     };
     refPort.current = canal.port1;
+    // Le fond, tel qu’il est derrière la page : le papier du cadre à l’intro, puis le sol du jeu. Une page n’hérite de rien.
+    const fond = getComputedStyle(iframe);
+    const sol = encadre ? JETONS.papier : fond.getPropertyValue("--sol").trim();
     const init: MessageHote = {
       protocole: PROTOCOLE,
       type: "init",
@@ -176,16 +184,18 @@ export function HoteIframe({ surface, config, vue, etat, maintenant, envoyer, jo
       decalageHorloge: maintenant() - Date.now(),
       vitesseHorloge: vitesseHorloge,
       finA,
-      jetons: JETONS,
+      jetons: { ...JETONS, sol, "sol-vif": fond.getPropertyValue("--sol-vif").trim() },
     };
     // Origine « * » : l’iframe sandbox n’a pas d’origine. Ce message ne contient rien de secret ; le port le reste.
     iframe.contentWindow.postMessage(init, "*", [canal.port2]);
   };
 
-  if (statut === "repli") return <Repli surface={surface} />;
+  if (statut === "repli") return <SansPage surface={surface} etat={etat} panne />;
 
+  // `--coin` : au téléphone, la hauteur du menu, posé en haut à droite. La page du jeu ne le connaît pas : elle commence dessous.
+  // Aucun fond ici : à travers la page, on voit le sol du jeu à la télé, la couleur du joueur au téléphone.
   return (
-    <div style={{ position: "relative", width: "100%", height: "100%", flex: surface === "telephone" ? 1 : undefined, minHeight: 0 }}>
+    <div style={{ position: "relative", boxSizing: "border-box", display: "flex", flexDirection: "column", width: "100%", height: "100%", flex: surface === "telephone" ? 1 : undefined, minHeight: 0, paddingTop: "var(--coin, 0px)" }}>
       <iframe
         ref={refIframe}
         src={config.url}
@@ -193,11 +203,11 @@ export function HoteIframe({ surface, config, vue, etat, maintenant, envoyer, jo
         sandbox="allow-scripts"
         referrerPolicy="no-referrer"
         onLoad={surChargement}
-        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0, background: "transparent", visibility: statut === "actif" ? "visible" : "hidden" }}
+        style={{ flex: 1, minHeight: 0, width: "100%", border: 0, borderRadius: encadre ? "var(--r-panneau)" : undefined, background: "transparent", visibility: statut === "actif" ? "visible" : "hidden" }}
       />
       {statut === "chargement" && (
-        <div role="status" style={{ position: "absolute", inset: 0, display: "flex" }}>
-          <EcranCentre note="Chargement du mini-jeu…" />
+        <div style={{ position: "absolute", inset: 0, display: "flex" }}>
+          <SansPage surface={surface} etat={etat} />
         </div>
       )}
     </div>

@@ -492,7 +492,7 @@ verifierMiniJeu<VueTelephonePomme, never>(toutPourMaPomme, {
     },
     "téléphone : à toi, les deux gestes et ce qu’ils rapportent, la règle dessous, puis l’attente": async (t) => {
       const p = t.partie(4);
-      expect(await p.ecran("j1")).toMatch(/Regarde la télé\s+Coffre 1\s+8\s+pièces dans le coffre/);
+      expect(await p.ecran("j1")).toMatch(/Regarde la télé\s.*Coffre 1\s+8\s+pièces dans le coffre/s);
       jusquaMode(p, "choix");
       const choix = await p.ecran("j1");
       expect(choix).toMatch(/À toi\s+!\s+Choisis en secret/);
@@ -574,8 +574,8 @@ verifierMiniJeu<VueTelephonePomme, never>(toutPourMaPomme, {
       // L’unité est au-dessus du classement : « 1 pièces » ne s’écrit nulle part.
       expect(ecran).toContain("Pièces en chocolat");
       expect(ecran).not.toMatch(/\d\s+pièces/);
-      for (const x of classement) expect(ecran).toMatch(new RegExp(`${pseudo(p, x.joueurId)}\\s+${x.rafles}\\s+rafles?\\s+${x.pieces}(?!\\d)`));
-      expect(await p.ecran("j3")).toMatch(/Ton rang\s+1\s+8\s+pièces en chocolat\s+1\s+rafle/);
+      for (const x of classement) expect(ecran).toMatch(new RegExp(`${pseudo(p, x.joueurId)}\\s+${x.pieces}\\s+${x.rafles}\\s+rafles?`));
+      expect(await p.ecran("j3")).toMatch(/Ton rang\s+1er\s+8\s+pièces en chocolat\s+1\s+rafle/);
     },
   },
 });

@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 import type { MancheMeme, MemeMontre, VueTeleMemePasPeur } from "@blink/shared";
 
 const { voixMeme } = (await import(new URL("./meme-pas-peur/voix.ts", import.meta.url).href)) as typeof import("./meme-pas-peur/voix");
-const { couper, tailleTexte, tiennentA } = (await import(new URL("./meme-pas-peur/texte.ts", import.meta.url).href)) as typeof import("./meme-pas-peur/texte");
+const { bandes, composer, couper, INTERLIGNE, largeurTexte, tailleTexte, tiennentA } = (await import(new URL("./meme-pas-peur/texte.ts", import.meta.url).href)) as typeof import("./meme-pas-peur/texte");
 const { teleEntiere } = (await import(new URL("./meme-pas-peur/entiere.ts", import.meta.url).href)) as typeof import("./meme-pas-peur/entiere");
 
 type Vue<E extends VueTeleMemePasPeur["etape"]> = Extract<VueTeleMemePasPeur, { etape: E }>;
@@ -80,11 +80,23 @@ describe("Mème pas peur : le texte de l’image à enregistrer", () => {
     assert.equal(lignes.join("").replace(/ /g, ""), "hahahahahahahahaoui");
     for (const l of lignes) assert.ok(l.length <= 6);
   });
+
+  it("tient dans sa zone, à la plus grande taille possible", () => {
+    for (const texte of ["Oui", "Quand tu relis enfin tous les messages du groupe", "QUAND TU RELIS ENFIN TOUS LES MESSAGES DU GROUPE DE FAMILLE", "ha".repeat(30)]) {
+      for (const rapport of [1, 1.5, 16 / 9]) {
+        const { taille, lignes } = composer(texte, { l: 94, h: 31 }, rapport);
+        assert.equal(lignes.join(" ").replace(/ /g, ""), texte.replace(/ /g, ""));
+        for (const l of lignes) assert.ok(largeurTexte(l) * taille <= 94, `« ${l} » est trop large`);
+        assert.ok(lignes.length * INTERLIGNE * taille <= 31 / rapport, `« ${texte} » est trop haut`);
+      }
+    }
+    assert.equal(composer("Oui", { l: 94, h: 31 }, 1, 13).taille, 13, "jamais sous le minimum");
+  });
 });
 
 describe("Mème pas peur : la grille de la télé", () => {
-  /** La case d’une manche à huit mèmes, et les deux zones d’un modèle sans zones posées à la main. */
-  const place = { largeur: 414, hauteur: 310 };
+  /** La case d’une manche à huit mèmes (`placeCase`), et les deux zones d’un modèle sans zones posées à la main. */
+  const place = { largeur: 414, hauteur: 276 };
   const zones = [{ l: 94, h: 31 }, { l: 94, h: 31 }];
 
   it("garde les zones du modèle quand les textes y tiennent à 36 px, sinon passe en bandes", () => {
@@ -103,6 +115,18 @@ describe("Mème pas peur : la grille de la télé", () => {
         else assert.ok(taille < 36, `${texte} : ${taille} px`);
       }
     }
+  });
+
+  it("en bandes, garde la largeur de l’image, s’élargit pour un long texte, et ne sort jamais de la case", () => {
+    const image = place.hauteur * 0.8;
+    const long = "Quand tu relis enfin tous les messages du groupe";
+    const cri = "WAOUH MAMAN ".repeat(5).trim();
+    assert.deepEqual(bandes(36, ["Mon chien", "quand j’ouvre le fromage"], 0.8, place), { largeur: Math.ceil(image), taille: 36 });
+    const large = bandes(36, [long, ""], 0.8, place);
+    assert.ok(large.largeur > image && large.largeur < place.largeur && large.taille === 36, JSON.stringify(large));
+    const plein = bandes(36, [cri, cri], 0.8, place);
+    const hauteur = 2 * couper(cri, (plein.largeur - 32) / plein.taille).length * INTERLIGNE * plein.taille;
+    assert.ok(plein.largeur === place.largeur && plein.taille < 36 && hauteur <= place.hauteur, JSON.stringify(plein));
   });
 });
 

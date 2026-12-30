@@ -1,4 +1,4 @@
 /* Ça va sauter : ce que la télé et le téléphone partagent. */
-.cvs-mot { display: inline-flex; align-items: center; white-space: nowrap; font-weight: 700; letter-spacing: 0.02em; }
-/* Les lettres imposées : fond clair, encre nuit. Le contraste s’inverse, la couleur ne porte rien à elle seule. */
-.cvs-mot__cle { padding: 0 0.12em; margin: 0 0.04em; border-radius: var(--r-champ); background: var(--c-lampe); color: var(--c-nuit); font-weight: 700; }
+.cvs-mot { display: inline-flex; align-items: center; white-space: nowrap; font-family: var(--police-titre); letter-spacing: 0.02em; }
+/* Les lettres imposées : une touche à la couleur de celui qui joue. Sa tranche la montre même sur du blanc. */
+.cvs-mot__cle { padding: 0 0.12em; margin: 0 0.04em; border-radius: var(--r-champ); background: var(--joueur); box-shadow: var(--ombre-tranche); color: var(--encre); }

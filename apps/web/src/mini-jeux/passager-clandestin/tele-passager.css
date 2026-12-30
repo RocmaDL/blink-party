@@ -1,22 +1,104 @@
-/* « Passager clandestin » à la télé : le bandeau du tour au-dessus de l’écran, puis les étiquettes de bagage du vote, une par
-   joueur à bord, dévoilées une par une. */
-.pc-tele { display: flex; flex-direction: column; gap: var(--e-4); height: 100%; }
-.pc-tele > :last-child { flex: 1; min-height: 0; }
-.pc-tele-etiquettes { margin: var(--e-4) 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e-3) var(--e-4); }
-.pc-tele-etiquette {
-  display: grid;
-  gap: var(--e-1);
-  padding: var(--e-3) var(--e-4);
-  border-radius: var(--r-carte);
-  border: var(--trait-panneau) dashed var(--c-lampe);
-  background: var(--c-nuit);
-  font: 400 var(--tv-min)/1.15 var(--police-texte);
-  color: var(--c-brume);
-  animation: pc-tele-etiquette 420ms var(--courbe-rebond) both;
+/* « Passager clandestin » à la télé (canevas 1920 × 1080) : chacun debout sur l’étiquette de son bagage, où son mot s’ouvre. */
+.pc-scene { position: relative; height: 100%; display: flex; flex-direction: column; gap: var(--e-4); }
+/* À 92 px, la question la plus longue laisse sa place au chrono. */
+.pc-titre { --tv-titre: 92px; animation: bp-monte 420ms 120ms var(--courbe-sortie) backwards; }
+.pc-repere { position: absolute; left: 0; top: 0; margin: 0; font: 800 var(--tv-texte)/1.1 var(--police-titre); color: var(--texte-doux); }
+.pc-temps { position: absolute; right: 0; top: 0; }
+.pc-temps--bas { top: 180px; }
+.pc-classement { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--e-5); }
+
+/* ---------- À bord ---------- */
+/* `--lignes` : les lignes de mots déjà donnés (à l’essai, le bandeau de l’hôte prend la place d’une). Le pion rétrécit d’autant. */
+.pc-bord { --pion: calc(440px - var(--lignes) * 36px); --mot: 116px; list-style: none; flex: 1; min-height: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; align-content: space-evenly; column-gap: var(--e-5); }
+.pc-bord--deux { --pion: calc(244px - var(--lignes) * 34px); --mot: 80px; }
+/* Second vote : les ex æquo au-dessus de la colline, les autres en bas. */
+.pc-scene > .pc-bord--scene { --pion: calc(360px - var(--lignes) * 40px); padding-bottom: 272px; column-gap: var(--e-7); }
+.pc-bord--scene > .pc-place { max-width: 620px; }
+.pc-place { width: calc((100% - (var(--colonnes) - 1) * var(--e-5)) / var(--colonnes)); display: flex; flex-direction: column; align-items: center; }
+.pc-place > .pc-etiquette { flex: 1; margin-top: -18px; }
+.pc-etiquette { position: relative; container-type: inline-size; align-self: stretch; padding: 24px var(--e-4) var(--e-3); display: flex; flex-direction: column; align-items: center; border-radius: var(--r-carte); background: var(--papier); text-align: center; }
+/* L’œillet, par où passe la ficelle. */
+.pc-etiquette::before { content: ""; position: absolute; left: 26px; top: 32px; width: 26px; height: 26px; border-radius: 50%; background: var(--sol); }
+.pc-etiquette__nom { font: 800 36px/1.15 var(--police-titre); color: var(--texte-doux); }
+.pc-etiquette__place { position: relative; width: 100%; height: calc(var(--mot) * 1.15); display: grid; place-items: center; }
+/* Un mot court remplit l’étiquette, un long rétrécit avant de se couper. */
+.pc-etiquette__mot { position: absolute; inset: 0; display: grid; place-content: center; font: 800 clamp(40px, calc(100cqi / (var(--signes) * 0.61)), var(--mot))/1 var(--police-titre); text-transform: capitalize; overflow-wrap: anywhere; hyphens: auto; }
+/* Il n’a rien écrit : ce n’est pas un mot à juger. */
+.pc-etiquette__mot.pc-rien { font-size: 44px; text-transform: none; color: var(--texte-doux); }
+.pc-etiquette__mot--ouvre { background: var(--papier); animation: bp-ouvre 380ms var(--courbe-rebond) backwards; }
+/* Il écrit : trois pupilles qui clignent, comme sur l’écran d’attente du téléphone. */
+.pc-etiquette__ecrit { position: absolute; display: flex; gap: var(--e-4); color: var(--texte-doux); }
+.pc-etiquette__ecrit > i { width: 26px; height: 26px; border-radius: 50%; background: currentColor; animation: bp-cligne 1.6s var(--delai) var(--courbe-paupiere) infinite; }
+.pc-etiquette__ecrit > :nth-child(2) { animation-delay: calc(var(--delai) + 160ms); }
+.pc-etiquette__ecrit > :nth-child(3) { animation-delay: calc(var(--delai) + 320ms); }
+.pc-etiquette__avant { font: 800 38px/1.15 var(--police-titre); }
+/* Envoyé, voté : un tampon à cheval sur le coin, jamais sur le pion. */
+.pc-tampon { position: absolute; right: -14px; top: -10px; width: 72px; height: 72px; display: grid; place-items: center; border-radius: 50%; background: var(--encre); color: var(--papier); font-size: 48px; animation: bp-saute 460ms var(--courbe-ressort) backwards; }
+/* Un œil fermé : le mot est écrit, personne ne l’a vu. */
+.pc-paupiere { position: absolute; width: 150px; animation: bp-saute 480ms var(--courbe-ressort) backwards; }
+
+.pc-place__pion { position: relative; z-index: 1; line-height: 0; }
+.pc-place--fait > .pc-place__pion { animation: pc-bond 620ms var(--courbe-sortie); }
+@keyframes pc-bond { 40% { translate: 0 -46px; } 72% { translate: 0 0; } 84% { translate: 0 -8px; } }
+/* Hors du vote, ou descendu : plus d’étiquette, il ne reste que les mots sur le sol. */
+.pc-place--ecartee > .pc-etiquette, .pc-place--descendu > .pc-etiquette { background: none; color: var(--texte-doux); }
+.pc-place--ecartee { --mot: 60px; }
+.pc-place--ecartee > .pc-etiquette::before, .pc-place--descendu > .pc-etiquette::before { content: none; }
+.pc-place--descendu > .pc-place__pion { opacity: 0.45; }
+
+/* ---------- Le verdict : l’accusé en haut de la colline ---------- */
+.pc-designe { margin: 0; text-align: center; font: 800 72px/1.1 var(--police-titre); }
+/* Personne en haut de la colline : la phrase prend la place. */
+.pc-titre--seul { --tv-titre: 170px; margin-top: 180px; }
+.pc-titre:not(.pc-titre--seul) > .pc-verdict { --tv-titre: 112px; }
+.pc-verdict { margin-top: var(--e-2); animation: bp-ouvre 420ms 1100ms var(--courbe-rebond) backwards; }
+.pc-accuses { display: flex; gap: var(--e-6); }
+/* À trois, la colline est plus basse sous ceux des bords. */
+.pc-accuses > :nth-child(3), .pc-accuses > :first-child:nth-last-child(3) { translate: 0 22px; }
+.pc-accuse { --pion: 366px; position: relative; display: block; animation: bp-saute 560ms 120ms var(--courbe-ressort) backwards; transform-origin: 50% 100%; }
+/* Coupé à la crête : il se tient derrière la colline, et peut y descendre. */
+.pc-accuse__crete { display: block; clip-path: inset(-100px -100px 16px); }
+.pc-accuse__pion { display: block; line-height: 0; transform: translateY(var(--pied)); }
+/* Les voix s’empilent, il fait non de la tête. */
+.pc-accuse__crete > .pc-accuse__pion { animation: bp-refus 720ms 420ms ease-in-out; }
+/* Il descend pour de bon : un sursaut, et il ne reste que ses yeux au ras de la colline. */
+.pc-accuse__crete > .pc-accuse__pion--descend { animation: bp-refus 720ms 420ms ease-in-out, pc-descend 760ms 1900ms ease-in-out forwards; }
+@keyframes pc-descend { 26% { transform: translateY(calc(var(--pied) - 34px)); } 82% { transform: translateY(calc(var(--fond) + 9%)); } to { transform: translateY(var(--fond)); } }
+.pc-accuse__voix { position: absolute; left: 50%; top: calc(100% + 6px); translate: -50% 0; font: 800 66px/1 var(--police-titre); white-space: nowrap; }
+.pc-voix { display: flex; justify-content: center; gap: 10px; font-size: 66px; }
+/* À égalité, et personne d’autre à bord : trois géants sur la colline basse, qui se surveillent. */
+.pc-accuses--tous { position: absolute; left: 50%; bottom: 111px; translate: -50% 0; }
+.pc-accuses--tous > .pc-accuse { --pion: 490px; }
+.pc-accuses--tous .pc-voix { font-size: 76px; }
+/* Une voix, à la télé comme au téléphone : une tête dans le noir, les yeux levés vers celui qu’elle accuse. Elle fait 1 em. */
+.pc-tete { position: relative; width: 1em; height: 1em; border-radius: 50%; background: var(--encre); transform-origin: 50% 100%; animation: bp-saute 460ms var(--courbe-ressort) backwards; }
+.pc-tete::before, .pc-tete::after { content: ""; position: absolute; top: 21%; left: 22%; width: 21%; height: 29%; border-radius: 50%; background: var(--papier); }
+.pc-tete::after { left: 56%; }
+
+/* ---------- La dernière chance ---------- */
+.pc-titre--chance { --tv-titre: 100px; margin-top: var(--e-4); }
+.pc-seul { --pion: 640px; position: absolute; left: 50%; bottom: 0; translate: -50% 0; line-height: 0; transform-origin: 50% 100%; animation: bp-saute 620ms 160ms var(--courbe-ressort) backwards, bp-respire 1.9s 780ms ease-in-out infinite alternate; }
+
+/* ---------- La fin : le mot ---------- */
+.pc-titre--mot { --tv-titre: 170px; animation: none; }
+.pc-titre--mot h2::first-letter { text-transform: uppercase; }
+.pc-accuse--fin { --pion: 300px; }
+/* Il a gagné la traversée à lui seul : il sautille devant tout le monde. */
+.pc-accuse--gagne > .pc-accuse__voix { font-size: 118px; }
+.pc-accuse--gagne { animation: bp-saute 560ms 120ms var(--courbe-ressort) backwards, pc-sautille 1.5s 900ms ease-in-out infinite; }
+@keyframes pc-sautille { 0%, 24%, 48%, 100% { translate: 0 0; } 12% { translate: 0 -40px; } 36% { translate: 0 -26px; } }
+
+/* ---------- L’introduction, dans le cadre de l’hôte ---------- */
+.pc-bagages { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, 300px); gap: var(--e-5); }
+/* Les bagages s’ouvrent l’un après l’autre ; celui qui n’a pas de mot arrive le dernier, et ne tient pas en place. */
+.pc-bagage { position: relative; display: grid; place-items: center; height: 140px; border-radius: var(--r-carte); background: var(--sol-vif); font: 800 66px/1 var(--police-titre); animation: bp-ouvre 420ms 700ms var(--courbe-rebond) backwards; }
+.pc-bagage::before { content: ""; position: absolute; left: 18px; top: 24px; width: 20px; height: 20px; border-radius: 50%; background: var(--papier); }
+.pc-bagage:nth-child(2) { animation-delay: 840ms; }
+.pc-bagage:nth-child(4) { animation-delay: 980ms; }
+.pc-bagage--sans { background: var(--encre); color: var(--papier); font-size: 100px; animation: bp-ouvre 420ms 1500ms var(--courbe-rebond) backwards, pc-remue 1.6s 2.2s ease-in-out infinite; }
+@keyframes pc-remue { 0%, 60%, 100% { transform: none; } 66%, 78%, 90% { transform: rotate(-2.5deg); } 72%, 84% { transform: rotate(2.5deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-titre, .pc-etiquette__mot--ouvre, .pc-etiquette__ecrit > i, .pc-tampon, .pc-place--fait > .pc-place__pion, .pc-tete, .pc-paupiere, .pc-verdict, .pc-accuse, .pc-accuse--gagne, .pc-accuse__crete > .pc-accuse__pion, .pc-seul, .pc-bagage { animation: none; }
+  .pc-accuse__crete > .pc-accuse__pion--descend { animation: none; transform: translateY(var(--fond)); }
 }
-.pc-tele-etiquette__nom { color: var(--c-brume); }
-.pc-tele-etiquette__indice { font: 800 var(--tv-texte)/1.1 var(--police-titre); color: var(--c-lampe); overflow-wrap: anywhere; }
-.pc-tele-etiquette__avant { color: var(--texte-doux); }
-.pc-tele-etiquette--ecartee { opacity: 0.45; }
-@keyframes pc-tele-etiquette { from { opacity: 0; transform: translateY(24px) rotate(-3deg); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .pc-tele-etiquette { animation: none; } }

@@ -20,16 +20,16 @@ import { voixTartes } from "./roulette-a-tartes/voix";
 import { teleEntiere as quizEntiere } from "./grand-quiz/entiere";
 
 export const MINI_JEUX: Record<string, ModuleMiniJeu> = {
-  "compte-juste": { ...modulePourManifeste(reactDiffere(() => import("./compte-juste").then((m) => m.compteJuste))), teleEntiere: compteEntiere, voix: voixCompte, musique: "musique_compte_juste" },
-  "balade-mystere": { ...modulePourManifeste(reactDiffere(() => import("./balade-mystere").then((m) => m.baladeMystere))), teleEntiere: baladeEntiere, voix: voixBalade, musique: musiqueBalade },
-  "blind-test": blindTest,
-  "roulette-a-tartes": { ...modulePourManifeste(parLePlateau(reactDiffere(() => import("./roulette-a-tartes").then((m) => m.rouletteATartes)))), voix: voixTartes },
-  "tout-pour-ma-pomme": { ...modulePourManifeste(parLePlateau(reactDiffere(() => import("./tout-pour-ma-pomme").then((m) => m.toutPourMaPomme)))), voix: voixPomme },
-  "meme-pas-peur": { ...modulePourManifeste(reactDiffere(() => import("./meme-pas-peur").then((m) => m.memePasPeur))), teleEntiere, voix: voixMeme, musique: "musique_plateau+couche_port", departAuTelephone: true },
-  "ca-va-sauter": { ...modulePourManifeste(reactDiffere(() => import("./ca-va-sauter").then((m) => m.caVaSauter))), teleEntiere: sauterEntiere, musique: musiqueSauter },
-  "trait-pour-trait": { ...modulePourManifeste(reactDiffere(() => import("./trait-pour-trait").then((m) => m.traitPourTrait))), teleEntiere: traitEntiere, voix: voixTrait, musique: "musique_plateau+couche_verger" },
-  "passager-clandestin": modulePourManifeste(reactDiffere(() => import("./passager-clandestin").then((m) => m.passagerClandestin))),
-  "grand-quiz": { ...modulePourManifeste(reactDiffere(() => import("./grand-quiz").then((m) => m.grandQuiz))), teleEntiere: quizEntiere },
+  "compte-juste": { ...modulePourManifeste(reactDiffere(() => import("./compte-juste").then((m) => m.compteJuste))), teleEntiere: compteEntiere, voix: voixCompte, musique: "musique_compte_juste", sol: "rose" },
+  "balade-mystere": { ...modulePourManifeste(reactDiffere(() => import("./balade-mystere").then((m) => m.baladeMystere))), teleEntiere: baladeEntiere, voix: voixBalade, musique: musiqueBalade, sol: "ciel" },
+  "blind-test": { ...blindTest, sol: "lilas" },
+  "roulette-a-tartes": { ...modulePourManifeste(parLePlateau(reactDiffere(() => import("./roulette-a-tartes").then((m) => m.rouletteATartes)))), voix: voixTartes, sol: "peche" },
+  "tout-pour-ma-pomme": { ...modulePourManifeste(parLePlateau(reactDiffere(() => import("./tout-pour-ma-pomme").then((m) => m.toutPourMaPomme)))), voix: voixPomme, sol: "menthe" },
+  "meme-pas-peur": { ...modulePourManifeste(reactDiffere(() => import("./meme-pas-peur").then((m) => m.memePasPeur))), teleEntiere, voix: voixMeme, musique: "musique_plateau+couche_port", departAuTelephone: true, sol: "rose" },
+  "ca-va-sauter": { ...modulePourManifeste(reactDiffere(() => import("./ca-va-sauter").then((m) => m.caVaSauter))), teleEntiere: sauterEntiere, musique: musiqueSauter, sol: "peche" },
+  "trait-pour-trait": { ...modulePourManifeste(reactDiffere(() => import("./trait-pour-trait").then((m) => m.traitPourTrait))), teleEntiere: traitEntiere, voix: voixTrait, musique: "musique_plateau+couche_verger", sol: "lilas" },
+  "passager-clandestin": { ...modulePourManifeste(reactDiffere(() => import("./passager-clandestin").then((m) => m.passagerClandestin))), sol: "ciel" },
+  "grand-quiz": { ...modulePourManifeste(reactDiffere(() => import("./grand-quiz").then((m) => m.grandQuiz))), teleEntiere: quizEntiere, sol: "menthe" },
 };
 
 // Exemples de la documentation (iframe) : réservés au développement, absents du build de production.

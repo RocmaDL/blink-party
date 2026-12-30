@@ -24,6 +24,8 @@ export interface Candidat {
   priorite: number;
   /** Les villes ont un point et leur nom à côté ; le reste s’écrit sur place, ou sous un pays trop petit. */
   place: "sur" | "sous" | "acote";
+  /** Pour un pays : de combien le milieu du nom peut glisser, en largeur ou en hauteur, sans passer chez le voisin. */
+  jeu?: PointCarte;
 }
 
 export interface Etiquette extends Candidat {
@@ -43,8 +45,13 @@ const AIR = 4;
 
 const touche = (a: Boite, b: Boite): boolean => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 
+/** Les places à essayer autour de la place naturelle, d’un `pas` à la fois et sur un seul axe, de la plus proche à la plus loin. */
+const ecarts = (jeu: PointCarte, pas: number): PointCarte[] =>
+  Array.from({ length: 6 }, (_, i) => (i + 1) * pas)
+    .flatMap((d) => [...(d <= jeu.y ? [{ x: 0, y: -d }, { x: 0, y: d }] : []), ...(d <= jeu.x ? [{ x: -d, y: 0 }, { x: d, y: 0 }] : [])]);
+
 export interface Contraintes {
-  /** Partie visible : une mer ou un massif s’y écrit en entier, ou pas du tout. */
+  /** Partie visible : un nom et son point s’y dessinent en entier, ou pas du tout. Ceux du dehors attendent qu’on y glisse. */
   ecran?: Boite;
   /** Têtes d’épingles et drapeau : aucun nom dessous. */
   obstacles?: readonly Boite[];
@@ -55,6 +62,7 @@ export function placer(candidats: readonly Candidat[], mesurer: Mesure, zone: Bo
   const posees: Etiquette[] = [];
   const prises: Boite[] = [...obstacles];
   const dites = new Map<string, PointCarte[]>();
+  const coupe = (b: Boite): boolean => ecran !== undefined && touche(b, ecran) && (b.x0 < ecran.x0 || b.x1 > ecran.x1 || b.y0 < ecran.y0 || b.y1 > ecran.y1);
   for (const c of [...candidats].sort((a, b) => a.priorite - b.priorite)) {
     const e = c.taille / 16;
     const texte = c.lignes.join(" ");
@@ -66,16 +74,17 @@ export function placer(candidats: readonly Candidat[], mesurer: Mesure, zone: Bo
     const places: [Etiquette["aligne"], number, number][] =
       c.place === "acote"
         ? [["left", c.x + ecart, c.y], ["right", c.x - ecart, c.y], ["center", c.x, c.y - ecart - h / 2], ["center", c.x, c.y + ecart + h / 2]]
-        : c.genre === "pays" && obstacles.length > 0
-          // Une épingle est plantée sur le nom : il passe au-dessus ou au-dessous.
-          ? [0, -1.3, 1.3, -2.4, 2.4].map((n) => ["center", c.x, (c.place === "sous" ? c.y + h / 2 : c.y) + n * c.taille])
-          : [["center", c.x, c.place === "sous" ? c.y + h / 2 : c.y]];
+        : c.place === "sous"
+          // Sous un pays plus petit que son nom ; si une épingle y est, dessus ou au-dessus. Plus bas, on lirait le nom d’un autre.
+          ? [0, -1.3, -2.4].map((n) => ["center", c.x, c.y + h / 2 + n * c.taille])
+          // Une épingle, son trait ou le bord passe sur le nom : il s’écarte juste assez, sans quitter son pays.
+          : [{ x: 0, y: 0 }, ...(c.jeu ? ecarts(c.jeu, c.taille / 2) : [])].map((d) => ["center", c.x + d.x, c.y + d.y]);
     for (const [aligne, tx, milieu] of places) {
       const x0 = aligne === "left" ? tx : aligne === "right" ? tx - l : tx - l / 2;
       const boite = { x0: x0 - AIR * e, y0: milieu - h / 2 - (AIR * e) / 2, x1: x0 + l + AIR * e, y1: milieu + h / 2 + (AIR * e) / 2 };
       const point = { x0: c.x - ecart, y0: c.y - ecart, x1: c.x + ecart, y1: c.y + ecart };
       if (boite.x0 < zone.x0 || boite.x1 > zone.x1 || boite.y0 < zone.y0 || boite.y1 > zone.y1) continue;
-      if (ecran && (c.genre === "mer" || c.genre === "relief") && touche(boite, ecran) && (boite.x0 < ecran.x0 || boite.x1 > ecran.x1 || boite.y0 < ecran.y0 || boite.y1 > ecran.y1)) continue;
+      if (coupe(boite) || (c.place === "acote" && coupe(point))) continue;
       if (prises.some((b) => touche(b, boite) || (c.place === "acote" && touche(b, point)))) continue;
       prises.push(boite);
       if (c.place === "acote") prises.push(point);
@@ -159,8 +168,9 @@ export function candidats(t: Toponymes, mesurer: Mesure, { vue, zone, ecran, tex
     const ancre = versEcran(vue, p);
     let [l, h] = [p.l * vue.k, p.h * vue.k];
     let ici: PointCarte = ancre;
+    let ailleurs: PointCarte | null = null;
     if (!dedans(ancre, ecran)) {
-      const ailleurs = l > (ecran.x1 - ecran.x0) / 4 ? (repli?.(p) ?? null) : null;
+      ailleurs = l > (ecran.x1 - ecran.x0) / 4 ? (repli?.(p) ?? null) : null;
       if (ailleurs) [ici, l, h] = [ailleurs, ecran.x1 - ecran.x0, ecran.y1 - ecran.y0];
       else if (!dedans(ancre, zone)) continue;
     }
@@ -174,7 +184,8 @@ export function candidats(t: Toponymes, mesurer: Mesure, { vue, zone, ecran, tex
       const [demiL, demiH] = [large(lignes) / 2 + 8 * e, (lignes.length * taille) / 2 + 8 * e];
       const libre = (dy: number) => !capitales.some((c) => Math.abs(c.x - ici.x) < demiL && Math.abs(c.y - ici.y - dy) < demiH);
       const dy = [0, -1, 1, -1.6, 1.6].map((n) => n * taille).find((d) => Math.abs(d) <= Math.max(h / 2, taille) && libre(d)) ?? 0;
-      liste.push({ genre: "pays", lignes, x: ici.x, y: ici.y + dy, taille, priorite: -Math.min(9, p.aire / 2000), place: "sur" });
+      const jeu = ailleurs ? { x: 0, y: 2.4 * taille } : { x: Math.max(0, (l - large(lignes)) / 2), y: h / 2 - Math.abs(dy) };
+      liste.push({ genre: "pays", lignes, x: ici.x, y: ici.y + dy, taille, priorite: -Math.min(9, p.aire / 2000), place: "sur", jeu });
     } else if (zoom >= PETIT_PAYS_DES) {
       liste.push({ genre: "pays", lignes: [p.nom], x: ancre.x, y: ancre.y + Math.min(h / 2, 24 * e) + 4 * e, taille: texte, priorite: 30 - Math.min(9, p.aire / 2000), place: "sous" });
     }

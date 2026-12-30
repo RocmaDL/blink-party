@@ -63,7 +63,8 @@ pour chaque nouvel écran, la procédure de la bibliothèque pour un composant. 
 - **Entraînement** : la première fois, le moteur joue le film du jeu, puis une instance avec `ctx.entrainement === true`.
   Une seule manche, facile, en moins de 90 s, puis `ctx.signaler.jeuTermine()`. Son résultat, ses souvenirs et ses départs
   sont jetés, l’instance est détruite, et une instance neuve joue le vrai jeu. Rien n’y compte double.
-- **À qui c’est de jouer** : la télé et chaque téléphone le disent à tout moment, avec `BandeauTour`.
+- **À qui c’est de jouer** se lit à tout moment : sur chaque téléphone avec `BandeauTour` ; sur la télé avec `Colline` quand
+  tout le monde joue, avec le pion et le nom du joueur quand il joue seul.
 - **Voix** : un texte dit à voix haute part de la page télé, `direVoix(id)` (`apps/web/src/lib/voix.ts`). Les ids et les
   textes viennent de `outils/voix/repliques.json` : ne pas en inventer. Le jeu doit rester jouable sans elle.
 - **Souvenirs** (dessins, mèmes) : `terminer` les rend dans `souvenirs`, 64 Ko au plus chacun, 200 par partie.

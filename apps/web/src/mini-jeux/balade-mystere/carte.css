@@ -1,11 +1,25 @@
 /* Mini-jeu « Balade ministère » : la carte du monde, commune à la télé et au téléphone. Elle remplit son cadre. */
-.bm-carte { position: absolute; inset: 0; overflow: hidden; background: var(--c-rue); }
+.bm-carte { position: absolute; inset: 0; overflow: hidden; background: var(--sol-ciel); }
 .bm-carte__toile { position: absolute; will-change: transform; }
 .bm-carte__surcouche { position: absolute; inset: 0; pointer-events: none; }
 .bm-carte--tactile { touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.bm-trait { stroke: var(--c-lampe); fill: none; opacity: 0.8; }
-.bm-epingle { animation: bm-planter var(--d-court) var(--courbe-sortie) backwards; }
-@keyframes bm-planter { from { transform: translateY(-14px); opacity: 0; } }
+
+/* Le drapeau sort de terre ; les têtes tombent du ciel et s’écrasent un peu, puis leur trait court jusqu’au vrai lieu. Celle qu’on
+   pose du doigt tombe de moins haut : elle répond tout de suite. */
+.bm-drapeau { animation: bm-pousse 520ms var(--courbe-ressort) backwards; }
+.bm-chute { animation: bm-chute 620ms backwards; }
+.bm-chute--doigt { --haut: -44px; animation-duration: 380ms; }
+.bm-trait { fill: none; stroke: var(--encre); animation: bm-trait 420ms var(--courbe-sortie) backwards; }
+@keyframes bm-pousse { from { transform: scaleY(0); } to { transform: none; } }
+@keyframes bm-chute {
+  from { transform: translateY(var(--haut, -420px)); opacity: 0; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
+  12% { opacity: 1; }
+  52% { transform: none; animation-timing-function: ease-out; }
+  64% { transform: scale(1.16, 0.78); }
+  80% { transform: scale(0.95, 1.06); }
+  to { transform: none; opacity: 1; }
+}
+@keyframes bm-trait { from { transform: scale(0); opacity: 0; } 20% { opacity: 1; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
-  .bm-epingle { animation: none; }
+  .bm-drapeau, .bm-chute, .bm-trait { animation: none; }
 }

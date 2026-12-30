@@ -30,8 +30,8 @@ const SIRENE_MS = { alerte: 7000, panique: 4300 };
 /** Après l’explosion, les oreilles sifflent. */
 const ACOUPHENE_MS = 900;
 
-/** Ce que l’image doit suivre : un battement de cœur, une panne, le courant qui lâche, un pas ou un grognement de la bête, la fausse fin. */
-export type Pouls = "coeur" | "panne" | "coupure" | "pas" | "grogne" | "feinte";
+/** Ce que l’image doit suivre : un battement de cœur, une panne, le courant qui lâche, un pas ou un grognement de la bête, la fausse fin, la bombe qui change de mains, le coup de vent d’un éliminé. */
+export type Pouls = "coeur" | "panne" | "coupure" | "pas" | "grogne" | "feinte" | "passage" | "vent";
 
 interface Table {
   c: AudioContext;
@@ -150,6 +150,8 @@ const auHasard = (n: number): number => 1 + Math.floor(Math.random() * n);
 
 export function useSonBombe(v: VueJeu, surPouls: (quoi: Pouls, folie: number) => void): void {
   const table = useRef<Table | null>(null);
+  /** Quand la bombe a changé de mains pour la dernière fois : la fausse fin attend que l’image soit posée. */
+  const passeeA = useRef(0);
   const vue = useRef(v);
   const prevenir = useRef(surPouls);
   useEffect(() => {
@@ -181,7 +183,9 @@ export function useSonBombe(v: VueJeu, surPouls: (quoi: Pouls, folie: number) =>
       musique = null;
     };
     const horloge = window.setInterval(() => {
-      const { mode, tension, combo } = vue.current;
+      const { mode, tension, combo, frappe, lettres } = vue.current;
+      // Ses lettres sont dans son mot : la bombe peut passer d’un instant à l’autre. Une secousse par-dessus ferait trop d’éclairs.
+      const cherche = !frappe.includes(lettres);
       const m = performance.now();
       // Son coupé par le Capitaine : la sirène ou l’alarme déjà parties s’arrêtent aussi.
       if (lireSonCoupe() !== muet) {
@@ -211,7 +215,7 @@ export function useSonBombe(v: VueJeu, surPouls: (quoi: Pouls, folie: number) =>
         }
         jouer("bombe_coup", "devant", { volume: 1.1, vitesse: 0.9 });
         jouer("bombe_cordes_3", "devant", { volume: 1.2, vitesse: 1.1 });
-      } else if (feinte !== null && folie >= feinte) {
+      } else if (feinte !== null && folie >= feinte && cherche && m - passeeA.current > 900) {
         feinte = null;
         feinteJusqua = m + FEINTE_MS;
         avant = tension;
@@ -257,13 +261,13 @@ export function useSonBombe(v: VueJeu, surPouls: (quoi: Pouls, folie: number) =>
       if (cEst("cordes", entreDeuxCordes(tension))) jouer(`bombe_cordes_${Math.min(3, 1 + Math.floor(folie * 3))}` as Cle, "devant", { volume: 0.5 + 0.7 * folie, vitesse: 0.97 + 0.12 * folie });
       if (cEst("panne", entreDeuxPannes(tension))) {
         jouer(`bombe_arc_${auHasard(3)}` as Cle, "devant", { volume: 0.5 + 0.6 * folie, vitesse: 0.9 + Math.random() * 0.3 });
-        prevenir.current("panne", folie);
+        if (cherche) prevenir.current("panne", folie);
       }
 
       if (cEst("pas", entreDeuxPas(tension))) {
         cote = -cote;
         if (entendre) t?.bruits.pas(0.7 * tension + 0.3 * folie, cote);
-        prevenir.current("pas", folie);
+        if (cherche) prevenir.current("pas", folie);
       }
       if (cEst("grogne", entreDeuxGrognements(tension))) {
         if (entendre) t?.bruits.grogner(folie);
@@ -293,6 +297,8 @@ export function useSonBombe(v: VueJeu, surPouls: (quoi: Pouls, folie: number) =>
   useEffect(() => {
     if (tour === recu.current) return;
     recu.current = tour;
+    passeeA.current = performance.now();
+    prevenir.current("passage", folieDe(tension));
     if (mode === "depart" && duel) table.current?.jouer("bombe_corne", "devant");
     if (mode === "tour" && tension >= SEUILS.alerte) table.current?.jouer("bombe_coup", "devant", { volume: 0.45 + 0.55 * tension, vitesse: 1.12 - 0.2 * tension });
   }, [tour, mode, duel, tension]);
@@ -335,5 +341,6 @@ export function useSonBombe(v: VueJeu, surPouls: (quoi: Pouls, folie: number) =>
     if (souffleN === null || souffleN === souffleEntendu.current) return;
     souffleEntendu.current = souffleN;
     table.current?.jouer("bombe_souffle", "devant", { vitesse: 0.9 + Math.random() * 0.25 });
-  }, [souffleN]);
+    if (mode !== "boum") prevenir.current("vent", 0);
+  }, [souffleN, mode]);
 }

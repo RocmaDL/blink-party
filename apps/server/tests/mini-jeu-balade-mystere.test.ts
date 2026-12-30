@@ -418,7 +418,7 @@ verifierMiniJeu<VueTelephoneBaladeMystere, PositionBalade>(baladeMystere, {
       poser(p, "j1");
       p.couper();
       const ecran = await p.ecran("tele");
-      expect(ecran).toContain("1\u00a0000\u00a0pts");
+      expect(ecran).toContain("1\u202f000\u00a0pts");
       expect(ecran).toContain(`à 0\u00a0km de ${p.vue<Resultats>("tele").lieux[0]!.ville}`);
     },
   },
