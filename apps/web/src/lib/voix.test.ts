@@ -159,6 +159,10 @@ describe("voix : ce qui se passe", () => {
   it("mini-jeu déjà joué : un rappel, et pas de « cette fois »", () => {
     assert.deepEqual(raconter({}, { ecran: "clin", miniJeu: jeu("intro") }, { ecran: "mini_jeu", miniJeu: jeu("intro") }, { ecran: "mini_jeu", miniJeu: jeu("jeu") }), ["", "commun.mini_jeu", "rappel.blind-test", ""]);
   });
+  it("un jeu dont le rappel n’est pas enregistré se tait : la télé ne demande pas un fichier absent", () => {
+    const sansVoix = { ...jeu("intro"), id: "jeu-sans-voix" };
+    assert.deepEqual(raconter({}, { ecran: "clin", miniJeu: sansVoix }, { ecran: "mini_jeu", miniJeu: sansVoix }), ["", "commun.mini_jeu", ""]);
+  });
   it("une télé rechargée ne raconte pas l’écran déjà là", () => {
     assert.deepEqual(raconter({ ecran: "mini_jeu", miniJeu: jeu("jeu") }), [""]);
     assert.deepEqual(raconter({ ecran: "podium" }), [""]);

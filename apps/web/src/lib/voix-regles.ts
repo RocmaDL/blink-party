@@ -1,6 +1,6 @@
 // Quelle réplique dire, et quand : tout ce qui se décide sans navigateur (essais : voix.test.ts). Le son lui-même est dans voix.ts.
 
-import type { Evenement } from "@blink/shared";
+import { VOIX, type Evenement } from "@blink/shared";
 
 // ---------- Une réplique à la fois ----------
 
@@ -167,7 +167,8 @@ export function suivreVoix(suivi: SuiviVoix, m: MomentVoix): { suivi: SuiviVoix;
     const etape = `${mj.numero}:${mj.sousPhase}`;
     const etapeAvant = avant.ecran === "mini_jeu" && avant.miniJeu ? `${avant.miniJeu.numero}:${avant.miniJeu.sousPhase}` : null;
     if (etape !== etapeAvant) {
-      if (mj.sousPhase === "intro" && presente !== mj.numero) repliques.push({ id: `rappel.${mj.id}` });
+      const rappel = `rappel.${mj.id}`;
+      if (mj.sousPhase === "intro" && presente !== mj.numero && rappel in VOIX) repliques.push({ id: rappel }); // un jeu récent peut ne pas l’avoir
       if (mj.sousPhase === "entrainement") repliques.push({ id: "commun.entrainement", urgente: true });
       if (mj.sousPhase === "jeu" && essaye === mj.numero) repliques.push({ id: "commun.cette_fois", urgente: true });
       if (mj.sousPhase === "resultats") repliques.push({ id: "commun.resultats" });
