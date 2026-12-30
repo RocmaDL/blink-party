@@ -3,6 +3,6 @@
 .bp-colonnes--etroite { grid-template-columns: 480px minmax(0, 1fr); gap: var(--e-7); }
 /* 744 px : la place d’un pion, d’un pseudo de 12 caractères, d’un état et de points sur une ligne. */
 .bp-colonnes--large { grid-template-columns: minmax(0, 1fr) 744px; gap: var(--e-7); }
-/* 920 px : un Classement où tiennent un pseudo de 12 caractères et un score à cinq chiffres. */
-.bp-colonnes--classement { grid-template-columns: minmax(0, 1fr) 920px; gap: var(--e-7); }
+/* 960 px : la course des scores, avec un pseudo de 12 caractères et un score à cinq chiffres. */
+.bp-colonnes--classement { grid-template-columns: minmax(0, 1fr) 960px; gap: var(--e-7); }
 .bp-colonnes__cote { display: grid; gap: var(--e-5); align-content: center; min-width: 0; }

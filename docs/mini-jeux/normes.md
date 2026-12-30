@@ -39,14 +39,14 @@ const bot: BotMiniJeu<VueTelephoneMonJeu, MessageMonJeu, string> = {
 
 La commande joue 200 parties simulées pour le mesurer. Un bot qui lève une exception se tait jusqu’à la fin du mini-jeu ; la partie continue.
 
-Les trois jeux montrent trois façons de faire : `compte-juste.ts` (un nombre au hasard, la réponse n’aide pas), `blind-test.ts` (trouve parfois le titre ou l’artiste, avec des fautes), `balade-mystere.ts` (vise une ville plus ou moins proche).
+Trois jeux montrent trois façons de faire : `compte-juste.ts` (un nombre au hasard, la réponse n’aide pas), `blind-test.ts` (trouve parfois le titre ou l’artiste, avec des fautes), `balade-mystere.ts` (vise une ville plus ou moins proche).
 
 ## Le déroulement
 
 - **Peu de manches.** `declaration.manches` fixe la longueur ; le jeu s’arrête de lui-même après la dernière. Aucune durée minimale (Rocma, 28/12/2026).
-- **60 s au moins par action**, et la manche s’arrête dès que tout le monde a répondu. Le compte à rebours n’apparaît que dans les 10 dernières secondes. Un jeu où le temps EST le jeu (une mèche, un extrait, un bocal, un dessin) l’écrit dans `delaisCourts`.
-- **Un entraînement** la première fois, après le film : `ctx.entrainement`, une manche facile, moins de 90 s, rien n’y compte.
-- **À qui c’est de jouer** se lit à tout moment sur la télé et sur chaque téléphone, avec `BandeauTour`.
+- **60 s au moins par action**, et la manche s’arrête dès que tout le monde a répondu. Le compte à rebours n’apparaît que dans les 10 dernières secondes. Un jeu où le temps EST le jeu (une mèche, un extrait, un bocal, un dessin) l’écrit dans `delaisCourts`.
+- **Un entraînement** la première fois, après le film : `ctx.entrainement`, une manche facile, moins de 90 s, rien n’y compte.
+- **À qui c’est de jouer** se lit à tout moment. Sur chaque téléphone, avec `BandeauTour`. Sur la télé, avec `Colline` quand tout le monde joue (qui a fini) et `BandeauTour`, ou le pion du joueur en grand, quand un joueur joue seul.
 - **La voix** passe par `direVoix(id)`, depuis la télé, avec les textes de `outils/voix/repliques.json`. Le jeu se comprend sans elle.
 
 ## Les critères
@@ -61,7 +61,7 @@ La liste vient de `scripts/mini-jeu/criteres.json`, la seule source : la modifi
 | --- | --- | --- | --- |
 | **Module accepté à l’enregistrement**<br>`module-complet` | Déclaration valide, `bot` écrit, `messages` décrit. Sinon le serveur refuse de démarrer. | Tests | `verifierModule`, au démarrage du serveur et dans les tests. |
 | **Conforme au contrat**<br>`contrat` | Le jeu va au bout de 3 à 8 joueurs, avec des départs et des retours à chaque moment, des messages hostiles et une exception dans un minuteur ; même graine, même partie. | Tests | Banc de conformité, par le vrai moteur. |
-| **Règles de DESIGN.md dans le code**<br>`design` | Jetons de couleur et de police, composants de la bibliothèque, mouvement en `transform` et `opacity`. | Tests | Lecture du code web du jeu (`design.ts`). |
+| **Règles de DESIGN.md dans le code**<br>`design` | Jetons de couleur et de police, composants de la bibliothèque, mouvement en `transform` (ou `translate`, `scale`, `rotate`) et `opacity`. | Tests | Lecture du code web du jeu (`design.ts`). |
 | **Types et lint**<br>`types` | Aucune erreur de TypeScript ni d’ESLint. | Commande | `tsc` sur le serveur et le web, `eslint` sur le dossier du jeu. |
 | **Registre des composants à jour**<br>`bibliotheque` | Le registre dit quels composants le jeu utilise. | Commande | `npm run composants -- --verifier`. |
 | **Plus rien du squelette**<br>`squelette-rempli` | Aucun « TODO » dans les fichiers du jeu. | Commande | Recherche dans les fichiers du jeu. |
@@ -97,14 +97,14 @@ La liste vient de `scripts/mini-jeu/criteres.json`, la seule source : la modifi
 | **Un seul compte à rebours**<br>`un-seul-chrono` | Pendant une question, la télé montre le temps restant de la question, et lui seul, dans les dix dernières secondes (`<Minuteur discret>`). Un jeu dont l’heure de fin est secrète n’en montre aucun, et sa fiche dit pourquoi. | Tests | Comptage des minuteurs sur chaque écran de la télé ; aucun n’est accepté que si la fiche a une ligne « Sans chrono : » suivie de la raison. |
 | **Arrivée en cours de jeu**<br>`arrivee-tardive` | Un joueur arrivé pendant le mini-jeu n’est pas attendu à l’écran : il jouera au suivant. | Tests | Un nouveau venu dans `etat.joueurs`, absent du mini-jeu. |
 | **Texte lisible à la télé**<br>`texte-tele` | 36 px au moins, mesuré à l’écran. | Navigateur | Taille réelle de chaque texte, à 3 et à 8 joueurs. |
-| **Texte lisible au téléphone**<br>`texte-telephone` | 15 px au moins, mesuré à l’écran. | Navigateur | Taille réelle de chaque texte sur iPhone SE et Android étroit. |
+| **Texte lisible au téléphone**<br>`texte-telephone` | 16 px au moins, mesuré à l’écran. | Navigateur | Taille réelle de chaque texte sur iPhone SE et Android étroit. |
 | **Zone sûre de la télé**<br>`zone-sure` | Aucun texte à moins de 96 px des côtés ni de 54 px du haut et du bas. À huit joueurs, les résultats tiennent sous le titre, règle de départage comprise. | Navigateur | Position de chaque texte. L’écran final est mesuré deux fois : tel que joué, puis comme si deux scores étaient égaux. |
 | **Rien de coupé ni de caché**<br>`rien-coupe` | Aucun texte ni bouton coupé, recouvert ou fini par « … », même avec des pseudos de 12 caractères. | Navigateur | Rectangle visible de chaque texte et de chaque bouton. |
 | **Une télé bien remplie**<br>`ecran-rempli` | Le contenu occupe au moins les deux tiers de la hauteur et de la largeur de sa zone. | Navigateur | Encombrement du contenu, à 3 et à 8 joueurs. |
 | **Des boutons pour le pouce**<br>`cibles-48` | 48 × 48 px au moins, 8 px entre deux.<br>Seule exception, un clavier dessiné par le jeu (`data-clavier-maison`) : ses touches de lettre peuvent faire 36 px de large, à deux conditions : 60 px de haut au moins, et aucun trou entre deux touches, pour que l’appui aille toujours à la plus proche. | Navigateur | Taille et écart de chaque cible tactile. |
 | **Rien à faire défiler pour jouer**<br>`telephone-sans-defilement` | Tout tient sur un iPhone SE avec les barres de Safari, et sur un Android de 360 × 640 px. | Navigateur | Hauteur du contenu à ces deux tailles. |
 | **Utilisable clavier ouvert**<br>`clavier-ouvert` | Le champ et son bouton restent visibles quand le clavier prend 260 px. | Navigateur | Clavier simulé sous le champ actif. |
-| **Animations fluides**<br>`animations-legeres` | `transform` et `opacity` seulement, 40 animations à la fois au plus. | Navigateur | Animations en cours sur chaque écran. |
+| **Animations fluides**<br>`animations-legeres` | `transform` (ou `translate`, `scale`, `rotate`) et `opacity` seulement, 40 animations à la fois au plus. | Navigateur | Animations en cours sur chaque écran. |
 | **Animations réduites respectées**<br>`animations-reduites` | Rien ne bouge sans fin quand l’appareil demande moins de mouvement. | Navigateur | Parcours avec `prefers-reduced-motion`. |
 | **Un repli quand Internet manque**<br>`contenu-externe` | Un son, une vidéo ou une image qui ne se charge pas ne bloque ni la manche ni la compréhension : la télé le dit et donne de quoi jouer. | Navigateur | La partie se joue réseau coupé ; un élément `data-repli` avec une phrase doit apparaître pendant la question. |
 | **Console sans erreur**<br>`console-propre` | Aucune erreur dans la console du navigateur. | Navigateur | Écoute de la console pendant tout le parcours. |
@@ -148,8 +148,8 @@ La liste vient de `scripts/mini-jeu/criteres.json`, la seule source : la modifi
 Le fichier `apps/server/tests/mini-jeu-<id>.test.ts` appelle `verifierMiniJeu(module, { parfait, regle, score, … })`. Les critères « Contrat », « Bot », « Jeu » et « Écrans » sont ajoutés tout seuls ; l’auteur écrit les essais de sa règle, rangés par famille.
 
 - `parfait` rend le message d’un joueur qui ne se trompe jamais. Il sert à mesurer les bots, le rythme et les fuites.
-- `delaisCourts`, facultatif, dit pourquoi une action peut durer moins de 60 s dans ce jeu : le temps y est le jeu.
-- `saitLaReponse`, facultatif, désigne la vue du seul joueur qui connaît la réponse par règle. `sans-fuite` ignore alors son téléphone ; la télé et tous les autres restent contrôlés, et deux téléphones au courant en même temps sont refusés. Un seul jeu s’en sert : dans « Trait pour trait », le dessinateur voit son mot, sinon il ne saurait pas quoi dessiner.
+- `delaisCourts`, facultatif, dit pourquoi une action peut durer moins de 60 s dans ce jeu : le temps y est le jeu.
+- `saitLaReponse`, facultatif, désigne la vue du seul joueur qui connaît la réponse par règle. `sans-fuite` ignore alors son téléphone ; la télé et tous les autres restent contrôlés, et deux téléphones au courant en même temps sont refusés. Un seul jeu s’en sert : dans « Trait pour trait », le dessinateur voit son mot, sinon il ne saurait pas quoi dessiner.
 - `t.partie(nombre, options)` lance une vraie partie. Les joueurs s’appellent `j1`, `j2`… `humains: 0` les confie tous aux bots ; `entrainement: true` joue la manche d’essai ; `dureeJeuMs` raccourcit la phase ; `sonTele: false` coupe le son ; `graine` change le tirage.
 - `p.envoyer("j1", message)` rend le texte du refus, ou `null`. `p.avancer(ms)`, `p.jusquaQuestion()`, `p.finDeQuestion()`, `p.deconnecter("j1")`, `p.reconnecter("j1")` et `p.finir()` font avancer la partie.
 - `p.vue("tele")`, `p.vues`, `p.messages`, `p.classement`, `p.reponse()` et `await p.ecran("tele")` disent ce qui s’est passé.
@@ -160,4 +160,4 @@ Le fichier `apps/server/tests/mini-jeu-<id>.test.ts` appelle `verifierMiniJeu(mo
 
 Ne jamais assouplir une borne pour faire passer un jeu. Une borne vient d’une mesure ou d’une raison écrite, à côté de sa valeur (`apps/server/tests/conformite/mesures.ts`, `scripts/mini-jeu/mesures-page.js`). Un défaut vu en partie et qui peut toucher d’autres jeux devient un critère : une ligne dans `criteres.json`, et son contrôle dans `tests/conformite/verifier.ts` ou `scripts/mini-jeu/`. Une nouvelle mesure d’écran se prouve sur une page volontairement ratée, dans `scripts/mini-jeu-ecrans.test.mjs`.
 
-Deux exceptions, acceptées par Rocma le 22/12/2026 : les lettres d’un clavier maison (`cibles-48`) et les jeux sans bonne réponse (`bots-credibles`). Toute autre exception se demande avant, avec sa raison.
+Deux exceptions, acceptées par Rocma le 22/12/2026 : les lettres d’un clavier maison (`cibles-48`) et les jeux sans bonne réponse (`bots-credibles`). Toute autre exception se demande avant, avec sa raison.

@@ -3,7 +3,7 @@ extends Control
 ## dessiné par Godot. Il montre les scores de la vue « tele » : des barres, du plus fort au plus faible.
 ## Les vues arrivent par `BlinkMiniJeu` (autoload, protocole blink-hote/1) ; ce script ne calcule aucun score.
 ##
-## Règles de DESIGN.md : texte ≥ 36 px (la télé fait 1728 × 876 px ici), pas de jaune (réservé au Blink),
+## Règles de DESIGN.md : texte ≥ 36 px (la télé fait 1728 × 972 px ici), pas de jaune (réservé au Blink),
 ## mouvement léger et coupé si l’hôte annonce « reduireMouvements ».
 
 const TAILLE_TEXTE: int = 40
@@ -12,7 +12,6 @@ const TAILLE_CONSIGNE: int = 44
 # Couleurs du site, lues dans « init » : le jeu suit tokens.css sans recopier de valeur.
 var _couleur_texte: Color = Color.WHITE
 var _couleur_barre: Color = Color.WHITE
-var _couleur_doux: Color = Color.WHITE
 
 var _vue: Dictionary = {}
 var _reduire_mouvements: bool = false
@@ -30,9 +29,9 @@ func _ready() -> void:
 
 func _sur_init(init: Dictionary) -> void:
 	_reduire_mouvements = bool(init.get("reduireMouvements", false))
-	_couleur_texte = BlinkMiniJeu.couleur("c-lampe")
-	_couleur_barre = BlinkMiniJeu.couleur("j-ciel")
-	_couleur_doux = BlinkMiniJeu.couleur("c-brume")
+	_couleur_texte = BlinkMiniJeu.couleur("encre")
+	_couleur_barre = BlinkMiniJeu.couleur("papier")
+	RenderingServer.set_default_clear_color(BlinkMiniJeu.couleur("sol"))
 	queue_redraw()
 
 
@@ -83,7 +82,7 @@ func _draw() -> void:
 	var police: Font = ThemeDB.fallback_font
 	var etape: String = str(_vue.get("etape", "intro"))
 	if etape == "intro" or _vue.is_empty():
-		_texte_centre(police, "Touche chaque cible dès qu’elle apparaît.", TAILLE_CONSIGNE, _couleur_doux)
+		_texte_centre(police, "Touche chaque cible dès qu’elle apparaît.", TAILLE_CONSIGNE, _couleur_texte)
 		return
 	var lignes: Array = _lignes()
 	var hauteur_ligne: float = minf(88.0, (size.y - 40.0) / maxf(1.0, float(lignes.size())))

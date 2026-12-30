@@ -48,7 +48,7 @@ describe("bibliothèque : registre", () => {
   it("les jetons des iframes sont résolus (aucun var() restant)", () => {
     const jetons = JSON.parse(readFileSync(new URL("./jetons.json", import.meta.url), "utf8")) as Record<string, string>;
     assert.equal(jetons["c-nuit"], "#0E1652");
-    assert.equal(jetons["tv-texte"], "44px");
+    assert.equal(jetons["tv-texte"], "46px");
     for (const [nom, valeur] of Object.entries(jetons)) assert.ok(!/var\(--(?!police)/.test(valeur), `${nom} : ${valeur}`);
   });
 });
@@ -102,7 +102,7 @@ describe("bibliothèque : styles", () => {
     for (const id of ids) {
       for (const m of css(id).replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/\.(bp-[\w-]+)/g)) {
         const classe = m[1] as string;
-        const connue = classe === "bp-tele" || classe === "bp-tel" || ids.some((x) => classe === `bp-${x}` || classe.startsWith(`bp-${x}-`) || classe.startsWith(`bp-${x}_`));
+        const connue = ["bp-tele", "bp-tel", "bp-papier"].includes(classe) || ids.some((x) => classe === `bp-${x}` || classe.startsWith(`bp-${x}-`) || classe.startsWith(`bp-${x}_`));
         assert.ok(connue, `${id}.css : « .${classe} » n’appartient à aucun composant. Préfixe attendu : bp-${id}`);
       }
     }

@@ -1,44 +1,62 @@
-/* Le jeu attend ce joueur. Le haut a sa couleur pleine : on le voit du coin de l’œil, téléphone posé sur la table. Les
-   réponses sont sur une feuille nuit, en bas, sous le pouce. Tout défile si le texte est agrandi ; les boutons restent. */
+/* Le jeu attend ce joueur. Le haut a sa couleur pleine : on le voit du coin de l’œil, téléphone posé sur la table. Son pion
+   regarde les réponses, posées sur une feuille, sous le pouce. Tout défile si le texte est agrandi ; les boutons restent. */
 .bp-demande-action {
   flex: 1; min-height: 0; width: 100%; overflow-y: auto; overscroll-behavior: contain;
-  display: flex; flex-direction: column;
-  background: var(--joueur); color: var(--joueur-texte);
+  display: flex; flex-direction: column; color: var(--joueur-texte);
 }
-.bp-demande-action__haut {
-  flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-2);
-  padding: var(--e-4) var(--tel-marge) var(--e-5); text-align: center;
-  animation: bp-demande-action-arrive var(--d-moyen) var(--courbe-rebond) both;
-}
-.bp-demande-action .bp-demande-action__titre { margin: 0; font: 800 clamp(34px, 11.5vw, 48px)/1.05 var(--police-titre); letter-spacing: var(--approche-titre); }
-.bp-demande-action__phrase { margin: 0; max-width: 22em; font: 700 20px/1.3 var(--police-texte); text-wrap: balance; }
-.bp-demande-action__detail { margin: 0; max-width: 24em; font: 700 17px/1.35 var(--police-texte); text-wrap: balance; }
-.bp-demande-action__visuel { display: flex; align-items: center; justify-content: center; margin-top: var(--e-2); }
+.bp-demande-action__haut { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; gap: var(--e-2); padding: var(--e-2) var(--tel-marge) 0; text-align: center; }
+.bp-demande-action .bp-demande-action__titre { margin: 0; font: 800 clamp(44px, 17vw, 72px)/1 var(--police-titre); text-wrap: balance; transform-origin: 50% 100%; animation: bp-demande-action-saut 560ms var(--courbe-ressort) both; }
+/* Une question se lit : plus petite que l’appel. */
+.bp-demande-action--question .bp-demande-action__titre { font-size: clamp(34px, 11.6vw, 50px); line-height: 1.04; }
+.bp-demande-action__phrase { margin: 0; max-width: 21em; font: 700 21px/1.22 var(--police-texte); text-wrap: balance; }
+.bp-demande-action__detail { margin: 0; max-width: 24em; font: 500 18px/1.3 var(--police-texte); text-wrap: balance; }
+/* Le dessin prend la hauteur libre ; ce qu’il contient se mesure à elle, en `cqh`. */
+.bp-demande-action__visuel { flex: 1 1 0; min-height: 112px; width: 100%; container-type: size; display: flex; align-items: center; justify-content: center; animation: bp-demande-action-saut 620ms 90ms var(--courbe-ressort) both; }
+/* Le pion prend toute la hauteur libre, et la feuille lui mange les pieds. */
+.bp-demande-action__pion { --pion: min(100cqh, 62cqw, 260px); flex: 1 1 0; min-height: 84px; width: 100%; container-type: size; display: flex; align-items: flex-end; justify-content: center; margin-bottom: -24px; animation: bp-demande-action-saut 620ms 90ms var(--courbe-ressort) both; transform-origin: 50% 100%; }
 
-.bp-demande-action__feuille {
-  flex: 0 0 auto; display: flex; flex-direction: column; gap: var(--e-3);
-  padding: var(--e-4) var(--tel-marge) 0; border-radius: var(--r-panneau) var(--r-panneau) 0 0;
-  background: var(--c-nuit); color: var(--texte);
-}
+.bp-demande-action__feuille { position: relative; z-index: 1; flex: 0 0 auto; display: flex; flex-direction: column; gap: var(--e-3); padding: 34px var(--tel-marge) 0; border-radius: var(--r-feuille); animation: bp-demande-action-monte 420ms var(--courbe-sortie) both; }
 .bp-demande-action__contenu { flex: 1 1 auto; display: flex; flex-direction: column; gap: var(--e-3); }
 .bp-demande-action__contenu:last-child { padding-bottom: calc(var(--e-4) + var(--bas-sur, 0px)); }
 .bp-demande-action__reponses {
   position: sticky; bottom: 0; z-index: 1; display: flex; flex-direction: column; gap: var(--e-3);
-  padding: var(--e-1) 0 calc(var(--e-4) + var(--bas-sur, 0px)); background: var(--c-nuit);
+  padding: var(--e-1) 0 calc(var(--e-4) + var(--bas-sur, 0px)); background: var(--papier);
 }
-.bp-demande-action__reponses .bp-bouton--secondaire { min-height: 56px; }
+.bp-demande-action__reponses .bp-bouton--secondaire { min-height: 58px; }
 
-/* Serrée : la carte, l’étal ou les joueurs ont besoin de la hauteur. */
-.bp-demande-action--serree .bp-demande-action__haut { flex: 0 0 auto; gap: 2px; padding: var(--e-3) var(--tel-marge); align-items: flex-start; text-align: left; }
-.bp-demande-action--serree .bp-demande-action__titre { font-size: clamp(24px, 7.4vw, 30px); }
-.bp-demande-action--serree .bp-demande-action__phrase { font-size: 18px; text-wrap: pretty; }
-.bp-demande-action--serree .bp-demande-action__feuille { flex: 1 0 auto; }
+/* Serrée : la carte, l’étal ou les joueurs ont besoin de la hauteur. Les mots à gauche, le pion à droite. */
+.bp-demande-action--serree .bp-demande-action__haut { position: relative; flex: 0 0 auto; gap: 2px; min-height: 84px; padding-bottom: var(--e-4); align-items: flex-start; justify-content: center; text-align: left; }
+.bp-demande-action--serree .bp-demande-action__titre { font-size: clamp(30px, 9.6vw, 40px); transform-origin: 0 100%; }
+.bp-demande-action--serree .bp-demande-action__phrase { font-size: 19px; text-wrap: pretty; }
+.bp-demande-action--serree .bp-demande-action__haut:has(.bp-demande-action__pion) { padding-right: 124px; }
+.bp-demande-action--serree .bp-demande-action__pion { --pion: 112px; position: absolute; right: var(--e-2); bottom: 0; width: 112px; height: 100px; min-height: 0; container-type: normal; }
+.bp-demande-action--serree .bp-demande-action__visuel { flex: none; container-type: normal; min-height: 0; }
+.bp-demande-action--serree .bp-demande-action__feuille { flex: 1 0 auto; padding-top: 30px; }
 
 /* Écran court : le dessin rétrécit avant les mots. */
 @media (max-height: 600px) {
-  .bp-demande-action--ample .bp-demande-action__haut { padding: var(--e-3) var(--tel-marge) var(--e-4); }
-  .bp-demande-action--ample .bp-demande-action__phrase { font-size: 18px; }
+  .bp-demande-action--ample .bp-demande-action__titre { font-size: clamp(40px, 13vw, 52px); }
+  .bp-demande-action--ample.bp-demande-action--question .bp-demande-action__titre { font-size: clamp(32px, 10vw, 44px); }
+  .bp-demande-action--ample .bp-demande-action__phrase { font-size: 19px; }
+  .bp-demande-action__pion { min-height: 64px; }
+  .bp-demande-action__visuel { min-height: 88px; }
+}
+/* Téléphone très étroit, ou texte très agrandi : les mots ont besoin de toute la largeur. */
+@media (max-width: 330px) {
+  .bp-demande-action--serree .bp-demande-action__pion { display: none; }
+  .bp-demande-action--serree .bp-demande-action__haut:has(.bp-demande-action__pion) { min-height: 0; padding-right: var(--tel-marge); }
+}
+/* Texte agrandi à 200 % : « Maximilienne » tient sur une ligne, et les réponses ne cachent plus ce qu’on choisit. */
+@media (max-width: 300px) {
+  .bp-demande-action.bp-demande-action--question .bp-demande-action__titre { font-size: 25px; }
+  .bp-demande-action .bp-demande-action__reponses { position: static; }
 }
 
-@keyframes bp-demande-action-arrive { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .bp-demande-action__haut { animation: none; } }
+/* Une autre question sur la même feuille (la Pie : quoi, puis à qui) : la feuille reste, ses réponses montent d’un cran. */
+.bp-demande-action[data-suite] > .bp-demande-action__feuille > * { animation: bp-monte 300ms var(--courbe-sortie) backwards; }
+
+@keyframes bp-demande-action-saut { from { opacity: 0; transform: translateY(24%) scale(0.6); } 30% { opacity: 1; } to { opacity: 1; transform: none; } }
+@keyframes bp-demande-action-monte { from { transform: translateY(40%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .bp-demande-action .bp-demande-action__titre, .bp-demande-action__visuel, .bp-demande-action__pion, .bp-demande-action__feuille { animation: none; }
+}

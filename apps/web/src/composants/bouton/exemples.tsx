@@ -4,6 +4,7 @@ import { Bouton } from "./Bouton";
 
 export const exemples: Exemple[] = [
   { nom: "Action de l’écran", surface: "telephone", variante: "principal", Rendu: () => <Bouton large>Envoyer</Bouton> },
+  { nom: "L’écran n’attend que lui", surface: "telephone", variante: "principal", Rendu: () => <Bouton large appelle>Lancer</Bouton> },
   { nom: "Désactivé", surface: "telephone", variante: "principal", Rendu: () => <Bouton large disabled>Envoyer</Bouton> },
   { nom: "En attente du serveur", surface: "telephone", variante: "principal", Rendu: () => <Bouton large etat="attente">Envoi</Bouton> },
   { nom: "Réponse partie", surface: "telephone", variante: "principal", Rendu: () => <Bouton large etat="fait">Envoyé</Bouton> },

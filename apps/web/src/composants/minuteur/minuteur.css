@@ -1,22 +1,26 @@
-/* Minuteur : barre qui se vide (transform) ou secondes en chiffres. */
-.bp-minuteur { flex: none; width: 100%; height: 12px; border-radius: var(--r-pastille); background: var(--surface); overflow: hidden; transition: transform var(--d-court) var(--courbe-sortie); }
-.bp-minuteur > i { display: block; height: 100%; background: var(--joueur); transform-origin: left; transition: transform 100ms linear; }
-/* Fin proche : la barre change de couleur et s’épaissit, la couleur ne parle pas seule. */
+/* Minuteur : une barre qui se vide (transform), ou les secondes dans un œil dont la paupière descend. */
+.bp-minuteur { flex: none; width: 100%; height: 14px; border-radius: var(--r-pastille); background: var(--rainure); overflow: hidden; transform-origin: 50% 100%; transition: transform var(--d-court) var(--courbe-sortie); }
+.bp-minuteur > i { display: block; height: 100%; border-radius: inherit; background: var(--encre); transform-origin: left; transition: transform 100ms linear; }
+/* Fin proche : la barre s’épaissit et bat ; sur du papier elle rougit aussi. La couleur ne parle pas seule. */
 .bp-minuteur--urgent { transform: scaleY(1.5); }
-.bp-minuteur--urgent > i { background: var(--c-store); }
+.bp-minuteur--urgent > i { background: var(--perte); animation: bp-minuteur-presse 500ms steps(1) infinite; }
+@keyframes bp-minuteur-presse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
 
-.bp-minuteur-chiffre { display: inline-block; min-width: 2ch; font: 800 var(--tel-chiffre)/1 var(--police-titre); font-variant-numeric: tabular-nums; text-align: right; }
-.bp-minuteur-chiffre--urgent { color: var(--c-store); animation: bp-minuteur-battement 1s var(--courbe-sortie) infinite; }
-@keyframes bp-minuteur-battement { from { transform: scale(1.14); } 40%, to { transform: none; } }
+.bp-minuteur-chiffre { --paupiere: var(--joueur); position: relative; isolation: isolate; overflow: hidden; display: inline-grid; place-items: center; width: 2.1em; height: 2.1em; border-radius: 50%; background: var(--papier); color: var(--encre); font: 800 var(--tel-chiffre)/1 var(--police-titre); text-align: center; }
+.bp-papier .bp-minuteur-chiffre { background: var(--creux); }
+.bp-minuteur-chiffre__paupiere { position: absolute; z-index: -1; left: -12%; right: -12%; top: 0; bottom: 0; border-radius: var(--r-paupiere); background: var(--paupiere); transform-origin: 50% 0; transition: transform 1s linear; }
+/* Fin proche : l’œil passe à l’encre, sa paupière au rouge, et il bat. */
+.bp-minuteur-chiffre--urgent, .bp-papier .bp-minuteur-chiffre--urgent { --paupiere: var(--perte); background: var(--encre); color: var(--papier); animation: bp-minuteur-battement 1s var(--courbe-sortie) infinite; }
+@keyframes bp-minuteur-battement { from { transform: scale(1.18); } 45%, to { transform: none; } }
 
 /* Discret : sa place est gardée, rien ne saute quand il apparaît. */
 .bp-minuteur--cache, .bp-minuteur-chiffre--cache { visibility: hidden; }
 
-.bp-tele .bp-minuteur { height: 20px; background: var(--c-nuit); }
-.bp-tele .bp-minuteur:not(.bp-minuteur--urgent) > i { background: var(--c-lampe); }
+.bp-tele .bp-minuteur { height: 26px; }
 .bp-tele .bp-minuteur-chiffre { font-size: var(--tv-chiffre); }
+.bp-tele .bp-minuteur-chiffre:not(.bp-minuteur-chiffre--urgent) { --paupiere: var(--sol-vif); }
 
 @media (prefers-reduced-motion: reduce) {
-  .bp-minuteur, .bp-minuteur > i { transition: none; }
-  .bp-minuteur-chiffre--urgent { animation: none; }
+  .bp-minuteur, .bp-minuteur > i, .bp-minuteur-chiffre__paupiere { transition: none; }
+  .bp-minuteur--urgent > i, .bp-minuteur-chiffre--urgent { animation: none; }
 }

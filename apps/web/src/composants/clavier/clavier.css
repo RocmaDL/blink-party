@@ -5,11 +5,11 @@
    seul le dessin des touches laisse un joint. */
 .bp-clavier {
   flex: 0 20 304px; min-height: 254px; margin-top: auto; box-sizing: border-box; display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(60px, 1fr)) minmax(60px, 1.1fr);
-  padding: var(--e-1) 0 calc(var(--e-2) + var(--bas-sur, 0px)); background: var(--c-rue);
+  padding: var(--e-1) 0 calc(var(--e-2) + var(--bas-sur, 0px)); background: var(--creux);
   touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
 }
 .bp-clavier__touche {
-  grid-column: span 2; position: relative; display: block; min-width: 0; margin: 0; padding: 3px 2px; border: 0; background: none; color: var(--c-lampe);
+  grid-column: span 2; position: relative; display: block; min-width: 0; margin: 0; padding: 3px 2px; border: 0; background: none; color: var(--encre);
   touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; cursor: pointer;
 }
 .tel .bp-clavier__touche { touch-action: none; }
@@ -19,19 +19,30 @@
 .bp-clavier__touche--envoyer { grid-column: 1 / -1; padding: 5px 4px 0; }
 .bp-clavier__cap {
   position: relative; box-sizing: border-box; display: grid; place-items: center; width: 100%; height: 100%; border-radius: var(--r-champ);
-  background: var(--c-releve); font: 700 23px/1 var(--police-texte); pointer-events: none;
+  background: var(--papier); font: 800 24px/1 var(--police-titre); pointer-events: none;
 }
-.bp-clavier__signe { position: absolute; top: 4px; right: 3px; width: 10px; height: 10px; color: var(--c-brume); }
+.bp-clavier__signe { position: absolute; top: 4px; right: 3px; width: 10px; height: 10px; color: var(--encre-douce); }
 .bp-clavier__signe svg { display: block; width: 100%; height: 100%; }
-.bp-clavier__touche--effacer .bp-clavier__cap { background: var(--d-allee); font-size: var(--tel-texte); }
-.bp-clavier__touche--envoyer .bp-clavier__cap { border-radius: var(--r-bouton); background: var(--joueur); color: var(--joueur-texte); font: 800 var(--tel-bouton)/1 var(--police-titre); }
-.bp-clavier__touche--envoyer[aria-disabled="true"] .bp-clavier__cap { background: var(--c-releve); color: var(--texte-doux); }
+.bp-clavier__touche--effacer .bp-clavier__cap { background: var(--creux-presse); font-size: var(--tel-texte); }
+.bp-clavier__touche--envoyer .bp-clavier__cap { border-radius: var(--r-bouton); background: var(--joueur); color: var(--joueur-texte); font: 800 var(--tel-bouton)/1 var(--police-titre); box-shadow: var(--ombre-tranche); }
+.bp-clavier__touche--envoyer[aria-disabled="true"] .bp-clavier__cap { background: var(--creux-presse); color: var(--encre-douce); box-shadow: none; }
 .bp-clavier__touche:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 /* À l’appui : la lettre monte au-dessus du pouce, sans délai. */
 .bp-clavier__touche[data-appui] { z-index: 2; }
-.bp-clavier__touche[data-appui] .bp-clavier__cap { background: var(--c-lampe); color: var(--c-nuit); }
+.bp-clavier__touche[data-appui] .bp-clavier__cap { background: var(--encre); color: var(--papier); }
 .bp-clavier__touche--lettre[data-appui] .bp-clavier__cap { transform: translateY(-34px) scale(1.3); }
 .bp-clavier__touche--envoyer[data-appui] .bp-clavier__cap { transform: translateY(2px); }
+
+/* Les chiffres, sur la feuille d’un `Gabarit` : de larges touches comme des boutons, qui s’écrasent au lieu de monter. */
+.bp-clavier--chiffres { flex: 20 1 0; min-height: 0; max-height: 344px; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(52px, 1fr)); padding: 0; background: none; }
+.bp-clavier--chiffres > .bp-clavier__touche { grid-column: auto; padding: var(--e-1); }
+.bp-clavier--chiffres .bp-clavier__cap { padding-bottom: 4px; border-radius: var(--r-touche); font: 800 32px/1 var(--police-titre); box-shadow: var(--ombre-tranche-calme); }
+.bp-clavier--chiffres > :not(.bp-clavier__touche--envoyer, [data-appui]) > .bp-clavier__cap { background: var(--creux); }
+.bp-clavier--chiffres :is(.bp-clavier__touche--effacer, .bp-clavier__touche--envoyer) > .bp-clavier__cap { font: 800 clamp(17px, 5.6vw, 22px)/1 var(--police-titre); }
+.bp-clavier--chiffres > .bp-clavier__touche[data-appui] > .bp-clavier__cap { transform: translateY(2px) scale(1.02, 0.92); }
+
+/* Texte agrandi à 200 % : dix lettres ne tiennent plus. Le clavier garde la taille qu’il a sans agrandissement. */
+@media (max-width: 300px) { .bp-clavier:not(.bp-clavier--chiffres) { zoom: 0.5; } }
 
 /* Mouvement réduit : la touche change de couleur, elle ne monte plus. */
 @media (prefers-reduced-motion: reduce) {

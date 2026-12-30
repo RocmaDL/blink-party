@@ -3,7 +3,7 @@
 // Lancé par « npm run test -w @blink/web ».
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -35,7 +35,8 @@ const jeux = () => new Set(JSON.parse(lire("apps/web/src/composants/registre.jso
 
 describe("générateur de mini-jeu", () => {
   before(() => {
-    racine = mkdtempSync(join(tmpdir(), "blink-generateur-"));
+    // Le vrai chemin : sur un Mac, le dossier temporaire est un lien, et composants.mjs croirait qu’on l’importe.
+    racine = realpathSync(mkdtempSync(join(tmpdir(), "blink-generateur-")));
     for (const f of COPIES) if (existsSync(join(DEPOT, f))) cpSync(join(DEPOT, f), join(racine, f), { recursive: true, filter: (x) => !x.endsWith("/node_modules") });
     // Les mêmes paquets, sauf @blink/* : ils doivent venir de la copie, où le générateur ajoute ses types.
     const paquets = join(racine, "node_modules");
@@ -57,7 +58,9 @@ describe("générateur de mini-jeu", () => {
 
     const ecrans = lire("apps/web/src/mini-jeux/tape-taupe/index.tsx");
     assert.match(ecrans, /from "\.\.\/\.\.\/composants"/);
-    assert.doesNotMatch(ecrans, /__[A-Z]+__|className=|style=|<button|<input/);
+    // `sr-only` est la seule classe permise : le squelette ne se dessine qu’avec la bibliothèque.
+    assert.doesNotMatch(ecrans, /__[A-Z]+__|className=(?!"sr-only")|style=|<button|<input/);
+    assert.match(ecrans, /sol: "/, "le jeu naît sans sol à la télé");
 
     const { verifierDossier, formater } = await import(new URL("../apps/web/src/mini-jeux/design.ts", import.meta.url).href);
     const problemes = verifierDossier(join(racine, "apps/web/src/mini-jeux"));

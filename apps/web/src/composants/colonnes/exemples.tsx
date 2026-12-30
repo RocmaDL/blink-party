@@ -36,7 +36,7 @@ export const exemples: Exemple[] = [
     Rendu: ({ joueurs }) => (
       <Colonnes
         variante="large"
-        gauche={<CadreMedia variante="libre" legende="Une carte, un dessin, une vidéo"><div style={{ height: 420, background: "var(--d-allee)" }} /></CadreMedia>}
+        gauche={<CadreMedia variante="libre" legende="Une carte, un dessin, une vidéo"><div style={{ height: 420, background: "var(--sol-vif)" }} /></CadreMedia>}
         droite={<ListeJoueurs variante="compacte" etiquette="Points" lignes={joueurs.map((joueur, i) => ({ joueur, valeur: `+${240 - i * 50}` }))} />}
       />
     ),
@@ -48,7 +48,7 @@ export const exemples: Exemple[] = [
     Rendu: ({ joueurs }) => (
       <Colonnes
         variante="classement"
-        gauche={<CadreMedia variante="libre" legende="Le meilleur de la partie"><div style={{ height: 420, background: "var(--d-allee)" }} /></CadreMedia>}
+        gauche={<CadreMedia variante="libre" legende="Le meilleur de la partie"><div style={{ height: 420, background: "var(--sol-vif)" }} /></CadreMedia>}
         droite={<Classement lignes={joueurs.map((joueur, i) => ({ joueur, valeur: 10_250 - i * 1_300 }))} />}
       />
     ),

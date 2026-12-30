@@ -254,7 +254,7 @@ export function lireJetons(css) {
   return Object.fromEntries([...bruts].map(([n, v]) => [n, calculer(resoudre(v))]));
 }
 
-const POLICES = ["Unbounded-wght.woff2", "AtkinsonHyperlegibleNext-Roman.woff2", "AtkinsonHyperlegibleMono-wght.woff2", "Unbounded-OFL.txt", "AtkinsonHyperlegibleNext-OFL.txt", "AtkinsonHyperlegibleMono-OFL.txt"];
+const POLICES = ["BlinkTitre.woff2", "WinkySans-jeu.woff2", "Grandstander-signes.woff2", "LilitaOne-OFL.txt", "WinkySans-OFL.txt", "Grandstander-OFL.txt"];
 
 function feuilleIframe(c, composants) {
   const polices = [...sansCommentaires(lire(join(c.styles, "polices.css"))).matchAll(/@font-face\s*\{[^}]*\}/g)]
@@ -293,6 +293,8 @@ export async function construire(c = chemins()) {
       `// ${ENTETE}`,
       ...composants.map((x) => `export { ${[...x._exports.valeurs, ...x._exports.types.map((t) => `type ${t}`)].join(", ")} } from "${chemin(x)}/${x.nom}";`),
       'export { classes } from "./classes";',
+      'export { Moi } from "./moi";',
+      'export { Presence, useSortie } from "./presence";',
       'export type { JoueurAffiche, Surface } from "./types";',
       "",
     ].join("\n"),

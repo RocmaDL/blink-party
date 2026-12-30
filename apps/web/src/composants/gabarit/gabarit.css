@@ -1,41 +1,63 @@
-/* Écran de jeu du téléphone : consigne en haut, jeu au milieu, action sous le pouce. */
+/* Écran de jeu du téléphone : la consigne et le temps sur la couleur du joueur, le jeu puis l’action sur une feuille.
+   Son pion regarde par-dessus la feuille ; quand la réponse part, il saute et lève les yeux vers la télé. */
 .bp-gabarit {
-  box-sizing: border-box; flex: 1; min-height: 0; width: 100%; display: grid; grid-template-rows: minmax(15%, auto) minmax(0, 1fr) minmax(auto, 30%); gap: var(--e-3);
-  padding: var(--e-5) var(--tel-marge) calc(var(--e-5) + var(--bas-sur, env(safe-area-inset-bottom, 0px))); overflow-y: auto;
-  font: 400 var(--tel-texte)/var(--interligne-texte) var(--police-texte); color: var(--texte);
+  box-sizing: border-box; flex: 1; min-height: 0; width: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow-y: auto; overscroll-behavior: contain;
+  font: 500 var(--tel-texte)/var(--interligne-texte) var(--police-texte); color: var(--texte);
 }
 .bp-gabarit p { margin: 0; }
-.bp-gabarit__haut { display: flex; flex-direction: column; gap: var(--e-2); }
-.bp-gabarit__consigne { text-wrap: pretty; }
+.bp-gabarit__haut { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: var(--e-3) 0; min-height: 84px; padding: var(--e-1) var(--tel-marge) var(--e-3); }
+.bp-gabarit__consigne { grid-column: 1; align-self: center; text-wrap: pretty; }
+/* La question en gros, la précision dessous. */
+.bp-gabarit__consigne :is(b, h1, strong) { display: block; margin: 0; font: 800 26px/1.12 var(--police-titre); text-wrap: balance; }
+.bp-gabarit__haut > .bp-minuteur { grid-column: 1; align-self: end; }
+.bp-gabarit__pion { grid-column: 2; grid-row: 1 / span 2; align-self: end; display: flex; margin: 0 -4px calc(-24px - var(--e-3)) var(--e-3); --pion: 104px; transform-origin: 50% 100%; animation: bp-gabarit-respire 1.9s ease-in-out infinite alternate; }
+
+.bp-gabarit__feuille {
+  position: relative; z-index: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: var(--e-3);
+  padding: 32px var(--tel-marge) calc(var(--e-4) + var(--bas-sur, env(safe-area-inset-bottom, 0px))); border-radius: var(--r-feuille);
+}
 .bp-gabarit__milieu { min-height: 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-3); text-align: center; }
 .bp-gabarit__bas { display: flex; flex-direction: column; gap: var(--e-3); justify-content: flex-end; }
-.bp-gabarit__bas > p { color: var(--texte-doux); }
+.bp-gabarit__bas > p { color: var(--texte-doux); text-align: center; text-wrap: balance; }
 
 /* Le jeu prend toute la place : une carte, un dessin. */
-.bp-gabarit--plein, .bp-gabarit--clavier { grid-template-rows: auto minmax(0, 1fr) auto; }
 .bp-gabarit--plein .bp-gabarit__milieu { align-items: stretch; justify-content: flex-start; }
 /* Le clavier du téléphone couvre le bas : le champ et son bouton restent en haut. */
-.bp-gabarit--clavier .bp-gabarit__milieu { align-items: stretch; justify-content: flex-start; gap: var(--e-4); padding-top: var(--e-3); }
+.bp-gabarit--clavier .bp-gabarit__milieu { align-items: stretch; justify-content: flex-start; gap: var(--e-4); }
 
-.bp-gabarit .bp-ecran-centre { padding: 0; }
-/* iPhone SE, barres de Safari dépliées : la réponse envoyée tient entre la consigne et le bouton, qui ne garde que sa hauteur. */
+/* Réponse envoyée. */
+:is(.bp-gabarit--envoye, .bp-gabarit:has(.bp-ecran-centre--envoye)) .bp-gabarit__pion { animation: bp-gabarit-saut 620ms var(--courbe-sortie) both, bp-gabarit-respire 1.9s 700ms ease-in-out infinite alternate; }
+:is(.bp-gabarit--envoye, .bp-gabarit:has(.bp-ecran-centre--envoye)) .bp-gabarit__pion .yeux > circle { transform: translate(-3.6px, -4px); }
+@keyframes bp-gabarit-saut { 0% { transform: scale(1.12, 0.82); } 40% { transform: translateY(-22%) scale(0.94, 1.1); } 72% { transform: scale(1.06, 0.92); } 100% { transform: none; } }
+@keyframes bp-gabarit-respire { from { transform: none; } to { transform: scale(1.03, 0.96); } }
+
+/* iPhone SE, barres de Safari dépliées : la consigne garde ses mots, le pion rétrécit. */
 @media (max-height: 600px) {
-  .bp-gabarit--centre:has(.bp-ecran-centre--envoye) { grid-template-rows: auto minmax(0, 1fr) auto; }
-  .bp-gabarit .bp-ecran-centre--envoye { gap: var(--e-2); }
-  .bp-gabarit .bp-ecran-centre--envoye .bp-pion-joueur { --cote: 64px; }
+  .bp-gabarit__haut { min-height: 64px; gap: var(--e-2) 0; }
+  .bp-gabarit__consigne :is(b, h1, strong) { font-size: 22px; }
+  .bp-gabarit__pion { --pion: 80px; margin-bottom: calc(-18px - var(--e-3)); }
+  .bp-gabarit__feuille { gap: var(--e-2); padding-top: 26px; padding-bottom: calc(var(--e-3) + var(--bas-sur, env(safe-area-inset-bottom, 0px))); }
 }
 
 /* Téléphone très étroit (320 px) : les textes passent à la ligne. Le jeu garde la hauteur de son contenu et l’écran défile, au
    lieu de laisser le milieu passer sur la note du bas. Une zone en `container-type: size` donne elle-même sa hauteur minimale. */
 @media (max-width: 359px) {
-  .bp-gabarit { grid-template-rows: minmax(15%, auto) minmax(min-content, 1fr) minmax(auto, 30%); padding-top: var(--e-3); padding-bottom: calc(var(--e-3) + var(--bas-sur, env(safe-area-inset-bottom, 0px))); }
-  .bp-gabarit--plein, .bp-gabarit--clavier { grid-template-rows: auto minmax(min-content, 1fr) auto; }
+  .bp-gabarit { grid-template-rows: max-content minmax(min-content, 1fr); }
+  .bp-gabarit__feuille { grid-template-rows: minmax(min-content, 1fr) auto; }
   .bp-gabarit__milieu { min-height: auto; }
+  .bp-gabarit__pion { --pion: 68px; }
 }
+@media (max-width: 300px) { .bp-gabarit__pion { display: none; } }
 
 /* Un champ est actif, donc le clavier est ouvert : il reste environ 225 px au jeu sur un iPhone SE. Le champ, son bouton
-   et le temps passent devant ; la consigne et la note reviennent quand le clavier se ferme. */
-.bp-gabarit:has(.bp-champ__saisie:focus) { grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--e-2); padding-block: var(--e-3); }
-.bp-gabarit:has(.bp-champ__saisie:focus) .bp-gabarit__consigne, .bp-gabarit:has(.bp-champ__saisie:focus) .bp-gabarit__bas > p { display: none; }
-.bp-gabarit:has(.bp-champ__saisie:focus) .bp-gabarit__milieu { gap: var(--e-2); padding-top: 0; }
-.bp-gabarit .bp-champ--nombre .bp-champ__saisie:focus { height: 64px; }
+   et le temps passent devant ; la consigne, le pion et la note reviennent quand le clavier se ferme. */
+.bp-gabarit:has(.bp-champ__saisie:focus) .bp-gabarit__haut { min-height: 0; padding-block: var(--e-2); }
+.bp-gabarit:has(.bp-champ__saisie:focus) :is(.bp-gabarit__consigne, .bp-gabarit__pion, .bp-gabarit__bas > p) { display: none; }
+.bp-gabarit:has(.bp-champ__saisie:focus) .bp-gabarit__haut > .bp-minuteur { grid-column: 1 / -1; }
+.bp-gabarit:has(.bp-champ__saisie:focus) .bp-gabarit__feuille { gap: var(--e-2); padding-top: 24px; }
+.bp-gabarit:has(.bp-champ__saisie:focus) .bp-gabarit__milieu { gap: var(--e-2); }
+.bp-gabarit .bp-champ--nombre .bp-champ__saisie:focus { height: 68px; font-size: 48px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bp-gabarit .bp-gabarit__pion, :is(.bp-gabarit--envoye, .bp-gabarit:has(.bp-ecran-centre--envoye)) .bp-gabarit__pion { animation: none; }
+}

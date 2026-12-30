@@ -6,7 +6,7 @@ export interface PropsBouton extends Omit<ComponentProps<"button">, "children"> 
   /** Le verbe de l’action : « Envoyer », « Valider mon épingle ». */
   children: ReactNode;
   variante?: "principal" | "secondaire" | "blink";
-  /** `grand` : 64 px. `moyen` : 52 px. `compact` : 48 px, dans une ligne. `carre` : 52 × 52 px, un seul signe. */
+  /** `grand` : 68 px. `moyen` : 58 px. `compact` : 52 px, dans une ligne. `carre` : 58 × 58 px, un seul signe. */
   taille?: "grand" | "moyen" | "compact" | "carre";
   /** Prend toute la largeur. */
   large?: boolean;
@@ -14,10 +14,12 @@ export interface PropsBouton extends Omit<ComponentProps<"button">, "children"> 
   etat?: "repos" | "attente" | "fait";
   /** Icône avant le texte. */
   icone?: ReactNode;
+  /** L’écran n’attend que lui : il cligne deux fois, puis se tait. Un seul par écran. */
+  appelle?: boolean;
 }
 
 /** Bouton d’action. Accepte aussi tous les attributs de `<button>`. */
-export function Bouton({ children, variante = "principal", taille = "grand", large = false, etat = "repos", icone, className, disabled, type = "button", ...reste }: PropsBouton) {
+export function Bouton({ children, variante = "principal", taille = "grand", large = false, etat = "repos", icone, appelle = false, className, disabled, type = "button", ...reste }: PropsBouton) {
   return (
     <button
       {...reste}
@@ -30,6 +32,7 @@ export function Bouton({ children, variante = "principal", taille = "grand", lar
         taille !== "grand" && `bp-bouton--${taille}`,
         large && "bp-bouton--large",
         etat === "fait" && "bp-bouton--fait",
+        appelle && "bp-bouton--appelle",
         className,
       )}
     >

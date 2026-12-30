@@ -1,21 +1,31 @@
 /* La carte à explorer. La fenêtre prend toute la place ; la fiche d’une case se pose dessous. */
-.bp-carte-plateau { position: relative; flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; background: var(--c-nuit); }
+.bp-carte-plateau { position: relative; flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; background: var(--sol-lilas); }
 .bp-carte-plateau__cadre { position: relative; flex: 1 1 0; min-height: 150px; }
 .bp-carte-plateau__fenetre { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; }
 .bp-carte-plateau__fenetre:active { cursor: grabbing; }
 .bp-carte-plateau__feuille { position: absolute; top: 0; left: 0; visibility: hidden; transform-origin: 0 0; pointer-events: none; }
 .bp-carte-plateau__feuille .bp-mini-carte { border-radius: 0; overflow: visible; }
 
-.bp-carte-plateau__outils { position: absolute; right: var(--e-2); bottom: var(--e-2); display: flex; flex-direction: column; gap: var(--e-2); }
+/* Une seule rangée en bas, sous le pouce : où est le Blink à gauche, de quoi regarder de plus près à droite. */
+.bp-carte-plateau__outils { position: absolute; left: var(--e-2); right: var(--e-2); bottom: var(--e-2); display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--e-2); pointer-events: none; }
+.bp-carte-plateau__vue { display: flex; gap: var(--e-2); border-radius: var(--r-pastille); background: var(--papier); box-shadow: var(--ombre-tranche-calme); pointer-events: auto; }
 .bp-carte-plateau__outils button {
-  width: 56px; min-height: 56px; padding: 2px; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  border: 3px solid var(--c-trait); border-radius: var(--r-bouton); background: var(--c-nuit); color: var(--c-lampe);
-  font: 700 16px/1 var(--police-texte); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  min-width: 48px; height: 48px; padding: 0 0 2px; display: flex; align-items: center; justify-content: center; gap: 6px;
+  border: 0; border-radius: var(--r-pastille); background: transparent; color: var(--encre);
+  font: 800 18px/1 var(--police-titre); white-space: nowrap;
+  cursor: pointer; pointer-events: auto; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transform-origin: 50% 100%; transition: transform var(--d-moyen) var(--courbe-rebond);
 }
-.bp-carte-plateau__outils button:active { background: var(--surface); }
-.bp-carte-plateau__outils .bp-carte-plateau__blink { border-color: var(--c-blink); }
+.bp-carte-plateau__outils button:active { transform: scale(0.9); transition: transform 60ms ease-out; }
+/* Le jaune du chemin tracé sur la carte, et l’œil où il mène. */
+.bp-carte-plateau__outils .bp-carte-plateau__blink { padding: 0 var(--e-4) 3px var(--e-3); background: var(--c-blink); box-shadow: var(--ombre-tranche-calme); }
+/* Le mot d’accueil : la même pastille que les boutons, en haut, loin des cases où l’on va. Il part au premier toucher. */
+.bp-carte-plateau__aide { position: absolute; left: 50%; top: var(--e-2); translate: -50% 0; margin: 0; padding: 8px var(--e-4) 11px; border-radius: var(--r-pastille); background: var(--papier); box-shadow: var(--ombre-tranche-calme); color: var(--encre); font: 800 18px/1.2 var(--police-titre); white-space: nowrap; pointer-events: none; animation: bp-saute 420ms 500ms var(--courbe-ressort) backwards; }
+[data-sortie] > .bp-carte-plateau__aide { animation: bp-ferme 180ms var(--courbe-paupiere) forwards; }
 
 /* Au clavier ou au lecteur d’écran : un bouton par case utile, visible seulement quand il a le focus. */
-.bp-carte-plateau__reperes { position: absolute; left: var(--e-2); right: 72px; top: var(--e-2); height: 0; margin: 0; padding: 0; list-style: none; }
-.bp-carte-plateau__reperes button { position: absolute; left: 0; top: 0; max-width: 100%; padding: var(--e-3) var(--e-4); border: 0; border-radius: var(--r-bouton); background: var(--c-lampe); color: var(--c-nuit); font: 700 17px/1.25 var(--police-texte); text-align: left; }
+.bp-carte-plateau__reperes { position: absolute; left: var(--e-2); right: var(--e-2); top: var(--e-2); height: 0; margin: 0; padding: 0; list-style: none; }
+.bp-carte-plateau__reperes button { position: absolute; left: 0; top: 0; max-width: 100%; padding: var(--e-3) var(--e-4); border: 0; border-radius: var(--r-champ); background: var(--encre); color: var(--papier); font: 800 17px/1.25 var(--police-titre); text-align: left; }
 .bp-carte-plateau__reperes button:not(:focus) { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+
+@media (prefers-reduced-motion: reduce) { .bp-carte-plateau__outils button { transition: none; } .bp-carte-plateau__aide { animation: none; } }

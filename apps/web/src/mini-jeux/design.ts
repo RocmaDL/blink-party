@@ -1,10 +1,11 @@
 // Contrôle automatique, volontairement simple, des règles de DESIGN.md vérifiables dans le code d’un mini-jeu web
 // (`apps/web/src/mini-jeux/**`, fichiers .css et .tsx, et les pages HTML des jeux en iframe) :
 //   jaune-blink   : #FFD23F est réservé au Blink (jamais dans un mini-jeu) ;
-//   mouvement     : on n’anime que `transform` et `opacity` (transitions et @keyframes) ;
+//   mouvement     : on n’anime que `transform` (ou `translate`, `scale`, `rotate`) et `opacity` (transitions et @keyframes) ;
 //   texte-tele    : pas de texte de moins de 36 px sur la télé ;
 //   cible-tactile : pas de bouton de moins de 48 px sur le téléphone.
-//   couleur, police, ombre, rayon : jamais de valeur en dur, un jeton de src/styles/tokens.css ;
+//   couleur, police, ombre, rayon : jamais de valeur en dur, un jeton de src/styles/tokens.css, et un rayon s’emploie seul ;
+//                   pas de color-mix, inconnu de la télé, sauf dans ce qui n’est qu’au téléphone ;
 //   balise        : pas de <button>, <input>… brut dans un jeu React : le composant de src/composants ;
 //   classe        : un jeu n’emploie que ses propres classes (pas « bp-… », ni celles de la télé ou du téléphone) ;
 //   copie         : pas de composant de la bibliothèque recopié, pas de code repris d’un autre mini-jeu.
@@ -25,7 +26,7 @@ export interface ProblemeDesign {
   message: string;
 }
 
-const AUTORISES_MOUVEMENT = new Set(["transform", "opacity", "none", "transform-origin"]);
+const AUTORISES_MOUVEMENT = new Set(["transform", "translate", "scale", "rotate", "opacity", "none", "transform-origin"]);
 const TEXTE_TELE_MIN = 36;
 const CIBLE_MIN = 48;
 
@@ -164,16 +165,20 @@ export function verifierFichier(nom: string, contenu: string): ProblemeDesign[] 
   // 5. Valeurs en dur : elles viennent des jetons
   const code = sansCommentaires(nom, contenu);
   const jeton = (quoi: string) => `${quoi} : prendre un jeton de src/styles/tokens.css`;
+  const couleurEnDur = (quoi: string) => `${jeton(`couleur en dur « ${quoi} »`)}, var(--texte), var(--papier), var(--sol) ou var(--joueur). Les pigments var(--c-…) sont aux dessins`;
   for (const m of code.matchAll(/(?<![&\w-])#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b|\b(?:rgb|hsl|hwb|lab|lch|oklab|oklch)a?\(/gi)) {
     const i = m.index ?? 0;
     if (/^#ffd23f/i.test(m[0]) || /^rgba?\(\s*255\s*,\s*210\s*,\s*63\b/.test(code.slice(i, i + 30))) continue; // déjà signalé : jaune-blink
     const suite = /[;{}]/.exec(code.slice(i));
     if (!estTsx && suite?.[0] === "{") continue; // sélecteur #identifiant
     if (/(?:href|xlinkHref|id|htmlFor)=["'{`]*$/.test(code.slice(Math.max(0, i - 14), i))) continue; // ancre
-    ajouter(i, "couleur", `${jeton(`couleur en dur « ${m[0].replace("(", "(…)")} »`)}, var(--c-…) ou var(--j-…)`);
+    ajouter(i, "couleur", couleurEnDur(m[0].replace("(", "(…)")));
   }
   for (const m of code.matchAll(/\b(?:color|background(?:-color|Color)?|fill|stroke|border(?:-color|Color)?|fillStyle|strokeStyle)\s*[:=]\s*["'{`]*[^;"'`}\n]*?\b(white|black|red|green|blue|yellow|orange|purple|pink|gr[ae]y|gold|silver|cyan|magenta|brown|navy|teal|lime|violet|indigo|crimson|tomato)\b/gi)) {
-    ajouter(m.index ?? 0, "couleur", `${jeton(`couleur en dur « ${m[1]} »`)}, var(--c-…) ou var(--j-…)`);
+    ajouter(m.index ?? 0, "couleur", couleurEnDur(m[1] as string));
+  }
+  for (const m of code.matchAll(/\bcolor-mix\(/g)) {
+    if (zoneDe(m.index ?? 0) !== "telephone") ajouter(m.index ?? 0, "couleur", "color-mix : la télé (Chromium 108) ne le connaît pas, la couleur manquerait. Prendre un jeton");
   }
   for (const m of code.matchAll(/\b(?:font-family|fontFamily)\s*:\s*["'`]?([^;}\n]+)/g)) {
     if (!/var\(--police-|inherit/.test(m[1] as string)) ajouter(m.index ?? 0, "police", `${jeton("police en dur")}, var(--police-titre), var(--police-texte) ou var(--police-code)`);
@@ -185,12 +190,13 @@ export function verifierFichier(nom: string, contenu: string): ProblemeDesign[] 
     if (/\d(?:px|em)\s+[a-z]/i.test(m[2] as string)) ajouter(m.index ?? 0, "police", "police en dur dans un canvas : hote.jeton(\"police-texte\")");
   }
   for (const m of code.matchAll(/\b(?:box-shadow|text-shadow|boxShadow|textShadow)\s*:\s*["'`]?([^;}\n]+)/g)) {
-    if (!/^(?:none|inherit|var\(--ombre-[\w-]+\))\s*["'`]?,?\s*$/.test((m[1] as string).trim())) ajouter(m.index ?? 0, "ombre", `${jeton("ombre en dur")}, var(--ombre-relief). Aucune ombre floue`);
+    if (!/^(?:none|inherit|var\(--ombre-[\w-]+\))\s*["'`]?,?\s*$/.test((m[1] as string).trim())) ajouter(m.index ?? 0, "ombre", `${jeton("ombre en dur")}, var(--ombre-tranche). Aucune ombre floue`);
   }
   for (const m of code.matchAll(/\b(?:drop-shadow|blur)\(/g)) ajouter(m.index ?? 0, "ombre", "flou ou ombre portée : trop coûteux sur une télé, aplats seulement (DESIGN.md)");
   for (const m of code.matchAll(/\b(?:border(?:-(?:top|bottom)-(?:left|right))?-radius|border(?:(?:Top|Bottom)(?:Left|Right))?Radius)\s*:\s*["'`]?([^;"'`}\n]+)/g)) {
     const valeur = (m[1] as string).replace(/var\([^)]*\)/g, "").replace(/\b50%/g, "");
     if (/[1-9]/.test(valeur)) ajouter(m.index ?? 0, "rayon", `${jeton(`rayon en dur « ${(m[1] as string).trim()} »`)}, var(--r-champ), --r-bouton, --r-carte, --r-panneau ou --r-pastille`);
+    else if (/var\(--r-/.test(m[0]) && !/^border-?radius\s*:\s*["'`]?var\([^()]*\)\s*(?:!important\s*)?$/i.test(m[0])) ajouter(m.index ?? 0, "rayon", `rayon composé « ${m[0].trim()} » : les jetons sont elliptiques, le navigateur jetterait la ligne. Un seul, dans border-radius`);
   }
   return problemes;
 }
@@ -271,6 +277,7 @@ function classesTsx(code: string): { nom: string; index: number }[] {
       const avant = valeur.slice(0, t.index ?? 0);
       if (/[=!]==?\s*$/.test(avant)) continue;
       const brut = t[2] as string;
+      if (/[,?:]|&&|\|\|/.test(brut)) continue; // du code entre deux chaînes, pas une liste de classes
       const suivant = valeur[(t.index ?? 0) + 1 + brut.length];
       for (const c of brut.matchAll(/\S+/g)) {
         const colleDevant = t[1] === "}" && c.index === 0;

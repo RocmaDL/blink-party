@@ -4,7 +4,13 @@ import { BandeauTour } from "./BandeauTour";
 export const exemples: Exemple[] = [
   { nom: "Un joueur joue", surface: "tele", variante: "tour", Rendu: ({ joueur }) => <BandeauTour joueur={joueur} /> },
   { nom: "Un joueur joue, avec la consigne", surface: "tele", variante: "tour", Rendu: ({ joueurs }) => <BandeauTour joueur={joueurs[2]} consigne="Il vise quelqu’un" /> },
-  { nom: "Tout le monde joue", surface: "tele", variante: "tous", Rendu: ({ joueurs }) => <BandeauTour variante="tous" repondu={2} attendus={joueurs.length} /> },
+  {
+    nom: "Tout le monde joue : la consigne, et ceux qu’on attend",
+    surface: "tele",
+    variante: "tous",
+    Rendu: ({ joueurs }) => <BandeauTour variante="tous" consigne="Répondez sur vos téléphones" joueurs={joueurs} faits={new Set([joueurs[1]?.id ?? "", joueurs[2]?.id ?? ""])} />,
+  },
+  { nom: "Tout le monde joue, sans montrer qui a répondu", surface: "tele", variante: "tous", Rendu: ({ joueurs }) => <BandeauTour variante="tous" consigne="Votez sur vos téléphones" repondu={2} attendus={joueurs.length} /> },
   { nom: "Personne ne joue", surface: "tele", variante: "attente", Rendu: () => <BandeauTour variante="attente" consigne="On découvre la réponse" /> },
   { nom: "À moi", surface: "telephone", variante: "tour", Rendu: ({ joueur }) => <BandeauTour joueur={joueur} moi consigne="Vise un joueur, ou toi." /> },
   { nom: "Au tour d’un autre", surface: "telephone", variante: "tour", Rendu: ({ joueurs }) => <BandeauTour joueur={joueurs[0]} moi={false} /> },

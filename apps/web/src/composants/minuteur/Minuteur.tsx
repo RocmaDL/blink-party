@@ -23,7 +23,7 @@ export interface PropsMinuteur {
 /** Un minuteur discret se montre pour les dernières secondes, pas avant (spécification du 28/12/2026, §1). */
 const DISCRET_MS = 10_000;
 
-/** Temps restant : une barre qui se vide, ou les secondes en chiffres. */
+/** Temps restant : une barre qui se vide, ou les secondes dans un œil qui se ferme. */
 export function Minuteur({ variante = "barre", finA, ...reste }: PropsMinuteur) {
   if (finA === null) return null;
   return variante === "chiffre" ? <Chiffre finA={finA} {...reste} /> : <Barre key={reste.dureeMs === undefined ? finA : "fixe"} finA={finA} {...reste} />;
@@ -51,14 +51,17 @@ function Barre({ finA, maintenant, dureeMs, urgentMs = 3000, discret = false, et
   );
 }
 
-function Chiffre({ finA, maintenant, urgentMs = 5000, discret = false, etiquette = "Temps restant" }: PropsActif) {
+function Chiffre({ finA, maintenant, dureeMs, urgentMs = 5000, discret = false, etiquette = "Temps restant" }: PropsActif) {
   // Valeur juste dès la première image : le chiffre ne saute pas à son arrivée.
   const [auDepart] = useState(() => Math.max(0, Math.ceil((finA - maintenant()) / 1000)));
   const secondes = useCompteARebours(finA, maintenant) ?? auDepart;
+  // La paupière est ouverte au départ (ou quand un minuteur discret apparaît) et fermée à la dernière seconde.
+  const total = Math.max(1, discret ? DISCRET_MS / 1000 : dureeMs !== undefined ? dureeMs / 1000 : auDepart);
   if (discret && secondes * 1000 > DISCRET_MS) return <span className="bp-minuteur-chiffre bp-minuteur-chiffre--cache" aria-hidden="true">10</span>;
   return (
     <span className={classes("bp-minuteur-chiffre", secondes * 1000 <= urgentMs && "bp-minuteur-chiffre--urgent")} role="timer" aria-label={`${etiquette}\u00a0: ${secondes} secondes`}>
       {secondes}
+      <i className="bp-minuteur-chiffre__paupiere" style={{ transform: `scaleY(${1 - Math.min(1, Math.max(0, secondes - 1) / total)})` }} />
     </span>
   );
 }

@@ -1,26 +1,37 @@
-/* Onglets : la barre du bas. L’onglet ouvert a la couleur du joueur et un trait au-dessus : pas la couleur seule. */
-.bp-onglets {
-  flex: 0 0 auto; display: flex; gap: var(--e-1); width: 100%;
-  padding: var(--e-1) var(--e-2) calc(var(--e-1) + var(--bas-sur, 0px));
-  background: var(--c-rue); border-top: 3px solid var(--trait-discret);
-}
+/* Onglets : trois touches posées en bas de la feuille. Celle qui est ouverte a la couleur du joueur et du relief, et sa forme
+   glisse de l’une à l’autre. */
+.bp-onglets { position: relative; flex: 0 0 auto; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: var(--e-2); width: 100%; }
 .bp-onglets__onglet {
-  position: relative; flex: 1 1 0; min-width: 0; min-height: 60px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  padding: var(--e-1); border: 0; border-radius: var(--r-bouton);
-  background: transparent; color: var(--texte-doux);
-  font: 700 16px/1.15 var(--police-texte); cursor: pointer;
+  position: relative; min-width: 0; min-height: 76px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  padding: 4px 4px 8px; border: 0; border-radius: var(--r-touche);
+  background: var(--creux); color: var(--texte); box-shadow: var(--ombre-tranche-calme);
+  font: 800 18px/1.1 var(--police-titre); cursor: pointer;
   touch-action: manipulation; -webkit-tap-highlight-color: transparent;
 }
-.bp-onglets__onglet:active { background: var(--surface); }
-.bp-onglets__onglet--ouvert { background: var(--joueur); color: var(--joueur-texte); }
-.bp-onglets__onglet--ouvert:active { background: var(--joueur); }
-.bp-onglets__onglet--ouvert::before { content: ""; position: absolute; top: -7px; left: 30%; right: 30%; height: 4px; border-radius: var(--r-pastille); background: var(--c-lampe); }
-.bp-onglets__icone { position: relative; display: inline-flex; font-size: 22px; }
+.bp-onglets__curseur {
+  position: absolute; z-index: 1; top: 0; bottom: 0; left: 0; width: calc((100% - (var(--n) - 1) * var(--e-2)) / var(--n));
+  border-radius: var(--r-touche); background: var(--joueur); box-shadow: var(--ombre-tranche); pointer-events: none;
+  transform: translateX(calc(var(--i) * (100% + var(--e-2)))); transition: transform 360ms var(--courbe-feuille);    /* sans rebond : à deux onglets, il sortait de l’écran */
+}
+.bp-onglets__icone, .bp-onglets__mot { position: relative; z-index: 2; transition: transform var(--d-moyen) var(--courbe-rebond); }
+.bp-onglets__icone { display: inline-flex; font-size: 26px; }
+.bp-onglets__onglet:active .bp-onglets__icone { transform: scale(0.84); transition: transform 60ms ease-out; }
+.bp-onglets__onglet--ouvert .bp-onglets__icone { transform: scale(1.1); }
 .bp-onglets__mot { max-width: 100%; overflow-wrap: anywhere; text-align: center; }
 .bp-onglets__compte {
-  position: absolute; left: calc(100% - 6px); top: -7px; min-width: 22px; height: 22px; padding: 0 5px;
+  position: absolute; left: calc(100% - 6px); top: -8px; min-width: 26px; height: 26px; padding: 0 6px;
   display: grid; place-items: center; border-radius: var(--r-pastille);
-  background: var(--c-lampe); color: var(--c-nuit); font: 800 16px/1 var(--police-texte);
+  background: var(--encre); color: var(--papier); font: 800 17px/1 var(--police-titre);
 }
-.bp-onglets__signal { position: absolute; left: calc(100% - 3px); top: -4px; width: 14px; height: 14px; border: 3px solid var(--c-rue); border-radius: 50%; background: var(--c-lampe); box-sizing: content-box; }
+/* Quelque chose attend ici : une pupille qui cligne. */
+.bp-onglets__signal { position: absolute; left: calc(100% - 4px); top: -6px; width: 16px; height: 16px; border-radius: 50%; background: var(--encre); animation: bp-onglets-signal 1.6s var(--courbe-paupiere) infinite; }
+@keyframes bp-onglets-signal { 0%, 60%, 100% { transform: none; } 78% { transform: scaleY(0.12); } }
+
+/* iPhone SE : la barre rend 16 px à la page. */
+@media (max-height: 600px) { .bp-onglets__onglet { min-height: 62px; font-size: 17px; } .bp-onglets__icone { font-size: 23px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .bp-onglets__curseur, .bp-onglets__icone, .bp-onglets__mot { transition: none; }
+  .bp-onglets__signal { animation: none; }
+}

@@ -1,0 +1,44 @@
+/* L’équipe sur sa colline, au bas de la télé, jusqu’aux bords de l’écran : `--bord-x` et `--bord-y` disent de combien sortir de
+   la zone d’un mini-jeu (l’hôte les donne). */
+.bp-colline { position: absolute; left: var(--bord-x, 0px); right: var(--bord-x, 0px); bottom: var(--bord-y, 0px); height: 260px; pointer-events: none; }
+.bp-colline__sol { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--sol-vif); }
+.bp-colline__equipe { list-style: none; position: absolute; inset: 0 var(--e-7); margin: 0; padding: 0; }
+.bp-colline__joueur { position: absolute; left: var(--x); bottom: calc(44px + var(--y)); --pion: 204px; margin-left: calc(var(--pion) / -2); display: flex; }
+/* Il respire (`transform`). Il a joué : il se dresse d’un bond (`translate`). */
+.bp-colline__joueur > .bp-pion-joueur { transform-origin: 50% 100%; animation: bp-colline-respire 1.7s var(--delai) ease-in-out infinite alternate; transition: translate 620ms var(--courbe-ressort); }
+.bp-colline__joueur--fait > .bp-pion-joueur { translate: 0 -38px; }
+.bp-colline .bp-pion-joueur__coche { top: -6%; right: -8%; bottom: auto; width: 64px; height: 64px; }
+
+/* Un mot au-dessus de la tête : tout le monde se serre dans la zone sûre. Qui a joué bondit, retombe, et le mot saute à sa place. */
+.bp-colline--mots .bp-colline__equipe { inset: 0 var(--e-9); }
+.bp-colline--mots:has(> ul > :nth-child(7)) .bp-colline__joueur { --pion: 188px; --mot: 56px; }
+.bp-colline__mot { position: absolute; left: 50%; bottom: calc(100% + 2px); translate: -50% 0; font: 800 var(--mot, var(--tv-chiffre))/1 var(--police-titre); white-space: nowrap; transform-origin: 50% 100%; animation: bp-saute 520ms calc(540ms + var(--delai) / 4) var(--courbe-ressort) backwards; }
+.bp-colline__joueur--fait.bp-colline__joueur--mot > .bp-pion-joueur { translate: none; animation: bp-colline-respire 1.7s var(--delai) ease-in-out infinite alternate, bp-colline-bond 700ms calc(100ms + var(--delai) / 4) backwards; }
+
+/* Quelque chose tout en haut : la colline monte, l’équipe se serre au pied, et ses mots restent dessous. */
+.bp-colline--haute { height: 456px; }
+.bp-colline--haute .bp-colline__equipe { translate: 0 28px; }
+/* `max-content` : sans lui, ce qui dépasse la moitié de l’écran se coupe ou se décentre. */
+.bp-colline__sommet { position: absolute; left: 50%; bottom: 436px; translate: -50% 0; width: max-content; }
+/* Un objet s’y pose ; un texte flotte au-dessus. */
+.bp-colline__sommet > .bp-bloc-titre { padding-bottom: var(--e-8); }
+
+/* De la musique : la tête marque le temps, un pion après l’autre. */
+.bp-colline--danse .bp-colline__joueur > .bp-pion-joueur { animation: bp-colline-danse 1.12s calc(var(--delai) / -2) linear infinite; }
+
+@keyframes bp-colline-respire { from { transform: none; } to { transform: scale(1.03, 0.96); } }
+@keyframes bp-colline-bond {
+  from, 70%, to { translate: 0 0; animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 1); }
+  34% { translate: 0 -76px; animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4); }
+  84% { translate: 0 -12px; animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4); }
+}
+@keyframes bp-colline-danse {
+  from, to { transform: rotate(-6deg) scale(1.04, 0.94); animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 1); }
+  25% { transform: translateY(-9px) scale(0.98, 1.03); animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4); }
+  50% { transform: rotate(6deg) scale(1.04, 0.94); animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 1); }
+  75% { transform: translateY(-9px) scale(0.98, 1.03); animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bp-colline .bp-colline__joueur > .bp-pion-joueur, .bp-colline__mot { animation: none; }
+  .bp-colline__joueur > .bp-pion-joueur { transition: none; }
+}

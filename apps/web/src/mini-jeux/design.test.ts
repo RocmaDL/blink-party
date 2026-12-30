@@ -51,15 +51,21 @@ describe("contrôle DESIGN : le détecteur", () => {
     assert.deepEqual(regles("a.css", ".x { color: #FFD23F; } /* design-ok: */"), ["jaune-blink"]);
   });
 
-  it("refuse une couleur en dur, accepte les jetons et les mélanges de jetons", () => {
+  it("refuse une couleur en dur et dit quel rôle prendre, accepte les jetons", () => {
     assert.deepEqual(regles("a.css", ".x { background: #0e1652; }"), ["couleur"]);
     assert.deepEqual(regles("a.css", ".x { background: rgb(1 2 3 / 40%); }"), ["couleur"]);
     assert.deepEqual(regles("a.css", ".x { color: white; }"), ["couleur"]);
     assert.deepEqual(regles("a.tsx", 'const a = <path fill="#fff" />;'), ["couleur"]);
     assert.deepEqual(regles("a.html", '<script>ctx.fillStyle = "#FFF3D6";</script>'), ["couleur"]);
-    assert.deepEqual(regles("a.css", ".x { color: var(--c-lampe); background: color-mix(in srgb, var(--c-rue) 80%, transparent); fill: currentColor; }"), []);
+    assert.deepEqual(regles("a.css", ".x { color: var(--texte); background: var(--papier); fill: currentColor; }"), []);
     assert.deepEqual(regles("a.css", "/* #fff */ #abc:hover { color: inherit; }"), []);
     assert.deepEqual(regles("a.tsx", 'const a = <a href="#add">1&#39;</a>; // #fff'), []);
+    for (const couleur of ["#0e1652", "white"]) assert.match(d.verifierFichier("a.css", `.x { color: ${couleur}; }`)[0]!.message, /var\(--texte\)/);
+  });
+
+  it("refuse color-mix là où la télé le lirait : elle ne le connaît pas, et la couleur manquerait", () => {
+    const css = ".x { background: color-mix(in srgb, var(--joueur) 80%, transparent); }";
+    assert.deepEqual(["tele-duel.css", "duel.css", "telephone-duel.css"].map((f) => regles(f, css)), [["couleur"], ["couleur"], []]);
   });
 
   it("refuse une police, une ombre et un rayon en dur", () => {
@@ -69,10 +75,17 @@ describe("contrôle DESIGN : le détecteur", () => {
     assert.deepEqual(regles("a.css", ".x { font: 700 20px/1 var(--police-texte); font-family: inherit; }"), []);
     assert.deepEqual(regles("a.css", ".x { box-shadow: 0 4px 12px var(--c-rue); }"), ["ombre"]);
     assert.deepEqual(regles("a.css", ".x { filter: blur(4px); }"), ["ombre"]);
-    assert.deepEqual(regles("a.css", ".x { box-shadow: var(--ombre-relief); }"), []);
+    assert.deepEqual(regles("a.css", ".x { box-shadow: var(--ombre-tranche); }"), []);
     assert.deepEqual(regles("a.css", ".x { border-radius: 14px; }"), ["rayon"]);
     assert.deepEqual(regles("a.tsx", "const s = { borderRadius: 12 };"), ["rayon"]);
-    assert.deepEqual(regles("a.css", ".x { border-radius: 50%; } .y { border-radius: var(--r-carte) var(--r-carte) 0 0; }"), []);
+    assert.deepEqual(regles("a.css", ".x { border-radius: 50%; } .y { border-radius: var(--r-carte); }"), []);
+    assert.deepEqual(regles("a.tsx", 'const s = { borderRadius: "var(--r-carte)" };'), []);
+  });
+
+  it("refuse un rayon composé : les jetons sont elliptiques, le navigateur jetterait la ligne", () => {
+    assert.deepEqual(regles("a.css", ".x { border-radius: var(--r-carte) var(--r-carte) 0 0; }"), ["rayon"]);
+    assert.deepEqual(regles("a.css", ".x { border-top-left-radius: var(--r-carte); }"), ["rayon"]);
+    assert.deepEqual(regles("a.tsx", 'const s = { borderRadius: "var(--r-carte) 50%" };'), ["rayon"]);
   });
 });
 
@@ -109,6 +122,12 @@ describe("contrôle DESIGN : la bibliothèque de composants", () => {
     assert.match(p[0]!.message, /<Bouton>/);
     assert.match(p[1]!.message, /mj-gabarit/);
     assert.deepEqual(controler({ "duel/a.css": ".bp-bouton { color: inherit; }" }).map((x) => x.regle), ["classe"]);
+  });
+
+  it("ne prend pas pour une classe le code écrit entre deux chaînes de classes(…)", () => {
+    const zone = { "duel/a.css": ".du-zone { display: grid; } .du-zone--actif { opacity: 1; }" };
+    assert.deepEqual(controler({ ...zone, "duel/index.tsx": 'const a = (actif: boolean) => <div className={classes("du-zone", actif && "du-zone--actif")} />;\n' }), []);
+    assert.deepEqual(controler({ ...zone, "duel/index.tsx": 'const a = (actif: boolean) => <div className={classes("du-zone", actif && "du-absente")} />;\n' }).map((x) => x.regle), ["classe"]);
   });
 
   it("repère un composant refait sous un autre nom, sauf s’il s’appuie sur la bibliothèque", () => {

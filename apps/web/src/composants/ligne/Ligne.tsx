@@ -11,7 +11,7 @@ export interface PropsLigne {
   /** À droite : un état, un prix, un Bouton `compact`. */
   fin?: ReactNode;
   variante?: "pleine" | "nue";
-  /** `fait` : bordure claire. `partiel` : fond relevé. Toujours avec un mot dans la ligne qui dit la même chose. */
+  /** `fait` : la ligne se remplit de la couleur du joueur. `partiel` : la même, pâle. Toujours avec un mot dans la ligne qui dit la même chose. */
   accent?: "aucun" | "partiel" | "fait";
   /** Rend toute la ligne tactile. */
   surAppui?: () => void;

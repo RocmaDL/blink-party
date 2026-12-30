@@ -14,7 +14,7 @@ const ICONES: Record<NonNullable<PropsMessage["variante"]>, NomIcone> = { info: 
 export function Message({ variante = "info", children }: PropsMessage) {
   return (
     <p className={classes("bp-message", `bp-message--${variante}`)} role={variante === "erreur" ? "alert" : "status"}>
-      <Icone nom={ICONES[variante]} />
+      <span className="bp-message__signe"><Icone nom={ICONES[variante]} /></span>
       <span>{children}</span>
     </p>
   );

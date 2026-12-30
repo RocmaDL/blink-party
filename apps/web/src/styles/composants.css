@@ -8,87 +8,47 @@
 */
 @import "../composants/index.css";
 
-/* ---------- Base ---------- */
+/* ---------- Base ----------
+   La télé a un sol, le téléphone a la couleur de son joueur. Sur l’un et l’autre, ce qu’on lit est à l’encre ; ce qu’on
+   touche est posé sur du papier. */
 .bp-tele, .bp-tel {
-  font-family: var(--police-texte);
+  font-family: var(--police-texte); font-weight: 500;
   color: var(--texte);
   -webkit-font-smoothing: antialiased;
   font-synthesis: none;
 }
-.bp-tele { background: var(--fond); font-size: var(--tv-texte); line-height: 1.25; }
-.bp-tel { background: var(--fond-profond); font-size: var(--tel-texte); line-height: var(--interligne-texte); }
-.bp-titre { font-family: var(--police-titre); font-weight: 800; line-height: var(--interligne-titre); letter-spacing: var(--approche-titre); text-wrap: balance; }
-.bp-chiffre { font-family: var(--police-titre); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.bp-tele { background: var(--sol); font-size: var(--tv-texte); line-height: 1.2; }
+.bp-tel { background: var(--joueur); font-size: var(--tel-texte); line-height: var(--interligne-texte); }
+
+/* Posés sur la couleur d’un joueur, un gris ou un rouge ne se lisent plus (2,3:1) : tout passe à l’encre. */
+.bp-tel, .bp-couleur { --texte-doux: var(--encre); --perte: var(--encre); --erreur: var(--encre); --trait: rgb(14 22 82 / 0.22); }
+/* Le papier : la feuille du téléphone, une carte. Les gris et le rouge y reviennent. */
+.bp-papier { --texte-doux: var(--encre-douce); --perte: #C22312; --erreur: #C22312; --trait: #C9D3FF; background: var(--papier); color: var(--texte); }
+
 .bp-tel :focus-visible, .bp-tele :focus-visible { outline: 4px solid var(--focus); outline-offset: 3px; }
+
+/* La feuille d’un écran du téléphone : elle monte du bas, son bord haut est une paupière. Un pion peut dépasser derrière. */
+.bp-tel-feuille { position: relative; z-index: 1; flex: 1 0 auto; display: flex; flex-direction: column; min-width: 0; padding: 34px var(--tel-marge) calc(var(--e-4) + var(--bas-sur, 0px)); border-radius: var(--r-feuille); }
 
 /* Bouton du dé : un disque géant dans la zone du pouce */
 .bp-bouton-de {
   width: var(--tel-bouton-de); height: var(--tel-bouton-de);
-  border-radius: 50%; border: 4px solid var(--c-nuit);
+  border-radius: 50%; border: 0;
   background: var(--joueur); color: var(--joueur-texte);
-  box-shadow: 0 10px 0 var(--c-rue);
+  box-shadow: var(--ombre-tranche-grande);
   display: grid; place-items: center; gap: var(--e-2);
-  font: 800 24px/1 var(--police-titre);
-  transition-property: transform, box-shadow; transition-duration: var(--d-instant);
+  font: 800 32px/1 var(--police-titre);
+  transition: transform var(--d-moyen) var(--courbe-ressort);
 }
-.bp-bouton-de:active { transform: translateY(8px); box-shadow: 0 2px 0 var(--c-rue); }
-
-/* ---------- En-tête du joueur (téléphone) ----------
-   Le téléphone prend la couleur du joueur : on sait à qui il est d’un coup d’œil. */
-.bp-entete {
-  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--e-3);
-  padding: var(--e-3) var(--tel-marge);
-  background: var(--joueur); color: var(--joueur-texte);
-  border-bottom: 3px solid var(--c-nuit);
-}
-.bp-entete--bouton {
-  width: 100%; border: 0; text-align: left; font: inherit; cursor: pointer;
-}
-.bp-entete__pseudo { font: 800 20px/1.1 var(--police-titre); }
-.bp-entete__tour { font: 700 var(--tel-label)/1 var(--police-texte); }
+.bp-bouton-de:active { transform: translateY(6px) scale(0.95); transition: transform 70ms ease-out; }
+/* Il fait de l’œil deux fois, puis se tait (Bouton `appelle`). */
+.bp-bouton-de--appelle:not(:active) { animation: bp-bouton-appel 1.8s 1.2s 2 cubic-bezier(0.45, 0, 0.55, 1); }
+@media (prefers-reduced-motion: reduce) { .bp-bouton-de--appelle:not(:active) { animation: none; } }
 
 /* ---------- Compteurs (pièces, Blinks) ---------- */
 .bp-compteur { display: inline-flex; align-items: center; gap: var(--e-2); }
 .bp-compteur svg { width: 1.5em; height: auto; flex: none; }
-.bp-compteur__valeur { font: 800 var(--tel-chiffre)/1 var(--police-titre); font-variant-numeric: tabular-nums; }
-.bp-compteur__nom { font-size: var(--tel-label); color: var(--texte-doux); }
-
-/* ---------- Objet d’inventaire (3 cases au plus) ---------- */
-.bp-objets { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--e-3); }
-.bp-objet {
-  min-height: 104px; padding: var(--e-3) var(--e-2);
-  border: 3px solid var(--c-trait); border-radius: var(--r-carte);
-  background: var(--surface);
-  display: grid; justify-items: center; align-content: center; gap: var(--e-2);
-  font: 700 var(--tel-label)/1.15 var(--police-texte); text-align: center; color: var(--texte);
-}
-.bp-objet[aria-pressed="true"] { border-color: var(--joueur); box-shadow: inset 0 0 0 3px var(--joueur); }
-.bp-objet--vide { border-style: dashed; background: transparent; color: var(--texte-doux); }
-
-/* ---------- Fenêtre de 10 s (choix d’objet) ---------- */
-.bp-chrono { height: 12px; border-radius: var(--r-pastille); background: var(--surface); overflow: hidden; }
-.bp-chrono > i { display: block; height: 100%; background: var(--joueur); transform-origin: left; animation: bp-chrono 10s linear forwards; }
-@keyframes bp-chrono { to { transform: scaleX(0); } }
-
-/* ---------- Étiquette de pseudo au-dessus d’un pion (télé) ----------
-   Pastille pleine de la couleur du joueur, texte nuit, 36 px au moins. */
-.bp-etiquette {
-  display: inline-block; height: var(--tv-etiquette-h); padding: 0 18px;
-  border: 4px solid var(--c-nuit); border-radius: var(--r-pastille);
-  background: var(--joueur); color: var(--c-nuit);
-  font: 700 var(--tv-min)/44px var(--police-texte);
-  white-space: nowrap; max-width: 12ch; overflow: hidden; text-overflow: ellipsis;
-}
 
 /* ---------- Code de partie (lobby télé) ----------
    Alphabet sans caractères ambigus : pas de O/0, I/1/L, S/5, B/8, Z/2. */
-.bp-code { font: 700 var(--tv-code)/1 var(--police-code); letter-spacing: 0.08em; color: var(--c-lampe); }
-
-/* ---------- Bandeau d’événement (récap express) ---------- */
-.bp-bandeau {
-  display: inline-flex; align-items: center; gap: 18px;
-  padding: 14px 28px; border-radius: var(--r-pastille);
-  background: var(--c-lampe); color: var(--c-nuit);
-  font: 700 var(--tv-texte)/1.1 var(--police-texte);
-  box-shadow: 0 6px 0 var(--c-rue);
-}
+.bp-code { font: 800 var(--tv-code)/1 var(--police-code); letter-spacing: 0.06em; color: var(--encre); }

@@ -46,11 +46,11 @@ Champs de `init` :
 | `joueur` | Téléphone seulement : `{ id, pseudo, astre, couleur }` |
 | `langue` | `"fr"` |
 | `reduireMouvements` | `true` si le navigateur demande moins de mouvement (`prefers-reduced-motion: reduce`) |
-| `taille` | `{ largeur, hauteur }` de l’iframe en pixels CSS, au moment de `init`. Aucun message ne signale un redimensionnement |
+| `taille` | `{ largeur, hauteur }` de l’iframe en pixels CSS, au moment de `init`. Télé : 1728 × 972, la zone sûre, sans barre (876 de haut à l’essai). Aucun message ne signale un redimensionnement |
 | `decalageHorloge` | Heure du serveur moins `Date.now()`, en ms, au moment de `init` |
 | `vitesseHorloge` | 1 en partie ; 2 ou 4 dans la page de développement « jouer seul » |
 | `finA` | Fin de la sous-phase en cours (heure du serveur) ou `null` |
-| `jetons` | Les valeurs du système de design (`apps/web/src/styles/tokens.css`), sans les deux tirets, prêtes à l’emploi : `{ "c-nuit": "#0E1652", "r-carte": "22px"… }` |
+| `jetons` | Les valeurs du système de design (`apps/web/src/styles/tokens.css`), sans les deux tirets, prêtes à l’emploi : `{ "encre": "#0E1652", "papier": "#FFFFFF", "sol": "#94DAFF"… }` |
 
 `pause` et `reprise` sont informatifs : le serveur continue. Le jeu peut suspendre ses animations et son rendu.
 
@@ -59,7 +59,7 @@ Champs de `init` :
 | `type` | Champs | Effet |
 | --- | --- | --- |
 | `pret` | aucun | L’hôte rend le jeu visible, envoie la vue et la phase |
-| `envoyer` | `message` : valeur JSON, 2 Ko au plus | Téléphone : transmis au module serveur comme message du joueur. Télé : ignoré |
+| `envoyer` | `message` : valeur JSON, 2 Ko au plus | Téléphone : transmis au module serveur comme message du joueur. Télé : ignoré |
 | `son` | `id` : chaîne de 1 à 40 caractères | Télé : joue ce son du cœur s’il figure dans `sons` du manifeste. Téléphone : ignoré |
 | `erreur` | `texte` : chaîne, tronquée à 200 caractères | L’hôte l’écrit dans la console et affiche l’écran de repli |
 
@@ -72,10 +72,10 @@ L’hôte vérifie chaque message (`lireMessageJeu`) et **ignore sans réponse**
 | Message `envoyer` | 2048 octets (JSON, UTF-8) : la même limite que le serveur | `MESSAGE_MAX_OCTETS` |
 | Enveloppe jeu → hôte, `envoyer` compris | 4096 octets | `ENVELOPPE_MAX_OCTETS` |
 | Débit | 10 messages par seconde, au-delà le surplus est ignoré. Une seule fenêtre d’une seconde, partagée entre `envoyer` et `son`, remise à zéro à chaque chargement de la page | `DEBIT_MAX_PAR_SECONDE` |
-| Délai de `pret` | 10 s par défaut, réglable avec `delaiPretMs` dans le manifeste (l’exemple Godot met 30 s) | `DELAI_PRET_MS` |
+| Délai de `pret` | 10 s par défaut, réglable avec `delaiPretMs` dans le manifeste (l’exemple Godot met 30 s) | `DELAI_PRET_MS` |
 | Texte d’`erreur` | 200 caractères | `TEXTE_ERREUR_MAX` |
 
-Le serveur applique ensuite ses propres contrôles : 2 Ko, 10 messages par seconde et par joueur, schéma `messages`.
+Le serveur applique ensuite ses propres contrôles : 2 Ko, 10 messages par seconde et par joueur, schéma `messages`.
 
 ## 6. Repli
 
@@ -130,7 +130,7 @@ Un fichier, sans dépendance : `/mini-jeux/sdk/blink-hote.js`. Exemple complet�
 | `signalerErreur(texte)` | Envoie `erreur` : l’hôte passe au repli |
 | `maintenant()` | Heure du serveur estimée (section 8) |
 | `init()` | Le message `init` reçu, ou `null` avant |
-| `jeton(nom)` | Valeur d’un jeton de design : `hote.jeton("c-lampe")`. Chaîne vide avant `init` ou si le nom est inconnu |
+| `jeton(nom)` | Valeur d’un jeton de design : `hote.jeton("encre")`. Chaîne vide avant `init` ou si le nom est inconnu |
 
 Tous les rappels sont facultatifs. **Une exception dans un rappel est attrapée et envoyée comme `erreur`** (« nomDuRappel : message ») : l’hôte affiche alors le repli. Un `surVue` doit donc supporter toute vue que le module serveur peut envoyer.
 
@@ -155,7 +155,7 @@ Installation : copier le dossier `addons/blink_mini_jeu/` dans le projet Godot 
 | `signaler_erreur(texte)` | Envoie `erreur` |
 | `maintenant_ms()` | Heure du serveur estimée (section 8) |
 | `jeton(nom)` | Valeur d’un jeton de design, en chaîne : `jeton("r-carte")`. Vide avant `init` ou si le nom est inconnu |
-| `couleur(nom, repli)` | Couleur d’un jeton : `couleur("c-nuit")`. `repli` sert avant `init` et dans l’éditeur |
+| `couleur(nom, repli)` | Couleur d’un jeton : `couleur("encre")`. `repli` sert avant `init` et dans l’éditeur |
 | `simuler_message(texte)` | Traite un message de l’hôte donné en JSON : pour les tests et l’éditeur |
 
 Propriétés : `actif` (vrai dans un navigateur), `init` (dernier `init` reçu).
@@ -184,17 +184,21 @@ Un jeu en iframe suit le même système de design que les jeux React, sans recop
 <link rel="stylesheet" href="/mini-jeux/sdk/blink.css">
 ```
 
-Elle apporte les polices, les jetons (`var(--c-nuit)`, `var(--r-carte)`…) et les classes des composants : `<button type="button" class="bp-bouton">Envoyer</button>`. Les classes de chaque composant se lisent dans son dossier, `apps/web/src/composants/<composant>/`. À la réception d’`init`, le SDK pose la classe `bp-tele` ou `bp-tel` sur `<body>`, ce qui choisit les tailles de la télé ou du téléphone, et la couleur du joueur dans `var(--joueur)`.
+Elle apporte les polices, les jetons (`var(--encre)`, `var(--papier)`, `var(--r-carte)`…) et les classes des composants : `<button type="button" class="bp-bouton">Envoyer</button>`. Les classes de chaque composant se lisent dans son dossier, `apps/web/src/composants/<composant>/`. À la réception d’`init`, le SDK pose la classe `bp-tele` ou `bp-tel` sur `<body>`, ce qui choisit les tailles de la télé ou du téléphone, et la couleur du joueur dans `var(--joueur)`.
 
-**Canvas.** `ctx.fillStyle = hote.jeton("c-lampe")`, et `hote.jeton("police-texte")` pour la police.
+**Couleurs.** Prenez un rôle, pas un pigment : `encre` pour écrire, `papier` et `creux` pour les blocs, `sol` pour le fond. L’iframe est transparente : sans fond à elle, elle laisse voir celui du site, le sol du jeu à la télé (`sol` dans le registre) et la couleur du joueur au téléphone. À la télé, le jeton `sol` arrive avec la couleur du jeu : `hote.jeton("sol")` dans un canvas, `BlinkMiniJeu.couleur("sol")` dans Godot. Au téléphone, il ne suit pas le joueur : laissez le fond transparent, ou prenez le jeton `j-<couleur du joueur>`.
 
-**Godot.** Les couleurs arrivent avec `init` : dessinez après `init_recu`, avec `BlinkMiniJeu.couleur("c-nuit")`. L’exemple `principale.gd` fait ainsi. Les polices sont à copier dans le projet Godot depuis `apps/web/public/mini-jeux/sdk/polices/` (`.woff2`, licence OFL jointe).
+**Le menu du téléphone.** Il reste en haut à droite, et la page du jeu commence sous lui : tout son cadre est à vous.
+
+**Canvas.** `ctx.fillStyle = hote.jeton("encre")`, et `hote.jeton("police-texte")` pour la police.
+
+**Godot.** Les couleurs arrivent avec `init` : dessinez après `init_recu`, avec `BlinkMiniJeu.couleur("encre")`. L’exemple `principale.gd` fait ainsi. Les polices sont à copier dans le projet Godot depuis `apps/web/public/mini-jeux/sdk/polices/` (`.woff2`, licence OFL jointe).
 
 Une couleur, une police, une ombre ou un rayon écrit en dur dans une page HTML de jeu fait échouer `npm run test -w @blink/web`. Le code GDScript n’est pas contrôlé.
 
 ## Export Godot
 
-Le projet d’outils `outils/mini-jeu-godot/` contient le module, l’exemple de télé « Cibles » et un préréglage d’export `Web` sans threads (`variant/thread_support=false` dans `export_presets.cfg`), rendu `gl_compatibility`, zone de 1728 × 876 (la zone du jeu sous la barre de la télé).
+Le projet d’outils `outils/mini-jeu-godot/` contient le module, l’exemple de télé « Cibles » et un préréglage d’export `Web` sans threads (`variant/thread_support=false` dans `export_presets.cfg`), rendu `gl_compatibility`. Sa fenêtre est réglée sur 1728 × 972, la zone sûre de la télé, et la scène s’étend toute seule si la place change (`window/stretch/aspect="expand"`).
 
 ```bash
 bash outils/mini-jeu-godot/exporter.sh

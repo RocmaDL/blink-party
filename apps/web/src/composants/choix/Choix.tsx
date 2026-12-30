@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { classes } from "../classes";
+import { Icone } from "../icone/Icone";
 
 export interface OptionChoix<T extends string | number> {
   valeur: T;
@@ -32,8 +33,17 @@ const LETTRES = "ABCDEF";
 /** Une réponse à prendre parmi quelques-unes. */
 export function Choix<T extends string | number>({ etiquette, options, valeur, surChoix, variante = "rangee", colonnes, verrouille = false, remplir = "couvrir" }: PropsChoix<T>) {
   const n = colonnes ?? (variante === "rangee" ? options.length : variante === "reponses" ? 1 : 2);
+  const choisie = options.findIndex((o) => o.valeur === valeur);
+  // Sur une seule rangée, la couleur ne saute pas d’une option à l’autre : elle glisse.
+  const glisse = variante === "rangee" && n === options.length;
   return (
-    <div className={classes("bp-choix", `bp-choix--${variante}`, verrouille && "bp-choix--verrouille", remplir === "contenir" && "bp-choix--contenir")} role="group" aria-label={etiquette} style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
+    <div
+      className={classes("bp-choix", `bp-choix--${variante}`, glisse && "bp-choix--glisse", verrouille && "bp-choix--verrouille", remplir === "contenir" && "bp-choix--contenir")}
+      role="group"
+      aria-label={etiquette}
+      style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, ["--n" as string]: n, ["--i" as string]: choisie }}
+    >
+      {glisse && choisie >= 0 && <i className="bp-choix__curseur" aria-hidden="true" />}
       {options.map((o, i) => (
         <button key={o.valeur} type="button" className="bp-choix__option" aria-pressed={valeur === o.valeur} disabled={o.desactivee || verrouille} onClick={() => surChoix(o.valeur)}>
           {variante === "reponses" && (
@@ -45,6 +55,7 @@ export function Choix<T extends string | number>({ etiquette, options, valeur, s
             <span>{o.libelle}</span>
             {o.detail && <small>{o.detail}</small>}
           </span>
+          {i === choisie && <span className="bp-choix__coche" aria-hidden="true"><Icone nom="coche" /></span>}
         </button>
       ))}
     </div>

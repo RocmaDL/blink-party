@@ -1,24 +1,29 @@
 /* Un joueur : astre et couleur ensemble, jamais la couleur seule. */
-.bp-pion-joueur { --cote: var(--pion, 40px); display: inline-flex; align-items: center; gap: var(--e-2); min-width: 0; }
-.bp-tele .bp-pion-joueur { --cote: var(--pion, 64px); gap: var(--e-3); }
-.bp-pion-joueur__pion { position: relative; flex: none; display: block; width: var(--cote); height: var(--cote); transition: transform var(--d-court) var(--courbe-rebond); }
+.bp-pion-joueur { --cote: var(--pion, 48px); display: inline-flex; align-items: center; gap: var(--e-2); min-width: 0; }
+.bp-tele .bp-pion-joueur { --cote: var(--pion, 84px); gap: var(--e-3); }
+.bp-pion-joueur__pion { position: relative; flex: none; display: block; width: var(--cote); height: var(--cote); transform-origin: 50% 100%; transition: transform 420ms var(--courbe-ressort); }
 /* La boîte du pion fixe sa taille en ligne : ici, c’est la surface (télé ou téléphone) qui décide. */
 .bp-pion-joueur__pion > .pion-boite { width: 100% !important; height: 100% !important; }
-.bp-pion-joueur--coche .bp-pion-joueur__pion { transform: translateY(-6%); }
+/* Il a joué : il se dresse, la coche saute dans son coin. `--coche-bas` la remonte quand le pion est posé sur du blanc. */
+.bp-pion-joueur--coche .bp-pion-joueur__pion { transform: translateY(-5%) scale(1.04); }
 .bp-pion-joueur__coche {
-  position: absolute; right: -12%; bottom: -10%; width: 50%; height: 50%; display: grid; place-items: center;
-  border-radius: 50%; background: var(--c-lampe); color: var(--c-nuit); outline: 3px solid var(--c-nuit);
-  animation: bp-pion-joueur-coche 260ms var(--courbe-rebond) both;
+  position: absolute; right: -10%; bottom: var(--coche-bas, -8%); width: 44%; height: 44%; display: grid; place-items: center;
+  border-radius: 50%; background: var(--encre); color: var(--papier);
+  animation: bp-pion-joueur-coche 460ms var(--courbe-ressort) both;
 }
-.bp-pion-joueur__coche .bp-icone { width: 76%; height: 76%; stroke-width: 4; }
-@keyframes bp-pion-joueur-coche { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: none; } }
+.bp-pion-joueur__coche .bp-icone { width: 70%; height: 70%; stroke-width: 4; }
+/* La comète n’a rien en haut à droite : là où la coche se pose en haut, elle descend jusqu’à son corps. */
+:is(.bp-ecran-centre__pion, .bp-colline, .duel) .bp-pion-joueur--comete .bp-pion-joueur__coche { translate: -36% 42%; }
+/* Sur les sols de la télé, un disque blanc se voit de plus loin. */
+.bp-tele .bp-pion-joueur__coche { background: var(--papier); color: var(--encre); }
+@keyframes bp-pion-joueur-coche { from { transform: scale(0); } to { transform: none; } }
 
-.bp-pion-joueur__nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 var(--tel-texte)/1.2 var(--police-texte); }
+.bp-pion-joueur__nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 var(--tel-texte)/1.2 var(--police-titre); }
 .bp-tele .bp-pion-joueur__nom { font-size: var(--tv-texte); }
 
-/* Pseudo dans une pastille à la couleur du joueur, texte nuit. */
-.bp-pion-joueur--pastille .bp-pion-joueur__nom { padding: var(--e-1) var(--e-3); border-radius: var(--r-pastille); background: var(--joueur); color: var(--c-nuit); }
-.bp-tele .bp-pion-joueur--pastille .bp-pion-joueur__nom { padding: var(--e-1) 18px; font-size: var(--tv-min); }
+/* Pseudo dans une pastille à la couleur du joueur, texte à l’encre. */
+.bp-pion-joueur--pastille .bp-pion-joueur__nom { padding: var(--e-1) var(--e-4); border-radius: var(--r-pastille); background: var(--joueur); color: var(--encre); }
+.bp-tele .bp-pion-joueur--pastille .bp-pion-joueur__nom { padding: 6px var(--e-5); font-size: var(--tv-min); }
 
 .bp-pion-joueur--colonne { flex-direction: column; text-align: center; }
 .bp-pion-joueur--colonne .bp-pion-joueur__nom { max-width: 100%; }

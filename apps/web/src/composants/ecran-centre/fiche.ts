@@ -11,6 +11,6 @@ export const fiche: Fiche = {
     resultat: "Un verdict ou un rang, en géant.",
   },
   etats: ["repos", "perte"],
-  pasPour: "Un écran avec une action (Gabarit). Un message court au-dessus d’un champ (Message).",
+  pasPour: "Une réponse à donner (Gabarit, DemandeAction). Un message court au-dessus d’un champ (Message).",
   motsCles: ["reponse envoyee", "intro", "attente", "rang", "verdict"],
 };

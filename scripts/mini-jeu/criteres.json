@@ -23,7 +23,7 @@
       "groupe": "Contrat",
       "par": "tests",
       "titre": "Règles de DESIGN.md dans le code",
-      "regle": "Jetons de couleur et de police, composants de la bibliothèque, mouvement en `transform` et `opacity`.",
+      "regle": "Jetons de couleur et de police, composants de la bibliothèque, mouvement en `transform` (ou `translate`, `scale`, `rotate`) et `opacity`.",
       "comment": "Lecture du code web du jeu (`design.ts`).",
       "corriger": "Le message donne le fichier, la ligne et le composant ou le jeton à prendre."
     },
@@ -212,7 +212,7 @@
       "groupe": "Écrans",
       "par": "navigateur",
       "titre": "Texte lisible au téléphone",
-      "regle": "15 px au moins, mesuré à l’écran.",
+      "regle": "16 px au moins, mesuré à l’écran.",
       "comment": "Taille réelle de chaque texte sur iPhone SE et Android étroit.",
       "corriger": "Prendre `--tel-label` ou plus."
     },
@@ -275,7 +275,7 @@
       "groupe": "Écrans",
       "par": "navigateur",
       "titre": "Animations fluides",
-      "regle": "`transform` et `opacity` seulement, 40 animations à la fois au plus.",
+      "regle": "`transform` (ou `translate`, `scale`, `rotate`) et `opacity` seulement, 40 animations à la fois au plus.",
       "comment": "Animations en cours sur chaque écran.",
       "corriger": "Remplacer une largeur ou une couleur animée par `transform` ou `opacity`."
     },

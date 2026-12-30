@@ -35,6 +35,18 @@ const DESSINS = {
     </>
   ),
   enregistrer: <path d="M12 3.5v11.5M7 10.5l5 5 5-5M4.5 20.5h15" {...TRAIT} strokeWidth={2.6} />,
+  tele: (
+    <>
+      <rect x="2.4" y="4.2" width="19.2" height="12.8" rx="2.6" {...TRAIT} strokeWidth={2.4} />
+      <path d="M8 20.6h8" {...TRAIT} strokeWidth={2.4} />
+    </>
+  ),
+  telephone: (
+    <>
+      <rect x="6.2" y="2.4" width="11.6" height="19.2" rx="2.8" {...TRAIT} strokeWidth={2.4} />
+      <path d="M10.7 18.2h2.6" {...TRAIT} strokeWidth={2.4} />
+    </>
+  ),
   bas: <path d="m6 9 6 6 6-6" {...TRAIT} />,
   haut: <path d="m6 15 6-6 6 6" {...TRAIT} />,
   gauche: <path d="m15 6-6 6 6 6" {...TRAIT} />,
@@ -45,7 +57,7 @@ export type NomIcone = keyof typeof DESSINS;
 export const NOMS_ICONES = Object.keys(DESSINS) as NomIcone[];
 
 export interface PropsIcone {
-  /** `coche`, `croix`, `plus`, `moins`, `alerte`, `info`, `carte`, `autre`, `sac`, `ticket`, `viser`, `enregistrer`, `bas`, `haut`, `gauche`, `droite`. */
+  /** `coche`, `croix`, `plus`, `moins`, `alerte`, `info`, `carte`, `autre`, `sac`, `ticket`, `viser`, `enregistrer`, `tele`, `telephone`, `bas`, `haut`, `gauche`, `droite`. */
   nom: NomIcone;
   /** Côté en pixels. Par défaut, la taille du texte autour (1,2 em). */
   taille?: number;

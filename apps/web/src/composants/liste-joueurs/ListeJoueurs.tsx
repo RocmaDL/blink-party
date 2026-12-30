@@ -29,7 +29,7 @@ export function ListeJoueurs({ lignes, etiquette, variante = "cartes", chargee =
   return (
     <ul className={classes("bp-liste-joueurs", variante !== "cartes" && `bp-liste-joueurs--${variante}`, chargee && "bp-liste-joueurs--chargee")} aria-label={etiquette}>
       {lignes.map(({ joueur, statut, valeur, accent }, i) => (
-        <li key={joueur.id ?? joueur.pseudo}>
+        <li key={joueur.id ?? joueur.pseudo} style={{ ["--joueur" as string]: `var(--j-${joueur.couleur})` }}>
           {variante === "rangee" ? (
             <PionJoueur joueur={joueur} coche={accent === "fait"} statut={statut} delai={(i * 0.3) % 1} />
           ) : (

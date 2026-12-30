@@ -14,10 +14,10 @@
  *     hote.pret();
  *     hote.envoyer({ cible: 3 });         // téléphone seulement : message vers le module serveur
  *     hote.jouerSon("piece_gain");        // télé seulement : son du cœur déclaré dans le manifeste
- *     ctx.fillStyle = hote.jeton("c-lampe"); // canvas : une valeur du système de design
+ *     ctx.fillStyle = hote.jeton("encre"); // canvas : une valeur du système de design
  *   </script>
  *
- * Design : lier <link rel="stylesheet" href="/mini-jeux/sdk/blink.css"> pour les polices, les jetons (var(--c-nuit)) et
+ * Design : lier <link rel="stylesheet" href="/mini-jeux/sdk/blink.css"> pour les polices, les jetons (var(--encre)) et
  * les classes de la bibliothèque (bp-bouton, bp-panneau…). À l’init, le SDK pose les jetons sur la page, la classe
  * `bp-tele` ou `bp-tel` sur <body> et la couleur du joueur dans var(--joueur).
  *
@@ -125,7 +125,7 @@
       maintenant: function () {
         return heureServeurAInit + (Date.now() - heureLocaleAInit) * vitesse;
       },
-      /** Valeur d’un jeton de design, pour un canvas : jeton("c-nuit") → "#0E1652". Vide avant `init` ou si inconnu. */
+      /** Valeur d’un jeton de design, pour un canvas : jeton("encre") → "#0E1652". Vide avant `init` ou si inconnu. */
       jeton: function (nom) {
         return (init && init.jetons && init.jetons[nom]) || "";
       },

@@ -1,4 +1,4 @@
-// Le clavier commun : les 26 lettres, les lettres repérées, la touche Envoyer.
+// Le clavier commun : les 26 lettres, les dix chiffres, les lettres repérées, la touche Envoyer.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
@@ -18,6 +18,10 @@ describe("Clavier maison", () => {
     assert.equal(etiquettes(html).filter((e) => e.length === 1).sort().join(""), "ABCDEFGHIJKLMNOPQRSTUVWXYZ");
     assert.deepEqual(etiquettes(html).slice(-2), ["Effacer la dernière lettre", "Envoyer le mot"]);
     assert.doesNotMatch(html, /<input|<textarea/);
+  });
+
+  it("a les dix chiffres du pavé, dans l’ordre du téléphone", () => {
+    assert.deepEqual(etiquettes(rendre({ variante: "chiffres" })), [..."123456789", "Effacer le dernier chiffre", "0", "Envoyer"]);
   });
 
   it("dit les lettres à repérer, et seulement elles", () => {

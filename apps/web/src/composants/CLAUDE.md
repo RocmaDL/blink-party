@@ -30,10 +30,12 @@ Un dossier `src/composants/<nom-en-kebab>/`, quatre fichiers :
 
 - **Télé et téléphone.** Tailles du téléphone d’abord, puis la télé sous `.bp-tele .bp-<nom>`. Le composant s’adapte à
   l’endroit où il est posé, sans prop.
-- **Jetons seulement** (`src/styles/tokens.css`) : `var(--c-…)`, `var(--r-…)`, `var(--ombre-…)`, `var(--police-…)`. Une
-  valeur manque : l’ajouter dans `tokens.css`, pas dans le composant.
+- **Jetons seulement** (`src/styles/tokens.css`). Couleur : un rôle (`--texte`, `--papier`, `--creux`, `--sol`, `--joueur`),
+  jamais un pigment `--c-…`, qui est la couleur d’un dessin. Forme : un seul `--r-…`, jamais composé. Tranche `--ombre-…`,
+  police `--police-…`. Une valeur manque : l’ajouter dans `tokens.css`, pas dans le composant.
 - **Tailles** : texte de 36 px au moins sur la télé (`--tv-min`), cibles de 48 px au moins au téléphone.
-- **Mouvement** : `transform` et `opacity`, arrêt sous `prefers-reduced-motion`.
+- **Mouvement** : `transform`, `translate`, `scale`, `rotate` et `opacity`, arrêt sous `prefers-reduced-motion`. Les gestes
+  partagés (ouvrir, fermer, sauter, cligner) sont dans `src/styles/mouvement.css` : les prendre avant d’écrire une `@keyframes`.
 - **États** : repos, appui, désactivé, attente, erreur, quand ils ont un sens. La couleur ne porte jamais seule une
   information : une forme, un signe ou un mot avec elle.
 - **Lecteurs d’écran** : un vrai `<button>`, `<label>`, `<ol>` ; un nom pour chaque icône seule.
@@ -43,7 +45,7 @@ Un dossier `src/composants/<nom-en-kebab>/`, quatre fichiers :
 
 Tout élément visible par les joueurs apparaît aussi dans `/dev/vitrine`, avec sa fiche (`DESIGN.md`, section 10). Un
 composant y figure par son `fiche.ts`, rien de plus. Une icône (`DESSINS` d’`Icone`), un jeton ajouté à `tokens.css` ou
-un fichier d’asset demande une entrée dans `src/dev/vitrine/fiches.ts` ; un nouvel écran, une modale ou une alerte, un scénario
+un fichier d’asset demande une entrée dans `src/dev/vitrine/fiches.ts` ; un nouvel écran, une modale ou une alerte, un scénario
 `/apercu`. `src/dev/vitrine/vitrine.test.ts` le vérifie pour les fichiers, les jetons et les icônes.
 
 ## Avant de finir

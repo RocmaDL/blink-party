@@ -1,3 +1,5 @@
+import { Blink } from "../../da";
+import { Bouton } from "../bouton/Bouton";
 import type { Exemple } from "../types";
 import { EcranCentre } from "./EcranCentre";
 
@@ -17,7 +19,7 @@ export const exemples: Exemple[] = [
     surface: "telephone",
     variante: "envoye",
     Rendu: ({ joueur }) => (
-      <EcranCentre variante="envoye" joueur={joueur} geant={42}>
+      <EcranCentre variante="envoye" joueur={joueur} coche geant={42}>
         Réponse envoyée. Regarde la télé.
       </EcranCentre>
     ),
@@ -39,6 +41,17 @@ export const exemples: Exemple[] = [
     Rendu: () => (
       <EcranCentre surtitre="Extrait 7" geant="Raté" ton="perte" note="Doris Day">
         <b>Here Comes Santa Claus</b>
+      </EcranCentre>
+    ),
+  },
+  { nom: "La télé parle d’abord", surface: "telephone", variante: "resultat", Rendu: () => <EcranCentre geant="…" /> },
+  {
+    nom: "Un dessin et un bouton",
+    surface: "telephone",
+    variante: "resultat",
+    Rendu: () => (
+      <EcranCentre visuel={<Blink largeur={180} />} titre="Partie introuvable" bas={<Bouton large>Saisir un code</Bouton>}>
+        Vérifie le code sur la télé.
       </EcranCentre>
     ),
   },

@@ -1,27 +1,65 @@
-/* Écran du téléphone sans action : une seule chose à lire, au centre. */
+/* Rien à faire, ou presque. Au téléphone : le pion en grand sur sa couleur, et une seule chose à lire, sur la feuille. */
 .bp-ecran-centre {
-  box-sizing: border-box; flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: var(--e-3);
-  padding: var(--e-5) var(--tel-marge); overflow-y: auto; text-align: center;
-  font: 400 var(--tel-texte)/var(--interligne-texte) var(--police-texte); color: var(--texte);
+  box-sizing: border-box; flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; text-align: center;
+  font: 500 20px/1.35 var(--police-texte); color: var(--texte);
 }
 .bp-ecran-centre p { margin: 0; }
-.bp-ecran-centre__texte { max-width: 34ch; text-wrap: pretty; }
+/* Le pion prend toute la hauteur libre, et la feuille lui mange les pieds. */
+.bp-ecran-centre__pion { --pion: min(94cqh, 66cqw, 280px); flex: 1 1 0; min-height: 96px; width: 100%; container-type: size; display: flex; align-items: flex-end; justify-content: center; margin-bottom: -24px; transform-origin: 50% 100%; animation: bp-ecran-centre-respire 1.9s ease-in-out infinite alternate; }
+.bp-ecran-centre__pion .bp-pion-joueur__coche { top: 6%; right: -6%; bottom: auto; width: 27%; height: 27%; }
+.bp-ecran-centre__feuille {
+  position: relative; z-index: 1; box-sizing: border-box; flex: 0 0 auto; min-height: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-3);
+  padding: 40px var(--tel-marge) calc(var(--e-5) + var(--bas-sur, 0px)); border-radius: var(--r-feuille);
+}
+.bp-ecran-centre__feuille:first-child { flex: 1 0 auto; border-radius: 0; }
+.bp-ecran-centre__texte { max-width: 28ch; text-wrap: balance; }
+/* Le score, la bonne réponse, un titre : la police des mots courts, comme dans Gabarit. */
+.bp-ecran-centre b { font-family: var(--police-titre); font-weight: 800; }
 .bp-ecran-centre .bp-ecran-centre__texte > p + p { margin-top: var(--e-2); }
-.bp-ecran-centre .bp-ecran-centre__doux { max-width: 34ch; color: var(--texte-doux); }
-.bp-ecran-centre .bp-ecran-centre__titre { margin: 0; font: 800 var(--tel-titre)/var(--interligne-titre) var(--police-titre); letter-spacing: var(--approche-titre); text-wrap: balance; }
-.bp-ecran-centre__geant { max-width: 100%; font: 800 var(--tel-geant)/1 var(--police-titre); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.bp-ecran-centre .bp-ecran-centre__doux { max-width: 30ch; color: var(--texte-doux); text-wrap: balance; }
+.bp-ecran-centre .bp-ecran-centre__titre { margin: 0; font: 800 clamp(34px, 11vw, 46px)/var(--interligne-titre) var(--police-titre); text-wrap: balance; overflow-wrap: anywhere; }
+/* « 2e » fait 180 px de haut, « Descendu » se contente de la largeur. */
+.bp-ecran-centre__geant { max-width: 100%; font: 800 clamp(28px, calc((100vw - 2 * var(--tel-marge)) / (var(--signes, 6) * 0.62)), min(24svh, 180px))/1 var(--police-titre); overflow-wrap: anywhere; }
 .bp-ecran-centre__geant--perte { color: var(--perte); }
+/* « … » : la police le dessine en trois carrés. Ici, trois pupilles qui clignent. */
+.bp-ecran-centre__attente { display: flex; gap: var(--e-5); }
+.bp-ecran-centre__attente i { width: 32px; height: 32px; border-radius: 50%; background: currentColor; animation: bp-cligne 1.6s var(--courbe-paupiere) infinite; }
+.bp-ecran-centre__attente i:nth-of-type(2) { animation-delay: 160ms; }
+.bp-ecran-centre__attente i:nth-of-type(3) { animation-delay: 320ms; }
+/* Un dessin à la place du pion. */
+.bp-ecran-centre__visuel { flex: 1 1 0; min-height: 96px; display: flex; align-items: center; justify-content: center; padding: var(--e-3) 0; }
+.bp-ecran-centre__visuel > * { max-width: 70vw; max-height: 100%; }
+/* L’action reste sous le pouce, les mots se centrent au-dessus. */
+.bp-ecran-centre__bas { align-self: stretch; display: flex; flex-direction: column; gap: var(--e-3); margin-top: auto; padding-top: var(--e-4); }
+.bp-ecran-centre__feuille:has(> .bp-ecran-centre__bas) { padding-bottom: calc(var(--e-4) + var(--bas-sur, 0px)); }
+.bp-ecran-centre__feuille:has(> .bp-ecran-centre__bas) > :first-child:not(.bp-ecran-centre__bas) { margin-top: auto; }
 
-.bp-tele .bp-ecran-centre { height: 100%; gap: var(--e-5); font-size: var(--tv-texte); }
+/* Dans un Gabarit, la feuille et le pion sont déjà là : il ne reste que les mots. */
+.bp-gabarit .bp-ecran-centre { overflow: visible; }
+.bp-gabarit .bp-ecran-centre__pion { display: none; }
+.bp-gabarit .bp-ecran-centre__visuel { flex: 0 1 auto; }
+.bp-gabarit .bp-ecran-centre__feuille { flex: 1 0 auto; min-height: 0; padding: 0; border-radius: 0; background: none; }
+
+.bp-tele .bp-ecran-centre { height: 100%; justify-content: center; font-size: var(--tv-texte); }
+.bp-tele .bp-ecran-centre__pion { --pion: 100cqh; flex: 0 1 380px; margin-bottom: var(--e-5); }
+.bp-tele .bp-ecran-centre__feuille { flex: none; min-height: 0; gap: var(--e-5); padding: 0; border-radius: 0; background: none; }
 .bp-tele .bp-ecran-centre .bp-ecran-centre__titre { font-size: var(--tv-titre); }
+.bp-tele .bp-ecran-centre__visuel { flex: 0 1 380px; margin-bottom: var(--e-5); }
 .bp-tele .bp-ecran-centre__geant { font-size: var(--tv-affiche); }
+.bp-tele .bp-ecran-centre__bas { align-items: center; }
 
-/* La réponse est partie : le pion saute une fois, le nombre arrive juste après. */
-.bp-ecran-centre--envoye .bp-ecran-centre__pion { animation: bp-ecran-centre-saut 520ms var(--courbe-rebond) both; }
-.bp-ecran-centre--envoye .bp-ecran-centre__geant, .bp-ecran-centre--resultat .bp-ecran-centre__geant { animation: bp-ecran-centre-arrivee var(--d-moyen) var(--courbe-rebond) both; }
-@keyframes bp-ecran-centre-saut { 0% { transform: scale(0.8); } 45% { transform: translateY(-14px) scale(1.06, 0.98); } 100% { transform: none; } }
-@keyframes bp-ecran-centre-arrivee { from { opacity: 0; transform: scale(0.7); } to { opacity: 1; transform: none; } }
+/* La réponse est partie : le pion saute une fois, le mot géant arrive juste après. */
+.bp-ecran-centre--envoye .bp-ecran-centre__pion { animation: bp-ecran-centre-saut 620ms var(--courbe-sortie) both, bp-ecran-centre-respire 1.9s 700ms ease-in-out infinite alternate; }
+.bp-ecran-centre__geant { animation: bp-ecran-centre-arrivee 560ms 80ms var(--courbe-ressort) both; }
+@keyframes bp-ecran-centre-saut { 0% { transform: scale(1.1, 0.84); } 40% { transform: translateY(-15%) scale(0.95, 1.08); } 72% { transform: scale(1.05, 0.93); } 100% { transform: none; } }
+@keyframes bp-ecran-centre-arrivee { from { opacity: 0; transform: scale(0.4); } 30% { opacity: 1; } to { opacity: 1; transform: none; } }
+@keyframes bp-ecran-centre-respire { from { transform: none; } to { transform: scale(1.025, 0.965); } }
+
+@media (max-height: 600px) {
+  .bp-ecran-centre { font-size: 18px; }
+  .bp-ecran-centre__feuille { gap: var(--e-2); padding-top: 34px; padding-bottom: calc(var(--e-4) + var(--bas-sur, 0px)); }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .bp-ecran-centre__pion, .bp-ecran-centre .bp-ecran-centre__geant { animation: none; }
+  .bp-ecran-centre .bp-ecran-centre__pion, .bp-ecran-centre .bp-ecran-centre__geant, .bp-ecran-centre__attente i { animation: none; }
 }

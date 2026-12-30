@@ -5,9 +5,10 @@
 // Frappe à deux pouces : chaque doigt a son propre `pointerdown`, et la lettre part à l’appui, pas au relâchement.
 
 import { memo, useCallback, useEffect, useRef, type PointerEvent, type ReactNode } from "react";
+import { classes } from "../classes";
 
-/** Les rangées AZERTY. Effacer finit la troisième ; Envoyer tient la quatrième. */
-const RANGEES = ["AZERTYUIOP", "QSDFGHJKLM", "WXCVBN"] as const;
+/** AZERTY : Effacer finit la troisième rangée, Envoyer tient la quatrième. Chiffres : Effacer, 0 et Envoyer la partagent. */
+const RANGEES = { lettres: ["AZERTYUIOP", "QSDFGHJKLM", "WXCVBN"], chiffres: ["123", "456", "789"] } as const;
 
 /** Effacer tenu : la première répétition, puis les suivantes. */
 const TENU_MS = 420;
@@ -95,9 +96,10 @@ export interface ReperesClavier {
 }
 
 export interface PropsClavier {
+  variante?: "lettres" | "chiffres";
   /** Le mot peut partir. Sinon la touche se grise, mais prévient quand même `surEnvoyer`, au jeu de décider. */
   peutEnvoyer: boolean;
-  /** Une lettre de A à Z, sans accent, dès que le doigt se pose. Garder la même fonction d’un rendu à l’autre. */
+  /** Une lettre de A à Z, sans accent, ou un chiffre, dès que le doigt se pose. Garder la même fonction d’un rendu à l’autre. */
   surLettre: (lettre: string) => void;
   /** Retire la dernière lettre. Se répète tant que la touche est tenue. */
   surEffacer: () => void;
@@ -107,7 +109,8 @@ export interface PropsClavier {
   reperes?: ReperesClavier;
 }
 
-export function Clavier({ peutEnvoyer, surLettre, surEffacer, surEnvoyer, reperes }: PropsClavier) {
+export function Clavier({ variante = "lettres", peutEnvoyer, surLettre, surEffacer, surEnvoyer, reperes }: PropsClavier) {
+  const chiffres = variante === "chiffres";
   const cadre = useRef<HTMLDivElement>(null);
   // Safari : seul un écouteur non passif empêche le zoom au double appui, la loupe et le menu de l’appui long.
   useEffect(() => {
@@ -123,24 +126,25 @@ export function Clavier({ peutEnvoyer, surLettre, surEffacer, surEnvoyer, repere
   const effacer = useCallback(() => surEffacer(), [surEffacer]);
 
   return (
-    <div ref={cadre} className="bp-clavier" data-clavier-maison="" role="group" aria-label="Clavier du jeu">
-      {RANGEES.map((rangee, r) => [
+    <div ref={cadre} className={classes("bp-clavier", chiffres && "bp-clavier--chiffres")} data-clavier-maison="" role="group" aria-label="Clavier du jeu">
+      {RANGEES[variante].map((rangee, r) => [
         ...[...rangee].map((l, i) => {
           const repere = reperes?.lettres.includes(l) ? reperes : null;
           return (
-            <Touche key={l} genre="lettre" valeur={l} etiquette={repere ? `${l}, ${repere.dit}` : l} surAppui={surLettre} decalee={r === 2 && i === 0}>
+            <Touche key={l} genre="lettre" valeur={l} etiquette={repere ? `${l}, ${repere.dit}` : l} surAppui={surLettre} decalee={!chiffres && r === 2 && i === 0}>
               {l}
               {repere && <span className="bp-clavier__signe" aria-hidden="true">{repere.signe}</span>}
             </Touche>
           );
         }),
         r === 2 && (
-          <Touche key="effacer" genre="effacer" valeur="" etiquette="Effacer la dernière lettre" surAppui={effacer} repete>
+          <Touche key="effacer" genre="effacer" valeur="" etiquette={chiffres ? "Effacer le dernier chiffre" : "Effacer la dernière lettre"} surAppui={effacer} repete>
             Effacer
           </Touche>
         ),
       ])}
-      <Touche genre="envoyer" valeur="" etiquette="Envoyer le mot" surAppui={surEnvoyer} inactive={!peutEnvoyer}>
+      {chiffres && <Touche genre="lettre" valeur="0" etiquette="0" surAppui={surLettre}>0</Touche>}
+      <Touche genre="envoyer" valeur="" etiquette={chiffres ? "Envoyer" : "Envoyer le mot"} surAppui={surEnvoyer} inactive={!peutEnvoyer}>
         Envoyer
       </Touche>
     </div>

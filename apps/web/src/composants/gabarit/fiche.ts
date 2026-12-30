@@ -10,7 +10,7 @@ export const fiche: Fiche = {
     plein: "Le jeu prend toute la place qui reste : une carte, un dessin.",
     clavier: "On tape du texte : le champ reste en haut, le clavier couvre le bas.",
   },
-  etats: ["repos"],
+  etats: ["repos", "réponse envoyée"],
   pasPour: "Un écran sans action (EcranCentre). La télé : chaque jeu y compose sa page.",
   motsCles: ["gabarit", "mise en page", "trois bandes", "layout"],
 };

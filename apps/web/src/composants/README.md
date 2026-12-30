@@ -27,15 +27,16 @@ Un écran courant se monte ainsi :
 | Écran | Composants |
 | --- | --- |
 | Téléphone, introduction ou rang final | `EcranCentre` |
-| Téléphone, en jeu | `Gabarit`, avec `Minuteur` en haut, puis `Champ` ou `Choix`, et `Bouton` en bas |
-| Téléphone, réponse partie | `EcranCentre` variante `envoye`, dans le même `Gabarit` |
-| Télé, en jeu | `Colonnes` : `BlocTitre` ou `CadreMedia` à gauche, `ListeJoueurs` à droite |
-| Télé, révélation | `Colonnes` : `BlocTitre` variante `reponse` ou `chiffre`, puis `ListeJoueurs` ou `Classement` |
-| Télé, écran final | `Classement` variante `ecran` |
+| Téléphone, en jeu | `BandeauTour`, puis `Gabarit` avec `Minuteur` en haut, `Champ` ou `Choix` au milieu, `Bouton` en bas |
+| Téléphone, réponse partie | `BandeauTour`, puis `EcranCentre` variante `envoye` |
+| Télé, en jeu | `BlocTitre` en haut, le dessin du jeu au milieu, `Minuteur` variante `chiffre`, `Colline` en bas (`faits` : qui a répondu). `Colonnes` quand le sujet a besoin d’un côté |
+| Télé, révélation | `BlocTitre` variante `reponse` ou `chiffre`, puis `Colline` avec `mots` (les points) et `regards` (l’humeur) |
+| Télé, écran final | `BlocTitre`, puis `Classement` variante `ecran` |
+| Une question par-dessus, un mot qui passe | `Feuille` ou `Annonce`, dans `Presence` pour qu’elle joue sa sortie |
 
 ## Jeux en HTML, en canvas ou en Godot
 
-Ils prennent les mêmes jetons. Une page HTML lie `/mini-jeux/sdk/blink.css`, qui contient les polices, les jetons et les classes `bp-…` d’ici. Un canvas lit `hote.jeton("c-lampe")`, un jeu Godot `BlinkMiniJeu.couleur("c-lampe")`. Détails : [protocole](../../../../docs/mini-jeux/protocole-blink-hote.md#11-couleurs-polices-et-composants).
+Ils prennent les mêmes jetons. Une page HTML lie `/mini-jeux/sdk/blink.css`, qui contient les polices, les jetons et les classes `bp-…` d’ici. Un canvas lit `hote.jeton("encre")`, un jeu Godot `BlinkMiniJeu.couleur("encre")`. Détails : [protocole](../../../../docs/mini-jeux/protocole-blink-hote.md#11-couleurs-polices-et-composants).
 
 ## Ce que les tests refusent
 

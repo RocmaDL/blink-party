@@ -11,8 +11,8 @@ export interface PropsCadreMedia {
   alt?: string;
   /** Côté de l’image carrée, en pixels (variante `image`). */
   taille?: number;
-  /** Texte affiché si l’image ne se charge pas. */
-  repli?: string;
+  /** Ce qu’on voit si l’image ne se charge pas : un mot, ou un dessin. */
+  repli?: ReactNode;
   /** Crédit ou légende, sous le cadre. */
   legende?: ReactNode;
   /** Une carte, une vidéo, un dessin (variante `libre`). */

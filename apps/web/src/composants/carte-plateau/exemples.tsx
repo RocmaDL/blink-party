@@ -20,6 +20,8 @@ export const exemples: Exemple[] = [
             actifId={joueurs[1]?.id}
             caseBlink={cases[20]!}
             prixBlink={20}
+            distanceBlink={7}
+            aide={choisie === null && "Touche une case"}
             navettes={[1, 2]}
             tournesol="est"
             citerne={17}

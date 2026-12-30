@@ -1,47 +1,59 @@
-/* Bouton : couleur du joueur, texte nuit (4,75:1 au moins pour les huit couleurs), relief plein. */
+/* Bouton : une paupière à la couleur du joueur, texte à l’encre (4,75:1 au moins pour les huit couleurs), une tranche en bas.
+   À l’appui il s’écrase sur sa base ; relâché, il remonte comme un ressort. */
 .bp-bouton {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--e-3);
   min-height: var(--tel-bouton-h); min-width: var(--tel-cible-min);
-  padding: 0 var(--e-6);
-  border: 3px solid var(--c-nuit); border-radius: var(--r-bouton);
+  padding: 4px var(--e-6) 8px;    /* la tranche ne compte pas dans le centrage */
+  border: 0; border-radius: var(--r-bouton);
   background: var(--joueur); color: var(--joueur-texte);
-  font: 800 var(--tel-bouton)/1.1 var(--police-titre);
-  text-align: center; text-decoration: none;
-  box-shadow: var(--ombre-relief);
-  transition: transform var(--d-instant) var(--courbe-sortie);
+  font: 800 var(--tel-bouton)/1.05 var(--police-titre);
+  text-align: center; text-decoration: none; text-wrap: balance;
+  box-shadow: var(--ombre-tranche);
+  transform-origin: 50% 100%;
+  transition: transform var(--d-moyen) var(--courbe-rebond);
   cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
 }
-.bp-bouton:active { transform: translateY(4px); box-shadow: var(--ombre-relief-presse); }
-.bp-bouton[disabled] { background: var(--surface); color: var(--texte-doux); box-shadow: none; transform: none; cursor: not-allowed; }
-.bp-bouton--large { width: 100%; padding: 0 var(--e-3); }
-.bp-bouton--secondaire { background: transparent; color: var(--texte); border-color: var(--trait); box-shadow: none; }
-.bp-bouton--secondaire:active { transform: translateY(2px); box-shadow: none; }
-.bp-bouton--secondaire[disabled] { background: transparent; border-style: dashed; }
-.bp-bouton--blink { background: var(--c-blink); color: var(--c-nuit); }
+.bp-bouton:active { transform: translateY(2px) scale(1.015, 0.92); box-shadow: var(--ombre-tranche-presse); transition: transform 60ms ease-out; }
+.bp-bouton[disabled]:where(:not([aria-busy])) { background: var(--creux); color: var(--encre-douce); box-shadow: none; transform: none; cursor: not-allowed; }
+/* En attente du serveur : il reste enfoncé, à sa couleur. Pâlir d’un coup se lirait comme un refus. */
+.bp-bouton[aria-busy] { transform: translateY(2px); box-shadow: var(--ombre-tranche-presse); cursor: progress; }
+.bp-bouton--large { width: 100%; padding-inline: var(--e-4); }
+.bp-bouton--secondaire { background: var(--creux); color: var(--encre); box-shadow: var(--ombre-tranche-calme); }
+.bp-bouton--blink { background: var(--c-blink); color: var(--encre); }
 
-.bp-bouton--moyen { min-height: 52px; padding: 0 var(--e-4); font-size: var(--tel-texte); }
-.bp-bouton--compact { min-height: 56px; padding: 0 var(--e-3); font-size: var(--tel-texte); box-shadow: none; }
-.bp-bouton--compact:active { transform: translateY(2px); box-shadow: none; }
-.bp-bouton--carre { width: 52px; min-height: 52px; padding: 0; font-size: var(--tel-titre); }
+.bp-bouton--moyen, .bp-bouton--compact, .bp-bouton--carre { border-radius: var(--r-touche); }
+.bp-bouton--moyen { min-height: 58px; padding-inline: var(--e-4); font-size: 22px; }
+.bp-bouton--compact { min-height: 52px; padding: 2px var(--e-3) 6px; font: 800 19px/1.05 var(--police-titre); }
+.bp-bouton--carre { width: 58px; min-height: 58px; padding: 2px 0 6px; font-size: var(--tel-titre); }
 
-/* Envoyé : fond plus sombre, coche, texte plein (ce n’est pas un refus). */
-.bp-bouton--fait[disabled] { color: var(--texte); cursor: default; }
+/* Envoyé : le bouton cligne, puis reste fermé. Coche et texte pleins : ce n’est pas un refus. */
+.bp-bouton--fait[disabled] { color: var(--encre); cursor: default; animation: bp-bouton-cligne 420ms var(--courbe-paupiere); }
+.bp-bouton--fait > .bp-icone { animation: bp-bouton-coche 460ms 120ms var(--courbe-ressort) both; }
+@keyframes bp-bouton-cligne { 0%, 100% { transform: none; } 38% { transform: scaleY(0.3); } }
+@keyframes bp-bouton-coche { from { transform: scale(0); } to { transform: none; } }
 
-/* En attente du serveur : trois points qui respirent, opacité seulement. */
-.bp-bouton__points { display: inline-flex; gap: var(--e-1); }
-.bp-bouton__points i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: bp-bouton-point 900ms var(--courbe-paupiere) infinite alternate; }
-.bp-bouton__points i:nth-child(2) { animation-delay: 170ms; }
-.bp-bouton__points i:nth-child(3) { animation-delay: 310ms; }
-@keyframes bp-bouton-point { from { opacity: 0.25; } to { opacity: 1; } }
+/* En attente du serveur : trois pupilles qui clignent, l’une après l’autre. */
+.bp-bouton__points { display: inline-flex; gap: 6px; }
+.bp-bouton__points i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; animation: bp-bouton-pupille 1.1s var(--courbe-paupiere) infinite; }
+.bp-bouton__points i:nth-child(2) { animation-delay: 130ms; }
+.bp-bouton__points i:nth-child(3) { animation-delay: 240ms; }
+@keyframes bp-bouton-pupille { 0%, 50%, 100% { transform: none; } 70% { transform: scaleY(0.12); } }
 
-/* Télé : pas de joueur, donc couleur lampe. */
-.bp-tele .bp-bouton { min-height: 84px; padding: 0 44px; background: var(--c-lampe); color: var(--c-nuit); font-size: var(--tv-texte); }
-.bp-tele .bp-bouton--secondaire { background: transparent; color: var(--texte); }
-.bp-tele .bp-bouton--blink { background: var(--c-blink); }
-.bp-tele .bp-bouton--carre { width: 84px; padding: 0; }
-.bp-tele .bp-bouton[disabled] { background: var(--surface); color: var(--texte-doux); }
+/* Le bouton attendu fait de l’œil : 1,2 s de calme pour lire l’écran, deux appels, puis plus rien. `scale` ne se bat pas avec
+   l’écrasement de l’appui. */
+.bp-bouton--appelle:not(:active) { animation: bp-bouton-appel 1.8s 1.2s 2 cubic-bezier(0.45, 0, 0.55, 1); }
+@keyframes bp-bouton-appel { 0%, 24%, 46%, 100% { scale: 1 1; } 5%, 8% { scale: 1.03 0.5; } 18% { scale: 0.985 1.06; } 31% { scale: 1.02 0.74; } 40% { scale: 0.99 1.03; } }
+
+/* Télé : pas de joueur, donc l’encre. */
+.bp-tele .bp-bouton { position: relative; min-height: 104px; padding: 6px var(--e-7) 12px; background: var(--encre); color: var(--papier); font-size: 56px; }
+/* À la souris, le bord du haut descend sous le pointeur pendant l’appui et le clic se perdrait : la zone, elle, ne bouge pas. */
+.bp-tele .bp-bouton::before { content: ""; position: absolute; inset: -12px 0 0; }
+.bp-tele .bp-bouton--secondaire { background: var(--papier); color: var(--encre); }
+.bp-tele .bp-bouton--blink { background: var(--c-blink); color: var(--encre); }
+.bp-tele .bp-bouton--carre { width: 104px; padding: 6px 0 12px; }
+.bp-tele .bp-bouton[disabled]:where(:not([aria-busy])) { background: var(--papier); color: var(--encre-douce); }
 
 @media (prefers-reduced-motion: reduce) {
   .bp-bouton { transition: none; }
-  .bp-bouton__points i { animation: none; }
+  .bp-bouton--fait[disabled], .bp-bouton--fait > .bp-icone, .bp-bouton__points i, .bp-bouton--appelle:not(:active) { animation: none; }
 }

@@ -1,57 +1,83 @@
-/* À qui de jouer. Une couleur pleine : quelqu’un en particulier. La nuit : tout le monde, ou personne. */
-.bp-bandeau-tour { flex: none; position: relative; box-sizing: border-box; width: 100%; overflow: hidden; background: var(--c-releve); color: var(--texte); }
-.bp-bandeau-tour__scene { position: relative; min-height: 64px; display: flex; align-items: center; gap: var(--e-3); padding: var(--e-2) var(--tel-marge); }
+/* À qui de jouer. Quelqu’un en particulier : un bandeau à sa couleur, son pion qui dépasse. Tout le monde, ou personne : des
+   mots posés sur le sol, sans bandeau. */
+.bp-bandeau-tour { flex: none; position: relative; box-sizing: border-box; width: 100%; color: var(--encre); }
+/* `--coin` : la place du menu, quand il est posé sur la même rangée. */
+.bp-bandeau-tour__scene { position: relative; min-height: 60px; display: flex; align-items: center; gap: var(--e-3); padding: var(--e-1) calc(var(--tel-marge) + var(--coin, 0px)) var(--e-1) var(--tel-marge); }
 .bp-bandeau-tour__scene > * { position: relative; }
-.bp-bandeau-tour__scene > .bp-bandeau-tour__fond { position: absolute; inset: 0; transform-origin: left; }
+.bp-bandeau-tour__scene > .bp-bandeau-tour__fond { position: absolute; inset: 0; border-radius: var(--r-carte); transform-origin: left; }
 .bp-bandeau-tour .bp-bandeau-tour__titre, .bp-bandeau-tour .bp-bandeau-tour__consigne, .bp-bandeau-tour .bp-bandeau-tour__compte { margin: 0; }
-.bp-bandeau-tour__titre { min-width: 0; font: 800 var(--tel-bouton)/1.15 var(--police-titre); letter-spacing: var(--approche-titre); }
-.bp-bandeau-tour__avant { display: block; font: 700 var(--tel-texte)/1.15 var(--police-texte); letter-spacing: 0; color: var(--texte-doux); }
+.bp-bandeau-tour__titre { min-width: 0; font: 800 24px/1.1 var(--police-titre); text-wrap: balance; }
+.bp-bandeau-tour__avant { display: block; font: 800 var(--tel-label)/1.15 var(--police-titre); }
 .bp-bandeau-tour__nom { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bp-bandeau-tour__pion { flex: none; line-height: 0; }
-.bp-bandeau-tour__consigne { flex: 1 1 0; min-width: 0; font: 700 var(--tel-texte)/1.2 var(--police-texte); text-wrap: balance; }
-.bp-bandeau-tour__compte { flex: none; margin-left: auto; font: 700 var(--tel-texte)/1.2 var(--police-texte); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bp-bandeau-tour__consigne { flex: 1 1 0; min-width: 0; font: 500 var(--tel-texte)/1.15 var(--police-texte); text-wrap: balance; }
+.bp-bandeau-tour__compte { flex: none; margin-left: auto; font: 800 var(--tel-texte)/1.2 var(--police-titre); white-space: nowrap; }
 .bp-bandeau-tour__points { display: none; }
 
-/* À moi : la couleur du téléphone descend sous l’en-tête, le mot prend toute la place. */
-.bp-bandeau-tour--moi { border-bottom: 3px solid var(--c-nuit); color: var(--joueur-texte); }
-.bp-bandeau-tour--moi .bp-bandeau-tour__fond { background: var(--joueur); animation: bp-bandeau-tour-balayage 320ms var(--courbe-sortie) both; }
-.bp-bandeau-tour--moi .bp-bandeau-tour__titre { flex: none; font-size: 32px; line-height: 1; text-transform: uppercase; animation: bp-bandeau-tour-saut 480ms var(--courbe-rebond) both; }
+/* Le tour d’un autre, au téléphone : une carte à sa couleur, posée sur la mienne. */
+.bp-tel .bp-bandeau-tour--tour:not(.bp-bandeau-tour--moi) { padding: 0 calc(var(--e-3) + var(--coin, 0px)) var(--e-2) var(--e-3); }
+.bp-tel .bp-bandeau-tour--tour:not(.bp-bandeau-tour--moi) .bp-bandeau-tour__scene { padding: 6px var(--e-3) var(--e-1); }
+.bp-tel .bp-bandeau-tour--tour:not(.bp-bandeau-tour--moi) .bp-bandeau-tour__fond { background: var(--joueur); animation: bp-bandeau-tour-ouvre 380ms var(--courbe-rebond) both; }
+/* Le nom prend la taille qui le fait tenir : douze larges lettres logent encore à côté de mon pion. `--m` : sa longueur. */
+.bp-tel .bp-bandeau-tour--tour:not(.bp-bandeau-tour--moi) .bp-bandeau-tour__titre { flex: 1; container-type: inline-size; }
+.bp-tel .bp-bandeau-tour__nom { font-size: clamp(var(--tel-min), calc(100cqi / (var(--m, 10) * 0.58)), 24px); }
+
+/* À moi : le mot saute sur ma couleur. Un peu plus d’air en haut qu’en bas : l’accent du À monte au-dessus des lettres. */
+.bp-tel .bp-bandeau-tour--moi .bp-bandeau-tour__scene { padding-block: 12px 0; }
+.bp-bandeau-tour--moi .bp-bandeau-tour__titre { flex: none; font-size: 40px; line-height: 1; animation: bp-bandeau-tour-saut 520ms var(--courbe-ressort) both; transform-origin: 0 100%; }
 
 /* Le clavier est ouvert : il ne reste qu’un tiers d’écran au jeu, le bandeau se fait petit. */
 .bp-tel:has(input:focus, textarea:focus) .bp-bandeau-tour__scene { min-height: 44px; padding-block: 2px; }
-.bp-tel:has(input:focus, textarea:focus) .bp-bandeau-tour--moi .bp-bandeau-tour__titre { font-size: var(--tel-bouton); }
+.bp-tel:has(input:focus, textarea:focus) .bp-bandeau-tour--moi .bp-bandeau-tour__titre { font-size: 24px; }
 
-/* Télé : une bande de 120 px, le pion dans un bloc nuit, le nom en grand sur sa couleur. */
-.bp-tele .bp-bandeau-tour { container-type: inline-size; height: 120px; border-radius: var(--r-panneau); background: var(--c-nuit); }
-.bp-tele .bp-bandeau-tour__scene { height: 120px; gap: var(--e-6); padding: 0 var(--e-7); }
-.bp-tele .bp-bandeau-tour__titre { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(48px, 3.7cqi, 64px); line-height: 1.2; }
-.bp-tele .bp-bandeau-tour__avant, .bp-tele .bp-bandeau-tour__nom { display: inline; font: inherit; letter-spacing: inherit; color: inherit; }
-.bp-tele .bp-bandeau-tour__consigne { min-width: clamp(240px, 18cqi, 340px); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: var(--tv-min); text-align: right; }
-.bp-tele .bp-bandeau-tour__compte { display: flex; align-items: center; gap: var(--e-5); font: 700 var(--tv-texte)/1 var(--police-texte); }
+/* Texte agrandi à 200 % : la consigne passe dessous, et le nom de qui joue prend la place de son pion. */
+@media (max-width: 300px) {
+  .bp-tel .bp-bandeau-tour--tour:not(.bp-bandeau-tour--moi) .bp-bandeau-tour__pion { display: none; }
+  .bp-tel .bp-bandeau-tour__nom { white-space: normal; overflow-wrap: anywhere; }
+  .bp-tel .bp-bandeau-tour--attente .bp-bandeau-tour__titre { font-size: 20px; hyphens: auto; -webkit-hyphens: auto; }
+  .bp-tel .bp-bandeau-tour__scene { flex-wrap: wrap; row-gap: 0; }
+  .bp-tel .bp-bandeau-tour__consigne { flex-basis: 100%; }
+}
+
+/* Télé : une bande de 120 px. Quand quelqu’un joue, elle est pleine et son pion en sort par le haut. */
+.bp-tele .bp-bandeau-tour { container-type: inline-size; height: 120px; }
+.bp-tele .bp-bandeau-tour__scene { height: 120px; gap: var(--e-6); padding: 0; }
+.bp-tele .bp-bandeau-tour__titre { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(56px, 4.4cqi, 78px); line-height: 1.2; }
+.bp-tele .bp-bandeau-tour__avant, .bp-tele .bp-bandeau-tour__nom { display: inline; font: inherit; }
+.bp-tele .bp-bandeau-tour__consigne { min-width: clamp(240px, 18cqi, 340px); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 40px; text-align: right; }
+.bp-tele .bp-bandeau-tour__compte { display: flex; align-items: center; gap: var(--e-5); font: 800 var(--tv-texte)/1 var(--police-titre); }
 .bp-tele .bp-bandeau-tour__compte b { font: 800 var(--tv-chiffre)/1 var(--police-titre); }
 .bp-tele .bp-bandeau-tour__points { display: flex; gap: var(--e-3); }
-.bp-bandeau-tour__points i { box-sizing: border-box; width: 32px; height: 32px; border: 4px solid var(--trait); border-radius: 50%; transition: transform var(--d-moyen) var(--courbe-rebond); }
+/* Une pupille par réponse attendue : creuse, puis pleine. */
+.bp-bandeau-tour__points i { box-sizing: border-box; width: 36px; height: 36px; border-radius: 50%; background: var(--rainure); transition: transform 420ms var(--courbe-ressort); }
 /* Sept ou huit joueurs : des points plus petits, le titre et la consigne gardent leur place. */
-.bp-bandeau-tour__points i:nth-last-child(n + 7), .bp-bandeau-tour__points i:nth-last-child(n + 7) ~ i { width: 26px; height: 26px; }
-.bp-bandeau-tour__points .bp-bandeau-tour__point--fait { border-color: var(--c-lampe); background: var(--c-lampe); transform: scale(1.15); }
+.bp-bandeau-tour__points i:nth-last-child(n + 7), .bp-bandeau-tour__points i:nth-last-child(n + 7) ~ i { width: 28px; height: 28px; }
+.bp-bandeau-tour__points .bp-bandeau-tour__point--fait { background: var(--encre); transform: scale(1.15); }
+/* Les pions attendus : ils réfléchissent, les yeux en l’air ; qui a répondu saute et baisse les yeux. */
+.bp-bandeau-tour__equipe { display: none; }
+.bp-tele .bp-bandeau-tour__equipe { flex: none; margin-left: auto; display: flex; gap: 14px; --pion: 96px; }
+.bp-tele .bp-bandeau-tour__equipe:has(> :nth-child(7)) { gap: 8px; --pion: 82px; }
+.bp-bandeau-tour__equipe > span { display: flex; transform-origin: 50% 100%; transition: transform 560ms var(--courbe-ressort); }
+.bp-bandeau-tour__equipe > .bp-bandeau-tour__pret { transform: translateY(-10px); }
+.bp-tele .bp-bandeau-tour__equipe .bp-pion-joueur__coche { width: 40px; height: 40px; }
 /* « Tout le monde joue » ne se coupe jamais : c’est la consigne qui passe à la ligne. */
 .bp-tele .bp-bandeau-tour--tous .bp-bandeau-tour__titre { flex: none; }
+.bp-tele .bp-bandeau-tour--tous:has(.bp-bandeau-tour__equipe) .bp-bandeau-tour__titre { flex: 0 1 auto; }
 .bp-tele .bp-bandeau-tour--tous .bp-bandeau-tour__consigne { min-width: 0; }
 @container (max-width: 1500px) {
   .bp-tele .bp-bandeau-tour__points { display: none; }
 }
 
-.bp-tele .bp-bandeau-tour--tour { color: var(--c-nuit); }
-.bp-tele .bp-bandeau-tour--tour .bp-bandeau-tour__scene { padding-left: 0; }
-.bp-tele .bp-bandeau-tour--tour .bp-bandeau-tour__fond { left: 144px; background: var(--joueur); animation: bp-bandeau-tour-balayage 420ms var(--courbe-sortie) both; }
-.bp-tele .bp-bandeau-tour--tour .bp-bandeau-tour__pion { width: 144px; display: grid; place-items: center; margin-right: calc(-1 * var(--e-1)); --pion: 100px; animation: bp-bandeau-tour-saut 560ms var(--courbe-rebond) both; }
-.bp-tele .bp-bandeau-tour--tour .bp-bandeau-tour__titre { animation: bp-bandeau-tour-entree 420ms 90ms var(--courbe-sortie) both; }
+.bp-tele .bp-bandeau-tour--tour .bp-bandeau-tour__scene { padding: 0 var(--e-7) 0 var(--e-6); }
+.bp-tele .bp-bandeau-tour--tour .bp-bandeau-tour__fond { background: var(--joueur); animation: bp-bandeau-tour-ouvre 460ms var(--courbe-rebond) both; }
+.bp-tele .bp-bandeau-tour--tour .bp-bandeau-tour__pion { align-self: flex-end; margin: 0 calc(-1 * var(--e-2)) -10px 0; --pion: 168px; animation: bp-bandeau-tour-saut 620ms 120ms var(--courbe-ressort) both; transform-origin: 50% 100%; }
+.bp-tele .bp-bandeau-tour--tour .bp-bandeau-tour__titre { animation: bp-bandeau-tour-entree 420ms 180ms var(--courbe-sortie) both; }
 
-@keyframes bp-bandeau-tour-balayage { from { transform: scaleX(0); } to { transform: none; } }
-@keyframes bp-bandeau-tour-saut { 0% { transform: scale(0.4); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; opacity: 1; } }
-@keyframes bp-bandeau-tour-entree { from { transform: translateX(-48px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes bp-bandeau-tour-ouvre { from { transform: scaleY(0.05); } to { transform: none; } }
+@keyframes bp-bandeau-tour-saut { from { transform: translateY(40%) scale(0.5); opacity: 0; } 30% { opacity: 1; } to { transform: none; opacity: 1; } }
+@keyframes bp-bandeau-tour-entree { from { transform: translateX(-36px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
   .bp-bandeau-tour .bp-bandeau-tour__fond, .bp-bandeau-tour .bp-bandeau-tour__pion, .bp-bandeau-tour .bp-bandeau-tour__titre { animation: none; }
-  .bp-bandeau-tour__points i { transition: none; }
+  .bp-bandeau-tour__points i, .bp-bandeau-tour__equipe > span { transition: none; }
 }

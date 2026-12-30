@@ -114,7 +114,7 @@
     try {
       for (const t of liste) {
         const quoi = `« ${court(t.texte)} »`;
-        const min = tele ? 36 : 15;
+        const min = tele ? 36 : 16;
         if (t.taille < min - 0.1) p.push({ critere: tele ? "texte-tele" : "texte-telephone", detail: `${quoi} : ${px(t.taille)} px (${min} au moins)` });
         if (tele && (t.rect.left < 96 - TOLERANCE || t.rect.right > 1824 + TOLERANCE || t.rect.top < 54 - TOLERANCE || t.rect.bottom > 1026 + TOLERANCE)) {
           p.push({ critere: "zone-sure", detail: `${quoi} sort de la zone sûre (${Math.round(t.rect.left)}, ${Math.round(t.rect.top)} → ${Math.round(t.rect.right)}, ${Math.round(t.rect.bottom)})` });

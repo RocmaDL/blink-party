@@ -109,14 +109,14 @@ interface Point {
 }
 
 const RAYON = 11;
-const COULEURS = ["var(--joueur)", "var(--c-lampe)", "var(--c-brume)"];
+const COULEURS = ["var(--joueur)", "var(--papier)", "var(--c-brume)"];
 /** Les lieux où il se passe quelque chose : grands, avec leur symbole. Les autres cases ne sont que le chemin. */
 const LIEUX: ReadonlySet<TypeCase> = new Set(["boutique", "serre", "lunette", "vol_blink", "cueillette", "citerne"]);
 
 interface NomPose { id: string; x: number; y: number; l: number }
 /** Les noms des quartiers, au milieu de leur zone : ramenés dans le cadre, puis écartés quand le doigt pourrait en toucher deux. */
 const placerNoms = (noms: readonly NomPose[], cadre: { x: number; l: number }): Map<string, NomPose> => {
-  const ECART = 62;
+  const ECART = 92;
   const poses = noms
     .map((n) => ({ ...n, x: Math.min(Math.max(n.x, cadre.x + n.l / 2 + 4), cadre.x + cadre.l - n.l / 2 - 4) }))
     .sort((a, b) => a.y - b.y);
@@ -164,12 +164,12 @@ function parcours(liens: Plateau["liens"], de: string, vers: string): string[] {
 }
 
 /** Au bout du trajet, le côté le plus dégagé : la lettre ne cache ni une case, ni un pion, ni l’autre lettre. */
-function placerRepere(bout: Point, evites: readonly Point[]): Point {
+function placerRepere(bout: Point, evites: readonly Point[], ecart: number): Point {
   let mieux = bout;
   let note = -Infinity;
   for (let k = 0; k < 16; k++) {
     const a = (k * Math.PI) / 8;
-    const p = { x: bout.x + 36 * Math.cos(a), y: bout.y + 36 * Math.sin(a) };
+    const p = { x: bout.x + ecart * Math.cos(a), y: bout.y + ecart * Math.sin(a) };
     const n = Math.min(60, ...evites.map((e) => Math.hypot(e.x - p.x, e.y - p.y)));
     if (n > note + 0.01) {
       mieux = p;
@@ -271,17 +271,19 @@ export function MiniCarte({ plateau, joueurs, moiId, actifId = null, caseBlink, 
   const evites = [...lire([...surTrajets]), ...(blink && surTrajets.has(caseBlink) ? [{ x: blink.x, y: blink.y - 24 }] : [])];
   const depart = trajets[0] && points.get(trajets[0].cases[0] ?? "");
   if (depart) evites.push({ x: depart.x, y: depart.y - 34 });
+  // Une route toute en hauteur se dessine petite : ses lettres grandissent d’autant.
+  const gros = compare ? Math.max(1, boite(trajets.flatMap((t) => longer(t.cases)), 24).h / 200) : 1;
   const traces = trajets.map((t, i) => {
     const sures = longer(t.cases.slice(0, t.certaines));
     const suite = longer(t.cases.slice(Math.max(0, t.certaines - 1)));
     const bout = suite.at(-1) ?? { x: 0, y: 0 };
-    const lettre = placerRepere(bout, evites);
+    const lettre = placerRepere(bout, evites, 22 + 14 * gros);
     evites.push(lettre);
     return { ...t, i, sures, suite, lettre, arrivee: t.cases.at(-1) ?? "" };
   });
   const arrivees = new Set(traces.map((t) => t.arrivee));
-  const cadre = cadrage ?? (compare ? boite([...traces.flatMap((t) => [...t.sures, ...t.suite, t.lettre]), ...evites], 24, 24, 230) : boite([...points.values()], cotes.moi * 0.58, cotes.moi * 0.95));
-  const noms = viser ? placerNoms(quartiers.flatMap((q) => (zones.has(q.id) ? [{ id: q.id, l: q.nom.length * 15 + 30, x: zones.get(q.id)!.x, y: zones.get(q.id)!.y }] : [])), cadre) : null;
+  const cadre = cadrage ?? (compare ? boite([...traces.flatMap((t) => [...t.sures, ...t.suite, t.lettre]), ...evites], 7 + 17 * gros, 7 + 17 * gros, 230) : boite([...points.values()], cotes.moi * 0.58, cotes.moi * 0.95));
+  const noms = viser ? placerNoms(quartiers.flatMap((q) => (zones.has(q.id) ? [{ id: q.id, l: q.nom.length * 19 + 40, x: zones.get(q.id)!.x, y: zones.get(q.id)!.y }] : [])), cadre) : null;
 
   const reservoir = plateau.cases.find((c) => c.type === "citerne");
   const larg = String(citerne ?? "").length * 15 + 36;
@@ -304,7 +306,12 @@ export function MiniCarte({ plateau, joueurs, moiId, actifId = null, caseBlink, 
           <path className="bp-mini-carte__vol" d={ligne(vol.points)} />
         </g>
       ))}
-      {itineraire && itineraire.cases.length > 1 && <path className={classes("bp-mini-carte__itineraire", itineraire.blink && "bp-mini-carte__itineraire--blink")} d={ligne(longer(itineraire.cases))} />}
+      {itineraire && itineraire.cases.length > 1 && (
+        <>
+          <path className="bp-mini-carte__itineraire bp-mini-carte__itineraire--bord" d={ligne(longer(itineraire.cases))} />
+          <path className={classes("bp-mini-carte__itineraire", itineraire.blink && "bp-mini-carte__itineraire--blink")} d={ligne(longer(itineraire.cases))} />
+        </>
+      )}
       {aLEcran.map(({ cle, vol, suivie }) => (
         <g key={cle} className={classes("bp-mini-carte__navette", suivie && (itineraire?.blink ? "bp-mini-carte__navette--blink" : "bp-mini-carte__navette--suivie"), compare && "bp-mini-carte__case--hors")}>
           <path className="bp-mini-carte__vol-sens" d={vol.sens} />
@@ -403,9 +410,9 @@ export function MiniCarte({ plateau, joueurs, moiId, actifId = null, caseBlink, 
       {traces.map((t) => (
         <g key={t.id} className={classes("bp-mini-carte__cible", trajetChoisi !== null && trajetChoisi !== t.id && "bp-mini-carte__trajet--pale")} style={{ ["--trajet" as string]: COULEURS[t.i % COULEURS.length] } as CSSProperties} onClick={surTrajet ? () => surTrajet(t.id) : undefined}>
           <path className="bp-mini-carte__touche" d={ligne(longer(t.cases).slice(1))} />
-          <circle cx={t.lettre.x} cy={t.lettre.y} r={23} fill="transparent" />
-          <circle className="bp-mini-carte__lettre" cx={t.lettre.x} cy={t.lettre.y} r={17} />
-          <text x={t.lettre.x} y={t.lettre.y} dy="0.36em" textAnchor="middle">{t.repere}</text>
+          <circle cx={t.lettre.x} cy={t.lettre.y} r={23 * gros} fill="transparent" />
+          <circle className="bp-mini-carte__lettre" cx={t.lettre.x} cy={t.lettre.y} r={17 * gros} />
+          <text x={t.lettre.x} y={t.lettre.y} dy="0.36em" textAnchor="middle" style={{ fontSize: 20 * gros }}>{t.repere}</text>
         </g>
       ))}
       {citerne !== null && citerne > 0 && !viser && reservoir && (!compare || surTrajets.has(reservoir.id)) && (
@@ -437,8 +444,8 @@ export function MiniCarte({ plateau, joueurs, moiId, actifId = null, caseBlink, 
             }}
           >
             <path className="bp-mini-carte__touche" d={zone.d} />
-            <rect x={x - l / 2} y={y - 36} width={l} height={72} fill="transparent" />
-            <rect className="bp-mini-carte__nom" x={x - l / 2} y={y - 21} width={l} height={42} rx={21} />
+            <rect x={x - l / 2} y={y - 46} width={l} height={92} fill="transparent" />
+            <rect className="bp-mini-carte__nom" x={x - l / 2} y={y - 27} width={l} height={54} rx={27} />
             <text x={x} y={y} dy="0.36em" textAnchor="middle">{q.nom}</text>
           </g>
         );

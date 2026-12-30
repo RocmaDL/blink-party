@@ -1,19 +1,26 @@
-/* Classement final : le premier est plus grand et arrive en dernier. */
-.bp-classement { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--e-2); }
-.bp-classement__ligne {
-  box-sizing: border-box; display: flex; align-items: center; gap: var(--e-3); min-width: 0; min-height: 56px;
-  padding: 0 var(--e-3); border: 3px solid transparent; border-radius: var(--r-bouton); background: var(--surface);
-  animation: bp-classement-arrivee var(--d-moyen) var(--courbe-rebond) both;
-}
-.bp-classement__ligne--premier { min-height: 72px; border-color: var(--c-lampe); }
-.bp-classement__ligne--moi { border-color: var(--joueur); }
-.bp-classement__rang { flex: none; min-width: 1.4ch; font: 800 22px/1 var(--police-titre); font-variant-numeric: tabular-nums; text-align: center; }
-.bp-classement__pion { flex: none; display: flex; justify-content: center; }
-.bp-classement__nom { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 var(--tel-texte)/1.2 var(--police-texte); }
-.bp-classement__detail { flex: none; font: 400 var(--tel-label)/1.2 var(--police-texte); color: var(--texte-doux); font-variant-numeric: tabular-nums; }
-.bp-classement__valeur { flex: none; font: 800 20px/1 var(--police-titre); font-variant-numeric: tabular-nums; text-align: right; }
-.bp-classement__nombre { display: inline-block; min-width: calc(var(--chiffres) * 1ch); }
-.bp-classement__valeur small { font: 700 var(--tel-label)/1 var(--police-texte); color: var(--texte-doux); }
+/* Classement final : une course. La barre a la longueur du score, le pion est au bout, le score juste après.
+   Chaque ligne est un conteneur : le pion, le nom et les chiffres suivent sa hauteur, à deux joueurs comme à huit. */
+.bp-classement { --mini: 184px; list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.bp-classement__ligne { container-type: size; height: 54px; min-width: 0; display: flex; align-items: center; }
+.bp-classement__ligne--premier { height: 74px; }
+.bp-classement__rang { flex: none; width: 30px; font: 800 22px/1 var(--police-titre); }
+.bp-classement__ligne--premier .bp-classement__rang { font-size: 32px; }
+/* La barre arrive par la gauche : la piste la cache tant qu’elle n’est pas entrée. Elle laisse sa place au score : 16 px par
+   chiffre, 8 px par lettre de l’unité. */
+.bp-classement__piste { --long: calc(var(--mini) + (100cqw - 54px - var(--mini) - (var(--chiffres) - var(--unite)) * 16px - var(--unite) * 8px) * var(--part)); flex: 0 1 var(--long); min-width: 0; height: 100%; clip-path: inset(-80px -200px -80px 0); }
+.bp-classement__barre { position: relative; display: flex; align-items: center; justify-content: space-between; height: 100%; padding-left: var(--e-3); animation: bp-classement-course 760ms var(--delai) var(--courbe-sortie) both; }
+.bp-classement__barre::before { content: ""; position: absolute; inset: 0; border-radius: var(--r-course); background: var(--joueur); }
+.bp-classement__nom { position: relative; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 clamp(16px, (var(--long) - 124cqh) / (var(--lettres) * 0.59), var(--corps, 20px))/1.2 var(--police-titre); }
+.bp-classement__ligne--premier .bp-classement__nom { --corps: 26px; }
+/* Une seule règle de boîte pour le pion : 1,28 fois la hauteur de sa barre, il en sort devant, dessus et dessous. */
+.bp-classement__pion { --pion: 124cqh; position: relative; flex: none; display: flex; margin-right: -14px; animation: bp-classement-bond 420ms calc(var(--delai) + 560ms) var(--courbe-ressort) backwards; transform-origin: 50% 100%; }
+.bp-classement__score { flex: none; margin-left: 24px; display: grid; animation: bp-classement-score 460ms calc(var(--delai) + 600ms) var(--courbe-ressort) both; transform-origin: 0 50%; }
+.bp-classement__valeur { font: 800 22px/1 var(--police-titre); white-space: nowrap; }
+.bp-classement__ligne--premier .bp-classement__valeur { font-size: 30px; }
+.bp-classement__valeur small { font: 800 var(--tel-label)/1 var(--police-titre); }
+.bp-classement__detail { font: 800 var(--tel-label)/1.15 var(--police-titre); color: var(--texte-doux); white-space: nowrap; }
+/* Sur mon téléphone, ma barre est pleine et les autres pâlissent. */
+.bp-classement--moi .bp-classement__ligne:not(.bp-classement__ligne--moi) .bp-classement__barre::before { opacity: 0.42; }
 
 .bp-classement-insere { display: grid; gap: var(--e-3); }
 .bp-classement__departage { margin: 0; font: 700 var(--tel-label)/1.3 var(--police-texte); color: var(--texte); text-wrap: balance; }
@@ -22,29 +29,44 @@
 .bp-classement-ecran { display: grid; gap: var(--e-4); align-content: center; }
 .bp-classement-ecran__surtitre, .bp-classement-ecran__note { margin: 0; color: var(--texte-doux); }
 
-/* En plein écran, tout tient sous le titre : si les phrases d’au-dessus et d’en dessous prennent la place, les lignes se serrent. */
-.bp-tele .bp-classement-ecran { box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: var(--e-5); height: 100%; max-width: 1400px; margin: 0 auto; padding-top: var(--e-4); }
-.bp-tele .bp-classement-ecran > p { flex: none; }
-.bp-tele .bp-classement-ecran > .bp-classement { display: flex; flex-direction: column; min-height: 0; }
-.bp-tele .bp-classement-ecran .bp-classement__ligne { flex: 0 1 var(--haut); min-height: 64px; }
-.bp-tele .bp-classement-ecran .bp-classement__ligne--premier { flex-basis: var(--haut-premier); min-height: 92px; }
-.bp-tele .bp-classement-ecran__surtitre { font-weight: 700; }
-.bp-tele .bp-classement-ecran__note { font-size: var(--tv-min); }
-.bp-tele .bp-classement { --haut: 84px; --haut-premier: 116px; gap: 10px; }
-.bp-tele .bp-classement__ligne { gap: var(--e-5); min-height: var(--haut); padding: 0 var(--e-6) 0 var(--e-5); border-radius: var(--r-carte); background: var(--c-nuit); }
-.bp-tele .bp-classement__ligne--premier { min-height: var(--haut-premier); background: var(--c-releve); }
-.bp-tele .bp-classement__rang { min-width: 64px; font-size: var(--tv-chiffre); }
-.bp-tele .bp-classement__pion { width: 88px; }
-.bp-tele .bp-classement__ligne--premier .bp-pion-joueur { --cote: 88px; }
-.bp-tele .bp-classement__nom { font-size: var(--tv-texte); }
-.bp-tele .bp-classement__detail { font-size: var(--tv-texte); font-weight: 700; }
-.bp-tele .bp-classement__valeur { min-width: 120px; font-size: var(--tv-chiffre); }
-.bp-tele .bp-classement__valeur small { font-size: var(--tv-texte); }
+/* ---------- Télé ---------- */
+.bp-tele .bp-classement { --mini: 280px; --haut: 100px; --haut-premier: 140px; gap: 16px; }
+/* À huit dans une colonne, avec une phrase de départage dessous : les lignes se serrent pour lui laisser la place. */
+.bp-tele .bp-classement-insere > .bp-classement:has(> :nth-child(8)) { --haut: 88px; --haut-premier: 124px; gap: 12px; }
+.bp-tele .bp-classement__ligne { height: var(--haut); }
+.bp-tele .bp-classement__ligne--premier { height: var(--haut-premier); }
+.bp-tele .bp-classement__rang { width: 96px; font-size: var(--tv-chiffre); }
+.bp-tele .bp-classement__ligne--premier .bp-classement__rang { font-size: 104px; }
+/* Le plus long nom de la liste (`--noms`) règle la barre d’un zéro, la même pour tous : à score égal, longueur égale, et jamais
+   une barre plus longue que celle du dessus. Dans une colonne, un nom de douze lettres y descend à 36 px pour laisser de la place
+   à la course. */
+.bp-tele .bp-classement__piste { --zero: max(var(--mini), 24px + 124cqh + var(--noms) * 0.59 * var(--reserve, clamp(36px, 66px - var(--noms) * 2.6px, 46px))); --long: calc(var(--zero) + (100cqw - 96px - var(--zero) - var(--chiffres) * 40px - 110px) * var(--part)); }
+/* À trois mètres, l’œil suit 2 400 px/s au plus : la barre part doucement, on voit la course et pas seulement l’arrivée. */
+.bp-tele .bp-classement__barre { gap: var(--e-4); padding-left: 36px; animation-duration: 900ms; animation-timing-function: cubic-bezier(0.35, 0.35, 0.45, 1); }
+/* Un nom long rapetisse avec sa barre. */
+.bp-tele .bp-classement__nom { font-size: clamp(36px, (var(--long) - 24px - 124cqh) / (var(--lettres) * 0.59), clamp(42px, 50cqh, 84px)); }
+.bp-tele .bp-classement__pion { margin-right: -30px; animation-delay: calc(var(--delai) + 800ms); }
+.bp-tele .bp-classement__score { margin-left: 56px; display: flex; align-items: baseline; gap: var(--e-5); animation-delay: calc(var(--delai) + 820ms); }
+.bp-tele .bp-classement__valeur { font-size: clamp(56px, 56cqh, 104px); }
+.bp-tele .bp-classement__valeur small { font-size: var(--tv-min); }
+.bp-tele .bp-classement__detail { font-size: 40px; }
 
-/* Jusqu’à quatre joueurs, les lignes grandissent : le classement ne flotte pas au milieu d’un écran vide. */
-.bp-tele .bp-classement:not(:has(> :nth-child(5))) { --haut: 116px; --haut-premier: 156px; }
-.bp-tele .bp-classement:not(:has(> :nth-child(4))) { --haut: 140px; --haut-premier: 184px; }
-@keyframes bp-classement-arrivee { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+/* En plein écran, tout tient sous le titre : à huit, ou avec des phrases au-dessus et en dessous, les lignes se serrent. */
+.bp-tele .bp-classement-ecran { display: flex; flex-direction: column; justify-content: center; gap: var(--e-5); height: 100%; }
+.bp-tele .bp-classement-ecran > p { flex: none; }
+.bp-tele .bp-classement-ecran > .bp-classement { --mini: 420px; --reserve: clamp(42px, 50cqh, 84px); flex: 0 1 auto; display: flex; flex-direction: column; min-height: 0; }
+.bp-tele .bp-classement-ecran .bp-classement__ligne { flex: 0 1 122px; min-height: 68px; }
+.bp-tele .bp-classement-ecran .bp-classement__ligne--premier { flex: 0 1 176px; min-height: 96px; }
+.bp-tele .bp-classement-ecran__surtitre { font-weight: 700; }
+.bp-tele .bp-classement-ecran__note { font-size: 40px; }
+
+/* Le premier respire : le regard va vers lui, longtemps après la course. */
+.bp-tele .bp-classement__ligne--premier .bp-classement__pion .bp-pion-joueur { transform-origin: 50% 100%; animation: bp-classement-respire 1.4s calc(var(--delai) + 1.5s) ease-in-out infinite alternate; }
+
+@keyframes bp-classement-course { from { transform: translateX(calc(-100% - 90px)); } to { transform: none; } }
+@keyframes bp-classement-bond { from { transform: scale(1.2, 0.72); } to { transform: none; } }
+@keyframes bp-classement-score { from { opacity: 0; transform: scale(0.4); } 30% { opacity: 1; } to { opacity: 1; transform: none; } }
+@keyframes bp-classement-respire { from { transform: none; } to { transform: scale(1.05, 0.94); } }
 @media (prefers-reduced-motion: reduce) {
-  .bp-classement__ligne { animation: none; }
+  .bp-classement__barre, .bp-classement__pion, .bp-classement__score, .bp-tele .bp-classement__ligne--premier .bp-classement__pion .bp-pion-joueur { animation: none; }
 }

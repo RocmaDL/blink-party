@@ -112,7 +112,7 @@ function prochainEcran({ vus, suiteMs }) {
   const banc = window.bancEcrans;
   let depuis = 0;
   let courante = banc.etape();
-  for (let t = 0; t < 400_000; t += 250) {
+  for (let t = 0; t < 900_000; t += 250) {
     const etape = banc.etape();
     if (etape !== courante) [courante, depuis] = [etape, 0];
     if (etape.startsWith("termine")) return null;
@@ -150,7 +150,7 @@ async function parcourir(navigateur, adresse, options, sortie) {
     await page.waitForFunction(() => window.bancEcrans && document.getElementById("racine").childElementCount > 0, null, { timeout: 15_000 });
     const mesurer = async (etape, extra = {}) => {
       // Le temps des animations d’arrivée et des minuteurs d’affichage ; un classement arrive ligne après ligne.
-      await page.waitForTimeout(etape.startsWith("resultats") ? 2600 : 900);
+      await page.waitForTimeout(/resultats|classement/.test(etape) ? 2600 : 900);
       const r = await page.evaluate((o) => window.mesurerEcran(o), { surface: cible, reduites, resultats: etape.startsWith("resultats"), ...extra });
       ecrans.push(etape);
       ajouter(etape, r.problemes);

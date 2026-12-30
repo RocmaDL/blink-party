@@ -37,8 +37,11 @@ export function Onglets({ etiquette, onglets, valeur, surChoix, panneau }: Props
     surChoix(onglets[suivant]!.valeur);
     barre.current?.querySelectorAll<HTMLElement>("[role=tab]")[suivant]?.focus();
   };
+  const place = onglets.findIndex((o) => o.valeur === valeur);
   return (
-    <div ref={barre} className="bp-onglets" role="tablist" aria-label={etiquette} onKeyDown={clavier}>
+    <div ref={barre} className="bp-onglets" role="tablist" aria-label={etiquette} onKeyDown={clavier} style={{ ["--n" as string]: onglets.length, ["--i" as string]: place }}>
+      {/* La forme de l’onglet ouvert glisse de l’un à l’autre. */}
+      {place >= 0 && <i className="bp-onglets__curseur" aria-hidden="true" />}
       {onglets.map((o) => {
         const ouvert = o.valeur === valeur;
         return (

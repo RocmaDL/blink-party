@@ -1,0 +1,44 @@
+/* La modale du téléphone : une feuille qui monte du bas, comme une paupière. Elle suit le doigt, et repart d’un geste. */
+.bp-feuille { position: fixed; inset: 0; z-index: var(--z-scene); display: flex; flex-direction: column; justify-content: flex-end; font-family: var(--police-texte); }
+/* Des transitions, pas des images clés : fermée pendant qu’elle monte, ou rouverte pendant qu’elle descend, elle repart d’où
+   elle est. Sans @starting-style (avant iOS 17.5), elle s’affiche en place. */
+.bp-feuille__voile { position: absolute; inset: 0; background: var(--voile); transition: opacity 220ms linear; }
+.bp-feuille__page { position: relative; display: flex; flex-direction: column; align-items: center; max-height: 100%; outline: none; transition: transform 340ms var(--courbe-feuille), translate 460ms var(--courbe-rebond); }
+/* Ouverte sans qu’on ait touché l’écran, elle reçoit le focus : son bord n’a pas à se dessiner. */
+.bp-feuille > .bp-feuille__page:focus-visible { outline: none; }
+/* La course et le ressort sont séparés : une petite feuille ou une grande dépasse des mêmes 10 px avant de se poser. */
+@starting-style { .bp-feuille__voile { opacity: 0; } .bp-feuille__page { transform: translateY(100%); translate: 0 120px; } }
+.bp-feuille__page[data-tenue], .bp-feuille:has([data-tenue]) .bp-feuille__voile { transition: none; }
+/* Le doigt la tire : l’astre posé dessus sent le sol descendre, et écarquille les yeux. */
+[data-tenue] > .bp-feuille__pion .pion .yeux { transform: scale(1.14); }
+[data-tenue] > .bp-feuille__pion .pion .yeux > circle { transform: scale(0.76); }
+[data-tenue] > .bp-feuille__pion .pion .paupiere { animation: none; transform: scaleY(0); }
+[data-tenue] > .bp-feuille__pion .yeux > :is(ellipse, circle) { opacity: 1; }
+/* La personne dont on parle arrive juste après la feuille, et regarde ce qu’on va répondre. */
+.bp-feuille__pion { flex: none; display: flex; --pion: 148px; margin-bottom: -30px; animation: bp-feuille-pion 560ms 110ms var(--courbe-ressort) backwards; transform-origin: 50% 100%; }
+.bp-feuille__papier { position: relative; z-index: 1; box-sizing: border-box; width: 100%; min-height: 0; display: flex; flex-direction: column; border-radius: var(--r-feuille); }
+/* Le ressort la fait monter un peu trop haut : du papier l’attend sous le bord de l’écran. */
+.bp-feuille__papier::after { content: ""; position: absolute; top: calc(100% - 1px); left: 0; right: 0; height: 160px; background: var(--papier); }
+.bp-feuille__poignee { flex: none; padding: 38px var(--tel-marge) var(--e-2); touch-action: none; cursor: grab; }
+.bp-feuille__titre { margin: 0; font: 800 clamp(28px, 9vw, 38px)/var(--interligne-titre) var(--police-titre); text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+.bp-feuille__contenu { min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--e-3); padding: var(--e-2) var(--tel-marge) calc(var(--e-4) + env(safe-area-inset-bottom, 0px)); font: 500 var(--tel-texte)/var(--interligne-texte) var(--police-texte); }
+.bp-feuille__contenu > p { margin: 0 0 var(--e-2); text-align: center; text-wrap: balance; }
+
+.bp-feuille--haute .bp-feuille__page { height: calc(100% - 56px); transition-duration: 460ms; transition-timing-function: var(--courbe-feuille); }
+.bp-feuille--haute .bp-feuille__papier { flex: 1; }
+.bp-feuille--haute .bp-feuille__pion { --pion: 104px; margin: -48px 0 -24px; }
+
+/* Peu de hauteur, ou texte agrandi : la feuille d’abord, le pion s’il reste de la place. */
+@media (max-height: 600px) { .bp-feuille__pion { --pion: 104px; margin-bottom: -22px; } .bp-feuille__poignee { padding-top: 30px; } }
+@media (max-height: 440px) { .bp-feuille__pion { display: none; } }
+
+[data-sortie] > .bp-feuille { pointer-events: none; }
+[data-sortie] > .bp-feuille .bp-feuille__voile { opacity: 0; }
+[data-sortie] > .bp-feuille .bp-feuille__page { transform: translateY(104%); transition-duration: 220ms; transition-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
+
+@keyframes bp-feuille-pion { from { transform: translateY(70%) scale(0.8); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .bp-feuille__pion { animation: none; }
+  .bp-feuille__voile, .bp-feuille__page, [data-sortie] > .bp-feuille .bp-feuille__page { transition: none; }
+  [data-sortie] > .bp-feuille { opacity: 0; }
+}

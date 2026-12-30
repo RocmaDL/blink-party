@@ -11,7 +11,7 @@ export const exemples: Exemple[] = [
     Rendu: () => (
       <CadreMedia variante="libre" legende="Vidéo : Fragile Rovers sur YouTube">
         <svg viewBox="0 0 300 140" role="img" aria-label="Un chemin entre deux points">
-          <path d="M40 100 Q150 10 260 70" fill="none" stroke="var(--c-lampe)" strokeWidth={4} strokeDasharray="10 9" />
+          <path d="M40 100 Q150 10 260 70" fill="none" stroke="var(--encre)" strokeWidth={4} strokeDasharray="10 9" />
         </svg>
       </CadreMedia>
     ),

@@ -29,7 +29,7 @@ export const exemples: Exemple[] = [
     variante: "plein",
     Rendu: ({ finA, maintenant }) => (
       <Gabarit variante="plein" consigne={<b>Où se passe la balade{"\u00a0"}?</b>} minuteur={<Minuteur finA={finA} maintenant={maintenant} />} bas={<Bouton large disabled>Valider mon épingle</Bouton>}>
-        <div style={{ flex: 1, borderRadius: "var(--r-carte)", background: "var(--d-allee)" }} />
+        <div style={{ flex: 1, borderRadius: "var(--r-carte)", background: "var(--creux)" }} />
       </Gabarit>
     ),
   },

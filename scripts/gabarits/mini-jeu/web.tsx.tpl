@@ -9,6 +9,9 @@
 //   2. il existe : l’importer ; il manque peu de chose : l’améliorer ou lui ajouter une variante, dans la bibliothèque ;
 //   3. rien ne convient : npm run composants -- --nouveau <nom-en-kebab>.
 // Ici, seulement le dessin propre à ce jeu (son .css : jetons de src/styles/tokens.css, transform et opacity).
+//
+// Un écran dit une seule chose, en grand. Ce que le dessin ou l’autre écran montre déjà passe en `sr-only` : les lecteurs
+// d’écran et les essais le lisent encore. Les pions jouent la scène : où regardent-ils, que ressentent-ils ?
 
 import { Fragment, useState } from "react";
 import {
@@ -19,7 +22,8 @@ import {
   type VueTele__PASCAL__,
   type VueTelephone__PASCAL__,
 } from "@blink/shared";
-import { BandeauTour, BlocTitre, Bouton, Champ, Classement, Colonnes, EcranCentre, Gabarit, ListeJoueurs, Minuteur } from "../../composants";
+import { BandeauTour, BlocTitre, Bouton, Champ, Classement, Colline, EcranCentre, Gabarit, Minuteur } from "../../composants";
+import { rangOrdinal } from "../../lib/format";
 import type { ModuleMiniJeu, PropsMiniJeuTele, PropsMiniJeuTelephone } from "../types";
 import { useEnvoi } from "../envoi";
 import { lireVue } from "../vue";
@@ -33,138 +37,144 @@ const pts = (n: number) => `${n}\u00a0${n > 1 ? "points" : "point"}`;
 function Tele({ vue, etat, maintenant }: PropsMiniJeuTele) {
   const v = lireVue<VueTele__PASCAL__>(vue, ["intro", "jeu", "revelation", "resultats"]);
 
-  // L’hôte affiche déjà le nom et la règle à côté de ce cadre. TODO : une illustration de ton jeu.
-  if (!v || v.etape === "intro") return <BlocTitre centre variante="chiffre" surtitre="Combien font" titre={"7 + 12\u00a0?"} />;
+  // L’hôte a déjà mis le nom, la règle et l’équipe autour de ce cadre. TODO : une illustration de ton jeu.
+  if (!v || v.etape === "intro") return <BlocTitre centre variante="chiffre" titre={<>7 + 12<br />={"\u00a0"}?</>} />;
 
-  // TODO : dessiner ton jeu. Un seul compte à rebours : celui de la question.
+  if (v.etape === "resultats") {
+    return (
+      <Classement
+        variante="ecran"
+        issue={v.issue}
+        lignes={v.classement.flatMap((c) => {
+          const joueur = etat.joueurs.find((j) => j.id === c.joueurId);
+          return joueur ? [{ joueur, valeur: c.score }] : [];
+        })}
+      />
+    );
+  }
+
+  // De la question à la réponse, l’équipe reste debout en bas, chacun à sa place, et regarde ce qui change au-dessus d’elle.
   if (v.etape === "jeu") {
-    // Une ligne par nombre, comme une addition posée.
-    const calcul = v.nombres.map((n, i) => <Fragment key={i}>{i > 0 && <><br />+ </>}{n}</Fragment>);
     return (
-      <Colonnes
-        // À qui de jouer : toujours dit, télé et téléphone, du début à la fin du jeu (variante « tour » si c’est chacun le sien).
-        gauche={
-          <>
-            <BandeauTour variante="tous" repondu={v.repondus.length} attendus={v.repondus.length + v.attendus.length} />
-            <BlocTitre variante="chiffre" surtitre={nomQuestion(v)} titre={calcul} />
-            {/* `discret` : le temps ne se montre que dans les 10 dernières secondes. */}
-            <Minuteur discret finA={v.finA} maintenant={maintenant} />
-          </>
-        }
-        droite={
-          <ListeJoueurs
-            etiquette="Réponses"
-            // Les joueurs de la vue, pas tous ceux de la partie : un nouveau venu ne joue qu’au mini-jeu suivant.
-            lignes={etat.joueurs.filter((j) => v.repondus.includes(j.id) || v.attendus.includes(j.id)).map((joueur) => {
-              const repondu = v.repondus.includes(joueur.id);
-              return { joueur, statut: repondu ? "a répondu" : "calcule", accent: repondu ? "fait" : "aucun" };
-            })}
-          />
-        }
-      />
+      <>
+        <BlocTitre
+          centre
+          surtitre={
+            <>
+              {v.manches > 1 && <span aria-hidden="true">{v.manche}/{v.manches}{v.derniere && " ×2"}</span>}
+              <span className="sr-only">{nomQuestion(v)}</span>
+            </>
+          }
+          titre="Additionnez"
+        />
+        {/* Un seul compte à rebours : celui de la question. `discret` : il ne se montre que dans les 10 dernières secondes. */}
+        <Minuteur discret finA={v.finA} maintenant={maintenant} />
+        <Colline
+          // Les joueurs de la vue, pas tous ceux de la partie : un nouveau venu ne joue qu’au mini-jeu suivant.
+          joueurs={etat.joueurs.filter((j) => v.repondus.includes(j.id) || v.attendus.includes(j.id))}
+          faits={new Set(v.repondus)}
+          attente="calcule"
+          mots={new Map()}
+          vers={0.5}
+          // TODO : dessiner ton jeu. Ici, trois nombres par ligne.
+          sommet={<BlocTitre centre variante="chiffre" titre={v.nombres.map((n, i) => <Fragment key={i}>{i === 3 && <br />}{i > 0 && "+\u00a0"}{n} </Fragment>)} />}
+        />
+      </>
     );
   }
 
-  if (v.etape === "revelation") {
-    return (
-      <Colonnes
-        variante="etroite"
-        gauche={<BlocTitre variante="chiffre" surtitre={v.nombres.join(" + ")} titre={v.total} />}
-        droite={
-          <ListeJoueurs
-            etiquette="Points de la question"
-            lignes={v.reponses.flatMap((r) => {
-              const joueur = etat.joueurs.find((j) => j.id === r.joueurId);
-              const statut = r.valeur === null ? "pas de réponse" : `${r.valeur}${r.ecart ? ` (écart ${r.ecart})` : " (juste)"}`;
-              return joueur ? [{ joueur, statut, valeur: r.points > 0 ? `+${r.points}` : undefined }] : [];
-            })}
-          />
-        }
-      />
-    );
-  }
-
+  // La réponse s’ouvre en grand, puis chacun réagit, ses points au-dessus de la tête.
   return (
-    <Classement
-      variante="ecran"
-      issue={v.issue}
-      lignes={v.classement.flatMap((c) => {
-        const joueur = etat.joueurs.find((j) => j.id === c.joueurId);
-        return joueur ? [{ joueur, valeur: pts(c.score) }] : [];
-      })}
-    />
+    <>
+      <BlocTitre centre titre={v.nombres.join(" + ")} />
+      <p className="sr-only">{v.reponses.map((r) => `${etat.joueurs.find((j) => j.id === r.joueurId)?.pseudo}, ${r.valeur ?? "pas de réponse"}`).join(". ")}</p>
+      <Colline
+        joueurs={etat.joueurs.filter((j) => v.reponses.some((r) => r.joueurId === j.id))}
+        faits={new Set(v.reponses.filter((r) => r.points > 0).map((r) => r.joueurId))}
+        mots={new Map(v.reponses.filter((r) => r.points > 0).map((r) => [r.joueurId, `+${r.points}`]))}
+        regards={new Map(v.reponses.map((r) => [r.joueurId, r.points > 0 ? "clin" : "decu"]))}
+        sommet={<BlocTitre centre variante="chiffre" titre={v.total} />}
+      />
+    </>
   );
 }
 
 // ---------- Téléphone ----------
 
-function Telephone({ vue, maintenant, envoyer, joueur }: PropsMiniJeuTelephone) {
+function Telephone({ vue, maintenant, envoyer }: PropsMiniJeuTelephone) {
   const v = lireVue<VueTelephone__PASCAL__>(vue, ["intro", "saisie", "revelation", "resultats"]);
+  if (v?.etape === "saisie") return <TelephoneSaisie key={v.manche} v={v} maintenant={maintenant} envoyer={envoyer} />;
 
-  if (!v || v.etape === "intro") {
-    return (
-      <EcranCentre variante="intro" joueur={joueur} titre="__NOM__" note="Regarde la télé">
-        {v?.etape === "intro" ? v.regle : null}
+  let ecran = (
+    <EcranCentre variante="intro" titre="__NOM__">
+      <span className="sr-only">{v?.etape === "intro" && v.regle}</span>
+    </EcranCentre>
+  );
+  if (v?.etape === "revelation") {
+    const gagne = v.points > 0;
+    ecran = (
+      <EcranCentre
+        variante={gagne ? "envoye" : "resultat"}
+        regard={gagne ? "clin" : "decu"}
+        surtitre={gagne ? null : "Il fallait trouver"}
+        geant={gagne ? `+${v.points}` : v.total}
+        note={`Total\u00a0: ${pts(v.score)}`}
+      >
+        {v.ecart === null ? "Tu n’as pas répondu." : v.ecart === 0 ? <b>Juste{"\u00a0"}!</b> : `Écart de ${v.ecart}`}
       </EcranCentre>
     );
   }
-
-  if (v.etape === "revelation") {
-    return (
-      <EcranCentre surtitre={nomQuestion(v)} geant={v.total} note={`${pts(v.score)} en tout`}>
-        {v.ecart === null ? "Tu n’as pas répondu." : `${v.ecart === 0 ? "Juste" : `Écart ${v.ecart}`}, ${v.points > 0 ? `+${pts(v.points)}` : "rien marqué"}.`}
+  if (v?.etape === "resultats") {
+    ecran = (
+      <EcranCentre variante={v.rang === 1 ? "envoye" : "resultat"} regard={v.rang === 1 ? "clin" : "haut"} surtitre={<span className="sr-only">Ton rang</span>} geant={rangOrdinal(v.rang)} note={v.issue.gagnant ? null : v.issue.departage}>
+        <b>{pts(v.score)}</b>
       </EcranCentre>
     );
   }
-
-  if (v.etape === "resultats") {
-    return (
-      <EcranCentre surtitre="Ton rang" geant={v.rang} note={v.issue.gagnant ? null : v.issue.departage}>
-        <b>{pts(v.score)}</b> en tout
-      </EcranCentre>
-    );
-  }
-
-  return <TelephoneSaisie key={v.manche} v={v} maintenant={maintenant} envoyer={envoyer} joueur={joueur} />;
+  // À qui de jouer : toujours dit, tout en haut du téléphone (variante `tour` si c’est chacun le sien).
+  return <><BandeauTour variante="attente" moi={false} consigne="Regarde la télé" />{ecran}</>;
 }
 
 // TODO : remplacer la saisie par l’interaction de ton jeu (Choix, plusieurs Bouton, un dessin tactile…).
-function TelephoneSaisie({ v, maintenant, envoyer, joueur }: { v: Extract<VueTelephone__PASCAL__, { etape: "saisie" }> } & Pick<PropsMiniJeuTelephone, "maintenant" | "envoyer" | "joueur">) {
+function TelephoneSaisie({ v, maintenant, envoyer }: { v: Extract<VueTelephone__PASCAL__, { etape: "saisie" }> } & Pick<PropsMiniJeuTelephone, "maintenant" | "envoyer">) {
   const [saisie, setSaisie] = useState("");
   const [valeurEnvoyee, noterEnvoi] = useEnvoi(v.valeurEnvoyee);
 
-  const envoye = valeurEnvoyee !== null;
   const nombre = Number(saisie);
   const min = Math.max(v.min, __UPPER___MIN);
   const max = Math.min(v.max, __UPPER___MAX);
   const valide = saisie !== "" && Number.isInteger(nombre) && nombre >= min && nombre <= max;
 
   const valider = () => {
-    if (!valide || envoye) return;
+    if (!valide || valeurEnvoyee !== null) return;
     const message: Message__PASCAL__ = { manche: v.manche, valeur: nombre };
     envoyer(message);
     noterEnvoi(nombre);
   };
 
+  if (valeurEnvoyee !== null) {
+    return (
+      <>
+        <BandeauTour variante="tous" moi={false} />
+        <EcranCentre variante="envoye" coche geant={valeurEnvoyee}><span className="sr-only">Réponse envoyée.</span></EcranCentre>
+      </>
+    );
+  }
+
   return (
-    <Gabarit
-      consigne={<><BandeauTour variante="tous" moi={!envoye} consigne={envoye ? undefined : "Additionne les nombres de la télé."} />{nomQuestion(v)}</>}
-      minuteur={<Minuteur discret finA={v.finA} maintenant={maintenant} />}
-      bas={
-        <Bouton large etat={envoye ? "fait" : "repos"} disabled={!valide} onClick={valider}>
-          {envoye ? "Envoyé" : "Envoyer"}
-        </Bouton>
-      }
-    >
-      {envoye ? (
-        <EcranCentre variante="envoye" joueur={joueur} geant={valeurEnvoyee}>
-          Réponse envoyée. Regarde la télé.
-        </EcranCentre>
-      ) : (
-        <Champ variante="nombre" etiquette={`Ton total (${min} à ${max})`} valeur={saisie} surChange={setSaisie} surValide={valider} maxLength={3} />
-      )}
-    </Gabarit>
+    <>
+      <BandeauTour variante="tous" moi />
+      <Gabarit
+        variante="clavier"
+        consigne={<><b>Additionne les nombres de la télé</b><span className="sr-only">. {nomQuestion(v)}.</span></>}
+        minuteur={<Minuteur discret finA={v.finA} maintenant={maintenant} />}
+        bas={<Bouton large disabled={!valide} onClick={valider}>Envoyer</Bouton>}
+      >
+        <Champ variante="nombre" etiquette={`Ton total (${min} à ${max})`} etiquetteMasquee valeur={saisie} surChange={setSaisie} surValide={valider} maxLength={3} />
+      </Gabarit>
+    </>
   );
 }
 
-export const __CAMEL__: ModuleMiniJeu = { Tele, Telephone };
+// `sol` : sa couleur à la télé (ciel, menthe, peche, rose, lilas). Chargé en différé, le jeu la donne dans le registre (README.md).
+export const __CAMEL__: ModuleMiniJeu = { Tele, Telephone, sol: "menthe" };

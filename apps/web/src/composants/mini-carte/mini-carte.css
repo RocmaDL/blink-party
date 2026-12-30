@@ -1,11 +1,12 @@
-/* Le plateau vu de haut. Le dessin prend la place qu’on lui donne, sans se déformer. */
-.bp-mini-carte { position: relative; display: block; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; border-radius: var(--r-carte); background: var(--c-nuit); color: var(--c-lampe); overflow: hidden; }
+/* Le plateau vu de haut, sur le sol lilas du vrai plateau : ses cases et ses pions gardent leur trait d’encre. Le dessin prend
+   la place qu’on lui donne, sans se déformer. */
+.bp-mini-carte { position: relative; display: block; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; border-radius: var(--r-carte); background: var(--sol-lilas); color: var(--encre); overflow: hidden; }
 button.bp-mini-carte { cursor: pointer; touch-action: manipulation; }
 button.bp-mini-carte:active .bp-mini-carte__dessin { transform: scale(0.98); }
 .bp-mini-carte__dessin { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
-.bp-mini-carte__loupe { position: absolute; right: 8px; bottom: 8px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--c-lampe); color: var(--c-nuit); }
+.bp-mini-carte__loupe { position: absolute; right: 8px; bottom: 8px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--encre); color: var(--papier); }
 
-.bp-mini-carte__route { fill: none; stroke: var(--c-trait); stroke-width: 7; stroke-linecap: round; }
+.bp-mini-carte__route { fill: none; stroke: var(--encre-douce); stroke-width: 7; stroke-linecap: round; }
 /* Une navette passe au-dessus du plateau : une courbe pleine, fléchée, qu’on ne confond pas avec un chemin de cases. */
 .bp-mini-carte__navette path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .bp-mini-carte__navette .bp-mini-carte__vol-bord { stroke: var(--c-nuit); stroke-width: 14; }
@@ -14,49 +15,50 @@ button.bp-mini-carte:active .bp-mini-carte__dessin { transform: scale(0.98); }
 .bp-mini-carte__navette .bp-mini-carte__vol-pointe { fill: var(--c-argent); stroke: var(--c-nuit); stroke-width: 2.5; }
 .bp-mini-carte__navette--blink .bp-mini-carte__vol-pointe { fill: var(--c-blink); }
 .bp-mini-carte__navette--suivie .bp-mini-carte__vol-pointe { fill: var(--joueur); }
-/* Le chemin à suivre : sous les cases, plus large que la route. */
-.bp-mini-carte__itineraire { fill: none; stroke: var(--joueur); stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; }
+/* Le chemin à suivre : sous les cases, plus large que la route, bordé d’encre : certaines couleurs se perdraient sur le lilas. */
+.bp-mini-carte__itineraire { fill: none; stroke: var(--joueur); stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; }
+.bp-mini-carte__itineraire--bord { stroke: var(--encre); stroke-width: 18; }
 .bp-mini-carte__itineraire--blink { stroke: var(--c-blink); }
 .bp-mini-carte__gain rect { fill: var(--c-blink); stroke: var(--c-nuit); stroke-width: 2.5; }
 .bp-mini-carte__gain text { fill: var(--c-nuit); font: 800 14px/1 var(--police-titre); }
 .bp-mini-carte__case > path:first-child { stroke: var(--c-nuit); stroke-width: 2.5; }
-.bp-mini-carte__case--perle circle { fill: var(--c-brume); stroke: var(--c-nuit); stroke-width: 2; }
+.bp-mini-carte__case--perle circle { fill: var(--papier); stroke: var(--c-nuit); stroke-width: 2; }
 .bp-mini-carte__case--hors { opacity: 0.25; }
 
 /* La sortie de la Clairière que le Grand Tournesol ouvre, et celle qu’il ferme. */
-.bp-mini-carte__route--ouverte { stroke: var(--c-lampe); }
+.bp-mini-carte__route--ouverte { stroke: var(--encre); stroke-width: 9; }
 .bp-mini-carte__route--fermee { stroke-dasharray: 0.1 12; stroke-width: 5; opacity: 0.7; }
 .bp-mini-carte__case--fermee { opacity: 0; }
 
 /* Lire son parcours : le sens de la marche, les cases que le prochain dé atteint, les pièges, la case touchée. */
-.bp-mini-carte__sens { fill: none; stroke: var(--c-lampe); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0.75; }
-.bp-mini-carte__atteinte { fill: var(--c-lampe); opacity: 0.95; }
-.bp-mini-carte__choisie { fill: none; stroke: var(--joueur); stroke-width: 5; stroke-dasharray: 9 6; }
-.bp-mini-carte__face rect { fill: var(--c-lampe); stroke: var(--c-nuit); stroke-width: 2; }
+.bp-mini-carte__sens { fill: none; stroke: var(--encre); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.bp-mini-carte__atteinte { fill: var(--papier); stroke: var(--encre); stroke-width: 2.5; }
+.bp-mini-carte__choisie { fill: none; stroke: var(--encre); stroke-width: 5; stroke-dasharray: 9 6; }
+.bp-mini-carte__face rect { fill: var(--papier); stroke: var(--c-nuit); stroke-width: 2; }
 .bp-mini-carte__face text { fill: var(--c-nuit); font: 800 14px/1 var(--police-titre); }
 .bp-mini-carte__piege circle { fill: var(--c-nuit); stroke: var(--pion); stroke-width: 2.5; }
 .bp-mini-carte__piege path { fill: var(--c-lampe); }
-.bp-mini-carte__prix rect { fill: var(--c-nuit); stroke: var(--c-blink); stroke-width: 2; }
-.bp-mini-carte__prix circle { fill: var(--c-argent); }
-.bp-mini-carte__prix text { fill: var(--c-lampe); font: 800 14px/1 var(--police-titre); font-variant-numeric: tabular-nums; }
+.bp-mini-carte__prix rect { fill: var(--c-blink); stroke: var(--c-nuit); stroke-width: 2.5; }
+.bp-mini-carte__prix circle { fill: var(--c-argent); stroke: var(--c-nuit); stroke-width: 2; }
+.bp-mini-carte__prix text { fill: var(--c-nuit); font: 800 14px/1 var(--police-titre); }
 
 /* Ce que contient la Citerne. */
-.bp-mini-carte__citerne rect { fill: var(--c-nuit); stroke: var(--c-citerne); stroke-width: 2.5; }
-.bp-mini-carte__citerne circle { fill: var(--c-argent); }
-.bp-mini-carte__citerne text { fill: var(--c-lampe); font: 800 21px/1 var(--police-titre); font-variant-numeric: tabular-nums; }
+.bp-mini-carte__citerne rect { fill: var(--papier); stroke: var(--c-nuit); stroke-width: 2.5; }
+.bp-mini-carte__citerne circle { fill: var(--c-argent); stroke: var(--c-nuit); stroke-width: 2; }
+.bp-mini-carte__citerne text { fill: var(--c-nuit); font: 800 21px/1 var(--police-titre); }
 
 /* Quartiers à toucher : une aire autour de leurs cases, et leur nom. */
-.bp-mini-carte__zone { fill: none; stroke: var(--c-trait); stroke-width: 50; stroke-linecap: round; stroke-linejoin: round; opacity: 0.45; }
-.bp-mini-carte__zone--choisie { stroke: var(--joueur); opacity: 0.6; }
+.bp-mini-carte__zone { fill: none; stroke: var(--papier); stroke-width: 50; stroke-linecap: round; stroke-linejoin: round; opacity: 0.55; }
+.bp-mini-carte__zone--choisie { stroke: var(--joueur); opacity: 1; }
 .bp-mini-carte__quartier { cursor: pointer; outline: none; }
-.bp-mini-carte__nom { fill: var(--c-lampe); stroke: var(--c-nuit); stroke-width: 3; }
-.bp-mini-carte__quartier text { fill: var(--c-nuit); font: 800 23px/1 var(--police-titre); }
-.bp-mini-carte__quartier--choisi .bp-mini-carte__nom { fill: var(--joueur); stroke: var(--c-lampe); }
+.bp-mini-carte__nom { fill: var(--papier); stroke: var(--c-nuit); stroke-width: 3; }
+.bp-mini-carte__quartier text { fill: var(--c-nuit); font: 800 30px/1 var(--police-titre); }
+.bp-mini-carte__quartier--choisi .bp-mini-carte__nom { fill: var(--joueur); stroke-width: 5; }
 .bp-mini-carte__quartier:focus-visible .bp-mini-carte__nom { stroke: var(--focus); stroke-width: 6; }
 
-.bp-mini-carte__repere { fill: var(--c-lampe); stroke: var(--c-nuit); stroke-width: 3; stroke-linejoin: round; }
-.bp-mini-carte__anneau { fill: none; stroke: var(--pion); stroke-width: 4; }
-.bp-mini-carte__onde { fill: none; stroke: var(--pion); stroke-width: 4; transform-box: fill-box; transform-origin: center; animation: bp-mini-carte-onde 1.8s ease-out infinite; }
+.bp-mini-carte__repere { fill: var(--papier); stroke: var(--c-nuit); stroke-width: 3; stroke-linejoin: round; }
+.bp-mini-carte__anneau { fill: none; stroke: var(--encre); stroke-width: 4; }
+.bp-mini-carte__onde { fill: none; stroke: var(--encre); stroke-width: 4; transform-box: fill-box; transform-origin: center; animation: bp-mini-carte-onde 1.8s ease-out infinite; }
 @keyframes bp-mini-carte-onde { from { transform: scale(1); opacity: 0.9; } 70%, to { transform: scale(1.55); opacity: 0; } }
 
 /* Trajets à comparer. Le premier est plein, le deuxième creux, le troisième en points : la couleur n’est jamais seule. */
@@ -72,6 +74,8 @@ button.bp-mini-carte:active .bp-mini-carte__dessin { transform: scale(0.98); }
 .bp-mini-carte__touche { fill: none; stroke: transparent; stroke-width: 44; stroke-linecap: round; stroke-linejoin: round; pointer-events: stroke; }
 .bp-mini-carte__lettre { fill: var(--trajet); stroke: var(--c-nuit); stroke-width: 4; }
 .bp-mini-carte__cible text { fill: var(--c-nuit); font: 800 20px/1 var(--police-titre); }
+/* `--repere` : posé par l’écran quand la carte est trop basse pour qu’elles se lisent. */
+.bp-mini-carte__lettre, .bp-mini-carte__cible text { transform-box: fill-box; transform-origin: 50% 50%; scale: var(--repere, 1); }
 
 @media (prefers-reduced-motion: reduce) {
   .bp-mini-carte__onde { animation: none; opacity: 0; }

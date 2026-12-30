@@ -1,5 +1,5 @@
 ; Exemple de mini-jeu Godot pour la TÉLÉ de Blink Party (Godot 4.8, rendu Compatibility, export web sans threads).
-; Voir docs/mini-jeux/godot.md. Ce projet n’est PAS le plateau (apps/plateau-godot) : il s’exporte à part.
+; Voir docs/mini-jeux/protocole-blink-hote.md. Ce projet n’est PAS le plateau (apps/plateau-godot) : il s’exporte à part.
 config_version=5
 
 [application]
@@ -15,7 +15,7 @@ BlinkMiniJeu="*res://addons/blink_mini_jeu/BlinkMiniJeu.gd"
 [display]
 
 window/size/viewport_width=1728
-window/size/viewport_height=876
+window/size/viewport_height=972
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
@@ -23,4 +23,4 @@ window/stretch/aspect="expand"
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
-environment/defaults/default_clear_color=Color(0.0549, 0.0863, 0.3216, 1)
+environment/defaults/default_clear_color=Color(0.5804, 0.8549, 1, 1)
