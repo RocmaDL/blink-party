@@ -35,7 +35,8 @@ Recherche : `docs/recherche-claude-godot.md`. Style : `DESIGN.md` à la racine f
    textes ≥ 36 px, aucun élément de Nintendo.
 
 ## Structure
-`scripts/plateau` (données, case, décor) · `scripts/pion` · `scripts/de` · `scripts/camera` · `scripts/interface` ·
+`scripts/plateau` (données, case, décor) · `scripts/pion` · `scripts/de` · `scripts/camera` ·
+`scripts/interface` (couleurs, paupières et gestes de toute la 2D : `charte.gd` ; le pion qui cligne et regarde : `pion_vivant.gd` ; l’œil de début de tour : `annonce_tour.gd` ; les phrases de `Recit` que l’écran n’écrit pas : `tri_recit.gd`) ·
 `scripts/lobby` (lobby : `quai.gd` pour les joueurs, `decor_quai.gd` pour le lieu, `noms_quai.gd`, `places_quai.gd`) · `scripts/maquette` (assemblage, démo, mode piloté) · `scripts/pont` (autoload `Pont`) · `scripts/rythme.gd`
 (durées de `packages/shared/src/rythme.json`, copiées dans `donnees/` par l’export) · `tests/` (GUT).
 
@@ -72,9 +73,9 @@ Spec : `docs/superpowers/specs/2026-12-28-retours-soiree.md` §2 à §5.
 - `station.regarde` : l’objet que l’acheteur regarde passe au premier plan (`SceneStation.regarde`). Ses phrases sont celles de
   `apps/web/src/lib/libelles.ts`, comparées par `tests/test_scene_station.gd`.
 - Prix du Blink : pastille permanente (`PastilleBlink`), le même pour tous (`plateau.prixBlink`). `joueurs[].prixBlink` comprend une promotion : la
-  proposition d’achat montre alors ce prix et « au lieu de » celui de la table.
-- Blinks filants : trois prix, un joueur différent à chaque fois. Le gagnant n’est pas toujours le premier : la raison (`donnees.phrase` de
-  `blink_filant`, sinon déduite des trois premiers) remplace la règle dès que le Blink est posé, jamais avant.
+  proposition d’achat (`PanneauBlink`) montre alors ce prix, et celui de la table barré à côté.
+- Blinks filants : trois prix, un joueur différent à chaque fois. Le gagnant n’est pas toujours le premier : le trio de tête, montré une fois
+  le Blink posé, écrit « en a déjà un » sur la ligne de celui qui avait mieux fait (`FilantsTextes`).
 - Un seul nom à l’écran : « la boutique ». « Station » ne reste que dans le code et dans `raison`.
 - Pont : `voix { active }` baisse musique et ambiance (`Sons.voix`) ; `joue { ids }` prévient la page qu’un groupe d’événements
   commence. Pour `chaos`, il part 2,2 s avant le verdict : la voix ne souffle pas le résultat de la roulette.

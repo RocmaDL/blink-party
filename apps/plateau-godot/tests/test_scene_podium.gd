@@ -71,6 +71,12 @@ func test_marches_noms_et_oeil_sont_dans_l_ecran() -> void:
 			var p: Vector2 = camera.unproject_position((m.find_child(nom, true, false) as Node3D).position)
 			var demi: float = PodiumTextes.LARGEUR_AUTRES * 0.5
 			assert_true(zone.has_point(p + Vector2(demi, 20)) and zone.has_point(p - Vector2(demi, 20)), "%s en %s (terrasse %s)" % [nom, p, terrasse])
+			if nom.begins_with("Nom"):    # sous la carte de l’album
+				continue
+			camera.h_offset = ScenePodium.DECALAGES[0 if terrasse else 1]
+			p = camera.unproject_position((m.find_child(nom, true, false) as Node3D).position)
+			camera.h_offset = 0.0
+			assert_true(p.x - demi > ZoneEcran.MARGE_X and p.x + demi < 1404.0, "%s en %s à côté de l’album (terrasse %s)" % [nom, p, terrasse])
 
 
 ## Dans la vraie partie : le podium s’ouvre à la phase « podium », efface l’affichage de jeu, et tout revient ensuite.
@@ -114,3 +120,10 @@ func test_un_score_a_trois_chiffres_tient_sur_la_plaque() -> void:
 		assert_lte(float(m["large"]), PodiumTextes.LARGEUR_PLAQUE - 2.0 * PodiumTextes.AIR_PLAQUE, "%s Blinks et %s pièces" % cas)
 		assert_gte(int(m["taille"]), 36)
 		gut.p("%s Blinks, %s pièces : %.0f px sur %.0f, chiffres de %d px" % [cas[0], cas[1], m["large"], PodiumTextes.LARGEUR_PLAQUE, m["taille"]])
+
+
+## Douze lettres larges, de la quatrième à la huitième place : la pastille se serre et le nom reste entier.
+func test_un_nom_large_tient_aux_pieds_du_podium() -> void:
+	var m: Dictionary = FilantsTextes.ajuster("Mohammed-Ali", Polices.titre(), 42, PodiumTextes.LARGEUR_AUTRES - 2.0 * PodiumTextes.MARGE_SERREE)
+	assert_eq(m["texte"], "Mohammed-Ali")
+	assert_gte(int(m["taille"]), CadreTexte.TAILLE_MIN)

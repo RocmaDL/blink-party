@@ -50,7 +50,7 @@ func test_offre_absente_ou_mal_formee() -> void:
 
 
 func test_noms_sur_deux_lignes_au_plus() -> void:
-	var police: Font = Polices.texte(700)
+	var police: Font = Polices.titre()
 	for o: String in SceneStation.OBJETS.keys():
 		var lignes: PackedStringArray = StationTextes.lignes_nom(SceneStation.OBJETS[o][0], police)
 		assert_lte(lignes.size(), 2, o)

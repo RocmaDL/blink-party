@@ -204,7 +204,7 @@ func test_la_regle_defile_avec_les_vrais_nombres() -> void:
 		s.t = TextesPomme.REGLE_S * k + 0.5
 		lues.append(s._textes.consigne())
 		assert_lt(s._textes._large(s._textes.consigne(), s._textes._titre, TextesPomme.TAILLE_CONSIGNE), 1500.0)
-	assert_eq(lues, ["Partager ou rafler\u00A0? Choisis en secret", "Tout le monde partage\u00A0: 2\u00A0pièces chacun", "Une seule main rafle\u00A0: 8\u00A0pièces pour elle", "Plusieurs mains raflent\u00A0: elles perdent 2\u00A0pièces"])
+	assert_eq(lues, ["Partager ou rafler\u00A0? Choisissez en secret", "Tout le monde partage\u00A0: 2\u00A0pièces chacun", "Une seule main rafle\u00A0: 8\u00A0pièces pour elle", "Plusieurs mains raflent\u00A0: elles perdent 2\u00A0pièces"])
 
 
 func test_un_seul_rafle_et_prend_tout() -> void:
@@ -384,7 +384,7 @@ func test_les_textes_restent_a_l_ecran_sans_se_toucher() -> void:
 				var leve: String = str((s.verdict()["mains"] as Array)[n - 2]["joueurId"])
 				assert_true(ps.any(func(p: Dictionary) -> bool: return (p["convive"] as Convive).id == leve), "révélation à %d : la plaque de %s" % [n, leve])
 			else:
-				assert_eq(ps.size(), n, mode)
+				assert_eq(ps.size(), 0 if mode == "annonce" else n, mode)    # à l’annonce, on ne regarde que le coffre
 			var haut: Rect2 = {"annonce": s._textes.cadre_montant(), "choix": s._textes.cadre_bande(), "bilan": s._textes.cadre_verdict()}.get(mode, Rect2())
 			assert_true(haut.size == Vector2.ZERO or zone.encloses(haut), "%s à %d : %s" % [mode, n, haut])
 			for a: int in range(ps.size()):
@@ -423,7 +423,10 @@ func test_le_verdict_est_enorme() -> void:
 		var s: ScenePomme = _envoyer(_vue("bilan", 1, 8, {"verdict": _verdict(8, [id])}))
 		_avancer(s, 1.0)
 		assert_gt(s._textes.taille_verdict(), int(cas[1]), id)
-		assert_lte(s._textes._large(str(s.verdict()["titre"]), s._textes._chiffre, s._textes.taille_verdict()), s._textes.cadre_verdict().size.x - 60.0)
+		assert_lte(s._textes._large(str(s.verdict()["titre"]), s._textes._titre, s._textes.taille_verdict()), s._textes.cadre_verdict().size.x - 60.0)
+		assert_eq(s._textes.cadre_verdict().size.y, TextesPomme.HAUT_VERDICT)
+		s.verdict()["titre"] = "Élodie rafle tout\u00A0!"
+		assert_gt(s._textes.cadre_verdict().size.y, TextesPomme.HAUT_VERDICT + 10.0, "l’accent a sa place")
 		_fermer()
 
 
@@ -541,15 +544,14 @@ func test_les_plaques_a_cote_des_visages() -> void:
 	var pire: Array = [0.0, ""]
 	for n: int in range(3, 9):
 		_attabler(n)
-		for cas: Array in [["choix", {"ontChoisi": _ids(n)}], ["annonce", {}]]:
-			var s: ScenePomme = _envoyer(_vue(cas[0], 1, n, cas[1]))
-			_avancer(s, 2.0)
-			for p: Dictionary in s._textes.plaques():
-				for c: Convive in s.convives:
-					var yeux: Rect2 = _yeux(s, c)
-					var part: float = (p["rect"] as Rect2).intersection(yeux).get_area() / yeux.get_area()
-					if part > pire[0]:
-						pire = [part, "%d joueurs, %s : la plaque de %s sur %s" % [n, cas[0], (p["convive"] as Convive).id, c.id]]
+		var s: ScenePomme = _envoyer(_vue("choix", 1, n, {"ontChoisi": _ids(n)}))
+		_avancer(s, 2.0)
+		for p: Dictionary in s._textes.plaques():
+			for c: Convive in s.convives:
+				var yeux: Rect2 = _yeux(s, c)
+				var part: float = (p["rect"] as Rect2).intersection(yeux).get_area() / yeux.get_area()
+				if part > pire[0]:
+					pire = [part, "%d joueurs : la plaque de %s sur %s" % [n, (p["convive"] as Convive).id, c.id]]
 		_fermer()
 	gut.p("PLAQUE la plus gênante : %.2f, %s" % pire)
 	assert_lt(pire[0], 0.35, pire[1])

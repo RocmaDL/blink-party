@@ -227,18 +227,20 @@ func test_le_podium_enchaine() -> void:
 	assert_true(_plateau.interface.cartes.visible)
 
 
-## Les messages du serveur nomment les gagnants dès le début de la phase : ils ne s’affichent pas.
+## Les messages du serveur nomment les gagnants dès le début de la phase : ils ne s’affichent pas, même arrivés avant l’état qui l’annonce.
 func test_les_messages_ne_vendent_pas_la_meche() -> void:
 	var p: Partie = await _partie()
-	p.etat.phase_recue = "bonus_fin"
-	var debut: int = Time.get_ticks_msec()
-	await p.animateur.jouer([{"id": "e1", "type": "message", "texte": "Jo gagne un Blink filant : Tirelire."}])
-	assert_lt(Time.get_ticks_msec() - debut, 400)
-	assert_eq(_plateau.interface.vedette.rect().size.x, 0.0, "rien à l’écran")
+	for phase: String in ["bonus_fin", "recompenses", "tour_joueur"]:
+		for texte: String in [RecitFilants.pourquoi("Jo", "Tirelire", []), RecitFilants.pourquoi("Lou", "Tirelire", ["Max"])]:    # celles du serveur, espaces insécables comprises
+			p.etat.phase_recue = phase
+			var debut: int = Time.get_ticks_msec()
+			await p.animateur.jouer([{"id": "e1", "type": "message", "texte": texte}])
+			assert_lt(Time.get_ticks_msec() - debut, 400, phase)
+			assert_eq(_plateau.interface.vedette.rect().size.x, 0.0, "%s : rien à l’écran" % phase)
 	await _fermer(p)
 
 
-## Trois prix, quel que soit le nombre de joueurs, et la phrase de la télé est celle du serveur.
+## Trois prix, quel que soit le nombre de joueurs, et la phrase de la partie est celle du serveur.
 func test_la_raison_dit_les_mots_du_serveur() -> void:
 	var tires: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string(_depot("server/src/moteur/reglages.json"))) as Dictionary)["bonus_fin"]["categories_tirees"]
 	for n: String in tires:
@@ -251,7 +253,7 @@ func test_la_raison_dit_les_mots_du_serveur() -> void:
 	assert_string_contains(source, "${place}, gagne le Blink filant «\\u00a0${libelle}\\u00a0» : ${noms} en")
 
 
-## La phrase arrive avec l’événement, dès le début ; la télé ne la montre qu’une fois le Blink posé. Sans elle, on la déduit du trio.
+## Le deuxième gagne : la ligne de celui qui avait mieux fait dit pourquoi, et rien n’est dit avant que le Blink se pose.
 func test_la_raison_du_gagnant() -> void:
 	var p: Partie = await _partie()
 	var x: Dictionary = _un_prix(["j2"])
@@ -260,16 +262,21 @@ func test_la_raison_du_gagnant() -> void:
 	await p.animateur.jouer([{"id": "e1", "type": "scene", "nom": "blink_filant", "dureeMs": 15000, "donnees": {"categorie": "tirelire", "phrase": "Phrase du serveur."}}])
 	var s: SceneFilants = _ouvrir(p, 3, [x])
 	s.regler(4.0 + 9.0)
-	assert_eq(s._textes._cadre.titre.text, "Tirelire", "rien n’est dit avant que le Blink se pose")
+	assert_eq(s._textes._cadre.titre.text, "Tirelire")
+	assert_false(s._textes._trio.visible or s._textes._carte.visible, "rien n’est dit avant que le Blink se pose")
 	s.regler(4.0 + 13.0)
-	assert_eq(s._textes._cadre.corps.text, "Phrase du serveur.")
-	assert_false(s._textes._cadre.titre.visible)
+	assert_true(s._textes._trio.visible and s._textes._carte.visible)
+	assert_eq(_lignes(s).map(func(l: Dictionary) -> String: return l["deja"]), ["en a déjà un", "", ""])
+	assert_eq(s._textes.carte_gagnant(1)["valeur"], "30\u00A0pièces", "sa valeur, pas celle du premier")
 	await _fermer(p)
-	assert_eq(p.etat.phrases_filants, {}, "la partie suivante repart de zéro")
-	s = _ouvrir(p, 3, [x])
+	s = _ouvrir(p, 3, [_un_prix(["j1"])])
 	s.regler(4.0 + 13.0)
-	assert_string_contains(s._textes._cadre.corps.text.replace("\n", " "), "%s, deuxième, gagne" % DemoPartie.NOMS_LONGS[1])
+	assert_true(_lignes(s).all(func(l: Dictionary) -> bool: return l["deja"] == ""), "le premier gagne : rien à expliquer")
 	await _fermer(p)
+
+
+func _lignes(s: SceneFilants) -> Array:
+	return s._textes._trio.get_meta(&"lignes")
 
 
 # ---------------------------------------------------------------- ce qui se lit
@@ -302,10 +309,13 @@ func test_les_noms_tiennent_et_ne_se_touchent_pas() -> void:
 			for autre: Rect2 in rects:
 				assert_false(r.grow(6.0).intersects(autre), "%d joueurs : %s touche son voisin" % [n, m["texte"]])
 			rects.append(r)
+		for j: Dictionary in s.rangee:
+			j["pseudo"] = "Bot Lune"
+		assert_true(s._textes.noms_ranges().all(func(m: Dictionary) -> bool: return (m["centre"] as Vector2).y == FilantsTextes.LIGNE_SEULE), "%d noms courts : une ligne" % n)
 		await _fermer(p)
 
 
-## Le cadre, le panneau, le Blink posé, le pion du gagnant et son nom : chacun a sa place, du premier au huitième joueur.
+## La carte du prix, le trio, le Blink posé, le pion du gagnant et sa carte : chacun a sa place, du premier au huitième joueur.
 func test_rien_ne_se_couvre() -> void:
 	var p: Partie = await _partie()
 	for n: int in range(2, 9):
@@ -318,19 +328,21 @@ func test_rien_ne_se_couvre() -> void:
 				continue
 			s.regler(4.0 + 13.0)
 			var t: FilantsTextes = s._textes
-			var rangs: Rect2 = t.place_rangs(3)
+			var rangs: Rect2 = Rect2(t._trio.position, t._trio.size)
 			var cadre: Rect2 = Rect2(t._cadre.position, t._cadre.size)
-			var onglet: Rect2 = Rect2(t._onglet.position, t._onglet.size)
 			var quoi: String = "%d joueurs, gagnant %d" % [n, g + 1]
-			assert_true(_zone().encloses(cadre) and _zone().encloses(onglet) and _zone().encloses(rangs), quoi)
+			assert_true(_zone().encloses(cadre) and _zone().encloses(rangs), quoi)
 			assert_false(cadre.intersects(rangs), "%s : le cadre %s touche le panneau %s" % [quoi, cadre, rangs])
 			var oeil: Rect2 = _boite(s._yeux[0], s._camera)
 			assert_false(oeil.intersects(rangs), "%s : le panneau %s couvre le Blink %s" % [quoi, rangs, oeil])
 			var pion: Rect2 = _boite(s.rangee[g]["pion"] as Node3D, s._camera)
 			assert_true(_zone().grow(30.0).encloses(pion), "%s : le pion %s sort de l’image" % [quoi, pion])
 			assert_lt(pion.end.y, FilantsTextes.Y_GAGNANT - 20.0, "%s : le nom reste sous les pieds" % quoi)
-			var nom: Dictionary = t.place_gagnant(g)
-			assert_true(_zone().grow(1.0).has_point(Vector2(float(nom["x"]) - float(nom["large"]) * 0.5, FilantsTextes.Y_GAGNANT)) and _zone().grow(1.0).has_point(Vector2(float(nom["x"]) + float(nom["large"]) * 0.5, FilantsTextes.Y_PLUS_UN + 24.0)), quoi)
+			var carte: Rect2 = t.carte_gagnant(g)["rect"]
+			assert_true(_zone().grow(1.0).encloses(carte), "%s : sa carte %s" % [quoi, carte])
+			assert_true(t.colonne(g) > carte.position.x and t.colonne(g) < carte.end.x, "%s : la carte est sous lui" % quoi)
+			s.rangee[g]["pseudo"] = "Élodie"
+			assert_gt((t.carte_gagnant(g)["rect"] as Rect2).size.y, FilantsTextes.HAUTEUR_GAGNANT + 10.0, "%s : l’accent a sa place" % quoi)
 			await _fermer(p)
 
 
@@ -368,15 +380,20 @@ func test_chaque_prix_se_lit_en_entier() -> void:
 	var s: SceneFilants = _ouvrir(p, 8, prix, 0.0)
 	for i: int in range(prix.size()):
 		s.regler(4.0 + 15.0 * i + 13.0)
-		for c: CadreTexte in [s._textes._cadre, s._textes._onglet]:
+		var numero: CadreTexte = s._textes._numero
+		assert_eq(numero.corps.text, "%d/%d" % [i + 1, prix.size()])
+		for l: Label in [s._textes._cadre.titre, s._textes._cadre.corps]:
+			assert_false(Rect2(l.position, l.size).intersects(Rect2(numero.position, numero.size)), "%s sous le numéro" % l.text)
+		for c: CadreTexte in [s._textes._cadre, numero]:
 			for l: Label in [c.titre, c.corps]:
 				if l.visible:
 					assert_gte(l.get_theme_font_size("font_size"), 36)
 					assert_true(Rect2(Vector2.ZERO, c.size).encloses(Rect2(l.position, l.size)), "%s dans son cadre" % l.text)
-		for l: Dictionary in s.prix[i]["top"]:
-			var m: Dictionary = s._textes.ligne_rang(l)
-			assert_eq(m["pseudo"]["texte"], l["pseudo"], "pseudo entier")
-			assert_eq(m["valeur"]["texte"], l["valeur"], "valeur entière")
+		var place: float = s._textes._trio.size.x - 2.0 * FilantsTextes.MARGES_TRIO.x
+		assert_lte(s._textes._trio.size.x, _zone().size.x)
+		for l: Dictionary in _lignes(s):
+			var deja: float = Charte.large(l["deja"], s._textes._police, FilantsTextes.TAILLE_NOTE) + 90.0 if l["deja"] != "" else 0.0
+			assert_lte(150.0 + float(l["l_pseudo"]) + deja + Charte.large(l["valeur"], s._textes._police, FilantsTextes.TAILLE_LIGNE) + 28.0, place, "%s : pseudo, raison et valeur entiers" % l["pseudo"])
 	await _fermer(p)
 
 

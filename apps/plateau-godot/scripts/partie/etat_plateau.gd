@@ -25,8 +25,6 @@ var pas_restants: int = -1
 var navette_ouverte: int = 0
 var case_blink: String = ""
 var prix_blink: int = 0
-## Pourquoi chaque Blink filant va à ce joueur : catégorie -> phrase, donnée par l’événement `blink_filant` (la scène la lit au bon moment).
-var phrases_filants: Dictionary = {}
 var pieges: Array = []
 ## Offre de la Station (`EtatPublic.station`) pendant l’étape « station », sinon vide ; heure du serveur (ms) à l’envoi.
 var station: Dictionary = {}
@@ -59,6 +57,8 @@ var halte: Dictionary = {}
 var blink_propose: Dictionary = {}
 ## Classement final (`EtatPublic.fin`) aux phases « bonus_fin » et « podium », sinon vide.
 var fin: Dictionary = {}
+## La soirée a un album : Next pose sa carte à droite du podium.
+var album: bool = false
 var recu: bool = false
 var nb_appliques: int = 0
 
@@ -110,6 +110,7 @@ func appliquer(etat: Dictionary) -> void:
 	evenement = evt if typeof(evt) == TYPE_DICTIONARY else {}
 	var f: Variant = etat.get("fin", null)
 	fin = f if typeof(f) == TYPE_DICTIONARY else {}
+	album = etat.get("souvenirs", null) != null
 	var liste: Variant = etat.get("joueurs", [])
 	if typeof(liste) == TYPE_ARRAY:
 		var nouveaux: Dictionary = {}

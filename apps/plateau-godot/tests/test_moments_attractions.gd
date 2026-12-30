@@ -115,9 +115,11 @@ func test_citerne_videe() -> void:
 	var pastille: PastilleCiterne = _p.interface.citerne
 	assert_eq(pastille.total, EconomieDemo.CITERNE_RESTE)
 	assert_eq(pastille._nombre(), pastille.ardoise.text, "un seul nombre pour la pastille et l’ardoise")
+	assert_eq(_p.interface._scene._fond, Charte.fond_joueur(_p.joueur("j2")["couleur"]), "l’annonce a le visage de celui qui gagne")
 
 
-## Pendant le grand moment, l’ardoise se lit : la pastille s’efface. Loin de la Clairière, elle revient.
+## Pendant le grand moment, l’ardoise se lit : la pastille reste fermée. Loin de la Clairière, elle s’ouvre quand le nombre change, le
+## temps de le lire.
 func test_pastille_ou_ardoise() -> void:
 	_poser("j2", "C0")
 	_demo.citerne = 23
@@ -125,13 +127,16 @@ func test_pastille_ou_ardoise() -> void:
 	_p.partie.animateur.jouer(Regroupement.regrouper(DemoAttractions.vider(_demo, _demo.joueur("j2")))[0])
 	await wait_seconds(2.4)
 	assert_true(pastille.en_grand, "la Citerne tient l’écran : pas de doublon")
-	assert_almost_eq(pastille.self_modulate.a, 0.0, 0.05)
+	assert_false(pastille.visible)
 	_p.partie.animateur.interrompre()
 	_p.camera.regarder(_p.donnees.position_case("P05"), 16.0)
 	_p.camera.snap()
+	pastille.afficher(31, true)
 	await wait_seconds(0.6)
 	assert_false(pastille.en_grand)
-	assert_almost_eq(pastille.self_modulate.a, 1.0, 0.05)
+	assert_true(pastille.visible, "le nombre change : elle s’ouvre")
+	await wait_seconds(PastilleCiterne.LECTURE_S)
+	assert_false(pastille.visible, "lu : elle se referme")
 
 
 func test_pousse_et_peage() -> void:
@@ -383,7 +388,7 @@ func test_recharger_au_milieu_d_un_duel() -> void:
 	await _etat()
 	var s: SceneDuel = SceneDuel.en_cours(get_tree())
 	assert_not_null(s)
-	assert_eq(s._cartons.cartons.map(func(c: Dictionary) -> String: return c["etat"]), ["lance ton dé", "dé lancé"], "qui a lancé, jamais la valeur")
+	assert_eq(s._cartons.cartons.map(func(c: Dictionary) -> String: return c["etat"]), ["lance son dé", "dé lancé"], "qui a lancé, jamais la valeur")
 	await wait_seconds(1.2)
 	var r: Array[Rect2] = s._cartons.rects()
 	assert_eq(r.size(), 2)

@@ -15,18 +15,59 @@ const MODELES: Dictionary = {
 	"soleil": """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img"><g class="pion" style="color:@COULEUR@"><path d="M60 8 L74.54 26.89 L98.18 23.82 L95.11 47.46 L114 62 L95.11 76.54 L98.18 100.18 L74.54 97.11 L60 116 L45.46 97.11 L21.82 100.18 L24.89 76.54 L6 62 L24.89 47.46 L21.82 23.82 L45.46 26.89Z" fill="@COULEUR@" stroke="#0E1652" stroke-width="6" stroke-linejoin="round"/><circle cx="60" cy="62" r="30" fill="@COULEUR@" stroke="#0E1652" stroke-width="6" stroke-linejoin="round"/><g class="yeux"><ellipse cx="49" cy="58" rx="8.5" ry="10.5" fill="#FFF3D6" stroke="#0E1652" stroke-width="3.5"/><circle cx="50.2" cy="59.5" r="4.8" fill="#0E1652"/><ellipse cx="71" cy="58" rx="8.5" ry="10.5" fill="#FFF3D6" stroke="#0E1652" stroke-width="3.5"/><circle cx="72.2" cy="59.5" r="4.8" fill="#0E1652"/><g class="paupieres"><rect class="paupiere" x="38.5" y="45.5" width="21" height="25" rx="8.5" fill="currentColor" stroke="#0E1652" stroke-width="3.5"/><rect class="paupiere" x="60.5" y="45.5" width="21" height="25" rx="8.5" fill="currentColor" stroke="#0E1652" stroke-width="3.5"/></g></g></g></svg>""",
 }
 
+## Pupille au repos : son écart avec le centre de l’œil, en unités du dessin (boîte de 120).
+const PUPILLE: Vector2 = Vector2(1.2, 1.5)
+const RAYONS_OEIL: Vector2 = Vector2(8.5, 10.5)
+const TRAIT_OEIL: float = 3.5
+const RAYON_PUPILLE: float = 4.8
+## Où finit chaque dessin, en part de son carré : à droite (un croissant est étroit, un anneau prend tout) et en bas (un nuage flotte, un
+## soleil touche le sol).
+const BORDS: Dictionary = {
+	"anneau": Vector2(1.0, 0.825), "croissant": Vector2(0.725, 0.958), "comete": Vector2(0.858, 0.908), "caillou": Vector2(0.894, 0.881),
+	"soleil": Vector2(0.975, 0.992), "nuage": Vector2(0.988, 0.794), "satellite": Vector2(1.0, 0.808), "fusee": Vector2(0.842, 0.971),
+}
+## L’annonce du tour le montre en 500 px : dessiné plus petit, il y serait flou.
+const ECHELLE_CORPS: float = 4.0
+
 static var _cache: Dictionary = {}
 
 
-## Texture du pion `astre` dans la couleur `couleur` (repli : anneau si l’astre est inconnu).
+## Image fixe du pion `astre` dans la couleur `couleur`, les yeux ouverts (repli : anneau si l’astre est inconnu). Ses métadonnées disent qui
+## elle représente : `PionVivant` en tire un pion qui cligne et regarde.
 static func texture(astre: String, couleur: Color, nom_couleur: String = "") -> Texture2D:
-	var modele: String = str(MODELES.get(astre, MODELES["anneau"]))
-	var cle: String = "%s|%s" % [astre, couleur.to_html(false)]
+	var tex: Texture2D = _dessiner(astre, couleur, "<g class=\"paupieres\">", "</g></g></svg>", 2.0, nom_couleur)
+	if tex != null and not tex.has_meta(&"astre"):
+		tex.set_meta(&"astre", astre)
+		tex.set_meta(&"couleur", couleur)
+	return tex
+
+
+## Le même, sans ses yeux.
+static func corps(astre: String, couleur: Color) -> Texture2D:
+	return _dessiner(astre, couleur, "<g class=\"yeux\">", "</g></svg>", ECHELLE_CORPS)
+
+
+## Centres des deux yeux, lus dans le dessin.
+static func yeux(astre: String) -> PackedVector2Array:
+	var res: PackedVector2Array = PackedVector2Array()
+	for m: RegExMatch in RegEx.create_from_string("cx=\"([\\d.]+)\" cy=\"([\\d.]+)\" rx=\"8.5\"").search_all(_modele(astre)):
+		res.append(Vector2(m.get_string(1).to_float(), m.get_string(2).to_float()))
+	return res
+
+
+static func _modele(astre: String) -> String:
+	return str(MODELES.get(astre, MODELES["anneau"]))
+
+
+## Le dessin s’arrête avant `coupe` : les paupières fermées sont dans chaque fichier, par-dessus les yeux.
+static func _dessiner(astre: String, couleur: Color, coupe: String, fin: String, echelle: float, nom_couleur: String = "") -> Texture2D:
+	var cle: String = "%s|%s|%s" % [astre, couleur.to_html(false), echelle]
 	if _cache.has(cle):
 		return _cache[cle]
-	var svg: String = modele.replace("@COULEUR@", "#" + couleur.to_html(false).to_upper())
+	var modele: String = _modele(astre)
+	var svg: String = (modele.left(modele.find(coupe)) + fin).replace("@COULEUR@", "#" + couleur.to_html(false).to_upper())
 	var image: Image = Image.new()
-	if image.load_svg_from_string(svg, 1.0) != OK:
+	if image.load_svg_from_string(svg, echelle) != OK:
 		push_warning("Picto de pion illisible : %s %s" % [astre, nom_couleur])
 		return null
 	image.generate_mipmaps()

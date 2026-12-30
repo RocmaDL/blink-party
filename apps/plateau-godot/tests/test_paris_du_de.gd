@@ -254,7 +254,7 @@ func test_la_carte_annonce_puis_rend_sa_place() -> void:
 	await wait_for_signal(_p.de.frappe, 3.0)
 	await wait_seconds(0.5)
 	assert_eq(_p.interface.vedette.nom.text, "Samir")
-	assert_string_contains(_p.interface.vedette.phrase.text, "avance de 4 cases")
+	assert_string_contains(_p.interface.vedette.phrase.text, "joue", "le compteur dit déjà de combien il avance")
 	_p.partie.animateur.interrompre()
 
 
@@ -265,7 +265,7 @@ func test_vieux_message_sans_paris() -> void:
 		_p.partie.animateur.jouer([_lancer_ev([4, 2], extra)])
 		await wait_seconds(0.5)
 		assert_eq(_p.interface.vedette.nom.text, "Samir", str(extra))
-		assert_string_contains(_p.interface.vedette.phrase.text, "lance", str(extra))
+		assert_string_contains(_p.interface.vedette.phrase.text, "joue", str(extra))
 		assert_eq(_p.de.est_distingue(), typeof(extra.get("paris")) == TYPE_DICTIONARY, str(extra))
 		_p.partie.animateur.interrompre()
 
@@ -327,9 +327,12 @@ func test_rien_n_est_compte_deux_fois() -> void:
 	assert_eq(int(_p.joueur("j1")["pieces"]), 28)
 	assert_almost_eq(_ligne("j1").opacite_delta, 0.0, 0.01, "pas de seconde pastille")
 	assert_eq(_cartes().rects_paris().size(), 1)
-	# l’état d’abord, puis l’événement
+	# l’état d’abord, puis l’événement ; son pion est hors de l’image, sinon la colonne laisserait parler la bulle au-dessus de lui
+	var vrai: Callable = _cartes().pion_visible
+	_cartes().pion_visible = func(_id: String) -> bool: return false
 	_demo.joueur("j3")["pieces"] = 6
 	await _etat()
+	_cartes().pion_visible = vrai
 	assert_true(_ligne("j3").opacite_delta > 0.5)
 	await _p.partie.animateur.jouer([_paris([_res("j3", -14, 6)])])
 	assert_eq(int(_p.joueur("j3")["pieces"]), 6)

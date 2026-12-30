@@ -1,21 +1,23 @@
 class_name CartonsDuel
 extends Control
-## Sous chaque duelliste : son nom à sa couleur, puis où il en est (« lance ton dé », « prêt »), et enfin la valeur de son dé.
-## Le gagnant garde sa lumière, l’autre pâlit.
+## Sous chaque duelliste, une carte à sa couleur : son nom, puis où il en est (« lance son dé », « dé lancé »), et enfin la valeur de
+## son dé, en grand, dans une pastille accrochée au bas de la carte. Ce qui change cligne. Le gagnant garde sa couleur, l’autre pâlit.
 
-const NUIT: Color = Color("0E1652")
-const LAMPE: Color = Color("FFF3D6")
-const BRUME: Color = Color("B9C2F0")
-const TAILLE_NOM: int = 40
-const TAILLE_ETAT: int = 36
-const HAUTEUR_NOM: float = 56.0
-const HAUTEUR_ETAT: float = 52.0
-const MARGE: float = 22.0
+const TAILLE_NOM: int = 46
+const TAILLE_ETAT: int = 40
+const TAILLE_VALEUR: int = 96
+const COTE_VALEUR: float = 124.0
+const HAUTEUR_NOM: float = 66.0
+const HAUTEUR_ETAT: float = 62.0
+const MARGE: float = 30.0
 
 var plateau: Plateau
 ## { pion, pseudo, couleur, etat, force } de gauche à droite.
 var cartons: Array[Dictionary] = []
-var _police: Font = Polices.texte(700)
+var _police: Font = Polices.titre()
+var _police_valeur: Font = Polices.titre()
+var _dits: Dictionary = {}    # rang -> { texte, depuis } : ce qui est écrit, et depuis quand
+var _temps: float = 0.0
 
 
 func _init() -> void:
@@ -23,7 +25,8 @@ func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_temps += delta
 	queue_redraw()
 
 
@@ -37,8 +40,9 @@ func rects() -> Array[Rect2]:
 		if not is_instance_valid(pion):
 			continue
 		var pied: Vector2 = plateau.camera.unproject_position(pion.global_position)
-		var l: float = maxf(_large(str(c["pseudo"]), TAILLE_NOM), _large(str(c["etat"]), TAILLE_ETAT)) + 2.0 * MARGE
-		res.append(Rect2(pied + Vector2(-l * 0.5, 34.0), Vector2(l, HAUTEUR_NOM + HAUTEUR_ETAT)))
+		# large pour « lance son dé » du début à la fin : la carte ne change pas de taille pendant le duel
+		var l: float = maxf(Charte.large(str(c["pseudo"]), _police, TAILLE_NOM), Charte.large("lance son dé", _police, TAILLE_ETAT)) + 2.0 * MARGE
+		res.append(Rect2(pied + Vector2(-l * 0.5, 34.0), Vector2(l, HAUTEUR_NOM + HAUTEUR_ETAT + Charte.TRANCHE)))
 	if res.size() == 2 and res[0].end.x + 16.0 > res[1].position.x:
 		var chevauche: float = (res[0].end.x + 16.0 - res[1].position.x) * 0.5
 		res[0].position.x -= chevauche
@@ -46,24 +50,27 @@ func rects() -> Array[Rect2]:
 	return res
 
 
-func _large(t: String, taille: int) -> float:
-	return _police.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
-
-
 func _draw() -> void:
 	var places: Array[Rect2] = rects()
 	for i: int in range(places.size()):
 		var c: Dictionary = cartons[i]
 		var r: Rect2 = places[i]
-		var force: float = float(c["force"])
-		var fond: StyleBoxFlat = PanneauAttraction._style(Color(NUIT, 0.96), Color(c["couleur"] as Color, force), 5, 24)
-		draw_style_box(fond, r)
-		var nom: StyleBoxFlat = PanneauAttraction._style(Color(c["couleur"] as Color, force), Color(c["couleur"] as Color, force), 0, 20)
-		draw_style_box(nom, Rect2(r.position + Vector2(5, 5), Vector2(r.size.x - 10.0, HAUTEUR_NOM - 5.0)))
-		_au_milieu(str(c["pseudo"]), Rect2(r.position, Vector2(r.size.x, HAUTEUR_NOM + 5.0)), TAILLE_NOM, NUIT)
-		_au_milieu(str(c["etat"]), Rect2(r.position + Vector2(0, HAUTEUR_NOM), Vector2(r.size.x, HAUTEUR_ETAT)), TAILLE_ETAT, Color(LAMPE if force >= 1.0 else BRUME, 1.0))
-
-
-func _au_milieu(t: String, r: Rect2, taille: int, couleur: Color) -> void:
-	var y: float = r.get_center().y + (_police.get_ascent(taille) - _police.get_descent(taille)) * 0.5
-	draw_string(_police, Vector2(r.get_center().x - _large(t, taille) * 0.5, y), t, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, couleur)
+		if not get_viewport_rect().intersects(r):    # la caméra arrive : un pion presque derrière elle se projette à des millions de pixels
+			continue
+		var x: float = r.get_center().x
+		var fond: Color = Charte.fond_joueur(c["couleur"])
+		Charte.carte(self, r, fond if float(c["force"]) >= 1.0 else fond.lerp(Charte.PAPIER, 0.62), Charte.CARTE)
+		Charte.ecrire(self, str(c["pseudo"]), Vector2(x, r.position.y + 42.0), _police, TAILLE_NOM, Charte.ENCRE, 0.5)
+		var etat: String = str(c["etat"])
+		if not _dits.has(i) or _dits[i]["texte"] != etat:
+			_dits[i] = {"texte": etat, "depuis": _temps}
+		var valeur: bool = etat.begins_with("fait ")
+		var y: float = r.position.y + HAUTEUR_NOM + (COTE_VALEUR * 0.5 + 6.0 if valeur else HAUTEUR_ETAT * 0.5 - 4.0)
+		var ouvert: float = Charte.ressort((_temps - float(_dits[i]["depuis"])) / 0.45)
+		draw_set_transform(Vector2(0.0, y * (1.0 - ouvert)), 0.0, Vector2(1.0, ouvert))
+		if valeur:
+			Charte.pastille(self, Rect2(x - COTE_VALEUR * 0.5, y - COTE_VALEUR * 0.5, COTE_VALEUR, COTE_VALEUR), Charte.PAPIER)
+			Charte.ecrire(self, etat.trim_prefix("fait "), Vector2(x, y), _police_valeur, TAILLE_VALEUR, Charte.ENCRE, 0.5)
+		else:
+			Charte.ecrire(self, etat, Vector2(x, y), _police, TAILLE_ETAT, Charte.ENCRE, 0.5)
+		draw_set_transform(Vector2.ZERO)

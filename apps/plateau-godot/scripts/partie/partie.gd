@@ -242,6 +242,7 @@ func _podium_ui(deja_vu: bool) -> void:
 	if etat.phase == "podium" and not etat.fin.is_empty():
 		if _podium == null or not is_instance_valid(_podium):
 			_podium = ScenePodium.new()
+			_podium.album = etat.album
 			plateau.add_child(_podium)
 			_podium.ouvrir(plateau, etat.fin, deja_vu, _filants != null)
 	elif _podium != null and is_instance_valid(_podium):
@@ -259,7 +260,6 @@ func _filants_ui() -> void:
 		var reste: float = maxf((etat.phase_fin_a - etat.maintenant) / 1000.0, 0.0) if etat.phase_fin_a >= 0.0 else -1.0
 		if _filants == null:
 			_filants = SceneFilants.new()
-			_filants.phrases = etat.phrases_filants
 			plateau.add_child(_filants)
 			_filants.ouvrir(plateau, etat.fin, reste, etat.en_pause)
 		else:
@@ -267,7 +267,6 @@ func _filants_ui() -> void:
 	elif _filants != null:
 		_filants.fermer(etat.phase == "podium")
 		_filants = null
-		etat.phrases_filants = {}
 
 
 ## Interface pilotée par l’étape en cours : flèches de route, Station ouverte, et ce que la table attend.

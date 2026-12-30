@@ -18,6 +18,9 @@ const PLONGEE: float = 6.0
 const PENCHE: float = 20.0
 ## Distance et point visé, avec la terrasse (quatre joueurs ou plus) puis sans.
 const CADRES: Array[Array] = [[21.6, Vector3(0, 3.2, 0)], [16.6, Vector3(0, 3.95, 0)]]
+## La carte de l’album (`.qr-souvenirs`, posée par Next à 8 s) occupe la droite de l’écran : la caméra glisse pour que le podium soit
+## entier à côté d’elle, avec la terrasse puis sans.
+const DECALAGES: Array[float] = [1.2, 2.55]
 const ECHELLES: Array[float] = [1.5, 1.3, 1.3]
 const ECHELLE_AUTRES: float = 0.92
 ## Instants de la révélation (s) : troisième, deuxième, lumière sur la marche vide, gagnant, fin des rayons.
@@ -25,12 +28,14 @@ const T_TROISIEME: float = 1.2
 const T_DEUXIEME: float = 2.8
 const T_SUSPENSE: float = 4.4
 const T_GAGNANT: float = 6.2
+const T_ALBUM: float = 7.7
 const T_FIN_RAYONS: float = 10.0
 const DUREE_SAUT: float = 0.62
 
 ## Une entrée par joueur classé : {id, rang, pseudo, blinks, pieces, pion, vu}.
 var places: Array[Dictionary] = []
 var tirage: bool = false
+var album: bool = false
 var annonce: bool = false             # vrai une fois le gagnant révélé
 
 var _racine: Node3D
@@ -90,6 +95,7 @@ func ouvrir(p: Plateau, resultat: Dictionary, immediat: bool = false, depuis_le_
 		for l: Dictionary in places:
 			_installer(l)
 		_couronner(false)
+		_camera.h_offset = decalage()
 	else:
 		_reculer(3.2)
 		_reveler()
@@ -174,6 +180,8 @@ func _reveler() -> void:
 	_a(T_SUSPENSE, _suspense)
 	_a(T_GAGNANT - DUREE_SAUT, _faire_sauter.bind(1))
 	_a(T_GAGNANT, _couronner.bind(true))
+	_a(T_ALBUM, func() -> void:
+		create_tween().tween_property(_camera, "h_offset", decalage(), 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT))
 	_a(T_FIN_RAYONS, func() -> void:
 		if _projecteur != null:
 			_projecteur.eteindre(1.2)
@@ -264,6 +272,10 @@ func _process(delta: float) -> void:
 
 func _reculer(ecart: float) -> void:
 	_camera.transform = cadrage(places.size() > 3, ecart)
+
+
+func decalage() -> float:
+	return DECALAGES[0 if places.size() > 3 else 1] if album else 0.0
 
 
 static func cadrage(terrasse: bool, ecart: float = 0.0) -> Transform3D:

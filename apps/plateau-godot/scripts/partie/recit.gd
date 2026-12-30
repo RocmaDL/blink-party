@@ -14,10 +14,12 @@ const LIEUX: Dictionary = {
 ## Côté ouvert par le Tournesol -> la route, telle qu’elle se dit.
 const ROUTES_TOURNESOL: Dictionary = {"est": "la route de l’Observatoire", "ouest": "la route du Verger"}
 
+static var _elision: RegEx = RegEx.create_from_string("\\bde (?=[AEIOUÀÂÉÈÊËÎÏÔÖÛÜŒÆ])")
 
-## Espaces insécables avant la ponctuation double (les textes du serveur n’en ont pas toujours).
+
+## Espaces insécables avant la ponctuation double, et « d’Inès » : les textes du serveur n’ont pas toujours les unes, jamais l’autre.
 static func typo(texte: String) -> String:
-	var t: String = texte.replace(" ×", NBSP + "×")
+	var t: String = _elision.sub(texte, "d’", true).replace(" ×", NBSP + "×")
 	for signe: String in [":", "?", "!", ";", "%"]:
 		t = t.replace(" " + signe, NBSP + signe)
 	return t
@@ -542,13 +544,6 @@ static func achats(groupe: Array, noms: Dictionary) -> String:
 			objets += 1
 	var qui: String = nom(noms, (groupe[0] as Dictionary).get("joueurId"))
 	return typo("La boutique : %s achète %s pour %s." % [qui, "un objet" if objets < 2 else "%d objets" % objets, n_pieces(total)])
-
-
-## `restants` : pas qu’il reste au joueur s’il ne fait que passer devant la boutique.
-static func station(pseudo: String, restants: int = 0) -> String:
-	if restants <= 0:
-		return "%s fait ses achats à la boutique." % pseudo
-	return "%s fait halte à la boutique, encore %s ensuite." % [pseudo, n_cases(restants)]
 
 
 static func chaos(pseudo: String, libelle: String) -> String:

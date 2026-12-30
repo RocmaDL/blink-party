@@ -1,65 +1,74 @@
 class_name PanneauBlink
 extends Control
-## « Un Blink, 20 pièces. Achète ? », à droite du gros plan : le prix en très grand, puis la bourse du joueur.
+## « 20. Léa achète ? », à droite du gros plan : l’œil du Blink qui s’ouvre, son prix en énorme, la question. En promotion, l’ancien prix
+## est barré à côté du nouveau. Ce que le joueur a en poche se lit sur sa ligne allumée, dans la colonne.
 
-const NUIT: Color = Color("0E1652")
-const LAMPE: Color = Color("FFF3D6")
-const BRUME: Color = Color("B9C2F0")
-const ARGENT: Color = Color("DCE3FF")
-const JAUNE: Color = Color("FFD23F")
-const LARGEUR: float = 560.0
-const HAUTEUR: float = 500.0
-## Place de « au lieu de 20 », sous le prix.
-const DECALAGE: float = 56.0
-const IMAGE_PIECE: Texture2D = preload("res://assets/pictos/piece.svg")
-const IMAGE_BLINK: Texture2D = preload("res://assets/pictos/blink-ouvert.svg")
+const LARGEUR: float = 620.0
+const HAUTEUR: float = 560.0
+## L’œil dépasse de la carte, en haut.
+const OEIL: Vector2 = Vector2(300.0, 212.0)
+const TETE: float = 96.0
+const MILIEU_PRIX: float = 306.0
+const MILIEU_QUESTION: float = 466.0
+const TAILLE_PRIX: int = 200
+const TAILLE_PROMO: int = 168
+const TAILLE_ANCIEN: int = 88
+const ATTENTE: float = 0.25    # la caméra arrive d’abord
 
 var prix: int = 0
 ## Prix de la table quand une promotion le baisse, sinon 0.
 var plein: int = 0
 var question: String = ""
-var bourse: String = ""
-var _titre: Font = Polices.titre(800)
-var _texte: Font = Polices.texte(700)
+var _chiffres: Font = Polices.titre()
+var _piece: Texture2D = Charte.image(Charte.PIECE)
+var _oeil: PionVivant = PionVivant.new()
+var _jaillit: float = 0.0    # le prix
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size = Vector2(LARGEUR, HAUTEUR)
+	_oeil.size = OEIL
+	_oeil.position = Vector2((LARGEUR - OEIL.x) * 0.5, 0.0)
+	_oeil.montrer(Charte.image(Charte.OEIL))
+	add_child(_oeil)
 
 
-func montrer(combien: int, pseudo: String, pieces: int, prix_table: int = 0) -> void:
+## La carte s’ouvre, l’œil saute dedans, le prix jaillit.
+func _ready() -> void:
+	pivot_offset = size * 0.5
+	scale = Vector2(1.0, 0.08)
+	var t: Tween = create_tween().set_parallel(true)
+	t.tween_property(self, "scale", Vector2.ONE, 0.5).set_delay(ATTENTE).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_property(self, "_jaillit", 1.0, 0.8).set_delay(ATTENTE + 0.3).set_custom_interpolator(Charte.ressort)
+	_oeil.sauter(1.6, ATTENTE + 0.2)
+
+
+func montrer(combien: int, pseudo: String, _pieces: int, prix_table: int = 0) -> void:
 	prix = combien
 	plein = prix_table if prix_table > combien else 0
-	size.y = HAUTEUR + (DECALAGE if plein > 0 else 0.0)
 	question = Recit.typo("%s achète ?" % pseudo)
-	bourse = "Dans sa bourse\u00A0: %d" % pieces
 	queue_redraw()
 
 
+func _process(_delta: float) -> void:
+	if _jaillit != 1.0:
+		queue_redraw()
+
+
 func _draw() -> void:
-	var s: StyleBoxFlat = StyleBoxFlat.new()
-	s.bg_color = NUIT
-	s.border_color = JAUNE
-	s.set_border_width_all(6)
-	s.set_corner_radius_all(36)
-	draw_style_box(s, Rect2(Vector2.ZERO, size))
-	draw_texture_rect(IMAGE_BLINK, Rect2(size.x * 0.5 - 84.0, 34.0, 168.0, 119.0), false)
-	var l: float = _titre.get_string_size(str(prix), HORIZONTAL_ALIGNMENT_LEFT, -1, 136).x
-	var x: float = (size.x - l - 118.0) * 0.5
-	draw_texture_rect(IMAGE_PIECE, Rect2(x, 188.0, 100.0, 100.0), false)
-	_ecrire(str(prix), Vector2(x + 118.0 + l * 0.5, 238.0), _titre, 136, ARGENT)
-	var bas: float = DECALAGE if plein > 0 else 0.0
+	Charte.carte(self, Rect2(0.0, TETE, size.x, size.y - TETE), Charte.PAPIER, Charte.PANNEAU)
+	var taille: int = TAILLE_PROMO if plein > 0 else TAILLE_PRIX
+	var cote: float = taille * 0.66
+	var ancien: float = Charte.large(str(plein), _chiffres, TAILLE_ANCIEN) + 40.0 if plein > 0 else 0.0
+	var x: float = (size.x - cote - 22.0 - Charte.large(str(prix), _chiffres, taille) - ancien) * 0.5
+	draw_set_transform(Vector2(0.0, MILIEU_PRIX * (1.0 - _jaillit)), 0.0, Vector2(1.0, _jaillit))
+	draw_texture_rect(_piece, Rect2(x, MILIEU_PRIX - cote * 0.5, cote, cote), false)
+	Charte.ecrire(self, str(prix), Vector2(x + cote + 22.0, MILIEU_PRIX), _chiffres, taille)
 	if plein > 0:
-		_ecrire("au lieu de %d" % plein, Vector2(size.x * 0.5, 330.0), _texte, 40, BRUME)
-	_ecrire(question, Vector2(size.x * 0.5, 366.0 + bas), _titre, 64, LAMPE)
-	_ecrire(bourse, Vector2(size.x * 0.5, 440.0 + bas), _texte, 40, BRUME)
-
-
-## Centré sur `c` ; un pseudo trop long se fait plus petit.
-func _ecrire(t: String, c: Vector2, police: Font, voulue: int, couleur: Color) -> void:
-	var taille: int = voulue
-	while taille > CadreTexte.TAILLE_MIN and police.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x > size.x - 48.0:
-		taille -= 2
-	var l: float = police.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
-	draw_string(police, Vector2(c.x - l * 0.5, c.y + (police.get_ascent(taille) - police.get_descent(taille)) * 0.5), t, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, couleur)
+		var a: Vector2 = Vector2(size.x - x - ancien + 40.0, MILIEU_PRIX + 14.0)
+		Charte.ecrire(self, str(plein), a, _chiffres, TAILLE_ANCIEN, Charte.ENCRE_DOUCE)
+		draw_line(a + Vector2(-10.0, 26.0), a + Vector2(ancien - 30.0, -26.0), Charte.ENCRE, 9.0, true)
+	draw_set_transform(Vector2.ZERO)
+	var q: Array = Charte.titre_pour(question, 72, size.x - 72.0)
+	Charte.ecrire(self, question, Vector2(size.x * 0.5, MILIEU_QUESTION), q[0], q[1], Charte.ENCRE, 0.5)

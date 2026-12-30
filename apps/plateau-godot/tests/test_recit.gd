@@ -46,6 +46,12 @@ func test_jamais_de_vide_pour_une_raison_inconnue() -> void:
 	assert_eq(Recit.pieces([], NOMS), "")
 
 
+func test_les_phrases_du_serveur_prennent_l_elision() -> void:
+	assert_eq(Recit.typo("Léa fouille les poches de Inès."), "Léa fouille les poches d’Inès.")
+	assert_eq(Recit.typo("Le bouclier de Élodie annule Main baladeuse."), "Le bouclier d’Élodie annule Main baladeuse.")
+	assert_eq(Recit.typo("La bombe de Tom explose."), "La bombe de Tom explose.")
+
+
 func test_sujet_de_la_phrase() -> void:
 	assert_eq(Recit.sujet(Recit.typo("Case bleue : Léa gagne 4 pièces."), NOMS), "a")
 	assert_eq(Recit.sujet("Inès lance le dé.", NOMS), "b")
@@ -147,5 +153,3 @@ func test_la_boutique_n_a_qu_un_nom() -> void:
 	assert_eq(_nu(Recit.achats(achat, NOMS)), "La boutique : Léa achète un objet pour 12 pièces.")
 	assert_eq(_nu(Recit.rien_a_portee("Léa", "boutique")), "La boutique : Léa n’a rien à sa portée.")
 	assert_eq(_nu(Recit.objet_gagne("Léa", "station")), "La boutique : Léa reçoit un objet.")
-	assert_eq(Recit.station("Léa"), "Léa fait ses achats à la boutique.")
-	assert_eq(Recit.station("Léa", 3), "Léa fait halte à la boutique, encore 3 cases ensuite.")

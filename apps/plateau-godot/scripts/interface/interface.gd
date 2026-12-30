@@ -1,20 +1,24 @@
 class_name Interface
 extends CanvasLayer
 ## Interface télé. Chaque question d’un spectateur a une seule place (1920 × 1080, zone sûre de DESIGN.md) :
-## - où en est-on, qui gagne ? « Tour n sur N » (et « ×2 » au Crépuscule), la colonne des scores (`ColonneJoueurs`), puis ce
-##   que coûte le Blink et ce que contient la Citerne (`PastilleBlink`, `PastilleCiterne`), à gauche ;
-## - qui joue, que se passe-t-il, pourquoi ? la carte vedette, en bas à gauche (`CarteVedette`), qui garde sa phrase
-##   jusqu’à la suivante : on peut lever les yeux en cours de route et comprendre ;
+## - où en est-on, qui gagne ? « Tour n sur N » (et « ×2 » au Crépuscule) en tête de la colonne des scores (`ColonneJoueurs`), puis
+##   ce que coûte le Blink et, quand elle change, la Citerne (`PastilleBlink`, `PastilleCiterne`), à gauche ;
+## - à qui est-ce ? un œil qui s’ouvre sur toute la largeur, le temps de le lire (`AnnonceTour`) ;
+## - que se passe-t-il, pourquoi ? la carte vedette, en bas à gauche (`CarteVedette`), qui garde sa phrase jusqu’à la suivante :
+##   on peut lever les yeux en cours de route et comprendre ;
 ## - un événement qui arrête tout : le titre de scène, en haut (la vedette s’efface pendant ce temps).
-## Le centre et la droite de l’écran restent au plateau : `ZoneEcran.action`.
+## Une seule voix à la fois. Le centre et la droite de l’écran restent au plateau : `ZoneEcran.action`.
 
-const NUIT: Color = Color("0E1652")
-const LAMPE: Color = Color("FFF3D6")
-const TRAIT: Color = Color("6D78C8")
-const TAILLE_TOUR: int = 36
-const TAILLE_TITRE: int = 72
+## Couleur d’une phrase qui ne parle d’aucun joueur.
+const TRAIT: Color = Charte.TRAIT
+const TAILLE_TOUR: int = 38
+const TAILLE_TITRE: int = 100
 ## Titre d’une nouveauté : il arrête la partie quelques secondes, il s’écrit plus grand que les autres.
-const TAILLE_GRAND_TITRE: int = 96
+const TAILLE_GRAND_TITRE: int = 130
+const TAILLE_CORPS: int = 50
+## Une astuce n’a pas de titre : sa phrase est tout le message.
+const TAILLE_ASTUCE: int = 56
+const COTE_PION_TITRE: float = 210.0
 const LARGEUR_SCENE: float = 1400.0
 const PLACE_GAIN: float = 180.0
 
@@ -34,9 +38,15 @@ var _jeu_masque: bool = false
 var _degagee: bool = false
 var _mini_jeu: Control    # calque de la scène de mini-jeu, au-dessus de tout ce que montre le plateau
 var _annonces_coupees: bool = false
+var _annonce: AnnonceTour
 var _scene: CadreTexte
 var _tween_scene: Tween
 var _scene_visible: bool = false
+var _premier_tour: bool = true
+var _dernier_titre: String = ""
+var _phrase_du_tour: String = ""    # « Léa joue, puis Tom. »
+var _muette: bool = false           # un panneau (le Blink, un duel) dit déjà tout : la carte se tait
+var _ordre: Array[String] = []      # l’ordre de passage en cours d’annonce
 
 
 func _ready() -> void:
@@ -44,17 +54,21 @@ func _ready() -> void:
 	_racine = Control.new()
 	_racine.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_racine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_racine.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS    # pions et pictos sont dessinés en grand, montrés en petit
 	add_child(_racine)
 	etiquettes = EtiquettesPions.new()
 	etiquettes.interface = self
 	etiquettes.plateau = get_parent() as Plateau
 	_racine.add_child(etiquettes)
 	cartes = ColonneJoueurs.new()
+	cartes.pion_visible = etiquettes.a_l_image
 	_racine.add_child(cartes)
-	_tour = _pastille(LAMPE, NUIT)
-	_tour.position = Vector2(ZoneEcran.MARGE_X, ZoneEcran.MARGE_HAUT)
-	_double = _pastille(NUIT, LAMPE)
+	_tour = _ligne(TAILLE_TOUR, Charte.ENCRE)
+	_double = _ligne(TAILLE_TOUR + 8, Charte.PAPIER)
+	_double.add_theme_stylebox_override("normal", _fond_du_double())
 	_double.text = "×2"
+	_double.size = _double.get_combined_minimum_size()
+	_double.pivot_offset = _double.size * 0.5
 	_double.visible = false
 	prix_blink = PastilleBlink.new()
 	_racine.add_child(prix_blink)
@@ -62,13 +76,17 @@ func _ready() -> void:
 	_racine.add_child(citerne)
 	vedette = CarteVedette.new()
 	_racine.add_child(vedette)
+	_annonce = AnnonceTour.new()
+	_annonce.refermee.connect(_rendre_la_parole)
+	_racine.add_child(_annonce)
 	_scene = CadreTexte.new()
 	_racine.add_child(_scene)
-	_scene.taille_titre = TAILLE_TITRE
-	_scene.taille_corps = 44
+	_scene.taille_corps = TAILLE_CORPS
 	_scene.lignes_titre = 1
 	_scene.lignes_corps = 4
-	_scene.marge = Vector2(48, 24)
+	_scene.cote_image = COTE_PION_TITRE
+	_scene.marge = Vector2(60, 20)
+	_scene.ecart = 0.0
 	_scene.modulate.a = 0.0
 	_mini_jeu = Control.new()
 	_mini_jeu.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -77,39 +95,47 @@ func _ready() -> void:
 	afficher_tour(1, 8)
 
 
-## Pastille d’une ligne. Même fond nuit que la colonne : sans fond, le tour se mélangeait à l’enseigne « DÉPART ».
-func _pastille(texte: Color, couleur_fond: Color) -> Label:
+## Une ligne de l’en-tête des scores.
+func _ligne(taille_police: int, couleur: Color) -> Label:
 	var l: Label = Label.new()
-	l.add_theme_font_override("font", Polices.titre(600))
-	l.add_theme_font_size_override("font_size", TAILLE_TOUR)
-	l.add_theme_color_override("font_color", texte)
-	var fond: StyleBoxFlat = StyleBoxFlat.new()
-	fond.bg_color = couleur_fond
-	fond.set_corner_radius_all(24)
-	fond.content_margin_left = 22.0
-	fond.content_margin_right = 22.0
-	fond.content_margin_top = 1.0
-	fond.content_margin_bottom = 1.0
-	l.add_theme_stylebox_override("normal", fond)
+	l.add_theme_font_override("font", Polices.titre())
+	l.add_theme_font_size_override("font_size", taille_police)
+	l.add_theme_color_override("font_color", couleur)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_racine.add_child(l)
 	return l
 
 
+func _fond_du_double() -> StyleBoxFlat:
+	var fond: StyleBoxFlat = StyleBoxFlat.new()
+	fond.bg_color = Charte.ENCRE
+	fond.set_corner_radius_all(32)
+	fond.content_margin_left = 18.0
+	fond.content_margin_right = 20.0
+	return fond
+
+
 ## La colonne se plie et se déplie : le titre de scène reste toujours à sa droite, le prix du Blink et la Citerne toujours dessous,
 ## côte à côte.
 func _process(_delta: float) -> void:
-	var sous: Vector2 = Vector2(ZoneEcran.MARGE_X, cartes.rect().end.y + 10.0)
+	_placer_le_tour()
+	var sous: Vector2 = Vector2(ZoneEcran.MARGE_X, cartes.rect().end.y + 14.0)
 	if prix_blink.visible:
 		prix_blink.position = sous
 		sous.x += prix_blink.size.x + 10.0
-	if citerne.visible:
-		citerne.position = sous
-		var occupes: Array[Rect2] = rects_occupes()
-		occupes.erase(Rect2(citerne.position, citerne.size))
-		citerne.en_grand = citerne.ardoise_lisible(occupes)
+	citerne.position = sous
+	var occupes: Array[Rect2] = rects_occupes()
+	occupes.erase(Rect2(citerne.position, citerne.size))
+	citerne.en_grand = citerne.ardoise_lisible(occupes)
+	citerne.retenir(_carrefour_de_la_citerne())
 	if _scene_visible:
 		_placer_titre()
+
+
+## Une des routes au choix mène à la Citerne : ce qu’elle contient compte.
+func _carrefour_de_la_citerne() -> bool:
+	var fleches: FlechesEmbranchement = etiquettes.plateau.fleches if etiquettes.plateau != null else null
+	return fleches != null and fleches.panneaux.any(func(f: Dictionary) -> bool: return str(f["texte"]) == Recit.LIEUX["clairiere"][1])
 
 
 ## Taille du canevas (1920 × 1080, un peu plus dans un sens si l’écran n’est pas en 16:9).
@@ -118,15 +144,28 @@ func taille() -> Vector2:
 
 
 func afficher_tour(n: int, total: int) -> void:
+	_premier_tour = n <= 1
 	_tour.text = "Tour %d sur %d" % [maxi(n, 1), total]
 	_tour.size = _tour.get_combined_minimum_size()
-	_double.position = _tour.position + Vector2(_tour.size.x + 10.0, 0.0)
+	cartes.largeur_tour = _tour.size.x + 40.0
+	_placer_le_tour()
+
+
+## Au milieu de l’en-tête ; « ×2 » s’accroche au coin de la carte, à côté.
+func _placer_le_tour() -> void:
+	var tete: Rect2 = Rect2(ZoneEcran.MARGE_X, ColonneJoueurs.HAUT, cartes.largeur(), 0.0)
+	_tour.position = Vector2(tete.get_center().x - _tour.size.x * 0.5, tete.position.y + ColonneJoueurs.MILIEU_TOUR - _tour.size.y * 0.5)
+	_double.position = Vector2(tete.end.x + 10.0, tete.position.y + ColonneJoueurs.MILIEU_TOUR - _double.size.y * 0.5)
 
 
 ## Rappel du Crépuscule : « ×2 » à côté du tour, jusqu’à la fin de la partie.
 func afficher_double(oui: bool) -> void:
+	var nouveau: bool = oui and not _compte_double
 	_compte_double = oui
 	_double.visible = oui and cartes.visible
+	if nouveau and _double.visible:
+		_double.scale = Vector2.ZERO
+		_double.create_tween().tween_property(_double, "scale", Vector2.ONE, 0.6).set_custom_interpolator(Charte.ressort)
 
 
 ## Avant le premier tour, tous les scores sont à zéro : la colonne n’apprend rien et cacherait un pion au départ à huit.
@@ -142,6 +181,7 @@ func degager(oui: bool) -> void:
 	_degagee = oui
 	_appliquer_scores()
 	etiquettes.visible = not _degagee and not _jeu_masque    # des noms lointains, dans un coin, distrairaient de l’explication
+	_annonce.fermer()
 	if not oui and cartes.visible:
 		for n: CanvasItem in [cartes, _tour, _double]:
 			n.modulate.a = 0.0
@@ -157,49 +197,105 @@ func _appliquer_scores() -> void:
 	prix_blink.modulate.a = citerne.modulate.a
 
 
-## Un nouveau joueur commence son tour : sa carte entre en scène, la phrase suit avec `recit`.
+## Un nouveau joueur commence son tour : l’œil s’ouvre sur lui ; quand il se referme, sa carte entre avec la phrase de `recit`.
 func annoncer(pseudo: String, couleur: Color, picto: Texture2D = null) -> void:
-	vedette.montrer(pseudo, couleur, picto, "%s joue." % pseudo)
-	if _scene_visible:
-		vedette.s_effacer()
+	if not _annonces_coupees and not _scene_visible:
+		_annonce.ouvrir(pseudo, couleur, picto, _premier_tour)
+	recit("%s joue." % pseudo, pseudo, couleur, picto)
 
 
 ## Phrase du récit : elle reste affichée jusqu’à la suivante. `pseudo`, `couleur` et `picto` : ceux du joueur dont on
-## parle ; sans pseudo, la phrase ne parle de personne en particulier.
+## parle ; sans pseudo, la phrase ne parle de personne en particulier. `TriRecit` tait celles que l’image montre déjà.
 func recit(texte: String, pseudo: String = "", couleur: Color = TRAIT, picto: Texture2D = null) -> void:
-	if texte == "":
+	if pseudo != "" and texte.begins_with(pseudo + " joue"):
+		_phrase_du_tour = texte
+	var a_dire: String = TriRecit.phrase(texte, pseudo, vedette.dit_de(pseudo), _phrase_du_tour if _phrase_du_tour.begins_with(pseudo + " joue") else "")
+	if a_dire == "":
 		vedette.cacher()
 		return
-	vedette.montrer(pseudo, couleur, picto, texte)
-	if _scene_visible:
-		vedette.s_effacer()    # le titre de scène parle déjà : la carte revient quand il s’efface
+	vedette.montrer(pseudo, couleur, picto, a_dire)
+	if _une_autre_voix():
+		vedette.modulate.a = 0.0    # une seule voix à la fois : la carte revient quand l’autre s’est tue
+		vedette.s_effacer()
 
 
-## Grand titre en haut (Chaos, ordre de passage…), avec un texte facultatif dessous. Demandé pendant un mini-jeu, il est en
-## retard : il est perdu, pas gardé pour après. L’événement, lui, se termine et s’acquitte comme d’habitude.
+func _une_autre_voix() -> bool:
+	return _scene_visible or _annonce.ouverte() or _muette
+
+
+func _rendre_la_parole() -> void:
+	if not _une_autre_voix():
+		vedette.revenir()
+
+
+func _taire(oui: bool) -> void:
+	_muette = oui
+	if oui:
+		vedette.s_effacer()
+	else:
+		_rendre_la_parole()
+
+
+## Grand titre en haut (Chaos, ordre de passage…), avec un texte facultatif dessous. S’il parle d’un joueur, par sa couleur ou parce que le
+## texte commence par son nom, la carte prend sa couleur et son pion s’y tient ; sinon elle est de papier. Demandé pendant un mini-jeu, il
+## est en retard : il est perdu, pas gardé pour après. L’événement, lui, se termine et s’acquitte comme d’habitude.
 func titre_scene(titre: String, sous: String, couleur: Color, duree: float, taille_titre: int = TAILLE_TITRE) -> void:
 	if _annonces_coupees:
 		return
+	var deja_dit: bool = titre == _tour.text and titre == _dernier_titre    # le tour a deux plans : le second (les navettes) n’a pas de titre
+	if titre == TriRecit.RAPPEL or deja_dit:
+		if not deja_dit or not vedette.parle():
+			recit(sous)
+		return
+	_dernier_titre = titre
+	etiquettes.fermer_les_rangs()
+	_ordre.clear()
+	var dessin: Texture2D = TriRecit.dessin(titre)
+	_scene.taille_corps = TAILLE_CORPS
+	if titre == TriRecit.ASTUCE:
+		titre = ""
+		dessin = TriRecit.dessin(sous)
+		_scene.taille_corps = TAILLE_ASTUCE
+	elif titre == _tour.text:
+		titre = TriRecit.titre_du_tour(titre)
+		taille_titre = TAILLE_GRAND_TITRE
+	elif titre == TriRecit.ORDRE and etiquettes.plateau != null:
+		_ordre = TriRecit.ordre(sous, etiquettes.plateau.joueurs)
+		if not _ordre.is_empty():    # les autres se lisent sur le plateau, un numéro aux pieds de chaque pion
+			var premier: Dictionary = etiquettes.plateau.joueur(_ordre[0])
+			titre = "%s commence" % premier["pseudo"]
+			sous = ""
+			couleur = premier["couleur"]
+	var joueur: Dictionary = _joueur_de(couleur, sous)
+	if not joueur.is_empty():
+		dessin = PictosPions.texture(str(joueur["astre"]), joueur["couleur"])
 	_scene.taille_titre = taille_titre
 	_scene.largeur_max = minf(LARGEUR_SCENE, taille().x - ZoneEcran.MARGE_X - _fin_colonne(1.0))
-	_scene.largeur_min = minf(800.0, _scene.largeur_max)
-	_scene.ecrire(titre, sous)
+	_scene.ecrire(titre, sous, dessin)
 	_scene.corps.visible_characters = -1
-	_scene.habiller(NUIT, couleur, 6, 32)
-	_scene.titre.add_theme_color_override("font_color", couleur)
+	_scene.habiller(Charte.PAPIER if joueur.is_empty() else Charte.fond_joueur(joueur["couleur"]))
 	_scene_visible = true
 	_placer_titre()
 	vedette.s_effacer()
+	_annonce.fermer()
 	_tuer(_tween_scene)
-	_scene.scale = Vector2(0.94, 0.94)
-	_tween_scene = create_tween()
-	_tween_scene.set_parallel(true)
-	_tween_scene.tween_property(_scene, "modulate:a", 1.0, 0.2)
-	_tween_scene.tween_property(_scene, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_tween_scene.chain().tween_interval(maxf(duree - 0.5, 0.1))
-	# chain() : sans lui, le fondu de sortie partait en même temps que la pause (titre visible une demi-seconde)
-	_tween_scene.chain().tween_property(_scene, "modulate:a", 0.0, 0.2)
-	_tween_scene.chain().tween_callback(_fin_titre)
+	_tween_scene = Charte.ouvrir(_scene)
+	_scene.image.sauter(1.4, 0.2)
+	_tween_scene.chain().tween_interval(maxf(duree - Charte.OUVRIR_S - Charte.FERMER_S, 0.1))
+	Charte.fermer(_scene, Charte.FERMER_S, _tween_scene).chain().tween_callback(_fin_titre)
+
+
+## Le joueur qui porte cette couleur, sinon celui dont `phrase` parle : elle commence par son nom, et par lui seul (« Léa et Tom échangent »
+## parle de deux). Vide : personne.
+func _joueur_de(couleur: Color, phrase: String) -> Dictionary:
+	var res: Dictionary = {}
+	for j: Dictionary in (etiquettes.plateau.joueurs if etiquettes.plateau != null else []):
+		var pseudo: String = str(j["pseudo"])
+		if couleur.is_equal_approx(j["couleur"]):
+			return j
+		if phrase.begins_with(pseudo + " ") and not phrase.begins_with(pseudo + " et ") and pseudo.length() > str(res.get("pseudo", "")).length():
+			res = j    # le plus long : « Léa B gagne » ne parle pas de Léa
+	return res
 
 
 ## Au milieu de l’écran, ou à droite de la colonne si elle est trop large pour cela ; les « +5 » qui s’affichent au bout des lignes
@@ -217,25 +313,32 @@ func _placer_titre() -> void:
 func _fin_colonne(pli: float = -1.0) -> float:
 	if not cartes.visible:
 		return ZoneEcran.MARGE_X
-	var tete: float = _double.position.x + _double.size.x - ZoneEcran.MARGE_X if _double.visible else _tour.size.x
-	return ZoneEcran.MARGE_X + maxf(cartes.largeur(pli), tete) + ZoneEcran.ECART
+	return ZoneEcran.MARGE_X + cartes.largeur(pli) + (10.0 + _double.size.x if _double.visible else 0.0) + ZoneEcran.ECART
 
 
-## Dévoile le texte du titre de scène jusqu’à `caracteres` : le cadre a déjà sa taille finale, rien ne bouge.
+## Dévoile le texte du titre de scène jusqu’à `caracteres` : le cadre a déjà sa taille finale, rien ne bouge. À l’ordre de passage,
+## chaque appel dévoile le joueur suivant, et −1 tous ceux qui restent.
 func devoiler_titre(caracteres: int) -> void:
-	_scene.corps.visible_characters = caracteres
+	if _ordre.is_empty():
+		_scene.corps.visible_characters = caracteres
+	elif caracteres != 0:
+		var fait: int = etiquettes.rangs.size()
+		for id: String in _ordre.slice(fait, _ordre.size() if caracteres < 0 else fait + 1):
+			etiquettes.donner_un_rang(id)
 
 
 func cacher_titre_scene() -> void:
 	_tuer(_tween_scene)
-	_scene.modulate.a = 0.0
+	if _scene.modulate.a > 0.0:
+		_tween_scene = Charte.fermer(_scene)
 	_fin_titre()
 
 
 func _fin_titre() -> void:
 	if _scene_visible:
 		_scene_visible = false
-		vedette.revenir()
+		etiquettes.fermer_les_rangs()
+		_rendre_la_parole()
 
 
 ## Bas du titre de scène affiché, ou le haut de l’écran utile s’il n’y en a pas.
@@ -253,7 +356,6 @@ func zone_etiquettes() -> Rect2:
 func rects_occupes() -> Array[Rect2]:
 	var res: Array[Rect2] = []
 	if cartes.visible:
-		res.append(Rect2(_tour.position, _tour.size))
 		res.append(cartes.rect())
 		if _double.visible:
 			res.append(Rect2(_double.position, _double.size))
@@ -274,6 +376,8 @@ func rects_occupes() -> Array[Rect2]:
 ## Un lieu qui a ses propres textes (le podium) : scores, tour, vedette et étiquettes s’effacent.
 func masquer_jeu(oui: bool) -> void:
 	_jeu_masque = oui
+	if oui:
+		_annonce.couper()
 	_appliquer_scores()
 	vedette.visible = not oui
 	etiquettes.visible = not oui and not _degagee
@@ -281,6 +385,9 @@ func masquer_jeu(oui: bool) -> void:
 
 func ajouter(noeud: Control) -> void:
 	_racine.add_child(noeud)
+	if noeud is PanneauBlink or noeud is CartonsDuel:
+		_taire(true)
+		noeud.tree_exiting.connect(_taire.bind(false))
 
 
 ## Un texte, un volet ou un projecteur de la scène de mini-jeu : il reste visible quand le plateau s’efface.
@@ -302,6 +409,7 @@ func montrer_mini_jeu(oui: bool) -> void:
 func couper_les_annonces(oui: bool) -> void:
 	_annonces_coupees = oui
 	if oui:
+		_annonce.couper()
 		cacher_titre_scene()
 
 

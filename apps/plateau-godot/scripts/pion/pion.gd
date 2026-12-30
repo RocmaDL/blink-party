@@ -239,7 +239,7 @@ func afficher_pseudo(visible_: bool, discret: bool = false) -> void:
 		return
 	if _etiquette == null:
 		_etiquette = Label3D.new()
-		_etiquette.font = Polices.texte(700)
+		_etiquette.font = Polices.titre()
 		_etiquette.font_size = 88
 		_etiquette.pixel_size = 0.0068
 		_etiquette.outline_size = 36

@@ -1,21 +1,27 @@
 class_name TextesPomme
 extends TextesRoulette
 ## L’interface de « Tout pour ma pomme » : mêmes lettres et mêmes plaques que la roulette. En haut, une seule grande chose à la
-## fois : ce qu’il y a dans le coffre, qui a choisi, ou le verdict. Près de chaque pion son nom et, dessous, une seule chose : ses
-## pièces, ou ce qu’il avait sous sa cloche.
+## fois : ce qu’il y a dans le coffre, qui a choisi, ou le verdict. Près de chaque pion son œil : son nom sur la paupière et, dans le blanc,
+## une seule chose : ses pièces, ou ce qu’il avait sous sa cloche.
 
-const CUIVRE: Color = Color("C96F45")
-const TAILLE_MONTANT: int = 116
+const TAILLE_MONTANT: int = 132
 const TAILLE_VERDICT: int = 124
-const TAILLE_COFFRE: int = 56
-const HAUT_VERDICT: float = 156.0
-const HAUT_MONTANT: float = 134.0
+const TAILLE_COFFRE: int = 60
+const TAILLE_GAIN: int = 42
+const HAUTEUR_PLAQUE: float = 104.0
+const HAUTEUR_COFFRE: float = 84.0
+const HAUT_VERDICT: float = 164.0
+const HAUT_MONTANT: float = 176.0
+const MARGE_VERDICT: float = 64.0
+const COTE_PIECE: float = 42.0
 const GESTES: Dictionary = {"partage": "Partage", "rafle": "Rafle", "": "N’a rien choisi"}
-const TEINTES: Dictionary = {"partage": TURQUOISE, "rafle": CORAIL, "": BRUME}
+const MENTHE: Color = Color("8AE8C4")
+const TEINTES: Dictionary = {"partage": MENTHE, "rafle": CORAIL, "": Charte.CREUX}
 ## Pendant le choix, les quatre lignes de la règle, chacune REGLE_S secondes : un voisin sans téléphone comprend l’enjeu.
 const REGLE_S: float = 4.0
 
 var pomme: ScenePomme
+var _piece: Texture2D = Charte.image(Charte.PIECE)
 
 
 func _draw() -> void:
@@ -26,8 +32,8 @@ func _draw() -> void:
 	_haut()
 	if pomme.mode in ["choix", "revelation"]:
 		_etiquette_du_coffre()
-	_phrase()
-	_consigne()
+	_carte_du_bas("consigne", consigne(), _titre, TAILLE_CONSIGNE, HAUTEUR_CONSIGNE)
+	_carte_du_bas("phrase", _a_lire(), _corps, TAILLE_PHRASE, _hauteur_phrase(_a_lire()))
 
 
 func _vers_ecran(monde: Vector3) -> Vector2:
@@ -36,10 +42,13 @@ func _vers_ecran(monde: Vector3) -> Vector2:
 
 # ---------------------------------------------------------------- les plaques
 
-## Une plaque par joueur : {convive, rect, alpha}. En gros plan, il ne reste que celle de la dernière cloche.
+## Une plaque par joueur : {convive, rect, alpha}. À l’annonce, personne : on regarde le coffre. En gros plan, il ne reste que celle de
+## la dernière cloche.
 func plaques() -> Array[Dictionary]:
 	var res: Array[Dictionary] = []
-	var haut_zone: float = ZoneEcran.MARGE_HAUT + {"annonce": HAUT_MONTANT, "choix": HAUT_BANDE, "bilan": HAUT_VERDICT}.get(pomme.mode, 56.0) + 12.0
+	if pomme.mode == "annonce":
+		return res
+	var haut_zone: float = (cadre_bande().end.y if pomme.mode == "choix" else cadre_verdict().end.y if pomme.mode == "bilan" else ZoneEcran.MARGE_HAUT + 60.0) + 12.0
 	var zone: Rect2 = Rect2(ZoneEcran.MARGE_X, haut_zone, ecran().x - 2.0 * ZoneEcran.MARGE_X, ecran().y - haut_zone - (260.0 if consigne() != "" else 150.0))
 	var g: float = pomme.focus
 	var visages: Array[Rect2] = []
@@ -87,13 +96,13 @@ func yeux(c: Convive) -> Rect2:
 	return res
 
 
-## La seule chose dite sous le nom : {texte, fond, encre}. Sans fond, ce sont les pièces.
+## La seule chose dite sous le nom : {texte, fond du blanc}. Ses pièces, puis ce qu’il avait sous sa cloche.
 func dessous(c: Convive) -> Dictionary:
 	if pomme.mode == "revelation" and pomme.est_leve(c.id):
 		var m: Dictionary = pomme.main_de(c.id)
 		var geste: String = str(m["choix"]) if m["choisi"] else ""
-		return {"texte": GESTES.get(geste, ""), "fond": TEINTES.get(geste, BRUME), "encre": NUIT}
-	return {"texte": str(pomme.pieces_de(c.id)), "fond": Color.TRANSPARENT, "encre": LAMPE}
+		return {"texte": GESTES.get(geste, ""), "fond": TEINTES.get(geste, Charte.CREUX)}
+	return {"texte": str(pomme.pieces_de(c.id)), "fond": Charte.PAPIER}
 
 
 func _combien() -> int:
@@ -110,10 +119,10 @@ func titre_manche() -> String:
 
 func largeur_plaque(c: Convive) -> float:
 	var d: Dictionary = dessous(c)
-	var bas: float = _large(d["texte"], _nom, TAILLE_NOM) + (28.0 if d["fond"] != Color.TRANSPARENT else 48.0)
+	var bas: float = _large(d["texte"], _titre, TAILLE_NOM) + (COTE_PIECE + 8.0 if d["fond"] == Charte.PAPIER else 0.0)
 	if _gain(c) != "":
-		bas += _large(_gain(c), _chiffre, TAILLE_NOM) + 16.0
-	return maxf(_large(nom_court(c.pseudo), _nom, TAILLE_NOM), bas) + 36.0
+		bas += _large(_gain(c), _titre, TAILLE_GAIN) + 40.0
+	return maxf(_large(nom_court(c.pseudo), _titre, TAILLE_NOM), bas) + 2.0 * MARGE_PLAQUE
 
 
 ## « +8 » ou « −2 », dès que les pièces arrivent.
@@ -128,48 +137,47 @@ func _plaque(p: Dictionary) -> void:
 	var c: Convive = p["convive"]
 	var r: Rect2 = p["rect"]
 	var a: float = p["alpha"]
-	var gain: String = _gain(c)
-	_fond(r, NUIT, 0.92 * a, 18, Color(c.couleur, a), 4)
-	_ecrire(nom_court(c.pseudo), Vector2(r.position.x + 18.0, r.position.y + 27.0), _nom, TAILLE_NOM, Color(LAMPE, a))
 	var d: Dictionary = dessous(c)
-	var x: float = r.position.x + 18.0
-	var y: float = r.position.y + 68.0
-	var large: float = _large(d["texte"], _nom, TAILLE_NOM)
-	if d["fond"] != Color.TRANSPARENT:
-		_fond(Rect2(x - 6.0, y - 21.0, large + 28.0, 42.0), d["fond"], a, 14)
-		_ecrire(d["texte"], Vector2(x + 8.0, y), _nom, TAILLE_NOM, Color(d["encre"], a))
-		x += large + 28.0
+	var encre: Color = Color(Charte.ENCRE, a)
+	var geste: bool = d["fond"] != Charte.PAPIER
+	_ouvrir(r.get_center().y, _depuis("geste " + c.id, geste))    # la cloche se lève : l’œil cligne
+	var y: float = _oeil(r, c, d["fond"], a)
+	var x: float = r.position.x + MARGE_PLAQUE
+	if geste:
+		Charte.ecrire(self, d["texte"], Vector2(r.get_center().x, y), _titre, TAILLE_NOM, encre, 0.5)
 	else:
-		_piece(Vector2(x + 15.0, y), 15.0, a)
-		_ecrire(d["texte"], Vector2(x + 40.0, y), _nom, TAILLE_NOM, Color(LAMPE, a))
-		x += large + 48.0
-	if pomme.a_choisi(c.id):
-		_coche(Vector2(r.end.x - 6.0, r.position.y + 6.0), a)    # à cheval sur le coin : la plaque ne s’élargit pas
+		draw_texture_rect(_piece, Rect2(x - 2.0, y - COTE_PIECE * 0.5, COTE_PIECE, COTE_PIECE), false, Color(1.0, 1.0, 1.0, a))
+		Charte.ecrire(self, d["texte"], Vector2(x + COTE_PIECE + 6.0, y), _titre, TAILLE_NOM, encre)
+	draw_set_transform(Vector2.ZERO)
+	var gain: String = _gain(c)
 	if gain != "":
-		_ecrire(gain, Vector2(x + 8.0, y), _chiffre, TAILLE_NOM, Color(TURQUOISE if gain.begins_with("+") else CORAIL, a))
-
-
-func _piece(centre: Vector2, r: float, a: float = 1.0) -> void:
-	draw_circle(centre, r, Color(CUIVRE, a))
-	draw_arc(centre, r * 0.66, 0.0, TAU, 24, Color(LAMPE, a), maxf(r * 0.16, 2.0), true)
+		var place: Rect2 = Rect2(0.0, 0.0, _large(gain, _titre, TAILLE_GAIN) + 28.0, 46.0)
+		draw_set_transform(Vector2(r.end.x - 10.0 - place.size.x * 0.5, y), 0.0, Vector2.ONE * Charte.ressort(_depuis("gain " + c.id, gain) / 0.5))
+		if gain.begins_with("+"):
+			Charte.pastille(self, Rect2(-place.size * 0.5, place.size), Color(MENTHE, a))
+		Charte.ecrire(self, gain, Vector2.ZERO, _titre, TAILLE_GAIN, encre if gain.begins_with("+") else Color(Charte.PERTE, a), 0.5)
+		draw_set_transform(Vector2.ZERO)
+	else:
+		_depuis("gain " + c.id, "")
+	_coche(r, _depuis("pari " + c.id, pomme.a_choisi(c.id)), pomme.a_choisi(c.id), a)
 
 
 # ---------------------------------------------------------------- haut de l’écran
 
 func _haut() -> void:
-	if pomme.mode == "bilan":
-		_verdict()    # seul en haut : tout le monde doit le lire d’un coup
-		return
-	if titre_manche() != "":
-		_pastille(titre_manche(), Vector2(ZoneEcran.MARGE_X, ZoneEcran.MARGE_HAUT), LAMPE, NUIT)
 	match pomme.mode:
+		"bilan":
+			_verdict()    # seul en haut : tout le monde doit le lire d’un coup
 		"annonce":
-			_montant()
+			_montant()    # le titre du coffre est dans l’œil, avec ce qu’il contient
 		"choix":
+			_titre_manche()
 			_bande_tous(cadre_bande(), pomme._choisi.size(), _attendus())
-			var reste: int = ceili(pomme.duree - pomme.t)
-			if reste <= 10 and reste >= 0 and not pomme.choix_ferme():
-				_dessiner_le_reste(reste)
+			var reste: float = pomme.duree - pomme.t
+			if ceili(reste) <= 10 and reste >= 0.0 and not pomme.choix_ferme():
+				_dessiner_le_reste(ceili(reste), reste)
+		_:
+			_titre_manche()
 
 
 func _attendus() -> int:
@@ -188,40 +196,47 @@ func visible_montant() -> float:
 	return smoothstep(ScenePomme.OUVERTURE, ScenePomme.OUVERTURE + 0.2, pomme.t) * (1.0 - smoothstep(pomme.duree - 0.5, pomme.duree - 0.25, pomme.t))
 
 
-func _suite() -> String:
-	return "pièces dans le coffre"
-
-
-## Place du grand nombre de l’annonce : au milieu, sauf si le titre de la manche va jusque-là.
+## Place de ce qui est écrit à l’annonce, au milieu du haut. L’œil, lui, déborde de tous les côtés.
 func cadre_montant() -> Rect2:
-	var large: float = _large(str(pomme.montant()), _chiffre, TAILLE_MONTANT) + _large(_suite(), _titre, TAILLE_CONSIGNE) + 110.0
-	return Rect2(maxf((ecran().x - large) * 0.5, bord_pastille() + 28.0), ZoneEcran.MARGE_HAUT, large, HAUT_MONTANT)
+	var large: float = maxf(_large(_en_pieces(pomme.montant()), _titre, TAILLE_MONTANT) + 130.0, _large(titre_manche(), _titre, 46))
+	return Rect2((ecran().x - large) * 0.5, ZoneEcran.MARGE_HAUT, large, HAUT_MONTANT)
 
 
-## À l’annonce : combien de pièces, en très grand, au-dessus du coffre.
+## À l’annonce : quel coffre, et combien de pièces dedans, en très grand au-dessus de lui. L’œil s’ouvre avec le couvercle.
 func _montant() -> void:
-	var a: float = visible_montant()
-	if a <= 0.01:
+	var ouvre: float = Charte.ressort(clampf((pomme.t - ScenePomme.OUVERTURE) / 0.5, 0.0, 1.0)) * (1.0 - smoothstep(pomme.duree - 0.5, pomme.duree - 0.25, pomme.t))
+	if ouvre <= 0.02:
 		return
-	var texte: String = str(pomme.montant())
-	var l1: float = _large(texte, _chiffre, TAILLE_MONTANT)
-	var l2: float = _large(_suite(), _titre, TAILLE_CONSIGNE)
 	var r: Rect2 = cadre_montant()
-	var x: float = r.position.x + 40.0
-	_fond(r, NUIT, 0.94 * a, 30, Color(CUIVRE, a), 5)
-	_centrer(texte, Vector2(x + l1 * 0.5, r.get_center().y), _chiffre, TAILLE_MONTANT, Color(LAMPE, a))
-	_centrer(_suite(), Vector2(x + l1 + 30.0 + l2 * 0.5, r.get_center().y + 8.0), _titre, TAILLE_CONSIGNE, Color(LAMPE, a))
+	var oeil: Vector2 = Vector2(r.size.x * 1.5 + 260.0, 238.0)
+	draw_set_transform(r.get_center(), 0.0, Vector2(1.0, ouvre))
+	Charte.remplir(self, Charte.amande(Rect2(-oeil * 0.5, oeil)), Charte.PAPIER)
+	Charte.ecrire(self, titre_manche(), Vector2(0.0, -66.0), _titre, 46, Charte.ENCRE, 0.5)
+	draw_texture_rect(_piece, Rect2(-r.size.x * 0.5, -34.0, 108.0, 108.0), false)
+	Charte.ecrire(self, _en_pieces(pomme.montant()), Vector2(r.size.x * 0.5, 20.0), _titre, TAILLE_MONTANT, Charte.ENCRE, 1.0)
+	draw_set_transform(Vector2.ZERO)
 
 
 ## Au bilan : « Léa rafle tout ! », aussi grand que la place le permet.
 func taille_verdict() -> int:
-	var large: float = _large(str(pomme.verdict().get("titre", "")), _chiffre, TAILLE_VERDICT)
-	return mini(TAILLE_VERDICT, int(TAILLE_VERDICT * (ecran().x - 2.0 * ZoneEcran.MARGE_X - 130.0) / maxf(large, 1.0)))
+	return Charte.taille_pour(str(pomme.verdict().get("titre", "")), _titre, TAILLE_VERDICT, ecran().x - 2.0 * ZoneEcran.MARGE_X - 2.0 * MARGE_VERDICT)
 
 
 func cadre_verdict() -> Rect2:
-	var large: float = _large(str(pomme.verdict().get("titre", "")), _chiffre, taille_verdict()) + 110.0
-	return Rect2((ecran().x - large) * 0.5, ZoneEcran.MARGE_HAUT, large, HAUT_VERDICT)
+	var large: float = _large(str(pomme.verdict().get("titre", "")), _titre, taille_verdict()) + 2.0 * MARGE_VERDICT
+	return Rect2((ecran().x - large) * 0.5, ZoneEcran.MARGE_HAUT, large, HAUT_VERDICT + Charte.accent(str(pomme.verdict().get("titre", "")), taille_verdict()))
+
+
+## Qui a tout pris le dit sur sa couleur ; un partage est frais, des voleurs sont chauds.
+func _couleur_du_verdict() -> Color:
+	match str(pomme.verdict().get("issue", "")):
+		"rafle":
+			for m: Dictionary in pomme.verdict().get("mains", []):
+				if str(m.get("choix", "")) == "rafle" and pomme.convive(m["joueurId"]) != null:
+					return Charte.fond_joueur(pomme.convive(m["joueurId"]).couleur)
+		"partage":
+			return MENTHE
+	return CORAIL
 
 
 func _verdict() -> void:
@@ -230,11 +245,9 @@ func _verdict() -> void:
 	if texte == "" or age <= 0.0:
 		return
 	var r: Rect2 = cadre_verdict()
-	var bord: Color = TURQUOISE if str(pomme.verdict().get("issue", "")) == "partage" else CORAIL
-	# il arrive un peu petit et prend sa taille d’un rebond : jamais plus grand que sa place
-	draw_set_transform(r.get_center(), 0.0, Vector2.ONE * clampf(1.0 - 0.5 * exp(-9.0 * age) * cos(age * 14.0), 0.4, 1.0))
-	_fond(Rect2(-r.size * 0.5, r.size), NUIT, 0.95, 34, bord, 8)
-	_centrer(texte, Vector2.ZERO, _chiffre, taille_verdict(), LAMPE)
+	_ouvrir(r.get_center().y, age)
+	Charte.carte(self, r, _couleur_du_verdict(), Charte.PANNEAU)
+	Charte.ecrire(self, texte, Vector2(r.get_center().x, r.end.y - (HAUT_VERDICT + Charte.TRANCHE) * 0.5 + 6.0), _titre, taille_verdict(), Charte.ENCRE, 0.5)
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -242,9 +255,9 @@ func _verdict() -> void:
 
 ## « 8 pièces », devant le coffre, au-dessus de la consigne : l’enjeu reste sous les yeux pendant qu’on choisit.
 func cadre_coffre() -> Rect2:
-	var large: float = _large(_en_pieces(pomme.montant()), _chiffre, TAILLE_COFFRE) + 116.0
+	var large: float = _large(_en_pieces(pomme.montant()), _titre, TAILLE_COFFRE) + 142.0
 	var p: Vector2 = _vers_ecran(pomme.coffre.to_global(Vector3(0, -0.10, 1.30)))
-	return Rect2(p.x - large * 0.5, minf(p.y + 6.0, _haut_consigne() - 8.0 - 78.0), large, 78.0)
+	return Rect2(p.x - large * 0.5, minf(p.y + 6.0, _haut_consigne() - ECART - HAUTEUR_COFFRE), large, HAUTEUR_COFFRE)
 
 
 func _etiquette_du_coffre() -> void:
@@ -252,9 +265,10 @@ func _etiquette_du_coffre() -> void:
 	if a <= 0.01:
 		return
 	var r: Rect2 = cadre_coffre()
-	_fond(r, NUIT, 0.92 * a, 26, Color(CUIVRE, a), 5)
-	_piece(Vector2(r.position.x + 48.0, r.get_center().y), 25.0, a)
-	_ecrire(_en_pieces(pomme.montant()), Vector2(r.position.x + 88.0, r.get_center().y), _chiffre, TAILLE_COFFRE, Color(LAMPE, a))
+	var y: float = r.position.y + (HAUTEUR_COFFRE - 5.0) * 0.5 + 3.0
+	Charte.carte(self, r, Color(Charte.PAPIER, a), Charte.TOUCHE, 5.0)
+	draw_texture_rect(_piece, Rect2(r.position.x + 28.0, y - 31.0, 62.0, 62.0), false, Color(1.0, 1.0, 1.0, a))
+	Charte.ecrire(self, _en_pieces(pomme.montant()), Vector2(r.end.x - 36.0, y), _titre, TAILLE_COFFRE, Color(Charte.ENCRE, a), 1.0)
 
 
 func _en_pieces(n: int) -> String:
@@ -263,7 +277,7 @@ func _en_pieces(n: int) -> String:
 
 ## La règle, avec les vrais nombres de cette manche.
 func regles() -> PackedStringArray:
-	return PackedStringArray(["Partager ou rafler\u00A0? Choisis en secret", "Tout le monde partage\u00A0: %s chacun" % _en_pieces(pomme.montant() / _combien()),
+	return PackedStringArray(["Partager ou rafler\u00A0? Choisissez en secret", "Tout le monde partage\u00A0: %s chacun" % _en_pieces(pomme.montant() / _combien()),
 		"Une seule main rafle\u00A0: %s pour elle" % _en_pieces(pomme.montant()), "Plusieurs mains raflent\u00A0: elles perdent %s" % _en_pieces(int(pomme.vue.get("mise", 0)))])
 
 
@@ -274,38 +288,11 @@ func consigne() -> String:
 	return ""
 
 
-func _consigne() -> void:
-	var texte: String = consigne()
-	if texte == "":
-		return
-	var large: float = _large(texte, _titre, TAILLE_CONSIGNE) + 80.0
-	var r: Rect2 = Rect2((ecran().x - large) * 0.5, _haut_consigne(), large, 84.0)
-	_fond(r, LAMPE, 1.0, 26, CUIVRE, 5)
-	_centrer(texte, r.get_center(), _titre, TAILLE_CONSIGNE, NUIT)
-
-
-## Le haut de ce qui est écrit en bas de l’écran, phrase et consigne comprises.
+## Le haut de ce qui est écrit en bas de l’écran.
 func _haut_consigne() -> float:
-	return ecran().y - ZoneEcran.MARGE_BAS - _haut_phrase() - (84.0 if consigne() != "" else 0.0)
+	return ecran().y - ZoneEcran.MARGE_BAS - (HAUTEUR_CONSIGNE if consigne() != "" else 0.0)
 
 
-func _haut_phrase() -> float:
-	var phrase: String = pomme.phrase()
-	return 82.0 * couper(phrase, 1440.0).size() + 14.0 if phrase != "" else 0.0
-
-
-## La phrase du serveur. Au bilan, elle dit qui a gagné quoi : elle prend la place et la couleur de la consigne.
-func _phrase() -> void:
-	var texte: String = pomme.phrase()
-	if texte == "":
-		return
-	var bilan: bool = pomme.mode == "bilan"
-	var lignes: PackedStringArray = couper(texte, 1440.0)
-	var large: float = 0.0
-	for l: String in lignes:
-		large = maxf(large, _large(l, _nom, TAILLE_PHRASE))
-	var haute: float = 54.0 * lignes.size() + 28.0
-	var r: Rect2 = Rect2((ecran().x - large) * 0.5 - 40.0, ecran().y - ZoneEcran.MARGE_BAS - haute, large + 80.0, haute)
-	_fond(r, LAMPE if bilan else NUIT, 1.0 if bilan else 0.94, 22, CUIVRE if bilan else TRAIT, 5 if bilan else 3)
-	for i: int in range(lignes.size()):
-		_centrer(lignes[i], Vector2(ecran().x * 0.5, r.position.y + 41.0 + 54.0 * i), _nom, TAILLE_PHRASE, NUIT if bilan else LAMPE)
+## Au bilan, la phrase du serveur dit qui a gagné quoi. Les autres sont pour la voix.
+func _a_lire() -> String:
+	return pomme.phrase() if pomme.mode == "bilan" else ""

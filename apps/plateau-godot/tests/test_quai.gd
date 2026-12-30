@@ -69,7 +69,7 @@ func test_deconnecte_a_40_pour_cent() -> void:
 	var pion: Pion = quai.pions["a"]
 	assert_almost_eq(pion.opacite, 0.4, 0.001)
 	assert_true(pion.en_orbite)
-	assert_true(bool(quai.noms.noms["a"]["orbite"]), "« en orbite » sous le nom")
+	assert_true(bool(quai.noms.noms["a"]["orbite"]), "un téléphone barré au-dessus du nom")
 	assert_eq((quai.noms.rects["a"] as Rect2).size.y, NomsQuaiScript.HAUTEUR_DEUX_LIGNES)
 
 

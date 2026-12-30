@@ -66,9 +66,9 @@ func _ecrire_ardoise(ancre: Node3D) -> void:
 	piece.position = Vector3(-0.64, -0.273, 0.0)
 	_nombre = Label3D.new()
 	_nombre.name = "Nombre"
-	_nombre.font = Polices.titre(800)
+	_nombre.font = Polices.nombre()
 	_nombre.font_size = 128
-	_nombre.pixel_size = HAUT_CHIFFRE / (128.0 * 0.73)    # 0,73 : hauteur d’un chiffre d’Unbounded, en part du corps
+	_nombre.pixel_size = HAUT_CHIFFRE / (128.0 * 0.75)    # 0,75 : hauteur d’un chiffre des titres, en part du corps
 	_nombre.modulate = LAMPE
 	_nombre.outline_size = 0
 	_nombre.position = Vector3(0.28, 0.03, 0.03)

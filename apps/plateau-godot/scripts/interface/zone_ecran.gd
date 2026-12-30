@@ -12,7 +12,7 @@ const MARGE_BAS: float = 54.0
 const ECART: float = 24.0
 ## Place gardée pour le HUD : la colonne des scores pliée (jusqu’à 3 chiffres de pièces) à gauche, et la carte
 ## vedette (deux lignes de phrase) en bas. Vérifié par `test_textes_dans_leur_cadre.gd`.
-const LARGEUR_COLONNE: float = 364.0
+const LARGEUR_COLONNE: float = 270.0
 const HAUTEUR_VEDETTE: float = 216.0
 ## Place du téléphone que la page télé montre en bas à droite, touche T (`.telephone-tele` dans `tele.css`).
 const TELEPHONE: Rect2 = Rect2(1520.0, 490.0, 304.0, 536.0)

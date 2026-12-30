@@ -1,34 +1,49 @@
 class_name PanneauAttraction
 extends Control
 ## Le choix proposé par une attraction, à droite de l’écran, pendant que le joueur décide sur son téléphone : toute la table lit
-## les mêmes options, leur prix, et pourquoi l’une est impossible. Quand il a choisi, son option reste seule en lumière.
-## La Pie a sa propre mise en page : une ligne par victime, une colonne par butin.
+## les mêmes options, leur prix, et pourquoi l’une est impossible. La consigne reste sur le téléphone : la carte du bas dit déjà
+## « choisit… ». Quand il a choisi, son option prend sa couleur et s’avance ; les autres pâlissent.
+## La Pie a sa propre mise en page : une ligne par victime, une colonne par butin. Les victimes la regardent.
 
-const NUIT: Color = Color("0E1652")
-const RELEVE: Color = Color("1C2A86")
-const TRAIT: Color = Color("6D78C8")
-const LAMPE: Color = Color("FFF3D6")
-const BRUME: Color = Color("B9C2F0")
-const ARGENT: Color = Color("DCE3FF")
 const LARGEUR: float = Cadrage.PANNEAU - ZoneEcran.ECART
 const MARGE: float = 32.0
-const TAILLE_NOM: int = 50
-const TAILLE_CONSIGNE: int = 40
-const TAILLE_OPTION: int = 42
+const TAILLE_NOM: int = 84
+const TAILLE_OPTION: int = 46
+const TAILLE_PRIX: int = 56
 const TAILLE_DETAIL: int = 36
-const IMAGE_PIECE: Texture2D = preload("res://assets/pictos/piece.svg")
-const IMAGE_BLINK: Texture2D = preload("res://assets/pictos/blink-ouvert.svg")
+## Le serveur parle au joueur, sur son téléphone ; la télé parle de lui à toute la table.
+const A_LA_TABLE: Dictionary = {"Il te manque": "Il manque", "sur ta Pousse te paie": "dessus paie", "Tes ": "Ses "}
+const MILIEU_NOM: float = 94.0
+const HAUT_OPTIONS: float = 158.0
+const HAUTEUR_OPTION: float = 92.0
+const COTE_PIECE: float = 50.0
+## Ce que gagne l’option choisie, de chaque côté.
+const AVANCE: float = 14.0
+const COCHE: float = 40.0
+## La bulle du panier, pendant la cueillette (`SceneAttraction`).
+const ARGENT: Color = Charte.PAPIER
 
 var nom: String = ""
-var consigne: String = ""
 var options: Array[Dictionary] = []
 ## Option retenue par le joueur, vide tant qu’il réfléchit.
-var choisie: String = ""
+var choisie: String = "":
+	set(id):
+		if id != choisie:
+			choisie = id
+			_choisi_depuis = 0.0
+			var victime: PionVivant = _pions.get(id.get_slice(":", 1)) as PionVivant
+			if victime != null:
+				victime.sauter(2.0)
 ## Joueur -> { pseudo, couleur, image }, pour les options qui visent quelqu’un.
 var joueurs: Dictionary = {}
+var _couleur: Color = Charte.CREUX    # celle de qui choisit
 var _police: Font = Polices.texte(700)
-var _police_titre: Font = Polices.titre(700)
-var _pouls: float = 0.0
+var _police_forte: Font = Polices.titre()
+var _police_prix: Font = Polices.titre()
+var _piece: Texture2D = Charte.image(Charte.PIECE)
+var _oeil: Texture2D = Charte.image(Charte.OEIL)
+var _pions: Dictionary = {}           # victime -> PionVivant
+var _choisi_depuis: float = 0.0
 
 
 func _init() -> void:
@@ -36,12 +51,21 @@ func _init() -> void:
 	size = Vector2(LARGEUR, 400.0)
 
 
+func _ready() -> void:
+	scale = Vector2(1.0, 0.08)
+	create_tween().tween_property(self, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
 ## `a` : `EtatPublic.attraction`.
 func montrer(a: Dictionary) -> void:
 	nom = str(a.get("nom", ""))
-	consigne = Recit.typo(str(a.get("consigne", "")))
 	options = lire_options(a.get("options", []))
+	var moi: Dictionary = joueurs.get(str(a.get("joueurId", "")), {})
+	if not moi.is_empty():
+		_couleur = Charte.fond_joueur(moi["couleur"])
 	size = Vector2(LARGEUR, hauteur())
+	pivot_offset = size * 0.5    # il s’ouvre par le milieu
+	_placer_les_victimes()
 	queue_redraw()
 
 
@@ -80,44 +104,35 @@ func en_colonnes() -> bool:
 
 # ---------------------------------------------------------------- mise en page (testée)
 
-func _lignes_consigne() -> Dictionary:
-	return CadreTexte.mesurer(consigne, _police, TAILLE_CONSIGNE, LARGEUR - 2.0 * MARGE, 3)
-
-
-func _haut_options() -> float:
-	var c: Dictionary = _lignes_consigne()
-	return 26.0 + 64.0 + ((c["boite"] as Vector2).y + 18.0 if consigne != "" else 0.0)
-
-
 func hauteur() -> float:
-	var y: float = _haut_options()
+	var y: float = HAUT_OPTIONS
 	for r: Dictionary in rangees():
 		y = maxf(y, (r["rect"] as Rect2).end.y)
-	return y + 32.0
+	return y + 30.0 + Charte.TRANCHE
 
 
 ## Place de chaque option : [{ rect, option, titre, detail }], et les en-têtes de la Pie.
 func rangees() -> Array[Dictionary]:
 	var res: Array[Dictionary] = []
-	var y: float = _haut_options()
+	var y: float = HAUT_OPTIONS
 	var large: float = LARGEUR - 2.0 * MARGE
 	if en_colonnes():
 		var lignes: Array[Dictionary] = par_victime(options)
-		var h: float = clampf((ZoneEcran.etiquettes().end.y - ZoneEcran.MARGE_HAUT - y - 96.0 - 62.0) / maxf(lignes.size(), 1) - 6.0, 44.0, 72.0)
+		var h: float = clampf((ZoneEcran.etiquettes().end.y - ZoneEcran.MARGE_HAUT - y - 96.0 - 62.0) / maxf(lignes.size(), 1) - 6.0, 44.0, 80.0)
 		var x_pieces: float = MARGE + large - CELLULES[0] - CELLULES[1] - ECART_CELLULES
-		res.append({"rect": Rect2(MARGE, y, large, 88.0), "entete": true, "x": x_pieces})
-		y += 96.0
+		res.append({"rect": Rect2(MARGE, y, large, 94.0), "entete": true, "x": x_pieces})
+		y += 102.0
 		for l: Dictionary in lignes:
 			res.append({"rect": Rect2(MARGE, y, large, h), "victime": l, "x": x_pieces})
 			y += h + 6.0
 		return res
 	for o: Dictionary in options:
-		var detail: Dictionary = CadreTexte.mesurer(_detail(o), _police, TAILLE_DETAIL, large - 48.0, 2) if _detail(o) != "" else {}
-		var haut: float = 80.0
+		var detail: Dictionary = CadreTexte.mesurer(_detail(o), _police, TAILLE_DETAIL, large - 56.0, 2) if _detail(o) != "" else {}
+		var haut: float = HAUTEUR_OPTION
 		if not detail.is_empty():
-			haut = 122.0 if (detail["lignes"] as PackedStringArray).size() == 1 else 82.0 + (detail["boite"] as Vector2).y
+			haut += (detail["boite"] as Vector2).y - 6.0
 		res.append({"rect": Rect2(MARGE, y, large, haut), "option": o, "detail": detail})
-		y += haut + 12.0
+		y += haut + 14.0
 	return res
 
 
@@ -125,7 +140,7 @@ func rangees() -> Array[Dictionary]:
 ## douze lettres.
 const CELLULES: Array[float] = [126.0, 146.0]
 const ECART_CELLULES: float = 8.0
-const PICTO: float = 44.0
+const PICTO: float = 52.0
 
 
 static func _cellule(k: int, x: float, y: float, h: float) -> Rect2:
@@ -134,34 +149,50 @@ static func _cellule(k: int, x: float, y: float, h: float) -> Rect2:
 
 ## Place du nom d’une victime, à droite de son dessin (abscisse, largeur).
 static func _place_nom(rect: Rect2, x: float) -> Vector2:
-	var gauche: float = rect.position.x + PICTO + 10.0
-	return Vector2(gauche, x - 8.0 - gauche)
+	var gauche: float = rect.position.x + PICTO + 8.0
+	return Vector2(gauche, x - 6.0 - gauche)
 
 
 ## Sous le nom de l’option : pourquoi elle est impossible, ou ce qu’elle fait.
 static func _detail(o: Dictionary) -> String:
-	if not bool(o.get("disponible", true)):
-		return Recit.typo(str(o.get("raison", "Impossible")))
-	return Recit.typo(str(o.get("detail", "")))
+	var dit: String = str(o.get("detail", "")) if bool(o.get("disponible", true)) else str(o.get("raison", "Impossible"))
+	for tu: String in A_LA_TABLE:
+		dit = dit.replace(tu, A_LA_TABLE[tu])
+	return Recit.typo(dit)
+
+
+## Les pions des victimes, tournés vers la Pie, à gauche du panneau.
+func _placer_les_victimes() -> void:
+	for r: Dictionary in rangees():
+		if not r.has("victime"):
+			continue
+		var id: String = r["victime"]["id"]
+		var pion: PionVivant = _pions.get(id) as PionVivant
+		if pion == null:
+			pion = PionVivant.new()
+			pion.respire = false
+			pion.size = Vector2(PICTO, PICTO)
+			pion.montrer((joueurs.get(id, {}) as Dictionary).get("image") as Texture2D)
+			pion.regarder(PionVivant.GAUCHE)
+			add_child(pion)
+			_pions[id] = pion
+		var rect: Rect2 = r["rect"]
+		pion.position = Vector2(rect.position.x, rect.get_center().y - PICTO * 0.5)
 
 
 # ---------------------------------------------------------------- dessin
 
 func _process(delta: float) -> void:
-	_pouls += delta
+	_choisi_depuis += delta
+	for id: String in _pions:
+		(_pions[id] as PionVivant).modulate.a = _force_de(choisie == "" or choisie.ends_with(":" + id))
 	queue_redraw()
 
 
 func _draw() -> void:
-	draw_style_box(_style(NUIT, TRAIT, 4, 32), Rect2(Vector2.ZERO, size))
-	_ecrire(nom, Vector2(MARGE, 26.0 + 30.0), _police_titre, _taille_nom(), LAMPE)
-	if consigne != "":
-		var c: Dictionary = _lignes_consigne()
-		var y: float = 26.0 + 64.0
-		var pas: float = (c["boite"] as Vector2).y / maxf((c["lignes"] as PackedStringArray).size(), 1)
-		for l: String in c["lignes"]:
-			_ecrire(l, Vector2(MARGE, y + pas * 0.5), _police, int(c["taille"]), BRUME)
-			y += pas
+	Charte.carte(self, Rect2(Vector2.ZERO, size), Charte.PAPIER, Charte.PANNEAU)
+	var t: Array = Charte.titre_pour(nom, TAILLE_NOM, LARGEUR - 2.0 * MARGE)
+	Charte.ecrire(self, nom, Vector2(LARGEUR * 0.5, MILIEU_NOM), t[0], t[1], Charte.ENCRE, 0.5)
 	for r: Dictionary in rangees():
 		if r.has("entete"):
 			_entetes(r)
@@ -171,59 +202,72 @@ func _draw() -> void:
 			_option(r)
 
 
-func _taille_nom() -> int:
-	return int(CadreTexte.mesurer(nom, _police_titre, TAILLE_NOM, LARGEUR - 2.0 * MARGE, 1)["taille"])
+## Ce que le choix écarte pâlit.
+func _force_de(concerne: bool) -> float:
+	return 1.0 if concerne else lerpf(1.0, 0.3, clampf(_choisi_depuis / 0.2, 0.0, 1.0))
 
 
-## Couleurs d’une option : libre, impossible, choisie, ou écartée par le choix.
-func _habit(o: Dictionary) -> Dictionary:
+## L’aplat d’une option : creux si elle est libre, rien si elle est impossible, la couleur du joueur si elle est choisie. Rend l’encre.
+func _aplat(o: Dictionary, r: Rect2) -> Color:
 	var libre: bool = bool(o.get("disponible", true))
 	var moi: bool = choisie != "" and str(o.get("id", "")) == choisie
-	var force: float = 1.0 if choisie == "" or moi else 0.3
-	return {
-		"fond": Color(RELEVE if libre else NUIT, force), "bord": LAMPE if moi else Color(RELEVE if libre else TRAIT, force), "epaisseur": 6 if moi else 2,
-		"texte": Color(LAMPE if libre else BRUME, force), "second": Color(BRUME, force), "chiffre": Color(ARGENT if libre else BRUME, force), "force": force,
-	}
+	var force: float = _force_de(choisie == "" or moi)
+	if moi:
+		var avance: float = AVANCE * Charte.ressort(_choisi_depuis / 0.45)
+		Charte.carte(self, r.grow_individual(avance, 0.0, avance, 0.0), _couleur, Charte.TOUCHE, 5.0)
+	elif libre:
+		Charte.carte(self, r, Color(Charte.CREUX, force), Charte.TOUCHE, 0.0)
+	return Color(Charte.ENCRE if libre else Charte.ENCRE_DOUCE, force)
 
 
 func _option(r: Dictionary) -> void:
 	var o: Dictionary = r["option"]
 	var rect: Rect2 = r["rect"]
-	var h: Dictionary = _habit(o)
-	draw_style_box(_style(h["fond"], h["bord"], h["epaisseur"], 20), rect)
+	var encre: Color = _aplat(o, rect)
+	var moi: bool = choisie != "" and str(o.get("id", "")) == choisie
 	var detail: Dictionary = r["detail"]
-	var y: float = rect.position.y + (42.0 if not detail.is_empty() else rect.size.y * 0.5)
-	var droite: float = rect.end.x - 22.0
+	var y: float = rect.position.y + HAUTEUR_OPTION * 0.5 + 2.0
+	var gauche: float = rect.position.x + 28.0
+	var droite: float = rect.end.x - 26.0
 	var prix: int = int(o.get("prix", 0)) if o.get("prix") != null else 0
-	if prix > 0:
-		var l: float = _large(str(prix), _police_titre, TAILLE_OPTION)
-		_ecrire(str(prix), Vector2(droite - l, y), _police_titre, TAILLE_OPTION, h["chiffre"])
-		draw_texture_rect(IMAGE_PIECE, Rect2(droite - l - 50.0, y - 20.0, 40, 40), false, Color(1, 1, 1, h["force"]))
-		droite -= l + 64.0
-	var place: float = droite - rect.position.x - 24.0
-	_ecrire_dans(str(o.get("libelle", "")), Vector2(rect.position.x + 24.0, y), TAILLE_OPTION, h["texte"], place)
+	if moi:
+		_coche(Vector2(droite - COCHE * 0.5, y))
+		droite -= COCHE + 20.0
+	elif prix > 0:
+		var l: float = _large(str(prix), _police_prix, TAILLE_PRIX)
+		Charte.ecrire(self, str(prix), Vector2(droite, y), _police_prix, TAILLE_PRIX, encre, 1.0)
+		draw_texture_rect(_piece, Rect2(droite - l - COTE_PIECE - 10.0, y - COTE_PIECE * 0.5, COTE_PIECE, COTE_PIECE), false, Color(1, 1, 1, encre.a))
+		droite -= l + COTE_PIECE + 26.0
+	var dit: Dictionary = ajuster(str(o.get("libelle", "")), _police_forte, TAILLE_OPTION, droite - gauche)
+	Charte.ecrire(self, dit["texte"], Vector2(gauche, y), _police_forte, dit["taille"], encre)
 	if not detail.is_empty():
-		var pas: float = (detail["boite"] as Vector2).y / (detail["lignes"] as PackedStringArray).size()
-		var yd: float = rect.position.y + 66.0 + pas * 0.5
-		for l: String in detail["lignes"]:
-			_ecrire(l, Vector2(rect.position.x + 24.0, yd), _police, int(detail["taille"]), h["second"])
-			yd += pas
+		var lignes: PackedStringArray = detail["lignes"]
+		var pas: float = (detail["boite"] as Vector2).y / lignes.size()
+		for i: int in range(lignes.size()):
+			var ou: Vector2 = Vector2(gauche, rect.position.y + HAUTEUR_OPTION - 18.0 + pas * (i + 0.5))
+			Charte.ecrire(self, lignes[i], ou, _police, int(detail["taille"]), encre if moi else Color(Charte.ENCRE_DOUCE, encre.a))
+
+
+## Ouverte comme on signe : le petit trait, puis le grand.
+func _coche(c: Vector2) -> void:
+	var e: float = COCHE * clampf(Charte.ressort(_choisi_depuis / 0.5), 0.0, 1.3)
+	draw_polyline(PackedVector2Array([c + Vector2(-0.46, 0.04) * e, c + Vector2(-0.12, 0.36) * e, c + Vector2(0.48, -0.36) * e]), Charte.ENCRE, 10.0, true)
 
 
 ## Au-dessus des colonnes : ce que la Pie rapporte, et ce que cela coûte.
 func _entetes(r: Dictionary) -> void:
 	var haut: float = (r["rect"] as Rect2).position.y
 	var x: float = r["x"]
-	draw_texture_rect(IMAGE_PIECE, Rect2(x + CELLULES[0] * 0.5 - 20.0, haut, 40, 40), false)
-	_ecrire_au_milieu("gratuit", _cellule(0, x, haut + 42.0, 44.0), TAILLE_DETAIL, BRUME)
-	var c: Rect2 = _cellule(1, x, haut, 44.0)
-	draw_texture_rect(IMAGE_BLINK, Rect2(c.get_center().x - 30.0, haut - 1.0, 60, 42), false)
+	var pieces: Rect2 = _cellule(0, x, haut, 48.0)
+	draw_texture_rect(_piece, Rect2(pieces.get_center() - Vector2(23, 23), Vector2(46, 46)), false)
+	Charte.ecrire(self, "gratuit", pieces.get_center() + Vector2(0.0, 47.0), _police_forte, TAILLE_DETAIL, Charte.ENCRE_DOUCE, 0.5)
+	var c: Vector2 = _cellule(1, x, haut, 48.0).get_center()
+	draw_texture_rect(_oeil, Rect2(c - Vector2(35, 25), Vector2(70, 49)), false)
 	var prix: int = prix_blink()
 	if prix > 0:
-		var l: float = _large(str(prix), _police_titre, TAILLE_DETAIL)
-		var g: float = c.get_center().x - (l + 40.0) * 0.5
-		draw_texture_rect(IMAGE_PIECE, Rect2(g, haut + 48.0, 32, 32), false)
-		_ecrire(str(prix), Vector2(g + 40.0, haut + 64.0), _police_titre, TAILLE_DETAIL, ARGENT)
+		var g: float = c.x - (_large(str(prix), _police_forte, 38) + 42.0) * 0.5
+		draw_texture_rect(_piece, Rect2(g, c.y + 29.0, 36, 36), false)
+		Charte.ecrire(self, str(prix), Vector2(g + 42.0, c.y + 47.0), _police_forte, 38)
 
 
 ## Le Blink coûte le même prix chez tout le monde.
@@ -237,27 +281,21 @@ func prix_blink() -> int:
 func _victime(r: Dictionary) -> void:
 	var rect: Rect2 = r["rect"]
 	var v: Dictionary = r["victime"]
-	var j: Dictionary = joueurs.get(v["id"], {})
-	var concerne: bool = choisie == "" or choisie.ends_with(":" + str(v["id"]))
-	var y: float = rect.get_center().y
-	var cote: float = minf(rect.size.y, PICTO)
-	var nom_: Vector2 = _place_nom(rect, r["x"])
-	if j.get("image") is Texture2D:
-		draw_texture_rect(j["image"] as Texture2D, Rect2(rect.position.x, y - cote * 0.5, cote, cote), false, Color(1, 1, 1, 1.0 if concerne else 0.3))
-	_ecrire_dans(str(j.get("pseudo", "")), Vector2(nom_.x, y), TAILLE_DETAIL, Color(LAMPE, 1.0 if concerne else 0.3), nom_.y)
+	var force: float = _force_de(choisie == "" or choisie.ends_with(":" + str(v["id"])))
+	var ou: Vector2 = _place_nom(rect, r["x"])
+	var dit: Dictionary = ajuster(str((joueurs.get(v["id"], {}) as Dictionary).get("pseudo", "")), _police_forte, 40, ou.y)
+	Charte.ecrire(self, dit["texte"], Vector2(ou.x, rect.get_center().y), _police_forte, dit["taille"], Color(Charte.ENCRE, force))
 	for k: int in range(2):
 		var cle: String = ["pieces", "blink"][k]
 		var c: Rect2 = _cellule(k, r["x"], rect.position.y, rect.size.y)
-		if not v.has(cle):
-			_ecrire_au_milieu("–", c, TAILLE_DETAIL, Color(BRUME, 0.6))
-			continue
-		var o: Dictionary = v[cle]
-		var h: Dictionary = _habit(o)
-		draw_style_box(_style(h["fond"], h["bord"], h["epaisseur"], 16), c)
-		_ecrire_au_milieu(texte_cellule(o), c, TAILLE_DETAIL, h["texte"])
+		var libre: bool = v.has(cle) and bool((v[cle] as Dictionary).get("disponible", true))
+		var encre: Color = _aplat(v[cle], c) if v.has(cle) else Charte.ENCRE_DOUCE
+		var mot: String = texte_cellule(v[cle]) if v.has(cle) else ""
+		Charte.ecrire(self, mot, c.get_center(), _police_forte, 42 if libre else TAILLE_DETAIL, encre, 0.5)
 
 
-## Dans la case d’une victime : ce qu’on lui prendrait, ou pourquoi c’est impossible, en un mot.
+## Dans la case d’une victime : ce qu’on lui prendrait, ou pourquoi c’est impossible, en un mot. Trop cher : rien, le prix est en tête de
+## colonne.
 static func texte_cellule(o: Dictionary) -> String:
 	if bool(o.get("disponible", true)):
 		if str(o.get("id", "")).begins_with("blink:"):
@@ -269,18 +307,10 @@ static func texte_cellule(o: Dictionary) -> String:
 		return "0"
 	if raison.begins_with("Protégé"):
 		return "Protégé"
-	return "Absent" if raison.begins_with("En veille") else "–"
+	return "Absent" if raison.begins_with("En veille") else ""
 
 
-func _ecrire_au_milieu(t: String, r: Rect2, taille: int, couleur: Color) -> void:
-	_ecrire(t, Vector2(r.get_center().x - _large(t, _police, taille) * 0.5, r.get_center().y), _police, taille, couleur)
-
-
-## Écrit à gauche de `p`, centré en hauteur. Trop long : la police baisse jusqu’à 36 px, puis le texte est coupé par « … ».
-func _ecrire_dans(t: String, p: Vector2, taille: int, couleur: Color, place: float) -> void:
-	_ecrire(ajuster(t, _police, taille, place)["texte"], p, _police, int(ajuster(t, _police, taille, place)["taille"]), couleur)
-
-
+## Trop long : la police baisse jusqu’à 36 px, puis le texte est coupé par « … ».
 static func ajuster(t: String, police: Font, voulue: int, place: float) -> Dictionary:
 	var taille: int = voulue
 	while taille > CadreTexte.TAILLE_MIN and _large(t, police, taille) > place:
@@ -291,18 +321,5 @@ static func ajuster(t: String, police: Font, voulue: int, place: float) -> Dicti
 	return {"texte": texte if texte == t else texte + "…", "taille": taille}
 
 
-func _ecrire(t: String, p: Vector2, police: Font, taille: int, couleur: Color) -> void:
-	draw_string(police, Vector2(p.x, p.y + (police.get_ascent(taille) - police.get_descent(taille)) * 0.5), t, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, couleur)
-
-
 static func _large(t: String, police: Font, taille: int) -> float:
-	return police.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
-
-
-static func _style(fond: Color, bord: Color, epaisseur: int, rayon: int) -> StyleBoxFlat:
-	var s: StyleBoxFlat = StyleBoxFlat.new()
-	s.bg_color = fond
-	s.border_color = bord
-	s.set_border_width_all(epaisseur)
-	s.set_corner_radius_all(rayon)
-	return s
+	return Charte.large(t, police, taille)

@@ -121,7 +121,23 @@ func test_l_ordre_de_passage_laisse_voir_les_pions() -> void:
 		assert_true(_p.interface._scene_visible, "le bandeau est là")
 		_p.interface.etiquettes.ranger(-1.0)
 		_verifier_les_noms("Ordre de passage à %d" % n)
+		await _verifier_les_rangs(n)
 		_p.partie.animateur.interrompre()
+
+
+## Le premier dans le titre, à sa couleur ; un numéro aux pieds de chacun, sur le nom et les yeux de personne.
+func _verifier_les_rangs(n: int) -> void:
+	var e: EtiquettesPions = _p.interface.etiquettes
+	assert_eq(_p.interface._scene.titre.text, "%s commence" % _demo.joueurs[0]["pseudo"])
+	await wait_until(func() -> bool: return e.rangs.size() == n, 8.0)
+	assert_true(_p.interface._scene_visible, "le dernier numéro s’ouvre avant que le titre se ferme")
+	assert_eq(e.rangs.keys(), _demo.joueurs.map(func(j: Dictionary) -> String: return str(j["id"])))
+	assert_eq(e.rangs.values().map(func(r: Dictionary) -> int: return r["rang"]), range(1, n + 1))
+	for id: String in e.rangs:
+		var place: Rect2 = e.place_du_rang(_p.pions[id])
+		assert_true(Rect2(0, 0, 1920, 1080).encloses(place), "%d joueurs : le numéro de %s sort de l’image (%s)" % [n, id, place])
+		for autre: String in _p.pions.keys():
+			assert_false(place.intersects(_yeux(_p.pions[autre])) or place.intersects((e.places[autre] as Dictionary)["rect"]), "%d joueurs : le numéro de %s couvre %s" % [n, id, autre])
 
 
 ## Le Tournesol, la Citerne et les deux routes entières se voient pendant qu’on lit laquelle s’ouvre.
@@ -232,6 +248,7 @@ func test_rien_ne_cache_un_carrefour() -> void:
 	await _partie_a(8, "tour_joueur")
 	var carrefours: Array = Array(_p.donnees.ordre_ids).filter(func(c: String) -> bool: return c != _p.donnees.depart and _p.donnees.suivants_ouverts(c, 0).size() > 1)
 	assert_has(carrefours, "C0")
+	var vers_la_citerne: int = 0
 	for tel: bool in [false, true]:
 		ZoneEcran.telephone = tel
 		for cid: String in carrefours:
@@ -252,9 +269,13 @@ func test_rien_ne_cache_un_carrefour() -> void:
 			var contexte: String = "Choix en %s%s" % [cid, ", téléphone montré" if tel else ""]
 			_verifier_les_cases(Cadrage.voisines(_p.donnees, cid), contexte)
 			assert_eq(e.panneaux.size(), _p.donnees.suivants_ouverts(cid, 0).size(), "%s : une étiquette par route" % contexte)
+			if _p.fleches.panneaux.any(func(f: Dictionary) -> bool: return f["texte"] == Recit.LIEUX["clairiere"][1]):
+				vers_la_citerne += 1
+				assert_true(_p.interface.citerne.visible or _p.interface.citerne.en_grand, "%s : ce que contient la Citerne se lit" % contexte)
 			for pan: Dictionary in e.panneaux:
 				assert_lt((pan["bout"] as Vector2).distance_to(pan["point"]), 110.0, "%s : « %s » est loin de sa flèche" % [contexte, pan["texte"]])
 				assert_false((pan["rect"] as Rect2).intersects(_yeux(_p.pions["j2"])), "%s : « %s » couvre ses yeux" % [contexte, pan["texte"]])
+	assert_gt(vers_la_citerne, 0)
 	_demo.etape = "fin"
 	_p.partie.recevoir_etat(_demo.etat_public())
 

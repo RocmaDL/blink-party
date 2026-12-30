@@ -342,7 +342,7 @@ func test_les_plaques_tiennent_dans_leur_cadre() -> void:
 		for i: int in range(ps.size()):
 			var r: Rect2 = ps[i]["rect"]
 			assert_true(sure.encloses(r), "%d joueurs, plaque %d : %s" % [n, i, r])
-			assert_lte(s._textes._large(s._textes.nom_court((ps[i]["convive"] as Convive).pseudo), s._textes._nom, TextesRoulette.TAILLE_NOM), r.size.x - 30.0)
+			assert_lte(s._textes._large(s._textes.nom_court((ps[i]["convive"] as Convive).pseudo), s._textes._titre, TextesRoulette.TAILLE_NOM), r.size.x - 30.0)
 			for k: int in range(i):
 				assert_false(r.intersects(ps[k]["rect"]), "%d joueurs : plaques %d et %d" % [n, k, i])
 		s.free()
@@ -436,14 +436,15 @@ func test_le_temps_se_lit_de_loin() -> void:
 	assert_gt(boite.size.y, 60.0)
 
 
-func test_la_tele_dit_qui_choisit() -> void:
+## La seule consigne est pour ceux qui n’ont pas encore parié : qui vise est déjà écrit en grand, en haut.
+func test_la_consigne_s_adresse_aux_parieurs() -> void:
 	_attabler(8)
 	var s: SceneRoulette = _envoyer(_vue("choix", 1, 8, {"actifId": "j8"}, 12.0))
 	_avancer(s, 0.5)
 	assert_eq(s._textes.consigne(), "Les autres, pariez\u00A0: tarte ou confettis\u00A0?")
-	_envoyer(_vue("choix", 1, 8, {"actifId": "j8", "parieurs": ["j1", "j2", "j3", "j4", "j5", "j6", "j7"]}, 12.0))
-	assert_eq(s._textes.consigne(), "%s choisit sa cible" % NOMS[7], "dans une phrase, le pseudo est entier : la place ne manque pas")
 	assert_lt(s._textes._large(s._textes.consigne(), s._textes._titre, TextesRoulette.TAILLE_CONSIGNE), 1500.0)
+	_envoyer(_vue("choix", 1, 8, {"actifId": "j8", "parieurs": ["j1", "j2", "j3", "j4", "j5", "j6", "j7"]}, 12.0))
+	assert_eq(s._textes.consigne(), "")
 
 
 func _dit(s: SceneRoulette) -> String:
@@ -474,6 +475,15 @@ func test_la_bande_compte_les_derniers_paris() -> void:
 	assert_eq(s._textes.consigne(), "")
 
 
+## « Élodie vise Éva » : l’accent d’une capitale sortait de la bande.
+func test_la_bande_laisse_sa_place_a_un_accent() -> void:
+	_attabler(3)
+	var s: SceneRoulette = _envoyer(_vue("choix", 1, 3, {"actifId": "j2"}))
+	assert_eq(s._textes.cadre_bande().size.y, TextesRoulette.HAUT_BANDE)
+	s.convive("j2").pseudo = "Élodie"
+	assert_gt(s._textes.cadre_bande().size.y, TextesRoulette.HAUT_BANDE + 10.0)
+
+
 ## Même avec les deux pseudos les plus larges : la bande ne touche ni le titre de la manche, ni le compte à rebours, ni un joueur.
 func test_la_bande_et_le_compteur_ont_leur_place() -> void:
 	for n: int in range(2, 9):
@@ -493,7 +503,10 @@ func test_la_bande_et_le_compteur_ont_leur_place() -> void:
 			for c: Convive in s.convives:
 				assert_false(canon.has_point(s._textes._vers_ecran(c.visage())), "%s à %d : un visage sous le compteur" % [cas[0], n])
 			assert_lt(canon.end.y, s._textes._haut_des_phrases(), "%s à %d : le compteur sous la consigne" % [cas[0], n])
-			assert_lt(s._textes._haut_des_phrases(), 1080.0 - ZoneEcran.MARGE_BAS - 80.0, "%s à %d : une phrase en bas" % [cas[0], n])
+			if cas[0] == "gadget" or cas == ["choix", false]:
+				assert_lt(s._textes._haut_des_phrases(), 1080.0 - ZoneEcran.MARGE_BAS - 80.0, "%s à %d : une phrase en bas" % [cas[0], n])
+			else:    # rien à dire : la phrase du serveur est pour la voix, le compteur prend sa place
+				assert_almost_eq(canon.end.y, 1080.0 - ZoneEcran.MARGE_BAS, 1.0, "%s à %d : le compteur tout en bas" % [cas[0], n])
 			assert_gt(canon.position.x, ZoneEcran.MARGE_X, "%s à %d : le compteur tient dans l’écran" % [cas[0], n])
 		s.free()
 

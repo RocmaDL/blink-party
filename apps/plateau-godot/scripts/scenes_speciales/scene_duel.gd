@@ -57,7 +57,7 @@ func _ouvrir(p: Plateau, a: Pion, b: Pion, enjeu: int) -> void:
 	_cartons.plateau = p
 	for pion: Pion in [a, b]:
 		pion.masquer_compteur()
-		_cartons.cartons.append({"pion": pion, "pseudo": _pseudo(pion), "couleur": pion.couleur, "etat": "lance ton dé", "force": 1.0})
+		_cartons.cartons.append({"pion": pion, "pseudo": _pseudo(pion), "couleur": pion.couleur, "etat": "lance son dé", "force": 1.0})
 	p.interface.ajouter(_cartons)
 	p.interface.etiquettes.sans_bulle = [a.identifiant, b.identifiant]
 	_cartons.get_parent().move_child(_cartons, 1)
@@ -103,7 +103,7 @@ func actualiser(d: Dictionary) -> void:
 	_placer()
 	var valeurs: Dictionary = d.get("valeurs", {}) if typeof(d.get("valeurs")) == TYPE_DICTIONARY else {}
 	for c: Dictionary in _cartons.cartons:
-		c["etat"] = "dé lancé" if valeurs.has((c["pion"] as Pion).identifiant) else "lance ton dé"
+		c["etat"] = "dé lancé" if valeurs.has((c["pion"] as Pion).identifiant) else "lance son dé"
 
 
 static func ont_lance(d: Dictionary, p: Plateau) -> Array:

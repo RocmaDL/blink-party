@@ -1,19 +1,17 @@
 class_name NomsQuai
 extends Control
-## Les noms des joueurs au lobby, dessinés à l’écran comme ceux du plateau (`EtiquettesPions`) : même pastille, même corps
-## de 36 px, nets à tous les niveaux de qualité. Un joueur en orbite a une seconde ligne.
+## Les noms des joueurs au lobby, dessinés à l’écran comme ceux du plateau (`EtiquettesPions`) : même pastille à la couleur du joueur,
+## même corps, nets à tous les niveaux de qualité. Un joueur déconnecté a son téléphone barré au-dessus du nom : c’est lui qu’il faut reprendre.
 
-const NUIT: Color = Color("0E1652")
-const TAILLE: int = 36
+const TAILLE: int = EtiquettesPions.TAILLE_PSEUDO
 const MARGE_TEXTE: float = 18.0
-const HAUTEUR_LIGNE: float = 50.0
-const HAUTEUR_DEUX_LIGNES: float = 90.0
-const INTERLIGNE: float = 38.0
-const RAYON: int = 25
-const BORD: int = 3
-const POINTE: Vector2 = Vector2(11.0, 11.0)    # demi-largeur et hauteur de la pointe vers la tête
+const HAUTEUR_LIGNE: float = EtiquettesPions.HAUTEUR_PSEUDO
+const HAUTEUR_DEUX_LIGNES: float = 100.0
+## La bosse du téléphone, au-dessus du nom.
+const COTE_BOSSE: float = 66.0
+const RAYON: float = 26.0
+const POINTE: Vector2 = Vector2(12.0, 11.0)    # demi-largeur et hauteur de la pointe vers la tête
 const ECART: float = 4.0                       # de la pointe à la tête
-const ORBITE: String = "en orbite"
 ## Les places sont à 247 px l’une de l’autre au plus serré : un nom plus large (douze « M ») rapetisse au lieu de
 ## déborder sur son voisin.
 const LARGEUR_MAX: float = 244.0
@@ -31,7 +29,7 @@ var _police: Font
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_police = Polices.texte(700)
+	_police = Polices.titre()
 	get_viewport().size_changed.connect(ranger)
 
 
@@ -51,8 +49,7 @@ func eclore(id: String) -> void:
 	if not noms.has(id):
 		return
 	_regler_echelle(0.0, id)    # tout de suite : sans cela, le nom se montre entier le temps d’une image
-	var t: Tween = create_tween()
-	t.tween_method(_regler_echelle.bind(id), 0.0, 1.0, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	create_tween().tween_method(func(k: float) -> void: _regler_echelle(Charte.ressort(k), id), 0.0, 1.0, 0.55)
 
 
 func _regler_echelle(e: float, id: String) -> void:
@@ -61,17 +58,13 @@ func _regler_echelle(e: float, id: String) -> void:
 		queue_redraw()
 
 
-## Taille des lettres : 36 px, moins si le nom ne tient pas.
+## Taille des lettres : celle du plateau, moins si le nom ne tient pas.
 static func corps(texte: String, police: Font) -> int:
-	var l: float = police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, TAILLE).x
-	return mini(TAILLE, floori(float(TAILLE) * (LARGEUR_MAX - 2.0 * MARGE_TEXTE) / maxf(l, 1.0)))
+	return mini(TAILLE, floori(float(TAILLE) * (LARGEUR_MAX - 2.0 * MARGE_TEXTE) / maxf(Charte.large(texte, police, TAILLE), 1.0)))
 
 
 static func largeur(texte: String, orbite: bool, police: Font) -> float:
-	var l: float = police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, corps(texte, police)).x
-	if orbite:
-		l = maxf(l, police.get_string_size(ORBITE, HORIZONTAL_ALIGNMENT_LEFT, -1, TAILLE).x)
-	return ceilf(l) + 2.0 * MARGE_TEXTE
+	return ceilf(maxf(Charte.large(texte, police, corps(texte, police)) + 2.0 * MARGE_TEXTE, COTE_BOSSE if orbite else 0.0))
 
 
 func ranger() -> void:
@@ -96,30 +89,15 @@ func _draw() -> void:
 		var pied: Vector2 = Vector2(clampf(float(n["tete"]), r.position.x + RAYON, r.end.x - RAYON), r.end.y)
 		var e: float = float(n["echelle"])
 		draw_set_transform(pied * (1.0 - e), 0.0, Vector2.ONE * e)
-		var couleur: Color = n["couleur"]
-		draw_colored_polygon(PackedVector2Array([pied + Vector2(-POINTE.x - 4.0, -2.0), pied + Vector2(POINTE.x + 4.0, -2.0), pied + Vector2(0.0, POINTE.y + 3.0)]), NUIT)
-		draw_style_box(_style(couleur), r)
-		draw_colored_polygon(PackedVector2Array([pied + Vector2(-POINTE.x, -BORD - 1.0), pied + Vector2(POINTE.x, -BORD - 1.0), pied + Vector2(0.0, POINTE.y - 2.0)]), couleur)
-		var milieu: Vector2 = r.get_center()
-		var taille: int = corps(str(n["texte"]), _police)
+		var fond: Color = Charte.fond_joueur(n["couleur"])
+		var nom: Rect2 = Rect2(r.position.x, r.end.y - HAUTEUR_LIGNE, r.size.x, HAUTEUR_LIGNE)
+		Charte.remplir(self, PackedVector2Array([pied + Vector2(-POINTE.x, -2.0), pied + Vector2(POINTE.x, -2.0), pied + Vector2(0.0, POINTE.y)]), fond)
 		if bool(n["orbite"]):
-			_ecrire(str(n["texte"]), milieu - Vector2(0.0, INTERLIGNE * 0.5), taille)
-			_ecrire(ORBITE, milieu + Vector2(0.0, INTERLIGNE * 0.5), TAILLE)
+			var bosse: Rect2 = Rect2(r.get_center().x - COTE_BOSSE * 0.5, r.position.y, COTE_BOSSE, COTE_BOSSE)
+			Charte.pastille(self, bosse, fond)
+			Charte.pastille(self, nom, fond)
+			Charte.telephone_barre(self, Rect2(bosse.get_center() - Vector2(20, 22), Vector2(40, 40)), fond)
 		else:
-			_ecrire(str(n["texte"]), milieu, taille)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-
-func _ecrire(texte: String, milieu: Vector2, taille: int) -> void:
-	var l: float = _police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
-	var y: float = milieu.y + (_police.get_ascent(taille) - _police.get_descent(taille)) * 0.5
-	draw_string(_police, Vector2(milieu.x - l * 0.5, y), texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, NUIT)
-
-
-func _style(fond: Color) -> StyleBoxFlat:
-	var s: StyleBoxFlat = StyleBoxFlat.new()
-	s.bg_color = fond
-	s.border_color = NUIT
-	s.set_border_width_all(BORD)
-	s.set_corner_radius_all(RAYON)
-	return s
+			Charte.pastille(self, nom, fond)
+		Charte.ecrire(self, str(n["texte"]), nom.get_center(), _police, corps(str(n["texte"]), _police), Charte.ENCRE, 0.5)
+	draw_set_transform(Vector2.ZERO)

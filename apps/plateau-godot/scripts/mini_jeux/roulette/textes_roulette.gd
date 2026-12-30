@@ -2,54 +2,56 @@ class_name TextesRoulette
 extends Control
 ## L’interface de la roulette à tartes, écrite par-dessus la 3D. Peu de choses, chacune à sa place :
 ## en haut à gauche la manche, en haut au milieu à qui de tirer et sur qui, en haut à droite les dix dernières secondes ;
-## près de chaque pion son nom et ses vies, sur sa couleur quand c’est à lui ; en bas, combien de projectiles
-## contient le canon, ce qu’il y a à faire et la phrase du moment.
+## près de chaque pion sa plaque, un œil : la paupière à sa couleur porte son nom, le blanc montre ses vies, et tout l’œil prend sa couleur
+## quand c’est à lui ; en bas, combien de projectiles contient le canon, puis une seule phrase : ce qu’il y a à faire, ou ce qui vient
+## d’arriver. Ce qui arrive s’ouvre, ce qui change cligne, ce qui part se referme.
 
-const NUIT: Color = Color("0E1652")
-const LAMPE: Color = Color("FFF3D6")
-const BRUME: Color = Color("B9C2F0")
-const TRAIT: Color = Color("6D78C8")
 const CORAIL: Color = Color("FF6B4A")
-const TURQUOISE: Color = Color("33D69F")
-const ROSE: Color = Color("FF6FD8")
+const PECHE: Color = Color("FFC8A3")
+const ROSE: Color = Color("FFC0E2")
+const ROSE_VIF: Color = Color("FF6FD8")
 const TAILLE_NOM: int = 36
-const TAILLE_PHRASE: int = 44
-const TAILLE_CONSIGNE: int = 52
-const TAILLE_COMPTE: int = 120
-const TAILLE_RESTE: int = 100       # un chiffre de 70 px : lu à trois mètres
+const TAILLE_PHRASE: int = 50
+const TAILLE_CONSIGNE: int = 66
+const TAILLE_COMPTE: int = 150
+const TAILLE_RESTE: int = 100       # un chiffre de 75 px : lu à trois mètres
 const TAILLE_ONOMATOPEE: int = 150
+const TAILLE_ANNONCE: int = 120
 const LARGEUR_NOM: float = 330.0
-const LARGEUR_NOM_A_HUIT: float = 222.0    # à sept et huit, les places du bord sont près de l’écran : plus long, le nom couvrirait le visage
-const HAUTEUR_PLAQUE: float = 94.0
-## La bande du haut, « à qui de jouer » : les mots et la place de `BandeauTour`, le composant des téléphones et de la télé de secours.
-const HAUT_BANDE: float = 96.0
-const TAILLE_BANDE: int = 52
-const PAS_POINT: float = 40.0
+const LARGEUR_NOM_A_HUIT: float = 256.0    # à sept et huit, les places du bord sont près de l’écran : plus long, le nom couvrirait le visage
+const MARGE_PLAQUE: float = 18.0
+const PAUPIERE_PLAQUE: float = 52.0
+const LARGEUR_PHRASE: float = 1440.0
+## La bande du haut, « à qui de jouer » : les mots de `BandeauTour`, le composant des téléphones et de la télé de secours.
+const HAUT_BANDE: float = 110.0
+const TAILLE_BANDE: int = 60
 ## Dans la bande : « Au tour de », et le pseudo en grand.
 const TAILLE_AVANT: int = 48
-const TAILLE_QUI: int = 76
+const TAILLE_QUI: int = 84
+const MARGE_CIBLE: float = 24.0     # la cible tient dans une pupille à sa couleur
 ## Les vies se comptent à trois mètres.
-const COTE_VIE: float = 46.0
+const COTE_VIE: float = 44.0
 const PAS_VIE: float = 56.0
 const HAUTEUR_VIES: float = 112.0
-const TAILLE_CANON: int = 64
-const PAS_ROND: float = 34.0
+const HAUTEUR_CANON: float = 88.0
+const HAUTEUR_CONSIGNE: float = 116.0
+const HAUTEUR_GAGNANT: float = 168.0
+const DIAMETRE_RESTE: float = 156.0
+const ECART: float = 22.0
 const DOUBLE_CREME: String = "Double crème"
 
 var scene: SceneRoulette
-var _nom: Font = Polices.texte(700)
-var _chiffre: Font = Polices.titre(800)
-var _titre: Font = Polices.titre(600)
-var _vies_vues: Dictionary = {}     # id -> vies à l’image d’avant
-var _battement: Dictionary = {}     # id -> instant du dernier changement
+var _corps: Font = Polices.texte(700)
+var _titre: Font = Polices.titre()
+var _vus: Dictionary = {}          # clé -> [ce qu’on montre, depuis quand, ce qu’on montrait avant]
+var _mises_en_lignes: Dictionary = {}
 var _t: float = 0.0
-var _tireur: String = ""           # à qui la bande donnait la main à l’image d’avant
-var _tour_depuis: float = -9.0
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 func _process(delta: float) -> void:
@@ -68,8 +70,7 @@ func _draw() -> void:
 	_haut()
 	if scene.onomatopee != "" and scene.age_onomatopee < 1.15 and scene.sujet != null:
 		_onomatopee()
-	_phrase()
-	_consigne()
+	_bas()
 
 
 func ecran() -> Vector2:
@@ -83,11 +84,13 @@ func _vers_ecran(monde: Vector3) -> Vector2:
 # ---------------------------------------------------------------- les plaques des joueurs
 
 ## Une plaque par joueur à table : {convive, rect, alpha}. Au fond, au-dessus de la tête ; sur les côtés, vers l’extérieur.
-## En gros plan, il ne reste que celle du sujet, du côté où le canon n’est pas.
+## En gros plan, il ne reste que celle du sujet, du côté où le canon n’est pas. À la fin d’une manche, la carte du bas dit tout.
 func plaques() -> Array[Dictionary]:
 	var res: Array[Dictionary] = []
-	var haut_zone: float = ZoneEcran.MARGE_HAUT + (HAUT_BANDE if scene.mode in ["choix", "gadget", "tir", "verdict"] else 56.0) + 12.0
-	var zone: Rect2 = Rect2(ZoneEcran.MARGE_X, haut_zone, ecran().x - 2.0 * ZoneEcran.MARGE_X, ecran().y - haut_zone - (260.0 if consigne() != "" else 150.0))
+	if scene.etape == "manche":
+		return res
+	var haut_zone: float = (cadre_bande().end.y if scene.mode in ["choix", "gadget", "tir", "verdict"] else ZoneEcran.MARGE_HAUT + 56.0) + 12.0
+	var zone: Rect2 = Rect2(ZoneEcran.MARGE_X, haut_zone, ecran().x - 2.0 * ZoneEcran.MARGE_X, ecran().y - haut_zone - (260.0 if consigne() != "" else 170.0))
 	var g: float = scene.gros_plan
 	for c: Convive in scene.convives:
 		var vient_de_perdre: bool = c == scene.sujet and scene.mode == "verdict" and not c.au_banc    # le temps de voir son cœur partir
@@ -127,7 +130,7 @@ func _canon_a_droite() -> bool:
 func nom_court(pseudo: String) -> String:
 	var n: String = pseudo
 	var large: float = LARGEUR_NOM if _combien() < 7 else LARGEUR_NOM_A_HUIT
-	while n.length() > 3 and _large(n, _nom, TAILLE_NOM) > large:
+	while n.length() > 3 and _large(n, _titre, TAILLE_NOM) > large:
 		n = n.left(n.length() - (1 if n == pseudo else 2)).strip_edges() + "…"
 	return n
 
@@ -137,9 +140,10 @@ func _combien() -> int:
 
 
 func largeur_plaque(c: Convive) -> float:
-	var j: Dictionary = scene.joueur(c.id)
-	var bas: float = PAS_VIE * float(int(j.get("viesMax", 3))) + (46.0 if _a_parie(c) else 0.0)
-	return maxf(_large(nom_court(c.pseudo), _nom, TAILLE_NOM), maxf(bas, _large(_gain(c), _chiffre, TAILLE_NOM) + bas + 14.0 if _gain(c) != "" else 0.0)) + 36.0
+	var bas: float = PAS_VIE * float(int(scene.joueur(c.id).get("viesMax", 3)))
+	if _gain(c) != "":
+		bas += 14.0 + _large(_gain(c), _titre, TAILLE_NOM)
+	return maxf(_large(nom_court(c.pseudo), _titre, TAILLE_NOM), bas) + 2.0 * MARGE_PLAQUE
 
 
 func _a_parie(c: Convive) -> bool:
@@ -159,63 +163,67 @@ func _gain(c: Convive) -> String:
 	return ""
 
 
+## L’œil d’un joueur : sa paupière colorée, son nom dessus, et le blanc (`blanc`) où se lit la suite. Renvoie le milieu du blanc.
+func _oeil(r: Rect2, c: Convive, blanc: Color, a: float) -> float:
+	var fond: Color = Charte.fond_joueur(c.couleur)
+	Charte.carte(self, r, Color(blanc, a), Charte.TOUCHE, 5.0)
+	if blanc != fond:
+		Charte.remplir(self, _paupiere_de_plaque(r, PAUPIERE_PLAQUE + 5.0), Color(Charte.PAPIER, a))    # un liseré : deux couleurs voisines ne se touchent pas
+		Charte.remplir(self, _paupiere_de_plaque(r, PAUPIERE_PLAQUE), Color(fond, a))
+	Charte.ecrire(self, nom_court(c.pseudo), Vector2(r.position.x + MARGE_PLAQUE, r.position.y + PAUPIERE_PLAQUE * 0.5 + 3.0), _titre, TAILLE_NOM, Color(Charte.ENCRE, a))
+	return (r.position.y + PAUPIERE_PLAQUE + r.end.y - 5.0) * 0.5
+
+
+## Le haut de la plaque jusqu’à `haute` px, au bord un peu bombé.
+func _paupiere_de_plaque(r: Rect2, haute: float) -> PackedVector2Array:
+	var p: PackedVector2Array = Charte.paupiere(r, Charte.TOUCHE).slice(0, 33)
+	for i: int in range(13):
+		p.append(Vector2(lerpf(r.end.x, r.position.x, i / 12.0), r.position.y + haute - 5.0 + 5.0 * sin(PI * i / 12.0)))
+	return p
+
+
 func _plaque(p: Dictionary) -> void:
 	var c: Convive = p["convive"]
 	var r: Rect2 = p["rect"]
 	var a: float = p["alpha"]
 	var a_lui: bool = str(scene.vue.get("actifId", "")) == c.id and scene.etape == "jeu"
-	_fond(r, c.couleur if a_lui else NUIT, a if a_lui else 0.90 * a, 18, Color(LAMPE, a) if a_lui else Color.TRANSPARENT, 4 if a_lui else 0)
-	var encre: Color = NUIT if a_lui else LAMPE
-	_ecrire(nom_court(c.pseudo), Vector2(r.position.x + 18.0, r.position.y + 28.0), _nom, TAILLE_NOM, Color(encre, a))
-	var j: Dictionary = scene.joueur(c.id)
+	var y: float = _oeil(r, c, Charte.fond_joueur(c.couleur) if a_lui else Charte.PAPIER, a)
 	var vies: int = scene.vies_de(c.id)
-	if int(_vies_vues.get(c.id, vies)) != vies:
-		_battement[c.id] = _t
-	_vies_vues[c.id] = vies
-	var age: float = _t - float(_battement.get(c.id, -9.0))
-	var x: float = r.position.x + 18.0 + PAS_VIE * 0.5 - 4.0
-	var y: float = r.position.y + 78.0
-	for k: int in range(int(j.get("viesMax", 3))):
-		var bat: float = 1.0 + 0.7 * maxf(0.0, 1.0 - age / 0.5) * (1.0 if k == vies or k == vies - 1 else 0.0)
-		_coeur(Vector2(x, y), COTE_VIE * bat, k < vies, a, a_lui)
+	var bat: float = 1.0 + 0.8 * maxf(0.0, 1.0 - _depuis("vies " + c.id, vies) / 0.5)
+	var x: float = r.position.x + MARGE_PLAQUE + COTE_VIE * 0.5
+	for k: int in range(int(scene.joueur(c.id).get("viesMax", 3))):
+		_coeur(Vector2(x, y), COTE_VIE * (bat if k == vies or k == vies - 1 else 1.0), k < vies, a, a_lui)
 		x += PAS_VIE
-	x += 4.0 - PAS_VIE * 0.5
-	if _a_parie(c):
-		_coche(Vector2(x + 18.0, y), a)
-	var gain: String = _gain(c)
-	if gain != "":
-		_ecrire(gain, Vector2(x + 10.0, y), _chiffre, TAILLE_NOM, Color(NUIT if a_lui else TURQUOISE, a))
+	if _gain(c) != "":
+		Charte.ecrire(self, _gain(c), Vector2(r.end.x - MARGE_PLAQUE, y), _titre, TAILLE_NOM, Color(Charte.ENCRE, a), 1.0)
+	_coche(r, _depuis("pari " + c.id, _a_parie(c)), _a_parie(c), a)
 
 
-## Ceux du banc n’ont plus de nom à l’écran, seulement leurs paris justes de suite : trois, et ils reviennent.
+## Ceux du banc n’ont plus de nom à l’écran, seulement leurs paris justes de suite, sur leur assiette vide : trois, et ils s’y rassoient.
 func _banc() -> void:
 	if scene.gros_plan > 0.45:
 		return
 	for c: Convive in scene.convives:
-		if not c.au_banc or c.en_trajet():
-			continue
-		var p: Vector2 = _vers_ecran(c.global_position + Vector3(0, -0.02, 0.5)) + Vector2(0, 26.0)
 		var serie: Variant = scene.joueur(c.id).get("serie")
-		if serie != null:
-			for k: int in range(3):
-				var q: Vector2 = p + Vector2((k - 1) * 30.0, 0)
-				draw_circle(q, 13.0, NUIT)
-				draw_circle(q, 9.0, TURQUOISE if k < int(serie) else TRAIT)
-		if _a_parie(c):
-			_coche(p + Vector2(0, 34.0 if serie != null else 0.0), 1.0)
+		if serie == null or not c.au_banc or c.en_trajet():
+			continue
+		var r: Rect2 = Rect2(_vers_ecran(scene._racine.to_global(RegieRoulette.place(c.indice, c.nombre))), Vector2.ZERO).grow_individual(74.0, 26.0, 74.0, 26.0)
+		Charte.pastille(self, r, Charte.PAPIER)
+		_ronds(r.position + Vector2(14.0, 26.0), 40.0, int(serie), 3, _depuis("serie " + c.id, int(serie)))
+		_coche(r, _depuis("pari " + c.id, _a_parie(c)), _a_parie(c), 1.0)
 
 
 # ---------------------------------------------------------------- haut et bas de l’écran
 
 func _haut() -> void:
-	if titre_manche() != "":
-		_pastille(titre_manche(), Vector2(ZoneEcran.MARGE_X, ZoneEcran.MARGE_HAUT), LAMPE, NUIT)
+	if scene.mode in ["choix", "gadget", "tir", "verdict"]:
+		_titre_manche()
 	if derniers_paris():
 		_bande_tous(cadre_bande(), (scene.vue.get("parieurs", []) as Array).size(), int(scene.vue.get("attendus", 0)))
 	elif scene.mode in ["choix", "gadget", "tir", "verdict"]:
 		_bande_du_tour()
 	if reste_visible() >= 0:
-		_dessiner_le_reste(reste_visible())
+		_dessiner_le_reste(reste_visible(), scene.duree - scene.t)
 
 
 ## Secondes à montrer, ou −1 : le compte à rebours ne paraît que dans les dix dernières.
@@ -224,33 +232,52 @@ func reste_visible() -> int:
 	return reste if scene.mode == "choix" and reste <= 10 and reste >= 0 else -1
 
 
-## Les dix dernières secondes, en haut à droite. Avant, aucun compte à rebours.
-func _dessiner_le_reste(reste: int) -> void:
-	var texte: String = str(reste)
-	var large: float = maxf(_large(texte, _chiffre, TAILLE_RESTE) + 56.0, 150.0)
-	var r: Rect2 = Rect2(ecran().x - ZoneEcran.MARGE_X - large, ZoneEcran.MARGE_HAUT, large, 120.0)
-	_fond(r, NUIT, 0.94, 28, CORAIL if reste <= 3 else TRAIT, 4)
-	_centrer(texte, r.get_center(), _chiffre, TAILLE_RESTE, CORAIL if reste <= 3 else LAMPE)
+## Les dix dernières secondes, en haut à droite : un œil dont la paupière descend. Les trois dernières, il passe à l’encre et il bat.
+## Avant, aucun compte à rebours.
+func _dessiner_le_reste(reste: int, precis: float) -> void:
+	var fin: bool = reste <= 3
+	var r: float = DIAMETRE_RESTE * 0.5
+	draw_set_transform(Vector2(ecran().x - ZoneEcran.MARGE_X - r, ZoneEcran.MARGE_HAUT + r), 0.0, Vector2.ONE * (1.0 + (0.16 if fin else 0.06) * exp(-6.0 * _depuis("reste", reste))))
+	draw_circle(Vector2.ZERO, r, Charte.ENCRE if fin else Charte.PAPIER, true, -1.0, true)
+	var bord: float = clampf(lerpf(1.0, -1.0, precis / 10.0), -0.98, 0.98)
+	var coin: float = asin(bord)
+	var paupiere: PackedVector2Array = PackedVector2Array()
+	for i: int in range(25):
+		paupiere.append(Vector2.from_angle(lerpf(PI - coin, TAU + coin, i / 24.0)) * r)
+	for i: int in range(1, 8):
+		paupiere.append(Vector2(cos(coin) * r * (1.0 - i / 4.0), bord * r + 0.14 * cos(coin) * r * sin(PI * i / 8.0)))
+	Charte.remplir(self, paupiere, Charte.PERTE if fin else Charte.TRAIT)
+	Charte.ecrire(self, str(reste), Vector2(0.0, 2.0), _titre, TAILLE_RESTE, Charte.PAPIER if fin else Charte.ENCRE, 0.5)
+	draw_set_transform(Vector2.ZERO)
 
 
 func titre_manche() -> String:
 	return str(SceneRoulette._dico(scene.vue.get("manche")).get("titre", ""))
 
 
-## Bord droit du titre de la manche, en haut à gauche : rien ne vient le toucher.
+## Le titre de la manche, en haut à gauche. À l’essai, rien : la page le dit déjà, sur le bord du cadre.
+func titre_du_coin() -> String:
+	var t: String = titre_manche()
+	return "" if t == "Essai" else t
+
+
+## Bord droit de ce titre : rien ne vient le toucher.
 func bord_pastille() -> float:
-	return ZoneEcran.MARGE_X + _large(titre_manche(), _titre, TAILLE_NOM) + 44.0 if titre_manche() != "" else 0.0
+	return ZoneEcran.MARGE_X + _large(titre_du_coin(), _titre, 40) + 48.0 if titre_du_coin() != "" else 0.0
+
+
+func _titre_manche() -> void:
+	if titre_du_coin() == "":
+		return
+	var r: Rect2 = Rect2(ZoneEcran.MARGE_X, ZoneEcran.MARGE_HAUT, bord_pastille() - ZoneEcran.MARGE_X, 60.0)
+	Charte.pastille(self, r, Charte.PAPIER)
+	Charte.ecrire(self, titre_du_coin(), r.get_center(), _titre, 40, Charte.ENCRE, 0.5)
 
 
 ## Une bande de cette largeur au milieu du haut, entre le titre de la manche et la place du compte à rebours.
 func _entre_les_coins(large: float) -> Rect2:
 	var gauche: float = bord_pastille() + 24.0
-	return Rect2(maxf(minf((ecran().x - large) * 0.5, ecran().x - ZoneEcran.MARGE_X - 174.0 - large), gauche), ZoneEcran.MARGE_HAUT, large, HAUT_BANDE)
-
-
-## Les ronds se serrent à grande table.
-func _pas_point(attendus: int) -> float:
-	return PAS_POINT if attendus <= 4 else 28.0
+	return Rect2(maxf(minf((ecran().x - large) * 0.5, ecran().x - ZoneEcran.MARGE_X - DIAMETRE_RESTE - 24.0 - large), gauche), ZoneEcran.MARGE_HAUT, large, HAUT_BANDE)
 
 
 # ---------------------------------------------------------------- la bande du haut : à qui de jouer
@@ -260,7 +287,7 @@ func derniers_paris() -> bool:
 	return scene.mode == "choix" and bool(scene.vue.get("cibleChoisie", false)) and int(scene.vue.get("attendus", 0)) > 0
 
 
-## Qui tire, et sur qui : [texte, taille] à la suite. La cible n’est nommée qu’une fois le canon arrêté sur elle.
+## Qui tire, et sur qui : [texte, taille] à la suite, plus sa couleur pour la cible. Elle n’est nommée qu’une fois le canon arrêté sur elle.
 func mots_du_tour() -> Array[Array]:
 	var actif: Convive = scene.convive(scene.vue.get("actifId"))
 	if actif == null:
@@ -270,49 +297,60 @@ func mots_du_tour() -> Array[Array]:
 		return [[Recit.de(actif.pseudo).trim_suffix(actif.pseudo).insert(0, "Au tour "), TAILLE_AVANT], [actif.pseudo, TAILLE_QUI]]
 	if cible == actif:
 		return [[actif.pseudo, TAILLE_QUI], [" se vise", TAILLE_AVANT]]
-	return [[actif.pseudo, TAILLE_QUI], [" vise ", TAILLE_AVANT], [cible.pseudo, TAILLE_QUI]]
+	return [[actif.pseudo, TAILLE_QUI], [" vise ", TAILLE_AVANT], [cible.pseudo, TAILLE_QUI, Charte.fond_joueur(cible.couleur)]]
+
+
+func _large_du_tour(echelle: float) -> float:
+	var large: float = 0.0
+	for m: Array in mots_du_tour():
+		large += _large(m[0], _titre, int(m[1] * echelle)) + (2.0 * MARGE_CIBLE if m.size() > 2 else 0.0)
+	return large
 
 
 ## De 0 à 1 : deux pseudos très larges se serrent pour tenir entre la manche et le compte à rebours.
 func _echelle_du_tour() -> float:
-	var large: float = 0.0
-	for m: Array in mots_du_tour():
-		large += _large(m[0], _chiffre, m[1])
-	return minf(1.0, (ecran().x - ZoneEcran.MARGE_X - 174.0 - bord_pastille() - 24.0 - 80.0) / maxf(large, 1.0))
+	return minf(1.0, (ecran().x - ZoneEcran.MARGE_X - DIAMETRE_RESTE - bord_pastille() - 48.0 - 80.0 - 2.0 * MARGE_CIBLE) / maxf(_large_du_tour(1.0), 1.0))
 
 
 func cadre_bande() -> Rect2:
 	if derniers_paris():
 		return _entre_les_coins(largeur_bande_tous(int(scene.vue.get("attendus", 0))))
-	var large: float = 80.0
+	var r: Rect2 = _entre_les_coins(80.0 + _large_du_tour(_echelle_du_tour()))
 	for m: Array in mots_du_tour():
-		large += _large(m[0], _chiffre, int(m[1] * _echelle_du_tour()))
-	return _entre_les_coins(large)
+		r.size.y = maxf(r.size.y, HAUT_BANDE + Charte.accent(m[0], m[1]))
+	return r
 
 
-## Sur la couleur de qui tire. Elle grossit un instant quand la main change.
+## Sur la couleur de qui tire. Elle s’ouvre quand la main change, cligne quand la cible est connue.
 func _bande_du_tour() -> void:
 	var actif: Convive = scene.convive(scene.vue.get("actifId"))
 	if actif == null:
 		return
-	if actif.id != _tireur:
-		_tireur = actif.id
-		_tour_depuis = _t
 	var r: Rect2 = cadre_bande()
-	var age: float = _t - _tour_depuis
-	draw_set_transform(r.get_center(), 0.0, Vector2.ONE * (1.0 + 0.12 * exp(-7.0 * age) * cos(age * 14.0)))
-	_fond(Rect2(-r.size * 0.5, r.size), actif.couleur, 1.0, 28, LAMPE, 6)
-	var x: float = 40.0 - r.size.x * 0.5
+	_ouvrir(r.get_center().y, _depuis("bande", "%s %d" % [actif.id, mots_du_tour().size()]))
+	Charte.carte(self, r, Charte.fond_joueur(actif.couleur))
+	var y: float = r.end.y - (HAUT_BANDE + Charte.TRANCHE) * 0.5 + 4.0
+	var x: float = r.position.x + 40.0
 	for m: Array in mots_du_tour():
 		var taille: int = int(m[1] * _echelle_du_tour())
-		_ecrire(m[0], Vector2(x, 0.0), _chiffre, taille, NUIT)
-		x += _large(m[0], _chiffre, taille)
+		var large: float = _large(m[0], _titre, taille)
+		if m.size() > 2:
+			var accent: float = Charte.accent(m[0], taille)
+			Charte.pastille(self, Rect2(x, y - 41.0 - accent, large + 2.0 * MARGE_CIBLE, 80.0 + accent), m[2])
+			x += MARGE_CIBLE
+		Charte.ecrire(self, m[0], Vector2(x, y), _titre, taille)
+		x += large
 	draw_set_transform(Vector2.ZERO)
 
 
-## « Tout le monde joue », un rond par réponse attendue, « 2 sur 4 ».
+## « Derniers paris », un rond par réponse attendue.
 func largeur_bande_tous(attendus: int) -> float:
-	return 40.0 + _large(titre_tous(), _chiffre, TAILLE_BANDE) + 32.0 + _pas_point(attendus) * attendus + 12.0 + _large("%d sur %d" % [attendus, attendus], _nom, TAILLE_PHRASE) + 40.0
+	return 48.0 + _large(titre_tous(), _titre, TAILLE_BANDE) + 28.0 + _pas_rond(attendus) * attendus + 40.0
+
+
+## Les ronds se serrent à grande table.
+func _pas_rond(attendus: int) -> float:
+	return 52.0 if attendus <= 4 else 40.0
 
 
 func titre_tous() -> String:
@@ -320,20 +358,16 @@ func titre_tous() -> String:
 
 
 func _bande_tous(r: Rect2, fait: int, attendus: int) -> void:
-	_fond(r, NUIT, 0.94, 28, TRAIT, 4)
-	var y: float = r.get_center().y
-	var x: float = r.position.x + 40.0
 	var tous: bool = fait >= attendus
-	_ecrire(titre_tous() if not tous else "C’est choisi !", Vector2(x, y), _chiffre, TAILLE_BANDE, LAMPE)
-	x += _large(titre_tous(), _chiffre, TAILLE_BANDE) + 32.0
-	var pas: float = _pas_point(attendus)
-	for k: int in range(attendus):
-		var p: Vector2 = Vector2(x + pas * (k + 0.5), y)
-		draw_circle(p, pas * 0.38, LAMPE if k < fait else TRAIT)
-		if k >= fait:
-			draw_circle(p, pas * 0.28, NUIT)
-	x += pas * attendus + 12.0
-	_ecrire("%d sur %d" % [mini(fait, attendus), attendus], Vector2(x, y), _nom, TAILLE_PHRASE, LAMPE)
+	_ouvrir(r.get_center().y, _depuis("bande", "tous %s" % tous))
+	Charte.carte(self, r, Charte.PAPIER)
+	var y: float = r.position.y + (HAUT_BANDE - Charte.TRANCHE) * 0.5 + 4.0
+	if tous:
+		Charte.ecrire(self, "C’est choisi\u00A0!", Vector2(r.get_center().x, y), _titre, TAILLE_BANDE, Charte.ENCRE, 0.5)
+	else:
+		Charte.ecrire(self, titre_tous(), Vector2(r.position.x + 48.0, y), _titre, TAILLE_BANDE)
+		_ronds(Vector2(r.position.x + 76.0 + _large(titre_tous(), _titre, TAILLE_BANDE), y), _pas_rond(attendus), fait, attendus, _depuis("fait", fait))
+	draw_set_transform(Vector2.ZERO)
 
 
 # ---------------------------------------------------------------- ce qui reste dans le canon
@@ -344,23 +378,22 @@ func restants() -> int:
 	return n + 1 if scene.mode == "verdict" and scene.t < scene.instant_impact() else n
 
 
-## Sur une ligne, au-dessus de la consigne et de la phrase : jamais dessous.
+## Au-dessus de ce qui est écrit en bas : jamais dessous.
 func cadre_canon() -> Rect2:
-	var n: int = restants()
-	var large: float = 64.0 + _large(_mots_du_canon(), _nom, TAILLE_PHRASE)
-	if n > 0:
-		large += _large(str(n), _chiffre, TAILLE_CANON) + 16.0 + 24.0 + PAS_ROND * n
+	var large: float = 72.0 + _large(_mots_du_canon(), _titre, 46)
+	if restants() > 0:
+		large += _large(str(restants()), _titre, 76) + 16.0
 	if _double_creme():
-		large += 20.0 + _large(DOUBLE_CREME, _titre, TAILLE_NOM) + 44.0
-	return Rect2((ecran().x - large) * 0.5, _haut_des_phrases() - 8.0 - 78.0, large, 78.0)
+		large += 20.0 + _large(DOUBLE_CREME, _titre, 40) + 40.0
+	return Rect2((ecran().x - large) * 0.5, _haut_des_phrases() - ECART - HAUTEUR_CANON, large, HAUTEUR_CANON)
 
 
-## Le haut de ce qui est écrit en bas de l’écran, phrase et consigne comprises.
+## Le haut de ce qui est écrit en bas de l’écran.
 func _haut_des_phrases() -> float:
-	var y: float = ecran().y - ZoneEcran.MARGE_BAS
-	if scene.phrase() != "":
-		y -= 54.0 * couper(scene.phrase(), 1440.0).size() + 28.0 + (14.0 if consigne() != "" else 0.0)
-	return y - (84.0 if consigne() != "" else 0.0)
+	var bas: float = ecran().y - ZoneEcran.MARGE_BAS
+	if consigne() != "":
+		return bas - HAUTEUR_CONSIGNE
+	return bas - _hauteur_phrase(_a_lire()) if _a_lire() != "" else bas + ECART
 
 
 func _mots_du_canon() -> String:
@@ -377,38 +410,53 @@ func _dans_le_canon() -> void:
 		return
 	var n: int = restants()
 	var r: Rect2 = cadre_canon()
+	_ouvrir(r.get_center().y, _depuis("canon", n))
+	Charte.carte(self, r, Color(Charte.PAPIER, a), Charte.TOUCHE, 5.0)
 	var y: float = r.get_center().y
-	_fond(r, NUIT, 0.94 * a, 26, Color(ROSE if _double_creme() else TRAIT, a), 4)
-	var x: float = r.position.x + 32.0
+	var x: float = r.position.x + 36.0
 	if n > 0:
-		_ecrire(str(n), Vector2(x, y), _chiffre, TAILLE_CANON, Color(LAMPE, a))
-		x += _large(str(n), _chiffre, TAILLE_CANON) + 16.0
-	_ecrire(_mots_du_canon(), Vector2(x, y), _nom, TAILLE_PHRASE, Color(LAMPE, a))
-	x += _large(_mots_du_canon(), _nom, TAILLE_PHRASE)
-	if n > 0:
-		x += 24.0
-		for k: int in range(n):
-			draw_circle(Vector2(x + PAS_ROND * (k + 0.5), y), 13.0, Color(LAMPE, a))
-		x += PAS_ROND * n
+		Charte.ecrire(self, str(n), Vector2(x, y), _titre, 76, Color(Charte.ENCRE, a))
+		x += _large(str(n), _titre, 76) + 16.0
+	Charte.ecrire(self, _mots_du_canon(), Vector2(x, y + 2.0), _titre, 46, Color(Charte.ENCRE, a))
 	if _double_creme():
-		_pastille(DOUBLE_CREME, Vector2(x + 20.0, y - 25.0), Color(ROSE, a), Color(NUIT, a))
+		x += _large(_mots_du_canon(), _titre, 46) + 20.0
+		Charte.pastille(self, Rect2(x, y - 29.0, _large(DOUBLE_CREME, _titre, 40) + 40.0, 58.0), Color(ROSE_VIF, a))
+		Charte.ecrire(self, DOUBLE_CREME, Vector2(x + 20.0, y), _titre, 40, Color(Charte.ENCRE, a))
+	draw_set_transform(Vector2.ZERO)
 
 
-## Pendant la charge : ce qui est entré, compté en grand dans les deux coins du haut, loin des visages.
+## Pendant la charge : ce qui est entré, compté en grand dans les deux coins du haut, loin des visages. En bas, la manche, puis le mélange.
 func _compte() -> void:
 	var ch: Dictionary = SceneRoulette._dico(scene.vue.get("charge"))
 	var temps: Array[float] = RegieRoulette.charge(scene.duree, int(ch.get("tartes", 0)) + int(ch.get("confettis", 0)))
-	var a: float = smoothstep(0.2, 0.5, scene.t) * (1.0 - smoothstep(scene.duree - 0.45, scene.duree - 0.1, scene.t))
-	var y: float = 252.0
+	var parti: float = smoothstep(scene.duree - 0.3, scene.duree - 0.1, scene.t)
 	for cote: int in range(2):
 		var combien: int = scene.compte_tartes if cote == 0 else scene.compte_confettis
-		var mot: String = ("tarte" if cote == 0 else "confettis") + ("s" if cote == 0 and combien > 1 else "")
-		var r: Rect2 = Rect2(ZoneEcran.MARGE_X if cote == 0 else ecran().x - ZoneEcran.MARGE_X - 280.0, y - 122.0, 280.0, 236.0)
-		_fond(r, NUIT, 0.92 * a, 32, Color(LAMPE if cote == 0 else ROSE, a), 6)
-		_centrer(str(combien), r.position + Vector2(140.0, 86.0), _chiffre, TAILLE_COMPTE, Color(LAMPE if cote == 0 else ROSE, a))
-		_centrer(mot, r.position + Vector2(140.0, 190.0), _nom, TAILLE_PHRASE, Color(LAMPE, a))
-	if scene.t > temps[2]:
-		_centrer("On mélange\u00A0!", Vector2(ecran().x * 0.5, 160.0), _chiffre, 80, Color(LAMPE, a), true)
+		var r: Rect2 = Rect2(ZoneEcran.MARGE_X if cote == 0 else ecran().x - ZoneEcran.MARGE_X - 290.0, ZoneEcran.MARGE_HAUT, 290.0, 250.0)
+		var ouvre: float = Charte.ressort(clampf((scene.t - 0.24 - 0.09 * cote) / Charte.OUVRIR_S, 0.0, 1.0)) * (1.0 - parti)
+		if ouvre < 0.03:
+			continue
+		var saute: float = 1.0 + 0.16 * exp(-7.0 * _depuis("compte %d" % cote, combien))
+		draw_set_transform(r.get_center(), 0.0, Vector2(1.0, ouvre))
+		Charte.carte(self, Rect2(-r.size * 0.5, r.size), PECHE if cote == 0 else ROSE, Charte.PANNEAU)
+		Charte.ecrire(self, "confettis" if cote == 1 else ("tarte" if combien < 2 else "tartes"), Vector2(0.0, 76.0), _titre, 50, Charte.ENCRE, 0.5)
+		draw_set_transform(r.get_center() + Vector2(0.0, -26.0 * ouvre), 0.0, Vector2(saute, saute * ouvre))
+		Charte.ecrire(self, str(combien), Vector2.ZERO, _titre, TAILLE_COMPTE, Charte.ENCRE, 0.5)
+		draw_set_transform(Vector2.ZERO)
+	_annonce(Vector2(ecran().x * 0.5, 926.0), "" if parti > 0.0 or scene.t < 0.3 else ("On mélange\u00A0!" if scene.t > temps[2] else titre_manche()))
+
+
+## Une annonce : un œil qui s’ouvre sur quelques mots, et se referme.
+func _annonce(centre: Vector2, texte: String) -> void:
+	var vu: Array = _paupiere("annonce", texte)
+	if vu[1] <= 0.02:
+		return
+	var large: float = _large(vu[0], _titre, TAILLE_ANNONCE)
+	var oeil: Vector2 = Vector2(large * 1.5 + 260.0, 230.0)
+	draw_set_transform(centre, 0.0, Vector2(1.0, vu[1]))
+	Charte.remplir(self, Charte.amande(Rect2(-oeil * 0.5, oeil)), Charte.PAPIER)
+	Charte.ecrire(self, vu[0], Vector2(0.0, 2.0), _titre, TAILLE_ANNONCE, Charte.ENCRE, 0.5)
+	draw_set_transform(Vector2.ZERO)
 
 
 ## Ce qu’il y a à faire pendant qu’un joueur vise ; à la fin d’une manche, qui l’a gagnée.
@@ -416,56 +464,82 @@ func consigne() -> String:
 	if scene.etape == "manche":
 		var gagnant: Convive = scene.convive(scene.vue.get("gagnantId"))
 		return "%s gagne la manche" % gagnant.pseudo if gagnant != null and scene.t > 0.35 else ""
-	var actif: Convive = scene.convive(scene.vue.get("actifId"))
-	if scene.mode != "choix" or actif == null or derniers_paris():
-		return ""
-	return "Les autres, pariez\u00A0: tarte ou confettis\u00A0?" if _paris_manquants() else "%s choisit sa cible" % actif.pseudo
+	return "Les autres, pariez\u00A0: tarte ou confettis\u00A0?" if scene.mode == "choix" and not derniers_paris() and _paris_manquants() else ""
 
 
 func _paris_manquants() -> bool:
 	return (scene.vue.get("parieurs", []) as Array).size() < int(scene.vue.get("attendus", 0))
 
 
-func _couleur_consigne() -> Color:
-	var qui: Convive = scene.convive(scene.vue.get("gagnantId") if scene.etape == "manche" else scene.vue.get("actifId"))
-	return LAMPE if qui == null or scene.etape != "manche" and _paris_manquants() else qui.couleur
+## La phrase du serveur, seulement quand elle raconte ce qui vient d’arriver. Les autres sont pour la voix.
+func _a_lire() -> String:
+	return scene.phrase() if scene.mode in ["gadget", "verdict"] else ""
 
 
-func _consigne() -> void:
-	var texte: String = consigne()
+## Une seule phrase à la fois, en bas.
+func _bas() -> void:
+	if scene.etape == "manche":
+		_gagnant_de_la_manche()
+		return
+	_carte_du_bas("consigne", consigne(), _titre, TAILLE_CONSIGNE, HAUTEUR_CONSIGNE)
+	_carte_du_bas("phrase", _a_lire(), _corps, TAILLE_PHRASE, _hauteur_phrase(_a_lire()))
+
+
+## Une carte de papier au milieu du bas : elle s’ouvre sur son texte et se referme quand il s’en va.
+func _carte_du_bas(cle: String, texte: String, police: Font, taille: int, haute: float) -> void:
+	var vu: Array = _paupiere(cle, texte)
+	if vu[1] <= 0.02:
+		return
+	var m: Dictionary = _en_lignes(vu[0], police, taille)
+	var lignes: PackedStringArray = m["lignes"]
 	if texte == "":
-		return
-	var large: float = _large(texte, _titre, TAILLE_CONSIGNE) + 80.0
-	var r: Rect2 = Rect2((ecran().x - large) * 0.5, _haut_des_phrases(), large, 84.0)
-	_fond(r, _couleur_consigne(), 1.0, 26, LAMPE if _couleur_consigne() != LAMPE else CORAIL, 5)
-	_centrer(texte, r.get_center(), _titre, TAILLE_CONSIGNE, NUIT)
-
-
-func _phrase() -> void:
-	var texte: String = scene.phrase()
-	if texte == "" or scene.etape == "intro":
-		return
-	var lignes: PackedStringArray = couper(texte, 1440.0)
-	var large: float = 0.0
-	for l: String in lignes:
-		large = maxf(large, _large(l, _nom, TAILLE_PHRASE))
-	var haute: float = 54.0 * lignes.size() + 28.0
-	var r: Rect2 = Rect2((ecran().x - large) * 0.5 - 40.0, ecran().y - ZoneEcran.MARGE_BAS - haute, large + 80.0, haute)
-	_fond(r, NUIT, 0.94, 22, TRAIT, 3)
+		haute = _hauteur_phrase(vu[0]) if police == _corps else haute
+	var large: float = (m["boite"] as Vector2).x + 96.0
+	var r: Rect2 = Rect2((ecran().x - large) * 0.5, ecran().y - ZoneEcran.MARGE_BAS - haute, large, haute)
+	var pas: float = (m["boite"] as Vector2).y / lignes.size()
+	draw_set_transform(Vector2(0.0, r.get_center().y * (1.0 - vu[1])), 0.0, Vector2(1.0, vu[1]))
+	Charte.carte(self, r, Charte.PAPIER)
 	for i: int in range(lignes.size()):
-		_centrer(lignes[i], Vector2(ecran().x * 0.5, r.position.y + 14.0 + 27.0 + 54.0 * i), _nom, TAILLE_PHRASE, LAMPE)
+		Charte.ecrire(self, lignes[i], Vector2(r.get_center().x, r.position.y + 5.0 + (haute - Charte.TRANCHE) * 0.5 + pas * (i + 0.5 - lignes.size() * 0.5)), police, int(m["taille"]), Charte.ENCRE, 0.5)
+	draw_set_transform(Vector2.ZERO)
 
 
-## La phrase sur une ligne, ou deux coupées à un espace ordinaire.
-func couper(texte: String, au_plus: float) -> PackedStringArray:
-	var res: PackedStringArray = PackedStringArray([""])
-	for mot: String in texte.split(" "):
-		var essai: String = mot if res[-1] == "" else res[-1] + " " + mot
-		if res[-1] != "" and res.size() < 2 and _large(essai, _nom, TAILLE_PHRASE) > au_plus:
-			res.append(mot)
-		else:
-			res[-1] = essai
-	return res
+func _hauteur_phrase(texte: String) -> float:
+	return (_en_lignes(texte, _corps, TAILLE_PHRASE)["boite"] as Vector2).y + 34.0
+
+
+## Une phrase sur une ligne, ou deux. Gardée : le calcul est long, et l’écran se redessine à chaque image.
+func _en_lignes(texte: String, police: Font, taille: int) -> Dictionary:
+	if not _mises_en_lignes.has(texte):
+		_mises_en_lignes[texte] = CadreTexte.mesurer(texte, police, taille, LARGEUR_PHRASE, 2)
+	return _mises_en_lignes[texte]
+
+
+## Son nom en très grand, sur sa couleur, et ce que la manche lui rapporte.
+func _gagnant_de_la_manche() -> void:
+	var gagnant: Convive = scene.convive(scene.vue.get("gagnantId"))
+	if gagnant == null or consigne() == "":
+		return
+	var suite: String = "gagne la manche"
+	var l_suite: float = _large(suite, _titre, 60)
+	var gain: String = _gain(gagnant)
+	var l_gain: float = _large("+000", _titre, 64) + 56.0 if not (scene.vue.get("gains", []) as Array).is_empty() else 0.0
+	var titre: Array = Charte.titre_pour(gagnant.pseudo, TAILLE_ANNONCE, 1640.0 - l_suite - l_gain - 140.0)
+	var l_nom: float = _large(gagnant.pseudo, titre[0], titre[1])
+	var large: float = 64.0 + l_nom + 26.0 + l_suite + (28.0 + l_gain - 24.0 if l_gain > 0.0 else 0.0) + 64.0
+	var haut: float = HAUTEUR_GAGNANT + Charte.accent(gagnant.pseudo, titre[1])
+	var r: Rect2 = Rect2((ecran().x - large) * 0.5, ecran().y - ZoneEcran.MARGE_BAS - haut, large, haut)
+	_ouvrir(r.get_center().y, scene.t - 0.35)
+	Charte.carte(self, r, Charte.fond_joueur(gagnant.couleur), Charte.PANNEAU)
+	var y: float = r.end.y - (HAUTEUR_GAGNANT + Charte.TRANCHE) * 0.5 + 8.0
+	Charte.ecrire(self, gagnant.pseudo, Vector2(r.position.x + 64.0, y - 4.0), titre[0], titre[1])
+	Charte.ecrire(self, suite, Vector2(r.position.x + 90.0 + l_nom, y + 6.0), _titre, 60)
+	if gain != "":
+		var saute: float = Charte.ressort(clampf((scene.t - 1.0) / 0.5, 0.0, 1.0))
+		draw_set_transform(Vector2(r.end.x - 40.0 - l_gain * 0.5, y), 0.0, Vector2.ONE * saute)
+		Charte.pastille(self, Rect2(-l_gain * 0.5, -44.0, l_gain, 88.0), Charte.PAPIER)
+		Charte.ecrire(self, gain, Vector2.ZERO, _titre, 64, Charte.ENCRE, 0.5)
+	draw_set_transform(Vector2.ZERO)
 
 
 ## Le bruit de bande dessinée, de travers, au-dessus du visage, du côté libre.
@@ -475,8 +549,11 @@ func _onomatopee() -> void:
 	var a: float = 1.0 - smoothstep(0.85, 1.15, age)
 	var centre: Vector2 = cadre_onomatopee().get_center()
 	draw_set_transform(centre, deg_to_rad(-9.0), Vector2.ONE * maxf(pousse, 0.05))
-	var couleur: Color = ROSE if scene.onomatopee.begins_with("POUF") or scene.onomatopee.begins_with("ATCH") else LAMPE
-	_centrer(scene.onomatopee, Vector2.ZERO, _chiffre, _taille_onomatopee(), Color(couleur, a), true, 34)
+	var couleur: Color = ROSE_VIF if scene.onomatopee.begins_with("POUF") or scene.onomatopee.begins_with("ATCH") else Charte.LAMPE
+	var taille: int = _taille_onomatopee()
+	var p: Vector2 = Vector2(-_large(scene.onomatopee, _titre, taille) * 0.5, (_titre.get_ascent(taille) - _titre.get_descent(taille)) * 0.5)
+	draw_string_outline(_titre, p, scene.onomatopee, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, 34, Color(Charte.ENCRE, a))
+	draw_string(_titre, p, scene.onomatopee, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, Color(couleur, a))
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -487,46 +564,52 @@ func _taille_onomatopee() -> int:
 ## La place qu’il occupe, penché compris : jamais sur la plaque du sujet, qui montre au même moment la vie perdue.
 func cadre_onomatopee() -> Rect2:
 	var visage: Vector2 = _vers_ecran(scene.sujet.visage())
-	var large: float = _large(scene.onomatopee, _chiffre, _taille_onomatopee()) * cos(deg_to_rad(9.0)) + 60.0
+	var large: float = _large(scene.onomatopee, _titre, _taille_onomatopee()) * cos(deg_to_rad(9.0)) + 60.0
 	var haut: float = 140.0 + large * sin(deg_to_rad(9.0))
 	var x: float = clampf(visage.x + (-460.0 if _canon_a_droite() else 460.0), ZoneEcran.MARGE_X + large * 0.5, ecran().x - large * 0.5 - ZoneEcran.MARGE_X)
-	var y: float = maxf(visage.y - 300.0, ZoneEcran.MARGE_HAUT + HAUT_BANDE + 16.0 + haut * 0.5)
+	var y: float = maxf(visage.y - 300.0, cadre_bande().end.y + 16.0 + haut * 0.5)
 	for p: Dictionary in plaques():
 		if p["convive"] == scene.sujet:
 			y = minf(y, (p["rect"] as Rect2).position.y - 12.0 - haut * 0.5)
 	return Rect2(Vector2(x - large * 0.5, y - haut * 0.5), Vector2(large, haut))
 
 
-# ---------------------------------------------------------------- dessin
+# ---------------------------------------------------------------- gestes et dessin
+
+## Secondes depuis que ce qu’on montre sous ce nom a changé. Ce qu’on voit pour la première fois est là depuis toujours.
+func _depuis(cle: String, valeur: Variant) -> float:
+	var v: Array = _vus.get(cle, [valeur, -9.0, valeur])
+	if v[0] != valeur:
+		v = [valeur, _t, v[0]]
+	_vus[cle] = v
+	return _t - float(v[1])
+
+
+## Le texte à montrer et son ouverture, de 0 à 1 (un peu plus au rebond) : il s’ouvre en arrivant, se referme avant de disparaître.
+func _paupiere(cle: String, texte: String) -> Array:
+	if not _vus.has(cle):
+		_vus[cle] = ["", -9.0, ""]
+	var age: float = _depuis(cle, texte)
+	if texte != "":
+		return [texte, Charte.ressort(age / Charte.OUVRIR_S)]
+	return [str(_vus[cle][2]), 1.0 - smoothstep(0.0, Charte.FERMER_S, age)]
+
+
+## Ce qui suit se dessine dans une paupière ouverte depuis `age` secondes, autour de la ligne `y`.
+func _ouvrir(y: float, age: float) -> void:
+	var h: float = maxf(Charte.ressort(age / Charte.OUVRIR_S), 0.02)
+	draw_set_transform(Vector2(0.0, y * (1.0 - h)), 0.0, Vector2(1.0, h))
+
 
 func _large(texte: String, police: Font, taille: int) -> float:
-	return police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
+	return Charte.large(texte, police, taille)
 
 
-func _ecrire(texte: String, p: Vector2, police: Font, taille: int, couleur: Color) -> void:
-	draw_string(police, Vector2(p.x, p.y + (police.get_ascent(taille) - police.get_descent(taille)) * 0.5), texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, couleur)
-
-
-func _centrer(texte: String, centre: Vector2, police: Font, taille: int, couleur: Color, contour: bool = false, epais: int = 22) -> void:
-	var p: Vector2 = centre + Vector2(-_large(texte, police, taille) * 0.5, (police.get_ascent(taille) - police.get_descent(taille)) * 0.5)
-	if contour:
-		draw_string_outline(police, p, texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, epais, Color(NUIT, couleur.a))
-	draw_string(police, p, texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, couleur)
-
-
-func _fond(r: Rect2, couleur: Color, alpha: float, rayon: int, bord: Color = Color.TRANSPARENT, epais: int = 0) -> void:
-	var s: StyleBoxFlat = StyleBoxFlat.new()
-	s.bg_color = Color(couleur, alpha)
-	s.set_corner_radius_all(rayon)
-	s.border_color = bord
-	s.set_border_width_all(epais)
-	draw_style_box(s, r)
-
-
-func _pastille(texte: String, p: Vector2, fond: Color, encre: Color) -> void:
-	var r: Rect2 = Rect2(p, Vector2(_large(texte, _titre, TAILLE_NOM) + 44.0, 50.0))
-	_fond(r, fond, 1.0, 24)
-	_centrer(texte, r.get_center(), _titre, TAILLE_NOM, encre)
+## Une pupille par réponse attendue : creuse, puis pleine ; la dernière arrivée saute.
+func _ronds(gauche: Vector2, pas: float, faits: int, sur: int, age: float) -> void:
+	for k: int in range(sur):
+		var saute: float = 1.0 + 0.5 * exp(-6.0 * age) if k == faits - 1 else 1.0
+		draw_circle(gauche + Vector2(pas * (k + 0.5), 0.0), pas * 0.36 * saute, Charte.ENCRE if k < faits else Charte.TRAIT, true, -1.0, true)
 
 
 ## Une vie : un cœur plein, ou son contour vide. La forme le dit, pas seulement la couleur.
@@ -536,13 +619,17 @@ func _coeur(centre: Vector2, cote: float, plein: bool, alpha: float, sur_couleur
 		var a: float = TAU * i / 28.0
 		pts.append(centre + Vector2(16.0 * pow(sin(a), 3.0), -(13.0 * cos(a) - 5.0 * cos(2.0 * a) - 2.0 * cos(3.0 * a) - cos(4.0 * a))) * cote / 32.0)
 	if plein:
-		draw_colored_polygon(pts, Color(CORAIL if not sur_couleur else NUIT, alpha))
+		Charte.remplir(self, pts, Color(CORAIL if not sur_couleur else Charte.ENCRE, alpha))
 	else:
 		pts.append(pts[0])
-		draw_polyline(pts, Color(TRAIT if not sur_couleur else NUIT, alpha), 3.0, true)
+		draw_polyline(pts, Color(Charte.ENCRE, 0.45 * alpha), 4.0, true)
 
 
-## « A parié » : une coche dans un rond turquoise.
-func _coche(p: Vector2, alpha: float) -> void:
-	draw_circle(p, 17.0, Color(TURQUOISE, alpha))
-	draw_polyline(PackedVector2Array([p + Vector2(-8, 0), p + Vector2(-2, 7), p + Vector2(9, -7)]), Color(NUIT, alpha), 5.0, true)
+## « A répondu » : une coche qui saute, à cheval sur le coin de la plaque ; ni la plaque ni le nom n’en pâtissent.
+func _coche(plaque: Rect2, age: float, oui: bool, alpha: float) -> void:
+	if not oui:
+		return
+	draw_set_transform(Vector2(plaque.end.x + 6.0, plaque.position.y + 4.0), 0.0, Vector2.ONE * Charte.ressort(age / 0.5))
+	draw_circle(Vector2.ZERO, 22.0, Color(Charte.ENCRE, alpha), true, -1.0, true)
+	draw_polyline(PackedVector2Array([Vector2(-10, 0), Vector2(-3, 8), Vector2(11, -8)]), Color(Charte.PAPIER, alpha), 6.0, true)
+	draw_set_transform(Vector2.ZERO)

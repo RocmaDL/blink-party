@@ -1,19 +1,18 @@
 class_name PastilleCiterne
 extends Control
-## « Citerne 14 », sous les scores : ce que gagnera le prochain qui s’arrête au centre du plateau. Quand des pièces y coulent, le
-## nombre défile et la pastille grossit un instant : on le voit même si la Citerne est hors de l’image. Quand son ardoise se lit
-## à l’écran, la pastille s’efface : un seul nombre à la fois.
+## « Citerne 14 », sous les scores : ce que gagnera le prochain qui s’arrête au centre du plateau. Elle ne s’ouvre que quand le nombre
+## change, le temps de le lire, et au carrefour qui mène à la Citerne (`retenir`) : le reste du temps, l’ardoise de la Citerne suffit. Quand
+## cette ardoise se lit à l’écran, la pastille s’efface : un seul nombre à la fois.
 
-const NUIT: Color = Color("0E1652")
-const LAMPE: Color = Color("FFF3D6")
-const ARGENT: Color = Color("DCE3FF")
-const HAUTEUR: float = 54.0
-const MARGE: float = 20.0
-const COTE_PIECE: float = 36.0
-const ECART: float = 12.0
-const TAILLE_MOT: int = 36
-const TAILLE_NOMBRE: int = 38
+const HAUTEUR: float = 58.0
+const MARGE: float = 26.0
+const COTE_PIECE: float = 40.0
+const ECART: float = 14.0
+const TAILLE_MOT: int = 40
+const TAILLE_NOMBRE: int = 44
 const DUREE: float = 0.8
+## Temps de lecture quand le nombre change (s).
+const LECTURE_S: float = 3.0
 ## L’ardoise suffit quand ses chiffres font cette hauteur (px) ; un peu moins pour la garder, sinon la pastille clignoterait.
 const LISIBLE: float = 36.0
 const ENCORE_LISIBLE: float = 32.0
@@ -23,10 +22,14 @@ const FONDU_S: float = 0.25
 var ardoise: Label3D = null
 var en_grand: bool = false
 var total: int = -1
+var _retenue: bool = false
+var _reste: float = 0.0    # temps de lecture restant
+var _ouverte: float = 0.0  # 0 : fermée, 1 : ouverte
 var _vu: float = 0.0
-var _police: Font = Polices.texte(700)
-var _police_chiffre: Font = Polices.titre(800)
-var _piece: Texture2D = preload("res://assets/pictos/piece.svg")
+var _clin: float = 1.0
+var _police: Font = Polices.titre()
+var _police_chiffre: Font = Polices.nombre()
+var _piece: Texture2D = Charte.image(Charte.PIECE)
 var _tween: Tween
 
 
@@ -41,33 +44,41 @@ func afficher(nouveau: int, anime: bool) -> void:
 	if nouveau == avant:
 		return
 	total = nouveau
-	visible = nouveau >= 0
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
-	scale = Vector2.ONE
+	_clin = 1.0
 	if not anime or avant < 0 or not is_inside_tree():
 		_vu = nouveau
 	else:
-		_tween = create_tween()
-		_tween.tween_property(self, "scale", Vector2.ONE * 1.12, 0.15).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		_tween.parallel().tween_property(self, "_vu", float(nouveau), DUREE)
-		_tween.tween_property(self, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		_reste = LECTURE_S
+		_tween = create_tween().set_parallel(true)
+		_tween.tween_property(self, "_vu", float(nouveau), DUREE)
+		_tween.tween_property(self, "_clin", 1.0, 0.5).from(0.12).set_delay(0.25).set_custom_interpolator(Charte.ressort)
 	_mesurer()
+
+
+## Au carrefour qui mène à la Citerne, son contenu décide de la route : la pastille reste ouverte le temps du choix.
+func retenir(oui: bool) -> void:
+	_retenue = oui
 
 
 ## Largeur fixe pour deux chiffres : la pastille ne change pas de taille pendant que le nombre défile.
 func _mesurer() -> void:
-	size = Vector2(MARGE * 2.0 + _large("Citerne", _police, TAILLE_MOT) + ECART + COTE_PIECE + 8.0 + _large("00", _police_chiffre, TAILLE_NOMBRE), HAUTEUR)
-	pivot_offset = Vector2(0.0, HAUTEUR * 0.5)
+	size = Vector2(MARGE * 2.0 + _large("Citerne", _police, TAILLE_MOT) + ECART + _large("000" if total > 99 else "00", _police_chiffre, TAILLE_NOMBRE) + 8.0 + COTE_PIECE, HAUTEUR)
+	pivot_offset = size * 0.5
 
 
 static func _large(t: String, police: Font, taille: int) -> float:
-	return ceilf(police.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x)
+	return ceilf(Charte.large(t, police, taille))
 
 
 func _process(delta: float) -> void:
-	self_modulate.a = move_toward(self_modulate.a, 0.0 if en_grand else 1.0, delta / FONDU_S)
-	if is_visible_in_tree():
+	_reste = maxf(_reste - delta, 0.0)
+	_ouverte = move_toward(_ouverte, 1.0 if total >= 0 and not en_grand and (_retenue or _reste > 0.0) else 0.0, delta / FONDU_S)
+	visible = _ouverte > 0.0
+	if visible:
+		scale.y = 1.0 if _ouverte >= 1.0 else ease(_ouverte, 0.4)
+		self_modulate.a = clampf(_ouverte * 3.0, 0.0, 1.0)
 		queue_redraw()
 
 
@@ -91,17 +102,10 @@ func _nombre() -> String:
 
 
 func _draw() -> void:
-	var s: StyleBoxFlat = StyleBoxFlat.new()
-	s.bg_color = NUIT
-	s.set_corner_radius_all(24)
-	draw_style_box(s, Rect2(Vector2.ZERO, size))
-	var x: float = MARGE
-	_ecrire("Citerne", x, _police, TAILLE_MOT, LAMPE)
-	x += _large("Citerne", _police, TAILLE_MOT) + ECART
-	draw_texture_rect(_piece, Rect2(x, (HAUTEUR - COTE_PIECE) * 0.5, COTE_PIECE, COTE_PIECE), false)
-	x += COTE_PIECE + 8.0
-	_ecrire(_nombre(), x, _police_chiffre, TAILLE_NOMBRE, ARGENT)
-
-
-func _ecrire(t: String, x: float, police: Font, taille: int, couleur: Color) -> void:
-	draw_string(police, Vector2(x, HAUTEUR * 0.5 + (police.get_ascent(taille) - police.get_descent(taille)) * 0.5), t, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, couleur)
+	Charte.pastille(self, Rect2(Vector2.ZERO, size), Charte.PAPIER)
+	var milieu: float = HAUTEUR * 0.5
+	Charte.ecrire(self, "Citerne", Vector2(MARGE, milieu), _police, TAILLE_MOT)
+	draw_set_transform(Vector2(0.0, milieu * (1.0 - _clin)), 0.0, Vector2(1.0, _clin))
+	Charte.ecrire(self, _nombre(), Vector2(size.x - MARGE - COTE_PIECE - 8.0, milieu), _police_chiffre, TAILLE_NOMBRE, Charte.ENCRE, 1.0)
+	draw_set_transform(Vector2.ZERO)
+	draw_texture_rect(_piece, Rect2(size.x - MARGE - COTE_PIECE, milieu - COTE_PIECE * 0.5, COTE_PIECE, COTE_PIECE), false)

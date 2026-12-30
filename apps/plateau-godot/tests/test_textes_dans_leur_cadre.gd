@@ -20,7 +20,7 @@ static func phrases() -> PackedStringArray:
 		"%s gagne la démonstration. Une nouvelle partie commence." % LONG_A,
 		"Démonstration : le classement du mini-jeu est tiré au sort.",
 		Recit.tour(LONG_A, LONG_B), Recit.resultat_de(LONG_A, [6, 6], 6), Recit.choix_route(LONG_A, d, "P03", d.suivants("P03")),
-		Recit.repart(LONG_A, d, "P02", "P03"), Recit.repart(LONG_A, d, "P03", "P24"), Recit.reprend(LONG_A), Recit.poursuit(LONG_A), Recit.rien_a_portee(LONG_A, "cueillette"), Recit.station(LONG_A, 12), Recit.blink_trop_cher(LONG_A, 240, 238),
+		Recit.repart(LONG_A, d, "P02", "P03"), Recit.repart(LONG_A, d, "P03", "P24"), Recit.reprend(LONG_A), Recit.poursuit(LONG_A), Recit.rien_a_portee(LONG_A, "cueillette"), Recit.blink_trop_cher(LONG_A, 240, 238),
 		Recit.achat_blink(LONG_A, 240), Recit.blink_chipe(LONG_A, LONG_B), Recit.blink_en_place(d, "P11", 120), Recit.rien_a_perdre(LONG_A),
 		Recit.pieces([{"type": "pieces", "joueurId": "a", "delta": -100, "raison": "Robin des bois"}, {"type": "pieces", "joueurId": "b", "delta": 100, "raison": "Robin des bois"}], noms),
 		Recit.rattrapage([{"joueurId": "a", "description": LONG_A + " est en rattrapage : −30 % à la boutique et +2 pièces au mini-jeu."}, {"joueurId": "b"}, {"joueurId": "c"}], noms),
@@ -95,12 +95,26 @@ func test_carte_vedette() -> void:
 			_verifier_vedette(i, Vector2(t), nom)
 
 
+## L’œil de « C’est à Raphaël » se referme vers la droite : un nom de sept lettres en sortait par le pied de la dernière.
+func test_le_nom_tient_dans_l_oeil() -> void:
+	var a: AnnonceTour = add_child_autofree(AnnonceTour.new())
+	for nom: String in DemoPartie.NOMS_LONGS + ["Jo", "Samir", "Camille", "Raphaël", "Édouard", "Jérémy", "Bartholomé", "MMMMMMMMMMMM"]:
+		a._disposer(nom, Color.RED, PictosPions.texture("anneau", Color.RED))
+		var taille: int = a._nom.get_theme_font_size("font_size")
+		var pied: Vector2 = a._nom.position + Vector2(a._nom.size.x, a._nom.get_theme_font("font").get_ascent(taille))
+		if nom.ends_with("y"):
+			pied += Vector2(-0.25, 0.22) * taille
+		assert_true(Geometry2D.is_point_in_polygon(pied, Charte.amande(Rect2(a._iris.position, a._iris.size))), "« %s » sort de l’œil" % nom)
+		assert_gt(taille, 90, "« %s » se lit de loin" % nom)
+
+
 ## La carte porte déjà le nom : la phrase ne le répète pas, et la cause passe à côté du nom.
 func test_phrase_sans_le_nom() -> void:
 	var cas: Array = [
 		["Léa lance le dé.", "Léa", "", "lance le dé"],
 		["Case bleue\u00A0: Léa gagne 4 pièces.", "Léa", "Case bleue", "gagne 4 pièces"],
 		["Léa chipe un Blink à Samir\u00A0!", "Léa", "", "chipe un Blink à Samir\u00A0!"],
+		["Léa et Samir échangent tout\u00A0: Léa passe de 4 à 9 pièces.", "Léa", "et Samir échangent tout", "passe de 4 à 9 pièces"],
 		["Léa et Samir changent de place.", "Jo", "", "Léa et Samir changent de place."],
 		["Le Blink s’envole vers le Port.", "", "", "Le Blink s’envole vers le Port."],
 		["Rattrapage\u00A0: Léa et Jo gagnent 2 pièces.", "Samir", "", "Rattrapage\u00A0: Léa et Jo gagnent 2 pièces."],
@@ -180,6 +194,14 @@ func test_panneau_des_attractions() -> void:
 		assert_lte(PanneauAttraction._large(mot, Polices.texte(700), PanneauAttraction.TAILLE_DETAIL), PanneauAttraction.CELLULES[1 if str(o["id"]).begins_with("blink:") else 0] - 8.0, mot)
 
 
+## Les options viennent du serveur, qui tutoie le joueur sur son téléphone : à la télé, toute la table les lit.
+func test_le_panneau_ne_tutoie_pas_la_table() -> void:
+	var cas: Dictionary = {"Qui passe sur ta Pousse te paie": "Qui passe dessus paie", "Il te manque 5 pièces": "Il manque 5 pièces", "Tes 3 places sont prises": "Ses 3 places sont prises"}
+	for dit: String in cas:
+		assert_eq(PanneauAttraction._detail({"detail": dit}).replace("\u00A0", " "), cas[dit])
+		assert_eq(PanneauAttraction._detail({"disponible": false, "raison": dit}).replace("\u00A0", " "), cas[dit])
+
+
 ## Vu sur la télé : « Zigzague… » dans le panneau de la Pie. Un nom de douze lettres s’y lit en entier.
 func test_la_pie_nomme_ses_victimes_en_entier() -> void:
 	var p: PanneauAttraction = PanneauAttraction.new()
@@ -192,14 +214,14 @@ func test_la_pie_nomme_ses_victimes_en_entier() -> void:
 		for r: Dictionary in p.rangees():
 			if r.has("victime"):
 				for nom: String in DemoPartie.NOMS_LONGS + ["Zigzagueur"]:
-					assert_eq(str(PanneauAttraction.ajuster(nom, Polices.texte(700), PanneauAttraction.TAILLE_DETAIL, PanneauAttraction._place_nom(r["rect"], r["x"]).y)["texte"]), nom)
+					assert_eq(str(PanneauAttraction.ajuster(nom, Polices.titre(), PanneauAttraction.TAILLE_DETAIL, PanneauAttraction._place_nom(r["rect"], r["x"]).y)["texte"]), nom)
 
 
 ## Vu sur la télé : le téléphone incrusté couvrait la fin de « Crépuscule ».
 func test_le_crepuscule_se_lit_en_entier() -> void:
 	for tel: bool in [false, true]:
 		ZoneEcran.telephone = tel
-		for l: Array in [["Crépuscule", Polices.titre(800), AnnonceCrepuscule.TAILLE_TITRE], ["Tout compte double", Polices.texte(700), AnnonceCrepuscule.TAILLE_REGLE], [AnnonceCrepuscule.detail_pour(3), Polices.texte(700), AnnonceCrepuscule.TAILLE_DETAIL]]:
+		for l: Array in [["Crépuscule", Polices.titre(800), AnnonceCrepuscule.TAILLE_TITRE], ["Tout compte double", Polices.titre(), AnnonceCrepuscule.TAILLE_REGLE], [AnnonceCrepuscule.detail_pour(3), Polices.texte(700), AnnonceCrepuscule.TAILLE_DETAIL]]:
 			var r: Rect2 = AnnonceCrepuscule.place(l[0], 800.0, l[1], l[2], ZoneEcran.TAILLE_REF)
 			assert_gte(r.position.x, ZoneEcran.MARGE_X - 1.0, "%s, téléphone %s" % [l[0], tel])
 			assert_lte(r.end.x, (ZoneEcran.TELEPHONE.position.x if tel else ZoneEcran.TAILLE_REF.x - ZoneEcran.MARGE_X) + 1.0, "%s, téléphone %s" % [l[0], tel])
@@ -220,7 +242,8 @@ func test_colonne_a_huit_joueurs_et_trois_chiffres() -> void:
 		var r: Rect2 = i.cartes.rect()
 		assert_true(r.size.x <= ZoneEcran.LARGEUR_COLONNE, "colonne pliée : %.0f px pour %.0f" % [r.size.x, ZoneEcran.LARGEUR_COLONNE])
 		assert_false(r.intersects(ZoneEcran.action(Vector2(t))), "colonne hors de la zone d’action")
-		assert_true(r.position.y >= i._tour.position.y + i._tour.size.y, "le tour au-dessus de la colonne")
+		var tete: Rect2 = Rect2(r.position, Vector2(r.size.x, ColonneJoueurs.TETE))
+		assert_true(tete.encloses(Rect2(i._tour.position, i._tour.size)), "le tour dans l’en-tête de la colonne")
 		for p: String in phrases():
 			i.recit(p, LONG_A, Color.RED)
 			assert_true(i.vedette.position.y >= r.end.y, "la vedette sous la colonne : " + p)

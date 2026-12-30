@@ -58,11 +58,10 @@ func jouer(evs: Array) -> void:
 		return
 	var ev: Dictionary = evs[0]
 	var type: String = str(ev.get("type", ""))
-	if type == "scene" and etat != null:
-		for e: Dictionary in evs:
-			_noter_filant(e)
-	# à la fin, les messages du serveur nomment déjà les gagnants des Blinks filants : c’est la scène qui les révèle
-	if etat != null and etat.plateau_cache() and (type != "message" or etat.phase_recue in ["bonus_fin", "podium"]):
+	# à la fin, les messages du serveur nomment déjà les gagnants des Blinks filants : c’est la scène qui les révèle. Le lot peut
+	# arriver avant l’état qui annonce la phase : la phrase elle-même compte aussi
+	var vend_la_meche: bool = type == "message" and str(ev.get("texte", "")).contains(" Blink filant")    # la suite est une espace insécable
+	if etat != null and (vend_la_meche or etat.plateau_cache() and (type != "message" or etat.phase_recue in ["bonus_fin", "podium"])):
 		_sans_animation(evs)
 		return
 	if type != "scene" and type != "blink_vole" and not _vol_en_attente.is_empty():
@@ -160,14 +159,6 @@ func jouer(evs: Array) -> void:
 
 
 ## Écran Next par-dessus le plateau : on tient les compteurs à jour, sans rien montrer ni attendre.
-## La phrase qui explique un Blink filant arrive avec l’événement, dès le début de la phase : on la garde, `SceneFilants` la montre quand
-## le Blink s’est posé.
-func _noter_filant(e: Dictionary) -> void:
-	var x: Variant = e.get("donnees")
-	if str(e.get("nom", "")) == "blink_filant" and typeof(x) == TYPE_DICTIONARY and str((x as Dictionary).get("phrase", "")) != "":
-		etat.phrases_filants[str((x as Dictionary).get("categorie", ""))] = str((x as Dictionary)["phrase"])
-
-
 func _sans_animation(evs: Array) -> void:
 	for e: Variant in evs:
 		if Regroupement.type_de(e) == "pieces":

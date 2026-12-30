@@ -19,3 +19,10 @@ func test_64_combinaisons() -> void:
 
 func test_astre_inconnu_a_un_repli() -> void:
 	assert_not_null(PictosPions.texture("inconnu", Color.RED))
+
+
+## Sur la colline du Crépuscule, tout le monde a les pieds au sol ; sur sa carte, aucun pion ne mord sur son nom.
+func test_les_bords_de_chaque_dessin() -> void:
+	for astre: String in ASTRES:
+		var i: Image = PictosPions.corps(astre, Color.RED).get_image()
+		assert_almost_eq(PictosPions.BORDS[astre] as Vector2, Vector2(i.get_used_rect().end) / Vector2(i.get_size()), Vector2(0.01, 0.01), astre)

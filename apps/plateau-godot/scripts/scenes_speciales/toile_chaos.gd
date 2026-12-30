@@ -2,7 +2,8 @@ class_name ToileChaos
 extends Control
 ## Ce que la scène Chaos écrit par-dessus la 3D : la vignette rouge, la roulette des sorts, puis le verdict plein cadre. Menée par
 ## `SceneChaos`, qui donne le temps ; ici, tout se dessine à partir de quelques nombres.
-## Mauvais : une mâchoire noire et rouge se referme sur l’écran. Bon : un bandeau chaud, sans rayons (ils sont au Blink).
+## Tout y est paupière : la roulette est un œil noir dont les noms sont la pupille ; mauvais sort, deux paupières à dents se referment sur
+## l’écran ; bon sort, un œil frais s’ouvre en grand, sans rayons (ils sont au Blink).
 
 ## Tous les sorts, du nom que le serveur leur donne (`nom` de `apps/server/src/cases/chaos`, vérifié par `test_chaos.gd`) au camp.
 const SORTS: Dictionary = {
@@ -17,19 +18,19 @@ const SORTS: Dictionary = {
 const ROUGE: Color = Color("FF2E3E")
 const SANG: Color = Color("B00A1E")
 const NOIR: Color = Color("14040A")
-const LAMPE: Color = Color("FFF3D6")
+const LAMPE: Color = Charte.LAMPE
 const CHAUD: Color = Color("FFC46B")
-const NUIT: Color = Color("0E1652")
-const ENCRE: Color = Color("2A1608")
+const FRAIS: Color = Color("8AE8C4")
 ## Roulette : noms qui défilent avant celui qui reste, écart entre deux noms (px), hauteur de sa fenêtre et place de son milieu.
 const TOURS: int = 15
 const PAS: float = 128.0
-const FENETRE: float = 340.0
+const FENETRE: float = 400.0
 const MILIEU: float = 838.0
 const TAILLE_NOM: int = 96
 const DENTS: int = 9
 const TAILLE_VERDICT: int = 210
 const TAILLE_PHRASE: int = 60
+const LARGEUR_PHRASE: float = 1360.0
 
 var noms: PackedStringArray = PackedStringArray()
 var camps: Array[bool] = []
@@ -42,7 +43,7 @@ var verdict: float = 0.0
 var eclair: float = 0.0
 var _vignette: ColorRect
 var _voile: ShaderMaterial = ShaderMaterial.new()
-var _titre: Font = Polices.titre(800)
+var _titre: Font = Polices.titre()
 var _corps: Font = Polices.texte(700)
 
 
@@ -115,14 +116,18 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, e), Color(LAMPE if bon and verdict > 0.0 else ROUGE, eclair))
 
 
+## Un œil plus large que l’écran : on n’en voit pas les coins.
+func _oeil(e: Vector2, milieu: float, haut: float, couleur: Color) -> void:
+	if haut > 2.0:
+		Charte.remplir(self, Charte.amande(Rect2(-0.1 * e.x, milieu - haut * 0.5, 1.2 * e.x, haut)), couleur)
+
+
 func _roulette(e: Vector2) -> void:
 	var haut: float = FENETRE * apparition
 	var milieu: float = MILIEU / 1080.0 * e.y
-	draw_rect(Rect2(0, milieu - haut * 0.5, e.x, haut), Color(NOIR, 0.94))
-	for signe: float in [-1.0, 1.0]:
-		draw_rect(Rect2(0, milieu + signe * haut * 0.5 - 5.0, e.x, 10.0), SANG)
-	var cran: float = 64.0 * apparition
-	draw_rect(Rect2(0, milieu - cran, e.x, cran * 2.0), Color(SANG, 0.55))
+	_oeil(e, milieu, haut + 26.0 * apparition, SANG)
+	_oeil(e, milieu, haut, NOIR)
+	_oeil(e, milieu, 168.0 * apparition, Color("6A0818"))
 	for i: int in range(maxi(floori(place) - 2, 0), mini(ceili(place) + 3, noms.size())):
 		var loin: float = i - place
 		var y: float = loin * PAS
@@ -133,58 +138,61 @@ func _roulette(e: Vector2) -> void:
 		_au_milieu(noms[i], Vector2(e.x * 0.5, milieu + y * 0.92), _titre, TAILLE_NOM, taille, Color(CHAUD if camps[i] else LAMPE, pres * pres * apparition))
 
 
-## Mauvais : deux rangées de dents se referment, le nom tombe comme un coup de tampon.
+## Ce qui s’est ouvert pour le verdict se retire avec la fin de la scène.
+func _reste() -> float:
+	return 1.0 - smoothstep(0.84, 1.0, verdict)
+
+
+## Mauvais : deux paupières à dents se referment, le nom tombe comme un coup de tampon.
 func _machoire(e: Vector2) -> void:
 	var ferme: float = clampf(verdict / 0.12, 0.0, 1.0)
 	draw_rect(Rect2(0, 0, e.x, e.y), Color(SANG, 0.96 * ferme))
-	var haut: float = e.y * 0.21 * ferme
-	var large: float = e.x / DENTS
-	for signe: float in [0.0, 1.0]:
-		var bord: float = signe * e.y
-		var vers: float = 1.0 if signe == 0.0 else -1.0
-		draw_rect(Rect2(0, bord - (haut * 0.35 if signe == 1.0 else 0.0), e.x, haut * 0.35), NOIR)
-		for i: int in range(DENTS + 1):
-			var x: float = (i - 0.5 * signe) * large
-			draw_colored_polygon(PackedVector2Array([Vector2(x, bord + vers * haut * 0.34), Vector2(x + large, bord + vers * haut * 0.34), Vector2(x + large * 0.5, bord + vers * haut)]), NOIR)
-	_ecrire_verdict(e, "Mauvais sort", LAMPE, LAMPE, Color(NOIR, 0.55))
+	ferme *= _reste()
+	for haut: bool in [true, false]:
+		var p: PackedVector2Array = PackedVector2Array([Vector2(e.x, -20.0), Vector2(0.0, -20.0)])
+		var pointes: int = DENTS if haut else DENTS - 1    # les dents du bas tombent entre celles du haut
+		for i: int in range(pointes * 2 + 1):
+			var x: float = i / (pointes * 2.0)
+			var bord: float = lerpf(0.29, 0.07, sin(PI * x)) + (0.0 if i % 2 == 0 else 0.115)
+			p.append(Vector2(x * e.x, bord * e.y * ferme))
+		if not haut:
+			for i: int in range(p.size()):
+				p[i].y = e.y - p[i].y
+		Charte.remplir(self, p, NOIR)
+	_ecrire_verdict(e, "Mauvais sort", LAMPE)
 
 
-## Bon : la nuit retombe, un bandeau chaud s’ouvre, on respire.
+## Bon : la nuit retombe, un œil frais s’ouvre, on respire.
 func _soulagement(e: Vector2) -> void:
-	var ouvre: float = 1.0 - pow(1.0 - clampf(verdict / 0.2, 0.0, 1.0), 3.0)
-	draw_rect(Rect2(0, 0, e.x, e.y), Color(NUIT, 0.72 * ouvre))
-	var haut: float = e.y * 0.56 * ouvre
-	draw_rect(Rect2(0, (e.y - haut) * 0.5 - 14.0, e.x, haut + 28.0), LAMPE)
-	draw_rect(Rect2(0, (e.y - haut) * 0.5, e.x, haut), CHAUD)
-	_ecrire_verdict(e, "Ouf, bon sort", ENCRE, ENCRE, Color(LAMPE, 0.0))
+	var ouvre: float = Tween.interpolate_value(0.0, 1.0, clampf(verdict / 0.26, 0.0, 1.0), 1.0, Tween.TRANS_BACK, Tween.EASE_OUT) * _reste()
+	draw_rect(Rect2(0, 0, e.x, e.y), Color(Charte.ENCRE, 0.6 * clampf(ouvre, 0.0, 1.0)))
+	_oeil(e, e.y * 0.5, e.y * 0.86 * ouvre, Charte.PAPIER)
+	_oeil(e, e.y * 0.5, e.y * 0.82 * ouvre, FRAIS)
+	_ecrire_verdict(e, "Ouf, bon sort", Charte.ENCRE)
 
 
-func _ecrire_verdict(e: Vector2, camp: String, couleur: Color, second: Color, ombre: Color) -> void:
+func _ecrire_verdict(e: Vector2, camp: String, couleur: Color) -> void:
 	var entre: float = clampf((verdict - 0.06) / 0.12, 0.0, 1.0)
 	if entre <= 0.0:
 		return
 	var nom: String = noms[-1]
-	var large: float = e.x - 2.0 * ZoneEcran.MARGE_X - 80.0
-	var coup: float = lerpf(2.3, 1.0, 1.0 - pow(1.0 - entre, 3.0)) if not bon else lerpf(0.8, 1.0, 1.0 - pow(1.0 - entre, 3.0))
-	var echelle: float = _reduction(nom, TAILLE_VERDICT, large) * coup
-	_au_milieu(camp, Vector2(e.x * 0.5, e.y * 0.315), _corps, 56, 1.0, Color(second, entre))
-	if ombre.a > 0.0:
-		_au_milieu(nom, Vector2(e.x * 0.5 + 8.0, e.y * 0.48 + 10.0), _titre, TAILLE_VERDICT, echelle, Color(ombre, ombre.a * entre))
+	var pose: float = 1.0 - pow(1.0 - entre, 3.0)
+	var echelle: float = _reduction(nom, TAILLE_VERDICT, e.x - 2.0 * ZoneEcran.MARGE_X - 120.0) * lerpf(0.8 if bon else 2.3, 1.0, pose)
+	_au_milieu(camp, Vector2(e.x * 0.5, e.y * 0.325), _titre, 60, 1.0, Color(couleur, entre))
 	_au_milieu(nom, Vector2(e.x * 0.5, e.y * 0.48), _titre, TAILLE_VERDICT, echelle, Color(couleur, entre))
 	var lit: float = clampf((verdict - 0.2) / 0.12, 0.0, 1.0)
-	var m: Dictionary = CadreTexte.mesurer(phrase, _corps, TAILLE_PHRASE, large - 160.0, 2)
+	var m: Dictionary = CadreTexte.mesurer(phrase, _corps, TAILLE_PHRASE, LARGEUR_PHRASE, 2)
 	var lignes: PackedStringArray = m["lignes"]
 	var pas: float = (m["boite"] as Vector2).y / maxf(lignes.size(), 1)
 	for i: int in range(lignes.size()):
-		_au_milieu(lignes[i], Vector2(e.x * 0.5, e.y * 0.655 + pas * (i + 0.5 - lignes.size() * 0.5) + 10.0), _corps, int(m["taille"]), 1.0, Color(second, lit))
+		_au_milieu(lignes[i], Vector2(e.x * 0.5, e.y * 0.65 + pas * (i + 0.5 - lignes.size() * 0.5) + 10.0), _corps, int(m["taille"]), 1.0, Color(couleur, lit))
 
 
 static func _reduction(t: String, taille: int, large: float) -> float:
-	return minf(1.0, large / maxf(Polices.titre(800).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x, 1.0))
+	return minf(1.0, large / maxf(Charte.large(t, Polices.titre(), taille), 1.0))
 
 
 func _au_milieu(t: String, centre: Vector2, police: Font, taille: int, echelle: float, couleur: Color) -> void:
-	var l: float = police.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
 	draw_set_transform(centre, 0.0, Vector2.ONE * echelle)
-	draw_string(police, Vector2(-l * 0.5, (police.get_ascent(taille) - police.get_descent(taille)) * 0.5), t, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, couleur)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	Charte.ecrire(self, t, Vector2.ZERO, police, taille, couleur, 0.5)
+	draw_set_transform(Vector2.ZERO)
