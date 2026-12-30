@@ -1,241 +1,148 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { DUREES_MINUTES, JOUEURS_MIN, type DureeMinutes, type EtatPublic, type JoueurPublic } from "@blink/shared";
-import { Pion } from "../da";
+// Le lobby au téléphone. Le Capitaine invite, règle et lance ; les autres attendent, et leur pion guette les arrivées.
+
+import { useContext, useEffect, useRef, useState, type CSSProperties } from "react";
+import { DUREES_MINUTES, JOUEURS_MIN, type EtatPublic, type JoueurPublic } from "@blink/shared";
+import { Bouton, Choix, DemandeAction, EcranCentre, Feuille, Icone, Interrupteur, PionJoueur, Presence } from "../composants";
+import { Casquette, coiffe, type Regard } from "../da";
 import { formaterHeure, pluriel } from "../lib/format";
-import type { Envoyer } from "./commun";
+import { ligneReglagesLobby } from "../lib/lobby";
+import { LienContexte, type Envoyer } from "./commun";
 
-// ---------- Attente au lobby, réglages du Capitaine ----------
+const PLACES = 8;
 
-export function Dialogue({ titreId, classe, enfants, fermer }: { titreId: string; classe: string; enfants: ReactNode; fermer: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const fermerRef = useRef(fermer);
+/** Quelqu’un arrive : mon pion écarquille les yeux, puis les baisse vers lui. Quelqu’un part : il fait la tête. */
+function useGuet(nb: number): Regard | null {
+  const [avant, setAvant] = useState(nb);
+  const [humeur, setHumeur] = useState<Regard | null>(null);
+  if (nb !== avant) {
+    setAvant(nb);
+    setHumeur(nb > avant ? "surpris" : "decu");
+  }
   useEffect(() => {
-    fermerRef.current = fermer;
-  }, [fermer]);
-
-  useEffect(() => {
-    const dialogue = ref.current;
-    if (!dialogue) return;
-    dialogue.querySelector<HTMLElement>("[data-focus-initial]")?.focus();
-    const clavier = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        fermerRef.current();
-        return;
-      }
-      if (event.key !== "Tab") return;
-      const cibles = [...dialogue.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])')];
-      if (!cibles.length) return;
-      const premiere = cibles[0]!;
-      const derniere = cibles[cibles.length - 1]!;
-      if (event.shiftKey && (document.activeElement === premiere || !dialogue.contains(document.activeElement))) {
-        event.preventDefault();
-        derniere.focus();
-      } else if (!event.shiftKey && (document.activeElement === derniere || !dialogue.contains(document.activeElement))) {
-        event.preventDefault();
-        premiere.focus();
-      }
-    };
-    document.addEventListener("keydown", clavier);
-    return () => document.removeEventListener("keydown", clavier);
-  }, []);
-
-  return (
-    <div className="lobby-voile">
-      <div ref={ref} className={`lobby-dialogue ${classe}`} role="dialog" aria-modal="true" aria-labelledby={titreId}>
-        {enfants}
-      </div>
-    </div>
-  );
+    if (!humeur) return;
+    const surpris = humeur === "surpris";
+    const t = setTimeout(() => setHumeur(surpris ? "bas" : null), surpris ? 700 : 1800);
+    return () => clearTimeout(t);
+  }, [humeur]);
+  return humeur;
 }
 
-function CarteJoueur({ joueur: j, moi, retirable, surRetirer }: { joueur: JoueurPublic; moi: boolean; retirable: boolean; surRetirer: (declencheur: HTMLButtonElement) => void }) {
-  const classe = `lobby-joueur ${moi ? "lobby-joueur--moi" : ""} ${retirable ? "lobby-joueur--retirable" : ""} ${j.estBot || moi || !j.connecte ? "lobby-joueur--sous-ligne" : ""}`;
-  const contenu = (
-    <>
-      <Pion astre={j.astre} couleur={j.couleur} taille={36} vivant={false} estompe={!j.estBot && !j.connecte} />
-      <span className="lobby-joueur__identite">
-        <span className={`lobby-joueur__pseudo ${j.pseudo.length > 9 ? "lobby-joueur__pseudo--long" : ""}`}>{j.pseudo}</span>
-        {j.estBot ? <span className="lobby-joueur__bot">bot</span> : moi ? <span className="lobby-joueur__bot">toi</span> : !j.connecte ? <span className="lobby-joueur__bot">en orbite</span> : null}
-      </span>
-    </>
-  );
-  if (!retirable) return <div className={classe}>{contenu}</div>;
+/** Les autres, debout sur sept places : quatre, puis trois. Un joueur qui arrive prend la suivante, et rien d’autre ne bouge. Chez le Capitaine (`retirer`), chacun a son nom et une croix. */
+function Equipe({ etat, moi, regard, retirer }: { etat: EtatPublic; moi: JoueurPublic; regard: Regard; retirer?: (joueur: JoueurPublic) => void }) {
+  const autres = etat.joueurs.filter((j) => j.id !== moi.id);
   return (
-    <button type="button" className={classe} aria-label={`Retirer ${j.pseudo}`} onClick={(event) => surRetirer(event.currentTarget)}>
-      {contenu}
-      <svg className="lobby-joueur__croix" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-        <path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-      </svg>
-    </button>
+    <ul className={`lobby-equipe ${retirer ? "lobby-equipe--noms" : ""} ${autres.some((j) => j.pseudo.length > 9) ? "lobby-equipe--longs" : ""}`} aria-label="Les joueurs à bord">
+      <li className="sr-only lobby-joueur--moi">{moi.pseudo}, toi</li>
+      {autres.map((j, i) => (
+        <li key={j.id} className="lobby-place" style={{ "--rang": i } as CSSProperties}>
+          <span className="lobby-joueur" style={coiffe(j.astre)}>
+            <PionJoueur joueur={j} variante={retirer ? "colonne" : "seul"} regard={regard} delai={(i * 0.37) % 1} />
+            {j.id === etat.capitaineId && <Casquette />}
+          </span>
+          {retirer && <button type="button" className="lobby-joueur__retirer" aria-label={`Retirer ${j.pseudo}`} onClick={() => retirer(j)}><Icone nom="croix" taille={28} /></button>}
+        </li>
+      ))}
+      {Array.from({ length: PLACES - etat.joueurs.length }, (_, i) => <li key={i} className="lobby-place lobby-libre" aria-hidden="true" />)}
+    </ul>
   );
 }
 
 export function Attente({ etat, moi, capitaine, envoyer, surInviter }: { etat: EtatPublic; moi: JoueurPublic; capitaine: boolean; envoyer: Envoyer; surInviter: (declencheur: HTMLElement) => void }) {
-  // Le compteur et les cartes comptent la même chose : les joueurs à bord (la vue publique ne liste qu’eux).
-  const cartes = etat.joueurs.length;
-  const nb = etat.joueurs.filter((j) => j.estBot || j.connecte).length;
-  const peutLancer = nb >= JOUEURS_MIN;
-  const manque = JOUEURS_MIN - nb;
-  const [reglagesOuverts, setReglagesOuverts] = useState(false);
-  const [cibleAConfirmer, setCibleAConfirmer] = useState<JoueurPublic | null>(null);
-  const ligneReglages = useRef<HTMLButtonElement>(null);
-  const declencheurRetrait = useRef<HTMLButtonElement | null>(null);
+  const { enLigne } = useContext(LienContexte);
+  // Le compteur et la liste comptent la même chose : les joueurs à bord (la vue publique ne liste qu’eux).
+  const aBord = etat.joueurs.length;
+  const manque = JOUEURS_MIN - etat.joueurs.filter((j) => j.estBot || j.connecte).length;
+  const peutLancer = manque <= 0;
+  const encore = `Encore ${manque}\u00A0joueur${manque === 1 ? "" : "s"}`;
+  const guet = useGuet(aBord);
 
-  const fermerReglages = () => {
-    ligneReglages.current?.focus();
-    setReglagesOuverts(false);
-  };
-  const fermerConfirmation = (retire = false) => {
-    if (retire) ligneReglages.current?.focus();
-    else declencheurRetrait.current?.focus();
-    setCibleAConfirmer(null);
-  };
+  if (!capitaine) {
+    const attendu = peutLancer ? `${etat.joueurs.find((j) => j.id === etat.capitaineId)?.pseudo ?? "Le Capitaine"} lance la partie` : encore;
+    return (
+      <EcranCentre
+        regard={guet ?? "haut-droite"}
+        titre={<span key={attendu} className="bp-chiffre">{attendu}{!peutLancer && <span className="sr-only"> pour pouvoir lancer</span>}</span>}
+        bas={
+          <>
+            <p className="sr-only">À bord · {aBord} sur {PLACES}</p>
+            <Equipe etat={etat} moi={moi} regard="haut" />
+            {aBord < PLACES && <Bouton large variante={peutLancer ? "secondaire" : "principal"} aria-label="Inviter quelqu’un" onClick={(e) => surInviter(e.currentTarget)}>Inviter</Bouton>}
+          </>
+        }
+      />
+    );
+  }
+  return <LobbyCapitaine {...{ etat, moi, envoyer, surInviter, aBord, peutLancer, encore, enLigne }} regard={guet ?? (peutLancer ? "bas" : "haut-droite")} />;
+}
+
+function LobbyCapitaine({ etat, moi, envoyer, surInviter, aBord, peutLancer, encore, enLigne, regard }: { etat: EtatPublic; moi: JoueurPublic; envoyer: Envoyer; surInviter: (declencheur: HTMLElement) => void; aBord: number; peutLancer: boolean; encore: string; enLigne: boolean; regard: Regard }) {
+  const [reglagesOuverts, setReglagesOuverts] = useState(false);
+  const [aRetirer, setARetirer] = useState<JoueurPublic | null>(null);
+  const ligneReglages = useRef<HTMLButtonElement>(null);
+  const { dureeMinutes, preset = "fete", toursTotal, sonTele, introduction } = etat.reglages;
+
   const retirer = (joueur: JoueurPublic) => {
     envoyer("joueur:retirer", { joueurId: joueur.id });
-    fermerConfirmation(true);
+    setARetirer(null);
+    // Sa croix part avec lui. La feuille rend d’abord le focus à cette croix, d’où le petit délai.
+    setTimeout(() => ligneReglages.current?.focus({ preventScroll: true }), 0);
   };
 
   return (
-    <>
-      <div className={`tel__corps lobby-tel ${capitaine ? "lobby-tel--capitaine" : "lobby-tel--joueur"}`}>
-        <div className="lobby-haut">
-          {!capitaine && (
-            <div className="lobby-joueur-principal">
-              <Pion astre={moi.astre} couleur={moi.couleur} taille={120} delai={0.2} />
-            </div>
-          )}
-          <p className="lobby-contexte">À bord · {cartes} sur 8</p>
-          <div className="lobby-grille" aria-label="Les joueurs à bord">
-            {etat.joueurs.map((j) => (
-              <CarteJoueur
-                key={j.id}
-                joueur={j}
-                moi={j.id === moi.id}
-                retirable={capitaine && j.id !== moi.id}
-                surRetirer={(declencheur) => {
-                  if (j.estBot) {
-                    envoyer("joueur:retirer", { joueurId: j.id });
-                    return;
-                  }
-                  declencheurRetrait.current = declencheur;
-                  setCibleAConfirmer(j);
-                }}
-              />
-            ))}
-            {capitaine && cartes < 8 && (
-              <button type="button" className="lobby-ajouter" aria-label="Ajouter un bot" onClick={() => envoyer("bot:ajouter")}>
-                <span aria-hidden="true">+</span> Bot
-              </button>
-            )}
-            {cartes < 8 && (
-              <button type="button" className="lobby-inviter" aria-label="Inviter quelqu’un" onClick={(e) => surInviter(e.currentTarget)}>
-                <span aria-hidden="true">+</span> Inviter
-              </button>
-            )}
+    <div className="lobby">
+      <DemandeAction
+        variante="serree"
+        regard={regard}
+        inerte={!enLigne}
+        titre={<><span className="sr-only">À bord · {aBord} sur {PLACES}</span><span key={aBord} className="bp-chiffre" aria-hidden="true">{aBord} à bord</span></>}
+        principal={{ libelle: peutLancer ? "Lancer la partie" : encore, surAppui: () => envoyer("lancer"), desactivee: !peutLancer, appelle: peutLancer }}
+      >
+        {/* Un bot part tout de suite, une personne après confirmation. */}
+        <Equipe etat={etat} moi={moi} regard={peutLancer ? "bas" : "haut"} retirer={(j) => (j.estBot ? retirer(j) : setARetirer(j))} />
+        {aBord < PLACES && (
+          <div className="lobby-places">
+            <Bouton variante="secondaire" taille="compact" icone={<Icone nom="plus" />} aria-label="Ajouter un bot" onClick={() => envoyer("bot:ajouter")}>Bot</Bouton>
+            <Bouton variante={peutLancer ? "secondaire" : "principal"} taille="compact" icone={<Icone nom="plus" />} aria-label="Inviter quelqu’un" onClick={(e) => surInviter(e.currentTarget)}>Inviter</Bouton>
           </div>
-        </div>
+        )}
+        <Bouton ref={ligneReglages} className="lobby-reglages" variante="secondaire" taille="compact" large aria-haspopup="dialog" onClick={() => setReglagesOuverts(true)}>
+          <span className="sr-only">Réglages{"\u00A0"}: </span>{ligneReglagesLobby(dureeMinutes, preset, null)}<Icone nom="haut" />
+        </Bouton>
+      </DemandeAction>
 
-        <div className="lobby-bas">
-          {capitaine ? (
-            <>
-              <button ref={ligneReglages} type="button" className="lobby-reglages" aria-haspopup="dialog" onClick={() => setReglagesOuverts(true)}>
-                <span>{etat.reglages.dureeMinutes}{"\u00A0"}min · {(etat.reglages.preset ?? "fete") === "fete" ? "Fête" : "Compétition"}</span>
-                <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-                  <path d="m8 10 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </button>
-              <button type="button" className="bp-bouton bp-bouton--large lobby-lancer" disabled={!peutLancer} onClick={() => envoyer("lancer")}>
-                {peutLancer ? "Lancer la partie" : `Encore ${manque} joueur${manque === 1 ? "" : "s"}`}
-              </button>
-            </>
-          ) : (
-            <p className="lobby-capitaine">
-              {peutLancer ? `${etat.joueurs.find((j) => j.id === etat.capitaineId)?.pseudo ?? "Le Capitaine"} lance la partie` : `Encore ${manque} joueur${manque === 1 ? "" : "s"} pour pouvoir lancer`}
+      <Presence>
+        {reglagesOuverts && (
+          <Feuille titre="Réglages" fermer={() => setReglagesOuverts(false)}>
+            <Choix etiquette="Durée" options={DUREES_MINUTES.map((d) => ({ valeur: d, libelle: `${d} min` }))} valeur={dureeMinutes} surChoix={(d) => envoyer("reglages", { dureeMinutes: d })} />
+            <p role="status">
+              {pluriel(toursTotal, "tour", "tours")}
+              {etat.heureFinEstimee ? ` · fin vers ${formaterHeure(etat.heureFinEstimee)}` : ""}
             </p>
-          )}
-        </div>
-      </div>
-
-      {reglagesOuverts && (
-        <Dialogue titreId="lobby-reglages-titre" classe="lobby-feuille" fermer={fermerReglages} enfants={
-          <>
-            <h2 id="lobby-reglages-titre">Réglages</h2>
-            <div className="lobby-duree">
-              <div className="segments" role="group" aria-label="Durée">
-                {DUREES_MINUTES.map((d) => (
-                  <button
-                    key={d}
-                    type="button"
-                    className="segment"
-                    data-focus-initial={d === etat.reglages.dureeMinutes ? "" : undefined}
-                    aria-pressed={etat.reglages.dureeMinutes === d}
-                    onClick={() => envoyer("reglages", { dureeMinutes: d as DureeMinutes })}
-                  >
-                    {d}{" "}min
-                  </button>
-                ))}
-              </div>
-              <p className="lobby-sous-titre" role="status">
-                {pluriel(etat.reglages.toursTotal, "tour", "tours")}
-                {etat.heureFinEstimee ? ` · fin vers ${formaterHeure(etat.heureFinEstimee)}` : ""}
-              </p>
+            <Choix
+              variante="cartes"
+              etiquette="Esprit de la partie"
+              options={[{ valeur: "fete", libelle: "Fête", detail: "Avec rattrapage" }, { valeur: "competition", libelle: "Compétition", detail: "Sans rattrapage" }]}
+              valeur={preset}
+              surChoix={(id) => envoyer("reglages", { preset: id })}
+            />
+            <div>
+              <Interrupteur actif={sonTele !== false} surChange={(actif) => envoyer("reglages", { sonTele: actif })}>Son de la télé</Interrupteur>
+              <Interrupteur actif={introduction !== false} surChange={(actif) => envoyer("reglages", { introduction: actif })} mots={["activée", "passée"]}>Introduction</Interrupteur>
             </div>
-            <div className="lobby-presets" role="group" aria-label="Esprit de la partie">
-              {([
-                ["fete", "Fête", "Avec rattrapage"],
-                ["competition", "Compétition", "Sans rattrapage"],
-              ] as const).map(([id, nom, sousTitre]) => (
-                <button
-                  key={id}
-                  type="button"
-                  className="lobby-preset"
-                  aria-pressed={(etat.reglages.preset ?? "fete") === id}
-                  onClick={() => envoyer("reglages", { preset: id })}
-                >
-                  <span>{nom}</span>
-                  <small>{sousTitre}</small>
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              className="lobby-son"
-              role="switch"
-              aria-checked={etat.reglages.sonTele !== false}
-              onClick={() => envoyer("reglages", { sonTele: etat.reglages.sonTele === false })}
-            >
-              <span>Son de la télé</span>
-              <span className="lobby-son__etat">{etat.reglages.sonTele !== false ? "Activé" : "Coupé"}</span>
-            </button>
-            <button
-              type="button"
-              className="lobby-son"
-              role="switch"
-              aria-checked={etat.reglages.introduction !== false}
-              onClick={() => envoyer("reglages", { introduction: etat.reglages.introduction === false })}
-            >
-              <span>Introduction</span>
-              <span className="lobby-son__etat">{etat.reglages.introduction !== false ? "Activée" : "Passée"}</span>
-            </button>
-            <button type="button" className="bp-bouton bp-bouton--large" onClick={fermerReglages}>OK</button>
-          </>
-        } />
-      )}
-
-      {cibleAConfirmer && (
-        <Dialogue titreId="lobby-retrait-titre" classe="lobby-confirmation" fermer={() => fermerConfirmation()} enfants={
-          <>
-            <h2 id="lobby-retrait-titre">Retirer {cibleAConfirmer.pseudo} de la partie{" "}?</h2>
-            <div className="lobby-confirmation__actions">
-              <button type="button" className="bp-bouton bp-bouton--ghost bp-bouton--moyen" data-focus-initial onClick={() => fermerConfirmation()}>Annuler</button>
-              <button type="button" className="bp-bouton bp-bouton--moyen" onClick={() => retirer(cibleAConfirmer)}>Retirer</button>
-            </div>
-          </>
-        } />
-      )}
-    </>
+            <Bouton large onClick={() => setReglagesOuverts(false)}>OK</Bouton>
+          </Feuille>
+        )}
+      </Presence>
+      <Presence>
+        {aRetirer && (
+          <Feuille titre={`Retirer ${aRetirer.pseudo} de la partie\u00A0?`} joueur={aRetirer} regard="decu" fermer={() => setARetirer(null)}>
+            <Bouton large data-focus-initial onClick={() => setARetirer(null)}>Annuler</Bouton>
+            <Bouton large variante="secondaire" onClick={() => retirer(aRetirer)}>Retirer</Bouton>
+          </Feuille>
+        )}
+      </Presence>
+    </div>
   );
 }

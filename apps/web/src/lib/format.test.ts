@@ -5,7 +5,7 @@ const F = (await import(new URL("./format.ts", import.meta.url).href)) as typeof
 
 describe("nombres et phrases", () => {
   it("les nombres s’écrivent à la française, avec la seule espace insécable des polices", () => {
-    assert.deepEqual([F.nombre(3.5), F.nombre(12), F.nombre(1250), F.nombre(2.25)], ["3,5", "12", "1\u00A0250", "2,3"]);
+    assert.deepEqual([F.nombre(3.5), F.nombre(12), F.nombre(1250), F.nombre(2.25)], ["3,5", "12", "1\u202F250", "2,3"]);
     assert.equal(F.signe(-3), "−3");
   });
 

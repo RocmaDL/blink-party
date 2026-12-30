@@ -1,6 +1,6 @@
 // L’album de fin de partie : où le lire, quoi en dire, et le nom de chaque image enregistrée. Fonctions pures, sans React.
 import type { AlbumSouvenirs, Souvenir } from "@blink/shared";
-import { pluriel } from "../lib/format.ts";
+import { de, pluriel } from "../lib/format.ts";
 
 export type LectureAlbum = { etat: "attente" } | { etat: "pret"; album: AlbumSouvenirs } | { etat: "introuvable" } | { etat: "panne" };
 
@@ -18,12 +18,12 @@ export async function lireAlbum(serveur: string, jeton: string, lire: typeof fet
   }
 }
 
-/** « 28 décembre 2026, 8 dessins et 12 mèmes ». */
+/** « 28 décembre 2026, 8 dessins et 12 mèmes ». La date ne se coupe pas. */
 export function sousTitreAlbum(album: AlbumSouvenirs): string {
   const n = (genre: Souvenir["genre"]) => album.souvenirs.filter((s) => s.genre === genre).length;
   const [dessins, memes] = [n("dessin"), n("meme")];
   const quoi = [dessins > 0 && pluriel(dessins, "dessin", "dessins"), memes > 0 && pluriel(memes, "mème", "mèmes")].filter(Boolean).join(" et ");
-  const jour = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" }).format(new Date(album.date));
+  const jour = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" }).format(new Date(album.date)).replaceAll(" ", "\u00A0");
   return [jour, quoi].filter(Boolean).join(", ");
 }
 
@@ -34,4 +34,4 @@ export function nomDeFichier(s: Souvenir, rang: number): string {
 }
 
 /** Ce que c’est, pour un lecteur d’écran : « Dessin de Léa : chat perché ». */
-export const decrireSouvenir = (s: Souvenir): string => `${s.genre === "dessin" ? "Dessin" : "Mème"} de ${s.auteur.pseudo}\u00A0: ${s.titre}`;
+export const decrireSouvenir = (s: Souvenir): string => `${s.genre === "dessin" ? "Dessin" : "Mème"} ${de(s.auteur.pseudo)}${s.auteur.pseudo}\u00A0: ${s.titre}`;

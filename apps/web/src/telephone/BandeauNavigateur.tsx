@@ -13,7 +13,7 @@ export function BandeauNavigateur() {
   return (
     <div className="bandeau-nav" role="region" aria-label="Navigateur">
       <span role="status">{message ?? "Ouvre ton navigateur pour garder ta place."}</span>
-      {!message && <Bouton taille="compact" onClick={() => void ouvrirDansNavigateur().then(setMessage)}>{libelleOuvrirNavigateur(navigator.userAgent)}</Bouton>}
+      {!message && <Bouton variante="secondaire" taille="compact" onClick={() => void ouvrirDansNavigateur().then(setMessage)}>{libelleOuvrirNavigateur(navigator.userAgent)}</Bouton>}
     </div>
   );
 }

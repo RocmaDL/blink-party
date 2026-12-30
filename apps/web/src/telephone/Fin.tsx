@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import type { EtatPublic, JoueurPublic } from "@blink/shared";
-import { Bouton } from "../composants";
-import { Blink, Mira, Piece, Pion } from "../da";
+import { Bouton, EcranCentre } from "../composants";
+import { Blink, Piece } from "../da";
 import { rangOrdinal } from "../lib/format";
 import type { Envoyer } from "./commun";
 
@@ -26,41 +26,28 @@ export function RangFinal({ etat, moi, capitaine, envoyer, enDirect }: { etat: E
   const blinks = entree?.blinks ?? moi.blinks;
   const pieces = entree?.pieces ?? moi.pieces;
   const filants = (etat.fin?.blinksFilants ?? []).filter((b) => b.gagnants.includes(moi.id));
-  if (attend) {
-    return (
-      <div className="tel__corps attente">
-        <div className="attente__centre">
-          <Mira taille={132} />
-          <h1>Regarde la télé</h1>
-        </div>
-      </div>
-    );
-  }
+  if (attend) return <EcranCentre variante="intro" titre="Regarde la télé" />;
   return (
-    <div className="tel__corps fin">
-      <div className="fin__haut">
-        <Pion astre={moi.astre} couleur={moi.couleur} taille={112} />
-        <h1 className="fin__rang" aria-label={`Rang ${rang}`}>{rangOrdinal(rang)}</h1>
-        <p className="fin__gains">
-          <span role="img" aria-label={`Blinks\u00A0: ${blinks}`}><Blink largeur={48} />{blinks}</span>
-          <span role="img" aria-label={`Pièces\u00A0: ${pieces}`}><Piece taille={36} />{pieces}</span>
-        </p>
-      </div>
-      <div className="fin__bas">
-        {filants.map((b) => (
-          <p key={b.categorie} className="fin__filant"><Blink largeur={34} />Blink filant{"\u00A0"}: {b.libelle}</p>
-        ))}
-        {etat.souvenirs && etat.souvenirs.nombre > 0 && (
-          // Un autre onglet : la partie reste ouverte ici, prête à rejouer.
-          <a className="bp-bouton bp-bouton--large bp-bouton--secondaire" href={`/souvenirs/${etat.souvenirs.jeton}`} target="_blank" rel="noopener">Nos souvenirs</a>
-        )}
-        {capitaine && (
-          <>
-            <Bouton large onClick={() => envoyer("rejouer")}>Rejouer</Bouton>
-            <Bouton variante="secondaire" taille="moyen" large onClick={() => envoyer("retour_lobby")}>Changer les réglages</Bouton>
-          </>
-        )}
-      </div>
-    </div>
+    <EcranCentre
+      variante={rang === 1 ? "envoye" : "resultat"}
+      regard={rang === 1 ? "clin" : "haut"}
+      geant={<span className="fin__rang" role="img" aria-label={`Rang ${rang}`}>{rangOrdinal(rang)}</span>}
+      bas={
+        <>
+          {/* Un autre onglet : la partie reste ouverte ici, prête à rejouer. */}
+          {etat.souvenirs && etat.souvenirs.nombre > 0 && <a className="bp-bouton bp-bouton--large bp-bouton--secondaire" href={`/souvenirs/${etat.souvenirs.jeton}`} target="_blank" rel="noopener">Nos souvenirs</a>}
+          {capitaine && <Bouton large onClick={() => envoyer("rejouer")}>Rejouer</Bouton>}
+          {capitaine && <Bouton variante="secondaire" taille="moyen" large onClick={() => envoyer("retour_lobby")}>Changer les réglages</Bouton>}
+        </>
+      }
+    >
+      <p className="fin__gains">
+        <span role="img" aria-label={`Blinks\u00A0: ${blinks}`}><Blink largeur={56} />{blinks}</span>
+        <span role="img" aria-label={`Pièces\u00A0: ${pieces}`}><Piece taille={40} />{pieces}</span>
+      </p>
+      {filants.map((b) => (
+        <p key={b.categorie} className="fin__filant"><Blink largeur={34} />Blink filant{"\u00A0"}: {b.libelle}</p>
+      ))}
+    </EcranCentre>
   );
 }

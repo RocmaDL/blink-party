@@ -25,9 +25,9 @@ describe("album de souvenirs", () => {
   });
 
   it("le sous-titre : la date, et ce qu’il y a dedans", () => {
-    assert.equal(sousTitreAlbum(album([dessin, meme, meme])), "28 décembre 2026, 1\u00A0dessin et 2\u00A0mèmes");
-    assert.equal(sousTitreAlbum(album([dessin])), "28 décembre 2026, 1\u00A0dessin");
-    assert.equal(sousTitreAlbum(album([])), "28 décembre 2026");
+    assert.equal(sousTitreAlbum(album([dessin, meme, meme])), "28\u00A0décembre\u00A02026, 1\u00A0dessin et 2\u00A0mèmes");
+    assert.equal(sousTitreAlbum(album([dessin])), "28\u00A0décembre\u00A02026, 1\u00A0dessin");
+    assert.equal(sousTitreAlbum(album([])), "28\u00A0décembre\u00A02026");
   });
 
   it("les noms de fichiers : ni accent, ni émoji, ni longueur sans fin", () => {

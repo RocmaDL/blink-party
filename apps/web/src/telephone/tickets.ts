@@ -147,7 +147,7 @@ export const cote = (c: ChoixPari): string => `×${coteSelection(c)}`;
 
 /** La règle du ticket, en une phrase. */
 export function phraseTicket(t: Pick<Ticket, "combine" | "selections" | "plafonne">): string {
-  if (t.selections.some((s) => !allongeSerie(s.choix))) return "Presque sûr. Il garde ta série sans l’allonger.";
+  if (t.selections.some((s) => !allongeSerie(s.choix))) return "Il garde ta série sans l’allonger.";
   if (!t.combine) return "Ajoute un autre dé pour faire un combiné.";
   return `${t.selections.length === 2 ? "Les deux doivent être justes" : "Tout doit être juste"}, sinon rien.${t.plafonne ? ` ${GAIN_COMBINE_MAX}\u00A0pièces au plus.` : ""}`;
 }

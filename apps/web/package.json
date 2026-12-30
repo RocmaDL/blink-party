@@ -10,7 +10,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "composants": "node scripts/composants.mjs",
-    "test": "node --test src/lib/*.test.ts src/telephone/*.test.ts src/mini-jeux/*.test.ts src/mini-jeux/hotes/*.test.ts src/composants/*.test.ts src/dev/vitrine/*.test.ts ../../scripts/*.test.mjs"
+    "test": "node --test src/lib/*.test.ts src/telephone/*.test.ts src/mini-jeux/*.test.ts src/mini-jeux/hotes/*.test.ts src/composants/*.test.ts src/dev/vitrine/*.test.ts src/souvenirs/*.test.ts ../../scripts/*.test.mjs"
   },
   "dependencies": {
     "@blink/shared": "*",

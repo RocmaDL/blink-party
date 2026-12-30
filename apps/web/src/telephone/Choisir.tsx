@@ -4,11 +4,12 @@
 
 import { useContext, useState } from "react";
 import type { ActionAttendue, EtatPrive, EtatPublic, IdObjet, JoueurPublic } from "@blink/shared";
-import { Choix, DemandeAction, Icone } from "../composants";
+import { Choix, DemandeAction, EcranCentre } from "../composants";
 import { Piece, Pion } from "../da";
 import { pluriel, rangOrdinal } from "../lib/format";
 import { OBJET } from "../lib/libelles";
-import { EcranAction, LienContexte, rappelEvenement, Tuile, useEnvoi, vibrer } from "./commun";
+import { ImageObjet, LienContexte, rappelEvenement, regardCible, Tuile, useEnvoi, vibrer } from "./commun";
+import { Devant } from "./Demandes";
 import { FicheObjet } from "./FicheObjet";
 import { IconeCase, NOM_CASE } from "./IconeCase";
 import { CartePartie, plateauDe } from "./CartePartie";
@@ -21,6 +22,15 @@ type Action<T extends ActionAttendue["type"]> = Extract<ActionAttendue, { type: 
 // ---------- Route ----------
 
 const LETTRES = ["A", "B", "C", "D"];
+
+/**
+ * À l’écran, le Blink puis ce qui coûte ou rapporte. Les lieux traversés sont dessinés juste au-dessus : on ne les écrit que s’il
+ * n’y a rien d’autre à dire. La note complète reste dans le nom du bouton.
+ */
+function aLire(notes: readonly string[]): string[] {
+  const utiles = notes.filter((n) => !/^(Passe par|Autre choix)/.test(n));
+  return (utiles.length > 0 ? utiles : notes.slice(0, 1)).map((n) => n.replace(", le plus court", ""));
+}
 
 /** Chaque route sur la carte, avec sa lettre ; dessous, un bouton par route avec la même lettre. On touche l’un ou l’autre. */
 export function Route({ action, etat, moi, montre }: { action: Action<"route">; etat: EtatPublic; moi: JoueurPublic; montre: Cliche }) {
@@ -46,7 +56,7 @@ export function Route({ action, etat, moi, montre }: { action: Action<"route">; 
     envoyer(id, actionChoisirRoute(route));
   };
   return (
-    <DemandeAction cle={cle} variante="serree" inerte={!enLigne} phrase={"Quelle route\u00A0?"} detail={rappelEvenement(etat)}>
+    <DemandeAction cle={cle} variante="serree" inerte={!enLigne} titre={"Quelle route\u00A0?"} detail={rappelEvenement(etat)}>
       {moi.position && (
         <div className="carte-route">
           <CartePartie
@@ -77,7 +87,7 @@ export function Route({ action, etat, moi, montre }: { action: Action<"route">; 
             <span className="bp-route__texte">
               <b>{r.nom}</b>
               {r.prix !== null && <span className="bp-route__prix"><Piece taille={22} />{[r.prix, r.vers].filter(Boolean).join(", ")}</span>}
-              {r.notes.map((n) => <span key={n}>{n}</span>)}
+              {aLire(r.notes).slice(0, r.prix === null ? 2 : 1).map((n) => <span key={n}>{n}</span>)}
             </span>
             {type && <IconeCase type={type} taille={40} />}
           </button>
@@ -100,21 +110,26 @@ export function Cible({ action, etat }: { action: Action<"cible">; etat: EtatPub
   const joueurs = action.ciblesPossibles.map((id) => etat.joueurs.find((j) => j.id === id)).filter((j): j is JoueurPublic => !!j);
   const cle = `cible:${etat.tour}:${action.objet}`;
   const { enCours, envoyer } = useEnvoi(cle);
+  // À peu de joueurs, mon pion et l’objet tiennent la scène, les cibles restent sous le pouce. Au-delà, les visages ont la place.
+  const scene = joueurs.length <= 4;
+  const vise = joueurs.findIndex((j) => j.id === enCours);
   return (
     <DemandeAction
       cle={cle}
-      variante="serree"
+      variante={scene ? "ample" : "serree"}
       inerte={!enLigne}
-      phrase={"Qui vises-tu\u00A0?"}
-      detail={OBJET[action.objet].effet}
+      titre={"Qui vises-tu\u00A0?"}
+      phrase={OBJET[action.objet].effet}
+      regard="malin"
+      visuel={scene ? <Devant regard="malin"><ImageObjet id={action.objet} taille={150} /></Devant> : undefined}
       secondaire={{ libelle: "Le garder et lancer le dé", etat: enCours === "de" ? "attente" : "repos", desactivee: enCours !== null, surAppui: () => envoyer("de", { type: "lancer_de" }) }}
     >
       <div className="cibles" role="group" aria-label="Joueurs">
-        {joueurs.map((j) => (
+        {joueurs.map((j, i) => (
           <Tuile
             key={j.id}
             classe="cible"
-            visuel={<Pion astre={j.astre} couleur={j.couleur} taille={48} vivant={false} />}
+            visuel={<Pion astre={j.astre} couleur={j.couleur} taille={64} delai={((i + 1) * 0.37) % 1} regard={regardCible(i, vise, joueurs.length)} />}
             nom={j.pseudo}
             detail={detailCible(action.objet, j)}
             attente={enCours === j.id}
@@ -148,18 +163,19 @@ export function ObjetGratuit({ action, prive, etat }: { action: Action<"objet_gr
       cle={`${cle}:${etape}`}
       variante="serree"
       inerte={!enLigne}
-      titre={"Objet gagné\u00A0!"}
-      phrase={laisse ? "Ton sac est plein. Lequel laisses-tu\u00A0?" : objets.length > 1 ? "Lequel prends-tu\u00A0?" : "Il est pour toi"}
+      titre={laisse ? "Lequel laisses-tu\u00A0?" : "Objet gagné\u00A0!"}
+      phrase={laisse ? "Ton sac est plein." : objets.length > 1 ? "Lequel prends-tu\u00A0?" : "Il est pour toi."}
+      regard={laisse ? "decu" : "surpris"}
       principal={
         laisse
-          ? { libelle: jete ? `Échanger contre ${OBJET[objet].nom}` : "Choisis lequel laisser", desactivee: !jete || enCours !== null, etat: enCours === objet ? "attente" : "repos", surAppui: () => jete && envoyer(objet, { type: "choisir_objet_gratuit", objet, jeter: jete }) }
+          ? { libelle: "Échanger", etiquette: jete ? `Échanger ${OBJET[jete].nom} contre ${OBJET[objet].nom}` : "Choisis lequel laisser", desactivee: !jete || enCours !== null, etat: enCours === objet ? "attente" : "repos", surAppui: () => jete && envoyer(objet, { type: "choisir_objet_gratuit", objet, jeter: jete }) }
           : { libelle: "Prendre", desactivee: enCours !== null, etat: enCours === objet ? "attente" : "repos", surAppui: () => (plein ? setEtape("laisser") : envoyer(objet, { type: "choisir_objet_gratuit", objet })) }
       }
       secondaire={plein ? { libelle: "3\u00A0pièces à la place", desactivee: enCours !== null, etat: enCours === "refus" ? "attente" : "repos", surAppui: () => envoyer("refus", { type: "refuser_objet_gratuit" }) } : undefined}
     >
-      <div className="objets" role="group" aria-label={laisse ? "Tes objets" : "Objets gagnés"}>
+      <div className="objets objets--choix" role="group" aria-label={laisse ? "Tes objets" : "Objets gagnés"}>
         {objets.map((id, i) => (
-          <FicheObjet key={`${id}-${i}`} id={id} ouverte={laisse ? aJeter === i : choisi === i} desactivee={enCours !== null} surAppui={() => (laisse ? setAJeter(i) : setChoisi(i))} />
+          <FicheObjet key={`${id}-${i}`} id={id} choisi={i === (laisse ? aJeter : choisi)} ouverte={!laisse && choisi === i} desactivee={enCours !== null} surAppui={() => (laisse ? setAJeter(i) : setChoisi(i))} />
         ))}
       </div>
     </DemandeAction>
@@ -174,7 +190,7 @@ export function EvenementChoix({ action, etat }: { action: Action<"evenement">; 
   const cle = `evenement:${etat.tour}:${action.evenement}`;
   const { enCours, envoyer } = useEnvoi(cle);
   return (
-    <DemandeAction cle={cle} variante="serree" inerte={!enLigne} titre={action.titre} phrase={action.consigne}>
+    <DemandeAction cle={cle} inerte={!enLigne} titre={action.titre} phrase={action.consigne}>
       <Choix
         etiquette={action.titre}
         variante="cartes"
@@ -195,11 +211,8 @@ export function EvenementChoix({ action, etat }: { action: Action<"evenement">; 
 export function EvenementRepondu({ etat }: { etat: EtatPublic }) {
   const e = etat.evenement;
   return (
-    <EcranAction titre="C’est noté" sousTitre="Regarde la télé" centre>
-      <p className="tel__statut tel__statut--grand" role="status">
-        <Icone nom="coche" taille={72} />
-        {e?.repondu && e.attendus ? `${e.repondu.length}\u00A0réponse${e.repondu.length > 1 ? "s" : ""} sur ${e.attendus}` : "En attente des autres"}
-      </p>
-    </EcranAction>
+    <EcranCentre variante="envoye" titre="Regarde la télé" coche>
+      <span className="sr-only">C’est noté. {e?.repondu && e.attendus ? `${e.repondu.length}\u00A0réponse${e.repondu.length > 1 ? "s" : ""} sur ${e.attendus}` : "En attente des autres"}</span>
+    </EcranCentre>
   );
 }

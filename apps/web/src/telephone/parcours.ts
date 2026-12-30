@@ -4,7 +4,7 @@
 // Une case pas encore ouverte n’existe pas pour le joueur : elle se montre et se lit comme une petite case (+2 pièces).
 
 import { LIBELLE_QUARTIER, navettesOuvertesAuTour, tournesolAuTour, typeVisible, type EtatPublic, type IdCase, type IdNouveaute, type JoueurPublic, type Plateau, type TypeCase } from "@blink/shared";
-import { nombre, pluriel, signe } from "../lib/format.ts";
+import { de as elision, nombre, pluriel, signe } from "../lib/format.ts";
 import { MONTANTS } from "../lib/libelles.ts";
 import { aRebours, cheminCourt, distance, estOuvert, navettesAPortee, type Cliche } from "./carte.ts";
 import { LIEU_DE_HALTE, NOM_LIEU } from "./tour.ts";
@@ -338,12 +338,13 @@ export function ficheDeCase(etat: EtatPublic, plateau: Plateau, montre: Cliche, 
     notes.push({ genre: "blink", texte: `Le Blink est ici\u00A0: ${pluriel(prix, "pièce", "pièces")}. ${manque > 0 ? `Il t’en manque ${manque}.` : "Passer dessus suffit pour l’acheter."}` });
   }
   for (const piege of (etat.pieges ?? []).filter((x) => x.caseId === id)) {
-    notes.push({ genre: "piege", texte: `Peau de banane de ${piege.poseurId === moi.id ? "toi" : pseudo(piege.poseurId)}\u00A0: ${signe(-MONTANTS.banane)}\u00A0pièces pour qui s’y arrête.` });
+    const qui = piege.poseurId === moi.id ? "toi" : pseudo(piege.poseurId);
+    notes.push({ genre: "piege", texte: `Peau de banane ${elision(qui)}${qui}\u00A0: ${signe(-MONTANTS.banane)}\u00A0pièces pour qui s’y arrête.` });
   }
   const pousse = pousses.find((x) => x.caseId === id);
   if (pousse) {
     const peage = etat.plateau.peage ?? MONTANTS.peage;
-    notes.push({ genre: "pousse", texte: pousse.joueurId === moi.id ? `Ta Pousse\u00A0: les autres te versent ${peage}\u00A0pièces en passant.` : `Pousse de ${pseudo(pousse.joueurId)}\u00A0: passer dessus coûte ${peage}\u00A0pièces.` });
+    notes.push({ genre: "pousse", texte: pousse.joueurId === moi.id ? `Ta Pousse\u00A0: les autres te versent ${peage}\u00A0pièces en passant.` : `Pousse ${elision(pseudo(pousse.joueurId))}${pseudo(pousse.joueurId)}\u00A0: passer dessus coûte ${peage}\u00A0pièces.` });
   }
   const navettes = navettesDeMonDe(etat, moi.id);
   for (const l of plateau.liens.filter((x) => x.de === id && x.navette !== undefined && navettes.includes(x.navette))) {

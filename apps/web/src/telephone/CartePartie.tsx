@@ -5,13 +5,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PLATEAU_ANNEAU_NAVETTES, PLATEAU_POTAGER_SATURNE, type EtatPublic, type IdCase, type IdNouveaute, type JoueurPublic, type Plateau } from "@blink/shared";
-import { Bouton, CartePlateau, Icone, MiniCarte, type VueGardee } from "../composants";
+import { Bouton, CartePlateau, Icone, MiniCarte, Presence, type VueGardee } from "../composants";
 import { Pion } from "../da";
 import { pluriel } from "../lib/format";
 import { cheminCourt, debuterSuivi, suivre, type Cliche, type Suivi } from "./carte";
 import { vibrer } from "./commun";
 import { IconeCase, NOM_CASE } from "./IconeCase";
-import { casesDeMonDe, compteConnu, dejaJoue, ficheDeCase, monDe, navettesAQuai, navettesDeMonDe, phraseGain, plateauVisible, raccourcis, routeDuBlink, tournesolDeMonDe, type FicheDeCase, type MonDe, type Raccourci } from "./parcours";
+import { casesDeMonDe, compteConnu, dejaJoue, ficheDeCase, monDe, navettesAQuai, navettesDeMonDe, phraseGain, plateauVisible, raccourcis, routeDuBlink, tournesolDeMonDe, type FicheDeCase, type Raccourci } from "./parcours";
 import { NOM_LIEU } from "./tour";
 
 const PLATEAUX = [PLATEAU_POTAGER_SATURNE, PLATEAU_ANNEAU_NAVETTES];
@@ -41,13 +41,16 @@ export function useCarteSuivie(etat: EtatPublic | null): Cliche | null {
   return suivi?.montre ?? null;
 }
 
-/** « Le Blink est 7 cases devant toi » (derrière, avec un Demi-tour), ou null si on ne sait pas y aller. */
-export function phraseBlink(etat: EtatPublic, montre: Cliche, moiId: string): string | null {
+/** Le Blink, à combien de cases et de quel côté (derrière, avec un Demi-tour). Null si on ne sait pas y aller. */
+export function versLeBlink(etat: EtatPublic, montre: Cliche, moiId: string): { cases: number; arriere: boolean } | null {
   const plateau = plateauDe(etat);
   const moi = etat.joueurs.find((j) => j.id === moiId);
   const n = plateau && moi && (routeDuBlink(etat, plateau, montre, moi)?.length ?? 1) - 1;
-  return n ? `Le Blink est ${n}\u00A0case${n > 1 ? "s" : ""} ${monDe(etat, moi!).arriere ? "derrière" : "devant"} toi` : null;
+  return n ? { cases: n, arriere: monDe(etat, moi!).arriere } : null;
 }
+
+/** « Le Blink est 7 cases devant toi ». */
+export const phraseBlink = (b: { cases: number; arriere: boolean }): string => `Le Blink est ${pluriel(b.cases, "case", "cases")} ${b.arriere ? "derrière" : "devant"} toi`;
 
 type PropsCartePartie = Pick<React.ComponentProps<typeof MiniCarte>, "variante" | "trajets" | "trajetChoisi" | "surTrajet" | "quartiers" | "quartierChoisi" | "surQuartier"> & { etat: EtatPublic; montre: Cliche; moiId: string };
 
@@ -87,9 +90,10 @@ function surLaCarte(etat: EtatPublic, plateau: Plateau, montre: Cliche, moiId: s
 
 function decrire(etat: EtatPublic, montre: Cliche, moiId: string, debut: string): string {
   const { tournesol, citerne } = montre.decor;
+  const blink = versLeBlink(etat, montre, moiId);
   return [
     debut,
-    phraseBlink(etat, montre, moiId),
+    blink && phraseBlink(blink),
     tournesol && `Le Tournesol ouvre la route vers ${tournesol === "est" ? "l’Observatoire" : "le Verger"}`,
     citerne > 0 && `${pluriel(citerne, "pièce", "pièces")} dans la Citerne`,
   ].filter(Boolean).join(". ");
@@ -100,6 +104,8 @@ function decrire(etat: EtatPublic, montre: Cliche, moiId: string, debut: string)
 interface CarteLaissee {
   vue: VueGardee | null;
   choisie: IdCase | null;
+  /** Une case a déjà été touchée : on sait qu’elles se touchent. */
+  apprise?: boolean;
 }
 
 export interface MemoireCarte {
@@ -126,16 +132,20 @@ export function useMemoireCarte(phase: EtatPublic["phase"] | undefined): Memoire
 
 /**
  * Le parcours à explorer : le plus court jusqu’au Blink est tracé, chaque case se touche et s’explique, celles que mon
- * prochain dé atteint sont cerclées. En dessous, les raccourcis du moment et ce qu’ils me font gagner.
+ * prochain dé atteint sont cerclées. En dessous, les raccourcis qui me rapprochent du Blink, deux au plus.
  */
 export function CarteParcours({ etat, montre, moi, memoire }: { etat: EtatPublic; montre: Cliche; moi: JoueurPublic; memoire: MemoireCarte }) {
   const [choisie, setChoisie] = useState<IdCase | null>(() => memoire.lire().choisie);
   const [raccourci, setRaccourci] = useState<string | null>(null);
+  const [apprise, setApprise] = useState(() => !!memoire.lire().apprise);
   const joue = dejaJoue(etat, moi.id);
   const choisir = (id: IdCase | null) => {
     setChoisie(id);
     setRaccourci(null);
     memoire.garder({ choisie: id });
+    if (id === null || apprise) return;
+    setApprise(true);
+    memoire.garder({ apprise: true });
   };
   const plateau = plateauDe(etat);
   const maCase = montre.positions[moi.id] ?? null;
@@ -168,90 +178,85 @@ export function CarteParcours({ etat, montre, moi, memoire }: { etat: EtatPublic
   const jusquAuDepart = vu && cheminCourt(plateau, maCase, vu.de, miennes, tournesol);
   const itineraire = fiche
     ? fiche.trajet && { cases: fiche.trajet, blink: fiche.id === montre.caseBlink }
-    : vu && vu.gain === 0
-      ? jusquAuDepart && { cases: [...jusquAuDepart, vu.vers], blink: false }
-      : versBlink && { cases: vu?.navette === null ? (routeDuBlink(etat, plateau, montre, moi, true) ?? versBlink) : versBlink, blink: true };
+    : versBlink && { cases: vu?.navette === null ? (routeDuBlink(etat, plateau, montre, moi, true) ?? versBlink) : versBlink, blink: true };
   return (
-    <CartePlateau
-      {...surLaCarte(etat, plateau, mien, moi.id)}
-      navettes={miennes}
-      gains={new Map(coupes.flatMap((r) => (r.navette === null ? [] : [[r.navette, r.gain] as const])))}
-      itineraire={itineraire}
-      aMontrer={vu && [...(jusquAuDepart ?? []), vu.de, vu.vers]}
-      atteignables={atteignables}
-      prixBlink={moi.prixBlink ?? etat.plateau.prixBlink}
-      etiquette={decrire(etat, mien, moi.id, "Carte du plateau")}
-      reprendre={() => memoire.lire().vue}
-      surVue={(vue) => memoire.garder({ vue })}
-      caseChoisie={choisie}
-      surCase={(id) => {
-        if (id !== null) vibrer(10);
-        choisir(id);
-      }}
-      reperes={reperes}
-    >
-      {fiche ? (
-        <FicheCase fiche={fiche} blinkIci={montre.caseBlink === fiche.id} fermer={() => choisir(null)} />
-      ) : (
-        <PiedDeCarte
-          pasBlink={versBlink && versBlink.length - 1}
-          coupes={coupes}
-          joue={joue}
-          de={de}
-          vu={vu}
-          toucher={(id) => {
-            vibrer(10);
-            setRaccourci(id === raccourci ? null : id);
-          }}
-        />
-      )}
-    </CartePlateau>
+    <>
+      <CartePlateau
+        {...surLaCarte(etat, plateau, mien, moi.id)}
+        navettes={miennes}
+        gains={new Map(coupes.flatMap((r) => (r.navette === null ? [] : [[r.navette, r.gain] as const])))}
+        itineraire={itineraire}
+        aMontrer={vu && [...(jusquAuDepart ?? []), vu.de, vu.vers]}
+        atteignables={atteignables}
+        prixBlink={moi.prixBlink ?? etat.plateau.prixBlink}
+        distanceBlink={versBlink && versBlink.length - 1}
+        aide={!apprise && !vu && <>Touche une case<span className="sr-only"> pour savoir ce qu’elle fait.</span></>}
+        etiquette={decrire(etat, mien, moi.id, "Carte du plateau")}
+        reprendre={() => memoire.lire().vue}
+        surVue={(vue) => memoire.garder({ vue })}
+        caseChoisie={choisie}
+        surCase={(id) => {
+          if (id !== null) vibrer(10);
+          choisir(id);
+        }}
+        reperes={reperes}
+      >
+        <Presence duree={180}>{fiche && <FicheCase fiche={fiche} blinkIci={montre.caseBlink === fiche.id} fermer={() => choisir(null)} />}</Presence>
+      </CartePlateau>
+      <p className="sr-only">
+        {[
+          versBlink && (versBlink.length === 1 ? "Tu es sur le Blink." : `Blink à ${pluriel(versBlink.length - 1, "case", "cases")}.`),
+          de.pas.size > 0 && `${compteConnu(de) ? "Arrivées possibles" : "Ton prochain dé"}\u00A0: les cases entourées.`,
+          ...coupes.filter((r) => r.gain <= 0).map((r) => phraseComplete(r, joue)),
+        ].filter(Boolean).join(" ")}
+      </p>
+      <Raccourcis
+        coupes={coupes.filter((r) => r.gain > 0).slice(0, 2)}
+        joue={joue}
+        vu={vu}
+        toucher={(id) => {
+          vibrer(10);
+          setRaccourci(id === raccourci ? null : id);
+        }}
+      />
+    </>
   );
 }
 
 /** « Navette vers le Verger : 16 cases de moins jusqu’au Blink. À portée avec un 4 ou plus. » `joue` : mon tour est passé, la télé en montre d’autres. */
 const phraseComplete = (r: Raccourci, joue: boolean): string => `${joue ? `Au prochain tour, ${r.nom.charAt(0).toLowerCase()}${r.nom.slice(1)}` : r.nom}${r.gain > 0 ? `\u00A0: ${pluriel(r.gain, "case", "cases")} de moins jusqu’au Blink` : r.aPortee ? "\u00A0: pas plus court pour le Blink" : ""}. ${r.acces}`;
 
-/** Sous la carte : à quoi servent le trait et les ronds, puis un bouton par raccourci. Le toucher le cadre d’un bout à l’autre. */
-function PiedDeCarte({ pasBlink, coupes, joue, de, vu, toucher }: { pasBlink: number | null; coupes: readonly Raccourci[]; joue: boolean; de: MonDe; vu: Raccourci | null; toucher: (id: string) => void }) {
+/** Sous la carte : un bouton par raccourci qui rapproche du Blink. Le toucher le cadre d’un bout à l’autre et dit comment le prendre. */
+function Raccourcis({ coupes, joue, vu, toucher }: { coupes: readonly Raccourci[]; joue: boolean; vu: Raccourci | null; toucher: (id: string) => void }) {
+  if (coupes.length === 0) return null;
   return (
-    <div className="carte-pied">
-      {vu ? (
-        <p className="carte-aide" role="status">{phraseComplete(vu, joue)}</p>
-      ) : (
-        <p className="carte-aide">
-          {pasBlink !== null && <span><i className="carte-aide__trait" aria-hidden="true" />{pasBlink === 0 ? "Tu es sur le Blink" : `Blink à ${pluriel(pasBlink, "case", "cases")}`}</span>}
-          {de.pas.size > 0 && <span><i className="carte-aide__rond" aria-hidden="true" />{compteConnu(de) ? "Arrivées possibles" : "Ton prochain dé"}</span>}
-        </p>
-      )}
-      {/* Avant les navettes, la place est libre, et c’est là qu’on apprend la carte. */}
-      {coupes.length === 0 && <p className="carte-aide">Touche une case pour savoir ce qu’elle fait.</p>}
-      {coupes.length > 0 && (
-        <div className="raccourcis" role="group" aria-label="Raccourcis">
-          {coupes.map((r) => (
-            <button key={r.id} type="button" className={`raccourci ${r.gain > 0 ? "raccourci--utile" : ""}`} aria-pressed={r.id === vu?.id} aria-label={phraseComplete(r, joue)} onClick={() => toucher(r.id)}>
-              {r.navette !== null && <svg className="raccourci__vol" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 24C10 12 16 9 24 9" /><path d="M18 3l8 6-8 7" /></svg>}
-              <span className="raccourci__mots"><b>{r.navette === null ? "Tournesol" : r.nom.replace(/^.* vers (le |la |l’)?/, "")}</b>{phraseGain(r)}</span>
-            </button>
-          ))}
-        </div>
-      )}
+    <div className="raccourcis" role="group" aria-label="Raccourcis">
+      {coupes.map((r) => (
+        <button key={r.id} type="button" className="raccourci" aria-pressed={r.id === vu?.id} aria-label={phraseComplete(r, joue)} onClick={() => toucher(r.id)}>
+          {r.navette !== null && <svg className="raccourci__vol" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 24C10 12 16 9 24 9" /><path d="M18 3l8 6-8 7" /></svg>}
+          <span className="raccourci__mots"><span>{r.navette === null ? "Tournesol" : r.nom.replace(/^.* vers (le |la |l’)?/, "")}</span> <b>{phraseGain(r)}</b></span>
+        </button>
+      ))}
+      <p className="raccourcis__acces" role="status">{vu && <>{joue && <span>Au prochain tour.</span>} <span>{vu.acces}</span></>}</p>
     </div>
   );
 }
 
 function FicheCase({ fiche: f, blinkIci, fermer }: { fiche: FicheDeCase; blinkIci: boolean; fermer: () => void }) {
+  // Ce qui m’attend sur la case, le chemin, puis la navette qui en part : sur un petit écran, le bas de la fiche se lit en la poussant.
+  const notes = (navette: boolean) => f.notes.filter((n) => (n.genre === "navette") === navette).map((n) => <p key={n.texte} className="fiche-case__note">{n.texte}</p>);
   return (
-    <section className="fiche-case" aria-label={f.titre} aria-live="polite">
-      <span className="fiche-case__dessin"><IconeCase type={blinkIci ? "blink" : f.type} taille={52} /></span>
+    <section className="fiche-case bp-papier" aria-label={f.titre} aria-live="polite">
+      <span key={f.id} className="fiche-case__dessin"><IconeCase type={blinkIci ? "blink" : f.type} taille={56} /></span>
       <div className="fiche-case__texte">
         <h2>{f.titre}</h2>
         <p>{f.effet}</p>
-        {f.notes.map((n) => <p key={n.texte} className="fiche-case__note">{n.texte}</p>)}
+        {notes(false)}
         <p className="fiche-case__chemin">{f.chemin}</p>
+        {notes(true)}
         {f.occupants.length > 0 && (
           <p className="fiche-case__joueurs">
-            {f.occupants.map((j) => <span key={j.id}><Pion astre={j.astre} couleur={j.couleur} taille={30} vivant={false} />{j.pseudo}</span>)}
+            {f.occupants.map((j) => <span key={j.id}><Pion astre={j.astre} couleur={j.couleur} taille={34} vivant={false} regard="haut" />{j.pseudo}</span>)}
           </p>
         )}
       </div>
@@ -260,13 +265,15 @@ function FicheCase({ fiche: f, blinkIci, fermer }: { fiche: FicheDeCase; blinkIc
   );
 }
 
-/** La carte par-dessus une question en cours : on regarde, puis on revient répondre. Personne ne presse. */
+/** La carte par-dessus une question en cours : elle monte, on regarde, elle redescend. À poser dans `<Presence>`. */
 export function VueCarte({ etat, montre, moi, memoire, fermer }: { etat: EtatPublic; montre: Cliche; moi: JoueurPublic; memoire: MemoireCarte; fermer: () => void }) {
   return (
-    <div className="tel__corps vue-carte">
-      <h1 className="sr-only">La carte</h1>
-      <CarteParcours etat={etat} montre={montre} moi={moi} memoire={memoire} />
-      <div className="vue-carte__bas"><Bouton large taille="moyen" onClick={fermer}>Retour à ton choix</Bouton></div>
+    <div className="vue-carte">
+      <div className="tel__corps vue-carte__feuille bp-papier">
+        <h1 className="sr-only">La carte</h1>
+        <CarteParcours etat={etat} montre={montre} moi={moi} memoire={memoire} />
+        <div className="vue-carte__bas"><Bouton large taille="moyen" onClick={fermer}>Retour à ton choix</Bouton></div>
+      </div>
     </div>
   );
 }

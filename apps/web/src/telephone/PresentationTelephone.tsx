@@ -5,8 +5,7 @@
 
 import { useContext, useEffect, useState } from "react";
 import type { JoueurPublic, PresentationPublique, VoteDePassage } from "@blink/shared";
-import { Bouton } from "../composants";
-import { Pion } from "../da";
+import { Bouton, EcranCentre } from "../composants";
 import { compteVote } from "../lib/presentation";
 import "../styles/presentation.css";
 import { LienContexte, vibrer, type Envoyer } from "./commun";
@@ -32,7 +31,7 @@ function VotePasser({ vote, moi, envoyer, large = false }: { vote: VoteDePassage
   const compte = compteVote(vote);
   return (
     <Bouton variante="secondaire" taille="moyen" large={large} className="passer-vote" etat={aVote ? "fait" : envoi === reference ? "attente" : "repos"} disabled={!enLigne} onClick={passer}>
-      <span>{aVote ? `Tu as voté, ${compte}` : vote.passes.length > 0 ? `Passer, ${compte}` : "Passer"}</span>
+      <span>{aVote ? <><span className={large ? undefined : "sr-only"}>Tu as voté, </span>{compte}</> : vote.passes.length > 0 ? `Passer, ${compte}` : "Passer"}</span>
     </Bouton>
   );
 }
@@ -40,15 +39,10 @@ function VotePasser({ vote, moi, envoyer, large = false }: { vote: VoteDePassage
 /** `confie` : un bot joue à la place de ce joueur, le serveur n’attend pas son vote. */
 export function PresentationTel({ presentation, moi, confie, envoyer }: { presentation: PresentationPublique; moi: JoueurPublic; confie: boolean; envoyer: Envoyer }) {
   return (
-    <div className="tel__corps attente">
-      <div className="attente__centre">
-        <div className="vedette"><Pion astre={moi.astre} couleur={moi.couleur} taille={112} /></div>
-        <h1>{presentation.titre}</h1>
-        <p className="presentation-tel__resume">{presentation.resume}</p>
-        <p className="attente__phrase">Regarde la télé</p>
-      </div>
-      {!confie && <div className="attente__bas"><VotePasser vote={presentation} moi={moi.id} envoyer={envoyer} large /></div>}
-    </div>
+    <EcranCentre variante="intro" titre={presentation.titre} bas={!confie && <VotePasser vote={presentation} moi={moi.id} envoyer={envoyer} large />}>
+      <span className="sr-only">{presentation.resume}</span>
+      <p>Regarde la télé</p>
+    </EcranCentre>
   );
 }
 
@@ -56,7 +50,7 @@ export function PresentationTel({ presentation, moi, confie, envoyer }: { presen
 export function EssaiTel({ vote, moi, envoyer }: { vote: VoteDePassage | undefined; moi: string; envoyer: Envoyer }) {
   return (
     <div className="essai-tel">
-      <p role="status"><b>Entraînement</b> ça ne compte pas</p>
+      <p role="status"><b>Entraînement</b><span className="sr-only"> ça ne compte pas</span></p>
       {vote && <VotePasser vote={vote} moi={moi} envoyer={envoyer} />}
     </div>
   );

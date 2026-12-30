@@ -2,7 +2,7 @@
 // Fonctions pures (testées avec `node --test`), sans React ni navigateur.
 
 import type { ActionAttendue, ActionJoueur, CoteTournesol, EtatPrive, EtatPublic, IdCase, IdObjet, JoueurPublic, LieuHalte, Plateau, PoussePublique, TypeCase } from "@blink/shared";
-import { pluriel, signe } from "../lib/format.ts";
+import { de, pluriel, signe } from "../lib/format.ts";
 import { aRebours, distance, estOuvert, navettesAPortee } from "./carte.ts";
 
 /** Actions que seul le joueur actif peut avoir pendant un tour. */
@@ -198,7 +198,7 @@ export function notesDeRoute({ etapes, certaines }: TraceRoute, { manque, nom = 
   const dues = pousses.filter((p) => p.joueurId !== moi?.id && sures.some((e) => e.id === p.caseId));
   if (dues.length > 0 && peage > 0) {
     const chez = dues.length === 1 ? joueurs.find((j) => j.id === dues[0]!.joueurId)?.pseudo : undefined;
-    notes.push(`${dues.length > 1 ? `${dues.length}\u00A0Pousses` : chez ? `Pousse de ${chez}` : "Une Pousse"}\u00A0: ${signe(-peage * dues.length)}\u00A0pièces`);
+    notes.push(`${dues.length > 1 ? `${dues.length}\u00A0Pousses` : chez ? `Pousse ${de(chez)}${chez}` : "Une Pousse"}\u00A0: ${signe(-peage * dues.length)}\u00A0pièces`);
   }
   if (duels && arrivee && moi && arrivee.type !== "depart") {
     const rival = joueurs.filter((j) => j.id !== moi.id && j.position === arrivee.id && defiable(j)).sort((a, b) => b.pieces - a.pieces)[0];
@@ -266,7 +266,7 @@ export function phraseActivite(etat: EtatPublic, nom: string): string {
     case "case":
       return `${nom} découvre sa case`;
     default:
-      return `Au tour de ${nom}`;
+      return `Au tour ${de(nom)}${nom}`;
   }
 }
 

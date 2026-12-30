@@ -14,7 +14,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#0E1652",
+  themeColor: "#7AB4FF", // le sol de /j (--j-ciel) ; une fois à bord, la couleur du joueur
 };
 
 export default function LayoutTelephone({ children }: { children: React.ReactNode }) {

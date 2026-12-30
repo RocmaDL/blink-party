@@ -5,8 +5,8 @@
 
 import { useContext, useState, type ReactNode } from "react";
 import { LIBELLE_QUARTIER, type ActionAttendue, type AttractionPublique, type EtatPublic, type JoueurPublic, type OptionAttraction } from "@blink/shared";
-import { DemandeAction, Icone, Ligne, type ReponseDemande } from "../composants";
-import { Blink, Piece, Pion } from "../da";
+import { DemandeAction, EcranCentre, Icone, Ligne, PionJoueur, type ReponseDemande } from "../composants";
+import { Blink, Piece, Pion, type Regard } from "../da";
 import { LaPie } from "../da/pie";
 import { Pousse } from "../da/cases";
 import { insecables, pluriel, sansArticle } from "../lib/format";
@@ -14,8 +14,9 @@ import { OBJET } from "../lib/libelles";
 import { choixPie, pommesRestantes, type Butin } from "./calculs-attraction";
 import { CartePartie } from "./CartePartie";
 import type { Cliche } from "./carte";
-import { LienContexte, Prix, Tuile, useEnvoi, vibrer } from "./commun";
+import { Achat, LienContexte, Prix, regardCible, Tuile, useEnvoi, vibrer } from "./commun";
 import { BoutonDe } from "./De3D";
+import { Devant } from "./Demandes";
 
 interface PropsAttraction {
   attraction: AttractionPublique;
@@ -29,7 +30,9 @@ interface PropsAttraction {
 interface Question {
   titre?: string;
   phrase?: string;
-  visuel?: ReactNode;
+  /** Le lieu en grand, mon pion devant. Sans lui, tout l’écran va au contenu : la carte, sept joueurs. */
+  scene?: ReactNode;
+  regard?: Regard;
   /** Le gros bouton ; sans lui, la réponse est dans le contenu. */
   principal?: ReponseDemande;
   /** Remplace « Passer ». */
@@ -60,12 +63,13 @@ export function Attraction(props: PropsAttraction) {
   });
   const cadre: PropsPanneau["cadre"] = (q, contenu) => (
     <DemandeAction
-      cle={`${etat.tour}:${a.id}`}
-      variante="serree"
+      cle={`${etat.tour}:${a.id}:${q.titre ?? ""}`}
+      variante={q.scene ? "ample" : "serree"}
       inerte={!enLigne || fige}
       titre={q.titre ?? a.nom}
       phrase={fige ? "Regarde la télé" : (q.phrase ?? insecables(a.consigne))}
-      visuel={q.visuel}
+      regard={q.regard}
+      visuel={q.scene && <Devant regard={q.regard}>{q.scene}</Devant>}
       principal={q.principal}
       secondaire={q.secondaire ?? reponse("passer", { libelle: "Passer" })}
     >
@@ -83,20 +87,16 @@ function Serre({ attraction, moi, reponse, cadre }: PropsPanneau) {
   const prix = graine?.prix ?? 0;
   return cadre(
     {
-      principal: graine && reponse("graine", { libelle: <>Acheter<Prix n={prix} /></>, etiquette: `Acheter une Graine, ${pluriel(prix, "pièce", "pièces")}`, desactivee: !graine.disponible }),
+      phrase: OBJET.graine.effet,
+      scene: (
+        <svg className="devant__large" viewBox="-30 -27 60 44" aria-hidden="true">
+          <ellipse cy={7} rx={24} ry={8} fill="var(--c-case-bleue)" stroke="var(--c-nuit)" strokeWidth={2.4} />
+          <g transform="translate(0 6) scale(1.3)"><Pousse couleur={`var(--j-${moi.couleur})`} /></g>
+        </svg>
+      ),
+      principal: graine && reponse("graine", { libelle: <Achat mot="Acheter une Graine" prix={prix} reste={graine.disponible && moi.pieces - prix} />, etiquette: `Acheter une Graine, ${pluriel(prix, "pièce", "pièces")}`, desactivee: !graine.disponible }),
     },
-    <div className="halte">
-      <svg className="halte__pousse" viewBox="-30 -30 60 48" aria-hidden="true">
-        <ellipse cy={7} rx={20} ry={8} fill="var(--c-case-bleue)" stroke="var(--c-nuit)" strokeWidth={2.4} />
-        <g transform="translate(0 6) scale(1.15)"><Pousse couleur={`var(--j-${moi.couleur})`} /></g>
-      </svg>
-      <p className="halte__phrase">{OBJET.graine.effet}</p>
-      {graine && !graine.disponible ? (
-        <p className="halte__phrase halte__refus"><Icone nom="alerte" />{insecables(graine.raison ?? "Pas disponible")}.</p>
-      ) : (
-        <p className="halte__phrase halte__phrase--calme">Il te restera {pluriel(moi.pieces - prix, "pièce", "pièces")}.</p>
-      )}
-    </div>,
+    graine && !graine.disponible && <p className="refus"><Icone nom="alerte" />{insecables(graine.raison ?? "Pas disponible")}.</p>,
   );
 }
 
@@ -110,8 +110,8 @@ function Lunette({ attraction, etat, moi, montre, enCours, reponse, cadre }: Pro
   const nom = option?.quartier && LIBELLE_QUARTIER[option.quartier];
   return cadre(
     {
-      phrase: nom ? `Le Blink part vers ${nom}. Il te restera ${pluriel(moi.pieces - prix, "pièce", "pièces")}.` : undefined,
-      principal: reponse(option?.id ?? "", { libelle: <>Envoyer<Prix n={prix} /></>, etiquette: nom ? `Envoyer le Blink vers ${nom}, ${pluriel(prix, "pièce", "pièces")}` : "Envoyer le Blink", desactivee: !option }),
+      phrase: nom ? `Le Blink part vers ${nom}.` : undefined,
+      principal: reponse(option?.id ?? "", { libelle: <Achat mot="Envoyer" prix={prix} reste={!!option && moi.pieces - prix} />, etiquette: nom ? `Envoyer le Blink vers ${nom}, ${pluriel(prix, "pièce", "pièces")}` : "Envoyer le Blink", desactivee: !option }),
     },
     <div className="halte__carte">
       <CartePartie
@@ -140,27 +140,24 @@ function Pie({ attraction, etat, moi, enCours, reponse, cadre }: PropsPanneau) {
   const c = choix.find((x) => x.butin === butin);
   if (!c) {
     return cadre(
-      {},
-      <>
-        <div className="halte halte--pie"><LaPie className="halte__pie" /></div>
-        <div className="offres" role="group" aria-label={"Que chiper\u00A0?"}>
-          {choix.map((x) => (
-            <Ligne
-              key={x.butin}
-              debut={<span className="halte__butin">{x.butin === "blink" ? <Blink largeur={56} /> : <Piece taille={48} />}</span>}
-              titre={x.butin === "blink" ? "Un Blink" : "Des pièces"}
-              detail={x.raison !== null ? insecables(x.raison) : (x.butin === "blink" ? undefined : `${plusGrosButin(x.victimes)}, gratuit`)}
-              fin={x.prix > 0 ? <Prix n={x.prix} /> : undefined}
-              desactivee={x.raison !== null || enCours !== null}
-              surAppui={() => {
-                vibrer(20);
-                setButin(x.butin);
-                setVise(null);
-              }}
-            />
-          ))}
-        </div>
-      </>,
+      { scene: <LaPie /> },
+      <div className="offres" role="group" aria-label={"Que chiper\u00A0?"}>
+        {choix.map((x) => (
+          <Ligne
+            key={x.butin}
+            debut={<span className="offres__butin">{x.butin === "blink" ? <Blink largeur={56} /> : <Piece taille={48} />}</span>}
+            titre={x.butin === "blink" ? "Un Blink" : "Des pièces"}
+            detail={x.raison !== null ? insecables(x.raison) : (x.butin === "blink" ? undefined : `${plusGrosButin(x.victimes)}, gratuit`)}
+            fin={x.prix > 0 ? <Prix n={x.prix} /> : undefined}
+            desactivee={x.raison !== null || enCours !== null}
+            surAppui={() => {
+              vibrer(20);
+              setButin(x.butin);
+              setVise(null);
+            }}
+          />
+        ))}
+      </div>,
     );
   }
   const option = c.victimes.find((o) => o.id === vise && o.disponible);
@@ -169,12 +166,14 @@ function Pie({ attraction, etat, moi, enCours, reponse, cadre }: PropsPanneau) {
   return cadre(
     {
       titre: "À qui\u00A0?",
-      phrase: c.butin === "blink" ? `Un Blink pour ${pluriel(c.prix, "pièce", "pièces")}. Il te restera ${pluriel(moi.pieces - c.prix, "pièce", "pièces")}.` : `${plusGrosButin(c.victimes)}, gratuit`,
-      principal: reponse(option?.id ?? "", { libelle: lui ? <>Chiper {prise}{c.prix > 0 && <Prix n={c.prix} />}</> : "Choisis un joueur", etiquette: lui ? `Chiper ${prise} à ${lui.pseudo}${c.prix > 0 ? `, ${pluriel(c.prix, "pièce", "pièces")}` : ""}` : undefined, desactivee: !option }),
+      phrase: c.butin === "blink" ? `Un Blink pour ${pluriel(c.prix, "pièce", "pièces")}` : `${plusGrosButin(c.victimes)}, gratuit`,
+      regard: "malin",
+      scene: c.victimes.length <= 4 && (c.butin === "blink" ? <Blink largeur={150} /> : <Piece taille={130} />),
+      principal: reponse(option?.id ?? "", { libelle: !lui ? "Chiper" : c.prix > 0 ? <Achat mot="Chiper" prix={c.prix} reste={moi.pieces - c.prix} /> : `Chiper ${prise}`, etiquette: lui ? `Chiper ${prise} à ${lui.pseudo}${c.prix > 0 ? `, ${pluriel(c.prix, "pièce", "pièces")}` : ""}` : "Choisis un joueur", desactivee: !option }),
       secondaire: { libelle: "Retour", desactivee: enCours !== null, surAppui: () => setButin(null) },
     },
-    <div className="cibles cibles--grandes" role="group" aria-label="Joueurs">
-      {c.victimes.map((o) => <Victime key={o.id} option={o} butin={c.butin} joueur={etat.joueurs.find((j) => j.id === o.joueurId)} choisie={o.id === vise} bloque={enCours !== null} surAppui={() => setVise(o.id)} />)}
+    <div className="cibles" role="group" aria-label="Joueurs">
+      {c.victimes.map((o, i) => <Victime key={o.id} delai={((i + 1) * 0.37) % 1} regard={regardCible(i, c.victimes.findIndex((v) => v.id === vise), c.victimes.length)} option={o} butin={c.butin} joueur={etat.joueurs.find((j) => j.id === o.joueurId)} choisie={o.id === vise} bloque={enCours !== null} surAppui={() => setVise(o.id)} />)}
     </div>,
   );
 }
@@ -182,13 +181,13 @@ function Pie({ attraction, etat, moi, enCours, reponse, cadre }: PropsPanneau) {
 /** « 5 pièces » : le butin annoncé par le serveur chez la victime la mieux pourvue. */
 const plusGrosButin = (victimes: readonly OptionAttraction[]): string => victimes.filter((o) => o.disponible && o.detail).map((o) => o.detail!).sort((a, b) => parseInt(b, 10) - parseInt(a, 10))[0] ?? "Des pièces";
 
-function Victime({ option: o, butin, joueur: j, choisie, bloque, surAppui }: { option: OptionAttraction; butin: Butin; joueur: JoueurPublic | undefined; choisie: boolean; bloque: boolean; surAppui: () => void }) {
+function Victime({ delai, regard, option: o, butin, joueur: j, choisie, bloque, surAppui }: { delai: number; regard: Regard; option: OptionAttraction; butin: Butin; joueur: JoueurPublic | undefined; choisie: boolean; bloque: boolean; surAppui: () => void }) {
   if (!j) return null;
   const avoir = butin === "blink" ? pluriel(j.blinks, "Blink", "Blinks") : pluriel(j.pieces, "pièce", "pièces");
   return (
     <Tuile
       classe="cible"
-      visuel={<Pion astre={j.astre} couleur={j.couleur} taille={56} vivant={false} estompe={!o.disponible} />}
+      visuel={<Pion astre={j.astre} couleur={j.couleur} taille={64} delai={delai} estompe={!o.disponible} regard={o.disponible ? regard : undefined} />}
       nom={j.pseudo}
       detail={o.disponible ? butin === "blink" ? <><Blink largeur={26} />{j.blinks}</> : <><Piece taille={18} />{j.pieces}</> : (o.raison ?? "Impossible")}
       etiquette={`${j.pseudo}, ${o.disponible ? avoir : (o.raison ?? "impossible")}`}
@@ -209,17 +208,18 @@ function Cueillette({ attraction, reponse, cadre }: PropsPanneau) {
   return cadre(
     {
       phrase: `${pluriel(restent, "pomme", "pommes")}, dont une véreuse\u00A0: elle vide ton panier.`,
+      // Plus le panier est lourd, moins il est tranquille.
+      regard: c.panier > 0 ? "surpris" : "bas",
+      scene: (
+        <span className="panier" role="img" aria-label={`Dans ton panier\u00A0: ${pluriel(c.panier, "pièce", "pièces")}`}>
+          <b key={c.panier} className="bp-chiffre">{c.panier > 0 && "+"}{c.panier}</b><Piece taille={64} />
+        </span>
+      ),
       principal: reponse("cueillir", { libelle: garder ? "Encore une" : "Cueillir" }),
       secondaire: garder ? reponse("garder", { libelle: "Je garde" }) : undefined,
     },
-    <div className="halte">
-      <p className="panier" role="img" aria-label={`Dans ton panier\u00A0: ${pluriel(c.panier, "pièce", "pièces")}`}>
-        <Piece taille={56} />
-        <b>{c.panier}</b>
-      </p>
-      <div className="pommes" aria-hidden="true">
-        {Array.from({ length: c.pommes }, (_, i) => <Pomme key={i} cueillie={i >= restent} />)}
-      </div>
+    <div className="pommes" aria-hidden="true">
+      {Array.from({ length: c.pommes }, (_, i) => <Pomme key={i} cueillie={i >= restent} />)}
     </div>,
   );
 }
@@ -245,25 +245,29 @@ export function Duel({ action, etat, moi }: { action: Extract<ActionAttendue, { 
   const lance = action.deJaLance;
   const parti = enCours !== null;
   const aLance = (j: JoueurPublic) => (j.id === moi.id ? lance || parti : etat.duel?.valeurs[j.id] !== undefined);
+  const enjeu = `Duel contre ${lui?.pseudo ?? "un joueur"}\u00A0: ${pluriel(action.mise, "pièce", "pièces")}`;
+  const faceAFace = (
+    <div className="duel" role="img" aria-label={lui ? `${lui.pseudo}\u00A0: ${aLance(lui) ? "dé lancé" : "n’a pas encore lancé"}` : "Duel"}>
+      {[moi, lui].map((j) => j && (
+        <span key={j.id} className={`duel__joueur ${aLance(j) ? "duel__joueur--lance" : ""}`}>
+          <PionJoueur joueur={j} coche={aLance(j)} delai={j.id === moi.id ? 0 : 0.37} regard={j.id === moi.id ? "droite" : "gauche"} />
+        </span>
+      ))}
+    </div>
+  );
+  if (lance) return <EcranCentre variante="envoye" titre="Regarde la télé" visuel={faceAFace}><span className="sr-only">{enjeu}</span></EcranCentre>;
+  // Celui qui est attaqué n’attendait rien : on l’appelle. L’attaquant sort de son propre dé, il lit l’enjeu.
+  const appele = etat.duel?.defenseurId === moi.id;
   return (
     <DemandeAction
       cle={`duel:${etat.tour}:${action.adversaireId}`}
       inerte={!enLigne}
-      titre={lance ? "Regarde la télé" : undefined}
-      phrase={`Duel contre ${lui?.pseudo ?? "un joueur"}\u00A0: ${pluriel(action.mise, "pièce", "pièces")}`}
-      detail="Le plus grand dé gagne."
-      visuel={
-        <div className="duel" role="img" aria-label={lui ? `${lui.pseudo}\u00A0: ${aLance(lui) ? "dé lancé" : "n’a pas encore lancé"}` : "Duel"}>
-          {[moi, lui].map((j) => j && (
-            <span key={j.id} className={`duel__joueur ${aLance(j) ? "duel__joueur--lance" : ""}`}>
-              <Pion astre={j.astre} couleur={j.couleur} taille={84} vivant={false} />
-              {aLance(j) && <span className="duel__coche"><Icone nom="coche" taille={22} /></span>}
-            </span>
-          ))}
-        </div>
-      }
+      titre={appele ? undefined : enjeu}
+      phrase={appele ? enjeu : "Le plus grand dé gagne."}
+      detail={appele && "Le plus grand dé gagne."}
+      visuel={faceAFace}
     >
-      {!lance && <div className="demande-de"><BoutonDe nom="Lancer le dé du duel" parti={parti} surLancer={() => envoyer("de", { type: "lancer_de" })} /></div>}
+      <div className="demande-de"><BoutonDe nom="Lancer le dé du duel" parti={parti} surLancer={() => envoyer("de", { type: "lancer_de" })} /></div>
     </DemandeAction>
   );
 }

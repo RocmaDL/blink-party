@@ -2,12 +2,15 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { ActionJoueur, EtatPublic, JoueurPublic, MessagesClient } from "@blink/shared";
-import { Blink, Casquette, Piece, Pion } from "../da";
+import { Icone } from "../composants";
+import { Blink, Casquette, Piece, type Regard } from "../da";
+import { pluriel } from "../lib/format";
 
 export type Envoyer = <K extends keyof MessagesClient>(type: K, message?: MessagesClient[K]) => void;
 
+/** Son téléphone est à sa couleur. Le blanc de la lune se confondrait avec le papier : il fonce un peu en grand aplat. */
 export function styleJoueur(couleur: JoueurPublic["couleur"] | null): CSSProperties {
-  return { ["--joueur" as string]: couleur ? `var(--j-${couleur})` : "var(--j-ciel)" } as CSSProperties;
+  return { ["--joueur" as string]: couleur === "lune" ? "var(--j-lune-fond)" : `var(--j-${couleur ?? "ciel"})` } as CSSProperties;
 }
 
 // ---------- Vibration ----------
@@ -71,21 +74,18 @@ export function useEnvoi(cle: string): { enCours: string | null; envoyer: (quoi:
 
 export type Envoi = ReturnType<typeof useEnvoi>;
 
-// ---------- Bandeau ----------
+// ---------- En-tête ----------
 
-/** Au lobby : l’astre, le pseudo et la casquette. En partie : l’astre, les Blinks et les pièces, rien d’autre. */
+/** Posé sur la couleur du joueur, sans cadre. Au lobby : son pseudo, et sa casquette. En partie : ses Blinks et ses pièces. À droite, la carte et le menu. */
 export function Entete({ joueur, capitaine, actions, compteurs }: { joueur: JoueurPublic; capitaine: boolean; actions?: ReactNode; compteurs?: ReactNode }) {
   return (
-    <header className={`bp-entete bp-entete--menu ${compteurs ? "bp-entete--jeu" : ""}`}>
-      <Pion astre={joueur.astre} couleur={joueur.couleur} taille={compteurs ? 48 : 40} vivant={false} />
+    <header className={`bp-entete ${compteurs ? "bp-entete--jeu" : ""}`}>
       <span className="bp-entete__identite">
         <span className="bp-entete__pseudo">{joueur.pseudo}</span>
-        {capitaine && !compteurs && <Casquette taille={26} />}
+        {capitaine && !compteurs && <Casquette taille={32} />}
       </span>
-      <span className="bp-entete__droite">
-        {compteurs}
-        {actions}
-      </span>
+      {compteurs}
+      <span className="bp-entete__droite">{actions}</span>
     </header>
   );
 }
@@ -95,44 +95,36 @@ export function Compteurs({ joueur, pieces = joueur.pieces }: { joueur: JoueurPu
   return (
     <span className="tel__compteurs" role="group" aria-label="Tes compteurs">
       <span className="bp-compteur" role="img" aria-label={`Blinks\u00A0: ${joueur.blinks}`}>
-        <Blink largeur={30} />{joueur.blinks}
+        <Blink largeur={40} /><b key={joueur.blinks} className="bp-chiffre">{joueur.blinks}</b>
       </span>
       <span className="bp-compteur" role="img" aria-label={`Pièces\u00A0: ${pieces}`}>
-        <Piece taille={24} />
-        <span key={pieces} className="compteur-bouge">{pieces}</span>
+        <Piece taille={30} /><b key={pieces} className="bp-chiffre">{pieces}</b>
       </span>
     </span>
-  );
-}
-
-// ---------- Mise en page d’une action ----------
-
-/**
- * Écran d’un moment calme : une phrase dans la couleur du joueur, en haut, et ce qu’il y a à voir dessous. Quand le jeu attend
- * une réponse, c’est `DemandeAction` (bibliothèque). Aucun compte à rebours sur le parcours : c’est la table qui presse.
- */
-export function EcranAction({ titre, sousTitre, centre = false, children }: { titre: ReactNode; sousTitre?: ReactNode; centre?: boolean; children: ReactNode }) {
-  const { enLigne } = useContext(LienContexte);
-  return (
-    <div className="tel__corps action">
-      <div className="action__question">
-        <h1>{titre}</h1>
-        {sousTitre && <p>{sousTitre}</p>}
-      </div>
-      <div className={`action__reponses ${centre ? "action__reponses--centre" : ""}`} inert={!enLigne}>
-        {children}
-      </div>
-    </div>
   );
 }
 
 /** Un prix, avec sa pièce : le même dessin partout. */
 export const Prix = ({ n }: { n: number }) => <span className="prix-tel"><Piece taille={22} />{n}</span>;
 
+/** Le bouton d’un achat montre l’après : ce qu’il coûte et ce qui restera. `reste` faux : on ne peut pas encore acheter. */
+export const Achat = ({ mot, prix, reste }: { mot: string; prix: number; reste: number | false }) => (
+  <span className="achat"><span>{mot}<Prix n={prix} /></span>{reste !== false && reste >= 0 && <small>Il te restera {pluriel(reste, "pièce", "pièces")}</small>}</span>
+);
+
 /** L’image d’un objet : le même modèle que sur l’étal de la télé. Le nom est toujours écrit à côté ou dit par le bouton. */
 export { ImageObjet } from "../da/objet";
 
-/** Une tuile : un dessin, un nom, un détail. Objets, étal de la boutique et joueurs à viser ont la même. */
+/** Où regarde le n° `i` de `n` joueurs à viser : en l’air, vers ce qui les menace, puis vers celui qu’on vise, qui sursaute. */
+export function regardCible(i: number, vise: number, n: number): Regard {
+  if (vise < 0) return "haut";
+  if (i === vise) return "surpris";
+  const colonnes = n > 4 ? 3 : 2;
+  const rangs = Math.floor(i / colonnes) - Math.floor(vise / colonnes);
+  return rangs < 0 ? "bas" : rangs > 0 ? "haut" : i < vise ? "droite" : "gauche";
+}
+
+/** Une tuile : un dessin, un nom, un détail. Pour les joueurs à viser. Choisie, elle prend ma couleur et une coche. */
 export function Tuile({ visuel, nom, detail, choisie, eteinte = false, attente = false, desactivee, classe = "", etiquette, surAppui }: { visuel: ReactNode; nom?: ReactNode; detail?: ReactNode; choisie?: boolean; eteinte?: boolean; attente?: boolean; desactivee?: boolean; classe?: string; etiquette?: string; surAppui: () => void }) {
   return (
     <button
@@ -150,6 +142,7 @@ export function Tuile({ visuel, nom, detail, choisie, eteinte = false, attente =
       <span className="tuile__visuel" aria-hidden="true">{visuel}</span>
       {nom && <span className="tuile__nom">{nom}</span>}
       {detail && <span className="tuile__detail">{detail}</span>}
+      {(choisie || attente) && <span className="tuile__coche" aria-hidden="true"><Icone nom="coche" taille={18} /></span>}
     </button>
   );
 }
@@ -163,7 +156,7 @@ export function JaugeBlink({ joueur }: { joueur: JoueurPublic }) {
   return (
     <div className="jauge-blink" role="img" aria-label={manque <= 0 ? `Tu as assez de pièces pour un Blink\u00A0: il coûte ${prix}` : `Ton prochain Blink coûte ${prix} pièces, il t’en manque ${manque}`}>
       <span className="jauge-blink__barre"><i style={{ transform: `scaleX(${part})` }} /></span>
-      <span className="jauge-blink__prix"><Piece taille={22} />{prix}</span>
+      <span className="jauge-blink__prix"><Piece taille={22} />{Math.min(joueur.pieces, prix)}/{prix}</span>
       <Blink largeur={44} />
     </div>
   );

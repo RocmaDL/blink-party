@@ -1,13 +1,19 @@
 /* La pause (Capitaine ou outil de secours) et les corrections annoncées. Tout le reste vient des composants. */
 
-/* Sous les paupières et le bandeau « Reconnexion… », au-dessus de tout écran de jeu. */
-.secours-pause-tele { position: absolute; inset: 0; z-index: calc(var(--z-paupieres) - 2); padding: var(--tv-marge-y) var(--tv-marge-x); background: var(--c-outremer); }
-/* En haut, entre le classement du plateau et le minuteur d’un mini-jeu : le bas de la télé dit qui joue. */
-.secours-annonces { position: absolute; left: 640px; right: 230px; top: var(--tv-marge-y); z-index: calc(var(--z-paupieres) - 1); display: flex; flex-direction: column; align-items: center; gap: var(--e-3); pointer-events: none; }
-.secours-annonces--pause { left: var(--tv-marge-x); right: var(--tv-marge-x); top: auto; bottom: var(--tv-marge-y); }
+/* Sous les paupières et « Reconnexion… », au-dessus de tout écran de jeu. La télé ferme l’œil : la pause descend comme une paupière,
+   et remonte quand on reprend (tele.css). */
+.secours-pause-tele { position: absolute; inset: 0; z-index: calc(var(--z-paupieres) - 2); padding: 206px var(--tv-marge-x); background: var(--sol); animation: secours-ferme 460ms var(--courbe-feuille) backwards; }
+@keyframes secours-ferme { from { transform: translateY(calc(-100% - 160px)); } }
+.bp-tele .secours-pause-tele .tele-titre { font-size: var(--tv-affiche); }
+.bp-tele .secours-pause-tele .tele-consigne { margin-top: var(--e-5); }
+/* Ils dorment : une respiration deux fois plus lente. */
+.secours-pause-tele .bp-colline__joueur > .bp-pion-joueur { animation-duration: 3.4s; }
+.secours-pause-tele__reves { position: absolute; left: var(--e-7); right: var(--e-7); bottom: 330px; height: 0; }
+.secours-pause-tele__reves i { position: absolute; bottom: 0; margin-left: 56px; font: 800 96px/1 var(--police-titre); animation: secours-reve 4.2s var(--retard) ease-out infinite backwards; }
+@keyframes secours-reve { from { transform: scale(0.2) rotate(-16deg); opacity: 0; } 25% { opacity: 1; } 70% { opacity: 1; } to { transform: translate(70px, -190px) rotate(14deg); opacity: 0; } }
+/* Une correction prend la bande du bas (tele.css). En pause, l’équipe dort en bas : elle s’ouvre dans le ciel. */
+.secours-annonces--pause { position: absolute; z-index: calc(var(--z-paupieres) - 1); left: var(--tv-marge-x); right: var(--tv-marge-x); top: var(--tv-marge-y); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .secours-pause-tele { animation: none; } .secours-pause-tele__reves { display: none; } }
 
-/* Au téléphone, le bandeau du joueur reste au-dessus : son menu permet encore de quitter. */
-.secours-pause-tel { position: absolute; inset: 0; z-index: 45; display: flex; flex-direction: column; background: var(--c-nuit); }
-.secours-pause-tel__texte { flex: 1; min-height: 0; display: flex; }
-.secours-pause-tel__bas { padding: var(--e-4) var(--e-4) calc(var(--e-5) + env(safe-area-inset-bottom)); }
-.tel:has(> .secours-pause-tel) > .bp-entete--menu { z-index: 46; }
+/* Au téléphone, l’en-tête du joueur reste au-dessus : son menu permet encore de quitter. */
+.secours-pause-tel { position: absolute; inset: 0; z-index: 45; display: flex; padding-top: calc(56px + env(safe-area-inset-top)); background: var(--joueur); }

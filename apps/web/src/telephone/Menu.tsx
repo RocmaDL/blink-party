@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Icone, Interrupteur, Presence } from "../composants";
 
 export interface PropsMenuBandeau {
   /** Vrai pendant le lobby : « Inviter quelqu’un » et « Changer mon profil » n’existent qu’alors. */
@@ -17,46 +18,29 @@ export interface PropsMenuBandeau {
   surDonnerRang?: () => void;
   /** Capitaine seulement : état du son de la télé et bascule (absent = pas d’entrée dans le menu). */
   sonTele?: { actif: boolean; basculer: () => void };
-  /** Prévient le parent que le menu s’ouvre ou se ferme. */
-  surChangement?: (ouvert: boolean) => void;
 }
 
-function Entree({ onClick, children, danger = false }: { onClick: () => void; children: ReactNode; danger?: boolean }) {
-  return (
-    <button type="button" role="menuitem" className={`menu-tel__entree ${danger ? "menu-tel__entree--danger" : ""}`} onClick={onClick}>
-      {children}
-    </button>
-  );
+/** Les entrées, bascules comprises. */
+const ENTREES = '[role^="menuitem"]';
+
+function Entree({ onClick, children, classe = "" }: { onClick: () => void; children: ReactNode; classe?: string }) {
+  return <button type="button" role="menuitem" className={`menu-tel__entree ${classe}`} onClick={onClick}>{children}</button>;
 }
 
-/** Menu du bandeau : bouton rond de 48 × 48 px (trois points) qui ouvre une liste accessible. */
-export function MenuBandeau({ lobby, pleinEcranPossible, surInviter, surPleinEcran, surProfil, surQuitter, surPause, surDonnerRang, sonTele, surChangement }: PropsMenuBandeau) {
+/** Menu du bandeau : trois points, 48 × 48 px. Une paupière de papier descend du haut de l’écran ; un appui à côté la relève. */
+export function MenuBandeau({ lobby, pleinEcranPossible, surInviter, surPleinEcran, surProfil, surQuitter, surPause, surDonnerRang, sonTele }: PropsMenuBandeau) {
   const [ouvert, setOuvert] = useState(false);
   const bouton = useRef<HTMLButtonElement>(null);
   const liste = useRef<HTMLDivElement>(null);
   const id = useId();
 
-  const changer = (valeur: boolean) => {
-    setOuvert(valeur);
-    surChangement?.(valeur);
-  };
   const fermer = (rendreFocus = true) => {
-    changer(false);
+    setOuvert(false);
     if (rendreFocus) bouton.current?.focus();
   };
 
   useEffect(() => {
-    if (!ouvert) return;
-    liste.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
-    const dehors = (event: PointerEvent) => {
-      const cible = event.target as Node;
-      if (liste.current?.contains(cible) || bouton.current?.contains(cible)) return;
-      setOuvert(false);
-      surChangement?.(false);
-    };
-    document.addEventListener("pointerdown", dehors);
-    return () => document.removeEventListener("pointerdown", dehors);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (ouvert) liste.current?.querySelector<HTMLElement>(ENTREES)?.focus({ preventScroll: true });
   }, [ouvert]);
 
   const surClavier = (event: React.KeyboardEvent) => {
@@ -72,7 +56,7 @@ export function MenuBandeau({ lobby, pleinEcranPossible, surInviter, surPleinEcr
     }
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp" && event.key !== "Home" && event.key !== "End") return;
     event.preventDefault();
-    const entrees = [...(liste.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const entrees = [...(liste.current?.querySelectorAll<HTMLElement>(ENTREES) ?? [])];
     if (!entrees.length) return;
     const courant = entrees.indexOf(document.activeElement as HTMLElement);
     let suivant = courant;
@@ -84,7 +68,7 @@ export function MenuBandeau({ lobby, pleinEcranPossible, surInviter, surPleinEcr
   };
 
   const choisir = (action: () => void) => () => {
-    changer(false);
+    setOuvert(false);
     action();
   };
 
@@ -93,36 +77,39 @@ export function MenuBandeau({ lobby, pleinEcranPossible, surInviter, surPleinEcr
       <button
         ref={bouton}
         type="button"
-        className="menu-tel__bouton"
+        className="bouton-entete"
         data-menu-bouton=""
         aria-label="Menu"
         aria-haspopup="menu"
         aria-expanded={ouvert}
         aria-controls={ouvert ? id : undefined}
-        onClick={() => changer(!ouvert)}
+        onClick={() => setOuvert(!ouvert)}
       >
-        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-          <circle cx="12" cy="5" r="2.4" fill="currentColor" />
-          <circle cx="12" cy="12" r="2.4" fill="currentColor" />
-          <circle cx="12" cy="19" r="2.4" fill="currentColor" />
-        </svg>
+        {ouvert ? <Icone nom="croix" taille={30} /> : (
+          <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+            <circle cx="12" cy="4.4" r="2.9" fill="currentColor" />
+            <circle cx="12" cy="12" r="2.9" fill="currentColor" />
+            <circle cx="12" cy="19.6" r="2.9" fill="currentColor" />
+          </svg>
+        )}
       </button>
-      {ouvert && (
-        <div ref={liste} id={id} role="menu" aria-label="Menu de la partie" className="menu-tel__liste">
-          {surPause && <Entree onClick={choisir(surPause)}>Mettre en pause</Entree>}
-          {lobby && <Entree onClick={choisir(surInviter)}>Inviter quelqu’un</Entree>}
-          {sonTele && (
-            <button type="button" role="menuitemcheckbox" aria-checked={sonTele.actif} className="menu-tel__entree menu-tel__entree--bascule" onClick={sonTele.basculer}>
-              <span>Son de la télé</span>
-              <span className="menu-tel__etat">{sonTele.actif ? "Activé" : "Coupé"}</span>
-            </button>
-          )}
-          {pleinEcranPossible && <Entree onClick={choisir(surPleinEcran)}>Plein écran</Entree>}
-          {lobby && <Entree onClick={choisir(surProfil)}>Changer mon profil</Entree>}
-          {surDonnerRang && <Entree onClick={choisir(surDonnerRang)}>Changer de Capitaine</Entree>}
-          <Entree danger onClick={choisir(surQuitter)}>Quitter la partie</Entree>
-        </div>
-      )}
+      <Presence>
+        {ouvert && (
+          <>
+            {/* Il prend l’appui : sans lui, fermer le menu au-dessus de « Lancer la partie » la lançait. */}
+            <div className="menu-tel__voile" onClick={() => fermer()} />
+            <div ref={liste} id={id} role="menu" tabIndex={-1} aria-label="Menu de la partie" className="menu-tel__liste bp-papier">
+              {surPause && <Entree onClick={choisir(surPause)}>Mettre en pause</Entree>}
+              {lobby && <Entree onClick={choisir(surInviter)}>Inviter quelqu’un</Entree>}
+              {sonTele && <Interrupteur role="menuitemcheckbox" className="menu-tel__entree" actif={sonTele.actif} surChange={sonTele.basculer}>Son de la télé</Interrupteur>}
+              {pleinEcranPossible && <Entree onClick={choisir(surPleinEcran)}>Plein écran</Entree>}
+              {lobby && <Entree onClick={choisir(surProfil)}>Changer mon profil</Entree>}
+              {surDonnerRang && <Entree onClick={choisir(surDonnerRang)}>Changer de Capitaine</Entree>}
+              <Entree classe="menu-tel__entree--quitter" onClick={choisir(surQuitter)}>Quitter la partie</Entree>
+            </div>
+          </>
+        )}
+      </Presence>
     </div>
   );
 }

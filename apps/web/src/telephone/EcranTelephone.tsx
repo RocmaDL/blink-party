@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ActionAttendue, AttractionPublique, EtatPrive, EtatPublic, JoueurPublic } from "@blink/shared";
 import Link from "next/link";
-import { Bouton, EcranCentre, Icone, Message } from "../composants";
-import { Mira } from "../da";
+import { Bouton, EcranCentre, Feuille, Icone, Moi, PionJoueur, Presence } from "../composants";
+import { Casquette, Mira, type Regard } from "../da";
 import { trouverMiniJeu } from "../mini-jeux";
 import { prechargerMiniJeux } from "../mini-jeux/rendu";
 import type { StatutSalle, VueMiniJeu, ErreurServeur } from "../lib/salle";
@@ -18,7 +18,7 @@ import { Compteurs, Entete, LienContexte, styleJoueur, type Envoyer, type Lien }
 import { useClavier, useHorsReseau, usePrechargerObjets } from "./ecran";
 import { RangFinal } from "./Fin";
 import { FeuilleInvitation, partagerNatif } from "./Invitation";
-import { Attente, Dialogue } from "./Lobby";
+import { Attente } from "./Lobby";
 import { MenuBandeau } from "./Menu";
 import { AchatBlink, Halte } from "./Demandes";
 import { DeOrdre, MonTour } from "./MonTour";
@@ -32,7 +32,7 @@ import { actionAffichable, creerVibreur, estMonTour, mainAuTelephone, type Vibre
 import { construireInvitation } from "../lib/invitation";
 import { ConfieTelephone, PauseTelephone } from "../secours/Pause";
 import { candidatsCapitaine } from "../lib/capitaine";
-import { insecables } from "../lib/format";
+import { de, insecables } from "../lib/format";
 import { useDepart } from "../lib/horloge";
 import { OBJET } from "../lib/libelles";
 import { debloquerSon, jouer } from "../lib/son";
@@ -65,6 +65,16 @@ function faireVibrer(ms: number): void {
   }
 }
 
+/** Ce que dit le téléphone, pas le jeu (réseau, refus, rang) : une paupière de papier baissée sur l’en-tête. Le titre dessous reste lisible, la carte et le menu restent devant. */
+function Paupiere({ signe, erreur = false, children }: { signe: ReactNode; erreur?: boolean; children: ReactNode }) {
+  return (
+    <p className="tel-paupiere" role={erreur ? "alert" : "status"}>
+      <span className="tel-paupiere__signe" aria-hidden="true">{signe}</span>
+      <span>{children}</span>
+    </p>
+  );
+}
+
 function ToastErreur({ erreur }: { erreur: ErreurServeur | null }) {
   const [masque, setMasque] = useState<number | null>(null);
   useEffect(() => {
@@ -72,16 +82,12 @@ function ToastErreur({ erreur }: { erreur: ErreurServeur | null }) {
     const id = setTimeout(() => setMasque(erreur.n), 4500);
     return () => clearTimeout(id);
   }, [erreur]);
-  if (!erreur || masque === erreur.n) return null;
-  return (
-    <div className="tel__toast">
-      <Message key={erreur.n} variante="erreur">{insecables(erreur.message)}</Message>
-    </div>
-  );
+  return <Presence>{erreur && masque !== erreur.n && <Paupiere key={erreur.n} erreur signe={<Icone nom="alerte" />}>{insecables(erreur.message)}</Paupiere>}</Presence>;
 }
 
 /** Le rang passe d’un autre joueur à celui-ci : où sont les commandes. Rien pour le premier Capitaine du lobby. */
-function ToastCapitaine({ capitaineId, moi }: { capitaineId: string | null; moi: string }) {
+function ToastCapitaine({ capitaineId, joueur }: { capitaineId: string | null; joueur: JoueurPublic }) {
+  const moi = joueur.id;
   const [avant, setAvant] = useState(capitaineId);
   const [montre, setMontre] = useState(false);
   if (capitaineId !== avant) {
@@ -93,26 +99,29 @@ function ToastCapitaine({ capitaineId, moi }: { capitaineId: string | null; moi:
     const id = setTimeout(() => setMontre(false), 6000);
     return () => clearTimeout(id);
   }, [montre]);
-  if (!montre) return null;
-  return (
-    <div className="tel__toast">
-      <Message>Te voilà Capitaine{"\u00A0"}: tes commandes sont dans le menu, en haut à droite.</Message>
-    </div>
-  );
+  return <Presence>{montre && <Paupiere signe={<Casquette taille={44} />}><b>Te voilà Capitaine</b>Tes commandes sont dans le menu<span className="sr-only">, en haut à droite</span>.</Paupiere>}</Presence>;
 }
 
-/** Écran hors partie : un message, une action au plus. */
-function EcranSimple({ titre, texte, action }: { titre: string; texte?: string; action?: ReactNode }) {
+/** La barre du navigateur prend la couleur du joueur, comme le haut de l’écran. */
+function BarreNavigateur({ couleur }: { couleur: string }) {
+  useEffect(() => {
+    const barre = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    const haut = document.querySelector(".bp-tel");
+    if (!barre || !haut) return;
+    const avant = barre.content;
+    barre.content = getComputedStyle(haut).backgroundColor;
+    return () => {
+      barre.content = avant;
+    };
+  }, [couleur]);
+  return null;
+}
+
+/** Écran hors partie : un message, une action au plus. Mon pion le dit avec ses yeux ; tant qu’il n’est pas connu, c’est Mira. */
+function EcranSimple({ titre, texte, action, joueur, regard }: { titre: string; texte?: string; action?: ReactNode; joueur?: JoueurPublic | null; regard?: Regard }) {
   return (
-    <main className="tel bp-tel">
-      <div className="tel__corps attente">
-        <div className="attente__centre">
-          <Mira taille={132} />
-          <h1>{titre}</h1>
-          {texte && <p className="attente__phrase">{texte}</p>}
-        </div>
-        {action && <div className="attente__bas">{action}</div>}
-      </div>
+    <main className="tel bp-tel" style={joueur ? styleJoueur(joueur.couleur) : undefined}>
+      <EcranCentre {...(joueur ? { joueur, regard } : { visuel: <Mira taille={200} /> })} titre={titre} bas={action}>{texte}</EcranCentre>
     </main>
   );
 }
@@ -145,11 +154,12 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
   const depart = useDepart({ sousPhase: action?.type === "mini_jeu" ? (etat?.sousPhase ?? null) : null, phaseFinA: etat?.phaseFinA ?? null, pause: etat?.pause }, maintenant);
   const { achats, demander } = useAchatsStation(action?.type === "station" ? action : null, prive ? etat : null);
 
-  // Feuille « Plein écran » : une seule fois, 5 s après « Embarquer », pendant le lobby, jamais par-dessus autre chose.
+  // Feuille « Plein écran » : une seule fois, 5 s après « Embarquer », pendant le lobby, jamais par-dessus autre chose : ni le
+  // profil qu’on modifie, ni une feuille que le lobby ou le menu tiennent eux-mêmes.
   const dejaVuSansBord = useRef(false);
   const etatFeuilles = useRef({ aProposer: false, lobby: false, autre: false });
   useEffect(() => {
-    etatFeuilles.current = { aProposer: pleinEcran.aProposer, lobby: !!enLobby, autre: confirmerDepart || choixRang || invitation || feuillePleinEcran };
+    etatFeuilles.current = { aProposer: pleinEcran.aProposer, lobby: !!enLobby, autre: edition || confirmerDepart || choixRang || invitation || feuillePleinEcran };
   });
   useEffect(() => {
     if (!aBord) {
@@ -160,7 +170,7 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
     dejaVuSansBord.current = false;
     const id = setTimeout(() => {
       const e = etatFeuilles.current;
-      if (e.aProposer && e.lobby && !e.autre) setFeuillePleinEcran(true);
+      if (e.aProposer && e.lobby && !e.autre && !document.querySelector('[role="dialog"], [role="menu"]')) setFeuillePleinEcran(true);
     }, 5000);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -275,37 +285,38 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
 
   const lien = useMemo<Lien>(() => ({ enLigne: !coupe, jeton, envoyer, maintenant }), [coupe, jeton, envoyer, maintenant]);
 
+  const moi = etat?.joueurs.find((j) => j.id === prive?.joueurId) ?? null;
   if (fermeeApresLePodium(statut, etat?.phase)) {
-    return <EcranSimple titre="La partie est terminée" texte="Pour rejouer, ouvre une nouvelle partie sur la télé." action={<Link className="bp-bouton bp-bouton--large" href="/j">Saisir un code</Link>} />;
+    return <EcranSimple joueur={moi} regard="dort" titre="La partie est terminée" texte="Pour rejouer, ouvre une nouvelle partie sur la télé." action={<Link className="bp-bouton bp-bouton--large" href="/j">Saisir un code</Link>} />;
   }
   if (statut === "introuvable") {
     return <EcranSimple titre="Cette partie n’existe plus" texte="Vérifie le code sur la télé." action={<Link className="bp-bouton bp-bouton--large" href="/j">Saisir un code</Link>} />;
   }
   if (statut === "retire") {
-    return <EcranSimple titre="Le Capitaine t’a retiré de la partie" action={<Bouton large onClick={rejoindre}>Rejoindre à nouveau</Bouton>} />;
+    return <EcranSimple joueur={moi} regard="decu" titre="Le Capitaine t’a retiré de la partie" action={<Bouton large onClick={rejoindre}>Rejoindre à nouveau</Bouton>} />;
   }
   if (statut === "ailleurs") {
-    return <EcranSimple titre="Partie ouverte dans un autre onglet" action={<Bouton large onClick={rejoindre}>Reprendre ici</Bouton>} />;
+    return <EcranSimple joueur={moi} regard="surpris" titre="Partie ouverte dans un autre onglet" action={<Bouton large onClick={rejoindre}>Reprendre ici</Bouton>} />;
   }
   if (statut === "parti") {
     const enPartie = !!etat && etat.phase !== "lobby";
-    return <EcranSimple titre="Tu as quitté la partie" texte={enPartie ? "Un bot joue à ta place." : undefined} action={enPartie ? undefined : <Bouton large onClick={rejoindre}>Rejoindre à nouveau</Bouton>} />;
+    return <EcranSimple joueur={moi} regard="dort" titre="Tu as quitté la partie" texte={enPartie ? "Un bot joue à ta place." : undefined} action={enPartie ? undefined : <Bouton large onClick={rejoindre}>Rejoindre à nouveau</Bouton>} />;
   }
   if (!prive && sansPlace(erreur?.code)) {
-    if (erreur?.code === "partie_pleine") return <EcranSimple titre="La partie est complète" texte={"Huit joueurs sont déjà à bord. Regarde la télé\u00A0: si une place se libère, elle s’ouvre ici."} />;
+    if (erreur?.code === "partie_pleine") return <EcranSimple titre="La partie est complète" texte="Regarde la télé. Si une place se libère, elle s’ouvre ici." />;
     if (enLobby) return <EcranSimple titre="Une nouvelle partie se prépare" action={<Bouton large onClick={rejoindre}>Rejoindre la partie</Bouton>} />;
-    return <EcranSimple titre="Tu regardes cette partie" texte={"Suis-la sur la télé. Garde cette page ouverte\u00A0: tu pourras rejoindre la prochaine."} />;
+    return <EcranSimple titre="Tu regardes cette partie" texte="Suis-la sur la télé. Garde cette page ouverte pour la prochaine." />;
   }
   if (!etat || !prive || !montre) {
     return <EcranSimple titre={statut === "reconnexion" ? "Reconnexion…" : "On te rejoint…"} />;
   }
 
-  const moi = etat.joueurs.find((j) => j.id === prive.joueurId) ?? null;
   const capitaine = prive.estCapitaine;
   const enJeu = etat.phase !== "lobby";
   const ecranProfil = !moi || action?.type === "profil" || edition;
 
-  const carteUtile = enJeu && !prive.confie && !etat.presentation && !!action && AVEC_CARTE.has(action.type) && plateauDe(etat) !== null;
+  const carteUtile = enJeu && !prive.confie && !etat.presentation && !etat.pause && !!action && AVEC_CARTE.has(action.type) && plateauDe(etat) !== null;
+  const carteDessus = carteUtile && carteOuverte;
 
   const attente = (j: JoueurPublic) => <AttenteTour etat={etat} prive={prive} moi={j} montre={montre} memoire={memoireCarte} onglet={onglet} surOnglet={setOnglet} paris={paris} />;
   let corps;
@@ -328,8 +339,6 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
     corps = <RangFinal etat={etat} moi={moi} capitaine={capitaine} envoyer={envoyer} enDirect={podiumEnDirect} />;
   } else if (prive.confie) {
     corps = <ConfieTelephone moi={moi} />;
-  } else if (carteUtile && carteOuverte) {
-    corps = <VueCarte etat={etat} montre={montre} moi={moi} memoire={memoireCarte} fermer={() => setCarteOuverte(false)} />;
   } else if (action?.type === "objet_gratuit") {
     corps = <ObjetGratuit action={action} prive={prive} etat={etat} />;
   } else if (action?.type === "cible") {
@@ -355,7 +364,7 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
     const mod = trouverMiniJeu(etat.miniJeu.id);
     corps = depart !== null ? (
       // Les trois dernières secondes de l’intro : le même décompte qu’à la télé, et où poser les yeux.
-      <EcranCentre surtitre={etat.miniJeu.nom} geant={depart} note={mod?.departAuTelephone ? "Ça commence ici." : "Regarde la télé."} />
+      <EcranCentre key={depart} variante="envoye" geant={depart} note={mod?.departAuTelephone ? "Ça commence ici" : "Regarde la télé"}><span className="sr-only">{etat.miniJeu.nom}</span></EcranCentre>
     ) : mod ? (
       <mod.Telephone vue={vueDuMiniJeu(vueMiniJeu, etat.miniJeu.id)} etat={etat} prive={prive} joueur={moi} maintenant={maintenant} envoyer={(message) => envoyer("miniJeu", { message })} />
     ) : (
@@ -372,12 +381,15 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
   }
 
   const ecranPlein = ecranProfil || etat.phase === "podium";
-  const essai = !ecranPlein && !etat.presentation && action?.type === "mini_jeu" && etat.miniJeu?.sousPhase === "entrainement";
-  const annonce = paris?.resultat ? direResultat(paris.resultat) : appelAParier ? `Tu peux parier sur le dé de ${etat.joueurs.find((j) => j.id === paris?.pari?.surJoueurId)?.pseudo ?? "ton voisin"}` : "";
+  const enClin = action?.type === "mini_jeu" && !etat.presentation && !ecranPlein;
+  const essai = enClin && etat.miniJeu?.sousPhase === "entrainement";
+  const parieSur = etat.joueurs.find((j) => j.id === paris?.pari?.surJoueurId)?.pseudo ?? "ton voisin";
+  const annonce = paris?.resultat ? direResultat(paris.resultat) : appelAParier ? `Tu peux parier sur le dé ${de(parieSur)}${parieSur}` : "";
 
   return (
     <LienContexte.Provider value={lien}>
-      <main ref={cadre} className={`tel bp-tel ${!enJeu && !ecranPlein ? "tel--lobby" : ""}`} style={styleJoueur(moi?.couleur ?? null)}>
+      <Moi value={moi}>
+      <main ref={cadre} className={`tel bp-tel ${enClin ? "tel--clin" : ""}`} style={styleJoueur(moi?.couleur ?? null)}>
         {/* Région annoncée aux lecteurs d’écran : toujours présente, son texte change quand le tour arrive. */}
         <p className="sr-only" role="status">{monTour && appele ? "À toi de jouer" : appele ? "Un duel t’attend" : revoila && !coupe && moi ? "Te revoilà\u00A0!" : annonce}</p>
         {moi && !ecranPlein && (
@@ -387,9 +399,9 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
             compteurs={enJeu ? <Compteurs joueur={moi} pieces={(enSuspens ? piecesAvant : moi.pieces) - achats.depense} /> : undefined}
             actions={
               <>
-              {carteUtile && !carteOuverte && (
-                <button type="button" className="menu-tel__bouton bouton-carte" aria-label="La carte" onClick={() => setCarteOuverte(true)}>
-                  <Icone nom="carte" taille={28} />
+              {carteUtile && (
+                <button type="button" className="bouton-entete" aria-label="La carte" aria-expanded={carteOuverte} onClick={() => setCarteOuverte(!carteOuverte)}>
+                  <Icone nom="carte" taille={30} />
                 </button>
               )}
               <MenuBandeau
@@ -409,28 +421,32 @@ export function EcranTelephone({ etat, prive, statut, vueMiniJeu, erreur, envoye
         )}
         {essai && moi && <EssaiTel vote={etat.miniJeu?.entrainement} moi={moi.id} envoyer={envoyer} />}
         {moi && !ecranPlein && <PasserAttente etat={etat} prive={prive} />}
-        {corps}
+        {/* Sous la carte, la question reste là, avec ce qu’on y avait choisi : elle ne répond plus, c’est tout. */}
+        <LienContexte.Provider value={carteDessus ? { ...lien, enLigne: false } : lien}>{corps}</LienContexte.Provider>
+        {/* 350 ms : la même garde que devant une question neuve (DemandeAction). */}
+        <Presence duree={350}>{carteDessus && moi && <VueCarte etat={etat} montre={montre} moi={moi} memoire={memoireCarte} fermer={() => setCarteOuverte(false)} />}</Presence>
         <PauseTelephone etat={etat} moi={moi?.id ?? null} reprendre={() => envoyer("pause", { active: false })} />
-        {coupe && <p className="coupure" role="status">Connexion perdue. On te reconnecte…</p>}
-        {revoila && !coupe && moi && <div className="revoila-tel" aria-hidden="true">Te revoilà{"\u00A0"}!</div>}
-        <ToastErreur erreur={erreur} />
-        {moi && etat.phase !== "podium" && <ToastCapitaine capitaineId={etat.capitaineId} moi={moi.id} />}
-        {choixRang && capitaine && moi && <FeuilleRang etat={etat} moi={moi.id} fermer={fermerRang} donner={(joueurId) => { envoyer("capitaine:donner", { joueurId }); fermerRang(); }} />}
-        {invitation && <FeuilleInvitation code={etat.code} fermer={fermerInvitation} />}
+        <div className="tel__annonces" aria-live="polite">
+          <Presence>{coupe && <Paupiere signe={moi && <PionJoueur joueur={moi} regard="dort" />}><b>Connexion perdue</b>On te reconnecte…</Paupiere>}</Presence>
+          <div aria-hidden="true"><Presence>{revoila && !coupe && moi && <Paupiere signe={<PionJoueur joueur={moi} regard="clin" />}><b>Te revoilà{"\u00A0"}!</b></Paupiere>}</Presence></div>
+          <ToastErreur erreur={erreur} />
+          {moi && etat.phase !== "podium" && <ToastCapitaine capitaineId={etat.capitaineId} joueur={moi} />}
+        </div>
+        {moi && !miroir && <BarreNavigateur couleur={moi.couleur} />}
+        <Presence>{choixRang && capitaine && moi && <FeuilleRang etat={etat} moi={moi.id} fermer={fermerRang} donner={(joueurId) => { envoyer("capitaine:donner", { joueurId }); fermerRang(); }} />}</Presence>
+        <Presence>{invitation && <FeuilleInvitation code={etat.code} fermer={fermerInvitation} />}</Presence>
         <FeuillePleinEcran ouverte={feuillePleinEcran} onFermer={() => setFeuillePleinEcran(false)} />
-        {confirmerDepart && (
-          <Dialogue titreId="depart-titre" classe="lobby-confirmation" fermer={fermerDepart} enfants={
-            <>
-              <h2 id="depart-titre">Quitter la partie{"\u00A0"}?</h2>
-              {enJeu && <p className="lobby-sous-titre">Un bot jouera à ta place.</p>}
-              <div className="lobby-confirmation__actions">
-                <Bouton variante="secondaire" taille="moyen" data-focus-initial onClick={fermerDepart}>Annuler</Bouton>
-                <Bouton taille="moyen" onClick={() => { setConfirmerDepart(false); envoyer("quitter"); }}>Quitter</Bouton>
-              </div>
-            </>
-          } />
-        )}
+        <Presence>
+          {confirmerDepart && (
+            <Feuille titre={"Quitter la partie\u00A0?"} fermer={fermerDepart} {...(moi && enJeu && { joueur: moi })}>
+              {enJeu && <p>Un bot jouera à ta place.</p>}
+              <Bouton large data-focus-initial onClick={fermerDepart}>Annuler</Bouton>
+              <Bouton large variante="secondaire" onClick={() => { setConfirmerDepart(false); envoyer("quitter"); }}>Quitter</Bouton>
+            </Feuille>
+          )}
+        </Presence>
       </main>
+      </Moi>
     </LienContexte.Provider>
   );
 }

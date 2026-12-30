@@ -1,248 +1,604 @@
-/* Le téléphone pendant le parcours : les demandes, les objets expliqués, l’attente à trois onglets, la carte, les paris.
-   Textes de 16 px au moins, actions de 56 px au moins, et tout tient à 320 px de large. */
+/* Le téléphone pendant le parcours : le dé, la route, les joueurs à viser, les lieux, les objets expliqués, l’attente à trois
+   onglets, la carte, les paris. Textes de 16 px au moins, actions de 56 px au moins, et tout tient à 320 px de large. */
+
+/* ---------- Le dé ---------- */
+.tel .bp-bouton-de {
+  --de-taille: clamp(176px, 30svh, var(--tel-bouton-de)); position: relative; flex: none; width: var(--de-taille); height: var(--de-taille);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-3); cursor: pointer; perspective: 700px; touch-action: manipulation;
+}
+.bp-bouton-de__mot { position: relative; }
+.de3d { --cote: 72px; margin-bottom: 8px; display: block; width: var(--cote); height: var(--cote); transform-style: preserve-3d; animation: de-flotte 2.6s ease-in-out infinite alternate; }
+.de3d__cube { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transform: rotateX(-24deg) rotateY(32deg); animation: de-balance 3.4s ease-in-out infinite alternate; }
+/* Les faces viennent des dessins : leur ivoire et leur trait d’encre restent. */
+.de3d__face { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; border-radius: var(--r-champ); background: var(--c-lampe); border: 3px solid var(--c-nuit); color: var(--c-nuit); font: 800 40px/1 var(--police-titre); backface-visibility: hidden; }
+.de3d__face img { width: 100%; height: 100%; transform: scale(1.32); }
+.de3d__face--1 { transform: translateZ(calc(var(--cote) / 2 - 3px)); }
+.de3d__face--2 { transform: rotateY(180deg) translateZ(calc(var(--cote) / 2 - 3px)); }
+.de3d__face--3 { transform: rotateY(-90deg) translateZ(calc(var(--cote) / 2 - 3px)); background: var(--c-brume); }
+.de3d__face--4 { transform: rotateY(90deg) translateZ(calc(var(--cote) / 2 - 3px)); }
+.de3d__face--5 { transform: rotateX(90deg) translateZ(calc(var(--cote) / 2 - 3px)); }
+.de3d__face--6 { transform: rotateX(-90deg) translateZ(calc(var(--cote) / 2 - 3px)); }
+@keyframes de-flotte { from { transform: translateY(3px); } to { transform: translateY(-5px); } }
+@keyframes de-balance { from { transform: rotateX(-24deg) rotateY(38deg); } to { transform: rotateX(-30deg) rotateY(22deg); } }
+/* Appui : le dé tremble dans la main. */
+.bp-bouton-de--appuye .de3d { animation: de-main 220ms linear infinite; }
+@keyframes de-main { 0%, 100% { transform: translate(0, 4px) rotate(-5deg) scale(0.92); } 50% { transform: translate(2px, 2px) rotate(6deg) scale(0.92); } }
+/* Lâcher : il part vers la télé. */
+.tel .bp-bouton-de--parti { background: var(--creux); color: transparent; box-shadow: none; transform: translateY(6px) scale(0.96); transition: none; }
+.bp-bouton-de--parti .de3d { animation: de-part 620ms cubic-bezier(0.4, 0, 0.9, 0.6) both; }
+.bp-bouton-de--parti .de3d__cube { animation: de-tourne 620ms linear both; }
+@keyframes de-part { 0% { transform: translateY(0) scale(0.92); } 100% { transform: translateY(-90vh) scale(1.15); } }
+@keyframes de-tourne { from { transform: rotateX(-24deg) rotateY(32deg); } to { transform: rotateX(-744deg) rotateY(272deg); } }
+
+/* Le résultat se pose sur le même disque, une fois le dé arrêté sur la télé. Avant, mon dé y attend la fin des paris. */
+.de-pose { flex: none; width: clamp(150px, 26svh, var(--tel-bouton-de)); aspect-ratio: 1; margin: 0 auto; display: grid; place-items: center; border-radius: 50%; background: var(--creux); }
+.de-pose__valeur { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: var(--joueur); color: var(--joueur-texte); box-shadow: var(--ombre-tranche-grande); font: 800 120px/1 var(--police-titre); animation: de-pose 520ms var(--courbe-ressort) both; }
+@keyframes de-pose { from { transform: scale(0.4); opacity: 0; } 30% { opacity: 1; } to { transform: none; opacity: 1; } }
+/* Trois pupilles qui clignent : le dé roule. */
+.de-pose__attente { display: inline-flex; gap: 12px; }
+.de-pose__attente i { width: 18px; height: 18px; border-radius: 50%; background: var(--encre); animation: bp-cligne 1.2s var(--courbe-paupiere) infinite; }
+.de-pose__attente i:nth-child(2) { animation-delay: 160ms; }
+.de-pose__attente i:nth-child(3) { animation-delay: 330ms; }
+
+/* ---------- Route ---------- */
+.bp-route {
+  flex: none; min-height: 76px; width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--e-3); padding: var(--e-2) var(--e-3) 14px;
+  border: 0; border-radius: var(--r-carte); background: var(--creux); color: var(--texte); box-shadow: var(--ombre-tranche-calme); text-align: left; cursor: pointer;
+  transform-origin: 50% 100%; transition: transform var(--d-moyen) var(--courbe-rebond), opacity var(--d-court);
+}
+.bp-route:active { transform: translateY(3px) scale(1.01, 0.94); transition: transform 60ms ease-out; }
+.bp-route[aria-busy="true"] { background: var(--joueur); color: var(--joueur-texte); box-shadow: var(--ombre-tranche); }
+.bp-route[disabled] { opacity: 0.4; cursor: not-allowed; }
+.bp-route__texte { min-width: 0; display: grid; gap: 2px; font: 800 var(--tel-label)/1.25 var(--police-titre); }
+.bp-route__texte b { text-wrap: balance; font: 800 20px/1.15 var(--police-titre); }
+/* La lettre du bouton est celle du bout du trajet, dans la même couleur (MiniCarte). */
+.bp-route__lettre { width: 44px; height: 44px; display: grid; place-items: center; border: 3px solid var(--c-nuit); border-radius: 50%; background: var(--joueur); color: var(--c-nuit); font: 800 22px/1 var(--police-titre); }
+.bp-route--2 .bp-route__lettre { background: var(--c-lampe); }
+.bp-route--3 .bp-route__lettre { background: var(--c-brume); }
+.bp-route[aria-busy="true"] .bp-route__lettre { background: var(--papier); }
+.bp-route__prix { display: inline-flex; align-items: center; gap: 5px; }
+.carte-route { flex: 1 1 0; min-height: 190px; }
+@media (max-height: 600px) {
+  .carte-route { min-height: 96px; }
+  /* Trois routes : la carte n’a plus que 140 px, ses lettres gardent 16 px. */
+  .carte-route:has(~ .bp-route ~ .bp-route ~ .bp-route) { --repere: 1.5; }
+  .bp-route { min-height: 62px; padding-top: 5px; padding-bottom: 10px; }
+}
+
+/* ---------- Les joueurs à viser ----------
+   Deux colonnes, sept noms au-dessus du bouton. Le pion passe la tête par-dessus sa tuile. */
+.cibles { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px var(--e-2); padding-top: 14px; }
+.tuile {
+  position: relative; min-width: 0; min-height: 68px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: center; gap: 2px var(--e-2); padding: 6px var(--e-3) 12px 6px;
+  border: 0; border-radius: var(--r-touche); background: var(--creux); color: var(--texte); box-shadow: var(--ombre-tranche-calme);
+  font: 800 18px/1.12 var(--police-titre); text-align: left; cursor: pointer; transform-origin: 50% 100%; transition: transform var(--d-moyen) var(--courbe-rebond);
+}
+.tuile:active { transform: translateY(3px) scale(1.01, 0.94); transition: transform 60ms ease-out; }
+.tuile[aria-pressed="true"], .tuile[aria-busy="true"] { background: var(--joueur); color: var(--joueur-texte); box-shadow: var(--ombre-tranche); }
+.tuile__visuel { grid-row: 1 / 3; align-self: end; display: grid; place-items: center; margin: -20px 0 -6px; transition: transform 420ms var(--courbe-ressort); transform-origin: 50% 100%; }
+/* Visé : il saute au-dessus du doigt, les yeux ronds, et reste en l’air tant que c’est lui. */
+.tuile:is(:active, [aria-pressed="true"], [aria-busy="true"]) .tuile__visuel { transform: translateY(-10px) scale(1.18); }
+.bp-tel .tuile:active .pion .yeux { transform: scale(1.14); }
+.bp-tel .tuile:active .pion .yeux > circle { transform: scale(0.76); }
+.tuile__nom { max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.tuile:not(:has(.tuile__detail)) .tuile__nom { grid-row: 1 / 3; }
+.tuile__detail { display: inline-flex; align-items: center; gap: 5px; font: 800 var(--tel-label)/1.1 var(--police-titre); }
+.tuile__coche { position: absolute; right: 6px; top: -8px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--encre); color: var(--papier); animation: bp-saute 460ms var(--courbe-ressort) both; }
+.tuile--eteinte { background: transparent; box-shadow: none; outline: 3px dashed var(--trait); outline-offset: -3px; color: var(--texte-doux); }
+/* Cinq et plus : trois de front, le nom dessous. Un pseudo de douze lettres y tient sur une ligne. */
+.cibles:has(> :nth-child(5)) { display: flex; flex-wrap: wrap; justify-content: center; gap: 26px var(--e-2); padding-top: 26px; }
+.cibles:has(> :nth-child(5)) .tuile { flex: 0 0 calc((100% - 2 * var(--e-2)) / 3); grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: end; min-height: 84px; padding: 0 2px 10px; font-size: 16px; text-align: center; }
+.cibles:has(> :nth-child(5)) .tuile__visuel { grid-row: auto; margin: -28px 0 0; }
+.cibles:has(> :nth-child(5)) .tuile__nom { grid-row: auto; overflow-wrap: break-word; hyphens: auto; }
+@media (max-height: 640px) {
+  .cibles { gap: var(--e-3) var(--e-2); padding-top: var(--e-2); }
+  .tuile { min-height: 56px; padding-top: 2px; padding-bottom: 8px; }
+  .tuile__visuel { margin-top: -10px; }
+  .tuile__visuel > * { max-width: 48px; max-height: 48px; }
+  .cibles:has(> :nth-child(5)) { gap: 18px var(--e-2); padding-top: 18px; }
+  /* Le rang ou la bourse passe à côté du visage : trois rangs tiennent au-dessus du bouton. */
+  .cibles:has(> :nth-child(5)) .tuile { display: flex; flex-wrap: wrap; align-content: flex-end; align-items: center; justify-content: center; gap: 1px var(--e-1); min-height: 60px; }
+  .cibles:has(> :nth-child(5)) .tuile__visuel { margin-top: -20px; }
+  .cibles:has(> :nth-child(5)) .tuile__nom { order: 1; flex: 1 0 100%; }
+  .cibles:has(> :nth-child(5)) .tuile--eteinte .tuile__detail { order: 2; }
+}
+
+/* ---------- Les lieux, le Blink, le duel ----------
+   Une petite scène au-dessus de la feuille : mon pion, les pieds derrière elle, tourné vers ce dont il est question. Tout se
+   mesure à la hauteur libre (`cqh`, posée par DemandeAction) : le dessin rétrécit avant les mots. */
+.devant { --pion: min(96cqh, 49cqw, 190px); --chose: min(88cqh, 51cqw, 190px); width: 100%; height: 100%; display: flex; align-items: flex-end; justify-content: center; gap: var(--e-1); }
+.devant__pion { flex: none; margin-bottom: -24px; transform-origin: 50% 100%; animation: bp-respire 1.9s ease-in-out infinite alternate; }
+.devant__chose { flex: none; }
+.devant__chose > :is(img, svg) { display: block; overflow: visible; width: auto; height: var(--chose); }
+.devant__chose > .devant__large { width: 47cqw; height: auto; }
+/* Le Blink se lève au-dessus de lui, comme un soleil. */
+.devant:has(.bk--demo) { --pion: min(54cqh, 48cqw, 180px); --chose: min(50cqh, 42cqw, 150px); flex-direction: column-reverse; align-items: center; justify-content: flex-start; gap: 0; }
+/* Le compte du panier garde ses distances avec le pion. */
+.devant:has(.panier) { --pion: min(88cqh, 43cqw, 180px); gap: var(--e-5); }
+/* Un nom de lieu dans la question : deux lignes, pas trois. */
+.titre-long { font-size: 0.85em; }
+.prix-tel { display: inline-flex; align-items: center; gap: 5px; font: 800 24px/1 var(--police-titre); }
+.achat { display: grid; justify-items: center; gap: 2px; }
+.achat > span { display: inline-flex; align-items: center; gap: var(--e-3); }
+.achat small { font: 800 17px/1.1 var(--police-titre); }
+.refus { display: flex; align-items: center; justify-content: center; gap: var(--e-2); text-align: center; font: 700 18px/1.25 var(--police-texte); text-wrap: balance; }
+.refus svg { flex: none; }
+.halte__carte { flex: 1 1 0; min-height: 200px; }
+/* Écran court : les deux réponses côte à côte, la carte à toucher et les sept visages gardent leur place. */
+@media (max-height: 600px) and (min-width: 301px) {
+  .bp-demande-action:has(.halte__carte, .objets--choix, .cibles > :nth-child(5)) .bp-demande-action__reponses { flex-direction: row; gap: var(--e-2); }
+  .bp-demande-action:has(.halte__carte, .objets--choix, .cibles > :nth-child(5)) .bp-demande-action__reponses .bp-bouton { width: auto; flex: 1 1 0; min-height: 62px; padding: 0 var(--e-1) 6px; font-size: 22px; gap: var(--e-2); }
+  .bp-demande-action:has(.halte__carte, .objets--choix, .cibles > :nth-child(5)) .bp-demande-action__reponses .bp-bouton:first-child { flex-grow: 1.6; }
+  .bp-demande-action:has(.halte__carte, .objets--choix, .cibles > :nth-child(5)) .prix-tel { font-size: 22px; }
+  .bp-demande-action:has(.halte__carte, .objets--choix, .cibles > :nth-child(5)) .achat small { font-size: 16px; }
+  .bp-demande-action:has(.halte__carte, .objets--choix, .cibles > :nth-child(5)) .bp-demande-action__reponses .bp-bouton[aria-busy] { font-size: 0; }
+  .bp-demande-action:has(.halte__carte, .objets--choix, .cibles > :nth-child(5)) .bp-bouton[aria-busy] .prix-tel { display: none; }
+}
+.offres { display: flex; flex-direction: column; gap: var(--e-2); }
+.offres .bp-ligne { min-height: 76px; }
+.offres .bp-ligne__detail { -webkit-line-clamp: 3; line-clamp: 3; line-height: 1.2; }
+.offres__butin { flex: none; width: 60px; display: grid; place-items: center; }
+.panier { height: var(--chose); display: inline-flex; align-items: center; gap: var(--e-2); font: 800 min(72cqh, 26cqw, 104px)/1 var(--police-titre); }
+/* Les pommes se comptent : une de moins à chaque fois, et on voit la place qu’elle laisse. */
+.pommes { display: flex; justify-content: center; gap: 6px; }
+.pommes svg { width: min(52px, 14vw); height: auto; fill: var(--c-cueillette); stroke: var(--c-nuit); stroke-width: 1.8; }
+.pommes__feuille { fill: var(--c-feuille); }
+.pommes .pommes__vide { fill: none; stroke: var(--bord); stroke-width: 2; stroke-dasharray: 3 3; animation: bp-chiffre 420ms var(--courbe-ressort); }
+/* Les deux pions face à face, posés sur la feuille ; qui a lancé se dresse. */
+.duel { --pion: min(100cqh, 49cqw, 200px); width: 100%; height: 100%; display: flex; align-items: flex-end; justify-content: center; gap: var(--e-2); }
+.duel__joueur { margin-bottom: -24px; transform-origin: 50% 100%; transition: translate 420ms var(--courbe-ressort); animation: bp-respire 1.9s ease-in-out infinite alternate; }
+.duel__joueur--lance { translate: 0 -12px; }
+.duel__joueur:last-child { animation-delay: -0.7s; }
+/* La feuille leur mange les pieds : la coche se pose en haut. */
+.duel .bp-pion-joueur__coche { top: 0; right: 0; bottom: auto; width: 30%; height: 30%; }
+.bp-ecran-centre__visuel:has(> .duel) { container-type: size; padding: 0; }
+.bp-ecran-centre__visuel > .duel { --pion: min(100cqh, 45cqw, 200px); max-width: none; }
+
+/* ---------- Le chemin vers le prochain Blink ---------- */
+.jauge-blink { display: flex; align-items: center; gap: var(--e-3); min-height: 48px; }
+.jauge-blink__barre { flex: 1; min-width: 48px; height: 18px; border-radius: var(--r-pastille); background: var(--creux-presse); overflow: hidden; }
+.jauge-blink__barre i { display: block; height: 100%; border-radius: inherit; background: var(--joueur); transform-origin: left; transition: transform 500ms var(--courbe-sortie); }
+.jauge-blink__prix { display: inline-flex; align-items: center; gap: 5px; font: 800 24px/1 var(--police-titre); }
+
+.filants { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--e-1); }
+.filants li { min-width: 0; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); padding: var(--e-1) var(--e-3); border-radius: var(--r-champ); background: var(--creux); font: 800 17px/1.2 var(--police-titre); }
+.filants li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filants li > b { flex: none; }
+.filants .filants__tete { background: var(--joueur); color: var(--joueur-texte); }
+.filants .filants__hors { background: transparent; color: var(--texte-doux); }
+
+/* ---------- Fin de partie ---------- */
+.fin__gains { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--e-2) var(--e-5); font: 800 34px/1 var(--police-titre); }
+.fin__gains span { display: inline-flex; align-items: center; gap: var(--e-2); }
+.fin__filant { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--e-2); font: 800 var(--tel-texte)/1.2 var(--police-titre); }
 
 /* ---------- Ce qu’on demande ---------- */
-.demande-de { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.demande-de .bp-bouton-de { margin: var(--e-2) 0 14px; }
-.demande-de--serre .bp-bouton-de { --de-taille: clamp(160px, 25vh, 184px); }
-.demande-de--serre .bp-bouton-de__mot { font-size: 23px; }
-.demande-de--serre .de3d { --cote: 56px; }
+/* Une réponse d’un seul mot (un quartier où voter) : au milieu de sa carte. */
+.bp-demande-action .bp-choix--cartes .bp-choix__option:not(:has(small)) { justify-content: center; padding-left: var(--e-3); font-size: 22px; text-align: center; }
+.demande-de { animation: bp-saute 420ms var(--courbe-rebond); transform-origin: 50% 100%; flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.demande-de--serre .bp-bouton-de { --de-taille: clamp(156px, 34svh, var(--tel-bouton-de)); }
+/* Un raccourci à dire, un objet refusé avec sa raison : le dé cède la hauteur de cette ligne. */
+.bp-demande-action:has(.bp-demande-action__detail, .objet__raison) .demande-de--serre .bp-bouton-de { --de-taille: clamp(148px, 30svh, 200px); }
+@media (min-height: 601px) { .objets:has(> :nth-child(3)) + .demande-de--serre .bp-bouton-de { --de-taille: clamp(148px, 26svh, 184px); } }
+.demande-de--serre .bp-bouton-de__mot { font-size: 28px; }
+.demande-de--serre .de3d { --cote: 60px; }
 /* Trois objets sur un petit écran : la liste passe sous le dé, il reste sous le pouce. */
-@media (min-height: 500px) { .demande-de--serre { position: sticky; bottom: 0; z-index: 1; background: var(--c-nuit); } }
-.demande-blink { display: block; line-height: 0; }
-.demande-blink > * { width: clamp(132px, 26vh, 200px); height: auto; }
-.demande-note { text-align: center; font: 700 var(--tel-texte)/1.3 var(--police-texte); color: var(--texte-doux); }
-.bp-demande-action__visuel > svg { width: auto; max-height: 20vh; }
+@media (min-height: 500px) { .demande-de--serre { position: sticky; bottom: 0; z-index: 1; background: var(--papier); } }
+/* Le Blink et le nombre de cases : la seule chose à savoir avant de lancer. */
+.vers-blink { display: inline-flex; align-items: center; gap: var(--e-2); font: 800 26px/1.1 var(--police-titre); }
+/* « À toi ! », même à côté de mes objets, se voit d’abord. */
+.bp-demande-action--serree:not(.bp-demande-action--question) .bp-demande-action__titre { font-size: clamp(44px, 15vw, 60px); }
+/* Mon pion aussi : il passe la tête derrière la feuille, les yeux sur le dé. En dessous de 331 px, il n’y a la place que des mots. */
+@media (min-width: 331px) { .bp-demande-action--serree:not(.bp-demande-action--question) .bp-demande-action__haut:has(.bp-demande-action__pion) { min-height: 118px; padding-right: 150px; } }
+.bp-demande-action--serree:not(.bp-demande-action--question) .bp-demande-action__pion { --pion: 156px; right: -4px; width: 156px; height: 116px; margin-bottom: 0; align-items: flex-start; }
+.bp-demande-action:not(.bp-demande-action--question) .bp-demande-action__pion > * { transform-origin: 50% 100%; animation: bp-respire 1.9s ease-in-out infinite alternate; }
 
-/* Ce que coûte un achat, écrit avant d’appuyer. */
-.avant-apres { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--e-2); }
-.avant-apres > span { display: grid; justify-items: center; gap: 2px; font: 700 var(--tel-label)/1.2 var(--police-texte); color: var(--texte-doux); }
-.avant-apres b { display: inline-flex; align-items: center; gap: 6px; font: 800 var(--tel-chiffre)/1.1 var(--police-titre); color: var(--c-lampe); font-variant-numeric: tabular-nums; }
-.avant-apres > svg { color: var(--c-lampe); }
-
-.halte__refus { display: inline-flex; align-items: center; gap: var(--e-2); font-weight: 700; }
-.halte__phrase--calme { color: var(--texte-doux); }
-.offres .bp-ligne { width: 100%; }
-
-/* ---------- Un objet, expliqué ---------- */
+/* ---------- Un objet, expliqué ----------
+   Une carte à toucher : son dessin, son nom, à quoi il sert. À la boutique, il est posé à même la feuille et c’est son prix qui
+   fait bouton. Ouvert, il ne bouge pas : seul le dessous se déplie. */
 .objets { display: flex; flex-direction: column; gap: var(--e-2); }
-.objet { border: 3px solid transparent; border-radius: var(--r-carte); background: var(--surface); }
-.objet--ouvert { border-color: var(--joueur); background: var(--c-rue); }
+.objet { position: relative; flex: none; scroll-margin: 40px 0 100px; border-radius: var(--r-carte); background: var(--creux); box-shadow: var(--ombre-tranche-calme); transform-origin: 50% 0; animation: bp-ouvre var(--d-moyen) var(--courbe-rebond) backwards; }
+.objet:nth-child(2) { animation-delay: 35ms; }
+.objet:nth-child(3) { animation-delay: 70ms; }
+.objet:nth-child(4) { animation-delay: 105ms; }
+.objet:nth-child(n + 5) { animation-delay: 140ms; }
 .objet__tete {
-  width: 100%; min-height: 76px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--e-3);
-  padding: var(--e-2) var(--e-3) var(--e-2) var(--e-2); border: 0; border-radius: inherit; background: transparent; color: var(--texte);
-  text-align: left; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  width: 100%; min-height: 76px; display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; column-gap: var(--e-3); padding: var(--e-2) var(--e-4) 13px 10px;
+  border: 0; border-radius: inherit; background: transparent; color: inherit; text-align: left; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  transform-origin: 50% 100%; transition: transform var(--d-moyen) var(--courbe-rebond);
 }
-.objet__tete:active { background: var(--c-rue); }
-.objet__image .image-objet { width: 52px; height: 52px; }
-.objet--ouvert .objet__image .image-objet { width: 88px; height: 88px; }
-.objet__texte { min-width: 0; display: grid; gap: 2px; font: 400 16px/1.3 var(--police-texte); }
-.objet__texte b { font: 800 18px/1.15 var(--police-titre); letter-spacing: var(--approche-titre); }
-.objet__texte strong { font-weight: 700; }
-.objet__fin { display: grid; justify-items: end; gap: 6px; }
-.objet--refuse .objet__image { opacity: 0.6; }
-.objet--refuse .objet__texte b { color: var(--texte-doux); }
-.objet__prix { display: inline-flex; align-items: center; gap: 6px; }
-.objet__prix s { color: var(--texte-doux); font: 400 16px/1 var(--police-texte); }
-.objet__epuise { color: var(--texte-doux); font: 700 16px/1.2 var(--police-texte); }
-.objet__suite { display: flex; flex-direction: column; gap: var(--e-3); padding: 0 var(--e-3) var(--e-3); }
-.objet__suite p { font: 400 var(--tel-texte)/1.35 var(--police-texte); }
-.objet__refus { display: flex; align-items: flex-start; gap: var(--e-2); }
-.objet .objet__refus { font-weight: 700; }
-.objet__reste { color: var(--texte-doux); font-variant-numeric: tabular-nums; }
+.objets:not(.objets--etal):has(> .objet:nth-child(3)) .objet__tete { min-height: 72px; padding-top: 6px; padding-bottom: 11px; }
+.objet__tete:active { transform: translateY(2px) scale(1.01, 0.94); transition: transform 60ms ease-out; }
+.objet__tete .image-objet { grid-row: 1 / 4; align-self: center; width: 60px; height: 60px; transition: transform var(--d-moyen) var(--courbe-ressort); }
+.objet--ouvert .objet__tete .image-objet, .objet--choisi .objet__tete .image-objet { transform: scale(1.12) rotate(-4deg); }
+.objet__nom { align-self: end; font: 800 20px/1.12 var(--police-titre); }
+.objet__fin { align-self: center; }
+.objet__tete:has(.objet__fin) .objet__nom { align-self: center; }
+.objet__effet { grid-column: 2 / 4; font: 500 17px/1.2 var(--police-texte); color: var(--texte-doux); text-wrap: balance; }
+.objet__raison { grid-column: 2 / 4; font: 700 17px/1.25 var(--police-texte); }
+.objet--refuse .image-objet { opacity: 0.45; }
+.objet--refuse .objet__nom { color: var(--texte-doux); }
+.objet--choisi { background: var(--joueur); color: var(--joueur-texte); box-shadow: var(--ombre-tranche); }
+.objet--choisi .objet__effet { color: inherit; }
+.objet__coche { position: absolute; right: 2px; top: -7px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--encre); color: var(--papier); animation: bp-saute 460ms var(--courbe-ressort); }
+.objet__suite { display: flex; flex-direction: column; gap: var(--e-3); padding: 0 var(--e-4) 14px; transform-origin: 50% 0; animation: bp-ouvre 260ms var(--courbe-sortie); }
+.bp-presence[data-sortie] .objet__suite { animation: bp-ferme 160ms ease-in forwards; }
+/* Les suivants glissent au lieu de sauter. */
+.objet--ouvert ~ .objet > .objet__tete { animation: objet-glisse 260ms var(--courbe-sortie); }
+@keyframes objet-glisse { from { transform: translateY(-44px); } }
+.objet__suite p { font: 500 18px/1.3 var(--police-texte); }
+.objet__suite p b { font-weight: 700; }
+.objet__suite .objet__refus, .objet-vu .objet__refus { display: flex; align-items: center; gap: var(--e-2); font-weight: 700; }
+.objet__refus svg { flex: none; }
+/* Les places libres. */
+.objets__libres { display: flex; gap: var(--e-2); }
+.objets__libres i { flex: 1; height: 40px; border: 3px dashed var(--trait); border-radius: var(--r-carte); }
 
-.sac { display: inline-flex; gap: 6px; }
-.sac__place { width: 46px; height: 46px; display: grid; place-items: center; border-radius: var(--r-champ); background: var(--c-rue); }
-.sac__place--vide { background: transparent; border: 3px dashed var(--trait); }
-.sac__place .image-objet { width: 40px; height: 40px; }
-.etal__sac { min-height: 52px; display: flex; align-items: center; gap: var(--e-3); font: 700 var(--tel-texte)/1.2 var(--police-texte); }
-.etal__sac > .bp-bouton { flex: none; margin-left: auto; }
-.etal__achete:empty { display: none; }
-.etal__achete { display: flex; align-items: center; gap: var(--e-2); font: 700 var(--tel-texte)/1.25 var(--police-texte); }
+/* L’étal. */
+.objets--etal { margin: 0 calc(-1 * var(--e-2)); }
+.objets--etal .objet { background: transparent; box-shadow: none; }
+.objets--etal .objet--ouvert { background: var(--creux); }
+.objets--etal .objet__tete { min-height: 66px; padding: 5px var(--e-2); }
+.objets--etal .objet__suite { padding: 6px var(--e-2) var(--e-2); }
+.objet__prix { min-height: 38px; display: inline-flex; align-items: center; gap: 6px; padding: 0 var(--e-3) 3px 10px; border-radius: var(--r-pastille); background: var(--creux); }
+.objet--ouvert .objet__prix { background: var(--papier); }
+.objet--refuse .objet__prix { background: transparent; color: var(--texte-doux); }
+.objet__prix s { font: 800 17px/1 var(--police-titre); color: var(--texte-doux); }
+.objet__epuise { font: 800 17px/1.2 var(--police-titre); color: var(--texte-doux); }
+/* Mes trois places, sous le titre. */
+.etal__sac { min-height: 52px; display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--e-2) var(--e-3); }
+.sac { display: inline-flex; gap: 6px; scroll-margin-top: 56px; }
+.sac__place { box-sizing: border-box; width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--r-champ); background: var(--papier); }
+.sac__place--vide { background: none; border: 3px dashed currentColor; opacity: 0.4; }
+.sac__place .image-objet { width: 38px; height: 38px; animation: sac-entre 560ms var(--courbe-ressort) backwards; }
+@keyframes sac-entre { from { transform: translateY(70px) scale(1.7); } }
 
-/* ---------- Attendre son tour ---------- */
-.tel__corps.attente-tour { gap: 0; padding: 0; overflow: hidden; }
-.attente-tour__tete { flex: none; display: flex; align-items: center; gap: var(--e-3); min-height: 64px; padding: var(--e-2) var(--tel-marge) var(--e-3); background: var(--c-nuit); }
-.attente-tour__mots { min-width: 0; display: grid; gap: 2px; }
-.tel .attente-tour__mots h1 { font: 800 20px/1.15 var(--police-titre); letter-spacing: var(--approche-titre); overflow-wrap: anywhere; }
-.attente-tour__mots p { font: 400 16px/1.3 var(--police-texte); color: var(--texte-doux); }
-.attente-tour__panneau { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
-.appel-pari { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--e-2); padding: var(--e-2) var(--e-3); background: var(--c-lampe); color: var(--c-nuit); }
-.appel-pari p { font: 400 16px/1.25 var(--police-texte); overflow-wrap: anywhere; }
-.tel .appel-pari .bp-bouton { min-height: 56px; padding: 0 var(--e-3); font-size: 17px; }
-.tel .appel-pari .bp-bouton--secondaire { background: transparent; border-color: var(--c-nuit); color: var(--c-nuit); }
-.passer-attente { flex: none; min-height: 56px; padding: var(--e-2) var(--tel-marge); border: 0; background: var(--c-rue); color: var(--texte-doux); font: 400 16px/1.25 var(--police-texte); text-align: center; cursor: pointer; }
-.passer-attente b { color: var(--c-lampe); text-decoration: underline; text-underline-offset: 3px; }
+/* Un objet en grand, avant de s’en servir. */
+.objet-vu { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-2); text-align: center; }
+.objet-vu > .image-objet { width: clamp(56px, 100svh - 510px, 156px); height: auto; aspect-ratio: 1; animation: bp-saute 520ms var(--courbe-ressort); }
+.objet-vu h2 { font: 800 32px/1.1 var(--police-titre); text-wrap: balance; }
+/* Ses mots et ses deux boutons montent avec lui. */
+.objet-vu > :not(.image-objet), .bp-demande-action__contenu:has(> .objet-vu) + .bp-demande-action__reponses { animation: bp-monte 300ms var(--courbe-sortie) backwards; }
+.objet-vu > p { max-width: 26ch; font: 500 19px/1.3 var(--police-texte); text-wrap: balance; }
+.objet-vu:has(> .bp-choix) > .image-objet { width: clamp(56px, 100svh - 578px, 128px); }
+.face { display: block; line-height: 0; }
 
-.mes-objets { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--e-3); padding: 0 var(--tel-marge) var(--e-5); }
-.mes-filants { border-top: 3px solid var(--trait-discret); }
-.mes-filants summary { min-height: 56px; display: flex; align-items: center; justify-content: space-between; font: 800 18px/1.2 var(--police-titre); cursor: pointer; list-style: none; }
+/* Écran court : les cartes se mettent côte à côte, le dé garde sa place. L’effet se lit en touchant la carte. */
+@media (max-height: 600px) {
+  .objet-vu { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; justify-items: start; column-gap: var(--e-4); text-align: left; }
+  .objet-vu > .image-objet { grid-row: 1 / 3; width: 88px; }
+  .objet-vu > :is(.objet__refus, .bp-choix) { grid-column: 1 / -1; justify-self: center; }
+  .objet-vu:has(> .bp-choix) > .image-objet { display: none; }
+  .objet-vu .bp-choix__option { min-height: 52px; }
+  .objets:has(+ .demande-de) { flex-direction: row; }
+  .objets:has(+ .demande-de) .objet { flex: 1 1 0; min-width: 0; }
+  .objets:has(+ .demande-de) .objet__tete { height: 100%; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; gap: 2px; padding: 6px 6px 11px; text-align: center; }
+  .objets:has(+ .demande-de) .objet__tete > * { grid-area: auto; }
+  .objets:has(+ .demande-de) .objet__nom { font-size: 17px; }
+  /* Trois objets gagnés : on compare ce qu’ils font, « Quand le jouer ? » attendra. */
+  .objets:has(+ .demande-de) .objet__effet, .objets--choix .objet__suite { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+/* Mes objets, dans l’attente. */
+.mes-objets { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--e-3); padding: 28px var(--e-4) var(--e-3); }
+.mes-objets > * { flex: none; }
+.mes-objets > .onglet-vide { flex: 1 0 auto; }
+.mes-filants summary { min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); padding: 0 var(--e-4) 6px; border-radius: var(--r-carte); background: var(--creux); box-shadow: var(--ombre-tranche-calme); list-style: none; cursor: pointer; font: 800 20px/1.2 var(--police-titre); transform-origin: 50% 100%; transition: transform var(--d-moyen) var(--courbe-rebond); }
+.mes-filants summary:active { transform: translateY(3px) scale(1.01, 0.94); transition: transform 60ms ease-out; }
 .mes-filants summary::-webkit-details-marker { display: none; }
+.mes-filants summary svg { transition: transform var(--d-moyen) var(--courbe-ressort); }
 .mes-filants[open] summary svg { transform: rotate(180deg); }
-.mes-filants .filants { margin-top: var(--e-3); }
+.mes-filants p { margin: var(--e-3) 0; font: 500 17px/1.3 var(--police-texte); color: var(--texte-doux); text-wrap: pretty; }
+.mes-filants[open] > :not(summary) { animation: bp-monte var(--d-moyen) var(--courbe-sortie); }
+/* Écran court : le compte vers le Blink et les filants partagent une rangée. */
+@media (max-height: 600px) {
+  .mes-objets { padding-top: 20px; }
+  .mes-objets:has(> .objets) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; align-items: center; gap: var(--e-2) var(--e-4); }
+  .mes-objets > :is(.objets, .mes-filants[open]) { grid-column: 1 / -1; }
+  .objets ~ .jauge-blink .jauge-blink__barre { display: none; }
+}
 
-/* ---------- Une case de la carte ---------- */
-.carte-aide { flex: none; display: flex; align-items: center; justify-content: center; gap: var(--e-2); min-height: 48px; padding: var(--e-1) var(--tel-marge); font: 700 16px/1.25 var(--police-texte); color: var(--texte-doux); }
-.carte-aide span { display: inline-flex; align-items: center; gap: var(--e-2); white-space: nowrap; }
-.carte-aide > span + span { margin-left: var(--e-3); }
-.carte-aide__trait { flex: none; width: 26px; height: 8px; border-radius: 4px; background: var(--c-blink); }
-.carte-pied { flex: none; border-top: 3px solid var(--trait-discret); }
-.raccourcis { display: flex; flex-wrap: wrap; gap: var(--e-2); padding: 0 var(--e-2) var(--e-2); }
-.raccourci { flex: 1 1 150px; min-width: 0; min-height: 56px; display: flex; align-items: center; justify-content: center; gap: var(--e-2); padding: var(--e-1) var(--e-2); border: 3px solid var(--c-trait); border-radius: var(--r-bouton); background: var(--c-nuit); color: var(--texte); text-align: left; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-.raccourci b { display: block; font: 800 17px/1.15 var(--police-titre); letter-spacing: var(--approche-titre); color: var(--texte); }
-.raccourci__mots { min-width: 0; font: 700 16px/1.2 var(--police-texte); color: var(--texte-doux); }
+/* ---------- Attendre son tour ----------
+   L’écran le plus vu de la soirée. En haut, quand vient mon tour, et le pion de celui qui joue ; dessous, la carte en grand,
+   sous un bord en paupière. La hauteur du haut est fixe : la carte ne saute pas quand les mots changent. */
+.tel__corps.attente-tour { position: relative; overflow: hidden; }
+.attente-tour__tete { position: relative; flex: none; height: 86px; display: flex; align-items: center; padding: 0 128px 4px var(--tel-marge); color: var(--joueur-texte); }
+.attente-tour__tete--rappel { height: 102px; }
+.attente-tour__mots { min-width: 0; display: grid; gap: 3px; animation: bp-monte var(--d-moyen) var(--courbe-sortie); }
+.tel .attente-tour__mots h1 { font-size: clamp(23px, 7.2vw, 29px); line-height: 1.06; overflow-wrap: break-word; }
+.tel .attente-tour__mots:has(p:not(.sr-only)) h1 { font-size: clamp(22px, 6vw, 25px); }
+.attente-tour__mots h1 span { white-space: nowrap; }
+.attente-tour__mots p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font: 700 17px/1.15 var(--police-texte); text-wrap: balance; }
+/* Il se penche sur la carte ; la feuille lui mange les pieds. */
+.attente-tour__pion { position: absolute; right: 14px; bottom: -20px; transform-origin: 50% 100%; animation: bp-saute 560ms var(--courbe-ressort); }
+.attente-tour__feuille { position: relative; z-index: 1; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; border-radius: var(--r-feuille); overflow: hidden; }
+.attente-tour__panneau { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+/* L’onglet qu’on ouvre monte d’un cran. */
+.attente-tour__panneau > :is(.bp-carte-plateau, .pari, .mes-objets) { animation: bp-monte 260ms var(--courbe-sortie) backwards; }
+.attente-tour__feuille > .bp-onglets { width: auto; margin: 10px var(--e-3) calc(var(--e-3) + var(--bas-sur)); }
+
+/* Un pari s’ouvre : une rangée, sans prendre la place de la carte. */
+.appel-pari { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--e-2); padding: 10px var(--e-3) 0 var(--e-4); animation: bp-monte var(--d-moyen) var(--courbe-ressort); }
+[data-sortie] > .appel-pari { animation: bp-ferme 200ms var(--courbe-paupiere) forwards; transform-origin: 50% 100%; }
+.appel-pari p { font: 800 18px/1.15 var(--police-titre); overflow-wrap: anywhere; }
+.appel-pari p b { font-family: var(--police-titre); }
+.tel .appel-pari .bp-bouton { min-height: 56px; padding: 0 var(--e-4) 5px; }
+/* Une invitation à la fois. */
+.attente-tour__panneau:has(+ .bp-presence > .appel-pari) .bp-carte-plateau__aide { display: none; }
+.passer-attente { flex: none; align-self: center; min-height: 56px; display: grid; align-content: center; margin: 0 var(--tel-marge) var(--e-2); padding: 5px var(--e-4) 10px; border: 0; border-radius: var(--r-touche); background: var(--papier); color: var(--encre); box-shadow: var(--ombre-tranche-calme); font: 800 17px/1.1 var(--police-titre); text-align: left; cursor: pointer; transform-origin: 50% 100%; transition: transform var(--d-moyen) var(--courbe-rebond); animation: bp-ouvre var(--d-moyen) var(--courbe-rebond); }
+.passer-attente:active { transform: translateY(3px) scale(1.01, 0.94); transition: transform 60ms ease-out; }
+[data-sortie] > .passer-attente { animation: bp-ferme 200ms var(--courbe-paupiere) forwards; }
+.passer-attente b { font: 800 20px/1.15 var(--police-titre); overflow-wrap: anywhere; }
+/* Pendant l’attente, il prend la place du titre, à côté de celui qu’on attend : rien ne descend, et la carte reste libre. */
+.bp-presence:has(~ .attente-tour) > .passer-attente { position: absolute; z-index: 2; top: calc(64px + env(safe-area-inset-top)); left: var(--tel-marge); max-width: calc(100% - 128px - var(--tel-marge)); margin: 0; }
+.bp-presence:not([data-sortie]):has(> .passer-attente) ~ .attente-tour .attente-tour__mots { opacity: 0; animation: none; }
+
+/* ---------- La carte ---------- */
+.raccourcis { flex: none; display: flex; flex-wrap: wrap; gap: var(--e-2); padding: 10px var(--e-3) 0; }
+.raccourci { flex: 1 1 0; min-width: 0; min-height: 56px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: var(--e-1) var(--e-2) 8px; border: 0; border-radius: var(--r-touche); background: var(--creux); color: var(--texte); box-shadow: var(--ombre-tranche-calme); font: 800 18px/1.15 var(--police-titre); cursor: pointer; transform-origin: 50% 100%; transition: transform var(--d-moyen) var(--courbe-rebond); }
+.raccourci:active { transform: translateY(3px) scale(1.01, 0.94); transition: transform 60ms ease-out; }
+.raccourci[aria-pressed="true"] { background: var(--joueur); color: var(--joueur-texte); box-shadow: var(--ombre-tranche); }
+.raccourci__mots { min-width: 0; display: flex; flex-wrap: wrap; gap: 0 var(--e-2); }
+.raccourci b { white-space: nowrap; }
 /* La même courbe fléchée que sur la carte : on reconnaît la navette sans la lire. */
-.raccourci__vol { flex: none; width: 26px; height: 26px; fill: none; stroke: var(--c-argent); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
-/* Petit téléphone : les deux meilleurs, la carte garde sa place. */
-@media (max-height: 640px) { .raccourci:nth-child(n + 3) { display: none; } }
-.raccourci--utile { border-color: var(--c-blink); }
-.raccourci--utile .raccourci__mots { color: var(--c-blink); }
-.raccourci--utile .raccourci__vol { stroke: var(--c-blink); }
-.raccourci[aria-pressed="true"] { background: var(--surface); border-color: var(--c-lampe); }
-.carte-aide__rond { flex: none; width: 18px; height: 18px; border: 4px solid var(--joueur); border-radius: 50%; }
-.fiche-case { flex: none; max-height: 46%; overflow-y: auto; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: var(--e-3); padding: var(--e-3) var(--e-2) var(--e-3) var(--e-4); border-top: 3px solid var(--joueur); background: var(--surface); animation: fiche-case var(--d-court) var(--courbe-sortie); }
-@keyframes fiche-case { from { transform: translateY(16px); } to { transform: none; } }
-.fiche-case__texte { min-width: 0; display: grid; gap: var(--e-1); }
-.fiche-case h2 { font: 800 20px/1.15 var(--police-titre); letter-spacing: var(--approche-titre); }
-.fiche-case p { font: 400 16px/1.35 var(--police-texte); }
+.raccourci__vol { flex: none; width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+.raccourcis__acces { flex: 1 0 100%; text-align: center; text-wrap: balance; font: 700 17px/1.2 var(--police-texte); }
+.raccourcis__acces:empty { display: none; }
+.raccourcis__acces span { display: inline-block; }
+/* La fiche prend la place des raccourcis : la carte garde la sienne. */
+.fiche-case { position: relative; z-index: 1; flex: none; max-height: 52%; overflow-y: auto; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: var(--e-3); padding: 26px var(--e-1) var(--e-2) var(--e-4); border-radius: var(--r-feuille); animation: fiche-case 260ms var(--courbe-feuille); }
+.bp-presence[data-sortie] .fiche-case { animation: fiche-case-part 180ms ease-in forwards; }
+/* La carte continue derrière ses deux coins. */
+.bp-carte-plateau:has(.fiche-case) .bp-carte-plateau__fenetre { overflow: visible; clip-path: inset(0 0 -34px); }
+:is(.attente-tour__panneau, .vue-carte):has(.fiche-case) .raccourcis { display: none; }
+@keyframes fiche-case { from { transform: translateY(40%); } to { transform: none; } }
+@keyframes fiche-case-part { to { transform: translateY(100%); } }
+.fiche-case__dessin { width: 56px; height: 56px; animation: bp-saute 420ms var(--courbe-ressort); }
+.fiche-case__texte { min-width: 0; display: grid; gap: var(--e-1); padding-top: 2px; }
+.tel .fiche-case h2 { font-size: 24px; line-height: 1.1; }
+.fiche-case p { font: 500 17px/1.28 var(--police-texte); }
 .fiche-case .fiche-case__chemin, .fiche-case .fiche-case__note { font-weight: 700; }
 .fiche-case__joueurs { display: flex; flex-wrap: wrap; gap: var(--e-1) var(--e-3); }
 .fiche-case__joueurs span { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
-.fiche-case__fermer { width: 56px; height: 56px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--c-lampe); cursor: pointer; }
-.tel__corps.vue-carte { gap: 0; padding: 0; overflow: hidden; }
-.vue-carte__bas { flex: none; padding: var(--e-3) var(--tel-marge) calc(var(--e-3) + var(--bas-sur)); background: var(--c-nuit); }
+.fiche-case__fermer { width: 48px; height: 48px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--texte); cursor: pointer; transition: transform var(--d-moyen) var(--courbe-rebond); }
+.fiche-case__fermer:active { transform: scale(0.82); transition: transform 60ms ease-out; }
+/* Ouverte par-dessus une question, elle monte comme une feuille et redescend. Ma couleur, dans ses deux coins, cache la question. */
+.vue-carte { position: absolute; inset: calc(56px + env(safe-area-inset-top)) 0 0; z-index: 2; display: flex; flex-direction: column; background: var(--joueur); transition: transform 340ms var(--courbe-feuille); }
+@starting-style { .vue-carte { transform: translateY(100%); } }
+[data-sortie] > .vue-carte { transform: translateY(104%); transition-duration: 220ms; transition-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
+.tel__corps.vue-carte__feuille { position: relative; overflow: hidden; border-radius: var(--r-feuille); }
+.vue-carte__bas { position: relative; z-index: 2; flex: none; background: var(--papier); padding: var(--e-3) var(--tel-marge) calc(var(--e-4) + var(--bas-sur)); }
 
 /* ---------- Parier ---------- */
 .pari { flex: 1; min-height: 0; display: flex; flex-direction: column; transition: opacity var(--d-court); }
-.pari[inert] { opacity: 0.35; }
-.pari__liste { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--e-2); padding: 0 var(--e-4) var(--e-4); }
+.pari[inert] { opacity: 0.4; }
+.pari__liste { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding: var(--haut) 0 var(--e-2); display: flex; flex-direction: column; gap: var(--e-2); --haut: 22px; padding: var(--haut) var(--e-4) var(--e-2); }
+/* Ce qui défile disparaît sous une bande blanche, pas au ras du bord en paupière. */
+.pari__liste::before { content: ""; flex: none; position: sticky; top: calc(-1 * var(--haut)); z-index: 2; height: calc(var(--haut) - 6px); margin: calc(-1 * var(--haut)) 0 -2px; background: var(--papier); }
 .pari__liste > .bp-choix { flex: none; }
-.pari__vide { margin: auto 0; padding: var(--e-5) var(--e-2); text-align: center; text-wrap: balance; font: 700 18px/1.35 var(--police-texte); color: var(--texte-doux); }
-.tel .pari__manche { margin-top: var(--e-3); font: 700 16px/1.2 var(--police-texte); color: var(--texte-doux); }
-.de-a-parier { flex: none; border-radius: var(--r-carte); background: var(--surface); }
-.de-a-parier__tete { width: 100%; min-height: 60px; display: flex; align-items: center; gap: var(--e-3); padding: var(--e-2) var(--e-3); border: 0; border-radius: inherit; background: transparent; color: var(--texte); text-align: left; cursor: pointer; touch-action: manipulation; }
-.de-a-parier__nom { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.de-a-parier__nom b { font: 800 18px/1.15 var(--police-titre); overflow-wrap: anywhere; }
-.de-a-parier__nom small { font: 700 16px/1.1 var(--police-texte); color: var(--texte-doux); }
-.de-a-parier__choix { flex: none; padding: 6px var(--e-3); border-radius: var(--r-pastille); background: var(--joueur); color: var(--joueur-texte); font: 800 17px/1.1 var(--police-titre); }
-.de-a-parier__corps { display: flex; flex-direction: column; gap: var(--e-2); padding: 0 var(--e-3) var(--e-3); }
-.de-a-parier__mien { display: flex; align-items: center; gap: var(--e-2); font: 700 16px/1.3 var(--police-texte); }
-.pari__choix { display: grid; gap: var(--e-2); }
-.pari__choix--deux { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.pari__choix--six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+/* On passe de « Parier » à « Mes tickets » : la commande reste sous le doigt, la suite monte d’un cran. */
+.pari__liste > .bp-choix ~ * { animation: bp-monte 260ms var(--courbe-sortie) backwards; }
+.onglet-vide { margin: auto; display: grid; align-content: center; justify-items: center; gap: var(--e-3); text-align: center; text-wrap: balance; font: 700 20px/1.3 var(--police-texte); }
+.pari__rien { padding: var(--e-5) 0; text-align: center; font: 700 18px/1.3 var(--police-texte); color: var(--texte-doux); }
+.tel .pari__manche { margin-top: var(--e-3); font: 800 17px/1.2 var(--police-titre); color: var(--texte-doux); }
+.de-a-parier { flex: none; }
+.de-a-parier__haut { display: flex; align-items: center; gap: var(--e-3); }
+.de-a-parier__tete { flex: 1; min-width: 0; min-height: 56px; display: flex; align-items: center; gap: var(--e-3); padding: 2px var(--e-4) 6px 10px; border: 0; border-radius: var(--r-touche); background: var(--creux); color: var(--texte); box-shadow: var(--ombre-tranche-calme); text-align: left; cursor: pointer; transform-origin: 50% 100%; transition: transform var(--d-moyen) var(--courbe-rebond); }
+.de-a-parier__tete:active { transform: translateY(3px) scale(1.01, 0.94); transition: transform 60ms ease-out; }
+.de-a-parier--ouvert .de-a-parier__tete { min-height: 48px; padding: 0; background: transparent; box-shadow: none; }
+.de-a-parier__nom { flex: 1; min-width: 0; font: 800 20px/1.1 var(--police-titre); overflow-wrap: anywhere; }
+.de-a-parier--ouvert .de-a-parier__nom { font-size: clamp(20px, 5.6vw, 23px); line-height: 1.05; text-wrap: balance; }
+.de-a-parier__choix { flex: none; padding: 5px var(--e-3) 6px; border-radius: var(--r-pastille); background: var(--joueur); color: var(--joueur-texte); font: 800 18px/1.1 var(--police-titre); animation: bp-saute 460ms var(--courbe-ressort); }
+.de-a-parier__serie b { display: inline-flex; align-items: center; gap: 4px; }
+.de-a-parier__serie { flex: none; display: inline-flex; align-items: center; gap: var(--e-2); font: 800 19px/1 var(--police-titre); }
+.de-a-parier__serie .serie { gap: 4px; }
+.de-a-parier__serie .serie i { width: 16px; height: 16px; }
+.de-a-parier__corps { display: flex; flex-direction: column; gap: var(--e-2); padding: var(--e-2) 0 var(--e-1); animation: bp-ouvre 260ms var(--courbe-sortie); transform-origin: 50% 0; }
+.de-a-parier__mien { display: flex; align-items: center; gap: var(--e-2); font: 800 18px/1.3 var(--police-titre); }
+.serie { flex: none; display: inline-flex; gap: 5px; }
+.serie i { width: 18px; height: 18px; border: 3px solid currentColor; border-radius: 50%; }
+.serie .serie__plein { background: currentColor; }
+
+/* Une rangée, quel que soit leur nombre. */
+.pari__choix { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--e-2); }
 .choix-de {
-  min-width: 0; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 4px 2px;
-  border: 3px solid var(--trait); border-radius: var(--r-bouton); background: var(--c-nuit); color: var(--texte); cursor: pointer;
-  touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform var(--d-instant) var(--courbe-sortie);
+  min-width: 0; min-height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px var(--e-2); padding: 4px 2px 9px;
+  border: 0; border-radius: var(--r-touche); background: var(--creux); color: var(--texte); box-shadow: var(--ombre-tranche-calme); cursor: pointer;
+  transform-origin: 50% 100%; transition: transform var(--d-moyen) var(--courbe-rebond);
 }
-.choix-de b { font: 800 22px/1.1 var(--police-titre); }
-.choix-de span { font: 700 16px/1 var(--police-texte); color: var(--texte-doux); font-variant-numeric: tabular-nums; }
-.choix-de img { width: min(38px, 100%); height: auto; }
-/* « 2 ou plus » : une ligne, sans fond, sous les vrais paris. */
-.choix-de--sur { min-height: 56px; flex-direction: row; flex-wrap: wrap; gap: 0 var(--e-2); border-style: dashed; background: transparent; }
-.choix-de--sur b { font-size: 17px; }
-.choix-de--sur[aria-pressed="true"] { border-style: solid; }
-.choix-de:active { transform: scale(0.95); }
-.choix-de[aria-pressed="true"] { border-color: var(--c-lampe); background: var(--joueur); color: var(--joueur-texte); transform: translateY(-3px); box-shadow: 0 5px 0 var(--c-rue); }
+.choix-de b { font: 800 26px/1.1 var(--police-titre); white-space: nowrap; }
+.choix-de span { font: 800 17px/1 var(--police-titre); color: var(--texte-doux); white-space: nowrap; }
+.choix-de img { width: min(40px, 100%); height: auto; }
+.choix-de--face { min-height: 70px; }
+/* « 2 ou plus » : presque sûr, donc plus discret. */
+.choix-de--sur b { font: 800 clamp(17px, 5vw, 20px)/1.43 var(--police-titre); }
+.choix-de--sur span { font-size: 16px; }
+.choix-de:active { transform: translateY(3px) scale(1.02, 0.92); transition: transform 60ms ease-out; }
+.choix-de[aria-pressed="true"] { background: var(--joueur); color: var(--joueur-texte); box-shadow: var(--ombre-tranche); transform: translateY(-4px); }
 .choix-de[aria-pressed="true"] span { color: inherit; }
-.choix-de[disabled] { opacity: 0.45; cursor: not-allowed; }
-.serie { text-wrap: balance; display: flex; align-items: center; gap: var(--e-2); font: 400 16px/1.25 var(--police-texte); color: var(--texte-doux); }
-.serie__points { flex: none; display: inline-flex; gap: 6px; }
-.serie__points i { width: 14px; height: 14px; border: 2px solid var(--c-lampe); border-radius: 50%; }
-.serie__points .serie__plein { background: var(--c-lampe); }
+.choix-de[disabled] { box-shadow: none; opacity: 0.45; cursor: not-allowed; }
 
-/* Le ticket : du papier, posé au-dessus des onglets. Son bord déchiré le distingue du reste de l’écran. */
-.ticket {
-  --dent: 8px; flex: none; position: relative; display: flex; flex-direction: column; gap: var(--e-2);
-  padding: var(--e-3) var(--e-4) var(--e-3); background: var(--c-lampe); color: var(--c-nuit);
-  animation: ticket var(--d-moyen) var(--courbe-rebond);
+/* Ce que je pose. Les places sont en pointillé ; un choix y saute, la suivante attend. */
+.ticket { flex: none; position: relative; display: flex; flex-direction: column; gap: var(--e-2); padding: 18px var(--e-4) var(--e-2); border-radius: var(--r-feuille); background: var(--creux); }
+/* Les places, la règle s’il en faut une, le gain : une rangée. Un combiné a besoin de toute la largeur pour ses pions. */
+.ticket__haut { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--e-2) var(--e-3); }
+.ticket__poses { min-width: 0; display: flex; flex-wrap: wrap; gap: var(--e-2); margin: 0; padding: 0; list-style: none; }
+.ticket__pose { position: relative; min-height: 48px; display: inline-flex; align-items: center; gap: 4px; padding: 0 14px 0 4px; border: 0; border-radius: var(--r-pastille); background: var(--joueur); color: var(--joueur-texte); cursor: pointer; transform-origin: 50% 100%; transition: transform var(--d-moyen) var(--courbe-rebond); animation: ticket-pose 520ms var(--courbe-ressort); }
+.ticket__pose:active { transform: scale(0.92); transition: transform 60ms ease-out; }
+.ticket__pose b { font: 800 19px/1 var(--police-titre); white-space: nowrap; }
+.ticket__pose > .pion-boite { margin-top: -8px; }
+.ticket__retirer { position: absolute; right: -3px; top: -5px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: var(--encre); color: var(--papier); }
+@keyframes ticket-pose { from { transform: translateY(-46px) scale(0.6); } }
+.ticket__libre { box-sizing: border-box; min-width: 56px; min-height: 48px; display: grid; place-items: center; border: 3px dashed var(--bord); border-radius: var(--r-pastille); color: var(--texte-doux); font: 800 18px/1.2 var(--police-titre); }
+.ticket__gain { grid-column: 3; display: inline-flex; align-items: center; gap: 6px; }
+/* Le gain grandit avec le nombre de dés. */
+.ticket__gain b { font: 800 calc(30px + var(--n, 1) * 4px)/1 var(--police-titre); }
+.ticket__regle { font: 700 16px/1.15 var(--police-texte); text-wrap: balance; }
+.ticket__haut--combine .ticket__poses { grid-column: 1 / -1; }
+.ticket__haut--combine .ticket__regle { grid-column: 1 / 3; font-size: 17px; }
+.ticket__poses:has(> :nth-child(4)) .ticket__pose { padding-right: 9px; padding-left: 2px; }
+.ticket__poses:has(> :nth-child(4)) .ticket__pose > .pion-boite { width: 32px !important; height: 32px !important; }
+.ticket__bas { display: flex; flex-direction: column; gap: var(--e-2); }
+.ticket__offert { display: flex; align-items: center; justify-content: center; gap: var(--e-2); font: 700 17px/1.25 var(--police-texte); text-wrap: balance; }
+.ticket__bas .bp-bouton { min-height: 60px; }
+/* Grisé, il garde sa forme sur le fond du ticket. */
+.ticket__bas .bp-bouton[disabled]:not([aria-busy]) { background: var(--creux-presse); }
+.jetons { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--e-2); }
+.jeton { position: relative; min-width: 0; min-height: 56px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 2px 6px; border: 0; border-radius: var(--r-touche); background: var(--papier); color: var(--texte); box-shadow: var(--ombre-tranche-calme); font: 800 21px/1 var(--police-titre); cursor: pointer; transform-origin: 50% 100%; transition: transform var(--d-moyen) var(--courbe-rebond); }
+.jeton:active { transform: translateY(3px) scale(1.01, 0.92); transition: transform 60ms ease-out; }
+.jeton[aria-pressed="true"] { background: var(--joueur); color: var(--joueur-texte); box-shadow: var(--ombre-tranche); }
+.jeton[disabled] { box-shadow: none; opacity: 0.4; cursor: not-allowed; }
+/* Une vraie pile : chaque pièce repose sur la précédente. Choisie, elle se soulève. */
+.jeton__pile { flex: none; display: grid; transition: transform var(--d-moyen) var(--courbe-ressort); }
+.jeton__pile img { grid-area: 1 / 1; width: 32px; height: 32px; }
+.jeton__pile img:nth-child(1) { transform: translateY(3px); }
+.jeton__pile img:nth-child(2) { transform: translateY(-2px); }
+.jeton__pile img:nth-child(3) { transform: translateY(-7px); }
+.jeton__pile img:nth-child(4) { transform: translateY(-12px); }
+.jeton[aria-pressed="true"] .jeton__pile { transform: translateY(-3px) scale(1.08); }
+.ticket--vide { flex-direction: row; align-items: center; min-height: 56px; }
+.ticket--vide > p { flex: 1; min-width: 0; min-height: 52px; }
+.ticket--vide > .bp-bouton { flex: none; padding: 0 var(--e-4) 5px; background: var(--papier); }
+.ticket__pose-dit { display: flex; align-items: center; justify-content: center; gap: var(--e-2); font: 700 17px/1.25 var(--police-texte); }
+.ticket__pose-dit b { font-family: var(--police-titre); }
+.ticket__pose-dit svg { flex: none; animation: bp-saute 460ms var(--courbe-ressort); }
+/* La mise s’envole vers la télé. */
+.ticket__envol { position: absolute; left: 50%; top: 20px; pointer-events: none; }
+.ticket__envol i { position: absolute; left: -20px; animation: ticket-envol 640ms cubic-bezier(0.5, 0, 0.9, 0.5) both; }
+.ticket__envol i:nth-child(2) { left: -44px; animation-delay: 60ms; }
+.ticket__envol i:nth-child(3) { left: 4px; animation-delay: 110ms; }
+@keyframes ticket-envol { from { transform: none; opacity: 1; } 70% { opacity: 1; } to { transform: translateY(-70vh) rotate(200deg); opacity: 0; } }
+/* Presque tous les téléphones : la mise et le bouton partagent une rangée, les choix restent visibles au-dessus. */
+@media (max-height: 720px) {
+  .ticket { padding-top: 16px; }
+  .ticket__bas:has(.jetons) { display: grid; grid-template-columns: minmax(216px, 2fr) minmax(0, 1fr); }    /* quatre jetons de 48 px */
+  .ticket__bas:has(.jetons) .prix-tel { display: none; }
+  .ticket__bas:has(.jetons) .bp-bouton { padding: 0 var(--e-1) 5px; font-size: clamp(22px, 5.6vw, 24px); }
+  /* Étroit : en attendant le serveur, les trois pupilles prennent la place du mot. */
+  .ticket__bas:has(.jetons) .bp-bouton[aria-busy] { font-size: 0; }
+  .ticket__bas:has(.ticket__offert) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, auto); align-items: center; gap: var(--e-3); }
+  .ticket__bas .jeton { flex-direction: column; justify-content: flex-end; gap: 1px; min-height: 64px; padding: 0 0 7px; font-size: 18px; }
+  .ticket__bas .jeton__pile img { width: 26px; height: 26px; }
 }
-.ticket::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--dent); background: conic-gradient(from 135deg at top, var(--c-lampe) 90deg, transparent 0) center / calc(var(--dent) * 2) 100%; transform: scaleY(-1); }
-@keyframes ticket { from { transform: translateY(20px); } to { transform: none; } }
-.ticket--vide p { min-height: 32px; text-wrap: balance; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; font: 700 17px/1.3 var(--police-texte); text-align: center; }
-.ticket__poses { display: flex; flex-wrap: wrap; gap: var(--e-2); margin: 0; padding: 0; list-style: none; }
-.ticket__pose { min-height: 56px; display: inline-flex; align-items: center; gap: 6px; padding: 4px var(--e-2) 4px 6px; border: 3px solid var(--c-nuit); border-radius: var(--r-pastille); background: transparent; color: inherit; cursor: pointer; touch-action: manipulation; animation: jeton-pose var(--d-moyen) var(--courbe-rebond); }
-.ticket__pose b { font: 800 17px/1 var(--police-titre); }
-@keyframes jeton-pose { from { transform: translateY(-22px) scale(1.15); } to { transform: none; } }
-.ticket__gain { display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); }
-.ticket__regle { min-width: 0; font: 700 16px/1.25 var(--police-texte); }
-/* Le gain grandit avec le nombre de dés du combiné. */
-.ticket__gain > b { flex: none; display: inline-flex; align-items: center; gap: 6px; font: 800 calc(26px + var(--n, 1) * 5px)/1 var(--police-titre); font-variant-numeric: tabular-nums; animation: gain var(--d-moyen) var(--courbe-rebond); }
-@keyframes gain { from { transform: scale(0.8); } to { transform: none; } }
-.ticket__offert { font: 700 16px/1.3 var(--police-texte); }
-.jetons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--e-2); }
-.jeton { min-height: 56px; border: 4px dashed var(--c-nuit); border-radius: var(--r-pastille); background: transparent; color: var(--c-nuit); font: 800 19px/1 var(--police-titre); font-variant-numeric: tabular-nums; cursor: pointer; touch-action: manipulation; }
-.jeton[aria-pressed="true"] { border-style: solid; background: var(--c-nuit); color: var(--c-lampe); }
-.jeton[disabled] { opacity: 0.4; cursor: not-allowed; }
-.ticket .bp-bouton--secondaire { border-color: var(--c-nuit); color: var(--c-nuit); background: transparent; }
-/* Écran court : le ticket garde ses boutons, il se resserre. */
-@media (max-height: 700px) {
-  .ticket { gap: 6px; padding-top: var(--e-2); padding-bottom: 10px; }
-  .ticket .bp-bouton { min-height: 56px; }
-  .attente-tour__tete { min-height: 56px; padding-top: var(--e-2); padding-bottom: var(--e-2); }
-}
-
-.mon-ticket { flex: none; display: flex; flex-direction: column; gap: var(--e-2); padding: var(--e-3) var(--e-4); border-radius: var(--r-carte); background: var(--c-lampe); color: var(--c-nuit); }
-.mon-ticket ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
-.mon-ticket__tete { display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); font: 700 17px/1.25 var(--police-texte); }
-.mon-ticket__tete b { flex: none; display: inline-flex; align-items: center; gap: 5px; font: 800 24px/1 var(--police-titre); font-variant-numeric: tabular-nums; }
-.mon-ticket__de { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--e-2); min-height: 40px; padding-top: 6px; border-top: 2px dashed var(--c-nuit); font: 400 16px/1.25 var(--police-texte); overflow-wrap: anywhere; }
-.mon-ticket__de em { display: inline-flex; align-items: center; gap: 4px; font-style: normal; font-weight: 700; }
-.mon-ticket__de--annule > span { text-decoration: line-through; }
-.mon-ticket__bas { display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); font: 700 16px/1.25 var(--police-texte); }
-.tel .mon-ticket .bp-bouton--secondaire { min-height: 56px; border-color: var(--c-nuit); color: var(--c-nuit); background: transparent; }
-.derniers { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--e-1); }
-.derniers li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--e-2); min-height: 40px; font: 400 16px/1.25 var(--police-texte); }
-.derniers b { font: 800 17px/1 var(--police-titre); font-variant-numeric: tabular-nums; }
-
-/* Le résultat, par-dessus l’onglet : il part tout seul, ou au toucher. */
-.resultat-pari { position: absolute; inset: 0; z-index: 5; width: 100%; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-3); padding: var(--e-5) var(--tel-marge); border: 0; background: var(--c-rue); color: var(--c-lampe); text-align: center; cursor: pointer; }
-.resultat-pari--gagne { background: var(--joueur); color: var(--joueur-texte); }
-.resultat-pari__titre { font: 800 34px/1.08 var(--police-titre); letter-spacing: var(--approche-titre); text-wrap: balance; }
-.resultat-pari__delta { display: inline-flex; align-items: center; gap: var(--e-2); font: 800 44px/1 var(--police-titre); font-variant-numeric: tabular-nums; }
-.resultat-pari--gagne .resultat-pari__delta { font-size: 80px; animation: gain var(--d-long) var(--courbe-rebond); }
-.resultat-pari__detail { font: 700 18px/1.3 var(--police-texte); text-wrap: balance; }
-.resultat-pari__pluie { position: absolute; inset: 0; pointer-events: none; }
-.resultat-pari__pluie i { position: absolute; top: -40px; left: calc(var(--i) * 10%); animation: pluie-pieces 1500ms calc(var(--i) * 70ms) cubic-bezier(0.4, 0, 0.8, 0.6) both; }
-.resultat-pari__pluie i:nth-child(odd) { top: -90px; }
-@keyframes pluie-pieces { from { transform: translateY(0) rotate(0); } to { transform: translateY(110vh) rotate(260deg); } }
-
-/* Six faces de front demandent 432 px pour garder 56 px chacune : en dessous, deux rangs de trois. */
-@media (max-width: 431px) {
-  .pari__choix--six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .choix-de--face { min-height: 56px; flex-direction: row; gap: var(--e-2); }
+/* Petit téléphone : tout se resserre un peu. */
+@media (max-height: 620px) {
+  .attente-tour__tete { height: 74px; }
+  .attente-tour__tete--rappel { height: 94px; }
+  .attente-tour__pion .pion-boite { width: 92px !important; height: 92px !important; }
+  .pari__liste { --haut: 16px; }
+  .de-a-parier__corps { padding: var(--e-1) 0; }
+  .choix-de { min-height: 56px; padding-bottom: 8px; gap: 1px var(--e-2); }
+  .choix-de--face { min-height: 62px; }
   .choix-de--face img { width: 32px; }
+  /* Une case ouverte ne laisse qu’une bande de carte : elle est pour elle. On y revient en fermant la fiche. */
+  .bp-carte-plateau:has(.fiche-case) .bp-carte-plateau__outils { display: none; }
+  .ticket { gap: 6px; padding-top: 12px; padding-bottom: 6px; }
+  .ticket__haut--combine .ticket__libre { display: none; }
 }
+
+/* Mes tickets : un pion par dé parié, son choix, et ce qu’il est devenu. */
+.mon-ticket { flex: none; display: flex; flex-direction: column; gap: var(--e-2); padding: var(--e-3) var(--e-4) var(--e-3); border-radius: var(--r-carte); background: var(--creux); }
+.mon-ticket__tete { display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); font: 800 19px/1.2 var(--police-titre); }
+.mon-ticket__tete b { flex: none; display: inline-flex; align-items: center; gap: 6px; font: 800 28px/1 var(--police-titre); }
+.mon-ticket ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e-2); }
+.mon-ticket__de { display: flex; align-items: center; gap: var(--e-2); min-height: 48px; font: 800 17px/1.15 var(--police-titre); }
+.mon-ticket__de > span:last-child { display: grid; gap: 2px; }
+.mon-ticket__de b { font-size: 19px; }
+.mon-ticket__de em { display: inline-flex; align-items: center; gap: 4px; font-style: normal; }
+.mon-ticket__de--annule b { text-decoration: line-through; }
+.mon-ticket__bas { display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); min-height: 48px; font: 800 17px/1.25 var(--police-titre); }
+.mon-ticket__bas > span { display: inline-flex; align-items: center; gap: 5px; }
+.mon-ticket__bas .bp-bouton { background: var(--papier); }
+.derniers { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--e-1); }
+.derniers li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--e-3); min-height: 40px; font: 800 18px/1.25 var(--police-titre); }
+.derniers b { font-family: var(--police-titre); }
+
+/* Le résultat, par-dessus l’attente, tout l’écran à ma couleur : il part tout seul, ou au toucher. Le mot, le compte en géant,
+   puis mon pion : il saute sous les pièces, ou il se tasse. */
+.resultat-pari { position: absolute; inset: 0; z-index: 5; width: 100%; padding: 0; border: 0; overflow: hidden; display: flex; flex-direction: column; background: var(--joueur); color: var(--joueur-texte); text-align: center; cursor: pointer; animation: resultat-pari 340ms var(--courbe-feuille); }
+@keyframes resultat-pari { from { transform: translateY(100%); } to { transform: none; } }
+.bp-presence[data-sortie] .resultat-pari { animation: resultat-pari-part 240ms ease-in forwards; }
+@keyframes resultat-pari-part { to { transform: translateY(100%); } }
+.resultat-pari__mots { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-3); padding: 0 var(--tel-marge); }
+.resultat-pari__titre { font: 800 clamp(38px, 12vw, 52px)/1 var(--police-titre); text-wrap: balance; animation: bp-saute 520ms 80ms var(--courbe-ressort) backwards; }
+.resultat-pari__delta { display: inline-flex; align-items: center; gap: var(--e-2); font: 800 clamp(88px, 31vw, 128px)/1 var(--police-titre); animation: bp-saute 520ms 200ms var(--courbe-ressort) backwards; }
+.resultat-pari__detail { max-width: 24ch; font: 700 20px/1.3 var(--police-texte); text-wrap: balance; }
+.resultat-pari__pion { --pion: min(78vw, 44svh); flex: none; display: flex; justify-content: center; margin-bottom: -14px; transform-origin: 50% 100%; animation: bp-saute 520ms var(--courbe-ressort) backwards; }
+.resultat-pari--gagne .resultat-pari__pion { --pion: min(72vw, 38svh); animation: resultat-saut 720ms var(--courbe-sortie) 4; }
+.resultat-pari--rate .resultat-pari__pion { animation: resultat-tasse 760ms 300ms var(--courbe-sortie) both; }
+@keyframes resultat-tasse { from { transform: none; } to { transform: translateY(12%) scale(1.07, 0.9); } }
+.resultat-pari .serie { gap: 10px; }
+.resultat-pari .serie i { width: 28px; height: 28px; border-width: 4px; animation: bp-saute 420ms 420ms var(--courbe-ressort) backwards; }
+.resultat-pari .serie i:nth-child(2) { animation-delay: 500ms; }
+.resultat-pari .serie i:nth-child(3) { animation-delay: 580ms; }
+@keyframes resultat-saut { 0%, 100% { transform: scale(1.08, 0.88); } 45% { transform: translateY(-16%) scale(0.95, 1.08); } 80% { transform: scale(1.06, 0.92); } }
+.resultat-pari__pluie { position: absolute; inset: 0; pointer-events: none; }
+.resultat-pari__pluie i { position: absolute; top: -44px; left: calc(var(--i) * 8.4%); animation: pluie-pieces 1500ms calc(var(--i) * 60ms) cubic-bezier(0.4, 0, 0.8, 0.6) both; }
+.resultat-pari__pluie i:nth-child(odd) { top: -110px; }
+.resultat-pari__pluie i:nth-child(3n) { top: -190px; }
+@keyframes pluie-pieces { from { transform: none; } to { transform: translateY(120vh) rotate(260deg); } }
+
+/* Six faces de front demandent 360 px pour garder 48 px chacune : en dessous, deux rangs de trois. */
 @media (max-width: 359px) {
-  .jeton { padding: 0; font-size: 16px; }
-  .objet__tete { gap: var(--e-2); }
-  .objet__prix { flex-direction: column; align-items: flex-end; }
-  .etal__sac { gap: var(--e-2); }
-  .etal__sac > .bp-bouton { padding: 0 var(--e-2); }
+  .pari__choix--six { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Quatre jetons de 48 px et « Parier » : le ticket va presque d’un bord à l’autre. Un combiné ne se mise jamais en entier. */
+  .ticket { padding-left: var(--e-2); padding-right: var(--e-2); }
+  .ticket__haut--combine + .ticket__bas .jeton:last-child { display: none; }
+  .ticket__haut--combine + .ticket__bas:has(.jetons) { grid-template-columns: minmax(160px, 1fr) minmax(0, 1fr); }
+  .ticket__bas:has(.jetons) .bp-bouton:not([aria-busy]) { font-size: 20px; }
+  .ticket__offert img, .objets__libres { display: none; }
+  .ticket__regle { grid-area: 2 / 1 / auto / -1; }
+  .choix-de--face { flex-direction: row; min-height: 52px; }
+  .choix-de--face img { width: 32px; }
+  .attente-tour__tete { padding-left: var(--e-4); padding-right: 100px; }
+  .attente-tour__pion { right: var(--e-1); }
   .appel-pari { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .appel-pari p { grid-column: 1 / -1; }
 }
 /* Texte agrandi à 200 % : tout passe en une colonne et défile. */
+@media (max-width: 300px) and (max-height: 600px) {
+  .objets:has(+ .demande-de) { flex-wrap: wrap; }
+  .objets:has(+ .demande-de) .objet { flex-basis: 40%; }
+  .objets:has(+ .demande-de) .objet__tete { padding-inline: 2px; }
+}
 @media (max-width: 300px) {
+  .cibles { grid-template-columns: minmax(0, 1fr); }
+  .cibles:has(> :nth-child(5)) .tuile { flex-basis: calc((100% - var(--e-2)) / 2); }
+  .offres .bp-ligne { flex-wrap: wrap; justify-content: center; }
+  .mon-ticket ul, .ticket__bas:has(.jetons), .ticket__bas:has(.ticket__offert) { grid-template-columns: minmax(0, 1fr); }
+  .mon-ticket__tete, .mon-ticket__bas, .ticket--vide { flex-wrap: wrap; }
+  .objet__nom { hyphens: auto; -webkit-hyphens: auto; }
+  .de-a-parier__tete { flex-basis: 100%; }
+  .resultat-pari__delta { font-size: 52px; }
+  .resultat-pari__delta > :is(svg, img) { width: 40px; height: 40px; }
+  .bp-presence:has(~ .attente-tour) > .passer-attente { max-width: calc(100% - 2 * var(--tel-marge)); }
+  .tuile__nom { hyphens: auto; -webkit-line-clamp: 4; line-clamp: 4; }
+  .bp-route { grid-template-columns: minmax(0, 1fr) auto; }
+  .bp-route__texte { grid-column: 1 / -1; grid-row: 2; }
   .tel__corps.attente-tour { overflow-y: auto; }
   .attente-tour__panneau, .pari, .pari__liste, .mes-objets { flex: none; min-height: auto; overflow: visible; }
+  .mes-objets:has(> .objets) { display: flex; align-items: stretch; }
   .attente-tour__panneau:has(.bp-carte-plateau) { height: 70svh; }
-  .pari__choix--deux, .avant-apres, .appel-pari { grid-template-columns: minmax(0, 1fr); }
-  .jetons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pari__choix, .appel-pari { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); }
+  .jetons { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pari__choix--six { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .choix-de--face { gap: 4px; }
   .choix-de--face img { width: 26px; }
-  .avant-apres > svg { justify-self: center; transform: rotate(90deg); }
-  .objet__tete { grid-template-columns: minmax(0, 1fr) auto; }
-  .objet__texte { grid-column: 1 / -1; grid-row: 2; }
-  .ticket__gain { flex-direction: column; align-items: flex-start; }
-  .attente-tour__tete > .pion-boite { display: none; }
-  .etal__sac, .de-a-parier__tete { flex-wrap: wrap; }
+  .objet__tete { grid-template-columns: minmax(0, 1fr); }
+  .objet__tete > * { grid-column: 1 !important; grid-row: auto !important; }
+  .attente-tour__pion { display: none; }
+  .attente-tour__tete { height: auto; min-height: 86px; padding-right: var(--e-4); }
+  .de-a-parier__haut, .de-a-parier__tete, .ticket__haut { flex-wrap: wrap; grid-template-columns: minmax(0, 1fr); }
   .de-a-parier__nom { min-width: 78px; }
   .tel__corps .bp-bouton, .bp-demande-action .bp-bouton { padding-left: var(--e-2); padding-right: var(--e-2); font-size: 18px; flex-wrap: wrap; row-gap: 2px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fiche-case, .ticket, .ticket__pose, .ticket__gain > b, .resultat-pari--gagne .resultat-pari__delta { animation: none; }
-  .resultat-pari__pluie { display: none; }
-  .choix-de { transition: none; }
+  .de3d, .de3d__cube, .de-pose__valeur, .de-pose__attente i, .demande-de, .tuile__coche, .devant__pion, .duel__joueur, .pommes .pommes__vide,
+  .objet, .objet__coche, .objet__suite, .bp-presence[data-sortie] .objet__suite, .objet--ouvert ~ .objet > .objet__tete, .sac__place .image-objet, .objet-vu > .image-objet, .mes-filants[open] > :not(summary),
+  .attente-tour__mots, .attente-tour__pion, .appel-pari, .fiche-case, .bp-presence[data-sortie] .fiche-case, .fiche-case__dessin,
+  .de-a-parier__corps, .de-a-parier__choix, .ticket__pose, .ticket__pose-dit svg,
+  .resultat-pari, .resultat-pari .resultat-pari__pion, .bp-presence[data-sortie] .resultat-pari, .passer-attente, .bp-demande-action:not(.bp-demande-action--question) .bp-demande-action__pion > *, .resultat-pari__titre, .resultat-pari__delta, .resultat-pari .serie i { animation: none; }
+  .ticket__envol, .resultat-pari__pluie { display: none; }
+  .bp-route, .tuile, .tuile__visuel, .duel__joueur, .jauge-blink__barre i, .objet__tete, .objet__tete .image-objet, .mes-filants summary, .mes-filants summary svg, .passer-attente, .raccourci, .de-a-parier__tete, .choix-de, .jeton, .jeton__pile, .pari { transition: none; }
+  .bp-bouton-de--parti .de3d { animation: none; opacity: 0; }
 }

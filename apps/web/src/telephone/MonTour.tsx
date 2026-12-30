@@ -2,16 +2,19 @@
 
 import { useContext, useEffect, useState } from "react";
 import { dureeMs, type ActionAttendue, type EtatPrive, type EtatPublic, type IdObjet, type JoueurPublic } from "@blink/shared";
-import { Bouton, Choix, DemandeAction } from "../composants";
+import { Choix, DemandeAction, EcranCentre, Icone } from "../composants";
+import { Blink, De } from "../da";
+import { pluriel } from "../lib/format";
 import { OBJET } from "../lib/libelles";
-import { phraseBlink, phraseRaccourci, plateauDe } from "./CartePartie";
+import { phraseBlink, phraseRaccourci, plateauDe, versLeBlink } from "./CartePartie";
 import type { Cliche } from "./carte";
-import { EcranAction, LienContexte, rappelEvenement, useEnvoi } from "./commun";
+import { ImageObjet, LienContexte, rappelEvenement, useEnvoi } from "./commun";
 import { BoutonDe, Cube } from "./De3D";
 import { FicheObjet } from "./FicheObjet";
 import { objetsDuTour, raisonGraine } from "./tour";
 
-const VALEURS = [1, 2, 3, 4, 5, 6].map((v) => ({ valeur: v, libelle: v }));
+/** De vraies faces à toucher ; le chiffre seul pour les lecteurs d’écran. */
+const VALEURS = [1, 2, 3, 4, 5, 6].map((v) => ({ valeur: v, libelle: <><span className="face" aria-hidden="true"><De valeur={v} taille={44} /></span><span className="sr-only">{v}</span></> }));
 
 /** À la télé, le dé ralentit et s’arrête vers 58 % de `rythme.de`. À 75 %, tout le monde l’a vu : le téléphone peut le dire. */
 const RETARD_RESULTAT = 0.75;
@@ -56,21 +59,21 @@ export function DeOrdre({ etat, prive }: { etat: EtatPublic; prive: EtatPrive })
     );
   }
   return (
-    <EcranAction titre={"Qui commence\u00A0?"} sousTitre="Les autres lancent encore" centre>
-      {prive.deTire === null ? <p className="tel__statut">Regarde la télé</p> : <Resultat valeur={prive.deTire} retardMs={0} nom="Ton dé" />}
-    </EcranAction>
+    <EcranCentre variante="envoye" titre={"Qui commence\u00A0?"} geant={prive.deTire === null ? undefined : <Resultat valeur={prive.deTire} retardMs={0} nom="Ton dé" />} note="Regarde la télé">
+      <span className="sr-only">Les autres lancent encore</span>
+    </EcranCentre>
   );
 }
 
 // ---------- À toi de jouer : objet facultatif, puis le dé ----------
 
-/** Mes objets jouables, expliqués, juste au-dessus du dé. Ouvrir une fiche met le dé de côté : un geste à la fois. */
+/** Mes objets jouables, en cartes, et le dé. Toucher une carte montre l’objet en grand et range le dé : un geste à la fois. */
 export function MonTour({ etat, prive, moi, action, montre }: { etat: EtatPublic; prive: EtatPrive; moi: JoueurPublic; action: Extract<ActionAttendue, { type: "mon_tour" }>; montre: Cliche }) {
   const { enLigne } = useContext(LienContexte);
   const [choisi, setChoisi] = useState<number | null>(null);
   const [valeur, setValeur] = useState<number | null>(null);
   const lance = action.deJaLance;
-  // Un objet joué quitte le sac : la fiche ouverte se referme, le dé revient.
+  // Un objet joué quitte le sac : il se referme, le dé revient.
   const sac = prive.inventaire.join();
   const [sacAvant, setSacAvant] = useState(sac);
   if (sac !== sacAvant) {
@@ -82,62 +85,69 @@ export function MonTour({ etat, prive, moi, action, montre }: { etat: EtatPublic
   const objets = objetsDuTour(action, prive.inventaire, raisonGraine(plateauDe(etat), moi.position, etat.plateau.pousses ?? []));
   const vu = choisi === null ? null : (objets[choisi] ?? null);
   const { enCours, envoyer } = useEnvoi(`${etat.tour}:${lance}:${prive.inventaire.join()}:${action.objetsUtilisables.join()}`);
-  const parti = enCours === "de";
 
   if (lance) {
     // Frappé, mais les autres parient encore : le serveur garde le dé, cinq secondes au plus.
     if (etat.etape === "choix" && prive.deTire === null) {
-      return <EcranAction titre="Ton dé attend" sousTitre="Les autres parient" centre><span className="de-pose"><Cube /></span></EcranAction>;
+      return <EcranCentre variante="envoye" titre="Ton dé attend" geant={<span className="de-pose"><Cube /></span>} note="Les autres parient" />;
     }
     return (
-      <EcranAction titre="Regarde la télé" sousTitre="Ton dé est parti" centre>
-        <Resultat valeur={prive.deTire} retardMs={dureeMs("de") * RETARD_RESULTAT} nom="Ton dé" />
-      </EcranAction>
+      <EcranCentre variante="envoye" titre="Regarde la télé" geant={<Resultat valeur={prive.deTire} retardMs={dureeMs("de") * RETARD_RESULTAT} nom="Ton dé" />}>
+        <span className="sr-only">Ton dé est parti</span>
+      </EcranCentre>
     );
   }
 
   const jouer = (id: IdObjet) => envoyer(id, { type: "utiliser_objet", objet: id, ...(id === "de_choisi" && valeur ? { valeur } : {}) });
-  const details = [rappelEvenement(etat), phraseRaccourci(etat, montre, moi) ?? (objets.length === 0 ? phraseBlink(etat, montre, moi.id) : null)].filter(Boolean);
+  const blink = versLeBlink(etat, montre, moi.id);
+  const details = [rappelEvenement(etat), phraseRaccourci(etat, montre, moi)].filter(Boolean);
+  const verbe = vu?.id === "graine" ? "Planter" : "Utiliser";
   return (
     <DemandeAction
       cle={`tour:${etat.tour}`}
       variante={objets.length > 0 ? "serree" : "ample"}
       inerte={!enLigne}
-      phrase={objets.length > 0 ? "Joue un objet, ou lance ton dé" : "Lance ton dé"}
+      phrase={
+        <>
+          <span className="sr-only">{objets.length > 0 ? "Joue un objet, ou lance ton dé" : "Lance ton dé"}</span>
+          {blink && <span className="vers-blink" role="img" aria-label={phraseBlink(blink)}><Blink largeur={46} />{pluriel(blink.cases, "case", "cases")}{blink.arriere && " derrière"}</span>}
+        </>
+      }
       detail={details.length > 0 ? details.map((d) => `${d}.`).join(" ") : undefined}
+      principal={vu ? { libelle: vu.id === "de_choisi" && valeur ? `Faire un ${valeur}` : verbe, etiquette: `${verbe} ${OBJET[vu.id].nom}`, etat: enCours === vu.id ? "attente" : "repos", desactivee: vu.raison !== null || (vu.id === "de_choisi" && !valeur), surAppui: () => jouer(vu.id) } : undefined}
+      secondaire={vu ? { libelle: "Le garder", desactivee: enCours !== null, surAppui: () => setChoisi(null) } : undefined}
     >
-      {objets.length > 0 && !parti && (
-        <div className="objets" role="group" aria-label="Jouer un objet avant le dé">
-          {objets.map(({ id, raison }, i) =>
-            choisi !== null && choisi !== i ? null : (
-              <FicheObjet
-                key={`${id}-${i}`}
-                id={id}
-                ouverte={choisi === i}
-                refus={raison}
-                desactivee={enCours !== null}
-                surAppui={() => {
-                  setChoisi(choisi === i ? null : i);
-                  setValeur(null);
-                }}
-              >
-                {id === "de_choisi" && <Choix etiquette="Valeur du dé" options={VALEURS} valeur={valeur} surChoix={setValeur} colonnes={3} />}
-                <Bouton
-                  large
-                  aria-label={`${id === "graine" ? "Planter" : "Utiliser"} ${OBJET[id].nom}`}
-                  etat={enCours === id ? "attente" : "repos"}
-                  disabled={raison !== null || (id === "de_choisi" && !valeur)}
-                  onClick={() => jouer(id)}
-                >
-                  {id === "graine" ? "Planter" : id === "de_choisi" && valeur ? `Faire un ${valeur}` : "Utiliser"}
-                </Bouton>
-                <Bouton large variante="secondaire" taille="moyen" onClick={() => setChoisi(null)}>Le garder</Bouton>
-              </FicheObjet>
-            ),
-          )}
+      {vu ? (
+        <div className="objet-vu">
+          <ImageObjet id={vu.id} taille={150} />
+          <h2>{OBJET[vu.id].nom}</h2>
+          {/* Six faces à toucher disent déjà « de 1 à 6 ». */}
+          <p className={vu.id === "de_choisi" ? "sr-only" : undefined}>{OBJET[vu.id].effet}</p>
+          {vu.raison && <p className="objet__refus"><Icone nom="alerte" />{vu.raison}</p>}
+          {vu.id === "de_choisi" && <Choix etiquette="Valeur du dé" options={VALEURS} valeur={valeur} surChoix={setValeur} colonnes={3} />}
         </div>
+      ) : (
+        <>
+          {objets.length > 0 && (
+            <div className="objets" role="group" aria-label="Jouer un objet avant le dé">
+              {objets.map(({ id, raison }, i) => (
+                <FicheObjet
+                  key={`${id}-${i}`}
+                  id={id}
+                  refus={raison}
+                  refusVisible
+                  desactivee={enCours !== null}
+                  surAppui={() => {
+                    setChoisi(i);
+                    setValeur(null);
+                  }}
+                />
+              ))}
+            </div>
+          )}
+          <div className={`demande-de ${objets.length > 0 ? "demande-de--serre" : ""}`}><BoutonDe nom="Lancer le dé" parti={enCours === "de"} surLancer={() => envoyer("de", { type: "lancer_de" })} /></div>
+        </>
       )}
-      {vu === null && <div className={`demande-de ${objets.length > 0 ? "demande-de--serre" : ""}`}><BoutonDe nom="Lancer le dé" parti={parti} surLancer={() => envoyer("de", { type: "lancer_de" })} /></div>}
     </DemandeAction>
   );
 }

@@ -51,6 +51,8 @@ export function useGestesCarte(ref: RefObject<HTMLElement | null>, options: Opti
     const doux = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let cadre: CadreCarte | null = null;
     let vue: VueCarte = { k: 1, x: 0, y: 0 };
+    /** Ce que la carte vise, tant qu’aucun geste ne l’a déplacée : un cadre redimensionné la vise à nouveau. */
+    let visee: ((c: CadreCarte) => VueCarte) | null = (c) => opt.current.depart(c);
     let image = 0;
     let mouvement = 0;
 
@@ -95,14 +97,19 @@ export function useGestesCarte(ref: RefObject<HTMLElement | null>, options: Opti
       });
     };
 
+    const surGeste = (genre: "zoom" | "glissement"): void => {
+      visee = null;
+      opt.current.surGeste?.(genre);
+    };
+
     const mesurer = (): void => {
       const { clientWidth: largeur, clientHeight: hauteur } = el;
       if (largeur === 0 || hauteur === 0) return;
       const { carteL, carteH } = opt.current;
       const kMin = kEntiere({ largeur, hauteur, carteL, carteH });
       const nouveau: CadreCarte = { largeur, hauteur, carteL, carteH, ...(opt.current.limites?.({ largeur, hauteur }) ?? { kMin, kMax: kMin * 40 }) };
-      // Cadre redimensionné (bandeau, rotation) : le milieu reste au milieu.
-      const v = cadre ? { k: vue.k, x: vue.x + (largeur - cadre.largeur) / 2, y: vue.y + (hauteur - cadre.hauteur) / 2 } : opt.current.depart(nouveau);
+      // Cadre redimensionné (bandeau, rotation) après un geste : le milieu reste au milieu.
+      const v = visee ? visee(nouveau) : { k: vue.k, x: vue.x + (largeur - (cadre?.largeur ?? largeur)) / 2, y: vue.y + (hauteur - (cadre?.hauteur ?? hauteur)) / 2 };
       cadre = nouveau;
       gestes.vider();
       figer();
@@ -128,9 +135,8 @@ export function useGestesCarte(ref: RefObject<HTMLElement | null>, options: Opti
     const surMouvement = (e: PointerEvent): void => {
       const v = cadre && gestes.deplacer(e.pointerId, point(e), e.timeStamp, vue, cadre);
       if (!v) return;
-      const zoom = gestes.nombre > 1;
+      surGeste(gestes.nombre > 1 ? "zoom" : "glissement");
       poser(v);
-      opt.current.surGeste?.(zoom ? "zoom" : "glissement");
     };
     const surHaut = (e: PointerEvent): void => {
       if (!cadre) return;
@@ -140,7 +146,7 @@ export function useGestesCarte(ref: RefObject<HTMLElement | null>, options: Opti
       if (effet?.genre === "appui") opt.current.surAppui?.({ x: (effet.x - vue.x) / vue.k, y: (effet.y - vue.y) / vue.k });
       else if (effet?.genre === "double") {
         opt.current.surDouble?.();
-        opt.current.surGeste?.("zoom");
+        surGeste("zoom");
         aller(zoomerAutour(vue, 2.5, effet, c), DUREE_ZOOM_MS);
       } else if (effet?.genre === "elan" && doux) {
         const { x, y } = vue;
@@ -158,8 +164,8 @@ export function useGestesCarte(ref: RefObject<HTMLElement | null>, options: Opti
       e.preventDefault();
       if (!cadre) return;
       figer();
+      surGeste("zoom");
       poser(zoomerAutour(vue, facteurMolette(e.deltaY, e.deltaMode, e.ctrlKey), point(e), cadre));
-      opt.current.surGeste?.("zoom");
     };
     // iOS zoome la page entière malgré `touch-action` : on lui retire le geste.
     const retenir = (e: Event): void => {
@@ -182,10 +188,11 @@ export function useGestesCarte(ref: RefObject<HTMLElement | null>, options: Opti
     commandes.current = {
       zoomer: (facteur) => {
         if (!cadre) return;
+        surGeste("zoom");
         aller(zoomerAutour(vue, facteur, { x: cadre.largeur / 2, y: cadre.hauteur / 2 }, cadre), DUREE_ZOOM_MS);
-        opt.current.surGeste?.("zoom");
       },
       aller: (cible, dureeMs = 0) => {
+        visee = cible;
         if (cadre) aller(borner(cible(cadre), cadre), dureeMs);
       },
     };

@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore, type MouseEvent } from "react";
 import "../styles/plein-ecran.css";
+import { Bouton, Feuille, Presence } from "../composants";
 import {
   contenuTuto,
   detecterPlateforme,
@@ -189,10 +190,8 @@ export function usePleinEcran(options: OptionsPleinEcran = {}) {
 
   /** Vrai si la proposition automatique (une seule fois par appareil) peut s’afficher. */
   const aProposer = etat.pret && !etat.installe && !etat.vue && etat.plateforme !== "bureau";
-  /** Vrai si le bouton rond « Plein écran » doit s’afficher. */
-  const boutonVisible = etat.pret && etat.disponible && !etat.actif && !etat.installe && etat.plateforme !== "integre";
 
-  return { ...etat, aProposer, boutonVisible, entrerPleinEcran, quitterPleinEcran, installer, marquerVue };
+  return { ...etat, aProposer, entrerPleinEcran, quitterPleinEcran, installer, marquerVue };
 }
 
 /* ------------------------------------------------------------------ */
@@ -201,16 +200,8 @@ export function usePleinEcran(options: OptionsPleinEcran = {}) {
 
 const trait = { fill: "none", stroke: "currentColor", strokeWidth: 2.5, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
-function IconeAgrandir() {
-  return (
-    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false" {...trait}>
-      <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
-    </svg>
-  );
-}
-
 function IconeEtape({ nom }: { nom: Etape["icone"] }) {
-  const p = { viewBox: "0 0 32 32", width: 32, height: 32, "aria-hidden": true, focusable: false } as const;
+  const p = { viewBox: "0 0 32 32", width: 40, height: 40, "aria-hidden": true, focusable: false } as const;
   switch (nom) {
     case "partager":
       return (
@@ -265,25 +256,11 @@ function IconeEtape({ nom }: { nom: Etape["icone"] }) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Bouton rond                                                         */
-/* ------------------------------------------------------------------ */
-
-/** Petit bouton rond de 48 × 48 px, à placer dans le bandeau. Il disparaît seul quand il n’a plus de sens. */
-export function BoutonPleinEcran({ forcer, className = "" }: { forcer?: Plateforme; className?: string }) {
-  const { boutonVisible, entrerPleinEcran } = usePleinEcran({ forcer });
-  if (!boutonVisible) return null;
-  return (
-    <button type="button" className={`pe-bouton ${className}`.trim()} aria-label="Plein écran" onClick={() => void entrerPleinEcran()}>
-      <IconeAgrandir />
-    </button>
-  );
-}
-
-/* ------------------------------------------------------------------ */
 /* Feuille                                                             */
 /* ------------------------------------------------------------------ */
 
-const FOCALISABLES = 'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+/** Ce qu’on cherche des yeux dans le navigateur : les mots entre guillemets, sinon la phrase sans son verbe ni sa suite. */
+const motDe = ({ texte }: Etape) => texte.split(/«\u00A0|\u00A0»/).slice(1, -1).join("") || texte.replace(/^Touche |, puis .*$| \(.*\)/g, "");
 
 export type PropsFeuille = {
   ouverte: boolean;
@@ -294,51 +271,24 @@ export type PropsFeuille = {
   tutoInitial?: boolean;
 };
 
-/** Feuille « Joue en plein écran » : monte du bas, focus piégé, Échap pour fermer. Fermer la marque comme vue. */
+/** Feuille « Joue en plein écran ». La fermer la marque comme vue. */
 export function FeuillePleinEcran({ ouverte, onFermer, forcer, tutoInitial = false }: PropsFeuille) {
-  if (!ouverte) return null;
-  return <FeuilleOuverte onFermer={onFermer} forcer={forcer} tutoInitial={tutoInitial} />;
+  return <Presence>{ouverte && <FeuilleOuverte onFermer={onFermer} forcer={forcer} tutoInitial={tutoInitial} />}</Presence>;
 }
 
 function FeuilleOuverte({ onFermer, forcer, tutoInitial }: Omit<PropsFeuille, "ouverte"> & { tutoInitial: boolean }) {
   const { plateforme, disponible, invite: inviteDispo, entrerPleinEcran, installer, marquerVue } = usePleinEcran({ forcer });
   const [tuto, setTuto] = useState(tutoInitial);
   const [message, setMessage] = useState("");
-  const feuille = useRef<HTMLDivElement>(null);
-  const idTitre = useId();
 
-  const fermer = useCallback(() => {
+  const fermer = () => {
     marquerVue();
     onFermer();
-  }, [marquerVue, onFermer]);
-
-  // Focus : on retient l’élément d’origine, on place le focus dans la feuille et on le rend à la fermeture.
-  useEffect(() => {
-    const origine = document.activeElement as HTMLElement | null;
-    // On focalise la feuille elle-même : pas de double anneau sur le bouton à l’ouverture automatique.
-    // Le clavier (Tab) atteint ensuite le bouton principal, avec son anneau :focus-visible.
-    feuille.current?.focus();
-    return () => origine?.focus?.();
-  }, [tuto]);
-
-  const surClavier = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") {
-      e.stopPropagation();
-      fermer();
-      return;
-    }
-    if (e.key !== "Tab" || !feuille.current) return;
-    const liste = Array.from(feuille.current.querySelectorAll<HTMLElement>(FOCALISABLES));
-    if (liste.length === 0) return;
-    const premier = liste[0];
-    const dernier = liste[liste.length - 1];
-    if (e.shiftKey && document.activeElement === premier) {
-      e.preventDefault();
-      dernier?.focus();
-    } else if (!e.shiftKey && document.activeElement === dernier) {
-      e.preventDefault();
-      premier?.focus();
-    }
+  };
+  // Le bouton touché s’en va : le focus passe d’abord à la feuille, sinon il se perdrait.
+  const montrerTuto = (valeur: boolean, e: MouseEvent<HTMLElement>) => {
+    e.currentTarget.closest<HTMLElement>('[role="dialog"]')?.focus();
+    setTuto(valeur);
   };
 
   const passer = async () => {
@@ -346,90 +296,45 @@ function FeuilleOuverte({ onFermer, forcer, tutoInitial }: Omit<PropsFeuille, "o
     if (ok) fermer();
     else setMessage("Le plein écran n’est pas possible ici. Essaie l’écran d’accueil.");
   };
-
-  const ajouter = async () => {
-    if (inviteDispo) {
-      await installer();
-      fermer();
-      return;
-    }
-    setTuto(true);
+  const ajouter = async (e: MouseEvent<HTMLElement>) => {
+    if (!inviteDispo) return montrerTuto(true, e);
+    await installer();
+    fermer();
   };
-
   const ouvrirNav = async () => setMessage((await ouvrirDansNavigateur()) ?? "");
 
   const info = contenuTuto(plateforme);
+  const integre = plateforme === "integre";
   const ios = plateforme === "ios-safari" || plateforme === "ios-autre";
-  const peutPasser = disponible && !ios && plateforme !== "integre";
-  const montrerEtapes = tuto || !peutPasser;
+  const peutPasser = disponible && !ios && !integre;
+  const etapes = tuto || !peutPasser;
+  const note = message || (etapes && info.note);
 
   return (
-    <div className="pe-fond" onClick={fermer}>
-      <div
-        ref={feuille}
-        className="pe-feuille"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={idTitre}
-        tabIndex={-1}
-        data-plateforme={plateforme}
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={surClavier}
-      >
-        <h2 id={idTitre} className="pe-titre">
-          {plateforme === "integre" ? info.titre : ios ? "Mets Blink Party sur ton écran d’accueil" : "Joue en plein écran"}
-        </h2>
-        {plateforme !== "integre" && (
-          <p className="pe-motivation">
-            {peutPasser && !tuto ? "Plus de place pour jouer, sans la barre du navigateur." : "Tu retrouves la partie en un geste."}
-          </p>
-        )}
+    <Feuille titre={integre ? info.titre : ios ? "Mets Blink Party sur ton écran d’accueil" : "Joue en plein écran"} fermer={fermer}>
+      {!integre && <p>{etapes ? "Tu retrouves la partie en un geste." : "Plus de place pour jouer."}</p>}
+      {etapes && (
+        <ol className="pe-etapes" aria-label={integre ? "Étape" : info.titre}>
+          {info.etapes.map((etape) => (
+            <li key={etape.texte} className="pe-etape">
+              <span className="pe-etape__dessin"><IconeEtape nom={etape.icone} /></span>
+              <span className="pe-etape__mot" aria-hidden="true">{motDe(etape)}</span>
+              <span className="sr-only">{etape.texte}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {note && <p role={message ? "status" : undefined}>{note}</p>}
 
-        {montrerEtapes && (
-          <ol className="pe-etapes" aria-label={plateforme === "integre" ? "Étape" : info.titre}>
-            {info.etapes.map((etape) => (
-              <li key={etape.texte} className="pe-etape">
-                <span className="pe-etape__icone">
-                  <IconeEtape nom={etape.icone} />
-                </span>
-                <span className="pe-etape__texte">{etape.texte}</span>
-              </li>
-            ))}
-          </ol>
-        )}
-        {info.note && montrerEtapes && <p className="pe-note">{info.note}</p>}
-        {message && (
-          <p role="status" className="pe-note">
-            {message}
-          </p>
-        )}
-
-        <div className="pe-actions">
-          {plateforme === "integre" && (
-            <button type="button" className="bp-bouton bp-bouton--large pe-principal" data-pe-principal onClick={ouvrirNav}>
-              {libelleOuvrirNavigateur(typeof navigator === "undefined" ? "" : navigator.userAgent)}
-            </button>
-          )}
-          {peutPasser && !tuto && (
-            <>
-              <button type="button" className="bp-bouton bp-bouton--large pe-principal" data-pe-principal onClick={passer}>
-                Passer en plein écran
-              </button>
-              <button type="button" className="pe-secondaire" onClick={ajouter}>
-                L’ajouter à l’écran d’accueil
-              </button>
-            </>
-          )}
-          {peutPasser && tuto && (
-            <button type="button" className="pe-secondaire" onClick={() => setTuto(false)}>
-              Retour
-            </button>
-          )}
-          <button type="button" className="pe-secondaire pe-plus-tard" onClick={fermer}>
-            Plus tard
-          </button>
-        </div>
-      </div>
-    </div>
+      {integre && <Bouton large onClick={() => void ouvrirNav()}>{libelleOuvrirNavigateur(typeof navigator === "undefined" ? "" : navigator.userAgent)}</Bouton>}
+      {peutPasser && !tuto && (
+        <>
+          <Bouton large onClick={() => void passer()}>Passer en plein écran</Bouton>
+          <Bouton large variante="secondaire" onClick={(e) => void ajouter(e)}>L’ajouter à l’écran d’accueil</Bouton>
+        </>
+      )}
+      {peutPasser && tuto && <Bouton large variante="secondaire" onClick={(e) => montrerTuto(false, e)}>Retour</Bouton>}
+      <Bouton large variante="secondaire" onClick={fermer}>Plus tard</Bouton>
+    </Feuille>
   );
 }

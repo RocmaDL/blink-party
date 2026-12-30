@@ -67,7 +67,7 @@ describe("panneaux du plateau", () => {
   it("la Pie demande d’abord quoi prendre, et grise le Blink trop cher avec sa raison", () => {
     const riche = ecran("tel-pie");
     assert.equal(bouton(riche, "Des pièces").bloque, false);
-    assert.match(bouton(riche, "Un Blink").nom, /130/);
+    assert.match(bouton(riche, "Un Blink").nom, /120/);
     const pauvre = ecran("tel-pie-pauvre");
     assert.equal(bouton(pauvre, "Un Blink").bloque, true);
     assert.match(bouton(pauvre, "Un Blink").nom, /Il te manque 69\u00A0pièces/);
@@ -90,7 +90,7 @@ describe("panneaux du plateau", () => {
     const { attraction } = prive.actionAttendue as Extract<ActionAttendue, { type: "attraction" }>;
     const html = renderToStaticMarkup(createElement(Attraction, { attraction, etat, moi: etat.joueurs[1]!, montre: debuterSuivi(etat).montre, fige: true }));
     assert.ok(boutons(html).every((b) => b.bloque));
-    assert.match(html, /bp-demande-action__feuille" inert/);
+    assert.match(html, /bp-demande-action__feuille[^"]*" inert/);
     assert.match(texte(html), /Regarde la télé/);
   });
 
@@ -147,7 +147,8 @@ describe("panneaux du plateau", () => {
 
   it("le Blink ne s’achète jamais tout seul : son prix, ce qu’il reste, acheter ou laisser", () => {
     const html = ecran("tel-blink");
-    assert.match(texte(html), /À toi\u00A0! Tu veux ce Blink pour 30\u00A0pièces\u00A0\?/);
+    // « pour 30 pièces » ne s’écrit pas deux fois : dans le titre, il est là pour les lecteurs d’écran.
+    assert.match(texte(html), /Tu veux ce Blink pour 30\u00A0pièces\s+\?/);
     assert.match(html, /Tu as 31\u00A0pièces, il t’en restera 1/);
     assert.deepEqual(boutons(html).slice(-2), [{ nom: "Acheter le Blink, 30\u00A0pièces", bloque: false }, { nom: "Laisser", bloque: false }]);
   });
@@ -236,7 +237,7 @@ describe("panneaux du plateau", () => {
 describe("parier sur les dés des autres", () => {
   it("le dé en cours est ouvert, les suivants sont à portée, chaque choix dit sa cote", () => {
     const html = attente("tel-pari", "paris");
-    assert.match(texte(html), /Maintenant Léa/);
+    assert.match(texte(html), /Maintenant\u00A0: Le dé de Léa/);
     assert.match(texte(html), /Le dé de Samir .*Au prochain tour/);
     for (const c of ["1\u00A0à\u00A03, rend 2", "4\u00A0à\u00A06, rend 2", "le\u00A04, rend 6"]) assert.equal(bouton(html, `Le dé de Léa, ${c}`).bloque, false, c);
     assert.match(texte(html), /La prochaine bonne réponse rapporte \+3/);
@@ -247,7 +248,7 @@ describe("parier sur les dés des autres", () => {
 
   it("le dé parti : les suivants restent ouverts aux paris", () => {
     const html = attente("tel-pari-avance", "paris");
-    assert.match(texte(html), /Le prochain dé Samir/);
+    assert.match(texte(html), /Ensuite\u00A0: Le dé de Samir/);
     assert.ok(!boutons(html).some((b) => b.nom === "Je passe"));
   });
 
