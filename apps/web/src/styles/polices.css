@@ -4,48 +4,41 @@
   À charger avant tokens.css. Licence : SIL Open Font License 1.1, texte joint
   dans fonts/ pour chaque famille.
 
-  - Unbounded (titres, chiffres, logo) : police variable, axe wght 200 à 900,
-    dépôt google/fonts (ofl/unbounded), réduite au jeu latin (fontTools).
-    Licence : fonts/Unbounded-OFL.txt
-  - Atkinson Hyperlegible Next (texte) : fichiers repris tels quels d’Aperçu
-    (design/system/fonts/), axe wght 200 à 800, romain et italique.
-    Licence : fonts/AtkinsonHyperlegibleNext-OFL.txt
-  - Atkinson Hyperlegible Mono (code de partie) : dépôt google/fonts
-    (ofl/atkinsonhyperlegiblemono), réduite au jeu latin.
-    Licence : fonts/AtkinsonHyperlegibleMono-OFL.txt
+  - Lilita One (tout ce qui est court) : ronde, serrée, encore nette à 16 px. Un seul
+    dessin, déclaré sur toute la plage de graisses. Le nom « Lilita » est réservé par sa
+    licence : notre version, un peu agrandie et avec des chiffres à largeur fixe, s’appelle
+    « Blink Titre ». Dépôt google/fonts (ofl/lilitaone). Licence : fonts/LilitaOne-OFL.txt
+  - Winky Sans (les phrases) : police variable, axe wght 300 à 900, dépôt
+    google/fonts (ofl/winkysans), avec ses chiffres alignés par défaut et des
+    chiffres à largeur fixe sous `tabular-nums`. Licence : fonts/WinkySans-OFL.txt
+  - Grandstander (signes + − × des deux autres, trop maigres à côté d’un nombre) :
+    dépôt google/fonts (ofl/grandstander). Licence : fonts/Grandstander-OFL.txt
 
-  Aucune de ces polices n’a l’espace fine insécable (U+202F) : utiliser
-  l’espace insécable U+00A0 avant « : ; ! ? ».
+  `block` : le texte attend sa police (10 à 40 Ko, hébergés ici) au lieu de passer d’un dessin à l’autre.
+  Recette : direction-artistique/outils/polices.py.
 */
 
 @font-face {
-  font-family: "Unbounded";
-  src: url("fonts/Unbounded-wght.woff2") format("woff2");
+  font-family: "Blink Titre";
+  src: url("fonts/BlinkTitre.woff2") format("woff2");
   font-style: normal;
-  font-weight: 200 900;
-  font-display: swap;
+  font-weight: 100 900;
+  font-display: block;
 }
 
 @font-face {
-  font-family: "Atkinson Hyperlegible Next";
-  src: url("fonts/AtkinsonHyperlegibleNext-Roman.woff2") format("woff2");
+  font-family: "Winky Sans";
+  src: url("fonts/WinkySans-jeu.woff2") format("woff2");
   font-style: normal;
-  font-weight: 200 800;
-  font-display: swap;
+  font-weight: 300 900;
+  font-display: block;
 }
 
 @font-face {
-  font-family: "Atkinson Hyperlegible Next";
-  src: url("fonts/AtkinsonHyperlegibleNext-Italic.woff2") format("woff2");
-  font-style: italic;
-  font-weight: 200 800;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Atkinson Hyperlegible Mono";
-  src: url("fonts/AtkinsonHyperlegibleMono-wght.woff2") format("woff2");
+  font-family: "Winky Sans";
+  src: url("fonts/Grandstander-signes.woff2") format("woff2");
   font-style: normal;
-  font-weight: 200 800;
-  font-display: swap;
+  font-weight: 300 900;
+  font-display: block;
+  unicode-range: U+2B, U+D7, U+2212;
 }

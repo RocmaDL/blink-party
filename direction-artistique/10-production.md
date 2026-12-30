@@ -1,4 +1,6 @@
-# 10 — Production d’ici le 31
+# 10. Production d’ici le 31
+
+**État au 30 décembre 2026.** C’est le plan du 18 décembre, gardé pour l’histoire. Il était écrit pour un plateau plat en PixiJS ; le jeu est passé à Godot et à la 3D le même jour, et l’interface a changé le 30 décembre. Les colonnes « État » et « Effort » ne disent donc plus où on en est. Ce qui sert encore : les sources libres et leurs licences, et la marche à suivre pour ajouter un asset, à la fin.
 
 Hypothèse : pas d’illustrateur. Les assets sortent du générateur (`outils/generer.py`) ou sont dessinés en SVG simple par un développeur front. Les priorités suivent l’ordre de construction du PRD ; P0 correspond à la version minimale garantie (étapes 1 à 3, 3 mini-jeux, boutique à 3 objets).
 
@@ -9,12 +11,12 @@ Légende : **fait** = livré dans `assets/` ou `system/` ; effort en heures po
 | Asset | État | Effort restant | Qui |
 | --- | --- | --- | --- |
 | Tokens CSS et JSON, polices locales, composants de base | fait (`system/`) | 1 h d’intégration dans Next.js | Rocma |
-| Logo (empilé, horizontal, petit, mono, symbole, favicon) | fait | — | — |
+| Logo (empilé, horizontal, petit, mono, symbole, favicon) | fait | aucun | personne |
 | Blink ouvert, fermé, animation CSS | fait | 2 h pour l’animation en Pixi | front |
 | 8 pions (SVG à `currentColor` + 8 paires colorées) | fait | 2 h : feuille de sprites et clignement en Pixi | front |
 | 6 cases (bleue, rouge, Blink, Station, Chaos, générique) | fait | 1 h : feuille de sprites | front |
-| Pièce, dés de 1 à 6 | fait | — | — |
-| Ciel (tuile raccordable) | fait | — | — |
+| Pièce, dés de 1 à 6 | fait | aucun | personne |
+| Ciel (tuile raccordable) | fait | aucun | personne |
 | Plateau 1 : habillage du tracé du game designer | exemple fait (Potager de Saturne) | 4 h : décor final sur le vrai tracé | front + game designer |
 | HUD télé : tour, classement, bandeau | maquetté (planche) | 4 h | front |
 | Lobby télé avec vrai QR code | maquetté (`maquettes/ecrans.html`) | 3 h (bibliothèque de QR code à choisir, vérifier sa licence) | Rocma |
@@ -55,7 +57,7 @@ Total P0 restant : environ 39 h, réparties sur plusieurs personnes.
 
 | Besoin | Source | Licence | Remarque |
 | --- | --- | --- | --- |
-| Polices | Google Fonts / dépôt google/fonts : Unbounded, Atkinson Hyperlegible Next et Mono | SIL OFL 1.1 | fichiers et licences déjà dans `system/fonts/` |
+| Polices | Google Fonts / dépôt google/fonts : Lilita One, Winky Sans et trois signes de Grandstander depuis le 30 décembre ; Unbounded et Atkinson Hyperlegible Next et Mono avant | SIL OFL 1.1 | les nouvelles dans `apps/web/src/styles/fonts/`, les anciennes aussi dans `system/fonts/` ; chaque licence est à côté de sa police (`*-OFL.txt`) |
 | Icônes d’interface (réglages, son, retour, partager) | [Phosphor](https://github.com/phosphor-icons/homepage) (graisse Bold, proche de nos contours épais) | MIT | ou [Lucide](https://lucide.dev/license) (ISC) ou [Tabler](https://github.com/tabler/tabler-icons/blob/main/LICENSE) (MIT) ; une seule famille dans tout le jeu |
 | Icônes de jeu (objets, effets de Chaos) | [game-icons.net](https://game-icons.net/about.html) | CC BY 3.0 : créditer l’auteur | à redessiner au contour nuit épais pour rester dans le style ; sinon [Kenney Board Game Icons](https://kenney.nl/assets/board-game-icons) (CC0) |
 | Planètes de décor (dépannage) | [Kenney Planets](https://kenney.nl/assets/planets) | CC0 | style différent du nôtre : à recolorer et recouvrir d’un contour nuit |
@@ -65,7 +67,8 @@ Total P0 restant : environ 39 h, réparties sur plusieurs personnes.
 
 ## Comment ajouter un asset
 
-1. Dessiner dans la boîte standard (120 × 120 pour pions et cases, 24 × 24 pour les icônes d’interface), contour nuit, aplats, couleurs de `system/tokens.json`.
-2. Si c’est une forme récurrente, l’ajouter à `outils/formes.py` et relancer `python3 outils/generer.py`.
-3. Vérifier dans la planche : à 40 px, en niveaux de gris, sur fond outremer.
+1. Dessiner dans la boîte standard (120 × 120 pour pions et cases, 24 × 24 pour les icônes d’interface), trait d’encre, aplats, couleurs de `apps/web/src/styles/tokens.css`.
+2. Si c’est une forme récurrente, l’ajouter à `outils/formes.py` et relancer `python3 outils/generer.py --dessins`. Une icône d’interface va dans le composant `Icone`.
+3. La vérifier à 40 px, en niveaux de gris, sur du papier et sur les cinq sols clairs.
 4. Une couleur nouvelle passe par `outils/couleurs.py` avant d’être utilisée.
+5. Lui écrire sa fiche dans la vitrine : `DESIGN.md` § 10. Un test échoue tant qu’elle manque.

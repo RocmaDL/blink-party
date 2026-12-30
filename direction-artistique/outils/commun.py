@@ -20,13 +20,13 @@ ASSETS = os.path.join(RACINE, "assets")
 
 # Palette ------------------------------------------------------------------
 # Fonds repris d’Aperçu (« heure bleue ») ; le reste est propre à Blink Party.
-OUTREMER = "#14206E"   # fond du plateau, le ciel (Aperçu)
-NUIT = "#0E1652"       # fond des téléphones, contours, texte sur clair (Aperçu)
-RUE = "#080D3A"        # fond le plus profond, rideau des transitions (Aperçu)
-RELEVE = "#1C2A86"     # surfaces posées sur le ciel (Aperçu « ciel-relevé »)
+OUTREMER = "#14206E"   # le ciel autour du plateau (Aperçu)
+NUIT = "#0E1652"       # contour des dessins, encre des textes (Aperçu)
+RUE = "#080D3A"        # le plus profond du ciel (Aperçu)
+RELEVE = "#1C2A86"     # la route du plateau d’exemple (Aperçu « ciel-relevé »)
 TRAIT = "#6D78C8"      # bordures sur fond sombre, jamais du texte (Aperçu)
-LAMPE = "#FFF3D6"      # texte sur sombre (Aperçu)
-BRUME = "#B9C2F0"      # texte secondaire sur sombre (Aperçu)
+LAMPE = "#FFF3D6"      # blanc des yeux, texte sur le ciel (Aperçu)
+BRUME = "#B9C2F0"      # case générique (Aperçu)
 STORE = "#FF6B4A"      # case rouge, perte (Aperçu « store »)
 
 BLINK = "#FFD23F"      # le jaune n’appartient qu’au Blink
@@ -37,7 +37,7 @@ ARGENT_FONCE = "#8C97D6"
 CASE_BLEUE = "#3F86FF"
 CASE_ROUGE = STORE
 BOUTIQUE = "#33D69F"
-CHAOS = "#FF6FD8"
+CHAOS = "#FF6FD8"      # la vieille case Chaos de assets/ ; dans le jeu elle est rouge (--c-chaos)
 GENERIQUE = BRUME
 
 # Les 8 couleurs de joueur, dans l’ordre d’attribution par défaut.

@@ -1,100 +1,58 @@
-# 07 — Écrans
+# 07. Écrans
 
-Maquettes dessinées : le plateau télé, le lancer de dé et la Station dans [planche.html](planche.html) ; le lobby, l’intro de mini-jeu, les résultats, le classement final et les écrans téléphone de connexion, de profil, d’attente, de mini-jeu et de fin dans [maquettes/ecrans.html](maquettes/ecrans.html). Captures : `captures/planche.png`, `captures/ecrans.png`.
+**État au 30 décembre 2026.** Ce fichier décrit les écrans tels que le jeu les affiche. Pour les voir tous : lancer le site (`npm run dev -w @blink/web`) et ouvrir `/dev/ecrans`. Chaque écran y est un scénario d’aperçu, avec de faux joueurs. Les maquettes du 18 décembre sont décrites à la fin, pour l’histoire.
 
-Règles communes : télé en 1920 × 1080 avec zone sûre de 96 × 54 px ; téléphone en portrait, maquetté à 390 × 844, actions dans la moitié basse ; tailles et couleurs de `../DESIGN.md`.
+Règles communes : télé en 1920 × 1080, avec une zone sûre de 96 × 54 px ; téléphone en portrait, vérifié à 390 × 664, 375 × 547 et 320 × 547 px, l’action dans la moitié basse. Tailles, couleurs et formes : `../DESIGN.md`.
 
 ## Télé
 
-Personne ne touche la télé : elle affiche, les téléphones commandent.
+Personne n’a besoin de toucher la télé : elle affiche, les téléphones commandent. Un sol de couleur, une phrase énorme, l’équipe au complet sur sa colline. Pas de panneau, pas de barre de titre.
 
-### Lobby (l’Embarquement)
+| Écran | Ce qu’on voit |
+| --- | --- |
+| Lobby | à gauche, une carte blanche : le logo, le QR code, l’adresse et le code de la partie. À droite, le quai en 3D : chacun arrive sur son socle, la casquette pour le Capitaine. En haut, qui vient d’embarquer, puis « Inès peut lancer la partie ». En bas, l’heure de fin estimée |
+| Qui commence ? | l’équipe, un dé sous chaque pion. Celui qui a lancé montre un « ? » jusqu’à la révélation |
+| Plateau | le plateau en 3D au centre et à droite, les scores et ce qui se passe à gauche (`../DESIGN.md` § 6) |
+| Boutique, Blink, duel, Chaos | chacun sa scène en 3D, avec sa caméra et ses textes (`../DESIGN.md` § 6) |
+| Entrée d’un mini-jeu | le nom en très grand, la règle en une phrase, le dessin du jeu, l’équipe qui passe la tête en bas. Puis « 3, 2, 1 » |
+| Mini-jeu | le jeu, seul, dans toute la zone sûre. À la fin, les pions poussent les barres du classement |
+| Les gains | chaque pion debout sur sa pile de pièces, et l’objet du gagnant au-dessus de lui |
+| Blinks filants | le nom du bonus, l’œil qui cherche au-dessus de l’équipe, puis le gagnant dans un œil à sa couleur |
+| Fin | « L’Étoile de la soirée, c’est Inès », le podium avec tout le monde dessus, puis le QR code de l’album |
+| Pause, panne | une phrase, l’équipe qui dort ou qui attend |
 
-- **À gauche** (60 % de la largeur) : logo empilé (l’œil cligne toutes les 4,8 s), puis « Scanne pour embarquer » (80 px) et le QR code sur une carte lampe : 420 px de côté au moins, modules noirs sur blanc, marge blanche de 4 modules. On ne colore pas le QR code et on ne pose pas le logo dedans : il doit se lire du premier coup, même depuis le fond de la pièce.
-- **Sous le QR code** : « ou tape ce code » et le code en Atkinson Mono 150 px (`K7PX`), plus l’adresse courte du site (à choisir).
-- **À droite** : la liste des joueurs embarqués, un par ligne (pion 72 px, pseudo 44 px, casquette du Capitaine pour le premier). Les places libres sont des cercles pointillés numérotés de 1 à 8.
-- **En bas** : durée choisie par le Capitaine et heure de fin estimée (« 90 min · fin vers 23 h 40 »), catégories de Blinks filants annoncées dès le début (PRD).
-- **Arrivée d’un joueur** : son pion tombe dans sa ligne avec un rebond (360 ms) et cligne des yeux.
+**Le QR code.** 556 px de côté au lobby, 420 px pour l’album. Modules noirs sur blanc, marge blanche de 4 modules. On ne le colore pas et on ne pose pas le logo dedans : il doit se lire du premier coup, même depuis le fond de la pièce.
 
-### Plateau
-
-Voir la planche. Logo petit et « Tour 4 / 12 » en haut à gauche, classement permanent à droite (rang, pion, pseudo, Blinks, pièces), bandeau d’événement en bas à gauche. Pendant la phase de dé : « Tout le monde lance » et, au-dessus de chaque pion, une pastille « prêt » quand le joueur a lancé.
-
-### Récap express
-
-Sur le plateau, sans changer d’écran : tous les petits effets (+3, −3, objet utilisé) apparaissent ensemble au-dessus des pions concernés, dans une pastille nuit avec la pièce et le signe, pendant 900 ms, puis le classement se réordonne (les lignes glissent, 360 ms). Un gros événement (vol, achat de Blink) a sa scène, 15 s au plus : voir `08-motion-et-feedback.md`.
-
-### Intro de mini-jeu
-
-- Transition « paupières », puis fond relevé.
-- « Clin d’œil n° 3 » (44 px, brume), le nom du mini-jeu en 136 px, la règle en une phrase (44 px), et la démonstration de 15 s au plus dans un cadre 16:9 à droite (PRD).
-- Pour un mini-jeu déjà joué : nom et rappel en une phrase seulement, 4 s.
-- En bas : « Sur ton téléphone » avec une vignette de l’interface du téléphone.
-- Mira peut apparaître en bas à gauche (160 px), clin d’œil à l’entrée.
-
-### Résultats de mini-jeu
-
-- Classement complet sans ex æquo (PRD), une ligne par joueur : rang en 80 px, pion, pseudo, gain de pièces (« +10 »), et l’objet gratuit du gagnant.
-- Les lignes arrivent de la dernière à la première, délais irréguliers (entre 140 et 220 ms), le gagnant en dernier, plus grand (pion 120 px). 15 s au plus en tout.
-
-### Classement final
-
-- Avant : les Blinks filants (bonus de fin), chacun dans sa scène de 8 s au plus.
-- Podium à trois marches (aplats relevé, chiffres 136 px), les autres joueurs alignés dessous, tous visibles : personne n’est caché.
-- « L’Étoile de la soirée, c’est Inès » en 80 px, le pion du gagnant au centre en 240 px, qui cligne.
-- Égalité finale (Blinks puis pièces, puis tirage) : les pions ex æquo tournent l’un autour de l’autre et un Blink tombe sur le gagnant, 6 s.
-- Sur les téléphones : « Rejouer » et « Changer les réglages » pour le Capitaine.
+**Sans la 3D.** Si l’appareil branché à la télé ne sait pas afficher le plateau, un message le dit, et les scènes passent en dessins plats. La partie continue sur les téléphones.
 
 ## Téléphone
 
-Le téléphone prend la couleur de son joueur dès que le profil est choisi. Fond nuit, texte lampe, boutons à la couleur du joueur avec texte nuit.
+Tout l’écran est à la couleur du joueur. Une feuille blanche monte du bas avec ce qu’on lit et ce qu’on touche, et le pion se tient dessus. En partie, en haut : ses Blinks et ses pièces à gauche, la carte et le menu à droite.
 
-### Rejoindre
-
-- Ouvert par le QR code : le code est déjà rempli, un seul bouton « Embarquer ».
-- Ouvert à la main : un champ de 4 cases en Atkinson Mono 28 px, clavier en majuscules, les caractères ambigus refusés.
-- Si la page s’ouvre dans le navigateur intégré d’une autre app (PRD) : bandeau lampe « Ouvre Blink Party dans ton navigateur pour ne pas perdre ta place », bouton « Ouvrir dans le navigateur ».
-
-### Profil
-
-- Champ « Ton pseudo » (12 caractères).
-- « Choisis ton astre » : grille de 4 × 2 pions de 72 px ; un astre pris est grisé, barré, avec le pseudo de celui qui l’a.
-- « Choisis ta couleur » : 8 pastilles de 52 px sur deux rangées de 4 ; prise = grisée et barrée. L’aperçu du pion se colore en direct.
-- Bouton « C’est moi » en bas.
-
-### Attente
-
-- Le pion du joueur en 160 px qui cligne, « Tu es à bord » et la liste des autres.
-- Pour le Capitaine : réglages (durée 60, 90 ou 120 min) et « Lancer la partie », grisé tant qu’il y a moins de 3 joueurs.
-
-### Lancer de dé et objets
-
-Voir la planche. Compteurs (Blinks, pièces, rang) en haut, bouton du dé de 200 px au centre bas, la fenêtre de 10 s pour choisir un objet sous forme de barre qui se vide, puis les 3 emplacements d’objets. Après le lancer : le résultat en 64 px et « Regarde la télé ».
-
-### Inventaire
-
-Toujours accessible par l’onglet « Mes objets » en bas : 3 cartes (icône 56 px, nom, effet en une ligne). L’inventaire est privé (PRD) : il n’apparaît jamais sur la télé.
-
-### La Station (boutique)
-
-Voir la planche. Pièces disponibles, Coup de pouce annoncé si le joueur est dernier (prix réduits, PRD), 3 articles avec prix et bouton « Acheter » ou « Trop cher », bouton « Rien pour moi ». Inventaire plein : « Remplacer un objet ? ».
-
-### Achat d’un Blink
-
-Écran plein, Blink de 160 px qui cligne, « Le Blink est là. 30 pièces ? », bouton jaune « Acheter le Blink » (seul bouton jaune du jeu) et « Garder mes pièces ». Si le joueur n’a pas assez : « Il te manque 6 pièces ».
-
-### Interface type d’un mini-jeu
-
-Un gabarit en trois bandes pour tous les mini-jeux :
-
-| Bande | Contenu |
+| Écran | Ce qu’on voit |
 | --- | --- |
-| Haut (15 %) | règle en une phrase, minuteur en barre qui se vide (couleur du joueur) |
-| Milieu (55 %) | la zone propre au mini-jeu : réponse, vote, choix secret |
-| Bas (30 %) | l’action : un ou deux boutons de 64 px, ou le clavier |
+| Rejoindre | par le QR code, on arrive droit sur le profil. À la main, quatre cases pour le code ; au-dessus de chacune, un astre se réveille quand elle est remplie |
+| Profil | son pion en grand, son pseudo (12 caractères), huit astres, huit couleurs, « Embarquer » |
+| Lobby | « Inès lance la partie » et l’équipe à bord. Pour le Capitaine : ajouter un bot, inviter, régler la durée et l’esprit, « Lancer la partie » dès trois joueurs |
+| Mon tour | « À toi ! », à combien de cases est le Blink, les objets à jouer, et un grand disque : « Lancer ». On appuie, on lâche, le dé part vers la télé |
+| Le tour d’un autre | quand vient mon tour (« Tu joues juste après »), le pion de celui qui joue, la carte. En bas, deux onglets, « Carte » et « Mes objets », et un troisième, « Paris », quand on peut parier |
+| Choisir | qui viser, quelle route, quel objet : les choix en touches, avec un mot sur ce qu’ils coûtent ou rapportent |
+| Boutique | les objets, leur effet et leur prix ; les trois places du sac ; ce qu’il te restera après l’achat, ou ce qu’il manque |
+| Blink | « Tu veux ce Blink ? », « Acheter » en jaune, « Laisser » |
+| Mini-jeu | la consigne, le temps qui reste, la réponse. Après l’envoi, une coche et le pion qui lève les yeux |
+| Rien à faire | « Regarde la télé », et le pion la regarde |
+| Fin | son rang en très grand, ses Blinks, ses pièces, le bonus gagné, l’album. Pour le Capitaine : « Rejouer », « Changer les réglages » |
+| Problème | une phrase et un bouton : « Partie ouverte dans un autre onglet », « Reprendre ici ». Une erreur courte passe en haut, avec une icône, 4,5 s |
 
-Après l’envoi : « Réponse envoyée » et le pion qui attend, pour que personne ne se demande si ça a marché.
+Les objets d’un joueur restent sur son téléphone : la télé ne les montre pas (PRD).
 
-### Fin
+## Les maquettes du 18 décembre
 
-Rang final en 64 px, Blinks et pièces, le badge éventuel de Blink filant gagné, et « Merci d’avoir joué ». Pour le Capitaine : « Rejouer » et « Changer les réglages ».
+`maquettes/ecrans.html`, son modèle `outils/ecrans.template.html` et la capture `captures/ecrans.png` montrent la première idée : un fond de nuit, des textes crème, des boutons en relief. Elles ont servi à construire la première version. On ne les met plus à jour : le vrai jeu les remplace.
+
+Ce qu’elles prévoyaient et que le jeu ne fait pas :
+
+- tout le monde lance son dé en même temps, avec 10 s pour choisir un objet ;
+- le classement permanent à droite de la télé, avec les pseudos ;
+- une démonstration de 15 s et une vignette du téléphone avant chaque mini-jeu ;
+- un gabarit en trois bandes pour tous les mini-jeux : chaque jeu dispose maintenant de tout l’écran.

@@ -2,6 +2,10 @@ import type { CSSProperties } from "react";
 import type { Astre, Couleur, IdObjet } from "@blink/shared";
 import { BLINK_SVG, PIONS_SVG } from "./svg.generated";
 
+/** Où regarde un pion, et son humeur : pupilles et paupières bougent, son dessin ne change pas (mouvement.css). `dort` : absent.
+    `clin` : bravo. `surpris` : il vient de se passer quelque chose. `concentre` : il joue. `decu` : perdu. `malin` : il prépare un coup. */
+export type Regard = "haut" | "bas" | "gauche" | "droite" | "haut-gauche" | "haut-droite" | "dort" | "clin" | "surpris" | "concentre" | "decu" | "malin";
+
 /** Pion : l’astre à la couleur du joueur (le SVG de la DA colore tout par currentColor). */
 export function Pion({
   astre,
@@ -10,6 +14,7 @@ export function Pion({
   vivant = true,
   delai = 0,
   estompe = false,
+  regard,
   className = "",
 }: {
   astre: Astre;
@@ -19,6 +24,8 @@ export function Pion({
   /** Décalage du clignement, 0 à 1, pour que les pions ne clignent pas ensemble. */
   delai?: number;
   estompe?: boolean;
+  /** Absent : il regarde droit devant lui. */
+  regard?: Regard;
   className?: string;
 }) {
   const style = {
@@ -31,7 +38,7 @@ export function Pion({
   } as CSSProperties;
   return (
     <span
-      className={`pion-boite ${vivant ? "pions-vivants" : ""} ${className}`}
+      className={`pion-boite ${vivant ? "pions-vivants" : ""} ${regard ? `regard--${regard}` : ""} ${className}`}
       style={style}
       aria-hidden="true"
       dangerouslySetInnerHTML={{ __html: PIONS_SVG[astre] ?? "" }}
@@ -47,6 +54,7 @@ export function Blink({ largeur = 120, clin = 0, demo = false, className = "" }:
       viewBox="0 0 120 84"
       width={largeur}
       height={(largeur * 84) / 120}
+      overflow="visible"
       className={`${className} ${demo ? "bk--demo" : clin ? "bk--clin" : ""}`}
       aria-hidden="true"
       dangerouslySetInnerHTML={{ __html: BLINK_SVG }}
@@ -65,8 +73,8 @@ export function Mira({ taille = 160, className = "" }: { taille?: number; classN
 }
 
 export function Logo({ variante = "empile", largeur }: { variante?: "empile" | "horizontal" | "petit"; largeur: number }) {
-  // Variantes « ciel » : texte lampe, pour le fond outremer de la Télé et le fond nuit des téléphones.
-  const fichier = variante === "empile" ? "logo-empile-ciel" : variante === "horizontal" ? "logo-horizontal-ciel" : "logo-petit-ciel";
+  // Variantes « lampe » : lettres à l’encre, pour un fond clair. Les « ciel », claires, restent pour un fond de nuit.
+  const fichier = `logo-${variante}-lampe`;
   // eslint-disable-next-line @next/next/no-img-element
   return <img src={`/da/${fichier}.svg`} width={largeur} alt="Blink Party" className="logo" />;
 }
@@ -87,6 +95,10 @@ export function Casquette({ taille = 36 }: { taille?: number }) {
     </svg>
   );
 }
+
+/** Jusqu’où descend la casquette, en part de la boîte de chaque dessin (mesuré) : elle coiffe la tête, elle ne flotte pas au-dessus. La comète porte la sienne sur la pente. */
+const FRONT: Record<Astre, number> = { anneau: 0.31, croissant: 0.18, comete: 0.29, caillou: 0.24, soleil: 0.27, nuage: 0.31, satellite: 0.32, fusee: 0.24 };
+export const coiffe = (astre: Astre) => ({ "--front": FRONT[astre], ...(astre === "comete" && { "--penche": "24deg" }) }) as CSSProperties;
 
 const TRAIT = { fill: "none", stroke: "currentColor", strokeWidth: 3.4, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 

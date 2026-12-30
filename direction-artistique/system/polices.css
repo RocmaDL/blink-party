@@ -1,22 +1,17 @@
 /*
-  Blink Party — polices hébergées avec le jeu (aucun appel réseau pendant la
-  soirée : le Wi-Fi d’une maison pleine est le premier point fragile).
-  À charger avant tokens.css. Licence : SIL Open Font License 1.1, texte joint
-  dans fonts/ pour chaque famille.
+  Blink Party, les polices. Toutes sous licence SIL Open Font License 1.1, texte joint à côté de chaque fichier.
 
-  - Unbounded (titres, chiffres, logo) : police variable, axe wght 200 à 900,
-    dépôt google/fonts (ofl/unbounded), réduite au jeu latin (fontTools).
-    Licence : fonts/Unbounded-OFL.txt
-  - Atkinson Hyperlegible Next (texte) : fichiers repris tels quels d’Aperçu
-    (design/system/fonts/), axe wght 200 à 800, romain et italique.
-    Licence : fonts/AtkinsonHyperlegibleNext-OFL.txt
-  - Atkinson Hyperlegible Mono (code de partie) : dépôt google/fonts
-    (ofl/atkinsonhyperlegiblemono), réduite au jeu latin.
-    Licence : fonts/AtkinsonHyperlegibleMono-OFL.txt
+  Celles du jeu, depuis le 30/12/2026 : Lilita One (« Blink Titre »), Winky Sans et trois signes de Grandstander. Fichiers et licences :
+  apps/web/src/styles/fonts/. Recette : outils/polices.py.
 
-  Aucune de ces polices n’a l’espace fine insécable (U+202F) : utiliser
-  l’espace insécable U+00A0 avant « : ; ! ? ».
+  Celles d’avant restent ici : le logo (outils/commun.py), les films, les chiffres gravés en 3D, la page d’écoute des sons
+  et les maquettes du 18/12/2026 s’en servent.
+  - Unbounded : axe wght 200 à 900, dépôt google/fonts (ofl/unbounded), réduite au jeu latin. fonts/Unbounded-OFL.txt
+  - Atkinson Hyperlegible Next : fichiers repris d’Aperçu, axe wght 200 à 800. fonts/AtkinsonHyperlegibleNext-OFL.txt
+  - Atkinson Hyperlegible Mono : dépôt google/fonts (ofl/atkinsonhyperlegiblemono), réduite au jeu latin.
+    fonts/AtkinsonHyperlegibleMono-OFL.txt
 */
+@import url("../../apps/web/src/styles/polices.css");
 
 @font-face {
   font-family: "Unbounded";

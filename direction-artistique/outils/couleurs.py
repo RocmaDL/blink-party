@@ -13,7 +13,8 @@ Méthodes
   Repères usuels : < 10 difficile à distinguer sur un petit objet vu de loin,
   10 à 20 distinct côte à côte, > 20 net.
 
-Couleurs : celles de system/tokens.json (copie ici pour un script autonome).
+Couleurs : celles de system/tokens.json, que outils/generer.py copie du site.
+Une couleur nouvelle s’ajoute d’abord dans apps/web/src/styles/tokens.css.
 """
 import itertools
 import json
@@ -23,44 +24,21 @@ import os
 ICI = os.path.dirname(os.path.abspath(__file__))
 RACINE = os.path.dirname(ICI)
 
-# Fonds (repris d’Aperçu : outremer, nuit, rue ; lampe)
-FONDS = {
-    "outremer": "#14206E",
-    "nuit": "#0E1652",
-    "rue": "#080D3A",
-    "releve": "#1C2A86",
-}
-TEXTES = {
-    "lampe": "#FFF3D6",
-    "brume": "#B9C2F0",
-}
+# Noms des jetons, sans « c- » ni « j- » dans le rapport.
+SOLS = ["papier", "creux", "sol-ciel", "sol-menthe", "sol-peche", "sol-rose", "sol-lilas"]
+TEXTES = ["encre", "encre-douce", "perte"]
+CIEL = ["c-outremer", "c-nuit", "c-rue"]              # la nuit : le ciel du plateau, le générique
+TEXTES_CIEL = ["c-lampe", "c-brume"]
+JOUEURS = ["j-tomate", "j-ciel", "j-pomme", "j-lilas", "j-mandarine", "j-lagon", "j-rose", "j-lune"]
+CASES = ["c-case-bleue", "c-case-rouge", "c-blink", "c-boutique", "c-chaos", "c-serre", "c-cueillette", "c-citerne",
+         "c-generique"]
 
-# Les 8 couleurs de joueur (le jaune est réservé au Blink)
-JOUEURS = {
-    "tomate": "#FF3D2E",
-    "ciel": "#7AB4FF",
-    "pomme": "#C8F290",
-    "lilas": "#9670FF",
-    "mandarine": "#FFA114",
-    "lagon": "#3FE6E6",
-    "rose": "#F7699F",
-    "lune": "#F4F1E4",
-}
 
-# Couleurs de cases et de marque
-CASES = {
-    "case-bleue": "#3F86FF",
-    "case-rouge": "#FF6B4A",
-    "blink": "#FFD23F",
-    "boutique": "#33D69F",
-    "chaos": "#FF6FD8",
-    "generique": "#B9C2F0",
-}
-AUTRES = {
-    "argent": "#DCE3FF",
-    "store": "#FF6B4A",
-    "trait": "#6D78C8",
-}
+def lire(*noms):
+    with open(os.path.join(RACINE, "system", "tokens.json"), encoding="utf-8") as fh:
+        jetons = json.load(fh)["jetons"]
+    return {n.removeprefix("c-").removeprefix("j-"): jetons[n] for n in noms}
+
 
 MACHADO = {
     "protanopie": [[0.152286, 1.052583, -0.204868],
@@ -179,21 +157,20 @@ def paires(groupe):
 
 def main():
     rapport = {"contrastes": {}, "joueurs": {}, "cases": {}}
+    joueurs, cases = lire(*JOUEURS), lire(*CASES)
     print("== Contrastes WCAG (texte ≥ 4,5:1 ; grand texte et formes ≥ 3:1)")
-    for nt, t in TEXTES.items():
-        for nf, fo in FONDS.items():
-            c = contraste(t, fo)
-            rapport["contrastes"][f"{nt}/{nf}"] = round(c, 2)
-            print(f"  {nt:10s} sur {nf:9s} {c:5.2f}")
-    print("  -- couleur de joueur sur fonds (forme ≥ 3:1) et texte nuit dessus (étiquette ≥ 4,5:1)")
-    for nj, j in {**JOUEURS, **CASES, **AUTRES}.items():
-        cs = {nf: round(contraste(j, fo), 2) for nf, fo in FONDS.items()}
-        cn = round(contraste(FONDS["nuit"], j), 2)
-        rapport["contrastes"][f"{nj}/fonds"] = cs
-        rapport["contrastes"][f"nuit/{nj}"] = cn
-        print(f"  {nj:11s} {j}  outremer {cs['outremer']:5.2f}  nuit {cs['nuit']:5.2f}  rue {cs['rue']:5.2f}  | texte nuit dessus {cn:5.2f}")
+    for textes, fonds in ((TEXTES, SOLS), (TEXTES_CIEL, CIEL)):
+        for (nt, te), (nf, fo) in itertools.product(lire(*textes).items(), lire(*fonds).items()):
+            c = rapport["contrastes"][f"{nt}/{nf}"] = round(contraste(te, fo), 2)
+            print(f"  {nt:12s} sur {nf:12s} {c:5.2f}")
+    print("  -- encre posée sur une couleur (≥ 4,5:1), et cette couleur sur le ciel du plateau (≥ 3:1)")
+    encre, outremer = lire("encre")["encre"], lire("c-outremer")["outremer"]
+    for n, h in {**joueurs, **cases}.items():
+        dessus = rapport["contrastes"][f"encre/{n}"] = round(contraste(encre, h), 2)
+        ciel = rapport["contrastes"][f"{n}/outremer"] = round(contraste(h, outremer), 2)
+        print(f"  {n:12s} {h}  encre dessus {dessus:5.2f}  sur outremer {ciel:5.2f}")
 
-    for nom, groupe in (("joueurs", JOUEURS), ("cases", CASES)):
+    for nom, groupe in (("joueurs", joueurs), ("cases", cases)):
         print(f"\n== Daltonisme : {nom} (ΔE00 des 3 paires les plus proches)")
         res = paires(groupe)
         rapport[nom] = res

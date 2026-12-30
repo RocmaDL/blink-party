@@ -1,24 +1,28 @@
-"""Générateur de Blink Party : assets SVG, tokens.json, planche.html.
+"""Générateur de la direction artistique : system/tokens.json et planche.html.
 
-Lancer depuis direction-artistique/ :
-    python3 outils/generer.py
-Puis vérifier la planche :
+Depuis direction-artistique/, après « npm run composants » à la racine :
+    python3 outils/generer.py              # le JSON et la planche, à partir des feuilles de style du site
+    python3 outils/generer.py --dessins    # redessine aussi assets/ (demande fontTools)
+Puis regarder la planche :
     NODE_PATH=<node_modules avec playwright> node outils/capture.js planche.html captures/planche.png 1440 900
 
-Méthode reprise d’Aperçu (design/univers/outils/generer.py) : tout ce qui est
-visuel sort d’un seul script, pour que la planche, les fichiers et la doc
-restent d’accord.
+Aucune valeur de l’interface n’est écrite ici : jetons, polices, composants et gestes sont lus dans apps/web. Les dessins
+(pions, logo, cases, dés) sortent de formes.py. Exception : la case Chaos du site a été redessinée depuis (tête de mort).
 """
+import base64
 import json
 import math
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from commun import *  # noqa: E402,F401
 from formes import *  # noqa: E402,F401
 import couleurs  # noqa: E402
+import typo_fr  # noqa: E402
 
+WEB = os.path.join(RACINE, "..", "apps", "web")
 SYSTEM = os.path.join(RACINE, "system")
 PSEUDOS = ["Léa", "Samir", "Jo", "Nadia", "Tom", "Inès", "Maxime", "Zoé"]
 
@@ -60,69 +64,37 @@ def ecrire_assets():
 
 
 # ---------------------------------------------------------------------------
-# 2. tokens.json (mêmes valeurs que tokens.css, contrastes recalculés)
+# 2. tokens.json : les jetons du site, l’astre de chaque joueur, les contrastes
 # ---------------------------------------------------------------------------
+def lire(chemin, mode="r"):
+    with open(os.path.join(WEB, chemin), mode, encoding=None if "b" in mode else "utf-8") as fh:
+        return fh.read()
+
+
+JETONS = json.loads(lire("src/composants/jetons.json"))    # tokens.css, variables résolues
+SOLS = ["ciel", "menthe", "peche", "rose", "lilas"]
+
+
+def contraste(a, b):
+    return round(couleurs.contraste(JETONS[a], JETONS[b]), 2)
+
+
 def ecrire_tokens_json():
-    C = couleurs.contraste
-    o = "#14206E"
+    pales = ["papier", "creux", *(f"sol-{s}" for s in SOLS)]
+    vifs = [f"sol-{s}-vif" for s in SOLS]
     data = {
-        "$description": "Blink Party — tokens. Mêmes valeurs que tokens.css et DESIGN.md. (A) = repris d’Aperçu.",
-        "couleur": {
-            "base": {
-                "outremer": {"valeur": "#14206E", "role": "Fond du plateau télé, le ciel", "origine": "Aperçu"},
-                "nuit": {"valeur": "#0E1652", "role": "Fond des téléphones, contours des pions et des cases", "origine": "Aperçu"},
-                "rue": {"valeur": "#080D3A", "role": "Fond profond, paupières des transitions", "origine": "Aperçu"},
-                "releve": {"valeur": "#1C2A86", "role": "Panneaux posés sur le ciel", "origine": "Aperçu (ciel-relevé)"},
-                "trait": {"valeur": "#6D78C8", "role": "Bordures sur sombre, jamais du texte", "origine": "Aperçu (ciel-trait)"},
-                "lampe": {"valeur": "#FFF3D6", "role": "Texte principal", "origine": "Aperçu"},
-                "brume": {"valeur": "#B9C2F0", "role": "Texte secondaire, case générique", "origine": "Aperçu"},
-                "store": {"valeur": "#FF6B4A", "role": "Case rouge, perte, erreur", "origine": "Aperçu"},
-                "vitrine": {"valeur": "#FFE9A8", "role": "Couronne de Mira (décor)", "origine": "Aperçu"},
-                "blink": {"valeur": "#FFD23F", "role": "Le Blink et lui seul", "origine": "Blink Party"},
-                "argent": {"valeur": "#DCE3FF", "role": "Pièces", "origine": "Blink Party"},
-                "argent-fonce": {"valeur": "#8C97D6", "role": "Gravure des pièces (décor)", "origine": "Blink Party"},
-                "case-bleue": {"valeur": "#3F86FF", "role": "Case bleue", "origine": "Blink Party"},
-                "boutique": {"valeur": "#33D69F", "role": "La Station (boutique)", "origine": "Blink Party"},
-                "chaos": {"valeur": "#FF6FD8", "role": "Case Chaos", "origine": "Blink Party"},
-            },
-            "joueurs": {n: {"valeur": c, "astre": NOMS_ASTRES[ASTRES[i]],
-                            "contraste_outremer": round(C(c, o), 2),
-                            "contraste_texte_nuit": round(C("#0E1652", c), 2)}
-                        for i, (n, c) in enumerate(JOUEURS)},
-            "contrastes": {
-                "lampe/outremer": round(C("#FFF3D6", o), 2), "lampe/nuit": round(C("#FFF3D6", "#0E1652"), 2),
-                "brume/outremer": round(C("#B9C2F0", o), 2), "brume/nuit": round(C("#B9C2F0", "#0E1652"), 2),
-                "blink/outremer": round(C("#FFD23F", o), 2), "nuit/blink": round(C("#0E1652", "#FFD23F"), 2),
-                "store/outremer": round(C("#FF6B4A", o), 2), "case-bleue/outremer (forme)": round(C("#3F86FF", o), 2),
-                "trait/outremer (bordure)": round(C("#6D78C8", o), 2),
-                "interdit : brume sur releve pour du texte de moins de 36 px télé": round(C("#B9C2F0", "#1C2A86"), 2),
-            },
-        },
-        "typographie": {
-            "famille": {
-                "titre": "\"Unbounded\", \"Arial Black\", system-ui, sans-serif",
-                "texte": "\"Atkinson Hyperlegible Next\", \"Atkinson Hyperlegible\", system-ui, sans-serif",
-                "code": "\"Atkinson Hyperlegible Mono\", ui-monospace, monospace",
-            },
-            "tele_px_1080p": {"min": 36, "texte": 44, "chiffre": 56, "titre": 80, "affiche": 136, "code": 150,
-                              "echelle_petite_tele": 1.25},
-            "telephone_px": {"min": 15, "texte": 17, "label": 15, "bouton": 20, "titre": 28, "chiffre": 30, "geant": 64},
-            "interligne": {"titre": 1.08, "texte": 1.5}, "approche": {"titre": "-0.02em", "capitales": "0.12em"},
-        },
-        "espace_px": {"1": 4, "2": 8, "3": 12, "4": 16, "5": 24, "6": 32, "7": 48, "8": 64, "9": 96,
-                      "tv-marge-x": 96, "tv-marge-y": 54, "tel-marge": 20},
-        "rayon_px": {"champ": 8, "bouton": 16, "carte": 22, "panneau": 32, "pastille": 999},
-        "ombre": {"relief": "0 6px 0 #080D3A", "relief-presse": "0 2px 0 #080D3A", "regle": "aucune ombre floue"},
-        "taille_px": {"tv-pion": 88, "tv-case": 96, "tv-case-blink": 128, "tv-etiquette-h": 52,
-                      "tel-cible-min": 48, "tel-bouton-h": 64, "tel-bouton-de": 200},
-        "mouvement_ms": {"instant": 120, "court": 200, "moyen": 360, "long": 700, "clin": 470, "paupiere": 600,
-                         "gain": 900, "achat-blink": 2400, "evenement-max": 15000,
-                         "courbes": {"sortie": "cubic-bezier(0.22, 1, 0.36, 1)",
-                                     "paupiere": "cubic-bezier(0.65, 0, 0.35, 1)",
-                                     "rebond": "cubic-bezier(0.34, 1.56, 0.64, 1)"}},
+        "$description": "Généré par outils/generer.py : apps/web/src/styles/tokens.css, au téléphone (la télé agrandit les formes).",
+        "jetons": JETONS,
+        "joueurs": {n: {"couleur": JETONS[f"j-{n}"], "astre": NOMS_ASTRES[a], "encre_dessus": contraste("encre", f"j-{n}")}
+                    for a, (n, _) in zip(ASTRES, JOUEURS)},
+        "contrastes": {**{f"encre/{s}": contraste("encre", s) for s in pales + vifs},
+                       **{f"encre-douce/{s}": contraste("encre-douce", s) for s in pales},
+                       **{f"perte/{s}": contraste("perte", s) for s in ("papier", "creux")},
+                       "c-lampe/c-outremer": contraste("c-lampe", "c-outremer")},
     }
     with open(os.path.join(SYSTEM, "tokens.json"), "w", encoding="utf-8") as fh:
         json.dump(data, fh, ensure_ascii=False, indent=2)
+        fh.write("\n")
 
 
 # ---------------------------------------------------------------------------
@@ -229,175 +201,69 @@ def plateau(W=1920, H=1080):
 
 
 # ---------------------------------------------------------------------------
-# 4. Planche
+# 4. Planche : un seul fichier, polices et dessins compris. Le gabarit appelle les fonctions ci-dessous,
+# « - » pour un argument qu’on laisse vide : {{joueur 2 haut - coche}}.
 # ---------------------------------------------------------------------------
-def inline(svg_txt, cls=""):
-    s = svg_txt.strip()
-    if cls:
-        s = s.replace("<svg ", f'<svg class="{cls}" ', 1)
-    return s
+def feuilles():
+    """Les feuilles du site : polices (incluses), jetons, bibliothèque de composants, gestes."""
+    css = lire("public/mini-jeux/sdk/blink.css")
+    police = lambda m: 'url("data:font/woff2;base64,%s")' % base64.b64encode(lire("src/styles/fonts/" + m[1], "rb")).decode()
+    return re.sub(r'url\("polices/([^"]+)"\)', police, css) + lire("src/styles/mouvement.css")
 
 
-def bloc_joueurs(taille=120, gris=False):
-    out = []
-    for i, a in enumerate(ASTRES):
-        nom, c = JOUEURS[i]
-        out.append(f'<figure class="{"joueur-gris" if gris else "joueur"}"><svg viewBox="0 0 120 120" width="{taille}" height="{taille}" role="img" aria-label="{NOMS_ASTRES[a]} {nom}">'
-                   f'<g class="pions-vivants" style="--d:{(i * 1.3) % 4:.1f}s;--du:{4.8 + i * 0.55:.1f}s">{pion(a, c)}</g></svg>'
-                   + ("" if gris else f'<figcaption><span class="pill" style="--joueur:{c}">{PSEUDOS[i]}</span>'
-                                       f'<b>{NOMS_ASTRES[a]}</b><span class="ligne">{nom} · <code>{c}</code></span></figcaption>')
-                   + '</figure>')
-    return "".join(out)
+def dessin(nom, largeur="", classe=""):
+    """Un dessin du site, tel quel, à la taille que lui donne la page."""
+    s = re.sub(r"<title>.*?</title>", "", lire(f"public/da/{nom}.svg").strip())
+    s = re.sub(r' (width|height|role)="[^"]*"', "", s[:s.index(">")]) + s[s.index(">"):]
+    return s.replace("<svg ", f'<svg aria-hidden="true" class="{classe}"' + (f' style="width:{largeur}px"' if largeur else "") + " ", 1)
 
 
-def bloc_cases():
-    out = []
-    for t in TYPES_CASES:
-        titre, _, effet = NOMS_CASES[t].partition(" : ")
-        out.append(f'<figure class="case"><svg viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="{NOMS_CASES[t]}">{case(t)}</svg>'
-                   f'<figcaption><b>{titre}</b><br>{effet}</figcaption></figure>')
-    return "".join(out)
+def joueur(i, regard="", taille="", coche=""):
+    """Un pion, avec le balisage de PionJoueur. `regard` : une humeur de mouvement.css."""
+    i = int(i)
+    couleur = f"var(--j-{JOUEURS[i][0]})"
+    signe = '<span class="bp-pion-joueur__coche"><svg class="bp-icone" viewBox="0 0 24 24"><path d="M5 12.5 10 17.5 19 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'
+    return (f'<span class="bp-pion-joueur{" bp-pion-joueur--coche" if coche else ""}" style="--joueur:{couleur}{f";--pion:{taille}px" if taille else ""}" aria-hidden="true">'
+            f'<span class="bp-pion-joueur__pion"><span class="pion-boite pions-vivants{f" regard--{regard}" if regard else ""}" style="color:{couleur};--d:{i * 1.7 % 5:.1f}s;--du:{5.2 + i * 0.6:.1f}s">'
+            f'<svg viewBox="0 0 120 120">{pion(ASTRES[i], "currentColor")}</svg></span>{signe if coche else ""}</span></span>')
 
 
-def nuancier():
-    groupes = [
-        ("Le ciel, repris d’Aperçu", [("outremer", "#14206E", "fond du plateau"), ("nuit", "#0E1652", "fond des téléphones, contours"),
-                                      ("rue", "#080D3A", "paupières des transitions"), ("relevé", "#1C2A86", "panneaux"),
-                                      ("trait", "#6D78C8", "bordures, jamais du texte"), ("lampe", "#FFF3D6", "texte"),
-                                      ("brume", "#B9C2F0", "texte secondaire")]),
-        ("Le jeu", [("blink", "#FFD23F", "le Blink et lui seul"), ("argent", "#DCE3FF", "pièces"),
-                    ("case bleue", "#3F86FF", "gain"), ("store", "#FF6B4A", "case rouge, perte (Aperçu)"),
-                    ("boutique", "#33D69F", "la Station"), ("chaos", "#FF6FD8", "case Chaos")]),
-    ]
-    out = []
-    for titre, cs in groupes:
-        out.append(f'<div class="nuancier"><h3>{titre}</h3><ul>')
-        for n, h, role in cs:
-            txt = max(("#0E1652", "#FFF3D6"), key=lambda t: couleurs.contraste(t, h))
-            if n in ("outremer", "nuit", "rue", "relevé"):
-                mesure = f'lampe dessus : {f"{couleurs.contraste(LAMPE, h):.2f}".replace(".", ",")}:1'
-            else:
-                mesure = f'{f"{couleurs.contraste(h, OUTREMER):.2f}".replace(".", ",")}:1 sur outremer'
-            out.append(f'<li style="background:{h};color:{txt}"><b>{n}</b><code>{h}</code><span>{role}</span>'
-                       f'<em>{mesure}</em></li>')
-        out.append('</ul></div>')
-    return "".join(out)
+def equipe():
+    """Les huit pions au bas du carton (composant Annonce), debout derrière l’arc de la section suivante."""
+    retards = [260, 410, 180, 330, 480, 230, 540, 370]
+    bas = lambda i: round(66 + 96 * math.sqrt(1 - ((2 * i + 1) / 8 - 1) ** 2))
+    return "".join(f'<span style="--delai:{retards[i]}ms;--bas:{bas(i)}px">{joueur(i, "haut-droite" if i < 4 else "haut-gauche")}</span>' for i in range(8))
 
 
-def blink_tailles():
-    return "".join(f'<svg viewBox="0 0 120 84" width="{t}" height="{f(t * 0.7)}" role="img" aria-label="Blink à {t} px">'
-                   f'{blink(cils=t >= 40, ep=6 if t >= 40 else 9, etat="ouvert")}</svg>' for t in (24, 48, 96))
+def colline(*faits):
+    """Les huit pions debout sur leur colline (composant Colline). `faits` : ceux qui ont répondu."""
+    lignes = []
+    for i in range(8):
+        x, fait = (i + 0.5) / 8, str(i) in faits
+        lignes.append(f'<li class="bp-colline__joueur{" bp-colline__joueur--fait" if fait else ""}" style="--x:{100 * x}%;--y:{round(300 * x * (1 - x))}px;--delai:{i * 370 % 900}ms">'
+                      f'{joueur(i, "bas" if fait else "haut-gauche" if x > 0.6 else "haut", coche=fait)}</li>')
+    return ('<div class="bp-colline"><svg class="bp-colline__sol" viewBox="0 0 1920 260" preserveAspectRatio="none"><path d="M0 150Q960 0 1920 150V260H0Z"/></svg>'
+            f'<ul class="bp-colline__equipe">{"".join(lignes)}</ul></div>')
 
 
 def construire_planche():
-    with open(os.path.join(ICI, "planche.template.html"), encoding="utf-8") as fh:
-        page = fh.read()
-    css = ""
-    for nom in ("tokens.css", "composants.css", "mouvement.css"):
-        with open(os.path.join(SYSTEM, nom), encoding="utf-8") as fh:
-            css += f"\n/* ===== system/{nom} ===== */\n" + fh.read()
-    W, H, lg = logo("empile", "ciel", True)
-    W2, H2, lg2 = logo("horizontal", "ciel", False, petit=True)
-    W3, H3, lg3 = logo("horizontal", "lampe", False, petit=True)
-    rempl = {
-        "{{CSS_SYSTEME}}": css,
-        "{{CIEL}}": champ_etoiles(1440, 620, 110, 3, rmin=.8, rmax=2.2, brillantes=5, scintille=.3),
-        "{{LOGO_EMPILE}}": f'<svg viewBox="0 0 {f(W)} {f(H)}" role="img" aria-label="Blink Party" class="logo-grand">{lg}</svg>',
-        "{{LOGO_HORIZONTAL}}": f'<svg viewBox="0 0 {f(W2)} {f(H2)}" role="img" aria-label="Blink Party, version horizontale" class="logo-h">{lg2}</svg>',
-        "{{LOGO_HORIZONTAL_LAMPE}}": f'<svg viewBox="0 0 {f(W3)} {f(H3)}" role="img" aria-label="Blink Party sur fond clair" class="logo-h">{lg3}</svg>',
-        "{{LOGO_HUD}}": f'<svg viewBox="0 0 {f(W2)} {f(H2)}" role="img" aria-label="Blink Party" class="hud-logo">{lg2}</svg>',
-        "{{BLINK_GRAND}}": f'<svg viewBox="0 0 120 84" role="img" aria-label="Le Blink fait un clin d’œil" class="blink-grand bk--demo">{blink()}</svg>',
-        "{{BLINK_OUVERT}}": f'<svg viewBox="0 0 120 84" width="150" role="img" aria-label="Œil ouvert">{blink(etat="ouvert")}</svg>',
-        "{{BLINK_FERME}}": f'<svg viewBox="0 0 120 84" width="150" role="img" aria-label="Clin d’œil">{blink(etat="ferme")}</svg>',
-        "{{BLINK_TAILLES}}": blink_tailles(),
-        "{{BLINK_PETIT}}": f'<svg viewBox="0 0 120 84" width="44" height="31" aria-hidden="true">{blink(etat="ouvert", cils=False, ep=9)}</svg>',
-        "{{PIECE}}": f'<svg viewBox="0 0 48 48" width="36" height="36" aria-hidden="true">{piece()}</svg>',
-        "{{NUANCIER}}": nuancier(),
-        "{{JOUEURS}}": bloc_joueurs(),
-        "{{JOUEURS_GRIS}}": bloc_joueurs(56, gris=True),
-        "{{CASES}}": bloc_cases(),
-        "{{PLATEAU}}": inline(plateau(), "plateau"),
-        "{{MIRA}}": f'<svg viewBox="0 0 160 160" width="200" role="img" aria-label="Mira, l’animatrice, fait un clin d’œil" class="mira">{mira()}</svg>',
-        "{{DE}}": f'<svg viewBox="0 0 100 100" width="84" height="84" aria-hidden="true">{de(5)}</svg>',
+    assert all(JETONS[f"j-{n}"].lower() == c.lower() for n, c in JOUEURS), "les pions de commun.py n’ont plus les couleurs du jeu"
+    appels = {
+        "css": feuilles, "dessin": dessin, "joueur": joueur, "equipe": equipe, "colline": colline,
+        "blink": lambda etat="anime": blink(etat=etat),
+        "jeton": lambda nom: JETONS[nom],
+        "contraste": lambda a, b: f"{contraste(a, b):.1f}".replace(".", ","),
     }
-    # pions miniatures pour le classement télé et les téléphones
-    for i, a in enumerate(ASTRES):
-        rempl[f"{{{{PION{i}}}}}"] = f'<svg viewBox="0 0 120 120" width="60" height="60" aria-hidden="true">{pion(a, JOUEURS[i][1])}</svg>'
-        rempl[f"{{{{PIONG{i}}}}}"] = f'<svg viewBox="0 0 120 120" width="72" height="72" aria-hidden="true">{pion(a, JOUEURS[i][1])}</svg>'
-    for k, v in rempl.items():
-        page = page.replace(k, v)
-    reste = [m for m in ("{{",) if m in page]
-    if reste:
-        raise SystemExit("Marqueur non remplacé dans planche.template.html")
-    import typo_fr
+    with open(os.path.join(ICI, "planche.template.html"), encoding="utf-8") as fh:
+        page = re.sub(r"\{\{(\w+)([^{}]*)\}\}", lambda m: appels[m[1]](*("" if a == "-" else a for a in m[2].split())), fh.read())
     with open(os.path.join(RACINE, "planche.html"), "w", encoding="utf-8") as fh:
         fh.write(typo_fr.html(page))
 
 
-# ---------------------------------------------------------------------------
-# 5. Maquettes des autres écrans (maquettes/ecrans.html)
-# ---------------------------------------------------------------------------
-def qr_factice(n=29, graine=4):
-    """Motif de QR code FACTICE (emplacement) : à remplacer par le vrai code."""
-    import random
-    rng = random.Random(graine)
-    cel = []
-    def repere(x0, y0):
-        return (f'<rect x="{x0}" y="{y0}" width="7" height="7" fill="#000"/>'
-                f'<rect x="{x0 + 1}" y="{y0 + 1}" width="5" height="5" fill="#fff"/>'
-                f'<rect x="{x0 + 2}" y="{y0 + 2}" width="3" height="3" fill="#000"/>')
-    for y in range(n):
-        for x in range(n):
-            dans_repere = (x < 8 and y < 8) or (x > n - 9 and y < 8) or (x < 8 and y > n - 9)
-            if not dans_repere and rng.random() < 0.48:
-                cel.append(f'<rect x="{x}" y="{y}" width="1" height="1" fill="#000"/>')
-    corps = (f'<title>Emplacement du QR code (motif factice)</title><rect width="{n}" height="{n}" fill="#fff"/>'
-             + "".join(cel) + repere(0, 0) + repere(n - 7, 0) + repere(0, n - 7))
-    return f'<svg viewBox="0 0 {n} {n}" shape-rendering="crispEdges" role="img">{corps}</svg>'
-
-
-def construire_ecrans():
-    import re
-    with open(os.path.join(ICI, "ecrans.template.html"), encoding="utf-8") as fh:
-        page = fh.read()
-    css = ""
-    for nom in ("tokens.css", "composants.css", "mouvement.css"):
-        with open(os.path.join(SYSTEM, nom), encoding="utf-8") as fh:
-            css += f"\n/* ===== system/{nom} ===== */\n" + fh.read()
-    W, H, lg = logo("empile", "ciel", True)
-    Wp, Hp, lgp = logo("horizontal", "ciel", False, petit=True)
-    rempl = {
-        "{{CSS_SYSTEME}}": css,
-        "{{CIEL}}": champ_etoiles(1920, 1080, 120, 21, rmin=1, rmax=3, brillantes=5, scintille=.2, omin=.3, omax=.8),
-        "{{LOGO_EMPILE}}": f'<svg viewBox="0 0 {f(W)} {f(H)}" role="img" aria-label="Blink Party" style="width:100%;height:auto">{lg}</svg>',
-        "{{LOGO_PETIT}}": f'<svg viewBox="0 0 {f(Wp)} {f(Hp)}" role="img" aria-label="Blink Party" style="width:100%;height:auto">{lgp}</svg>',
-        "{{MIRA}}": f'<svg viewBox="0 0 160 160" width="200" height="200" class="mira" role="img" aria-label="Mira">{mira(cligne=False)}</svg>',
-        "{{QR}}": qr_factice(),
-    }
-    for k, v in rempl.items():
-        page = page.replace(k, v)
-
-    def p(m):
-        i, t, gris = int(m.group(1)), int(m.group(2)), m.group(3) == "g"
-        style = ' style="filter:grayscale(1)"' if gris else ""
-        return (f'<svg viewBox="0 0 120 120" width="{t}" height="{t}" aria-hidden="true"{style}>'
-                f'<g class="pions-vivants" style="--d:{(i * 1.3) % 4:.1f}s;--du:{5 + i * .5:.1f}s">{pion(ASTRES[i], JOUEURS[i][1])}</g></svg>')
-    page = re.sub(r"\{\{P(\d)_(\d+)(g?)\}\}", p, page)
-    page = re.sub(r"\{\{PIECE_(\d+)\}\}", lambda m: f'<svg viewBox="0 0 48 48" width="{m.group(1)}" height="{m.group(1)}" aria-hidden="true">{piece()}</svg>', page)
-    page = re.sub(r"\{\{BLINK_(\d+)\}\}", lambda m: f'<svg viewBox="0 0 120 84" width="{m.group(1)}" height="{round(int(m.group(1)) * .7)}" aria-hidden="true">{blink(etat="ouvert")}</svg>', page)
-    if "{{" in page:
-        raise SystemExit("Marqueur non remplacé dans ecrans.template.html : " + page[page.index("{{"):page.index("{{") + 30])
-    os.makedirs(os.path.join(RACINE, "maquettes"), exist_ok=True)
-    import typo_fr
-    with open(os.path.join(RACINE, "maquettes", "ecrans.html"), "w", encoding="utf-8") as fh:
-        fh.write(typo_fr.html(page))
-
-
 if __name__ == "__main__":
-    ecrire_assets()
+    if "--dessins" in sys.argv:
+        ecrire_assets()
+        ecrire("plateau-exemple.svg", plateau())
     ecrire_tokens_json()
-    ecrire("plateau-exemple.svg", plateau())
-    if os.path.exists(os.path.join(ICI, "planche.template.html")):
-        construire_planche()
-    construire_ecrans()
-    print("assets, tokens.json et planche.html régénérés")
+    construire_planche()
+    print("system/tokens.json et planche.html régénérés" + (", assets/ redessinés" if "--dessins" in sys.argv else ""))

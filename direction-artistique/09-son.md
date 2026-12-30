@@ -1,4 +1,4 @@
-# 09 — Son
+# 09. Son
 
 ## Principe
 
@@ -8,7 +8,7 @@ Dans l’analyse de Pummel Party, un joueur remboursé citait l’absence presqu
 
 ## Ambiance
 
-- **Musique du plateau** : boucle légère et chaude, tempo moyen, instruments doux (piano électrique, basse ronde, petites cloches, synthé discret). Une nuit d’été, pas un film de science-fiction. Volume à 40 % de celui des effets.
+- **Musique du plateau** : boucle légère et chaude, tempo moyen, instruments doux (piano électrique, basse ronde, petites cloches, synthé discret). Une nuit d’été, pas un film de science-fiction. Volume à 40 % de celui des effets.
 - **Musique des mini-jeux** : une boucle plus rythmée par mini-jeu, ou une seule boucle commune pour le 31.
 - **Fin de partie** : une courte fanfare douce, sans trompettes de victoire militaire.
 - Aucune musique pendant le blind test évoqué dans le PRD : elle couvrirait les extraits.
@@ -17,21 +17,23 @@ Dans l’analyse de Pummel Party, un joueur remboursé citait l’absence presqu
 
 | Événement | Son | Durée |
 | --- | --- | --- |
-| Clin d’œil du Blink | petit « tink » cristallin suivi d’un « pop » sourd à la réouverture | 0,4 s |
-| Transition paupières | souffle court qui se ferme, clic doux dans le noir | 0,6 s |
-| Joueur qui embarque | note montante, différente pour chacun des 8 astres (une gamme) | 0,3 s |
-| Pas d’un pion | « tic » de bois léger, hauteur aléatoire dans une petite plage | 0,08 s |
-| Case bleue, gain | deux notes montantes et un tintement de pièce | 0,5 s |
-| Case rouge, perte | deux notes descendantes, « bloup » | 0,5 s |
-| Achat d’un Blink | arpège de cloches + le « tink » du clin d’œil | 1,5 s |
-| Le Blink change de place | le « tink » à l’ancien emplacement, glissando court, le « pop » au nouveau | 1,2 s |
-| Chiper des pièces | sifflet à coulisse comique puis pièces qui tombent une à une | 2 à 4 s |
-| Case Chaos | roulement de tambour bref, ressort | 1,5 s |
-| Fin du minuteur (3 dernières secondes) | tic-tac qui accélère | 3 s |
-| Blink filant | traînée scintillante descendante et « pop » | 1,2 s |
-| Étoile de la soirée | fanfare douce | 4 s |
+| Clin d’œil du Blink | petit « tink » cristallin suivi d’un « pop » sourd à la réouverture | 0,4 s |
+| Transition paupières | souffle court qui se ferme, clic doux dans le noir | 0,6 s |
+| Joueur qui embarque | note montante, différente pour chacun des 8 astres (une gamme) | 0,3 s |
+| Pas d’un pion | « tic » de bois léger, hauteur aléatoire dans une petite plage | 0,08 s |
+| Case bleue, gain | deux notes montantes et un tintement de pièce | 0,5 s |
+| Case rouge, perte | deux notes descendantes, « bloup » | 0,5 s |
+| Achat d’un Blink | arpège de cloches + le « tink » du clin d’œil | 1,5 s |
+| Le Blink change de place | le « tink » à l’ancien emplacement, glissando court, le « pop » au nouveau | 1,2 s |
+| Chiper des pièces | sifflet à coulisse comique puis pièces qui tombent une à une | 2 à 4 s |
+| Case Chaos | roulement de tambour bref, ressort | 1,5 s |
+| Fin du minuteur (3 dernières secondes) | tic-tac qui accélère | 3 s |
+| Blink filant | traînée scintillante descendante et « pop » | 1,2 s |
+| Étoile de la soirée | fanfare douce | 4 s |
 
 ## Voix
+
+**Depuis le 28 décembre 2026**, une voix dit les annonces sur la télé : 118 répliques courtes, dans `apps/web/public/voix/`, dont le texte est dans `packages/shared/src/voix.json`. Une à la fois, et la musique baisse pendant qu’elle parle. Le Capitaine peut couper le son. Les trois idées ci-dessous datent du 18 décembre.
 
 - **Pour le 31 : pas de voix off.** Mira s’exprime par bulles de texte ; une voix ajoute du temps de production et des répétitions (critique d’Everybody 1-2-Switch!).
 - **Option** : Mira « parle » en babillage (sons syllabiques aigus et courts, générés), une syllabe par mot affiché.

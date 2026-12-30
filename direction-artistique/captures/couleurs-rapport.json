@@ -1,132 +1,66 @@
 {
  "contrastes": {
+  "encre/papier": 16.73,
+  "encre/creux": 14.45,
+  "encre/sol-ciel": 10.94,
+  "encre/sol-menthe": 11.49,
+  "encre/sol-peche": 11.19,
+  "encre/sol-rose": 11.07,
+  "encre/sol-lilas": 10.35,
+  "encre-douce/papier": 8.28,
+  "encre-douce/creux": 7.15,
+  "encre-douce/sol-ciel": 5.42,
+  "encre-douce/sol-menthe": 5.69,
+  "encre-douce/sol-peche": 5.54,
+  "encre-douce/sol-rose": 5.48,
+  "encre-douce/sol-lilas": 5.13,
+  "perte/papier": 5.93,
+  "perte/creux": 5.12,
+  "perte/sol-ciel": 3.88,
+  "perte/sol-menthe": 4.07,
+  "perte/sol-peche": 3.96,
+  "perte/sol-rose": 3.92,
+  "perte/sol-lilas": 3.67,
   "lampe/outremer": 13.03,
   "lampe/nuit": 15.17,
   "lampe/rue": 16.87,
-  "lampe/releve": 11.04,
   "brume/outremer": 8.24,
   "brume/nuit": 9.59,
   "brume/rue": 10.66,
-  "brume/releve": 6.98,
-  "tomate/fonds": {
-   "outremer": 4.08,
-   "nuit": 4.75,
-   "rue": 5.28,
-   "releve": 3.45
-  },
-  "nuit/tomate": 4.75,
-  "ciel/fonds": {
-   "outremer": 6.71,
-   "nuit": 7.81,
-   "rue": 8.68,
-   "releve": 5.68
-  },
-  "nuit/ciel": 7.81,
-  "pomme/fonds": {
-   "outremer": 11.33,
-   "nuit": 13.19,
-   "rue": 14.67,
-   "releve": 9.6
-  },
-  "nuit/pomme": 13.19,
-  "lilas/fonds": {
-   "outremer": 4.15,
-   "nuit": 4.83,
-   "rue": 5.37,
-   "releve": 3.51
-  },
-  "nuit/lilas": 4.83,
-  "mandarine/fonds": {
-   "outremer": 7.09,
-   "nuit": 8.25,
-   "rue": 9.18,
-   "releve": 6.01
-  },
-  "nuit/mandarine": 8.25,
-  "lagon/fonds": {
-   "outremer": 9.36,
-   "nuit": 10.89,
-   "rue": 12.11,
-   "releve": 7.93
-  },
-  "nuit/lagon": 10.89,
-  "rose/fonds": {
-   "outremer": 5.12,
-   "nuit": 5.96,
-   "rue": 6.62,
-   "releve": 4.33
-  },
-  "nuit/rose": 5.96,
-  "lune/fonds": {
-   "outremer": 12.69,
-   "nuit": 14.78,
-   "rue": 16.43,
-   "releve": 10.75
-  },
-  "nuit/lune": 14.78,
-  "case-bleue/fonds": {
-   "outremer": 4.15,
-   "nuit": 4.83,
-   "rue": 5.37,
-   "releve": 3.52
-  },
-  "nuit/case-bleue": 4.83,
-  "case-rouge/fonds": {
-   "outremer": 5.1,
-   "nuit": 5.94,
-   "rue": 6.6,
-   "releve": 4.32
-  },
-  "nuit/case-rouge": 5.94,
-  "blink/fonds": {
-   "outremer": 9.95,
-   "nuit": 11.59,
-   "rue": 12.88,
-   "releve": 8.43
-  },
-  "nuit/blink": 11.59,
-  "boutique/fonds": {
-   "outremer": 7.7,
-   "nuit": 8.97,
-   "rue": 9.97,
-   "releve": 6.53
-  },
-  "nuit/boutique": 8.97,
-  "chaos/fonds": {
-   "outremer": 5.83,
-   "nuit": 6.79,
-   "rue": 7.54,
-   "releve": 4.94
-  },
-  "nuit/chaos": 6.79,
-  "generique/fonds": {
-   "outremer": 8.24,
-   "nuit": 9.59,
-   "rue": 10.66,
-   "releve": 6.98
-  },
-  "nuit/generique": 9.59,
-  "argent/fonds": {
-   "outremer": 11.27,
-   "nuit": 13.12,
-   "rue": 14.59,
-   "releve": 9.55
-  },
-  "nuit/argent": 13.12,
-  "store/fonds": {
-   "outremer": 5.1,
-   "nuit": 5.94,
-   "rue": 6.6,
-   "releve": 4.32
-  },
-  "nuit/store": 5.94,
-  "trait/fonds": {
-   "outremer": 3.54,
-   "nuit": 4.12,
-   "rue": 4.58,
-   "releve": 3.0
-  },
-  "nuit/trait": 4.12
+  "encre/tomate": 4.75,
+  "tomate/outremer": 4.08,
+  "encre/ciel": 7.81,
+  "ciel/outremer": 6.71,
+  "encre/pomme": 13.19,
+  "pomme/outremer": 11.33,
+  "encre/lilas": 4.83,
+  "lilas/outremer": 4.15,
+  "encre/mandarine": 8.25,
+  "mandarine/outremer": 7.09,
+  "encre/lagon": 10.89,
+  "lagon/outremer": 9.36,
+  "encre/rose": 5.96,
+  "rose/outremer": 5.12,
+  "encre/lune": 14.78,
+  "lune/outremer": 12.69,
+  "encre/case-bleue": 4.83,
+  "case-bleue/outremer": 4.15,
+  "encre/case-rouge": 5.94,
+  "case-rouge/outremer": 5.1,
+  "encre/blink": 11.59,
+  "blink/outremer": 9.95,
+  "encre/boutique": 8.97,
+  "boutique/outremer": 7.7,
+  "encre/chaos": 4.55,
+  "chaos/outremer": 3.91,
+  "encre/serre": 13.19,
+  "serre/outremer": 11.33,
+  "encre/cueillette": 7.92,
+  "cueillette/outremer": 6.8,
+  "encre/citerne": 10.89,
+  "citerne/outremer": 9.36,
+  "encre/generique": 9.59,
+  "generique/outremer": 8.24
  },
  "joueurs": {
   "normale": {
@@ -907,29 +841,62 @@
     "case-rouge": "#FF6B4A",
     "blink": "#FFD23F",
     "boutique": "#33D69F",
-    "chaos": "#FF6FD8",
+    "chaos": "#FF2E3E",
+    "serre": "#C8F290",
+    "cueillette": "#FF9A3D",
+    "citerne": "#3FE6E6",
     "generique": "#B9C2F0"
    },
    "paires": [
+    [
+     10.7,
+     "case-rouge",
+     "chaos"
+    ],
+    [
+     17.2,
+     "boutique",
+     "citerne"
+    ],
+    [
+     18.3,
+     "case-rouge",
+     "cueillette"
+    ],
+    [
+     19.4,
+     "boutique",
+     "serre"
+    ],
+    [
+     21.2,
+     "blink",
+     "cueillette"
+    ],
     [
      22.3,
      "case-bleue",
      "generique"
     ],
     [
-     28.0,
-     "chaos",
+     22.5,
+     "blink",
+     "serre"
+    ],
+    [
+     28.3,
+     "citerne",
      "generique"
     ],
     [
-     33.5,
-     "case-rouge",
-     "chaos"
+     28.9,
+     "chaos",
+     "cueillette"
     ],
     [
-     35.5,
-     "case-bleue",
-     "chaos"
+     29.8,
+     "serre",
+     "citerne"
     ],
     [
      36.1,
@@ -942,6 +909,11 @@
      "boutique"
     ],
     [
+     38.6,
+     "case-bleue",
+     "citerne"
+    ],
+    [
      39.4,
      "case-rouge",
      "blink"
@@ -950,6 +922,36 @@
      39.6,
      "case-rouge",
      "generique"
+    ],
+    [
+     40.5,
+     "serre",
+     "cueillette"
+    ],
+    [
+     41.8,
+     "cueillette",
+     "generique"
+    ],
+    [
+     42.0,
+     "blink",
+     "citerne"
+    ],
+    [
+     42.5,
+     "chaos",
+     "generique"
+    ],
+    [
+     44.9,
+     "serre",
+     "generique"
+    ],
+    [
+     46.6,
+     "case-bleue",
+     "chaos"
     ],
     [
      47.3,
@@ -967,9 +969,39 @@
      "boutique"
     ],
     [
-     54.2,
+     49.4,
+     "cueillette",
+     "citerne"
+    ],
+    [
+     50.4,
      "boutique",
+     "cueillette"
+    ],
+    [
+     50.5,
+     "blink",
      "chaos"
+    ],
+    [
+     54.3,
+     "case-bleue",
+     "cueillette"
+    ],
+    [
+     56.7,
+     "case-rouge",
+     "serre"
+    ],
+    [
+     59.2,
+     "case-rouge",
+     "citerne"
+    ],
+    [
+     63.8,
+     "case-bleue",
+     "serre"
     ],
     [
      65.6,
@@ -982,8 +1014,18 @@
      "boutique"
     ],
     [
-     66.4,
-     "blink",
+     67.3,
+     "chaos",
+     "citerne"
+    ],
+    [
+     67.4,
+     "chaos",
+     "serre"
+    ],
+    [
+     76.3,
+     "boutique",
      "chaos"
     ]
    ]
@@ -994,19 +1036,52 @@
     "case-rouge": "#938646",
     "blink": "#EACF24",
     "boutique": "#D2C69C",
-    "chaos": "#7597DB",
+    "chaos": "#73693C",
+    "serre": "#FBE689",
+    "cueillette": "#B9A430",
+    "citerne": "#D7DBE6",
     "generique": "#B5C6F2"
    },
    "paires": [
     [
-     6.7,
-     "case-bleue",
+     9.6,
+     "blink",
+     "serre"
+    ],
+    [
+     11.9,
+     "citerne",
+     "generique"
+    ],
+    [
+     12.1,
+     "case-rouge",
      "chaos"
     ],
     [
-     14.6,
-     "chaos",
-     "generique"
+     12.2,
+     "boutique",
+     "serre"
+    ],
+    [
+     12.4,
+     "blink",
+     "cueillette"
+    ],
+    [
+     12.4,
+     "case-rouge",
+     "cueillette"
+    ],
+    [
+     15.9,
+     "boutique",
+     "cueillette"
+    ],
+    [
+     17.0,
+     "serre",
+     "cueillette"
     ],
     [
      17.2,
@@ -1024,9 +1099,39 @@
      "boutique"
     ],
     [
+     21.9,
+     "boutique",
+     "citerne"
+    ],
+    [
+     24.2,
+     "chaos",
+     "cueillette"
+    ],
+    [
      24.4,
      "case-rouge",
      "blink"
+    ],
+    [
+     26.6,
+     "case-rouge",
+     "serre"
+    ],
+    [
+     28.9,
+     "case-bleue",
+     "citerne"
+    ],
+    [
+     29.7,
+     "serre",
+     "citerne"
+    ],
+    [
+     30.4,
+     "boutique",
+     "chaos"
     ],
     [
      33.2,
@@ -1034,9 +1139,39 @@
      "generique"
     ],
     [
-     41.3,
-     "boutique",
+     35.0,
+     "cueillette",
+     "citerne"
+    ],
+    [
+     35.0,
+     "blink",
+     "citerne"
+    ],
+    [
+     35.7,
+     "case-rouge",
+     "citerne"
+    ],
+    [
+     35.9,
+     "blink",
      "chaos"
+    ],
+    [
+     38.1,
+     "chaos",
+     "serre"
+    ],
+    [
+     42.0,
+     "chaos",
+     "citerne"
+    ],
+    [
+     43.0,
+     "serre",
+     "generique"
     ],
     [
      43.3,
@@ -1044,9 +1179,14 @@
      "generique"
     ],
     [
-     45.5,
-     "case-rouge",
-     "chaos"
+     45.8,
+     "cueillette",
+     "generique"
+    ],
+    [
+     46.5,
+     "chaos",
+     "generique"
     ],
     [
      47.3,
@@ -1059,14 +1199,24 @@
      "generique"
     ],
     [
+     49.9,
+     "case-bleue",
+     "chaos"
+    ],
+    [
      51.6,
      "case-bleue",
      "case-rouge"
     ],
     [
-     57.0,
-     "blink",
-     "chaos"
+     58.5,
+     "case-bleue",
+     "cueillette"
+    ],
+    [
+     59.6,
+     "case-bleue",
+     "serre"
     ],
     [
      64.2,
@@ -1081,14 +1231,47 @@
     "case-rouge": "#B8A646",
     "blink": "#F5DC48",
     "boutique": "#BDB8A3",
-    "chaos": "#9FADD4",
+    "chaos": "#A69535",
+    "serre": "#F5E495",
+    "cueillette": "#D1BB3D",
+    "citerne": "#BFC9E7",
     "generique": "#B2C2EF"
    },
    "paires": [
     [
-     5.8,
-     "chaos",
+     4.6,
+     "citerne",
      "generique"
+    ],
+    [
+     5.3,
+     "case-rouge",
+     "chaos"
+    ],
+    [
+     6.9,
+     "case-rouge",
+     "cueillette"
+    ],
+    [
+     8.3,
+     "blink",
+     "cueillette"
+    ],
+    [
+     9.1,
+     "blink",
+     "serre"
+    ],
+    [
+     11.7,
+     "chaos",
+     "cueillette"
+    ],
+    [
+     12.0,
+     "serre",
+     "cueillette"
     ],
     [
      15.0,
@@ -1096,14 +1279,39 @@
      "blink"
     ],
     [
+     16.0,
+     "case-rouge",
+     "serre"
+    ],
+    [
+     17.2,
+     "boutique",
+     "serre"
+    ],
+    [
      17.3,
      "case-rouge",
      "boutique"
     ],
     [
-     19.6,
-     "case-bleue",
+     19.5,
+     "boutique",
+     "cueillette"
+    ],
+    [
+     19.5,
+     "boutique",
      "chaos"
+    ],
+    [
+     19.9,
+     "blink",
+     "chaos"
+    ],
+    [
+     21.1,
+     "chaos",
+     "serre"
     ],
     [
      22.9,
@@ -1116,9 +1324,14 @@
      "generique"
     ],
     [
-     25.9,
+     23.2,
      "boutique",
-     "chaos"
+     "citerne"
+    ],
+    [
+     26.7,
+     "case-bleue",
+     "citerne"
     ],
     [
      27.3,
@@ -1126,9 +1339,34 @@
      "generique"
     ],
     [
-     42.0,
+     36.6,
+     "serre",
+     "citerne"
+    ],
+    [
+     39.8,
      "case-rouge",
-     "chaos"
+     "citerne"
+    ],
+    [
+     41.3,
+     "cueillette",
+     "citerne"
+    ],
+    [
+     41.4,
+     "chaos",
+     "citerne"
+    ],
+    [
+     41.6,
+     "serre",
+     "generique"
+    ],
+    [
+     42.8,
+     "blink",
+     "citerne"
     ],
     [
      42.9,
@@ -1141,9 +1379,14 @@
      "generique"
     ],
     [
-     47.5,
-     "blink",
-     "chaos"
+     45.5,
+     "chaos",
+     "generique"
+    ],
+    [
+     46.2,
+     "cueillette",
+     "generique"
     ],
     [
      48.0,
@@ -1151,9 +1394,24 @@
      "generique"
     ],
     [
+     59.2,
+     "case-bleue",
+     "chaos"
+    ],
+    [
      59.9,
      "case-bleue",
      "case-rouge"
+    ],
+    [
+     61.8,
+     "case-bleue",
+     "serre"
+    ],
+    [
+     64.3,
+     "case-bleue",
+     "cueillette"
     ],
     [
      68.6,
@@ -1168,14 +1426,47 @@
     "case-rouge": "#FF4A64",
     "blink": "#FFC0B6",
     "boutique": "#00D6C7",
-    "chaos": "#FF739A",
+    "chaos": "#FF0037",
+    "serre": "#CDEADA",
+    "cueillette": "#FF8487",
+    "citerne": "#00EDE6",
     "generique": "#ACCAD1"
    },
    "paires": [
     [
-     11.3,
+     6.0,
+     "boutique",
+     "citerne"
+    ],
+    [
+     8.8,
      "case-rouge",
      "chaos"
+    ],
+    [
+     10.4,
+     "case-rouge",
+     "cueillette"
+    ],
+    [
+     12.3,
+     "serre",
+     "generique"
+    ],
+    [
+     14.5,
+     "blink",
+     "cueillette"
+    ],
+    [
+     17.2,
+     "chaos",
+     "cueillette"
+    ],
+    [
+     18.0,
+     "serre",
+     "citerne"
     ],
     [
      18.1,
@@ -1188,14 +1479,24 @@
      "generique"
     ],
     [
+     18.5,
+     "citerne",
+     "generique"
+    ],
+    [
+     18.5,
+     "boutique",
+     "serre"
+    ],
+    [
      18.8,
      "case-bleue",
      "generique"
     ],
     [
-     20.1,
-     "blink",
-     "chaos"
+     20.9,
+     "case-bleue",
+     "citerne"
     ],
     [
      24.4,
@@ -1203,13 +1504,28 @@
      "blink"
     ],
     [
+     27.5,
+     "case-bleue",
+     "serre"
+    ],
+    [
+     29.8,
+     "blink",
+     "chaos"
+    ],
+    [
      35.0,
      "blink",
      "generique"
     ],
     [
-     35.0,
-     "chaos",
+     35.6,
+     "blink",
+     "serre"
+    ],
+    [
+     38.1,
+     "cueillette",
      "generique"
     ],
     [
@@ -1218,9 +1534,29 @@
      "generique"
     ],
     [
+     43.9,
+     "serre",
+     "cueillette"
+    ],
+    [
+     46.7,
+     "blink",
+     "citerne"
+    ],
+    [
      46.8,
      "blink",
      "boutique"
+    ],
+    [
+     49.6,
+     "chaos",
+     "generique"
+    ],
+    [
+     52.0,
+     "case-rouge",
+     "serre"
     ],
     [
      53.7,
@@ -1228,14 +1564,24 @@
      "blink"
     ],
     [
-     64.5,
-     "case-bleue",
-     "chaos"
+     55.5,
+     "chaos",
+     "serre"
     ],
     [
-     70.1,
+     61.5,
      "boutique",
-     "chaos"
+     "cueillette"
+    ],
+    [
+     62.0,
+     "cueillette",
+     "citerne"
+    ],
+    [
+     63.7,
+     "case-bleue",
+     "cueillette"
     ],
     [
      70.5,
@@ -1246,6 +1592,26 @@
      70.6,
      "case-bleue",
      "case-rouge"
+    ],
+    [
+     71.2,
+     "case-rouge",
+     "citerne"
+    ],
+    [
+     72.0,
+     "boutique",
+     "chaos"
+    ],
+    [
+     73.0,
+     "chaos",
+     "citerne"
+    ],
+    [
+     73.8,
+     "case-bleue",
+     "chaos"
     ]
    ]
   },
@@ -1255,7 +1621,10 @@
     "case-rouge": "#9A9A9A",
     "blink": "#D7D7D7",
     "boutique": "#BEBEBE",
-    "chaos": "#A5A5A5",
+    "chaos": "#858585",
+    "serre": "#E4E4E4",
+    "cueillette": "#B2B2B2",
+    "citerne": "#D0D0D0",
     "generique": "#C4C4C4"
    },
    "paires": [
@@ -1265,13 +1634,48 @@
      "generique"
     ],
     [
-     3.4,
-     "case-rouge",
+     1.6,
+     "blink",
+     "citerne"
+    ],
+    [
+     1.8,
+     "case-bleue",
      "chaos"
+    ],
+    [
+     2.9,
+     "blink",
+     "serre"
+    ],
+    [
+     3.0,
+     "citerne",
+     "generique"
+    ],
+    [
+     3.2,
+     "boutique",
+     "cueillette"
+    ],
+    [
+     4.5,
+     "boutique",
+     "citerne"
+    ],
+    [
+     4.6,
+     "serre",
+     "citerne"
     ],
     [
      4.6,
      "blink",
+     "generique"
+    ],
+    [
+     4.8,
+     "cueillette",
      "generique"
     ],
     [
@@ -1285,19 +1689,34 @@
      "boutique"
     ],
     [
-     6.9,
-     "boutique",
+     7.1,
+     "case-rouge",
+     "cueillette"
+    ],
+    [
+     7.1,
+     "case-rouge",
      "chaos"
     ],
     [
-     8.5,
-     "chaos",
+     7.5,
+     "serre",
      "generique"
     ],
     [
-     8.7,
-     "case-bleue",
-     "chaos"
+     7.7,
+     "cueillette",
+     "citerne"
+    ],
+    [
+     9.1,
+     "boutique",
+     "serre"
+    ],
+    [
+     9.3,
+     "blink",
+     "cueillette"
     ],
     [
      10.3,
@@ -1310,9 +1729,24 @@
      "generique"
     ],
     [
-     13.1,
-     "blink",
-     "chaos"
+     12.3,
+     "serre",
+     "cueillette"
+    ],
+    [
+     12.4,
+     "case-bleue",
+     "cueillette"
+    ],
+    [
+     14.2,
+     "chaos",
+     "cueillette"
+    ],
+    [
+     14.8,
+     "case-rouge",
+     "citerne"
     ],
     [
      15.6,
@@ -1330,9 +1764,49 @@
      "generique"
     ],
     [
+     17.4,
+     "boutique",
+     "chaos"
+    ],
+    [
+     18.9,
+     "chaos",
+     "generique"
+    ],
+    [
+     19.3,
+     "case-rouge",
+     "serre"
+    ],
+    [
+     20.0,
+     "case-bleue",
+     "citerne"
+    ],
+    [
      21.6,
      "case-bleue",
      "blink"
+    ],
+    [
+     21.7,
+     "chaos",
+     "citerne"
+    ],
+    [
+     23.3,
+     "blink",
+     "chaos"
+    ],
+    [
+     24.4,
+     "case-bleue",
+     "serre"
+    ],
+    [
+     26.2,
+     "chaos",
+     "serre"
     ]
    ]
   }

@@ -1,4 +1,4 @@
-# 01 — Inspirations
+# 01. Inspirations
 
 Moodboard commenté, consulté le 18 décembre 2026. Aucune image n’est copiée dans le projet : chaque référence est décrite et liée. Les faits viennent des pages citées ; la colonne « À ne pas reprendre » est un avis de direction artistique. Quand une page n’a pu être vue que dans un résultat de recherche (blocage 403 ou page en JavaScript), c’est indiqué. Liste complète : [sources.md](sources.md).
 

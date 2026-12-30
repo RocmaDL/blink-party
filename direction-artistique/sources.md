@@ -110,6 +110,16 @@ Toutes consultées le 18 décembre 2026. Statut : **lu** (page ouverte et lue),
 
 ## Polices et licences
 
+Les trois polices du 30 décembre viennent du dépôt google/fonts, sous SIL OFL 1.1. L’auteur et la licence sont recopiés dans le fichier `*-OFL.txt` posé à côté de chacune, dans `apps/web/src/styles/fonts/`. Recette des fichiers du jeu : `outils/polices.py`.
+
+| Police | Dossier d’origine | Dépôt des auteurs, d’après la licence |
+| --- | --- | --- |
+| Lilita One | google/fonts, `ofl/lilitaone` | aucun : © 2011 Juan Montoreano, nom « Lilita » réservé |
+| Winky Sans | google/fonts, `ofl/winkysans` | https://github.com/typofactur/winkysans |
+| Grandstander | google/fonts, `ofl/grandstander` | https://github.com/Etcetera-Type-Co/Grandstander |
+
+Polices consultées le 18 décembre :
+
 | URL | Statut |
 | --- | --- |
 | https://raw.githubusercontent.com/google/fonts/main/ofl/unbounded/METADATA.pb et OFL.txt | lu |

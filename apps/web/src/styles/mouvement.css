@@ -1,13 +1,32 @@
 /*
-  Blink Party — animations de référence (CSS)
-  Mêmes durées et courbes que tokens.css et 08-motion-et-feedback.md.
-  Règles : on n’anime que transform et opacity ; aucun filtre ni flou ;
-  délais irréguliers réglés à la main ; tout s’arrête sous
-  prefers-reduced-motion (l’état final s’affiche directement).
-  Côté PixiJS, reproduire les mêmes courbes sur scale, alpha et position.
-  Repris d’Aperçu (assets/motion.css) : le scintillement des étoiles (.sc)
-  et la courbe « entrée-sortie ».
+  Blink Party — le mouvement (CSS)
+  Un seul geste : le clin d’œil. Ce qui arrive s’ouvre comme une paupière, ce qui part se ferme, ce qui attend cligne.
+  Règles : on n’anime que transform et opacity ; aucun filtre ni flou ; délais irréguliers réglés à la main ; tout
+  s’arrête sous prefers-reduced-motion (l’état final s’affiche directement). Les courbes de ressort sont dans tokens.css.
 */
+
+/* ---------- Gestes partagés ---------- */
+/* S’ouvrir : une carte, une réponse, une fenêtre. */
+@keyframes bp-ouvre { from { transform: scaleY(0.08); opacity: 0; } 30% { opacity: 1; } to { transform: none; opacity: 1; } }
+/* Se fermer : le même chemin à l’envers, plus court. */
+@keyframes bp-ferme { from { transform: none; opacity: 1; } 70% { opacity: 1; } to { transform: scaleY(0.06); opacity: 0; } }
+/* Sauter à sa place : un pion, un chiffre, une coche. */
+@keyframes bp-saute { from { transform: translateY(28%) scale(0.5); opacity: 0; } 35% { opacity: 1; } to { transform: none; opacity: 1; } }
+/* Monter d’un cran : un texte, une ligne. */
+@keyframes bp-monte { from { transform: translateY(0.7em); opacity: 0; } to { transform: none; opacity: 1; } }
+/* Refuser : la chose secoue la tête, jamais l’écran. Toujours avec un mot qui dit pourquoi. `--ampleur` : 2,25 à la télé. */
+@keyframes bp-refus { 12% { translate: calc(6px * var(--ampleur, 1)) 0; } 30% { translate: calc(-5px * var(--ampleur, 1)) 0; } 48% { translate: calc(3px * var(--ampleur, 1)) 0; } 66% { translate: calc(-1.6px * var(--ampleur, 1)) 0; } 84% { translate: calc(0.7px * var(--ampleur, 1)) 0; } }
+.bp-tele { --ampleur: 2.25; }
+.bp-refus { animation: bp-refus 400ms ease-in-out; }
+/* Un chiffre qui vient de changer cligne : lui donner `key={valeur}`. */
+@keyframes bp-chiffre { from { transform: scaleY(0.12); } }
+.bp-chiffre { display: inline-block; animation: bp-chiffre 420ms var(--courbe-ressort); }
+/* Ce que garde `Presence` le temps de sa sortie : l’enveloppe ne prend aucune place. */
+.bp-presence { display: contents; }
+/* Respirer : un personnage debout. */
+@keyframes bp-respire { from { transform: none; } to { transform: scale(1.025, 0.965); } }
+/* Cligner : ce qui attend (trois pupilles). */
+@keyframes bp-cligne { 0%, 55%, 100% { transform: none; } 72% { transform: scaleY(0.12); } }
 
 /* ---------- Le clin d’œil du Blink ----------
    .bk contient .bk-ouvert et .bk-ferme (voir assets/blink-*.svg).
@@ -51,20 +70,61 @@
   98%, 100% { transform: scaleY(0); }
 }
 
-/* ---------- Ciel : scintillement (Aperçu), 40 étoiles animées au plus à l’écran ---------- */
-.sc { animation: sc var(--du, 5s) var(--d, 0s) infinite cubic-bezier(.45, 0, .55, 1); transform-box: fill-box; transform-origin: center; }
-@keyframes sc { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+/* ---------- Pions : le regard ----------
+   Les pupilles glissent dans l’œil, en unités du dessin (boîte de 120). Le fichier du pion ne change pas. */
+.pion .yeux > circle { transition: transform 260ms var(--courbe-sortie); }
+.regard--haut .yeux > circle { transform: translate(0, -4.6px); }
+.regard--bas .yeux > circle { transform: translate(-1px, 3.4px); }
+.regard--gauche .yeux > circle { transform: translate(-4.2px, 0); }
+.regard--droite .yeux > circle { transform: translate(2.2px, 0); }
+.regard--haut-gauche .yeux > circle { transform: translate(-3.6px, -4px); }
+.regard--haut-droite .yeux > circle { transform: translate(1.8px, -4.2px); }
+/* L’œil fermé pour de bon : du contour de la paupière (77,4 de long, le même pour les huit astres) il ne reste qu’un arc.
+   Il dort (absent, déjà pris) : l’arc du bas, deux fois. Il fait un clin d’œil (bravo) : l’arc du haut, comme un sourire. */
+.regard--dort .pion .paupiere, .regard--clin .pion .paupiere:last-child { animation: none; fill: none; stroke-width: 6.2; stroke-linecap: round; stroke-dasharray: 30.7 46.7; }
+.regard--dort .pion .paupiere { transform: scale(0.68); stroke-dashoffset: -25.35; }
+.regard--clin .pion .paupiere { animation: none; }
+.regard--clin .pion .paupiere:last-child { transform: translateY(8px) scale(0.76); stroke-dashoffset: 13.35; animation: pion-clin 320ms var(--courbe-ressort); }
+.regard--dort .yeux > :is(ellipse, circle), .regard--clin .yeux > :is(ellipse, circle):nth-of-type(2) { opacity: 0; }
+@keyframes pion-clin { from { transform: translateY(8px) scale(0.76, 0.1); } to { transform: translateY(8px) scale(0.76); } }
+/* Les humeurs : la paupière, découpée à la forme de l’œil, descend de `--leve` en moins et penche. */
+.pion .yeux, .pion .yeux > circle { transform-box: fill-box; transform-origin: center; }
+.regard--surpris .yeux { transform: scale(1.14); }
+.regard--surpris .pion .paupiere { animation: none; } /* grands ouverts : ils ne clignent pas */
+.regard--surpris .yeux > circle { transform: scale(0.76); }
+.regard--concentre .pion .paupiere, .regard--decu .pion .paupiere, .regard--malin .pion .paupiere:last-child {
+  animation: none; rx: 2px; transform-origin: center; transform: rotate(var(--penche)) translateY(calc(-1 * var(--leve)));
+  clip-path: ellipse(10.25px 12.25px at 50% calc(50% + var(--leve)));
+}
+.regard--concentre .paupiere { --leve: 16.5px; --penche: 9deg; }
+.regard--concentre .paupiere:last-child { --penche: -9deg; }
+.regard--decu .paupiere { --leve: 15px; --penche: -22deg; }
+.regard--decu .paupiere:last-child { --penche: 22deg; }
+.regard--decu .yeux > circle { transform: translate(-1.2px, 3.4px); }
+.regard--malin .paupiere:last-child { --leve: 13px; --penche: -10deg; }
+.regard--malin .yeux > circle { transform: translate(2.2px, 0); }
+/* Au téléphone, le pion baisse les yeux vers ce qu’on touche. */
+.bp-tel:has(button:active) .pion .yeux > circle { transform: translate(-1px, 3.4px); }
 
 /* ---------- Transition « paupières » entre deux scènes ----------
-   Deux rideaux rue se ferment comme une paupière, la scène change dans le noir. */
+   Deux rideaux se ferment comme une paupière, la scène change derrière. Leur couleur annonce la suite (`--rideau`). */
 .paupieres { position: absolute; inset: 0; pointer-events: none; z-index: var(--z-paupieres); overflow: hidden; }
 .paupieres::before, .paupieres::after {
-  content: ""; position: absolute; left: -10%; width: 120%; height: 56%;
-  background: var(--c-rue);
+  content: ""; position: absolute; left: -10%; width: 120%; height: 61%;    /* 56 % laissait voir l’ancien écran dans les coins */
+  background: var(--rideau, var(--sol-vif)); will-change: transform;
   transition-property: transform; transition-duration: 220ms; transition-timing-function: var(--courbe-paupiere);
 }
-.paupieres::before { top: 0; border-radius: 0 0 50% 50% / 0 0 34% 34%; transform: translateY(-101%); }
-.paupieres::after { bottom: 0; border-radius: 50% 50% 0 0 / 34% 34% 0 0; transform: translateY(101%); }
+/* Fermée, celle du haut passe devant : son arc dessine un œil clos. */
+.paupieres::before { z-index: 1; top: 0; border-radius: 0 0 50% 50% / 0 0 34% 34%; transform: translateY(-101%); }
+.paupieres::after { bottom: 0; border-radius: 50% 50% 0 0 / 34% 34% 0 0; background: linear-gradient(rgb(14 22 82 / 0.16) 0 0), var(--rideau, var(--sol-vif)); transform: translateY(101%); }
+
+/* ---------- Le fond des écrans sans personne ----------
+   Chargement, pause : deux collines dérivent. Là où l’équipe est là (Colline), rien : ses regards suffisent. */
+.bp-fond { position: absolute; inset: 0; overflow: hidden; pointer-events: none; background: var(--sol); }
+.bp-fond i { position: absolute; left: -60px; width: calc(100% + 120px); height: 28%; border-radius: 50% 50% 0 0 / 100% 100% 0 0; background: var(--sol-vif); animation: bp-fond-houle var(--du) var(--courbe-paupiere) infinite alternate; }
+.bp-fond i:nth-child(1) { bottom: -6%; opacity: 0.45; --du: 19s; --x: 46px; }
+.bp-fond i:nth-child(2) { bottom: -16%; --du: 13s; --x: -34px; }
+@keyframes bp-fond-houle { from { transform: translate(calc(-1 * var(--x)), 12px); } to { transform: translate(var(--x), -12px); } }
 .paupieres.fermees::before, .paupieres.fermees::after { transform: translateY(0); }
 .paupieres.ouvertes::before, .paupieres.ouvertes::after { transition-duration: 280ms; }
 
@@ -74,12 +134,8 @@
 @keyframes gain { 0% { opacity: 0; transform: translateY(16px) scale(.8); } 25% { opacity: 1; transform: translateY(0) scale(1.08); } 80% { opacity: 1; transform: translateY(-26px) scale(1); } 100% { opacity: 0; transform: translateY(-40px); } }
 @keyframes perte { 0% { opacity: 0; transform: translateY(-10px); } 25% { opacity: 1; transform: translateY(0); } 40% { transform: translateX(-6px); } 50% { transform: translateX(6px); } 80% { opacity: 1; transform: translateY(24px); } 100% { opacity: 0; transform: translateY(36px); } }
 
-/* ---------- Pion qui encaisse une perte : petit écrasement ---------- */
-.pion-aie { animation: pion-aie 420ms var(--courbe-rebond); transform-box: fill-box; transform-origin: center bottom; }
-@keyframes pion-aie { 0% { transform: scale(1, 1); } 30% { transform: scale(1.15, .8); } 100% { transform: scale(1, 1); } }
-
 @media (prefers-reduced-motion: reduce) {
-  .bk--demo *, .bk--clin *, .pions-vivants .paupiere, .sc, .gain, .perte, .pion-aie { animation: none !important; }
+  .bk--demo *, .bk--clin *, .pions-vivants .paupiere, .regard--clin .paupiere, .gain, .perte, .bp-refus, .bp-chiffre, .bp-fond i { animation: none !important; }
   .gain, .perte { opacity: 1; }
   .paupieres::before, .paupieres::after { transition-duration: 1ms; }
 }

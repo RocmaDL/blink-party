@@ -1,4 +1,4 @@
-# 02 — Trois pistes
+# 02. Trois pistes
 
 Chaque piste tient sur une page : idée, ambiance, palette, typographie, exemples de Blink, de pion et de case, risques. La piste A est recommandée et développée dans les fichiers 03 à 10.
 

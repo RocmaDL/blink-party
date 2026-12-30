@@ -6,7 +6,7 @@
 
 | Sujet | Décision | Appui |
 |---|---|---|
-| Direction artistique | Piste « Ciel de poche » validée. `DESIGN.md` fait foi pour toute l’interface | `direction-artistique/README.md` |
+| Direction artistique | Univers « Ciel de poche ». Depuis le 30 décembre 2026, l’interface suit la direction « Clin d’œil ». `DESIGN.md` fait foi pour toute l’interface | `direction-artistique/README.md` |
 | Mira, l’animatrice | Gardée, discrète : entrée en coin, 2 s au plus, jamais au centre. Depuis le 28 décembre 2026, une voix dit les annonces sur la télé (`docs/superpowers/specs/2026-12-28-retours-soiree.md`, §9) | `direction-artistique/03-univers.md`, `09-son.md` |
 | Vocabulaire | « Capitaine » pour le chef de partie, « la Station » pour la boutique, « Blinks filants » pour les bonus de fin, « Clin d’œil n° X » pour annoncer un mini-jeu | DA |
 | Plateau | Potager de Saturne en Godot, 78 cases, quatre quartiers et une Clairière ; navettes conservées | `game-design/05b-plateau-potager-saturne.md` |
@@ -76,8 +76,8 @@ Aujourd’hui, on ne travaille que sur le socle : lobby, téléphone, installat
 
 - **Hybride Godot et Next.** Godot dessine le quai (une navette, le Blink, huit emplacements) ; Next garde par-dessus le logo, le QR code, le code, l’adresse et deux lignes de texte. Le QR code reste net avant que Godot soit prêt, et les tests de bout en bout lisent toujours le HTML. Aucun nouveau message dans le pont : Godot construit le quai à partir de l’`etat` reçu quand `phase == "lobby"`.
 - **Textes retirés de la télé** : la liste des Blinks filants (elle gâche la surprise de la fin), la phrase « Il faut 3 participants au moins » et les huit « place libre ».
-- **Les réglages sont revenus, en discret.** Le plan les avait retirés de la télé. À l’usage, la ligne « 60 min · Fête · fin vers 12 h 07 » est revenue sous la ligne d’état, car l’heure de fin estimée est demandée par le PRD. Elle reste secondaire ; les réglages se changent sur le téléphone du Capitaine.
-- **QR code de 432 px** (le plan disait 456), au-dessus du minimum de 420 px de `DESIGN.md`. Le bandeau de durée ne le recouvre plus.
+- **Des réglages, seule l’heure de fin est restée.** Le plan les avait tous retirés de la télé. À l’usage, « fin vers 12 h 07 » est revenue en bas de l’écran, car l’heure de fin estimée est demandée par le PRD. Elle reste secondaire ; la durée et l’esprit se lisent et se changent sur le téléphone du Capitaine.
+- **QR code de 556 px** (le plan disait 456), au-dessus du minimum de 420 px de `DESIGN.md`. Le bandeau de durée ne le recouvre plus.
 - **Le son reste à Next** pendant le lobby. Godot ne joue rien.
 
 ### « À bord » seulement après « Embarquer »
@@ -92,7 +92,7 @@ Un joueur qui n’a pas validé son profil n’existe pas pour les autres : ni 
 
 ### Inviter
 
-Pendant le lobby, tout joueur peut inviter, depuis la pastille « + Inviter » ou le menu. Le partage natif (`navigator.share`) n’existe pas en HTTP sur l’IP locale, cas normal d’une soirée. On ouvre donc une **feuille** avec un QR code, l’adresse, le code et trois boutons (WhatsApp, SMS, copier le lien). Si `navigator.share` existe, il est utilisé en premier.
+Pendant le lobby, tout joueur peut inviter, depuis le bouton « Inviter » ou le menu. Le partage natif (`navigator.share`) n’existe pas en HTTP sur l’IP locale, cas normal d’une soirée. On ouvre donc une **feuille** avec un QR code, l’adresse, le code et trois boutons (WhatsApp, SMS, copier le lien). Si `navigator.share` existe, il est utilisé en premier.
 
 ### PWA et plein écran
 
@@ -100,12 +100,12 @@ Pendant le lobby, tout joueur peut inviter, depuis la pastille « + Inviter »
 - **Service worker minimal**, enregistré seulement en contexte sécurisé. Il ne met en cache que la page hors ligne.
 - **Limites en HTTP.** Sur l’IP locale en HTTP, le service worker ne s’enregistre pas, l’invite d’installation de Chrome ne se déclenche pas et le partage natif est absent. Sur Android, « Ajouter à l’écran d’accueil » crée un raccourci. L’API plein écran fonctionne après un geste, et s’arrête au rechargement complet de la page.
 - **Rien sur iPhone hors écran d’accueil.** Safari n’offre pas de plein écran pour une page : on propose un tuto en trois étapes (Partager, « Sur l’écran d’accueil », Ajouter). Dans le navigateur intégré d’une autre application, on invite d’abord à ouvrir la page dans le vrai navigateur.
-- **Où ça se montre** : un bouton rond dans la barre, **seulement dans le lobby**, une entrée « Plein écran » dans le menu, et une feuille proposée une fois, environ 5 s après « Embarquer », pendant le lobby.
+- **Où ça se montre** : une entrée « Plein écran » dans le menu, et une feuille proposée une fois, environ 5 s après « Embarquer », pendant le lobby.
 - **Conseil pour la soirée** : fixer l’adresse IP du PC sur la box (bail DHCP fixe). Sinon l’adresse peut changer, et le raccourci installé sur l’écran d’accueil des téléphones ne mène plus à la télé.
 
 ### Chargement de la télé
 
-- **Écran de chargement** avec une barre de progression, puis un rideau en forme de paupières qui révèle le lobby. Le shell HTML de l’export Godot (`web/shell.html`) envoie la progression du téléchargement par le message `chargement`. Si Godot est en erreur ou muet au bout de 25 s, l’écran s’efface et le lobby s’affiche avec son repli HTML.
+- **Écran de chargement** où huit pions se réveillent un à un, puis un rideau en forme de paupières qui révèle le lobby. Le shell HTML de l’export Godot (`web/shell.html`) envoie la progression du téléchargement par le message `chargement`. Si Godot est en erreur ou muet au bout de 25 s, l’écran s’efface et le lobby s’affiche avec son repli HTML.
 - **Construction progressive du plateau.** Godot envoie `pret` une fois le quai dessiné, puis construit le plateau par tranches (`scripts/plateau/tranches.gd`) pendant que le quai est seul visible. Au lancement de la partie, `terminer_construction()` finit le travail d’un trait, dans le noir. L’ancienne mesure du chargement était trompeuse : `pret` partait avant la construction de la scène.
 - **Mesures** (machine très chargée, charge moyenne d’environ 40) : jusqu’à `pret`, environ 29 à 30 s avant, environ 13 à 15 s après. Point ouvert : dans le navigateur, certaines tâches dépassent encore largement 50 ms, jusqu’à environ 800 ms. Détails dans `apps/plateau-godot/CLAUDE.md`.
 

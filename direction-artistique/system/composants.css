@@ -1,4 +1,8 @@
 /*
+  Première version, du 18/12/2026, gardée pour l’histoire : elle s’appuie sur des jetons qui n’existent plus.
+  Les composants du jeu : apps/web/src/composants/ (REGISTRE.md).
+*/
+/*
   Blink Party — composants de base (télé et téléphone)
   Dépend de tokens.css. Préfixe bp- pour ne pas heurter les styles de Next.js.
   Structure reprise d’Aperçu (design/system/composants.css) : un composant =

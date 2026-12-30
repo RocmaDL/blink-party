@@ -1,4 +1,7 @@
 /*
+  Première version, du 18/12/2026, gardée pour l’histoire. Les animations du jeu : apps/web/src/styles/mouvement.css.
+*/
+/*
   Blink Party — animations de référence (CSS)
   Mêmes durées et courbes que tokens.css et 08-motion-et-feedback.md.
   Règles : on n’anime que transform et opacity ; aucun filtre ni flou ;

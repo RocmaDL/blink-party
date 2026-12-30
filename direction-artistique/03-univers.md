@@ -1,4 +1,4 @@
-# 03 — Univers : Ciel de poche
+# 03. Univers : Ciel de poche
 
 ## Le récit
 
