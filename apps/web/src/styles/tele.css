@@ -1,217 +1,318 @@
-/* Télé : canevas 1920 × 1080 mis à l’échelle (DESIGN.md §4). Rien sous 36 px (`--tv-min`) ; consignes à 44 px. */
+/* Télé : canevas 1920 × 1080 mis à l’échelle (DESIGN.md §4). Rien sous 36 px (`--tv-min`) ; une consigne se lit à 66 px.
+   La nuit (`--c-…`) n’est que derrière le plateau 3D et autour de l’image ; chaque écran de la page est posé sur son sol. */
 .tele-fenetre { position: fixed; inset: 0; background: var(--c-rue); overflow: hidden; }
 .tele-toile { --e: min(tan(atan2(100vw, 1920px)), tan(atan2(100vh, 1080px))); position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform: translate(calc(-960px * var(--e)), calc(-540px * var(--e))) scale(var(--e)); transform-origin: 0 0; background: var(--c-outremer); overflow: hidden; }
-.bp-tele { color: var(--texte); font-size: 44px; }
+/* L’image recule d’un cran quand la télé a quelque chose à dire à la table : panne du plateau, correction, coupure, votes pour
+   passer un film. Le message prend la bande libérée en bas : il ne cache ni un pion ni un nom, sur aucun écran. */
+.tele-image { position: absolute; inset: 0; overflow: hidden; transform-origin: 50% 0; transition: transform 460ms var(--courbe-feuille); }
+.tele-toile:has(> .note-plateau > *, > :is(.reconnexion, .secours-annonces:not(.secours-annonces--pause)) > .bp-presence:not([data-sortie])) > .tele-image, .presentation:has(> .passer-tele) > .tele-image { transform: scale(0.84); border-radius: 0 0 50% 50% / 0 0 36px 36px; }
+:is(.note-plateau, .secours-annonces:not(.secours-annonces--pause), .reconnexion) { position: absolute; z-index: calc(var(--z-paupieres) - 1); left: var(--tv-marge-x); right: var(--tv-marge-x); bottom: var(--tv-marge-y); height: 104px; display: grid; place-items: center; pointer-events: none; }
+.tele-toile > .reconnexion { z-index: 2000; }
+:is(.note-plateau, .secours-annonces:not(.secours-annonces--pause), .reconnexion) .bp-annonce--mot { padding: 0; background: none; box-shadow: none; color: var(--papier); font: 500 var(--tv-min)/1.2 var(--police-texte); text-align: center; }
+:is(.note-plateau, .secours-annonces:not(.secours-annonces--pause), .reconnexion) .bp-annonce__titre { font: 800 var(--tv-texte)/1.1 var(--police-titre); }
+/* Une correction est une phrase. */
+.secours-annonces .bp-annonce--mot .bp-annonce__titre { font: 700 var(--tv-texte)/1.15 var(--police-texte); }
+/* La coupure ne dit qu’un mot : en grand, et il respire. */
+.reconnexion .bp-annonce--mot .bp-annonce__titre { font: 800 var(--tv-chiffre)/1.1 var(--police-titre); animation: bp-respire 1.4s ease-in-out infinite alternate; }
+/* Le plus pressé passe devant. */
+.note-plateau:has(~ .secours-annonces:not(.secours-annonces--pause) > .bp-presence), :is(.note-plateau, .secours-annonces):has(~ .reconnexion > .bp-presence) { visibility: hidden; }
+
+.bp-tele { color: var(--texte); font: 500 var(--tv-texte)/1.25 var(--police-texte); }
 .bp-tele p, .bp-tele h1, .bp-tele h2, .bp-tele ul, .bp-tele ol { margin: 0; }
 .bp-tele ul, .bp-tele ol { padding: 0; }
 .tele-ecran { position: absolute; inset: 0; padding: var(--tv-marge-y) var(--tv-marge-x); }
-.tele-ecran--releve { background: var(--c-releve); }
-.tele-ciel { position: absolute; inset: 0; z-index: 0; }
-.tele-ciel i { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: var(--c-lampe); opacity: .7; }
-.t-titre { font: 800 80px/1.08 var(--police-titre); letter-spacing: -0.02em; text-wrap: balance; margin: 0; }
-.t-consigne { font: 400 44px/1.25 var(--police-texte); margin: 0; }
-.t-doux { color: var(--c-brume); }
-.t-chiffre { font: 800 56px/1 var(--police-titre); font-variant-numeric: tabular-nums; }
-.t-pastille { display: inline-flex; align-items: center; gap: 14px; height: 64px; padding: 0 28px; border-radius: 999px; background: var(--c-nuit); border: 3px solid var(--c-trait); font: 700 44px/1 var(--police-texte); white-space: nowrap; }
+.tele-ecran--sol { background: var(--sol); }
+/* Un écran, un mot : le titre saute à sa place, la phrase le suit. */
+.tele-titre { font: 800 150px/1.05 var(--police-titre); text-align: center; text-wrap: balance; transform-origin: 50% 100%; animation: bp-saute 620ms 240ms var(--courbe-ressort) backwards; }
+.tele-titre--moyen { font-size: 118px; }
+.tele-consigne { font: 700 var(--tv-chiffre)/1.15 var(--police-texte); text-align: center; text-wrap: balance; animation: bp-monte 360ms 380ms var(--courbe-sortie) backwards; }
 
-/* ---------- Lobby : quai de la télé ----------
-   Même langage que l’affichage du plateau : cadres nuit sans bordure, bloc plein pour ce qui compte. La scène 3D est
-   composée autour de ces cadres (`scripts/lobby/noms_quai.gd` connaît le bord droit de la carte : 736 px). */
+/* ---------- La rangée : la table debout sur sa colline, une colonne chacun, les noms à ses pieds ---------- */
+.rangee__colline { position: absolute; left: -8%; width: 116%; bottom: 0; height: 330px; border-radius: 50% 50% 0 0 / 120px 120px 0 0; background: var(--sol-vif); }
+.rangee { --pion: min(430px, calc(1640px / var(--n))); list-style: none; position: absolute; left: var(--tv-marge-x); right: var(--tv-marge-x); bottom: calc(var(--tv-marge-y) + 44px); display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); align-items: end; }
+.rangee__joueur { display: flex; flex-direction: column; align-items: center; translate: 0 var(--y); transform-origin: 50% 100%; animation: bp-saute 560ms var(--retard) var(--courbe-ressort) backwards; }
+.rangee .bp-pion-joueur { transform-origin: 50% 100%; animation: bp-respire 1.7s calc(var(--retard) * -3) ease-in-out infinite alternate; }
+.rangee__nom { padding-top: 14px; font: 800 clamp(40px, calc(240px / var(--n)), var(--tv-texte))/1.1 var(--police-titre); white-space: nowrap; }
+/* Dès sept, les noms se toucheraient : deux rangs, comme sur une photo de classe. Un sur deux se tient devant, un pas plus bas : son gain passe
+   sous les noms du fond. Une pile ou un dé n’y fait que 120 px : il tient entre deux noms de douze lettres. */
+.rangee--deux-rangs { --pas: 128px; left: 136px; right: 136px; bottom: calc(var(--tv-marge-y) + var(--pas) + 14px); }
+.rangee--deux-rangs .rangee__joueur:nth-child(even) { z-index: 1; translate: 0 calc(var(--y) + var(--pas)); }
+.rangee--deux-rangs .rangee__nom { font-size: 38px; }
+.rangee__colline:has(+ .rangee--deux-rangs) { height: 370px; }
+
+/* Ce que chacun possède : ses Blinks, puis ses pièces. */
+.avoir { display: grid; justify-items: center; font: 800 38px/1.05 var(--police-titre); }
+.avoir > span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ---------- Lobby ----------
+   La scène 3D est composée autour de la carte et de l’état (`scripts/lobby/noms_quai.gd` connaît le bord droit de la carte : 736 px). */
 .lobby { z-index: 1; }
-.lobby__logo { position: absolute; left: var(--tv-marge-x); top: var(--tv-marge-y); width: 360px; height: 96px; display: flex; align-items: center; }
-.lobby__carte { position: absolute; inset: 170px auto var(--tv-marge-y) var(--tv-marge-x); width: 640px; display: flex; flex-direction: column; overflow: hidden; border-radius: var(--r-panneau); background: var(--c-nuit); text-align: center; }
-/* le haut de la carte est tout blanc : c’est la marge dont l’appareil photo a besoin, depuis le canapé */
-.lobby__scan { flex: none; display: flex; flex-direction: column; align-items: center; padding: 24px 0 0; background: #fff; }
-.lobby__consigne { font: 600 38px/1.1 var(--police-titre); letter-spacing: -0.02em; color: var(--c-nuit); white-space: nowrap; }
-.lobby__qr, .lobby__qr-svg, .lobby__qr-svg svg { display: block; width: 456px; height: 456px; }
-.lobby__secours { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 6px 32px 10px; }
-.lobby__code-invite { font: 400 var(--tv-min)/1.15 var(--police-texte); color: var(--c-brume); }
-.lobby__adresse { max-width: 100%; overflow-wrap: anywhere; font: 700 var(--tv-texte)/1.15 var(--police-code); color: var(--c-lampe); }
-.lobby__code { display: block; margin-top: 6px; line-height: 0.92; letter-spacing: 0.06em; margin-right: -0.06em; }
-/* qui manque, ou qui peut lancer : la carte vedette du plateau */
-.lobby__etat { position: absolute; left: 776px; top: var(--tv-marge-y); height: 116px; display: flex; overflow: hidden; border-radius: var(--r-panneau); background: var(--c-nuit); white-space: nowrap; }
-.lobby__bloc { flex: none; width: 116px; display: grid; place-items: center; background: var(--teinte, var(--c-releve)); }
-.lobby__voyants { display: flex; flex-direction: column; gap: 7px; }
-.lobby__voyant { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--c-trait); }
-.lobby__voyant--allume { border-color: var(--c-lampe); background: var(--teinte); }
-.lobby__phrase { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 0 32px 4px 26px; }
-.lobby__qui { font: 600 42px/1.1 var(--police-titre); letter-spacing: -0.03em; color: var(--teinte, var(--c-lampe)); }
-.lobby__quoi { font: 400 40px/1.1 var(--police-texte); color: var(--c-lampe); }
-.lobby__reglages { position: absolute; right: var(--tv-marge-x); bottom: var(--tv-marge-y); height: 60px; display: flex; align-items: center; gap: 0.3em; padding: 0 28px; border-radius: var(--r-pastille); background: var(--c-nuit); color: var(--c-lampe); font: 400 var(--tv-min)/1.1 var(--police-texte); white-space: nowrap; }
-.valeur { position: relative; display: inline-block; }
-.valeur__nouvelle--change { display: inline-block; animation: valeur-entree 600ms cubic-bezier(0.34, 1.56, 0.64, 1) both; transform-origin: 50% 60%; }
-.valeur__ancienne { position: absolute; right: 0; top: 0; animation: valeur-sortie 600ms linear both; pointer-events: none; }
-/* L’une après l’autre : superposées, deux heures de fin sont illisibles. */
-@keyframes valeur-entree { 0%, 30% { opacity: 0; transform: scale(1); } 60% { opacity: 1; transform: scale(1.05); } 100% { opacity: 1; transform: scale(1); } }
-@keyframes valeur-sortie { 0% { opacity: 1; } 28%, 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .valeur__nouvelle--change { animation: none; }
-  .valeur__ancienne { display: none; }
+/* Une seule feuille blanche : c’est la marge dont l’appareil photo a besoin, depuis le canapé. */
+.lobby__carte { position: absolute; left: var(--tv-marge-x); top: var(--tv-marge-y); bottom: var(--tv-marge-y); width: 640px; box-sizing: border-box; padding: 38px var(--e-6) 14px; display: flex; flex-direction: column; align-items: center; border-radius: var(--r-panneau); background: var(--papier); text-align: center; }
+.lobby__qr { flex: none; width: 556px; height: 556px; margin: -6px 0 -34px; }
+.lobby__qr svg { display: block; width: 100%; height: 100%; }
+.lobby__ou { font: 800 var(--tv-min)/1 var(--police-titre); color: var(--encre-douce); }
+/* 1 px par signe : une adresse longue rétrécit, elle ne passe pas à la ligne. */
+.lobby__adresse { max-width: 100%; font: 800 clamp(var(--tv-min), calc(1090px / var(--signes)), 56px)/1.2 var(--police-titre); white-space: nowrap; }
+.lobby__code { margin: auto -0.06em auto 0; line-height: 0.9; }
+/* Qui manque, qui embarque, qui peut lancer : la carte cligne à chaque changement. */
+.lobby__etat { position: absolute; left: 776px; top: var(--tv-marge-y); height: 116px; }
+.lobby__carton { height: 100%; box-sizing: border-box; display: flex; align-items: center; gap: var(--e-5); padding: 0 var(--e-8) 6px; border-radius: var(--r-panneau); background: var(--papier); white-space: nowrap; transform-origin: 50% 100%; animation: bp-ouvre 460ms var(--courbe-rebond); }
+.lobby__carton:has(> span) { padding-left: var(--e-5); }
+.lobby__vedette { --pion: 128px; align-self: flex-end; display: flex; margin: 0 0 -10px; transform-origin: 50% 100%; animation: bp-saute 620ms 140ms var(--courbe-ressort) backwards; }
+.lobby__places { --pion: 88px; display: flex; gap: var(--e-3); }
+.lobby__place { box-sizing: border-box; width: 88px; height: 88px; border: 6px dashed var(--bord); border-radius: 50%; animation: bp-respire 1.4s ease-in-out infinite alternate; }
+.lobby__phrase { display: grid; }
+.lobby__phrase b { font: 800 56px/1 var(--police-titre); }
+.lobby__phrase span { font: 800 40px/1.05 var(--police-titre); }
+.lobby__reglages { position: absolute; right: var(--tv-marge-x); bottom: var(--tv-marge-y); }
+.bp-tele .lobby__fin { display: block; padding: 10px var(--e-5) 14px; border-radius: var(--r-pastille); background: var(--papier); font: 800 40px/1.1 var(--police-titre); white-space: nowrap; }
+.lobby__fin::first-letter { text-transform: uppercase; }
+/* Sans plateau 3D : toute l’équipe debout, son nom à ses pieds. */
+.lobby__repli { position: absolute; left: 776px; right: 84px; top: 210px; bottom: 150px; display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-end; row-gap: var(--e-7); }
+.lobby__repli-joueur { --pion: 240px; flex: 0 0 25%; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.lobby__place.lobby__repli-joueur { flex-basis: 200px; height: 200px; margin: 20px 36px; border-width: 9px; }
+.lobby__repli-pion { position: relative; display: flex; transform-origin: 50% 100%; animation: bp-saute 640ms var(--courbe-ressort) backwards, bp-respire 1.7s calc(640ms + var(--delai)) ease-in-out infinite alternate; }
+.lobby__repli-pion > .casquette { position: absolute; left: 50%; bottom: calc((1 - var(--front)) * 100%); translate: -50% 0; rotate: var(--penche, -8deg); }
+.lobby__blink { position: absolute; left: 50%; top: 40px; margin-left: -190px; transform-origin: 50% 50%; animation: bp-saute 640ms 300ms var(--courbe-ressort) backwards, lobby-plane 5s 940ms ease-in-out infinite alternate; }
+@keyframes lobby-plane { from { transform: translate(-60px, 14px) rotate(-5deg); } to { transform: translate(60px, -14px) rotate(5deg); } }
+/* Quatre par rangée : le plus long des noms donne le corps de tous. */
+.lobby__repli-nom { font: 800 clamp(var(--tv-min), calc(440px / var(--signes)), var(--tv-texte))/1.2 var(--police-titre); white-space: nowrap; transform-origin: 50% 0; animation: bp-ouvre 420ms 260ms var(--courbe-rebond) backwards; }
+
+/* ---------- Qui commence ? ---------- */
+.ordre { z-index: var(--z-hud); }
+/* Une paupière, comme la pause (secours.css) : l’écran remonte d’une pièce, rond en bas, sur ce qui l’attendait dessous. */
+:is(.ordre, .secours-pause-tele)::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 160px; border-radius: 0 0 50% 50% / 0 0 100% 100%; background: var(--sol-vif); }
+.ordre[data-relance] { animation: secours-ferme 460ms var(--courbe-feuille) backwards; }    /* à égalité, il redescend sur le plateau */
+[data-sortie] > :is(.ordre, .secours-pause-tele) { animation: paupiere-remonte 320ms var(--courbe-paupiere) both; }
+@keyframes paupiere-remonte { to { transform: translateY(calc(-100% - 160px)); } }
+.ordre__titre { font-size: var(--tv-affiche); line-height: 1; }
+.bp-tele .ordre__titre + .tele-consigne { margin-top: 30px; }    /* sous la queue du Q */
+.rangee:has(.ordre__place) { --pion: min(390px, calc(1720px / var(--n))); --de: min(190px, calc(1040px / var(--n))); }
+.rangee--deux-rangs:has(.ordre__place) { --pion: 240px; --de: 120px; }
+.ordre__place { display: flex; flex-direction: column; align-items: center; }
+.ordre__pion { display: flex; transform-origin: 50% 100%; }
+/* Une place vide, au pointillé, puis le dé qui tombe dedans. */
+.ordre__de { position: relative; z-index: 1; box-sizing: border-box; width: var(--de); height: var(--de); margin-top: calc(var(--pion) * var(--pied) * -1 - 12px); display: grid; place-items: center; border: 8px dashed var(--encre); border-radius: 24%; font: 800 calc(var(--de) * 0.7)/1 var(--police-titre); opacity: 0.5; }
+.intro__carte--pret .ordre__de { border-style: solid; background: var(--c-lampe); opacity: 1; animation: ordre-de 980ms backwards; }
+.intro__carte--pret .ordre__pion { animation: ordre-hop 620ms 420ms var(--courbe-sortie); }
+@keyframes ordre-de {
+  from { transform: translateY(-560px) rotate(-250deg); opacity: 0; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
+  12% { opacity: 1; }
+  46% { transform: rotate(-14deg); animation-timing-function: cubic-bezier(0.1, 0.6, 0.5, 1); }
+  63% { transform: translateY(-74px) rotate(9deg); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
+  79% { transform: rotate(-4deg); animation-timing-function: cubic-bezier(0.1, 0.6, 0.5, 1); }
+  89% { transform: translateY(-16px) rotate(2deg); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
+  to { transform: none; opacity: 1; }
 }
-.lobby__repli { position: absolute; left: 864px; top: 170px; width: 960px; height: 760px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 48px; align-content: center; }
-.lobby__repli-joueur { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.lobby__repli-joueur .casquette { position: absolute; top: -12px; left: calc(50% + 14px); z-index: 1; }
-.lobby__repli-pseudo { max-width: 100%; box-sizing: border-box; min-height: 44px; padding: 4px 16px; border-radius: 999px; background: var(--joueur); color: var(--c-nuit); font: 700 var(--tv-min)/1.1 var(--police-texte); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lobby__liste { list-style: none; }
-
-/* ---------- Jeu : calque Next posé sur le plateau Godot ---------- */
-.jeu__compte { align-self: center; font: 800 72px/1 var(--police-titre); font-variant-numeric: tabular-nums; min-width: 110px; text-align: center; }
-.jeu__compte--urgent { color: var(--c-store); }
-
-
-
-/* ---------- La boutique (offre commune, étape station) ---------- */
-.revelation { position: absolute; left: 50%; top: 43%; width: 1500px; transform: translate(-50%, -50%); z-index: calc(var(--z-hud) - 1); display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 20px 32px; background: var(--c-nuit); border-radius: var(--r-panneau); border: var(--trait-panneau); }
-.revelation h2 { margin: 0 0 8px; font: 800 56px/1.08 var(--police-titre); letter-spacing: -0.02em; }
-
-
-/* ---------- Animations partagées ---------- */
-@keyframes scene-entree { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
-@keyframes tourne { to { transform: rotate(360deg); } }
-@keyframes blink-decolle { from { transform: translateY(260px) scale(.5); opacity: 0; } to { transform: none; opacity: 1; } }
-
-/* ---------- Transition « paupières » : voir mouvement.css ---------- */
-.paupieres { position: absolute; }
+/* Tous ont lancé : la consigne n’a plus rien à dire, et les dés frémissent jusqu’à la réponse. */
+.ordre .tele-consigne { transition: opacity 240ms; }
+.ordre[data-tous] .tele-consigne { opacity: 0; }
+.ordre[data-tous] .ordre__de { animation: ordre-de 980ms backwards, ordre-fremit 130ms calc(1s + var(--retard)) ease-in-out infinite alternate; }
+@keyframes ordre-fremit { from { transform: rotate(-5deg); } to { transform: translateY(-9px) rotate(5deg); } }
+/* Le choc du dé le fait sauter. */
+@keyframes ordre-hop { 30% { transform: translateY(-46px) scale(0.96, 1.05); } 62% { transform: scale(1.07, 0.9); } }
 
 /* ---------- Mini-jeu ---------- */
-.clin { display: grid; grid-template-columns: 1fr 760px; column-gap: 64px; align-items: center; height: 100%; }
-.clin__num { font: 700 44px/1.1 var(--police-texte); color: var(--c-brume); }
-.clin__nom { font: 800 136px/1.02 var(--police-titre); letter-spacing: -0.03em; text-wrap: balance; }
-.bp-tele .clin__nom { margin: 8px 0 32px; }    /* « .bp-tele h1 » remet les marges à zéro et l’emporterait */
-.clin__regle { font: 400 44px/1.3 var(--police-texte); max-width: 900px; }
-/* Les pions de la partie, trois par rang (deux quand ils sont quatre) : à huit, ils tiennent dans la hauteur. */
-.clin__equipe { display: flex; flex-wrap: wrap; justify-content: center; gap: 40px 48px; }
-.clin__equipe:has(> :nth-child(4):last-child) { padding-inline: 160px; }
-.clin__cadre { aspect-ratio: 16 / 9; width: 760px; border-radius: var(--r-panneau); border: var(--trait-panneau); background: var(--c-nuit); display: grid; place-items: center; text-align: center; padding: 24px; font: 700 44px/1.3 var(--police-texte); color: var(--c-brume); }
-.clin__bas { position: absolute; left: var(--tv-marge-x); bottom: var(--tv-marge-y); display: flex; align-items: center; gap: 20px; font: 700 44px/1 var(--police-texte); }
-/* 3, 2, 1 : le même décompte qu’au téléphone, avant que le mini-jeu ne parte. */
-.clin__depart { font: 800 var(--tv-affiche)/1 var(--police-titre); font-variant-numeric: tabular-nums; animation: clin-depart 260ms var(--courbe-rebond); }
-@keyframes clin-depart { from { transform: scale(1.35); } to { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .clin__depart { animation: none; } }
-.hote-jeu { position: absolute; inset: 0; }
-.hote-jeu__barre { position: absolute; left: var(--tv-marge-x); right: var(--tv-marge-x); top: var(--tv-marge-y); display: flex; align-items: center; justify-content: space-between; gap: 24px; z-index: 5; }
-.hote-jeu__zone { position: absolute; left: var(--tv-marge-x); right: var(--tv-marge-x); top: 150px; bottom: var(--tv-marge-y); }
-.hote-jeu__zone--entiere { top: var(--tv-marge-y); }
+/* L’introduction : le nom, la règle, puis le dessin en grand. Le film de la règle l’emprunte quand il manque. */
+.clin { height: 100%; display: flex; flex-direction: column; text-align: center; }
+/* L’annonce se range et devient le titre : le nom part du milieu, où l’œil l’a montré, et monte à sa place. Le reste attend. */
+.clin__nom { font: 800 118px/1.12 var(--police-titre); text-wrap: balance; animation: clin-titre 620ms 160ms var(--courbe-feuille) backwards; }
+.clin__regle { align-self: center; max-width: 1640px; font: 700 52px/1.2 var(--police-texte); text-wrap: balance; animation: bp-monte 360ms 640ms var(--courbe-sortie) backwards; }
+.bp-tele .clin__regle { margin-top: 6px; }    /* « .bp-tele p » remet les marges à zéro et l’emporterait */
+/* Le dessin tient au-dessus des têtes. */
+.clin__scene { position: relative; flex: 1; min-height: 0; display: grid; place-items: start center; margin: 16px 0 80px; }
+/* Chaque jeu dessine son introduction dans 712 × 400 px ; elle est montrée 1,34 fois plus grande. */
+.clin__cadre { zoom: 1.34; box-sizing: border-box; width: 760px; max-height: 100%; aspect-ratio: 16 / 9; padding: 14px 24px; display: grid; place-items: center; border-radius: var(--r-panneau); background: var(--papier); text-align: center; font: 700 36px/1.25 var(--police-texte); animation: bp-ouvre 480ms 480ms var(--courbe-sortie) backwards; transform-origin: 50% 100%; }
+.clin__depart { position: absolute; left: 50%; top: 50%; width: 400px; height: 400px; display: grid; place-items: center; border-radius: 50%; background: var(--encre); color: var(--papier); font: 800 270px/1 var(--police-titre); animation: clin-depart 420ms var(--courbe-rebond); }
+.clin .clin__depart { margin: -200px 0 0 -200px; }
+.clin__ou { position: absolute; right: -36px; bottom: -8px; width: 150px; height: 150px; display: grid; place-items: center; border-radius: 50%; background: var(--papier); color: var(--encre); font-size: 74px; line-height: 0; }
+/* Il part de la taille qu’il avait dans l’œil (`.bp-annonce--carton .bp-annonce__titre`), ramenée à ses 118 px. */
+@keyframes clin-titre { from { transform: translateY(386px) scale(min(2.12, 25.76 / var(--lettres, 14))); } to { transform: none; } }
+@keyframes clin-depart { from { transform: scaleY(0.06); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .clin__nom, .clin__regle, .clin__cadre, .clin__depart { animation: none; } }
 
-/* ---------- Récompenses ---------- */
-.recomp { display: grid; gap: 10px; align-content: center; height: 100%; max-width: 1400px; margin: 0 auto; }
-.recomp__ligne { display: grid; grid-template-columns: 110px 96px 1fr auto auto; gap: 28px; align-items: center; min-height: 92px; padding: 0 32px; border-radius: var(--r-carte); background: var(--c-nuit); animation: arrivee 360ms var(--courbe-rebond) both; }
-.recomp__ligne--premier { min-height: 128px; background: var(--c-releve); border: var(--trait-panneau); }
-.recomp__rang { font: 800 80px/1 var(--police-titre); font-variant-numeric: tabular-nums; }
-.recomp__nom { font: 700 44px/1.25 var(--police-texte); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.recomp__gain { display: inline-flex; align-items: center; gap: 12px; font: 800 56px/1 var(--police-titre); font-variant-numeric: tabular-nums; }
-.recomp__objet { display: inline-flex; align-items: center; gap: 10px; font: 700 44px/1 var(--police-texte); color: var(--c-lampe); border: 3px solid var(--c-trait); border-radius: 999px; padding: 8px 18px; }
+/* En jeu : la zone sûre entière, 1728 × 972 px. `--bord-…` : ce qu’il faut pour atteindre les bords de l’écran (Colline, Annonce). */
+.hote-jeu { position: absolute; inset: 0; background: var(--sol); }
+.hote-jeu__zone { --bord-x: calc(-1 * var(--tv-marge-x)); --bord-y: calc(-1 * var(--tv-marge-y)); position: absolute; left: var(--tv-marge-x); right: var(--tv-marge-x); top: var(--tv-marge-y); bottom: var(--tv-marge-y); }
+.hote-jeu__zone--sous-essai { top: 150px; }
 
-/* ---------- Blinks filants et podium ---------- */
-.filant { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 36px; text-align: center; position: relative; }
-.filant__cat { font: 700 44px/1.1 var(--police-texte); color: var(--c-brume); }
-.filant__titre { font: 800 80px/1.08 var(--police-titre); letter-spacing: -0.02em; max-width: 1500px; text-wrap: balance; }
-.filant__gagnants { display: flex; gap: 80px; align-items: flex-end; justify-content: center; }
-.filant__gagnant { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.filant__titre--petit { font-size: 60px; }
-.filant__regle { color: var(--c-brume); max-width: 1400px; text-wrap: balance; }
-.filant__pourquoi { color: var(--c-lampe); }
-.filant__podium { list-style: none; margin: 0; padding: 0; display: flex; gap: 72px; align-items: flex-end; justify-content: center; }
-.filant__marche { display: flex; flex-direction: column; align-items: center; gap: 10px; opacity: 0; transform: translateY(24px); transition: opacity 300ms var(--courbe-sortie), transform 300ms var(--courbe-sortie); }
-.filant__marche--vue { opacity: 1; transform: none; }
-.filant__rang { font: 800 44px/1 var(--police-titre); color: var(--c-lampe); }
-@media (prefers-reduced-motion: reduce) { .filant__marche { transition: none; transform: none; } }
-.filant__etoile { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: var(--c-lampe); left: 0; top: 0; animation: etoile-filante 1200ms var(--courbe-sortie) both; }
-.filant__etoile::after { content: ""; position: absolute; right: 8px; top: 5px; width: 260px; height: 4px; background: var(--c-lampe); border-radius: 4px; transform-origin: right center; opacity: .6; }
-@keyframes etoile-filante { from { transform: translate(200px, 80px) rotate(28deg); opacity: 0; } 20% { opacity: 1; } to { transform: translate(1150px, 560px) rotate(28deg); opacity: 0; } }
-.podium { height: 100%; position: relative; }
-.podium__titre { position: absolute; left: 0; right: 0; top: 0; text-align: center; }
-.podium__marches { position: absolute; left: 50%; transform: translateX(-50%); top: 220px; display: grid; grid-template-columns: 360px 400px 360px; align-items: end; gap: 24px; }
-.podium--serre { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 20px; }
-.podium--serre .podium__marches, .podium--serre .podium__autres { position: static; transform: none; }
-.podium--serre .marche__bloc { padding-top: 8px; font-size: 96px; }
-.marche { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.marche__bloc { width: 100%; background: var(--c-releve); border: var(--trait-panneau); border-radius: var(--r-carte) var(--r-carte) 0 0; display: grid; place-items: start center; padding-top: 16px; font: 800 136px/1 var(--police-titre); }
-.marche__nom { font: 700 44px/1.1 var(--police-texte); max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.marche__score { display: flex; gap: 22px; align-items: center; font: 800 52px/1 var(--police-titre); }
-/* Sous le titre, à droite de l’arche : ne couvre ni un pion ni un nom. */
-.podium__nouvelle { position: absolute; z-index: 5; right: var(--tv-marge-x); top: 200px; }
-.podium__nouvelle--gauche { right: auto; left: var(--tv-marge-x); }
-/* Le QR code de l’album, à droite de l’arche (ou des marches, sans plateau 3D) : le classement garde toute sa place. */
-.qr-souvenirs { position: absolute; z-index: 5; right: var(--tv-marge-x); top: 176px; width: 420px; display: grid; gap: 12px; text-align: center; animation: qr-souvenirs 500ms 8s var(--courbe-sortie) both; }
-/* Huit joueurs sans plateau 3D : le titre tient sur deux lignes, le code passe dessous. */
-.qr-souvenirs--bas { top: 228px; }
-.qr-souvenirs p { margin: 0; font: 800 44px/1.05 var(--police-titre); letter-spacing: var(--approche-titre); }
-.qr-souvenirs__code { width: 420px; height: 420px; overflow: hidden; border-radius: var(--r-carte); background: #fff; line-height: 0; }
+/* ---------- Récompenses : les pièces tombent sous les pions ---------- */
+/* Une pièce vue par la tranche ; chacune tombe, et le pion monte d’un cran quand elle arrive. */
+.pile { --larg: min(150px, calc(var(--pion) * 0.7)); position: relative; width: var(--larg); height: calc(var(--nb) * var(--cran) + var(--pion)); }
+/* Peu de pièces : de grands pions. L’écran reste plein sous le titre, quel que soit le gain. */
+.rangee:has(.pile) { --pion: min(320px, calc(1500px / var(--n)), calc(520px - var(--pile))); }
+.rangee--deux-rangs:has(.pile) { --pion: min(calc(1840px / var(--n)), calc(470px - var(--pile))); }
+.pile > i { position: absolute; left: 0; bottom: calc(var(--k) * var(--cran)); box-sizing: border-box; width: 100%; height: calc(var(--cran) + 5px); border: 5px solid var(--encre); border-radius: 13px; background: repeating-linear-gradient(90deg, var(--c-argent) 0 13px, var(--c-argent-fonce) 13px 18px); animation: pile-tombe 340ms calc(560ms + var(--k) * 85ms) cubic-bezier(0.5, 0, 0.9, 0.5) backwards; }
+.pile > i:nth-child(3n + 1) { translate: 5px 0; }
+.pile > i:nth-child(5n + 3) { translate: -6px 0; }
+/* Toutes partent de sous le titre. */
+@keyframes pile-tombe { from { transform: translateY(calc(var(--k) * var(--cran) - 560px)); opacity: 0; } 15% { opacity: 1; } }
+.pile__pion { position: absolute; z-index: 1; left: 50%; bottom: calc(var(--nb) * var(--cran) - var(--pied) * var(--pion)); margin-left: calc(var(--pion) / -2); animation: pile-monte calc(var(--nb) * 85ms) 860ms steps(var(--nb), start) backwards; }
+@keyframes pile-monte { from { transform: translateY(calc(var(--nb) * var(--cran))); } }
+.pile__gain { margin-top: var(--e-2); font: 800 80px/1 var(--police-titre); animation: bp-saute 520ms calc(900ms + var(--retard)) var(--courbe-ressort) backwards; }
+.rangee--deux-rangs .pile { --larg: 120px; }
+/* Rien gagné : il était en orbite. Il y flotte, au lieu de s’asseoir sur les noms du fond. */
+.rangee--deux-rangs .pile:not(:has(> i)) .pile__pion { bottom: calc(64px - var(--pied) * var(--pion)); }
+.rangee--deux-rangs .pile__gain { font-size: 64px; }
+/* L’objet offert se pose sur la tête ; tant qu’il faut choisir, trois paquets y sautillent. */
+.pile__paquets { position: absolute; left: 50%; bottom: 86%; display: flex; translate: -50% 0; animation: bp-saute 620ms 2.4s var(--courbe-ressort) backwards; }
+.pile__paquets img { display: block; }
+.pile__paquets img + img { margin-left: -16px; }
+.pile__paquets--choix { animation-delay: 700ms; }
+.rangee--deux-rangs .pile__paquets--choix img { width: 88px; height: 88px; }    /* à trois, ils cacheraient les voisins */
+.pile__paquets--choix img { animation: pile-choix 1.2s ease-in-out infinite; }
+.pile__paquets--choix img:nth-child(2) { animation-delay: 160ms; }
+.pile__paquets--choix img:nth-child(3) { animation-delay: 320ms; }
+@keyframes pile-choix { 0%, 60%, 100% { transform: none; } 25% { transform: translateY(-34px) rotate(-6deg); } }
+
+/* ---------- Blinks filants (sans plateau 3D) ---------- */
+.filant__blinks { display: flex; justify-content: center; gap: var(--e-6); }
+/* En grand, on verrait que le cil du haut dépasse un peu du dessin de l’œil. */
+.filant__question { font: 800 var(--tv-affiche)/1.05 var(--police-titre); text-align: center; text-wrap: balance; transform-origin: 50% 100%; animation: bp-saute 620ms 240ms var(--courbe-ressort) backwards; }
+.bp-tele .filant__question + .tele-consigne { margin-top: var(--e-4); }
+.filant .bp-colline__equipe { left: var(--tv-marge-x); right: var(--tv-marge-x); }    /* à huit, le premier sortait de la zone sûre */
+.filant__rappel { font: 800 var(--tv-titre)/1.05 var(--police-titre); text-align: center; text-wrap: balance; }
+/* Le Blink plane au-dessus de la table : à qui va-t-il aller ? */
+.filant__cherche { position: absolute; left: 50%; top: 470px; margin-left: -115px; animation: filant-cherche 5.6s ease-in-out infinite alternate; }
+@keyframes filant-cherche { 0% { transform: translate(-560px, 40px) rotate(-8deg); } 24% { transform: translate(-190px, -30px) rotate(5deg); } 40% { transform: translate(-250px, 16px) rotate(-3deg); } 68% { transform: translate(330px, -22px) rotate(7deg); } 100% { transform: translate(600px, 44px) rotate(-6deg); } }
+.rangee__colline--basse { height: 190px; }
+.filant__podium { list-style: none; position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; align-items: flex-end; gap: var(--e-6); }
+.colonne { --pion: 270px; width: 380px; display: flex; flex-direction: column; align-items: center; transform: translateY(110%); }
+.colonne--vue { transform: none; transition: transform 640ms var(--courbe-ressort); }
+.colonne__barre { width: 100%; margin-top: calc(var(--pion) * var(--pied) * -1 - 6px); height: var(--haut); box-sizing: border-box; padding-top: var(--e-4); display: flex; flex-direction: column; align-items: center; gap: var(--e-2); border-radius: var(--r-panneau); background: var(--joueur); }
+.colonne__rang { width: 92px; height: 92px; display: grid; place-items: center; border-radius: 50%; background: var(--papier); font: 800 66px/1 var(--police-titre); }
+.colonne__valeur { font: 800 80px/1 var(--police-titre); }
+.colonne__nom { box-sizing: border-box; width: 100%; padding: 12px 0 calc(var(--tv-marge-y) + 4px); font: 800 var(--tv-texte)/1.1 var(--police-titre); text-align: center; white-space: nowrap; }
+.filant .bp-annonce--lentille { top: 42%; height: 660px; margin-top: -330px; }
+.filant .bp-annonce--lentille .bp-annonce__pion { --pion: 430px; }
+.filant__plus { display: inline-flex; align-items: center; gap: var(--e-3); font: 800 120px/1 var(--police-titre); }
+.filant__deja { --pion: 76px; position: absolute; left: var(--tv-marge-x); top: var(--tv-marge-y); display: flex; align-items: center; gap: var(--e-4); padding: 6px var(--e-6) 10px var(--e-5); border-radius: var(--r-touche); background: var(--papier); font: 800 var(--tv-texte)/1 var(--police-titre); white-space: nowrap; transform-origin: 0 50%; animation: bp-saute 520ms 1200ms var(--courbe-ressort) backwards; }
+
+/* ---------- Podium (sans plateau 3D) : une montagne, le premier au sommet ---------- */
+.podium__titre { position: relative; font: 800 60px/1.1 var(--police-titre); text-align: center; animation: bp-monte 360ms 240ms var(--courbe-sortie) backwards, var(--glisse, none); }
+.podium__titre b { display: block; font: 800 min(210px, calc(2000px / var(--signes)))/1 var(--police-titre); white-space: nowrap; transform-origin: 50% 100%; animation: bp-saute 680ms 620ms var(--courbe-ressort) backwards; }
+.podium__tirage { position: relative; font-weight: 700; text-align: center; animation: bp-monte 360ms 1160ms var(--courbe-sortie) backwards, var(--glisse, none); }
+.podium__marches { --pion: min(250px, calc(1500px / (var(--n) + 0.7))); list-style: none; position: absolute; left: var(--tv-marge-x); right: var(--tv-marge-x); bottom: 0; display: flex; justify-content: center; align-items: flex-end; gap: 10px; animation: var(--glisse, none); }
+.marche { flex: 1 1 0; min-width: 0; max-width: 330px; display: flex; flex-direction: column; align-items: center; animation: marche-monte 700ms calc(1.1s + (var(--n) - var(--k)) * 90ms) var(--courbe-rebond) backwards; }
+.marche--premiere { --pion: 320px; flex-grow: 1.7; max-width: 460px; }
+@keyframes marche-monte { from { transform: translateY(110%); } }
+.marche__pion { display: flex; margin-bottom: calc(var(--pion) * var(--pied) * -1 - 6px); transform-origin: 50% 100%; animation: bp-respire 1.7s calc(var(--k) * -370ms) ease-in-out infinite alternate; }
+.marche--premiere .marche__pion { animation-duration: 0.9s; }
+.marche__barre { box-sizing: border-box; width: 100%; height: var(--haut); padding-top: 12px; display: flex; flex-direction: column; align-items: center; gap: var(--e-1); border-radius: var(--r-carte); background: var(--joueur); }
+.marche__bloc { flex: none; width: 72px; height: 72px; display: grid; place-items: center; border-radius: 50%; background: var(--papier); font: 800 56px/1 var(--police-titre); }
+.marche--premiere .marche__bloc { width: 124px; height: 124px; font-size: 92px; }
+.marche--premiere .avoir { font: 800 66px/1.1 var(--police-titre); }
+.marche__nom { padding: 10px 0 var(--tv-marge-y); font: 800 var(--tv-texte)/1.1 var(--police-titre); white-space: nowrap; }
+/* Serrés, les noms dépassent leur colonne : la montagne s’écarte des bords, et du code de l’album. */
+.podium__marches--serrees { left: 150px; right: 150px; }
+.podium__marches--serrees .marche__nom { font-size: 40px; }
+.podium__marches--serrees:has(.marche--basse) .marche__nom { padding-bottom: calc(var(--tv-marge-y) + 44px); }
+.podium__marches--serrees .marche--basse .marche__nom.marche__nom { padding: 54px 0 var(--tv-marge-y); }
+.confettis i { position: absolute; top: -40px; width: 26px; height: 40px; border-radius: 9px; animation: confetti var(--duree) var(--retard) linear infinite; }
+@keyframes confetti { to { transform: translate(60px, 1180px) rotate(680deg); } }
+/* L’album : la légende est sur le papier du code, on ne les sépare pas. Sans plateau, il se dresse au pied de la montagne, comme
+   une marche de plus ; en 3D, il passe sous le cartouche. */
+.qr-souvenirs { position: absolute; z-index: 5; right: var(--tv-marge-x); bottom: -60px; width: 420px; box-sizing: border-box; padding: 18px 0 calc(var(--tv-marge-y) + 70px); overflow: hidden; border-radius: var(--r-panneau); background: var(--papier); text-align: center; animation: qr-souvenirs 620ms 8s var(--courbe-rebond) backwards; }
+.qr-souvenirs--sous-titre { top: 236px; bottom: auto; padding-bottom: 26px; }
+.qr-souvenirs p { font: 700 var(--tv-min)/1.15 var(--police-texte); text-wrap: balance; }
+.qr-souvenirs__code { height: 420px; margin-bottom: -14px; }
 .qr-souvenirs__code svg { display: block; width: 100%; height: 100%; }
-@keyframes qr-souvenirs { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .qr-souvenirs { animation-duration: 1ms; } }
-.podium--album .podium__marches { left: 0; transform: none; }
-.podium--serre.podium--album { align-items: flex-start; }
-.podium--serre.podium--album .podium__marches { margin-left: 36px; }
-.podium--serre.podium--album .podium__autres { align-self: stretch; }
-.podium__autres { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 16px 36px; justify-content: center; flex-wrap: wrap; }
-.autre { display: flex; align-items: center; gap: 14px; height: 84px; padding: 0 22px 0 14px; border-radius: var(--r-carte); background: var(--c-nuit); font: 700 44px/1 var(--police-texte); }
-.autre b { font: 800 44px/1 var(--police-titre); color: var(--c-brume); }
-.autre__score { display: inline-flex; align-items: center; gap: 8px; font: 800 40px/1 var(--police-titre); font-variant-numeric: tabular-nums; }
-.autre__score > :nth-child(2) { margin-left: 12px; }
-.pluie { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.pluie i { position: absolute; top: -20px; width: 12px; height: 12px; border-radius: 50%; background: var(--c-lampe); animation: chute var(--du) var(--d) linear infinite; }
-@keyframes chute { to { transform: translateY(1140px); } }
+@keyframes qr-souvenirs { from { transform: translateX(540px); opacity: 0; } }
+/* La montagne reste au milieu pendant la fête ; elle se pousse quand le code arrive, comme en 3D. */
+.podium--album { --glisse: podium-glisse 700ms 8s var(--courbe-feuille) backwards; }
+@keyframes podium-glisse { from { translate: 254px 0; } }
+.podium--album .podium__marches { --pion: min(250px, calc(1230px / (var(--n) + 0.7))); right: calc(var(--tv-marge-x) + 508px); }
+.podium--album .podium__marches--serrees { left: 160px; }
+.podium--album .podium__marches--serrees .marche__nom { font-size: var(--tv-min); }
+.podium--album .podium__marches--serrees .marche--premiere { --pion: 270px; }
+.podium--album > :is(.podium__titre, .podium__tirage) { margin-right: 508px; }
 
-/* ---------- Divers télé ---------- */
-.reconnexion { position: absolute; left: 50%; top: var(--tv-marge-y); transform: translateX(-50%); z-index: 2000; height: 52px; padding: 0 26px; border-radius: 999px; background: var(--c-lampe); color: var(--c-nuit); font: 700 44px/52px var(--police-texte); }
-.attente-tele { height: 100%; display: grid; place-items: center; text-align: center; }
-.attente-tele .t-titre { max-width: 1300px; }
-.btn-tele { display: inline-flex; align-items: center; justify-content: center; height: 84px; padding: 0 44px; border-radius: var(--r-bouton); border: 3px solid var(--c-nuit); background: var(--c-lampe); color: var(--c-nuit); font: 800 44px/1 var(--police-titre); box-shadow: var(--ombre-relief); text-decoration: none; cursor: pointer; }
-
-/* ---------- La boutique (Télé) ---------- */
-.station-tele { justify-content: center; align-items: stretch; gap: 28px; }
-.station-tele__offres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
-.station-tele__offre { display: grid; grid-template-columns: 112px 1fr; grid-template-rows: auto auto; column-gap: 20px; align-items: center; padding: 12px 20px; border-radius: var(--r-carte); background: var(--c-releve); border: 3px solid var(--c-trait); }
-.station-tele__offre .image-objet { grid-row: 1 / 3; }
-.station-tele__nom { font: 800 36px/1.1 var(--police-titre); color: var(--c-lampe); letter-spacing: -0.02em; }
-.prix-tele { display: inline-flex; align-items: center; gap: 12px; font: 800 44px/1 var(--police-titre); color: var(--c-lampe); font-variant-numeric: tabular-nums; }
-
-
+/* ---------- Partie finie ---------- */
+/* Sous le titre : il ne couvre ni un nom ni un pion, en 3D comme sans. */
+.podium__nouvelle { position: absolute; z-index: 5; left: var(--tv-marge-x); top: 300px; }
 
 /* ---------- Plateau Godot (iframe) et son calque ---------- */
 .plateau-godot { position: absolute; inset: 0; z-index: var(--z-plateau); background: var(--c-outremer); opacity: 0; visibility: hidden; transition: opacity 400ms var(--courbe-sortie), visibility 0s linear 400ms; }
 .plateau-godot--visible { opacity: 1; visibility: visible; transition-delay: 0s; }
-.plateau-godot__cadre { width: 1920px; height: 1080px; border: 0; display: block; background: var(--c-outremer); }
-.plateau-godot__etat { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; font: 700 56px/1.2 var(--police-texte); color: var(--c-lampe); text-align: center; }
-.plateau-godot__etat--erreur { color: var(--c-store); }
+.plateau-godot__cadre { width: 1920px; height: 1080px; border: 0; display: block; background: var(--c-outremer); transform-origin: 50% 100%; transition: transform 560ms var(--courbe-sortie); }
+/* À l’entraînement, la scène 3D recule dans un cadre posé sur le sol du jeu, et la pastille s’accroche à son bord : elle ne cache
+   rien de ce que Godot écrit en haut à gauche. */
+.plateau-godot[data-sol] { background: var(--sol); }
+.tele-image:has(> .essai-tele) .plateau-godot__cadre { transform: scale(0.9); border-radius: var(--r-feuille); }
+.tele-image > .essai-tele { left: calc(var(--tv-marge-x) + var(--e-6)); }
 .jeu-calque { position: absolute; inset: 0; z-index: var(--z-hud); pointer-events: none; }
 /* En haut à droite, dans la zone sûre : le centre haut appartient aux titres de scène de Godot. */
-.jeu-calque__compte { position: absolute; right: 96px; top: 54px; padding: 8px 32px; border-radius: var(--r-carte); background: var(--c-nuit); }
+.jeu__compte { position: absolute; right: var(--tv-marge-x); top: var(--tv-marge-y); width: 150px; height: 150px; display: grid; place-items: center; border-radius: 50%; background: var(--papier); font: 800 96px/1 var(--police-titre); }
+.jeu__compte--urgent { color: var(--perte); }
+
+/* La boutique, sans plateau 3D : chaque objet sur son papier (neuf au plus), et celui qui achète à côté du titre. */
+.etal__titre { display: flex; justify-content: center; align-items: flex-end; gap: var(--e-5); height: 160px; margin-top: -10px; }
+.etal__titre .bp-pion-joueur { --pion: 160px; transform-origin: 50% 100%; animation: bp-respire 1.7s ease-in-out infinite alternate; }
+.etal { --cote: 200px; list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--e-5); }
+.bp-tele .etal { margin-top: var(--e-5); }
+.etal__objet { height: calc(var(--cote) + 36px); box-sizing: border-box; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: var(--e-4); padding: var(--e-4) var(--e-4) 0; border-radius: var(--r-carte); background: var(--papier); transform-origin: 50% 100%; animation: bp-ouvre 480ms 320ms var(--courbe-rebond) backwards; }
+/* Deux rangées ou une : la place des autres revient à celles-ci. */
+.etal--large { --cote: 320px; }
+.etal__objet:nth-child(3n + 2) { animation-delay: 420ms; }
+.etal__objet:nth-child(3n) { animation-delay: 540ms; }
+.etal__objet .image-objet { grid-row: 1 / 3; }
+.etal__objet b { align-self: end; font: 800 var(--tv-texte)/1.05 var(--police-titre); }
+.etal__prix { align-self: start; display: inline-flex; align-items: center; gap: var(--e-3); font: 800 72px/1.1 var(--police-titre); }
+.etal__prix--epuise { font-size: var(--tv-texte); }
+.etal__objet--epuise .image-objet { opacity: 0.35; }
+/* Celui qu’il regarde sur son téléphone prend sa couleur et s’avance. */
+.etal__objet { transition: scale 420ms var(--courbe-ressort); }
+.etal__objet[data-regarde] { z-index: 1; scale: 1.07; background: var(--joueur); }
+
+/* ---------- Le tour, sans plateau 3D : celui qui joue est monté en haut de la colline, les autres le regardent ---------- */
+.tour-seul__numero { position: absolute; left: var(--tv-marge-x); top: var(--tv-marge-y); font: 800 var(--tv-texte)/1.2 var(--police-titre); }
+.tour-seul .tele-consigne { animation-delay: 120ms; }
+.tour-seul .bp-colline__mot { line-height: 0.95; }
+.tour-seul__sommet { display: flex; gap: var(--e-7); transform-origin: 50% 100%; animation: bp-saute 620ms 160ms var(--courbe-ressort) backwards; }
+.tour-seul__vedette { display: flex; align-items: flex-end; gap: var(--e-5); }
+.tour-seul__vedette + .tour-seul__vedette { flex-direction: row-reverse; }
+.tour-seul__mot, .tour-seul__mot .avoir { font: 800 80px/1 var(--police-titre); }
+.tour-seul__mot { width: 240px; display: flex; justify-content: flex-end; }
+.tour-seul__mot .avoir { justify-items: end; }
+.tour-seul__pion { --pion: 310px; display: flex; transform-origin: 50% 100%; animation: bp-respire 1.7s ease-in-out infinite alternate; }
+/* Une case, un saut (`saut_case` de rythme.json). */
+.tour-seul__pion--avance { animation: tour-avance 700ms infinite; }
+.tour-seul__des { width: 240px; display: flex; gap: var(--e-3); }
+.tour-seul__des img { flex: none; transform-origin: 50% 100%; animation: ordre-de 980ms backwards; }
+@keyframes tour-avance {
+  from, to { transform: scale(1.06, 0.92); animation-timing-function: cubic-bezier(0.1, 0.6, 0.5, 1); }
+  50% { transform: translateY(-64px) scale(0.97, 1.04); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
+}
+.niveau-image { position: absolute; z-index: var(--z-scene); right: var(--tv-marge-x); top: var(--tv-marge-y); }
 
 /* Téléphone du joueur dont c’est le tour, en bas à droite (touche T). La page y tient à sa taille réelle, 390 × 700, réduite :
    ce sont les textes d’un téléphone, pas ceux de la télé, qui dit déjà la même chose en grand. */
-.telephone-tele { position: absolute; right: 96px; bottom: 54px; z-index: var(--z-hud); width: 304px; height: 536px; padding: 10px; box-sizing: border-box; border-radius: 40px; background: var(--c-nuit); overflow: hidden; pointer-events: none; transform: translateY(620px); visibility: hidden; transition: transform 420ms var(--courbe-sortie), visibility 0s linear 420ms; }
+.telephone-tele { position: absolute; right: 96px; bottom: 54px; z-index: var(--z-hud); width: 304px; height: 536px; padding: 10px; box-sizing: border-box; border-radius: 40px; background: var(--encre); overflow: hidden; pointer-events: none; transform: translateY(620px); visibility: hidden; transition: transform 420ms var(--courbe-sortie), visibility 0s linear 420ms; }
 .telephone-tele--visible { transform: none; visibility: visible; transition-delay: 0s; }
-.telephone-tele__ecran { display: block; width: 390px; height: 708px; border: 0; border-radius: 42px; background: var(--c-outremer); transform: scale(0.7282); transform-origin: 0 0; }
+/* Sans plateau 3D, l’équipe se serre pour lui faire une place. */
+.tele-image:has(> .telephone-tele--visible) .tour-seul .bp-colline__equipe { right: 440px; }
+.telephone-tele__ecran { display: block; width: 390px; height: 708px; border: 0; border-radius: 42px; background: var(--sol); transform: scale(0.7282); transform-origin: 0 0; }
+
+/* ---------- Chargement, écrans d’attente ---------- */
+.chargement { position: absolute; inset: 0; z-index: 500; display: flex; flex-direction: column; align-items: center; padding-top: 96px; background: var(--sol); overflow: hidden; }
+.bp-tele .chargement__texte { margin-top: 44px; font: 800 60px/1.1 var(--police-titre); }
+.chargement__colline { position: absolute; left: -8%; width: 116%; bottom: 0; height: 250px; border-radius: 50% 50% 0 0 / 120px 120px 0 0; background: var(--sol-vif); }
+.chargement__equipe { position: absolute; left: var(--tv-marge-x); right: var(--tv-marge-x); bottom: 118px; display: flex; justify-content: space-between; }
+/* Il dort en respirant lentement ; réveillé, il saute sur ses pieds et regarde ce qui arrive. */
+.chargement__pion { transform-origin: 50% 100%; animation: bp-respire 2.6s ease-in-out infinite alternate; }
+.chargement__pion:nth-child(2n) { animation-delay: -1.1s; }
+.chargement__pion:nth-child(3n) { animation-delay: -1.9s; }
+.chargement__pion--debout { animation: chargement-reveil 760ms var(--courbe-sortie), bp-respire 0.9s 760ms ease-in-out infinite alternate; }
+@keyframes chargement-reveil { 18% { transform: scale(1.12, 0.8); } 48% { transform: translateY(-96px) scale(0.94, 1.08); } 76% { transform: scale(1.09, 0.88); } }
+.attente-tele > .bp-ecran-centre { position: relative; }
+.attente-tele .mira { transform-origin: 50% 100%; animation: bp-respire 1.7s ease-in-out infinite alternate; }
 
 @media (prefers-reduced-motion: reduce) {
-  .plateau-godot, .telephone-tele { transition-duration: 1ms; }
-}
-
-/* ---------- Écran de chargement de la Télé ---------- */
-.chargement { position: absolute; inset: 0; z-index: 500; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--c-outremer); }
-.chargement__blink { margin-top: 56px; }
-.chargement .chargement__texte { margin: 24px 0 0; }
-.chargement .chargement__piste { margin-top: 16px; }
-.chargement__texte { font: 700 44px/1.1 var(--police-texte); color: var(--c-lampe); }
-.chargement__piste { width: 720px; height: 28px; border-radius: 999px; background: var(--c-releve); border: 3px solid var(--c-trait); box-sizing: border-box; overflow: hidden; }
-.chargement__remplissage { width: 100%; height: 100%; border-radius: 999px; background: var(--c-lampe); transform: scaleX(0); transform-origin: left center; transition: transform 320ms var(--courbe-sortie); }
-
-@media (prefers-reduced-motion: reduce) {
-  .chargement__remplissage { transition: none; }
-}
-
-/* ---------- Attente du dé d’ordre ---------- */
-.intro-tele { display: flex; flex-direction: column; gap: 32px; }
-.intro--ordre { background: rgba(8, 13, 58, .94); }
-.intro-tele .t-consigne { margin: 0; }
-.intro__cartes { list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 260px; gap: 24px; align-content: center; }
-.intro__carte { box-sizing: border-box; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; border-radius: var(--r-carte); border: 4px solid var(--c-trait); background: var(--c-nuit); color: var(--c-brume); transition: transform 300ms var(--courbe-rebond), border-color 200ms linear; }
-.intro__carte--pret { border-color: var(--joueur); background: var(--c-releve); color: var(--c-lampe); transform: scale(1.03); }
-.intro__pseudo { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 48px/1.25 var(--police-titre); color: var(--c-lampe); }
-.intro__etat { display: inline-flex; align-items: center; gap: 12px; font: 700 40px/1.1 var(--police-texte); }
-@media (prefers-reduced-motion: reduce) {
-  .intro__carte { transition: none; }
+  .reconnexion .bp-annonce__titre, .ordre[data-relance], [data-sortie] > :is(.ordre, .secours-pause-tele), .chargement__pion, .attente-tele .mira, .etal__titre .bp-pion-joueur, .etal__objet, .tour-seul__sommet, .tour-seul__pion, .tour-seul__des img { animation: none; }
+  .tele-image, .plateau-godot, .plateau-godot__cadre, .telephone-tele, .colonne--vue, .etal__objet { transition-duration: 1ms; }
+  .tele-titre, .tele-consigne, .rangee__joueur, .rangee .bp-pion-joueur, .lobby__carton, .lobby__vedette, .lobby__place, .lobby__repli-pion, .lobby__blink, .lobby__repli-nom, .ordre__de, .ordre__pion, .pile > i, .pile__pion, .pile__gain, .pile__paquets, .pile__paquets img, .filant__question, .filant__cherche, .filant__deja, .podium__titre, .podium__titre b, .podium__tirage, .marche, .marche__pion { animation: none !important; }
+  .confettis i { display: none; }
+  .podium--album { --glisse: none; }
+  .qr-souvenirs { animation-duration: 1ms; }
 }

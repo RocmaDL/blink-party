@@ -1,17 +1,24 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { Evenement, EtatPublic, JoueurPublic } from "@blink/shared";
-import { Blink, Mira, Piece, Pion } from "../da";
-import { insecables, nombre, pluriel, signe } from "../lib/format";
+import { Annonce, Colline, lettresMoyennes, PionJoueur } from "../composants";
+import { Blink } from "../da";
+import { nombre, pluriel, signe } from "../lib/format";
 import { dureeFilantsMs, etapeFilants, marchesVisibles, phrasesFilants } from "../lib/filants";
 import { jouerSon } from "../lib/sons";
 import { useQrSvg } from "../lib/use-qr";
+import { trouverMiniJeu } from "../mini-jeux";
+import { Avoir, Rangee, surPied } from "./Rangee";
 
 // ---------- Récompenses du mini-jeu ----------
 
+/** La plus haute pile s’arrête sous le titre. Dès sept, sur deux rangs, le fond part de plus haut. */
+const PILE_MAX_PX = { unRang: 280, deuxRangs: 240 };
+
+/** Les pièces tombent sous les pions, une à une : la plus haute pile a gagné. Le classement, lui, est déjà passé. */
 export function Recompenses({ etat, journal }: { etat: EtatPublic; journal: Evenement[] }) {
-  const lignes = useMemo(() => {
+  const { gains, objets } = useMemo(() => {
     const gains = new Map<string, number>();
     const objets = new Set<string>();
     for (const e of journal) {
@@ -22,35 +29,43 @@ export function Recompenses({ etat, journal }: { etat: EtatPublic; journal: Even
     if (gains.size === 0) {
       for (const e of journal) if (e.type === "pieces" && e.tour === etat.tour && e.delta > 0) gains.set(e.joueurId, (gains.get(e.joueurId) ?? 0) + e.delta);
     }
-    return etat.joueurs
-      .map((j) => ({ j, gain: gains.get(j.id) ?? 0, objet: objets.has(j.id) }))
-      .sort((a, b) => b.gain - a.gain || (a.objet === b.objet ? 0 : a.objet ? -1 : 1));
-  }, [etat.joueurs, etat.tour, journal]);
+    return { gains, objets };
+  }, [etat.tour, journal]);
 
+  const max = Math.max(1, ...gains.values());
+  // Une pièce soulève son pion de 24 px ; de 34 dès sept, où les pions sont plus petits : l’écran reste plein.
+  const cran = etat.joueurs.length > 6 ? Math.min(34, PILE_MAX_PX.deuxRangs / max) : Math.min(24, PILE_MAX_PX.unRang / max);
   const choisit = etat.joueurs.find((j) => j.id === etat.objetAChoisir);
+  // Tous regardent celui qui choisit, sinon le plus haut perché.
+  const vedette = etat.joueurs.findIndex((j) => (choisit ? j === choisit : gains.get(j.id) === max));
   return (
-    <div className="tele-ecran tele-ecran--releve">
-      <div className="recomp">
-        <h1 className="t-titre" style={{ textAlign: "center", marginBottom: 12 }}>Les gains du clin d’œil</h1>
-        {lignes.map(({ j, gain, objet }, i) => (
-          <div key={j.id} className={`recomp__ligne ${i === 0 ? "recomp__ligne--premier" : ""}`} style={{ animationDelay: `${[0, 160, 330, 480, 690, 840, 1010, 1180][i % 8]}ms` }}>
-            <span className="recomp__rang">{i + 1}</span>
-            <Pion astre={j.astre} couleur={j.couleur} taille={i === 0 ? 100 : 72} />
-            <span className="recomp__nom">{j.pseudo}</span>
-            {objet ? (
-              <span className="recomp__objet">objet offert</span>
-            ) : choisit?.id === j.id ? (
-              <span className="recomp__objet">choisit un objet</span>
-            ) : (
-              <span />
-            )}
-            <span className="recomp__gain">
-              {signe(gain)}
-              <Piece taille={52} />
-            </span>
-          </div>
-        ))}
-      </div>
+    <div className="tele-ecran tele-ecran--sol" data-sol={(etat.miniJeu && trouverMiniJeu(etat.miniJeu.id)?.sol) || "ciel"} style={{ "--pile": `${max * cran}px` } as CSSProperties}>
+      <h1 className="tele-titre tele-titre--moyen" key={choisit?.id}>{choisit ? `${choisit.pseudo} choisit un objet` : "Les gains"}</h1>
+      <Rangee joueurs={etat.joueurs}>
+        {(j, i) => {
+          const gain = gains.get(j.id) ?? 0;
+          const paquets = j === choisit ? 3 : objets.has(j.id) ? 1 : 0;
+          return (
+            <>
+              <span className="pile" style={{ "--nb": Math.max(0, gain), "--cran": `${cran}px` } as CSSProperties}>
+                {Array.from({ length: Math.max(0, gain) }, (_, k) => <i key={k} style={{ "--k": k } as CSSProperties} />)}
+                <span className="pile__pion">
+                  <span aria-hidden="true"><PionJoueur joueur={j} regard={i === vedette ? (choisit ? "haut" : "clin") : i < vedette ? "haut-droite" : "haut-gauche"} delai={(i * 0.37) % 1} /></span>
+                  {paquets > 0 && (
+                    <span className={paquets > 1 ? "pile__paquets pile__paquets--choix" : "pile__paquets"}>
+                      {Array.from({ length: paquets }, (_, k) => (
+                        // eslint-disable-next-line @next/next/no-img-element -- fichier local de 10 Ko
+                        <img key={k} src="/objets/paquet.webp" width={120} height={120} alt={k === 0 && !choisit ? "Objet offert" : ""} />
+                      ))}
+                    </span>
+                  )}
+                </span>
+              </span>
+              <b className="pile__gain">{signe(gain)}<span className="sr-only"> pièces</span></b>
+            </>
+          );
+        }}
+      </Rangee>
     </div>
   );
 }
@@ -75,6 +90,9 @@ function useEcoule(debutMs: number | null, maintenant: () => number): number {
   return ecoule;
 }
 
+/** Le nom de la catégorie, ou celui de la séquence : le titre de l’écran, où qu’il soit posé. */
+const TitreFilant = ({ children }: { children: string }) => <span className="filant__titre" role="heading" aria-level={1}>{children}</span>;
+
 function SceneFilants({ etat, journal, maintenant, parLePlateau }: { etat: EtatPublic; journal: Evenement[]; maintenant: () => number; parLePlateau: boolean }) {
   const liste = etat.fin?.blinksFilants ?? [];
   const phrases = useMemo(() => phrasesFilants(journal), [journal]);
@@ -96,63 +114,87 @@ function SceneFilants({ etat, journal, maintenant, parLePlateau }: { etat: EtatP
     const j = joueur(t.joueurId);
     return j ? [{ j, valeur: t.valeur }] : [];
   });
-  // Au gagnant, la règle laisse la place à la raison : il n’est pas toujours le premier de la catégorie.
-  const pourquoi = etape.moment === "gagnant" && courante ? phrases.get(courante.categorie) : undefined;
-  const sousTitre = pourquoi ? insecables(pourquoi) : courante?.statistique;
-  const visibles = etape.moment === "podium" ? marchesVisibles(etape.dansMoment, top.length) : top.length;
+  // La raison va avec le gagnant : il n’est pas toujours le premier de la catégorie.
+  const pourquoi = courante ? phrases.get(courante.categorie) : undefined;
+  const annonce = liste.length > 0 ? `${pluriel(liste.length, "catégorie", "catégories")}, ${pluriel(liste.length, "Blink", "Blinks")}` : "Aucune catégorie ce soir";
+  const titre = <TitreFilant>{courante?.libelle ?? "Les Blinks filants"}</TitreFilant>;
+  const [gagnant] = gagnants;
+  const place = top.findIndex(({ j }) => j.id === gagnant?.id);
+  const devant = gagnant ? top.slice(0, place < 0 ? top.length : place) : [];
 
-  return (
-    <div className={parLePlateau ? "sr-only" : "tele-ecran tele-ecran--releve"}>
-      <div className="filant" key={cle}>
-        {etape.moment === "intro" || !courante ? (
-          <>
-            <h1 className="filant__titre">Les Blinks filants</h1>
-            <p className="t-consigne filant__regle">
-              {liste.length > 0 ? `${pluriel(liste.length, "catégorie", "catégories")}, ${pluriel(liste.length, "Blink", "Blinks")}` : "Aucune catégorie ce soir"}
-            </p>
-          </>
-        ) : (
-          <>
-            <p className="filant__cat">
-              Blink filant {etape.index + 1} sur {liste.length}
-            </p>
-            <h1 className={`filant__titre ${etape.moment === "regle" ? "" : "filant__titre--petit"}`}>{courante.libelle}</h1>
-            {sousTitre && <p className={`t-consigne filant__regle ${pourquoi ? "filant__pourquoi" : ""}`}>{sousTitre}</p>}
-            {etape.moment === "podium" && (
-              <ol className="filant__podium" aria-label="Les trois premiers">
-                {top.map(({ j, valeur }, k) => (
-                  <li key={j.id} className={`filant__marche ${top.length - k <= visibles ? "filant__marche--vue" : ""}`} style={{ order: [1, 0, 2][k] ?? k }}>
-                    <Pion astre={j.astre} couleur={j.couleur} taille={k === 0 ? 150 : 110} />
-                    <span className="recomp__nom">{j.pseudo}</span>
-                    <span className="t-chiffre">{nombre(valeur)}</span>
-                    <span className="filant__rang">{k + 1}</span>
-                  </li>
-                ))}
-              </ol>
-            )}
-            {etape.moment === "gagnant" && (
-              <div className="filant__gagnants">
-                {gagnants.length === 0 && <span className="t-consigne t-doux">Personne ne s’est démarqué</span>}
-                {gagnants.map((j) => (
-                  <div key={j.id} className="filant__gagnant">
-                    <Blink largeur={120} clin={1} className="blink-grand" />
-                    <Pion astre={j.astre} couleur={j.couleur} taille={200} />
-                    <span className="recomp__nom">{j.pseudo}</span>
-                    <span className="t-chiffre">+1 Blink</span>
-                  </div>
-                ))}
-                <i className="filant__etoile" aria-hidden="true" />
-              </div>
-            )}
-          </>
-        )}
-        <div style={{ position: "absolute", left: 0, bottom: 0 }}><Mira taille={140} /></div>
+  if (parLePlateau) {
+    return (
+      <div className="sr-only" key={cle}>
+        {titre}
+        <p>{!courante ? annonce : etape.moment === "gagnant" ? [gagnants.map((j) => `${j.pseudo} +1 Blink`).join(", "), pourquoi].filter(Boolean).join(". ") : courante.statistique}</p>
+        {etape.moment === "podium" && <ol>{top.map(({ j, valeur }) => <li key={j.id}>{j.pseudo} {nombre(valeur)}</li>)}</ol>}
       </div>
+    );
+  }
+  return (
+    <div className="tele-ecran tele-ecran--sol filant" data-sol={["lilas", "peche", "ciel"][etape.index % 3]} key={cle}>
+      {!courante && (
+        <Annonce variante="carton" titre={titre} equipe={etat.joueurs}>
+          {/* Autant d’yeux que de catégories : on voit d’avance combien de Blinks vont tomber. */}
+          <span className="filant__blinks" aria-hidden="true">{liste.map((b) => <Blink key={b.categorie} largeur={170} demo />)}</span>
+          <span className={liste.length > 0 ? "sr-only" : undefined}>{annonce}</span>
+        </Annonce>
+      )}
+      {courante && etape.moment === "regle" && (
+        <>
+          <p className="sr-only">Blink filant {etape.index + 1} sur {liste.length}</p>
+          <p className="filant__question">{titre}</p>
+          <p className="tele-consigne">{courante.statistique}</p>
+          <span className="filant__cherche" aria-hidden="true"><Blink largeur={230} demo /></span>
+          <Colline joueurs={etat.joueurs} regard="haut" />
+        </>
+      )}
+      {courante && etape.moment === "podium" && (
+        <>
+          <p className="filant__rappel">{titre}</p>
+          <div className="rangee__colline rangee__colline--basse" aria-hidden="true" />
+          <ol className="filant__podium" aria-label="Les trois premiers">
+            {top.map(({ j, valeur }, k) => {
+              const vue = top.length - k <= marchesVisibles(etape.dansMoment, top.length);
+              return (
+                <li key={j.id} className={vue ? "colonne colonne--vue" : "colonne"} style={{ ...surPied(j), "--haut": `${[470, 370, 290][k] ?? 290}px`, order: [1, 0, 2][k] } as CSSProperties}>
+                  <span aria-hidden="true"><PionJoueur joueur={j} regard={k === 0 ? "clin" : k === 1 ? "haut-droite" : "haut-gauche"} /></span>
+                  <span className="colonne__barre"><b className="colonne__rang">{k + 1}</b><b className="colonne__valeur">{nombre(valeur)}</b></span>
+                  <b className="colonne__nom">{j.pseudo}</b>
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      )}
+      {courante && etape.moment === "gagnant" && (
+        <>
+          <Colline joueurs={etat.joueurs} regard="haut" regards={new Map(gagnants.map((j) => [j.id, "clin"]))} />
+          {gagnant ? (
+            <Annonce variante="lentille" joueur={gagnant} surtitre={titre} titre={gagnants.map((j) => j.pseudo).join(" et ")}>
+              <span className="filant__plus" aria-hidden="true">+1<Blink largeur={150} clin={1} /></span>
+              <span className="sr-only">+1 Blink. {pourquoi}</span>
+            </Annonce>
+          ) : (
+            <Annonce variante="lentille" surtitre={titre} titre="Personne ne s’est démarqué" />
+          )}
+          {/* Il n’était pas premier : ceux d’avant ont déjà le leur. */}
+          {devant[0] && (
+            <p className="filant__deja" aria-hidden="true">
+              {devant.map(({ j }) => <PionJoueur key={j.id} joueur={j} regard="droite" />)}
+              {devant.length > 1 ? "en ont" : `${devant[0].j.pseudo} en a`} déjà un
+            </p>
+          )}
+        </>
+      )}
     </div>
   );
 }
 
 // ---------- Podium ----------
+
+/** Du premier au huitième : assez pour voir l’ordre d’un coup, sans jamais manger le nom du premier (px). */
+const HAUTEURS = [330, 262, 234, 214, 200, 188, 180, 174];
 
 /** Le podium est joué en 3D par Godot (`scene_podium.gd`), avec sa fanfare : la page n’en garde alors que le texte, pour
  * les lecteurs d’écran. Sans Godot, elle l’affiche elle-même. */
@@ -166,74 +208,57 @@ export function Podium({ etat, urlPublique, plateauPret = false }: { etat: EtatP
     return { joueurId: id, rang: k + 1, blinks: j?.blinks ?? 0, pieces: j?.pieces ?? 0 };
   });
   const rangs = classement.map((c) => ({ c, j: etat.joueurs.find((x) => x.id === c.joueurId) })).filter((x): x is { c: (typeof classement)[number]; j: JoueurPublic } => !!x.j);
-  const [premier, second, troisieme] = rangs;
-  const autres = rangs.slice(3);
-  const ordreMarches = [second, premier, troisieme];
-  // Au-delà de six joueurs, les suivants prennent deux ou trois rangées : les marches, moins hautes, se posent juste au-dessus.
-  // Elles laissent la place d’un titre de deux lignes et de l’égalité dessous.
-  const serre = autres.length > 3;
-  const hauteurs = serre ? [130, 150, 112] : [200, 280, 150];
+  const premier = rangs[0]?.j;
   const album = etat.souvenirs && etat.souvenirs.nombre > 0 ? etat.souvenirs : null;
+  // Un nom plus large que sa colonne (22 px par lettre moyenne) : un sur deux descend alors d’une ligne.
+  const colonne = (album ? 1160 : 1650) / (rangs.length + 0.7);
+  const deuxLignes = rangs.some(({ j }) => lettresMoyennes(j.pseudo) * 22 > colonne);
+  const serre = deuxLignes || rangs.length > (album ? 4 : 6);
 
   return (
     <>
-    {album && <QrSouvenirs bas={serre && !plateauPret} adresse={`${urlPublique.replace(/\/$/, "")}/souvenirs/${album.jeton}`} />}
-    <div className={plateauPret ? "sr-only" : "tele-ecran tele-ecran--releve"}>
-      <div className={`podium ${serre ? "podium--serre" : ""} ${album ? "podium--album" : ""}`}>
-        <div className="podium__titre">
-          <h1 className="t-titre">
-            {premier ? <>L’Étoile de la soirée, c’est {premier.j.pseudo}</> : "Fin de la partie"}
-          </h1>
-          {fin?.tirage && <p className="t-consigne t-doux">Égalité parfaite, le ciel tranche</p>}
-        </div>
-        <div className="podium__marches">
-          {ordreMarches.map((m, k) => {
-            if (!m) return <div key={k} />;
-            const rang = m.c.rang;
-            const gagnant = rang === 1;
-            return (
-              <div key={m.j.id} className="marche">
-                <Pion astre={m.j.astre} couleur={m.j.couleur} taille={serre ? (gagnant ? 156 : 136) : gagnant ? 240 : 160} />
-                <span className="marche__nom">{m.j.pseudo}</span>
-                <span className="marche__score">
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><Blink largeur={50} />{m.c.blinks}</span>
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><Piece taille={40} />{m.c.pieces}</span>
-                </span>
-                <div className="marche__bloc" style={{ height: hauteurs[k] }}>{rang}</div>
-              </div>
-            );
-          })}
-        </div>
-        {autres.length > 0 && (
-          <div className="podium__autres">
-            {autres.map(({ c, j }) => (
-              <div key={j.id} className="autre">
-                <b>{c.rang}</b>
-                <Pion astre={j.astre} couleur={j.couleur} taille={56} />
-                {j.pseudo}
-                <span className="autre__score" role="img" aria-label={`Blinks\u00A0: ${c.blinks}, pièces\u00A0: ${c.pieces}`}><Blink largeur={44} />{c.blinks}<Piece taille={34} />{c.pieces}</span>
-              </div>
+      <div className={plateauPret ? "sr-only" : `tele-ecran tele-ecran--sol podium${album ? " podium--album" : ""}`} data-sol="ciel">
+        {!plateauPret && (
+          <div className="confettis" aria-hidden="true">
+            <div className="rangee__colline rangee__colline--basse" />
+            {Array.from({ length: 14 }, (_, i) => (
+              <i key={i} style={{ left: `${(i * 137 + 40) % 1900}px`, background: `var(--j-${rangs[i % rangs.length]?.j.couleur ?? "rose"})`, "--retard": `${((i * 53) % 60) / -10}s`, "--duree": `${5 + (i % 5) * 0.7}s` } as CSSProperties} />
             ))}
           </div>
         )}
-        <div className="pluie" aria-hidden="true">
-          {Array.from({ length: 30 }, (_, i) => (
-            <i key={i} style={{ left: `${(i * 137) % 1920}px`, ["--d" as string]: `${((i * 53) % 70) / 10}s`, ["--du" as string]: `${5 + (i % 5)}s` }} />
-          ))}
-        </div>
+        <h1 className="podium__titre">
+          {premier ? <>L’Étoile de la soirée, c’est <b style={{ "--signes": premier.pseudo.length } as CSSProperties}>{premier.pseudo}</b></> : "Fin de la partie"}
+        </h1>
+        {fin?.tirage && <p className="podium__tirage">Égalité parfaite, le ciel tranche</p>}
+        <ol className={serre ? "podium__marches podium__marches--serrees" : "podium__marches"} style={{ "--n": rangs.length } as CSSProperties}>
+          {rangs.map(({ c, j }, k) => {
+            // Le premier au milieu, puis un à gauche, un à droite : une montagne, et tout le monde regarde son sommet.
+            const cote = k === 0 ? 0 : k % 2 === 1 ? -(k + 1) / 2 : k / 2;
+            return (
+              <li key={j.id} className={`marche${k === 0 ? " marche--premiere" : ""}${deuxLignes && (cote + rangs.length) % 2 === 0 ? " marche--basse" : ""}`} style={{ ...surPied(j), "--haut": `${HAUTEURS[k] ?? 174}px`, "--k": k, order: cote } as CSSProperties}>
+                {!plateauPret && <span aria-hidden="true" className="marche__pion"><PionJoueur joueur={j} regard={k === 0 ? "clin" : cote < 0 ? "haut-droite" : "haut-gauche"} delai={(k * 0.37) % 1} /></span>}
+                <span className="marche__barre">
+                  <b className="marche__bloc">{c.rang}</b>
+                  <Avoir blinks={c.blinks} pieces={c.pieces} />
+                </span>
+                <b className="marche__nom">{j.pseudo}</b>
+              </li>
+            );
+          })}
+        </ol>
       </div>
-    </div>
+      {album && <QrSouvenirs sousTitre={plateauPret} adresse={`${urlPublique.replace(/\/$/, "")}/souvenirs/${album.jeton}`} />}
     </>
   );
 }
 
-/** Les dessins et les mèmes de la partie, à retrouver sur son téléphone. Il attend que le gagnant soit couronné. */
-function QrSouvenirs({ adresse, bas }: { adresse: string; bas: boolean }) {
+/** Les dessins et les mèmes de la partie, à retrouver sur son téléphone. Il attend que le gagnant soit couronné. `sousTitre` : sous le cartouche du podium 3D. */
+function QrSouvenirs({ adresse, sousTitre }: { adresse: string; sousTitre: boolean }) {
   const qr = useQrSvg(adresse);
   return (
-    <aside className={`qr-souvenirs ${bas ? "qr-souvenirs--bas" : ""}`}>
-      <p>Nos souvenirs</p>
+    <aside className={sousTitre ? "qr-souvenirs qr-souvenirs--sous-titre" : "qr-souvenirs"}>
       <div className="qr-souvenirs__code" role="img" aria-label={`QR code de l’album\u00A0: ${adresse}`} dangerouslySetInnerHTML={{ __html: qr }} />
+      <p>Scannez{"\u00A0"}: nos dessins et nos mèmes</p>
     </aside>
   );
 }

@@ -5,14 +5,17 @@
 // garde ses pions, ses cartes et son Blink, et reçoit l’état courant au retour. Masquée, elle ne dessine plus rien
 // (message `visible`) : la carte graphique est toute au mini-jeu.
 //
-// Un appareil incapable d’afficher la 3D est reconnu avant tout téléchargement ; la panne est expliquée à l’écran.
+// Un appareil incapable d’afficher la 3D est reconnu avant tout téléchargement. Sans plateau, la page joue seule (EcranJeu.tsx),
+// et la télé dit pourquoi (`onNote`).
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { EtatPublic, Evenement } from "@blink/shared";
 import { controlerAppareil, lireCodePanne, niveauChoisi, niveauSuivant, NOM_NIVEAU, retenirNiveau, TEXTE_REPRISE, texteDePanne, type CodePanne, type NiveauImage, type TextePanne } from "../lib/appareil-plateau";
 import { creerPontPlateau, VERSION_PONT, type MiniJeuPlateau, type PontPlateau } from "../lib/pont-plateau";
 import { creerRelaisPlateau, type RelaisPlateau } from "../lib/relais-plateau";
+import { Annonce } from "../composants";
 import { abonnerFond } from "../lib/sons";
+import { trouverMiniJeu } from "../mini-jeux";
 
 export interface PropsPlateauGodot {
   etat: EtatPublic;
@@ -22,8 +25,8 @@ export interface PropsPlateauGodot {
   /** Godot a fini de jouer ces événements : retire de la file et prévient le serveur (`tele:fini`). */
   confirmerJoues: (ids: string[]) => void;
   visible: boolean;
-  /** Aux Blinks filants et au podium, la page montre tout elle-même, QR code compris : une panne ne s’annonce plus par-dessus. */
-  sansAnnonce?: boolean;
+  /** Pourquoi le plateau n’est pas là, tant qu’il faut le dire. Conseil vide : il revient dans l’instant. */
+  onNote: (note: TextePanne | null) => void;
   onDisponibiliteChange: (pret: boolean, erreur: string | null) => void;
   /** Progression du téléchargement de l’export Godot (0 à 1), envoyée par son shell HTML. */
   onChargement?: (progression: number) => void;
@@ -48,13 +51,13 @@ declare global {
 
 /** Fondu de `.plateau-godot` (400 ms) : on ne coupe le dessin qu’une fois le plateau disparu. */
 const FONDU_MS = 450;
-/** Une panne au lobby est annoncée par-dessus, puis s’efface ; en jeu, elle tient la place du plateau. */
+/** Une panne se dit une fois, puis la note s’en va : la page se passe très bien du plateau. */
 const ANNONCE_PANNE_MS = 12_000;
 const ANNONCE_NIVEAU_MS = 2500;
 
 const configPour = (niveau: NiveauImage, telephone: boolean) => ({ niveau, telephone });
 
-export function PlateauGodot({ etat, evenementsEnAttente, abonnerEvenements, confirmerJoues, visible, sansAnnonce = false, onDisponibiliteChange, onChargement, telephone = false, miniJeu = null, maintenant = Date.now, onSceneMiniJeu, onJoue }: PropsPlateauGodot) {
+export function PlateauGodot({ etat, evenementsEnAttente, abonnerEvenements, confirmerJoues, visible, onNote, onDisponibiliteChange, onChargement, telephone = false, miniJeu = null, maintenant = Date.now, onSceneMiniJeu, onJoue }: PropsPlateauGodot) {
   const refIframe = useRef<HTMLIFrameElement>(null);
   const refRelais = useRef<RelaisPlateau | null>(null);
   const refEtat = useRef(etat);
@@ -69,7 +72,7 @@ export function PlateauGodot({ etat, evenementsEnAttente, abonnerEvenements, con
   const [pret, setPret] = useState(false);
   const [panne, setPanne] = useState<CodePanne | null>(controlerAppareil);
   const [annonce, setAnnonce] = useState(true);
-  /** La carte graphique a lâché. `longue` : elle tarde à revenir, la version sans 3D prend le relais jusqu’au prochain `pret`. */
+  /** La carte graphique a lâché : la page prend le relais jusqu’au prochain `pret`. `longue` : elle tarde à revenir, le serveur ne l’attend plus. */
   const [reprise, setReprise] = useState<"courte" | "longue" | null>(null);
   const [niveauInitial] = useState<NiveauImage>(niveauChoisi);
   const refNiveau = useRef(niveauInitial);
@@ -95,6 +98,10 @@ export function PlateauGodot({ etat, evenementsEnAttente, abonnerEvenements, con
   useEffect(() => {
     onDisponibiliteChange(pret, panne ? texteDePanne(panne).titre : reprise === "longue" ? TEXTE_REPRISE.titre : null);
   }, [pret, panne, reprise, onDisponibiliteChange]);
+
+  useEffect(() => {
+    onNote(panne ? (annonce ? texteDePanne(panne) : null) : reprise === "courte" ? { ...TEXTE_REPRISE, conseil: "" } : reprise && TEXTE_REPRISE);
+  }, [panne, annonce, reprise, onNote]);
 
   useEffect(() => {
     if (!panne) return;
@@ -138,6 +145,7 @@ export function PlateauGodot({ etat, evenementsEnAttente, abonnerEvenements, con
       if (m.type === "erreur" && m.donnees?.code !== undefined) setPanne(lireCodePanne(m.donnees.code));
       else if (m.type === "reprise") {
         diag.pret = false;
+        setPret(false);
         setReprise(m.donnees?.longue === true ? "longue" : "courte");
         refSceneMiniJeu.current?.(null); // la vue de secours prend le relais jusqu’au retour de la scène
       }
@@ -218,7 +226,7 @@ export function PlateauGodot({ etat, evenementsEnAttente, abonnerEvenements, con
 
   return (
     <>
-      <div className={`plateau-godot ${visible ? "plateau-godot--visible" : ""}`} style={{ pointerEvents: "none" }} aria-hidden={!visible}>
+      <div className={`plateau-godot ${visible ? "plateau-godot--visible" : ""}`} data-sol={idMiniJeu ? trouverMiniJeu(idMiniJeu)?.sol : undefined} style={{ pointerEvents: "none" }} aria-hidden={!visible}>
         {panne === null && (
           <iframe
             ref={refIframe}
@@ -229,12 +237,8 @@ export function PlateauGodot({ etat, evenementsEnAttente, abonnerEvenements, con
             className="plateau-godot__cadre"
           />
         )}
-        {visible && !pret && !reprise && !panne && <p className="plateau-godot__etat">Chargement du plateau…</p>}
-        {visible && reprise === "courte" && !panne && <p className="plateau-godot__etat">Le plateau redémarre…</p>}
       </div>
-      {panne && !sansAnnonce && (visible || annonce) && <Panne texte={texteDePanne(panne)} aCote={!visible} />}
-      {visible && !sansAnnonce && reprise === "longue" && !panne && <Panne texte={TEXTE_REPRISE} aCote={false} />}
-      {niveauAnnonce && <p role="status" style={STYLE_NIVEAU}>Image{"\u00a0"}: {NOM_NIVEAU[niveauAnnonce]}</p>}
+      {niveauAnnonce && <div className="niveau-image"><Annonce titre={`Image\u00a0: ${NOM_NIVEAU[niveauAnnonce]}`} /></div>}
     </>
   );
 }
@@ -242,22 +246,3 @@ export function PlateauGodot({ etat, evenementsEnAttente, abonnerEvenements, con
 function signalerVisible(iframe: HTMLIFrameElement | null, visible: boolean): void {
   iframe?.contentWindow?.postMessage({ type: "visible", version: VERSION_PONT, donnees: { visible } }, window.location.origin);
 }
-
-/** Le plateau ne peut pas s’afficher : ce qui se passe, et quoi faire. `aCote` : au lobby, à droite du QR code. */
-function Panne({ texte: { titre, conseil }, aCote }: { texte: TextePanne; aCote: boolean }) {
-  return (
-    <div role="alert" style={aCote ? { ...STYLE_PANNE, left: 1340, width: 968 } : STYLE_PANNE}>
-      <p style={{ margin: 0, font: "800 56px/1.15 var(--police-titre)", letterSpacing: "-0.02em", color: "var(--texte)" }}>{titre}</p>
-      <p style={{ margin: 0, font: "500 40px/1.4 var(--police-texte)", color: "var(--texte)" }}>{conseil}</p>
-    </div>
-  );
-}
-
-const STYLE_PANNE: CSSProperties = {
-  position: "absolute", zIndex: "var(--z-scene)", left: "50%", top: "50%", transform: "translate(-50%, -50%)", width: 1240, boxSizing: "border-box",
-  display: "grid", gap: 24, padding: "48px 56px", borderRadius: "var(--r-carte)", background: "var(--surface)", border: "var(--trait-panneau)",
-};
-const STYLE_NIVEAU: CSSProperties = {
-  position: "absolute", zIndex: "var(--z-scene)", left: 96, bottom: 54, margin: 0, padding: "12px 28px",
-  borderRadius: "var(--r-carte)", background: "var(--fond-profond)", color: "var(--texte)", font: "700 36px/1.2 var(--police-texte)",
-};

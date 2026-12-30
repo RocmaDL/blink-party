@@ -6,7 +6,9 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { EtatPublic, IdObjet, PresentationPublique, VoteDePassage } from "@blink/shared";
-import { Blink, IconeObjet, Mira } from "../da";
+import { Annonce, Icone, Tetes } from "../composants";
+import { Blink, Mira } from "../da";
+import { ImageObjet } from "../da/objet";
 import { compteVote, positionDuFilm } from "../lib/presentation";
 import { abonnerSon, lireSonCoupe } from "../lib/son";
 import { baisserFond } from "../lib/sons";
@@ -15,7 +17,8 @@ import "../styles/presentation.css";
 
 /** Part de son volume que la musique garde sous le film, qui a la sienne. */
 const MUSIQUE_SOUS_FILM = 0.1;
-/** Le film tarde : la carte prend sa place en attendant. */
+/** Le film ne part pas aussitôt : son titre s’ouvre ; il tarde encore : la carte prend sa place en attendant. */
+const TITRE_MS = 150;
 const LENT_MS = 1_200;
 /** Toujours rien : on n’attend plus. */
 const BLOQUE_MS = 8_000;
@@ -35,9 +38,12 @@ export interface PropsPresentationTele {
 
 function Dessin({ id, etat, vue, maintenant }: { id: string; etat: EtatPublic; vue: unknown; maintenant: () => number }) {
   const mod = etat.miniJeu?.id === id ? trouverMiniJeu(id) : null;
-  if (mod && vue !== null && vue !== undefined) return <div className="clin__cadre"><mod.Tele vue={vue} etat={etat} maintenant={maintenant} envoyer={() => undefined} /></div>;
-  if (id === "objets") return <div className="presentation__objets">{OBJETS_DE_DEPART.map((o) => <IconeObjet key={o} id={o} taille={200} />)}</div>;
-  return <div className="presentation__dessin">{id === "intro" ? <Blink largeur={560} /> : <Mira taille={480} />}</div>;
+  if (mod && vue !== null && vue !== undefined) return <div className="clin__scene"><div className="clin__cadre"><mod.Tele vue={vue} etat={etat} maintenant={maintenant} envoyer={() => undefined} /></div></div>;
+  return (
+    <div className="presentation__dessin" aria-hidden="true">
+      {id === "objets" ? OBJETS_DE_DEPART.map((o) => <ImageObjet key={o} id={o} taille={320} />) : id === "intro" ? <Blink largeur={560} demo /> : <Mira taille={420} />}
+    </div>
+  );
 }
 
 export function PresentationTele({ presentation, etat, vue, maintenant, surFin }: PropsPresentationTele) {
@@ -48,7 +54,7 @@ export function PresentationTele({ presentation, etat, vue, maintenant, surFin }
   const sonRefuse = useRef(false);
   const [joue, setJoue] = useState(false);
   const [panne, setPanne] = useState(false);
-  const [lent, setLent] = useState(false);
+  const [attente, setAttente] = useState<"" | "titre" | "carte">("");
   const coupe = useSyncExternalStore(abonnerSon, lireSonCoupe, () => true);
   const pause = Boolean(etat.pause);
 
@@ -97,9 +103,11 @@ export function PresentationTele({ presentation, etat, vue, maintenant, surFin }
 
   useEffect(() => {
     if (joue || panne || pause) return;
-    const t1 = setTimeout(() => setLent(true), LENT_MS);
+    const t0 = setTimeout(() => setAttente((a) => a || "titre"), TITRE_MS);
+    const t1 = setTimeout(() => setAttente("carte"), LENT_MS);
     const t2 = setTimeout(() => prevenir("absente"), BLOQUE_MS);
     return () => {
+      clearTimeout(t0);
       clearTimeout(t1);
       clearTimeout(t2);
     };
@@ -112,46 +120,65 @@ export function PresentationTele({ presentation, etat, vue, maintenant, surFin }
   }, [joue, panne, pause]);
 
   return (
-    <section className="presentation tele-ecran--releve" aria-label={titre}>
-      {(panne || (lent && !joue)) && (
-        <div className="tele-ecran">
-          <div className="clin">
-            <div>
+    <section className="presentation" data-sol={trouverMiniJeu(id)?.sol ?? (id === "objets" ? "menthe" : "ciel")} aria-label={titre}>
+      <div className="tele-image tele-ecran--sol">
+        {panne || (attente === "carte" && !joue) ? (
+          <div className="tele-ecran">
+            <div className="clin">
               <h1 className="clin__nom">{titre}</h1>
               <p className="clin__regle">{resume}</p>
+              <Dessin id={id} etat={etat} vue={vue} maintenant={maintenant} />
             </div>
-            <Dessin id={id} etat={etat} vue={vue} maintenant={maintenant} />
+            <Tetes equipe={etat.joueurs} />
           </div>
-        </div>
-      )}
-      {!panne && (
-        <video
-          ref={video}
-          className={joue ? "presentation__film presentation__film--visible" : "presentation__film"}
-          src={`/presentations/${encodeURIComponent(id)}.mp4`}
-          aria-label={resume}
-          playsInline
-          preload="auto"
-          onLoadedMetadata={(e) => {
-            const position = positionDuFilm({ dureeS: e.currentTarget.duration, finA, maintenant: maintenant() });
-            if (position > 0) e.currentTarget.currentTime = position;
-          }}
-          onPlaying={() => setJoue(true)}
-          onEnded={() => prevenir("finie")}
-          onError={() => prevenir("absente")}
-        />
-      )}
-      <p className="presentation__passer">Passer{"\u00a0"}: {compteVote(presentation)}</p>
+        ) : attente && !joue && <Annonce variante="carton" titre={titre} equipe={etat.joueurs} />}
+        {!panne && (
+          <video
+            ref={video}
+            className={joue ? "presentation__film presentation__film--visible" : "presentation__film"}
+            src={`/presentations/${encodeURIComponent(id)}.mp4`}
+            aria-label={resume}
+            playsInline
+            preload="auto"
+            onLoadedMetadata={(e) => {
+              const position = positionDuFilm({ dureeS: e.currentTarget.duration, finA, maintenant: maintenant() });
+              if (position > 0) e.currentTarget.currentTime = position;
+            }}
+            onPlaying={() => setJoue(true)}
+            onEnded={() => prevenir("finie")}
+            onError={() => prevenir("absente")}
+          />
+        )}
+      </div>
+      <Passer vote={presentation} className="presentation__passer" />
     </section>
   );
 }
 
-/** Rappelle pendant toute la manche d’essai qu’elle est pour de faux. `bord` : le jeu prend tout l’écran, le bandeau se range dans la marge du haut. */
+/** Qui veut passer : un téléphone à toucher, et un rond par joueur attendu, coché quand il a voté. Au premier vote seulement : avant,
+ * il n’apprendrait rien, et le film garde tout son écran. */
+function Passer({ vote, className = "" }: { vote: Pick<VoteDePassage, "passes" | "attendus">; className?: string }) {
+  if (!vote.passes.length) return null;
+  return (
+    <p className={`passer-tele ${className}`}>
+      <span className="sr-only">Passer{"\u00a0"}: {compteVote(vote)}</span>
+      <svg viewBox="0 0 40 60" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="3" width="34" height="54" rx="8" />
+        <path d="M12 21l8 9-8 9M22 21l8 9-8 9" />
+      </svg>
+      <span className="passer-tele__ronds" aria-hidden="true">
+        {Array.from({ length: vote.attendus }, (_, i) => (i < vote.passes.length ? <i key={`oui-${i}`} className="passer-tele__vote"><Icone nom="coche" /></i> : <i key={i} />))}
+      </span>
+    </p>
+  );
+}
+
+/** Rappelle pendant toute la manche d’essai qu’elle est pour de faux. `bord` : le jeu prend tout l’écran, le rappel tient dans son coin, sur deux lignes. */
 export function EssaiTele({ vote, bord }: { vote: VoteDePassage | undefined; bord: boolean }) {
   return (
     <div className={bord ? "essai-tele essai-tele--bord" : "essai-tele"}>
-      <p role="status"><b>Entraînement</b>, ça ne compte pas</p>
-      {vote && <p>Passer{"\u00a0"}: {compteVote(vote)}</p>}
+      <p role="status"><b>Entraînement</b>{bord ? " " : ", "}ça ne compte pas</p>
+      {vote && <Passer vote={vote} />}
     </div>
   );
 }

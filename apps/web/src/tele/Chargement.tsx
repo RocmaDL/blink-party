@@ -1,18 +1,18 @@
 "use client";
 
-// Écran de chargement de la Télé : fond outremer uni, logo, le Blink qui cligne de temps en temps,
-// « La partie se prépare… » et une barre qui se remplit (transform seulement, jamais en jaune).
-// Il couvre le lobby (monté dessous) jusqu’au `pret` de Godot ; l’accueil montre le même écran.
+// Écran de chargement de la Télé : les huit pions dorment, et se réveillent un par un à mesure que le plateau arrive. La barre de
+// progression, c’est eux. Il couvre le lobby (monté dessous) jusqu’au `pret` de Godot ; l’accueil montre le même écran.
 
-import { useEffect, useRef, useState } from "react";
-import { Blink, Logo } from "../da";
+import { useEffect, useState } from "react";
+import { ASTRES, COULEUR_PAR_DEFAUT } from "@blink/shared";
+import { Logo, Pion } from "../da";
 import { sansRecul } from "../lib/pont-plateau-chargement";
 
-/** Plus grande progression affichée, gardée d’une page à l’autre (accueil → télé) : pas de saut. */
+/** Plus grande progression affichée, gardée d’une page à l’autre (accueil → télé) : personne ne se rendort. */
 const memoire = { max: 0 };
 
-/** Délais irréguliers entre deux clins d’œil (ms), réglés à la main. */
-const DELAIS_CLIN = [1500, 3700, 2300, 4600, 2900];
+/** Le rang de réveil de chacun : en désordre, jamais de gauche à droite. */
+const REVEILS = [5, 2, 7, 1, 4, 8, 3, 6];
 
 export function Chargement({ progression }: { progression: number }) {
   const [valeur, setValeur] = useState(() => sansRecul(memoire.max, progression));
@@ -21,34 +21,26 @@ export function Chargement({ progression }: { progression: number }) {
   useEffect(() => {
     memoire.max = valeur;
   }, [valeur]);
-  const [clin, setClin] = useState(0);
-  const rang = useRef(0);
 
-  // Fin du chargement : la prochaine partie repart du début de la barre.
+  // Fin du chargement : la prochaine partie repart du début.
   useEffect(() => () => {
     if (memoire.max >= 1) memoire.max = 0;
   }, []);
 
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let t: ReturnType<typeof setTimeout>;
-    const suivant = () => {
-      t = setTimeout(() => {
-        setClin((n) => n + 1);
-        suivant();
-      }, DELAIS_CLIN[rang.current++ % DELAIS_CLIN.length]);
-    };
-    suivant();
-    return () => clearTimeout(t);
-  }, []);
-
   return (
     <div className="chargement" role="progressbar" aria-label="La partie se prépare" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(valeur * 100)}>
-      <Logo variante="empile" largeur={520} />
-      <Blink largeur={160} clin={clin} className="chargement__blink" />
+      <Logo variante="empile" largeur={660} />
       <p className="chargement__texte">La partie se prépare…</p>
-      <div className="chargement__piste">
-        <div className="chargement__remplissage" style={{ transform: `scaleX(${valeur})` }} />
+      <div className="chargement__colline" />
+      <div className="chargement__equipe">
+        {ASTRES.map((astre, i) => {
+          const debout = valeur * 9 >= REVEILS[i]!;
+          return (
+            <span key={astre} className={debout ? "chargement__pion chargement__pion--debout" : "chargement__pion"}>
+              <Pion astre={astre} couleur={COULEUR_PAR_DEFAUT[astre]} taille={196} regard={debout ? "haut" : "dort"} delai={(i * 0.37) % 1} />
+            </span>
+          );
+        })}
       </div>
     </div>
   );

@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { creerPartieTele } from "../lib/salle";
+import { Bouton } from "../composants";
+import { Attente } from "../tele/Attente";
 import { Echelle } from "../tele/Echelle";
 import { Chargement } from "../tele/Chargement";
-import { Ciel } from "../tele/Ciel";
 import { progressionBrute } from "../lib/pont-plateau-chargement";
 
 // Page d’accueil de la Télé : crée une partie puis redirige vers /tele/<CODE>.
@@ -38,16 +39,9 @@ export default function Accueil() {
   }
   return (
     <Echelle>
-      <Ciel />
-      <div className="tele-ecran">
-        <div className="attente-tele">
-          <div>
-            <h1 className="t-titre">Le serveur de jeu ne répond pas</h1>
-            <p className="t-consigne t-doux" style={{ margin: "24px 0 40px" }}>Vérifie qu’il tourne sur le port 2567, puis réessaie.</p>
-            <button type="button" className="btn-tele" onClick={() => { setEchec(false); setEssai((n) => n + 1); }}>Réessayer</button>
-          </div>
-        </div>
-      </div>
+      <Attente titre="Le serveur de jeu ne répond pas" bas={<Bouton onClick={() => { setEchec(false); setEssai((n) => n + 1); }}>Réessayer</Bouton>}>
+        Vérifie qu’il tourne sur le port 2567, puis réessaie.
+      </Attente>
     </Echelle>
   );
 }

@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Evenement, EtatPrive, EtatPublic } from "@blink/shared";
+import type { TextePanne } from "../lib/appareil-plateau";
 import { chargerConfig } from "../lib/config";
 import { useEcranAllume } from "../lib/ecran-allume";
 import { useCompteARebours } from "../lib/horloge";
 import { finJoueeParLePlateau } from "../lib/filants";
 import { partDuPlateau } from "../lib/mini-jeu-plateau";
-import { calqueOrdreVisible } from "../lib/introduction";
 import { debloquerSon, reglerSonCoupe, sonCoupeDepuis, sonDebloque } from "../lib/son";
 import { arreterBoucle, demarrerBoucle, jouerSon } from "../lib/sons";
 import { musiqueDeLaPage } from "../lib/musique-page";
@@ -17,12 +17,13 @@ import { fermeeApresLePodium, vueDuMiniJeu } from "../lib/reconnexion";
 import { trouverMiniJeu } from "../mini-jeux";
 import { prechargerMiniJeux } from "../mini-jeux/rendu";
 import { useSalle, type VueMiniJeu, type StatutSalle } from "../lib/salle";
+import { Annonce, Presence } from "../composants";
+import { Attente } from "./Attente";
 import { Chargement } from "./Chargement";
-import { Ciel } from "./Ciel";
 import { Echelle } from "./Echelle";
 import { EcranJeu } from "./EcranJeu";
 import { BlinksFilants, Podium, Recompenses } from "./Fin";
-import { QuiJoueEnPremier } from "./Introduction";
+import { QuiJoueEnPremier, useQuiCommence } from "./Introduction";
 import { Lobby } from "./Lobby";
 import { HoteMiniJeu, MiniJeuParLePlateau, TransitionClin } from "./MiniJeuTele";
 import { useJournal } from "./mise-en-scene";
@@ -69,6 +70,9 @@ function useDeblocageSon(surDeblocage: () => void) {
     };
   }, [surDeblocage]);
 }
+
+/** Les écrans posés sur un sol. Les autres sont dans la nuit du plateau, s’il est là. */
+const SUR_SOL: ReadonlySet<Groupe> = new Set(["introduction", "clin", "mini_jeu", "recompenses"]);
 
 /** Rideau « paupières » : se ferme, change d’écran dans le noir, se rouvre (600 ms en tout). Des Blinks filants au podium, joués
  * par Godot dans le même lieu, rien ne se ferme et rien ne sonne. */
@@ -125,6 +129,8 @@ export const DELAI_CHARGEMENT_MAX_MS = 25_000;
  * plateau finit de charger derrière, sans rideau.
  */
 function useChargement(godotPret: boolean, godotErreur: string | null, couvre: boolean) {
+  /** Le plateau est là, et les paupières se sont fermées sur ce qui tenait sa place. */
+  const [montre, setMontre] = useState(false);
   const couvert = useRef(couvre);
   useEffect(() => {
     couvert.current = couvre;
@@ -156,8 +162,14 @@ function useChargement(godotPret: boolean, godotErreur: string | null, couvre: b
   useEffect(() => {
     if (!godotPret) return;
     if (!couvert.current) {
-      const t = setTimeout(() => setTermine(true), 0);
-      return () => clearTimeout(t);
+      const t = setTimeout(() => {
+        setTermine(true);
+        setMontre(true);
+      }, 0);
+      return () => {
+        clearTimeout(t);
+        setMontre(false);
+      };
     }
     const t1 = setTimeout(() => {
       setRideau("fermees");
@@ -165,6 +177,7 @@ function useChargement(godotPret: boolean, godotErreur: string | null, couvre: b
     }, 400);
     const t2 = setTimeout(() => {
       setTermine(true);
+      setMontre(true);
       setRideau("ouvertes");
     }, 720);
     const t3 = setTimeout(() => setRideau(""), 1040);
@@ -172,6 +185,7 @@ function useChargement(godotPret: boolean, godotErreur: string | null, couvre: b
       clearTimeout(t1);
       clearTimeout(t2);
       clearTimeout(t3);
+      setMontre(false);
     };
   }, [godotPret]);
 
@@ -179,7 +193,21 @@ function useChargement(godotPret: boolean, godotErreur: string | null, couvre: b
   const progression = progressionBrute({ connecte: true, telechargement, pret: godotPret && !godotErreur, secondesPreparation });
   /** Le plateau ne s’est jamais montré : la page s’en passe. */
   const jamaisVenu = expire && !termine && !godotPret;
-  return { actif, progression, rideau, surChargement, jamaisVenu };
+  return { actif, progression, rideau, surChargement, jamaisVenu, montre };
+}
+
+/** Le Wi-Fi hoquette souvent : une coupure ne se dit qu’au bout d’une demi-seconde. */
+function useCoupure(enLigne: boolean): boolean {
+  const [coupee, setCoupee] = useState(false);
+  useEffect(() => {
+    if (enLigne) return;
+    const t = setTimeout(() => setCoupee(true), 500);
+    return () => {
+      clearTimeout(t);
+      setCoupee(false);
+    };
+  }, [enLigne]);
+  return coupee;
 }
 
 export interface PropsEcranTele {
@@ -206,20 +234,26 @@ export function EcranTele({ etat, evenements, confirmerJoues, abonnerEvenements,
   const groupe = groupeDe(etat);
   const [godotPret, setGodotPret] = useState(false);
   const [godotErreur, setGodotErreur] = useState<string | null>(null);
-  const plateauPret = godotPret && !godotErreur;
-  const { affiche, rideau } = usePaupieres(groupe, plateauPret);
+  const [note, setNote] = useState<TextePanne | null>(null);
+  const plateauLa = godotPret && !godotErreur;
+  const { affiche, rideau } = usePaupieres(groupe, plateauLa);
   // Le plateau d’abord : les mini-jeux se chargent une fois qu’il est prêt.
   useEffect(() => {
-    if (plateauPret) void prechargerMiniJeux();
-  }, [plateauPret]);
+    if (plateauLa) void prechargerMiniJeux();
+  }, [plateauLa]);
   const jeuAffiche = etat.miniJeu ? trouverMiniJeu(etat.miniJeu.id) : null;
   // Un mini-jeu joué par le plateau a aussi son dessin dans la page : elle le montre en attendant.
   const veutPlateau = affiche === "lobby" || affiche === "jeu" || affiche === "filants" || affiche === "podium";
   const chargement = useChargement(godotPret, godotErreur, veutPlateau);
+  // Derrière la page dès qu’il est là ; à l’écran quand les paupières se sont fermées sur elle.
+  const plateauPret = plateauLa && chargement.montre;
   // Pas pendant une coupure de quelques secondes : le serveur attend encore, et le plateau rejoue à son retour ce qu’il a manqué.
   const sansPlateau = godotErreur !== null || chargement.jamaisVenu;
   useEffect(() => onPlateau?.(!sansPlateau), [sansPlateau, onPlateau]);
+  const quiCommence = useQuiCommence(etat);
   const etalOuvert = useEtalOuvert(etat.etape, evenements, plateauPret);
+  // « C’est à Léa » et le sort du Chaos prennent toute la largeur : le téléphone du coin se range pendant ce temps.
+  const toutLEcran = plateauPret && evenements.some((e) => e.type === "tour_joueur" || e.type === "chaos");
   // Podium, puis Blinks filants : Godot les joue en 3D ; sans lui, la page affiche les siens.
   const finEn3D = finJoueeParLePlateau(affiche, plateauPret);
   // Un mini-jeu joué par le plateau : visible dès l’intro, sous l’écran de la page, puis seul une fois sa scène dessinée.
@@ -236,7 +270,7 @@ export function EcranTele({ etat, evenements, confirmerJoues, abonnerEvenements,
   // Le film attend que les paupières aient changé d’écran. Le plateau ne dessine plus sous lui, sauf pour préparer un mini-jeu.
   const film = affiche === groupe ? (etat.presentation ?? null) : null;
   const surJoue = useVoixTele({ etat, ecran: affiche, evenements, abonnerEvenements, plateauPret, sansPlateau, finEn3D, vue });
-  const visibilitePlateau = (affiche === "jeu" && !film) || (affiche === "lobby" && plateauPret) || finEn3D || scene.visible;
+  const visibilitePlateau = (affiche === "jeu" && !film) || (affiche === "lobby" && plateauLa) || finEn3D || scene.visible;
   const signalerDisponibiliteGodot = useCallback((pret: boolean, erreur: string | null) => {
     setGodotPret(pret);
     setGodotErreur(erreur);
@@ -270,30 +304,39 @@ export function EcranTele({ etat, evenements, confirmerJoues, abonnerEvenements,
   }, [affiche, secondes]);
 
   const finie = fermeeApresLePodium(statut, etat.phase);
+  // « La partie continue sur les téléphones » : l’écran le montre, seuls les lecteurs d’écran l’entendent.
+  const [, partie, conseil] = /^(La partie continue[^.]*\. )?(.*)$/s.exec(note?.conseil ?? "") ?? [];
+  const coupee = useCoupure(statut === "connecte") && !finie;
 
   return (
     <>
-      <Ciel />
-      <PlateauGodot etat={etat} evenementsEnAttente={evenements} abonnerEvenements={abonnerEvenements} confirmerJoues={confirmerJoues} visible={visibilitePlateau} sansAnnonce={affiche === "podium" || affiche === "filants"} onDisponibiliteChange={signalerDisponibiliteGodot} onChargement={chargement.surChargement} telephone={telephone !== undefined} miniJeu={scene.id !== null && vue !== null ? { id: scene.id, vue, pause: Boolean(etat.pause) } : null} maintenant={maintenant} onSceneMiniJeu={setScenePrete} onJoue={surJoue} />
-      {affiche === "lobby" && <Lobby etat={etat} urlPublique={urlPublique} godotPret={plateauPret} />}
-      {affiche === "jeu" && <EcranJeu etat={etat} secondes={secondes} plateauPret={plateauPret} />}
-      {affiche === "jeu" && calqueOrdreVisible(etat) && <QuiJoueEnPremier etat={etat} />}
-      {telephone !== undefined && <TelephoneIncruste etat={etat} prive={telephone} maintenant={maintenant} visible={affiche === "jeu" && !calqueOrdreVisible(etat) && !etalOuvert} />}
-      {affiche === "clin" && <TransitionClin etat={etat} />}
-      {/* En pause, l’écran du mini-jeu est démonté : musique et vidéo se taisent. Il revient à l’heure du jeu, comme après
-          un rechargement de la télé. */}
-      {affiche === "mini_jeu" && !etat.pause && !film && (scene.seul ? <MiniJeuParLePlateau etat={etat} vue={vue} /> : <HoteMiniJeu etat={etat} vue={vue} maintenant={maintenant} />)}
-      {affiche === "recompenses" && <Recompenses etat={etat} journal={journal} />}
-      {affiche === "filants" && <BlinksFilants etat={etat} journal={journal} maintenant={maintenant} parLePlateau={finEn3D} />}
-      {affiche === "podium" && <Podium etat={etat} urlPublique={urlPublique} plateauPret={finEn3D} />}
-      {film && <PresentationTele key={film.cle} presentation={film} etat={etat} vue={vue} maintenant={maintenant} surFin={onPresentation} />}
-      <PauseTele etat={etat} />
+      {/* Tout l’écran, d’une pièce : il recule pour laisser la bande du bas à une correction ou à une coupure (tele.css). */}
+      <div className="tele-image">
+        <PlateauGodot etat={etat} evenementsEnAttente={evenements} abonnerEvenements={abonnerEvenements} confirmerJoues={confirmerJoues} visible={visibilitePlateau} onNote={setNote} onDisponibiliteChange={signalerDisponibiliteGodot} onChargement={chargement.surChargement} telephone={telephone !== undefined} miniJeu={scene.id !== null && vue !== null ? { id: scene.id, vue, pause: Boolean(etat.pause) } : null} maintenant={maintenant} onSceneMiniJeu={setScenePrete} onJoue={surJoue} />
+        {affiche === "lobby" && <Lobby etat={etat} urlPublique={urlPublique} godotPret={plateauPret} />}
+        {affiche === "jeu" && !film && !quiCommence && <EcranJeu etat={etat} journal={journal} secondes={secondes} plateauPret={plateauPret} />}
+        <Presence duree={320}>{affiche === "jeu" && quiCommence && <QuiJoueEnPremier etat={etat} sauf={quiCommence.sauf} />}</Presence>
+        {telephone !== undefined && <TelephoneIncruste etat={etat} prive={telephone} maintenant={maintenant} visible={affiche === "jeu" && !quiCommence && !etalOuvert && !toutLEcran} />}
+        {affiche === "clin" && <TransitionClin etat={etat} />}
+        {/* En pause, l’écran du mini-jeu est démonté : musique et vidéo se taisent. Il revient à l’heure du jeu, comme après
+            un rechargement de la télé. */}
+        {affiche === "mini_jeu" && !etat.pause && !film && (scene.seul ? <MiniJeuParLePlateau etat={etat} vue={vue} /> : <HoteMiniJeu etat={etat} vue={vue} maintenant={maintenant} />)}
+        {affiche === "recompenses" && <Recompenses etat={etat} journal={journal} />}
+        {affiche === "filants" && <BlinksFilants etat={etat} journal={journal} maintenant={maintenant} parLePlateau={finEn3D} />}
+        {affiche === "podium" && <Podium etat={etat} urlPublique={urlPublique} plateauPret={finEn3D} />}
+        {film && <PresentationTele key={film.cle} presentation={film} etat={etat} vue={vue} maintenant={maintenant} surFin={onPresentation} />}
+        <Presence duree={320}>{etat.pause && <PauseTele etat={etat} />}</Presence>
+        {chargement.actif && <Chargement progression={chargement.progression} />}
+        {finie && <Link className="bp-bouton bp-bouton--secondaire podium__nouvelle" href="/">Nouvelle partie</Link>}
+      </div>
+      {/* Un message de service à la fois, dans la bande : la panne du plateau, une correction, et devant tout la coupure. */}
+      <div className="note-plateau">
+        {note && (affiche === "lobby" || affiche === "jeu") && <Annonce titre={note.titre}>{conseil && <><span className="sr-only">{partie}</span>{conseil}</>}</Annonce>}
+      </div>
       <AnnoncesSecours etat={etat} />
-      {chargement.actif && <Chargement progression={chargement.progression} />}
-      <div className={`paupieres ${rideau || chargement.rideau}`} aria-hidden="true" />
-      {finie
-        ? <Link className={`btn-tele podium__nouvelle ${etat.souvenirs?.nombre ? "podium__nouvelle--gauche" : ""}`} href="/">Nouvelle partie</Link>
-        : statut !== "connecte" && <div className="reconnexion" role="status">Reconnexion…</div>}
+      {/* La couleur des paupières annonce la suite : le sol du mini-jeu, ou la nuit du plateau. */}
+      <div className={`paupieres ${rideau || chargement.rideau}`} style={{ ["--rideau" as string]: SUR_SOL.has(groupe) || !plateauLa ? `var(--sol-${jeuAffiche?.sol ?? "ciel"}-vif)` : "var(--c-nuit)" }} aria-hidden="true" />
+      <div className="reconnexion"><Presence>{coupee && <Annonce titre="Reconnexion…" />}</Presence></div>
     </>
   );
 }
@@ -331,42 +374,11 @@ export function Tele({ code }: { code: string }) {
   }, [statut, plateau, envoyer]);
   const surPresentation = useCallback((id: string, fin: "finie" | "absente") => envoyer("tele:presentation", { id, etat: fin }), [envoyer]);
   const contenu = useMemo(() => {
-    if (statut === "refuse") {
-      return (
-        <div className="tele-ecran">
-          <div className="attente-tele">
-            <div>
-              <h1 className="t-titre">Cette partie est affichée sur une autre télé</h1>
-              <p className="t-consigne t-doux" style={{ margin: "var(--e-5) 0 var(--e-7)" }}>Seule la télé qui a créé la partie peut l’afficher.</p>
-              <Link className="btn-tele" href="/">Nouvelle partie</Link>
-            </div>
-          </div>
-        </div>
-      );
-    }
-    if (statut === "introuvable" && !fermeeApresLePodium(statut, etat?.phase)) {
-      return (
-        <div className="tele-ecran">
-          <div className="attente-tele">
-            <div>
-              <h1 className="t-titre">Cette partie n’existe plus</h1>
-              <p className="t-consigne t-doux" style={{ margin: "var(--e-5) 0 var(--e-7)" }}>Le code {code} ne correspond à aucune partie en cours.</p>
-              <Link className="btn-tele" href="/">Nouvelle partie</Link>
-            </div>
-          </div>
-        </div>
-      );
-    }
+    const nouvelle = <Link className="bp-bouton" href="/">Nouvelle partie</Link>;
+    if (statut === "refuse") return <Attente titre="Cette partie est affichée sur une autre télé" bas={nouvelle}>Seule la télé qui a créé la partie peut l’afficher.</Attente>;
+    if (statut === "introuvable" && !fermeeApresLePodium(statut, etat?.phase)) return <Attente titre="Cette partie n’existe plus" bas={nouvelle}>Le code {code} ne correspond à aucune partie en cours.</Attente>;
     if (!etat && statut !== "reconnexion") return <Chargement progression={progressionBrute({ connecte: false, telechargement: 0, pret: false, secondesPreparation: 0 })} />;
-    if (!etat) {
-      return (
-        <div className="tele-ecran">
-          <div className="attente-tele">
-            <h1 className="t-titre">Reconnexion…</h1>
-          </div>
-        </div>
-      );
-    }
+    if (!etat) return <Attente titre="Reconnexion…" />;
     return (
       <EcranTele
         etat={etat}
@@ -384,10 +396,5 @@ export function Tele({ code }: { code: string }) {
     );
   }, [etat, statut, code, salle.evenements, salle.confirmerJoues, salle.abonnerEvenements, salle.maintenant, urlPublique, salle.vueMiniJeu, salle.telephone, telephoneMontre, surPresentation]);
 
-  return (
-    <Echelle>
-      {!etat && <Ciel />}
-      {contenu}
-    </Echelle>
-  );
+  return <Echelle>{contenu}</Echelle>;
 }

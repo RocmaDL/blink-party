@@ -2,34 +2,52 @@
 
 /* ---------- Télé ---------- */
 /* Au-dessus de tout écran de jeu ; sous la pause, les corrections annoncées et les paupières. */
-.presentation { position: absolute; inset: 0; z-index: calc(var(--z-paupieres) - 3); overflow: hidden; }
-.presentation__film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--c-rue); visibility: hidden; }
+.presentation { position: absolute; inset: 0; z-index: calc(var(--z-paupieres) - 3); overflow: hidden; background: var(--c-outremer); }
+.presentation__film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--sol-vif); visibility: hidden; }
 .presentation__film--visible { visibility: visible; }
-.presentation__dessin { display: grid; place-items: center; }
-.presentation__dessin svg { overflow: visible; }
-.presentation__objets { display: flex; justify-content: center; gap: 40px; }
-.presentation__passer { position: absolute; right: var(--tv-marge-x); bottom: var(--tv-marge-y); padding: var(--e-2) var(--e-5); border-radius: var(--r-pastille); background: var(--c-nuit); color: var(--c-lampe); font: 700 var(--tv-min)/1.2 var(--police-texte); font-variant-numeric: tabular-nums; }
+/* Pas de film : le titre, la règle, un dessin, et la table qui le regarde. */
+.presentation__dessin { flex: 1; display: flex; justify-content: center; align-items: center; gap: var(--e-8); padding-bottom: 190px; }
+.presentation__dessin > * { transform-origin: 50% 100%; animation: bp-saute 620ms var(--retard, 420ms) var(--courbe-ressort) backwards, bp-respire 1.7s calc(var(--retard, 420ms) + 620ms) ease-in-out infinite alternate; }
+.presentation__dessin > :nth-child(2) { --retard: 560ms; }
+.presentation__dessin > :nth-child(3) { --retard: 760ms; }
 
-/* Couleur lampe, bord à bord : ce n’est la couleur d’aucun joueur, on ne le prend pas pour « à qui de jouer ». */
-.essai-tele { position: absolute; z-index: var(--z-hud); left: var(--tv-marge-x); right: var(--tv-marge-x); top: var(--tv-marge-y); height: 76px; padding: 0 var(--e-6); display: flex; align-items: center; justify-content: space-between; gap: var(--e-6); border-radius: var(--r-panneau); background: var(--c-lampe); color: var(--c-nuit); font: 700 var(--tv-texte)/1 var(--police-texte); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.essai-tele b { font: 800 1em/1 var(--police-titre); text-transform: uppercase; }
-.essai-tele--bord { left: 0; right: 0; top: 0; box-sizing: border-box; height: var(--tv-marge-y); padding: 0 var(--tv-marge-x); border-bottom: 6px solid var(--c-nuit); border-radius: 0; font-size: var(--tv-min); }
+/* Qui veut passer : un téléphone, un rond par joueur, coché quand il a voté. Au premier vote, le film recule (`.tele-image`, tele.css)
+   et leur laisse la bande du bas : rien ne se pose sur son image. */
+.passer-tele { display: flex; align-items: center; gap: var(--e-4); }
+.passer-tele > svg { flex: none; width: 40px; height: 60px; }
+.passer-tele__ronds { display: flex; gap: var(--e-2); }
+.passer-tele__ronds i { box-sizing: border-box; width: 40px; height: 40px; display: grid; place-items: center; border: 5px solid var(--bord); border-radius: 50%; }
+.passer-tele__ronds .passer-tele__vote { border: 0; background: var(--encre); color: var(--papier); animation: bp-saute 460ms var(--courbe-ressort) backwards; }
+.passer-tele__ronds .bp-icone { width: 28px; height: 28px; stroke-width: 4; }
+.presentation__passer { position: absolute; left: 0; right: 0; bottom: var(--tv-marge-y); height: 104px; justify-content: center; gap: var(--e-5); color: var(--papier); transform-origin: 50% 100%; animation: bp-saute 460ms 200ms var(--courbe-ressort) backwards; }
+.presentation__passer > svg { width: 52px; height: 78px; }
+.presentation__passer .passer-tele__ronds i { width: 64px; height: 64px; border: 7px solid currentColor; }
+.presentation__passer .passer-tele__ronds .passer-tele__vote { background: var(--papier); color: var(--encre); }
+.presentation__passer .passer-tele__ronds .bp-icone { width: 42px; height: 42px; }
+
+/* Pour de faux : le dire suffit, une fois. Du papier : ce n’est la couleur d’aucun joueur. Basse, sur une ligne : le pion d’un
+   bandeau de tour passe la tête juste dessous. */
+.essai-tele { position: absolute; z-index: var(--z-hud); left: var(--tv-marge-x); top: var(--tv-marge-y); height: 64px; padding: 0 var(--e-6) 4px; display: flex; align-items: center; gap: var(--e-6); border-radius: var(--r-touche); background: var(--papier); font: 800 var(--tv-texte)/1 var(--police-titre); white-space: nowrap; animation: bp-ouvre 460ms 300ms var(--courbe-rebond) backwards; }
+.essai-tele:not(.essai-tele--bord) .passer-tele > svg { width: 32px; height: 48px; }
+.essai-tele--bord { height: 88px; padding: 0 var(--e-5); gap: var(--e-5); font-size: var(--tv-min); }
+.essai-tele--bord b { display: block; }
+.essai-tele--bord .passer-tele__ronds { display: grid; grid-template-columns: repeat(4, auto); gap: 6px; }
+.essai-tele--bord .passer-tele__ronds i { width: 30px; height: 30px; border-width: 4px; }
+.essai-tele--bord .passer-tele__ronds .bp-icone { width: 20px; height: 20px; stroke-width: 5; }
+@media (prefers-reduced-motion: reduce) { .presentation__dessin > *, .passer-tele__ronds .passer-tele__vote, .presentation__passer, .essai-tele { animation: none; } }
 
 /* ---------- Téléphone ---------- */
-.presentation-tel__resume { max-width: 22ch; font: 700 22px/1.35 var(--police-texte); text-align: center; text-wrap: balance; }
 .passer-vote { min-height: 56px; }
-.passer-vote > span { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.passer-vote > span { white-space: nowrap; }
 
-.essai-tel { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); padding: var(--e-1) var(--e-3) var(--e-1) var(--tel-marge); background: var(--c-lampe); color: var(--c-nuit); }
-.essai-tel p { min-width: 0; font: 700 var(--tel-texte)/1.2 var(--police-texte); }
-.essai-tel b { display: block; font: 800 var(--tel-texte)/1.2 var(--police-titre); text-transform: uppercase; }
-/* Le bouton tient à côté du mot jusqu’à 360 px de large : le compte des votes passe sous le texte. */
-.tel .essai-tel .passer-vote { flex: none; gap: var(--e-2); padding: 0 var(--e-3); border-color: var(--c-nuit); color: var(--c-nuit); font: 700 var(--tel-texte)/1.15 var(--police-texte); }
-.essai-tel .passer-vote > span { max-width: 5.6em; white-space: normal; }
-.essai-tel .passer-vote > svg { display: none; }
-/* Plus étroit encore, « Entraînement » prend la police du texte : le mot entier tient à côté du bouton. */
-@media (max-width: 359px) { .essai-tel b { font-family: var(--police-texte); } }
-/* Clavier ouvert : il ne reste qu’un tiers d’écran au jeu. Une ligne suffit, voter attendra. */
-.tel:has(input:focus, textarea:focus) .essai-tel { padding-block: 2px; justify-content: center; }
-.tel:has(input:focus, textarea:focus) .essai-tel b { display: inline; }
+/* Une ligne au-dessus du mini-jeu : le mot, et de quoi passer. Sur du papier : ce n’est pas ma couleur, rien n’y compte. */
+.essai-tel { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); min-height: 56px; margin: 0 calc(var(--e-4) + var(--coin, 0px)) var(--e-1) var(--e-3); padding: var(--e-1) var(--e-1) var(--e-1) var(--e-4); border-radius: var(--r-touche); background: var(--papier); color: var(--encre); }
+.essai-tel p { min-width: 0; font: 800 20px/1.1 var(--police-titre); }
+.tel .essai-tel .passer-vote { flex: none; min-height: 48px; padding: 0 var(--e-4) 4px; background: var(--creux); font: 800 18px/1.15 var(--police-titre); }
+/* Écran très étroit : la coche du vote ne pousse pas le mot. */
+@media (max-width: 340px) { .tel .essai-tel .passer-vote { gap: var(--e-1); padding-inline: var(--e-3); } }
+/* Texte agrandi à 200 % : « Passer » se met sous le mot. */
+@media (max-width: 300px) { .essai-tel { flex-wrap: wrap; row-gap: 0; } .essai-tel p { font-size: var(--tel-min); } .passer-vote > span { white-space: normal; } }
+/* Clavier ouvert : il ne reste qu’un tiers d’écran au jeu. Voter attendra. */
+.tel:has(input:focus, textarea:focus) .essai-tel { min-height: 32px; justify-content: center; }
 .tel:has(input:focus, textarea:focus) .essai-tel .passer-vote { display: none; }

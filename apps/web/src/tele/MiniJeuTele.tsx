@@ -2,42 +2,21 @@
 
 import { useEffect } from "react";
 import type { EtatPublic } from "@blink/shared";
-import { Mira, Pion } from "../da";
+import { Annonce, Icone, Tetes } from "../composants";
 import { useDepart } from "../lib/horloge";
 import { jouerSon } from "../lib/sons";
 import { trouverMiniJeu } from "../mini-jeux";
 import { EssaiTele } from "./PresentationTele";
 
-/** Transition « Clin d’œil n° X » : le nom du mini-jeu, avant l’intro. */
+/** Le titre du mini-jeu : un œil blanc s’ouvre sur son sol, toute la table passe la tête en bas. */
 export function TransitionClin({ etat }: { etat: EtatPublic }) {
   const mj = etat.miniJeu;
   useEffect(() => {
     jouerSon("mini_jeu_intro");
   }, []);
   return (
-    <div className="tele-ecran tele-ecran--releve">
-      <div className="clin">
-        <div>
-          <p className="clin__num">Clin d’œil n°{" "}{mj?.numero ?? etat.numeroClin ?? 1}</p>
-          <h1 className="clin__nom">{mj?.nom ?? <>Un <span style={{ whiteSpace: "nowrap" }}>mini-jeu</span> arrive</>}</h1>
-          <p className="clin__regle">{mj?.regle ?? "Tout le monde joue. Garde ton téléphone en main."}</p>
-        </div>
-        <div className="clin__equipe">
-          {etat.joueurs.map((j, i) => (
-            <Pion key={j.id} astre={j.astre} couleur={j.couleur} taille={168} delai={(i * 0.27) % 1} estompe={!j.connecte} />
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Joueurs({ etat }: { etat: EtatPublic }) {
-  return (
-    <div style={{ display: "flex", gap: 12 }}>
-      {etat.joueurs.map((j, i) => (
-        <Pion key={j.id} astre={j.astre} couleur={j.couleur} taille={64} delai={(i * 0.27) % 1} estompe={!j.connecte} />
-      ))}
+    <div className="tele-ecran" data-sol={(mj && trouverMiniJeu(mj.id)?.sol) || "ciel"}>
+      <Annonce variante="carton" titre={mj?.nom ?? "Un mini-jeu arrive"} equipe={etat.joueurs} />
     </div>
   );
 }
@@ -71,56 +50,40 @@ export function HoteMiniJeu({
   const sous = mj?.sousPhase ?? etat.sousPhase ?? "intro";
   const depart = useDepart({ sousPhase: sous, phaseFinA: etat.phaseFinA, pause: etat.pause }, maintenant);
 
-  if (!mj) return <div className="tele-ecran tele-ecran--releve" />;
+  if (!mj) return <div className="tele-ecran tele-ecran--sol" />;
 
-  if (!mod) {
+  if (!mod || sous === "intro") {
+    const auTelephone = mod?.departAuTelephone === true;
     return (
-      <div className="tele-ecran tele-ecran--releve">
+      <div className="tele-ecran tele-ecran--sol" data-sol={mod?.sol ?? "ciel"}>
         <div className="clin">
-          <div>
-            <p className="clin__num">Clin d’œil n°{" "}{mj.numero}</p>
-            <h1 className="clin__nom">{mj.nom}</h1>
-            <p className="clin__regle">{mj.regle}</p>
+          <h1 className="clin__nom" style={{ ["--lettres" as string]: mj.nom.length }}>{mj.nom}</h1>
+          <p className="clin__regle">{mj.regle}</p>
+          <div className="clin__scene">
+            <div className="clin__cadre">{mod ? <mod.Tele vue={vue} etat={etat} maintenant={maintenant} envoyer={() => undefined} /> : "Ce mini-jeu n’a pas encore de vue pour la Télé."}</div>
+            {/* 3, 2, 1 : l’œil cligne à chaque chiffre, et montre où ça commence. */}
+            {depart !== null && (
+              <p key={depart} className="clin__depart">
+                {depart}
+                <span className="clin__ou"><Icone nom={auTelephone ? "telephone" : "tele"} /></span>
+                <span className="sr-only">{auTelephone ? "Ça commence sur vos téléphones" : "Ça commence ici, à la télé"}</span>
+              </p>
+            )}
           </div>
-          <div className="clin__cadre">Ce mini-jeu n’a pas encore de vue pour la Télé.</div>
         </div>
-      </div>
-    );
-  }
-
-  if (sous === "intro") {
-    return (
-      <div className="tele-ecran tele-ecran--releve">
-        <div className="clin">
-          <div>
-            <p className="clin__num">Clin d’œil n°{" "}{mj.numero}</p>
-            <h1 className="clin__nom">{mj.nom}</h1>
-            <p className="clin__regle">{mj.regle}</p>
-          </div>
-          <div className="clin__cadre"><mod.Tele vue={vue} etat={etat} maintenant={maintenant} envoyer={() => undefined} /></div>
-        </div>
-        <div className="clin__bas">
-          <Mira taille={120} />
-          {depart === null ? (
-            <><span>Garde ton téléphone en main</span><Joueurs etat={etat} /></>
-          ) : (
-            <><span>{mod.departAuTelephone ? "Ça commence sur ton téléphone" : "Ça commence ici, à la télé"}</span><b key={depart} className="clin__depart">{depart}</b></>
-          )}
-        </div>
+        {/* À la place qu’elle avait sur le carton : le titre est monté, l’équipe n’a pas bougé. */}
+        <Tetes equipe={etat.joueurs} />
       </div>
     );
   }
 
   const entiere = mod.teleEntiere?.(vue) === true;
+  const essai = sous === "entrainement";
   return (
-    <div className="hote-jeu tele-ecran--releve" style={{ background: "var(--c-releve)" }}>
-      {sous === "entrainement" && <EssaiTele vote={mj.entrainement} bord={entiere} />}
-      {!entiere && sous !== "entrainement" && <div className="hote-jeu__barre">
-        <span className="clin__num" style={{ color: "var(--c-lampe)" }}>
-          Clin d’œil n°{" "}{mj.numero}{" "}: {mj.nom}
-        </span>
-      </div>}
-      <div className={entiere ? "hote-jeu__zone hote-jeu__zone--entiere" : "hote-jeu__zone"}>
+    <div className="hote-jeu" data-sol={mod.sol ?? "ciel"}>
+      <h1 className="sr-only">{mj.nom}</h1>
+      {essai && <EssaiTele vote={mj.entrainement} bord={entiere} />}
+      <div className={essai && !entiere ? "hote-jeu__zone hote-jeu__zone--sous-essai" : "hote-jeu__zone"}>
         <mod.Tele vue={vue} etat={etat} maintenant={maintenant} envoyer={() => undefined} />
       </div>
     </div>
