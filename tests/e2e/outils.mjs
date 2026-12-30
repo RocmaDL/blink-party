@@ -200,14 +200,10 @@ export const CHOIX = { petit: /, 1\sà\s3, rend/, grand: /, 4\sà\s6, rend/ };
 export async function jouerAction(page, index = 0, { sansDe = false, sansPari = false } = {}) {
   if (page.isClosed()) return false;
   if (await voterPasser(page)) return true;
-  const champ = page.getByLabel("Ton compte");
-  if (await champ.count()) {
-    const n = Math.min(90, 30 + index * 17);
-    try {
-      await champ.fill(String(n));
-    } catch {
-      return false;
-    }
+  // Compte juste : le pavé du jeu, qui écoute aussi le clavier de l’ordinateur.
+  const compte = page.locator(".cj-tel-nombre > b");
+  if (await compte.count()) {
+    if (await compte.textContent({ timeout: 1000 }).catch(() => null) === "?") await page.keyboard.type(String(Math.min(90, 30 + index * 17)));
     return cliquerDisponible(page, "Envoyer");
   }
 

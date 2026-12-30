@@ -1,10 +1,43 @@
-/* Barre d’onglets des pages /dev/** ; chaque page garde son propre défilement sous la barre. */
-.dev-cadre { height: 100dvh; display: flex; flex-direction: column; }
+/* Ce que partagent les pages /dev/** : la barre d’onglets, et l’allure des outils. Une feuille blanche, des textes à l’encre,
+   les rôles de tokens.css ; le code et les chemins en chasse fixe. Chaque page garde son défilement sous la barre. */
+.dev-cadre { height: 100dvh; display: flex; flex-direction: column; background: var(--papier); color: var(--encre); font: 500 16px/1.4 var(--police-texte); }
+.dev-cadre code { font: 500 0.86em/1.45 ui-monospace, Menlo, monospace; }
 .dev-contenu { flex: 1; min-height: 0; }
 /* Les pages prévues pour tout l’écran (height: 100dvh) prennent la place restante. */
 .dev-contenu > * { height: 100% !important; }
-.dev-onglets { display: flex; align-items: center; gap: 4px; padding: 0 16px; min-height: 48px; background: #fff; border-bottom: 1px solid #d8dbe8; font-family: var(--police-texte); }
-.dev-onglets strong { margin-right: 16px; color: #14183a; font: 800 16px/1 var(--police-titre); }
-.dev-onglets a { padding: 8px 14px; border-radius: 8px; color: #14183a; text-decoration: none; font-size: 15px; }
-.dev-onglets a:hover { background: #f4f5fa; }
-.dev-onglets a[aria-current="page"] { background: #2d3fc4; color: #fff; font-weight: 700; }
+.dev-onglets { flex: none; display: flex; align-items: center; gap: var(--e-1); min-height: 60px; padding: 0 var(--e-5); background: var(--creux); }
+.dev-onglets strong { margin-right: var(--e-5); font: 800 24px/1 var(--police-titre); }
+.dev-onglets a { padding: 9px var(--e-4) 11px; border-radius: var(--r-touche); color: inherit; font-weight: 700; text-decoration: none; }
+.dev-onglets a:hover { background: var(--creux-presse); }
+.dev-onglets a[aria-current="page"] { background: var(--encre); color: var(--papier); }
+
+/* Une page simple : la liste des mini-jeux, « jouer seul ». Rien ici ne vise un élément nu : les vrais écrans sont dedans. */
+.dev-page { box-sizing: border-box; height: 100dvh; overflow-y: auto; display: grid; gap: var(--e-5); align-content: start; padding: var(--e-5) var(--e-6) var(--e-8); }
+.dev-page a { color: inherit; }
+.dev-titre { margin: 0; font: 800 40px/var(--interligne-titre) var(--police-titre); }
+.dev-sous-titre { margin: 0; font: 800 24px/var(--interligne-titre) var(--police-titre); }
+.dev-texte { margin: 0; max-width: 80ch; }
+.dev-doux { color: var(--encre-douce); }
+
+/* Un mini-jeu, sur son sol. */
+.dev-jeux { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: var(--e-4); }
+.dev-jeu { box-sizing: border-box; height: 100%; display: grid; align-content: start; gap: var(--e-1); padding: 26px var(--e-5) var(--e-5); border-radius: var(--r-panneau); background: var(--sol); box-shadow: var(--ombre-tranche-calme); text-decoration: none; }
+.dev-jeu:hover { background: var(--sol-vif); }
+.dev-jeu strong { font: 800 28px/1.1 var(--police-titre); text-wrap: balance; }
+
+/* « Jouer seul » : réglages, cadres, journal. */
+.dev-rangee { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-3) var(--e-4); }
+.dev-bouton { min-height: 44px; padding: 4px var(--e-4) 8px; border: 0; border-radius: var(--r-touche); background: var(--creux); color: inherit; font: 700 16px/1.1 var(--police-texte); box-shadow: var(--ombre-tranche-calme); cursor: pointer; }
+.dev-bouton:hover { background: var(--creux-presse); }
+.dev-bouton[aria-pressed="true"] { background: var(--encre); color: var(--papier); }
+.dev-bouton:disabled { background: var(--creux); color: var(--encre-douce); box-shadow: none; cursor: default; }
+.dev-champ { display: grid; gap: var(--e-1); font-weight: 700; }
+.dev-champ input { box-sizing: border-box; width: 116px; min-height: 44px; padding: 0 var(--e-3); border: 2px solid var(--bord); border-radius: var(--r-champ); background: var(--papier); color: inherit; font: inherit; }
+.dev-champ--case { grid-auto-flow: column; align-items: center; gap: var(--e-2); }
+.dev-champ--case input { width: 22px; min-height: 22px; accent-color: var(--encre); }
+.dev-ecrans { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--e-5); }
+.dev-ecran { display: grid; gap: var(--e-2); }
+.dev-ecran__cadre { position: relative; overflow: hidden; border-radius: var(--r-champ); box-shadow: 0 0 0 2px var(--bord); }
+.dev-ecran__cadre > * { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.dev-ecran__cadre .tel { height: 100%; }
+.dev-journal { max-height: 220px; overflow-y: auto; padding: var(--e-4); border-radius: var(--r-champ); background: var(--creux); font: 14px/1.5 ui-monospace, Menlo, monospace; }

@@ -43,8 +43,8 @@ export async function executer(browser, serveur) {
     const astreTardif = liste.find((j) => j.pseudo === "Tardif")?.astre;
     if (!astreTardif) throw new Error("Le pion de Tardif est absent de l’état de la télé.");
     await s.capture(tardif, "tardif-a-bord");
-    const attendu = await tardif.evaluate(() => document.querySelector(".lobby-joueur--moi svg, .lobby-joueur--moi")?.outerHTML.length > 0);
-    if (!attendu) throw new Error("La carte de Tardif manque sur son téléphone.");
+    // Sa ligne dans la liste n’est plus que pour les lecteurs d’écran : c’est son pion, en grand, qui dit qu’il est à bord.
+    await tardif.locator(".bp-ecran-centre__pion svg").first().waitFor({ timeout: 5_000 }).catch(() => { throw new Error("Le pion de Tardif manque sur son téléphone."); });
     console.log(`    astre choisi : ${nomAstre} ; astre dans l’état de la télé : ${astreTardif}`);
 
     // 3. Quitter dans le lobby.

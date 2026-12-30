@@ -67,8 +67,8 @@ async function partieSans3D(cas, serveur, suite) {
       const retourCourt = secondes(premiere);
 
       const seconde = await lacher();
-      const message = tele.getByText("Le plateau redémarre", { exact: true });
-      await message.waitFor({ timeout: 30_000 }).catch(async () => {
+      // Le titre seul s’affiche dès la première seconde de toute panne ; ce conseil, seulement quand elle dure.
+      await tele.getByText(/recharge la page/).waitFor({ timeout: 30_000 }).catch(async () => {
         await s.capture(tele, "message-absent");
         const vu = await tele.evaluate(() => ({
           phase: window.__plateauTele.etat.phase,
@@ -76,11 +76,11 @@ async function partieSans3D(cas, serveur, suite) {
           erreurs: window.__plateauTele.erreurs,
           texte: document.body.innerText.replace(/\s+/g, " ").slice(0, 300),
         }));
-        throw new Error(`La télé ne dit pas que le plateau redémarre : ${JSON.stringify(vu)}`);
+        throw new Error(`La télé ne dit pas que la panne dure, ni de recharger la page : ${JSON.stringify(vu)}`);
       });
       await s.capture(tele, "sans-3d");
       const retour = await suite(s, tele, seconde);
-      if (await message.count()) throw new Error("Le message de panne est resté à l’écran.");
+      if (await tele.getByText("Le plateau redémarre", { exact: true }).count()) throw new Error("Le message de panne est resté à l’écran.");
 
       // De retour, le plateau joue ce qui arrive maintenant, pas les minutes passées.
       const depuis = Date.now();

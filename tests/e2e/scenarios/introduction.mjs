@@ -19,12 +19,11 @@ async function lancer(s, { film = false } = {}) {
   return { tele, capitaine, joueur };
 }
 
-/** Aucun défilement du document ni du corps de l’écran du téléphone. */
+/** Rien ne défile sur l’écran du téléphone : ni le document, ni aucune boîte qui le pourrait, quel que soit son nom. */
 async function verifierSansDefilement(page, etiquette) {
   const exces = await page.evaluate(() => {
-    const d = document.documentElement;
-    const corps = [...document.querySelectorAll(".tel__corps")].map((c) => c.scrollHeight - c.clientHeight);
-    return Math.max(d.scrollHeight - d.clientHeight, ...corps);
+    const boites = [...document.querySelectorAll("body *")].filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY));
+    return Math.max(...[document.documentElement, ...boites].map((b) => b.scrollHeight - b.clientHeight));
   });
   verifier(exces <= 0, `${etiquette} : l’écran défile de ${exces} px.`);
 }

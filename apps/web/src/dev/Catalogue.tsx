@@ -5,7 +5,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Bouton, Champ, Choix } from "../composants";
+import { Bouton, Champ, Choix, Moi } from "../composants";
 import { EXEMPLES } from "../composants/catalogue.generated";
 import registre from "../composants/registre.json";
 import type { ContexteExemple, Exemple, Surface } from "../composants/types";
@@ -22,8 +22,10 @@ const maintenant = () => Date.now();
 
 type Filtre = "toutes" | Surface;
 const sansAccent = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+/** Les fiches écrivent le code entre accents graves, comme en Markdown. */
+const avecCode = (t: string): ReactNode => t.split("`").map((bout, i) => (i % 2 ? <code key={i}>{bout}</code> : bout));
 
-/** Zone de télé à sa vraie taille, réduite à la largeur disponible. */
+/** La zone d’un mini-jeu à la télé, à sa vraie largeur (1728 px), réduite à la place disponible. */
 function CadreTele({ children }: { children: ReactNode }) {
   const boite = useRef<HTMLDivElement>(null);
   const contenu = useRef<HTMLDivElement>(null);
@@ -31,7 +33,7 @@ function CadreTele({ children }: { children: ReactNode }) {
   useEffect(() => {
     const mesurer = () => {
       if (!boite.current || !contenu.current) return;
-      const echelle = boite.current.clientWidth / 1400;
+      const echelle = boite.current.clientWidth / 1728;
       const hauteur = Math.round(contenu.current.offsetHeight * echelle);
       setMesure((m) => (m.echelle === echelle && m.hauteur === hauteur ? m : { echelle, hauteur }));
     };
@@ -49,11 +51,13 @@ function CadreTele({ children }: { children: ReactNode }) {
   );
 }
 
-function CadreTelephone({ couleur, pleinEcran, children }: { couleur: string; pleinEcran: boolean; children: ReactNode }) {
+function CadreTelephone({ joueur, pleinEcran, children }: { joueur: ContexteExemple["joueur"]; pleinEcran: boolean; children: ReactNode }) {
   return (
-    <div className={`tel bp-tel cat-tel${pleinEcran ? " cat-tel--ecran" : ""}`} style={{ ["--joueur" as string]: `var(--j-${couleur})` } as CSSProperties}>
-      {children}
-    </div>
+    <Moi value={joueur}>
+      <div className={`tel bp-tel cat-tel${pleinEcran ? " cat-tel--ecran" : ""}`} style={{ ["--joueur" as string]: `var(--j-${joueur.couleur})` } as CSSProperties}>
+        {pleinEcran ? children : <div className="cat-tel__feuille bp-papier">{children}</div>}
+      </div>
+    </Moi>
   );
 }
 
@@ -75,7 +79,7 @@ function BlocExemple({ exemple, code, contexte, pleinEcran }: { exemple: Exemple
         {exemple.surface === "tele" ? (
           <CadreTele><Rendu {...contexte} /></CadreTele>
         ) : (
-          <CadreTelephone couleur={contexte.joueur.couleur} pleinEcran={pleinEcran}><Rendu {...contexte} /></CadreTelephone>
+          <CadreTelephone joueur={contexte.joueur} pleinEcran={pleinEcran}><Rendu {...contexte} /></CadreTelephone>
         )}
         <div className="cat-code">
           <pre tabIndex={0}><code>{code}</code></pre>
@@ -109,11 +113,11 @@ export function Catalogue() {
     });
   }, [recherche, surface]);
 
-  if (finA === null) return <main className="cat bp-tel" aria-busy="true" />;
+  if (finA === null) return <main className="cat bp-tel bp-papier" aria-busy="true" />;
   const contexte: ContexteExemple = { joueur: JOUEURS[1]!, joueurs: JOUEURS, finA, maintenant };
 
   return (
-    <main className="cat bp-tel">
+    <main className="cat bp-tel bp-papier">
       <header className="cat-tete">
         <h1>Bibliothèque de composants</h1>
         <p>
@@ -145,16 +149,16 @@ export function Catalogue() {
       {composants.map((c) => (
         <section key={c.nom} id={c.nom} className="cat-composant" data-composant={c.nom}>
           <h2>{c.nom}</h2>
-          <p>{c.role}</p>
+          <p>{avecCode(c.role)}</p>
           <dl>
             <dt>Mini-jeux</dt>
             <dd>{c.miniJeux.length === 0 ? "aucun pour l’instant" : c.miniJeux.map((id, i) => <span key={id}>{i > 0 && ", "}<Link href={`/dev/mini-jeu/${id}`}>{id}</Link></span>)}</dd>
             <dt>Pas pour</dt>
-            <dd>{c.pasPour}</dd>
+            <dd>{avecCode(c.pasPour)}</dd>
             <dt>États</dt>
             <dd>{c.etats.join(", ")}</dd>
             {Object.entries(c.variantes).map(([v, usage]) => (
-              <div key={v}><dt><code>{v}</code></dt><dd>{usage}</dd></div>
+              <div key={v}><dt><code>{v}</code></dt><dd>{avecCode(usage)}</dd></div>
             ))}
           </dl>
           <details>
@@ -163,7 +167,7 @@ export function Catalogue() {
               <thead><tr><th>Nom</th><th>Type</th><th>Défaut</th><th>Rôle</th></tr></thead>
               <tbody>
                 {c.props.map((p) => (
-                  <tr key={p.nom}><td><code>{p.nom}{p.requis ? "" : "?"}</code></td><td><code>{p.type}</code></td><td>{"defaut" in p && p.defaut ? <code>{p.defaut}</code> : p.requis ? "requis" : ""}</td><td>{p.role}</td></tr>
+                  <tr key={p.nom}><td><code>{p.nom}{p.requis ? "" : "?"}</code></td><td><code>{p.type}</code></td><td>{"defaut" in p && p.defaut ? <code>{p.defaut}</code> : p.requis ? "requis" : ""}</td><td>{avecCode(p.role)}</td></tr>
                 ))}
               </tbody>
             </table>
@@ -171,7 +175,7 @@ export function Catalogue() {
           </details>
           {(EXEMPLES[c.nom] ?? []).map((e, i) =>
             surface === "toutes" || e.surface === surface ? (
-              <BlocExemple key={e.nom} exemple={e} code={c.exemples[i]?.code ?? ""} contexte={contexte} pleinEcran={c.nom === "Gabarit" || c.nom === "EcranCentre"} />
+              <BlocExemple key={e.nom} exemple={e} code={c.exemples[i]?.code ?? ""} contexte={contexte} pleinEcran={["Gabarit", "EcranCentre", "DemandeAction", "Feuille"].includes(c.nom)} />
             ) : null,
           )}
         </section>

@@ -34,7 +34,7 @@ Dans tous les cas, le module serveur est le même : il ne sait pas ce qui le de
 | `exemple-cibles` | Iframe HTML/canvas, une seule page pour les deux surfaces | `apps/server/src/mini-jeux/exemples/cibles.ts`, `apps/web/exemples/cibles/index.html` |
 | `exemple-cibles-godot` | Télé en export Godot, téléphone en page HTML | `apps/server/src/mini-jeux/exemples/cibles-godot.ts`, `outils/mini-jeu-godot/` (projet Godot), export dans `apps/web/exemples/godot-cibles/` |
 
-`exemple-cibles` montre les outils du contrat v1 : `ctx.finJeuA()`, cinq vagues (`ctx.manches`), dont une seule à l’entraînement, `ctx.classer`, un schéma `messages`, un schéma `vues.tele` et un `bot` qui envoie plusieurs messages. `exemple-cibles-godot` réutilise le même module serveur ; seuls l’identifiant et le nom changent.
+`exemple-cibles` montre les outils du contrat v1 : `ctx.finJeuA()`, cinq vagues (`ctx.manches`), dont une seule à l’entraînement, `ctx.classer`, un schéma `messages`, un schéma `vues.tele` et un `bot` qui envoie plusieurs messages. `exemple-cibles-godot` réutilise le même module serveur ; seuls l’identifiant et le nom changent.
 
 Les exemples ne sont jamais au registre de production :
 
@@ -55,7 +55,7 @@ Réglages (bouton « Appliquer et relancer ») :
 - **Joueurs** : de `joueursMin` à `joueursMax` ;
 - **Téléphones humains** : 0 à 4 téléphones simulés, pilotés à la souris ; les autres joueurs sont des bots ;
 - **Graine** : 12345 par défaut. La même graine rejoue le même essai dans la page ;
-- **Déjà joué** : intro courte (7 s) et `ctx.dejaJoue` à vrai.
+- **Déjà joué** : intro courte (7 s) et `ctx.dejaJoue` à vrai.
 
 Commandes pendant l’essai :
 
@@ -68,7 +68,7 @@ Sous les écrans : le classement final (avec les joueurs partis en cours de jeu
 
 ### Ce qui diffère du vrai moteur
 
-L’hôte local recopie le chaînage des phases de `apps/server/src/moteur/mini-jeu-moteur.ts` et réutilise les mêmes fonctions pures (classement, schémas, tailles, vérification de la déclaration, horloge simulée). Il reprend les mêmes limites (2 Ko, 10 messages par seconde, 16 Ko par vue), les mêmes durées (`DUREES` de `apps/server/src/moteur/reglages.ts`), le même calcul de la durée du jeu, le même contrôle du classement, la même règle de minimum de joueurs et les mêmes textes de refus. Différences :
+L’hôte local recopie le chaînage des phases de `apps/server/src/moteur/mini-jeu-moteur.ts` et réutilise les mêmes fonctions pures (classement, schémas, tailles, vérification de la déclaration, horloge simulée). Il reprend les mêmes limites (2 Ko, 10 messages par seconde, 16 Ko par vue), les mêmes durées (`DUREES` de `apps/server/src/moteur/reglages.ts`), le même calcul de la durée du jeu, le même contrôle du classement, la même règle de minimum de joueurs et les mêmes textes de refus. Différences :
 
 - **Pas de récompenses ni de plateau.** Après les résultats, la page s’arrête (« termine ») ; un tour annulé affiche sa raison, sans gain du rang ⌈N/2⌉.
 - **Ni film, ni vote « Passer ».** L’entraînement se joue à part, avec l’option `entrainement` de l’hôte local ; le vrai moteur l’enchaîne avec le jeu.
@@ -92,7 +92,7 @@ Ce qu’il vérifie, pour chaque module :
 1. déclaration valide (`verifierDeclaration`) et présente au registre ;
 2. typographie française des textes de déclaration ;
 3. aucune occurrence de `Math.random`, `Date.now`, `new Date`, `performance.now`, `crypto.random…`, `setTimeout` ni `setInterval` dans le fichier du jeu (commentaires exclus). Le fichier doit s’appeler `src/mini-jeux/<id>.ts` (exemples : `src/mini-jeux/exemples/<id sans « exemple- »>.ts`) ;
-4. un parcours complet à chaque nombre de joueurs de `joueursMin` à `joueursMax` : tour non annulé, classement complet sans doublon, messages des bots acceptés par le schéma, aucune erreur journalisée, au moins une vue, chaque vue sérialisable, de 16 Ko au plus et en typographie française ;
+4. un parcours complet à chaque nombre de joueurs de `joueursMin` à `joueursMax` : tour non annulé, classement complet sans doublon, messages des bots acceptés par le schéma, aucune erreur journalisée, au moins une vue, chaque vue sérialisable, de 16 Ko au plus et en typographie française ;
 5. un parcours avec un humain muet et des bots seuls, sans blocage ;
 6. chaque joueur qui part puis revient en intro, au début du jeu, au milieu du jeu et aux résultats : pas d’annulation, classement complet ; puis un joueur parti pour de bon à chacun de ces moments : la partie avance ;
 7. des messages hostiles (nuls, énormes, imbriqués, `__proto__`…) envoyés par le moteur, puis directement à l’instance : jamais d’exception, rien de pollué ;
@@ -121,7 +121,7 @@ Tirées de ce que vérifient `verification.ts`, `schema.ts`, le banc et `design.
 **Déclaration refusée au démarrage du serveur** (`verifierDeclaration`, le message liste chaque problème) :
 
 - identifiant pas en kebab-case (`Tape_Taupe`, accent, plus de 40 caractères) ou déjà enregistré ;
-- `dureeMaxSecondes` inférieure à intro (15 s) + `dureeJeuSecondes` + résultats (15 s) ; `dureeJeuSecondes` hors de 30 à 900 ; `dureeMaxSecondes` au-delà de 930 ; `manches` hors de 1 à 12 ;
+- `dureeMaxSecondes` inférieure à intro (15 s) + `dureeJeuSecondes` + résultats (15 s) ; `dureeJeuSecondes` hors de 30 à 900 ; `dureeMaxSecondes` au-delà de 930 ; `manches` hors de 1 à 12 ;
 - `joueursMin` ou `joueursMax` hors de 3 à 8, ou `joueursMin` plus grand que `joueursMax` ;
 - `nom`, `regleEnUnePhrase`, `rappelEnUnePhrase` ou `regleDepartage` sans texte `fr` ;
 - `contrat` différent de 1, `absent` autre que `"dernier"` ou `"valeur_par_defaut"`, `besoins` inconnu, `retourAutorise` ou `contenuRenouvelable` non booléen.
@@ -137,17 +137,17 @@ Tirées de ce que vérifient `verification.ts`, `schema.ts`, le banc et `design.
 - espace normale ou absente avant « : ; ! ? », ou apostrophe droite, dans une déclaration ou dans une chaîne de vue qui contient une espace. Utiliser U+00A0 et ’ ;
 - état gardé hors de `creer` (variable de module) : le rejeu à graine identique diverge ;
 - `recevoir` qui lève une exception sur un message inattendu : le banc l’appelle aussi sans passer par le schéma. Valider entièrement le message, même avec un schéma ;
-- vue refusée (non sérialisable, plus de 16 Ko, non conforme à `vues`) : elle est journalisée comme erreur, et le banc exige zéro erreur.
+- vue refusée (non sérialisable, plus de 16 Ko, non conforme à `vues`) : elle est journalisée comme erreur, et le banc exige zéro erreur.
 
-**Messages refusés** (le joueur voit « Message invalide. ») : le schéma `messages` est strict. Un champ inconnu est refusé ; un champ facultatif doit figurer dans `facultatifs` ; `S.nombre` refuse `NaN` et l’infini, `S.entier` refuse un décimal. Au-delà de 2 Ko : « Message trop gros ou invalide. ». Au-delà de 10 messages par seconde et par joueur, le surplus est ignoré sans réponse.
+**Messages refusés** (le joueur voit « Message invalide. ») : le schéma `messages` est strict. Un champ inconnu est refusé ; un champ facultatif doit figurer dans `facultatifs` ; `S.nombre` refuse `NaN` et l’infini, `S.entier` refuse un décimal. Au-delà de 2 Ko : « Message trop gros ou invalide. ». Au-delà de 10 messages par seconde et par joueur, le surplus est ignoré sans réponse.
 
 **Phase qui ne se termine qu’au chrono** : le jeu attend `ctx.joueurs` ou les joueurs `connecte`. Il faut attendre `ctx.presents()`, qui exclut les absents et un bot en panne.
 
-**Entraînement qui ne finit pas** : le jeu compte ses manches avec une constante au lieu de `ctx.manches`, ou attend une durée. Le moteur coupe à 90 s et passe au vrai jeu ; le critère `entrainement` le refuse.
+**Entraînement qui ne finit pas** : le jeu compte ses manches avec une constante au lieu de `ctx.manches`, ou attend une durée. Le moteur coupe à 90 s et passe au vrai jeu ; le critère `entrainement` le refuse.
 
 **Minuteur qui ne se déclenche pas** : le moteur annule tous les minuteurs du jeu à chaque changement de sous-phase. Un minuteur posé dans `demarrerIntro` et voulu pendant le jeu doit être reposé dans `demarrerJeu`.
 
-**Compte à rebours faux** : affichez la fin de la manche en cours, bornée par `ctx.finJeuA()`, jamais « maintenant + durée déclarée » : le moteur peut raccourcir la phase. Côté web, `useCompteARebours(finA, maintenant)` ; dans une iframe, `hote.maintenant()`.
+**Compte à rebours faux** : affichez la fin de la manche en cours, bornée par `ctx.finJeuA()`, jamais « maintenant + durée déclarée » : le moteur peut raccourcir la phase. Côté web, `useCompteARebours(finA, maintenant)` ; dans une iframe, `hote.maintenant()`.
 
 **Tour annulé** :
 
@@ -158,10 +158,12 @@ Tirées de ce que vérifient `verification.ts`, `schema.ts`, le banc et `design.
 **Règles de design** (`design.ts`, `npm run test -w @blink/web`) :
 
 - `#FFD23F` (jaune du Blink) dans un mini-jeu ;
-- transition ou `@keyframes` sur autre chose que `transform` et `opacity` ;
-- texte de moins de 36 px dans un composant `Tele…` ou un fichier `tele*.css` ;
-- bouton de moins de 48 px dans un composant `Telephone…` ou un fichier `telephone*.css` ;
-- couleur, police, ombre ou rayon en dur : prendre un jeton de `apps/web/src/styles/tokens.css`.
+- transition ou `@keyframes` sur autre chose que `transform`, `translate`, `scale`, `rotate` et `opacity` ;
+- texte de moins de 36 px dans un composant `Tele…` ou un fichier `tele*.css` ;
+- bouton de moins de 48 px dans un composant `Telephone…` ou un fichier `telephone*.css` ;
+- couleur, police, ombre ou rayon en dur : prendre un jeton de `apps/web/src/styles/tokens.css` ;
+- rayon composé de plusieurs jetons, ou un jeton posé sur un seul coin : les jetons sont elliptiques, le navigateur jetterait la ligne ;
+- `color-mix`, que la télé ne connaît pas, hors d’un composant `Telephone…` ou d’un fichier `telephone*.css`.
 
 Les tailles de la télé et du téléphone ne se contrôlent qu’avec ces noms : appeler les composants `Tele…` et `Telephone…`. Le contrôle ne lit que les valeurs écrites en dur. Une ligne justifiée s’exempte avec le commentaire `design-ok: <raison>`, sur la ligne ou juste au-dessus. Dans une page HTML d’iframe, les règles de taille ne s’appliquent pas.
 
@@ -176,7 +178,7 @@ Exemption motivée : `biblio-ok: <raison>`.
 
 **Iframe** :
 
-- écran de repli après 10 s (« L’écran de ce mini-jeu ne répond pas » sur la télé, « Ce mini-jeu ne se charge pas » sur le téléphone) : la page n’a pas appelé `hote.pret()` (Godot : `BlinkMiniJeu.pret()`), ou a signalé une erreur ;
+- écran de repli après 10 s (« L’écran de ce mini-jeu ne répond pas » sur la télé, « Ce mini-jeu ne se charge pas » sur le téléphone) : la page n’a pas appelé `hote.pret()` (Godot : `BlinkMiniJeu.pret()`), ou a signalé une erreur ;
 - `envoyer` depuis la télé : ignoré, la télé n’envoie rien au serveur ;
 - son qui ne joue pas : le son doit figurer dans `sons` du manifeste, et seule la télé joue des sons ;
 - `fetch`, cookies ou `localStorage` vers le site : impossibles, l’iframe n’a pas d’origine. Tout ce dont le jeu a besoin passe par sa vue.

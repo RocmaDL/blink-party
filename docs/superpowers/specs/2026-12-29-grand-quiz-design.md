@@ -13,10 +13,11 @@ d’un même jeu, à côté de l’histoire, des maths, de la géographie, etc.
 ## Ce que voit la tablée
 
 - **Télé** : la question (un texte, un drapeau, un pays allumé sur une carte, un calcul, ou un nom de pays avec quatre drapeaux), sa
-  catégorie et son niveau, la barre de temps, qui a déjà répondu (sans dire quoi). Puis la révélation : la bonne réponse, qui l’avait,
+  catégorie, le temps en chiffres, qui a déjà répondu (sans dire quoi). Puis la révélation : la bonne réponse, qui l’avait,
   les points de chacun, le plus rapide marqué.
-- **Téléphone** : les quatre réponses en gros boutons (texte ou drapeau), puis « Réponse envoyée », puis juste ou faux avec ses points.
-- **Fin** : classement, et un tableau question par question (points de chacun), comme sur le site.
+- **Téléphone** : les quatre réponses en gros boutons (texte ou drapeau), la sienne reste marquée, puis juste ou faux avec ses points.
+- **Fin** : classement. Le tableau question par question a quitté la télé le 30 décembre 2026, avec la refonte de l’interface : trop
+  de chiffres pour un écran de fin. La vue l’envoie toujours (`tableau`).
 
 ## Décisions de Titouan
 
@@ -115,7 +116,7 @@ Dans un tirage, « Drapeaux » compte comme une catégorie (sens 1 ou 2 au hasar
 ## Contraintes
 
 - Contrat des mini-jeux v1 : `apps/server/src/mini-jeux/CLAUDE.md`, `docs/mini-jeux/normes.md`. Squelette par
-  `npm run nouveau-mini-jeu`, `BandeauTour` sur chaque écran, composants de la bibliothèque, vues ≤ 16 Ko, textes français
+  `npm run nouveau-mini-jeu`, `BandeauTour` sur chaque téléphone, composants de la bibliothèque, vues ≤ 16 Ko, textes français
   typographiés (espace insécable avant « : ; ! ? »).
 - Le mini-jeu ne lit aucun fichier : les questions sont des modules TypeScript importés par le module serveur.
 - Vitrine (`DESIGN.md` §10) : fiches des nouveaux assets (drapeaux, carte) et un scénario `/apercu` pour chaque écran nouveau.

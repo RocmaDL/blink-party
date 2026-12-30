@@ -114,7 +114,7 @@ async function ecouter(s, { port, secours }, id) {
       puissance += m?.puissance ?? 0;
       lecteurs += m?.lecteurs ?? 0;
     }
-    const ecran = await tele.evaluate(() => (document.querySelector(".hote-jeu h1, .hote-jeu h2, .hote-jeu .bp-bandeau, .hote-jeu, .tele-ecran")?.textContent ?? "").replace(/\s+/g, " ").slice(0, 90));
+    const ecran = await tele.evaluate(() => (document.querySelector(".hote-jeu__zone, .tele-ecran")?.textContent ?? "").replace(/\s+/g, " ").slice(0, 90));
     const db = Math.round(10 * Math.log10(puissance + 1e-12) * 10) / 10;
     mesures.push({ t: (Date.now() - debut) / 1000, db, lecteurs, sousPhase, ecran });
     // Une image de chaque silence : on voit à quel moment du jeu il tombe.

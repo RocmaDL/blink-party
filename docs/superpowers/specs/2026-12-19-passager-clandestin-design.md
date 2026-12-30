@@ -32,7 +32,7 @@ Le contrat a encore changé (`apps/server/src/mini-jeux/CLAUDE.md`, `docs/superp
 
 - **Une seule traversée.** Un mot, un passager tiré par `ctx.alea` parmi les présents, `declaration.manches = 3` manches au plus (`derniereManche(ctx, numero)`). Fini les traversées enchaînées, la dernière manche « points doublés » et la file des passagers. Le passager qui n’est pas démasqué à la dernière manche gagne.
 - **60 s par action** (`ACTION_MIN_MS`) : indices, vote, second vote après égalité et dernière chance. Chaque étape finit dès que tous les attendus ont joué (indices : 0,6 s après ; vote : 1 s après, pas avant le dévoilement des étiquettes ; dernière chance : dès le mot reçu). Fin affichée bornée par `ctx.finJeuA()`. Plus de planchers ni de place gardée pour la suite : `dureeJeuSecondes` vaut `dureeJeuManches(3, 248 s)` = 754 s, simple garde-fou. Personne ne répond : 374 s.
-- **Compte à rebours discret** (`<Minuteur discret>`, les 10 dernières secondes) et **`BandeauTour`** sur la télé et chaque téléphone : « Tout le monde joue » avec le compte pendant les indices et les votes, « Au tour de… » pendant la dernière chance, attente sinon.
+- **Compte à rebours discret** (`<Minuteur discret>`, les 10 dernières secondes) et **`BandeauTour`** sur chaque téléphone : « Tout le monde joue » pendant les indices et les votes, « Au tour de… » pendant la dernière chance, attente sinon. À la télé, les pions prennent une coche, et le bandeau ne paraît qu’à la dernière chance (30/12/2026).
 - **Entraînement** (`ctx.entrainement`) : une manche, durées courtes (indices 20 s, vote 25 s, second vote 15 s, dernière chance 12 s : 80 s au pire), en-tête « Essai : rien ne compte », aucun point.
 - **Points inchangés** : passager gagnant +3, chaque équipier +1 si l’équipage gagne, rien pour qui n’a rien envoyé.
 - **Départage enrichi.** Avec une seule traversée, un joueur parfait de l’équipage finissait à égalité avec les équipiers bots qui avaient bien voté, et le muet à égalité avec le passager perdant : les critères « bots-credibles » (90 %) n’étaient plus tenables. Après le plus de votes contre le vrai passager vient maintenant **le temps total mis à répondre** (indices et votes ; une action sans réponse compte pour toute sa durée), puis le tirage au sort. Texte : « À égalité : le plus de votes contre le vrai passager, puis les réponses les plus rapides. »
@@ -146,9 +146,9 @@ Statistiques renvoyées par joueur : `role`, `votesJustes`, `votesRecus`, `elimi
 
 ## 8. Écrans
 
-**Télé** (texte ≥ 36 px) : numéro de manche (1/3), minuteur, joueurs en jeu et éliminés, qui a envoyé (sans le contenu) pendant les indices ; indices de toutes les manches pendant le vote ; décompte des voix et rôle de l’éliminé à la révélation ; « Dernière chance » pendant que le passager tape ; jamais le mot avant les résultats.
+**Télé** (texte ≥ 36 px) : numéro de manche (1/3), minuteur, joueurs en jeu et éliminés, qui a envoyé (sans le contenu) pendant les indices ; indices de toutes les manches pendant le vote ; décompte des voix et rôle de l’éliminé à la révélation ; « S’il trouve le mot, il gagne » pendant que le passager tape ; jamais le mot avant les résultats.
 
-**Téléphone** (cibles ≥ 48 px) : rôle et mot rappelés en haut tout le long ; champ d’indice ; boutons de vote, un par joueur en jeu ; écran spectateur une fois éliminé ; champ de dernière chance pour le passager clandestin, écran d’attente pour les autres.
+**Téléphone** (cibles ≥ 48 px) : rôle et mot rappelés en haut, sauf une fois le vote donné (« Tu peux changer d’avis. ») ; champ d’indice ; boutons de vote, un par joueur en jeu ; écran spectateur une fois éliminé ; champ de dernière chance pour le passager clandestin, écran d’attente pour les autres.
 
 ```
 Téléphone, équipage, manche 2       Télé, vote de la manche 2

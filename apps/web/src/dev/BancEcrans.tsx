@@ -118,7 +118,7 @@ function Banc({ module, reglages }: { module: ModuleMiniJeu; reglages: Reglages 
   const pub = etatPublic(module, etat, hote.maintenant());
   if (tele) {
     return (
-      <div className="bp-tele" style={{ width: 1920, height: 1080, position: "relative", overflow: "hidden", background: "var(--c-outremer)" }}>
+      <div className="bp-tele" style={{ width: 1920, height: 1080, position: "relative", overflow: "hidden" }}>
         <HoteMiniJeu etat={pub} vue={vue} maintenant={maintenant} />
       </div>
     );

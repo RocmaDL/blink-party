@@ -76,14 +76,14 @@ export interface Jeton {
   groupe: string;
 }
 
-/** Jetons du premier bloc `:root` de tokens.css, avec le titre numéroté de leur partie. */
+/** Jetons du premier bloc `:root` de tokens.css, avec le titre numéroté de leur partie (sa première phrase). */
 export function lireJetons(css: string): Jeton[] {
   const bloc = css.slice(css.indexOf(":root"), css.indexOf("\n}", css.indexOf(":root")));
   const jetons: Jeton[] = [];
   let groupe = "";
   for (const ligne of bloc.split("\n")) {
     const titre = /^\s*(\d+)\.\s+(.+?)\s*$/.exec(ligne);
-    if (titre) groupe = titre[2]!;
+    if (titre) groupe = titre[2]!.split(/\.(?: |$)/)[0]!;
     const m = /^\s*(--[a-z0-9-]+)\s*:\s*([^;]+);/.exec(ligne);
     if (m) jetons.push({ nom: m[1]!, valeur: m[2]!.trim(), groupe });
   }
@@ -118,18 +118,21 @@ const FAMILLES: [RegExp, string][] = [
   [/-meme\b/, "Mini-jeu : Mème pas peur"],
   [/-sauter\b/, "Mini-jeu : Ça va sauter"],
   [/-trait\b/, "Mini-jeu : Trait pour trait"],
-  [/-balade\b/, "Mini-jeu : Balade mystère"],
+  [/-balade\b/, "Mini-jeu : Balade ministère"],
   [/-blind\b/, "Mini-jeu : Blind test"],
   [/-roulette\b/, "Mini-jeu : La roulette à tartes"],
   [/-pomme\b/, "Mini-jeu : Tout pour ma pomme"],
+  [/-passager\b/, "Mini-jeu : Passager clandestin"],
+  [/-quiz\b/, "Mini-jeu : Grand quiz"],
   [/-ordre\b/, "Ordre de passage"],
   [/-annonce-tour\b/, "Tour de jeu et carte"],
-  [/-(pause|annonce|erreur|connexion|reconnexion|retire|parti|ailleurs|introuvable|confie)\b/, "Pause, connexion, erreurs"],
+  [/-(pause|annonce|erreur|connexion|reconnexion|retire|parti|ailleurs|introuvable|confie|passer)\b/, "Pause, connexion, erreurs"],
   [/-(intro|clin)\b/, "Introduction et transitions"],
+  [/-film\b/, "Films de présentation"],
   [/-(lobby|profil|attente)\b/, "Lobby et attente"],
-  [/-(station|objet|graine)\b/, "Station et objets"],
+  [/-(station|objets?|graine|halte)\b/, "Station et objets"],
   [/-pari\b/, "Paris sur le dé"],
-  [/-(serre|lunette|pie|cueillette|attraction|duel|crepuscule|evenement|blink)\b/, "Lieux, duels, événements"],
+  [/-(serre|lunette|pie|cueillette|attraction|duel|crepuscule|evenement|blink|voix)\b/, "Lieux, duels, événements"],
   [/-(tour|mon|au|de|carte|cible|route|regarde)\b/, "Tour de jeu et carte"],
   [/-(recompenses|filants|bonus)\b/, "Récompenses et Blinks filants"],
   [/-(podium|fin)\b/, "Podium et fin"],

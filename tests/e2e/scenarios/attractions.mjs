@@ -207,7 +207,8 @@ async function jouer(s, { port, secours }, surRechargement) {
       for (const un of [rival, tour.qui]) await bouton(un, "Lancer le dé du duel").click().catch(() => undefined);
     },
     "Crépuscule et Citerne": async (tour) => {
-      await texte(tour.qui, /Tout compte double/);
+      // Après le rappel d’un événement, la phrase continue : « +8 sur le colis, au Potager, tout compte double. »
+      await texte(tour.qui, /tout compte double/i);
       await preparer(tour, { depart: "CN3", pieces: 10 });
       await secours("plateau", { citerne: 23 });
       await lancer(tour.qui, 1);

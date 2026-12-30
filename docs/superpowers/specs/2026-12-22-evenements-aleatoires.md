@@ -126,7 +126,7 @@ Un seul écran, commun aux deux événements à choix ; il se remplit avec `act
   (« Partager » / « 3 pièces, à coup sûr »). Aucune option n’est présélectionnée ni mise en avant.
 - Compte à rebours : `etat.phaseFinA`, comme pour une route.
 - Au toucher : envoi de `{ type: "repondre_evenement", option: id }`, une réponse et une seule. L’action redevient
-  `attente` ; tant que `etat.evenement.etape === "choix"`, afficher « C’est noté » et « 5 réponses sur 8 »
+  `attente` ; tant que `etat.evenement.etape === "choix"`, afficher « Regarde la télé » et une coche ; « 5 réponses sur 8 » ne se lit qu’au lecteur d’écran
   (`etat.evenement.repondu.length`, `etat.evenement.attendus`).
 - Pendant le tour, si `etat.evenement` existe et que son étape n’est pas `choix` : une ligne sous le titre des écrans
   « À toi » et « Au tour de… », avec `etat.evenement.rappel` (« Floraison : +4 pièces au Port »).

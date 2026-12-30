@@ -55,20 +55,20 @@ Si ça plante :
 
 ## Jouer depuis un téléphone
 
-Le son de la télé n’a plus de bouton à l’écran : le Capitaine le coupe ou le rétablit avec l’interrupteur « Son de la télé » (feuille des réglages du lobby, ou menu du bandeau en partie). Le **déblocage** du son reste un geste sur la télé : le navigateur interdit tout son avant un premier appui (clic, touche ou télécommande) sur la page. Pour s’en passer, lancer Chrome de la télé avec `--autoplay-policy=no-user-gesture-required` (contournement non vérifié ici). Les réglages du lobby (« 90 min · Fête · fin vers … ») restent affichés sur la télé.
+Le son de la télé n’a plus de bouton à l’écran : le Capitaine le coupe ou le rétablit avec l’interrupteur « Son de la télé » (feuille des réglages du lobby, ou menu du bandeau en partie). Le **déblocage** du son reste un geste sur la télé : le navigateur interdit tout son avant un premier appui (clic, touche ou télécommande) sur la page. Pour s’en passer, lancer Chrome de la télé avec `--autoplay-policy=no-user-gesture-required` (contournement non vérifié ici). Au lobby, seule l’heure de fin reste affichée sur la télé (« fin vers … ») ; la durée et l’esprit se lisent sur le téléphone du Capitaine.
 
-Le bandeau du téléphone contient un menu en haut à droite : inviter quelqu’un (dans le lobby), plein écran, changer son profil (dans le lobby) et quitter la partie. Un joueur qui quitte en cours de partie est remplacé par un bot. Dans le lobby, le Capitaine peut retirer un joueur depuis sa pastille. Un joueur n’apparaît à bord, sur la télé comme chez les autres, qu’après avoir appuyé sur « Embarquer ».
+Le bandeau du téléphone contient un menu en haut à droite : inviter quelqu’un (dans le lobby), plein écran, changer son profil (dans le lobby) et quitter la partie. Un joueur qui quitte en cours de partie est remplacé par un bot. Dans le lobby, le Capitaine peut retirer un joueur avec la croix, à côté de son pion. Un joueur n’apparaît à bord, sur la télé comme chez les autres, qu’après avoir appuyé sur « Embarquer ».
 
-**Inviter.** La pastille « + Inviter » ouvre une feuille avec un QR code, l’adresse, le code et les boutons WhatsApp, SMS et copier le lien.
+**Inviter.** Le bouton « Inviter », dans le lobby, ouvre une feuille avec un QR code, l’adresse, le code et les boutons WhatsApp, SMS et « Copier ».
 
-**Plein écran et installation.** Un petit bouton, visible dans le lobby, passe le téléphone en plein écran. On peut aussi ajouter Blink Party à l’écran d’accueil. Les limites, sur l’adresse IP locale en HTTP :
+**Plein écran et installation.** L’entrée « Plein écran » du menu ouvre une feuille ; son bouton « Passer en plein écran » le fait, sur Android. On peut aussi ajouter Blink Party à l’écran d’accueil. Les limites, sur l’adresse IP locale en HTTP :
 - Android : « Ajouter à l’écran d’accueil » crée un raccourci, sans l’invite d’installation de Chrome ni mode hors ligne. Le plein écran s’arrête si la page est rechargée en entier.
 - iPhone : aucun plein écran dans Safari. Seul l’ajout à l’écran d’accueil donne tout l’écran (Partager, puis « Sur l’écran d’accueil »).
 - Dans le navigateur intégré d’une autre application (lecteur de QR code, messagerie), ni l’un ni l’autre ne marche : ouvrez d’abord la page dans le navigateur.
 
 **Fixez l’IP du PC sur la box** (réservation d’adresse, ou bail DHCP fixe). Si l’adresse change, le raccourci installé sur un téléphone ne retrouve plus la télé.
 
-**Chargement de la télé.** À l’ouverture, la télé affiche un écran de chargement avec une barre de progression, puis le lobby apparaît quand le plateau Godot est prêt. Si le plateau ne répond pas au bout d’environ 25 s, le lobby s’affiche quand même avec un affichage de secours.
+**Chargement de la télé.** À l’ouverture, la télé affiche un écran de chargement où huit pions se réveillent un à un, puis le lobby apparaît quand le plateau Godot est prêt. Si le plateau ne répond pas au bout d’environ 25 s, le lobby s’affiche quand même avec un affichage de secours.
 
 ## Tester une partie courte
 

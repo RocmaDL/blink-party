@@ -136,7 +136,7 @@ rien ; les gains se multiplient, mise de 10 au plus, 80 pièces gagnées au plus
 
 ## 12. Téléphone
 
-Une demande d’action couvre l’écran : couleur du joueur, un titre (« À toi ! »), une phrase, un gros bouton, vibration et son. Textes de 16 px au moins,
+Une demande d’action couvre l’écran : couleur du joueur, la question en titre (« À toi ! » seulement pour mon tour, le dé d’ordre et le duel), un gros bouton, vibration et son. Textes de 16 px au moins,
 boutons de 56 px, contraste AA. La carte du parcours se pince, se déplace, et chaque case se touche pour dire ce qu’elle fait, qui est dessus et à combien
 de pas. Pas de fonction fermée visible.
 
