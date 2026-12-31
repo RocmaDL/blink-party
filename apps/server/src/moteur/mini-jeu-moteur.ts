@@ -6,7 +6,7 @@
 // L’entraînement a sa propre instance du module (`ctx.entrainement`, une seule manche, une autre graine). Son résultat, ses
 // souvenirs et ses départs sont jetés, puis une instance neuve joue le vrai jeu. Une instance remplacée ne peut plus rien
 // faire : ses vues, ses signaux et ses minuteurs sont sans effet (`Verrou`).
-import { JOUEURS_MIN, type IdJoueur, type VoteDePassage } from "@blink/shared";
+import { dureeMs, JOUEURS_MIN, type IdJoueur, type VoteDePassage } from "@blink/shared";
 import { REGISTRE_MINI_JEUX } from "../mini-jeux/index.js";
 import type { ContexteMiniJeu, JoueurMiniJeu, ModuleMiniJeu, ResultatMiniJeu } from "../mini-jeux/contrat.js";
 import { classerParScores, tirageAuSort } from "../mini-jeux/classement.js";
@@ -24,6 +24,42 @@ function avertirUneFois(cle: string, texte: string): void {
   if (avertis.has(cle)) return;
   avertis.add(cle);
   console.warn(texte);
+}
+
+/** Mini-jeux du registre jouables avec cette table : nombre de joueurs, et ce que la télé sait faire en ce moment. */
+function miniJeuxPossibles(p: Partie, nombreJoueurs: number): ModuleMiniJeu[] {
+  // Télé muette : un jeu qui a besoin du son (blind test) serait injouable, on ne le tire pas.
+  const capacites = p.s.sonTele === false ? CAPACITES_HOTE.filter((b) => b !== "audioTele") : CAPACITES_HOTE;
+  return [...REGISTRE_MINI_JEUX.values()].filter(
+    (m) => nombreJoueurs >= m.declaration.joueursMin && nombreJoueurs <= m.declaration.joueursMax && besoinsCouverts(m.declaration, capacites),
+  );
+}
+
+/**
+ * Assez de joueurs pour un mini-jeu ? Absent depuis un tour entier ou plus : il ne reviendra pas pendant ce mini-jeu. Sans
+ * lui, à trois, les autres joueraient toute la partie pour la voir annulée à la fin.
+ */
+function tableSuffisante(joueurs: readonly JoueurEtat[]): boolean {
+  return joueurs.filter((j) => j.estBot || j.connecte || j.toursAbsence === 0).length >= JOUEURS_MIN;
+}
+
+/**
+ * Entrée de `transition_mini_jeu` : le mini-jeu est tiré maintenant, pour que la roue de la télé s’arrête dessus. Rend la
+ * durée de la phase : avec une télé et au moins deux choix, la roue a le temps de tourner puis de montrer le résultat ;
+ * sinon, rien n’est ajouté.
+ */
+export function preparerMiniJeu(p: Partie): number {
+  const s = p.s;
+  const joueurs = p.joueursEnPriorite();
+  const module = tableSuffisante(joueurs) ? selectionnerMiniJeu(p, joueurs.length) : null;
+  s.roue = null;
+  if (!module) return p.durees.transitionMiniJeuMs;
+  const id = module.declaration.id;
+  const choix = miniJeuxPossibles(p, joueurs.length).map((m) => m.declaration.id);
+  if (!choix.includes(id)) choix.push(id); // imposé par `BLINK_MINI_JEU`
+  const tourne = p.teleConnectee && choix.length > 1;
+  s.roue = { tireId: id, choix, arretA: tourne ? p.horloge.maintenant() + dureeMs("roue_mini_jeu") : null };
+  return tourne ? dureeMs("roue_mini_jeu") + dureeMs("roue_resultat") : p.durees.transitionMiniJeuMs;
 }
 
 /**
@@ -45,11 +81,7 @@ export function selectionnerMiniJeu(p: Partie, nombreJoueurs: number): ModuleMin
       return m;
     }
   }
-  // Télé muette : un jeu qui a besoin du son (blind test) serait injouable, on ne le tire pas.
-  const capacites = p.s.sonTele === false ? CAPACITES_HOTE.filter((b) => b !== "audioTele") : CAPACITES_HOTE;
-  const possibles = [...REGISTRE_MINI_JEUX.values()].filter(
-    (m) => nombreJoueurs >= m.declaration.joueursMin && nombreJoueurs <= m.declaration.joueursMax && besoinsCouverts(m.declaration, capacites),
-  );
+  const possibles = miniJeuxPossibles(p, nombreJoueurs);
   if (possibles.length === 0) return null;
   const dernier = p.s.historiqueMiniJeux[p.s.historiqueMiniJeux.length - 1];
   const autres = possibles.filter((m) => m.declaration.id !== dernier);
@@ -128,13 +160,15 @@ export function versJoueurMiniJeu(j: JoueurEtat): JoueurMiniJeu {
 export function entrerMiniJeu(p: Partie): void {
   const s = p.s;
   const joueurs = p.joueursEnPriorite();
-  // Absent depuis un tour entier ou plus : il ne reviendra pas pendant ce mini-jeu. Sans lui, à trois, les autres joueraient
-  // toute la partie pour la voir annulée à la fin.
-  const attendus = joueurs.filter((j) => j.estBot || j.connecte || j.toursAbsence === 0).length;
-  const module = attendus < JOUEURS_MIN ? null : selectionnerMiniJeu(p, joueurs.length);
+  const suffisante = tableSuffisante(joueurs);
+  // Le tirage fait pour la roue tient tant que la table peut encore le jouer ; sinon (départ, son coupé), on retire.
+  const tire = s.roue?.tireId;
+  s.roue = null;
+  const annonce = tire === undefined ? undefined : miniJeuxPossibles(p, joueurs.length).find((m) => m.declaration.id === tire);
+  const module = !suffisante ? null : (annonce ?? selectionnerMiniJeu(p, joueurs.length));
   if (!module) {
     // Aucun mini-jeu jouable : le tour est traité comme annulé.
-    if (attendus < JOUEURS_MIN) p.evenement({ type: "message", texte: "Il manque un joueur\u00A0: pas de mini-jeu ce tour-ci." });
+    if (!suffisante) p.evenement({ type: "message", texte: "Il manque un joueur\u00A0: pas de mini-jeu ce tour-ci." });
     s.miniJeu = { id: "aucun", numero: s.historiqueMiniJeux.length + 1, graine: 0, sousPhase: "resultats", participants: joueurs.map((j) => j.id), departs: [], classement: null, annule: true, faitsMarquants: [] };
     p.aller("recompenses");
     return;

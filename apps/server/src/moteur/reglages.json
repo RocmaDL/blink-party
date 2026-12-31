@@ -361,7 +361,13 @@
     },
     "pousses": {
       "peage": 5,
-      "par_joueur": 2
+      "stades": [
+        3,
+        5,
+        8
+      ],
+      "par_joueur": 2,
+      "par_joueur_des_5": 1
     },
     "lunette": {
       "prix": 10

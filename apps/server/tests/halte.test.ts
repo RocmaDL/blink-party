@@ -1,5 +1,5 @@
 // Les questions posées à un pion en chemin (docs/superpowers/specs/2026-12-28-retours-soiree.md, §3, §4 et §7) : acheter ou
-// laisser le Blink, entrer ou passer devant une Station et une attraction, et l’objet regardé à la Station.
+// laisser le Blink, entrer ou passer devant une Station et une attraction, et le secret des achats.
 import type { IdJoueur, LieuHalte } from "@blink/shared";
 import { describe, expect, it } from "vitest";
 import { parserAction } from "../src/moteur/actions.js";
@@ -219,35 +219,30 @@ describe("à la Station", () => {
     avancerJusqua(banc, () => banc.partie.s.station?.ouverte === true, 60_000, 50);
     return banc;
   }
-  const regarder = (banc: Banc, id: IdJoueur, objet: unknown): void => banc.partie.agir(id, { type: "station_regarder", objet } as Parameters<Banc["partie"]["agir"]>[1]);
-
-  it("l’objet regardé sur le téléphone se voit à la télé, et s’efface à la fermeture", () => {
+  it("ce que l’acheteur regarde ne quitte pas son téléphone : la table découvre un paquet fermé", () => {
     const banc = station();
     const p = banc.partie;
-    expect(p.etatPublic().station?.regarde ?? null).toBeNull();
-    const [premier, second] = p.s.station!.offres.map((o) => o.objet);
-    regarder(banc, "j1", premier);
-    expect(banc.rec.etats.at(-1)?.station?.regarde).toBe(premier);
-    regarder(banc, "j1", second);
-    expect(p.etatPublic().station?.regarde).toBe(second);
-    regarder(banc, "j1", null);
-    expect(p.etatPublic().station?.regarde ?? null).toBeNull();
-    regarder(banc, "j1", premier);
-    p.agir("j1", { type: "station_fermer" });
-    expect(p.s.station?.regarde ?? null).toBeNull();
+    expect(() => parserAction({ type: "station_regarder", objet: p.s.station!.offres[0]!.objet })).toThrow();
+    // Tout ce que les autres reçoivent de la boutique : l’étal et qui s’y trouve.
+    expect(Object.keys(p.etatPublic().station!).sort()).toEqual(["fenetreFinA", "offres", "presents"]);
   });
 
-  it("seulement l’acheteur, et seulement un objet en vente ; regarder ne coûte rien et ne relance pas l’attente", () => {
+  it("l’achat se sait, pas l’objet", () => {
     const banc = station();
     const p = banc.partie;
-    const attente = p.etatPublic().attente;
-    banc.horloge.avancer(5000);
-    const pieces = j(banc, "j1").pieces;
-    regarder(banc, "j1", p.s.station!.offres[0]!.objet);
-    expect(p.etatPublic().attente).toEqual(attente);
-    expect(j(banc, "j1").pieces).toBe(pieces);
-    expect(() => regarder(banc, "j2", p.s.station!.offres[0]!.objet)).toThrow();
-    expect(() => regarder(banc, "j1", "graine")).toThrow(/pas proposé/);
-    expect(() => parserAction({ type: "station_regarder", objet: 12 })).toThrow();
+    j(banc, "j1").pieces = 60;
+    const objet = p.s.station!.offres[0]!.objet;
+    p.agir("j1", { type: "station_acheter", objet });
+    // Pas encore réglé : rien ne bouge pour la table, même pas le stock.
+    expect(p.etatPublic().station!.offres.find((o) => o.objet === objet)!.stock).toBe(2);
+    const etal = p.etatPublic().station!.offres;
+    p.agir("j1", { type: "station_fermer" });
+    expect(j(banc, "j1").inventaire).toContain(objet);
+    // Réglé : le serveur compte l’exemplaire parti, la table voit toujours le même étal.
+    expect(p.s.station!.offres.find((o) => o.objet === objet)!.stock).toBe(1);
+    expect(p.etatPublic().station!.offres.map((o) => o.stock)).toEqual(etal.map((o) => o.stock));
+    const gagne = banc.rec.evenements.filter((e) => e.type === "objet_gagne" && e.joueurId === "j1");
+    expect(gagne).toHaveLength(1);
+    expect(JSON.stringify(gagne)).not.toContain(objet);
   });
 });

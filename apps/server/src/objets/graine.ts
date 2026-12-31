@@ -1,11 +1,10 @@
-import { REGLAGES } from "../moteur/reglages.js";
 import type { ModuleObjet } from "./contrat.js";
 
 /** Vendue à la Serre seulement (`hors_station` dans reglages.json), jamais offerte. */
 export const graine: ModuleObjet = {
   id: "graine",
   nom: "Graine",
-  description: `Plante une Pousse sur ta case, bleue ou rouge : qui passe dessus te verse ${REGLAGES.attractions.pousses.peage} pièces.`,
+  description: "Plante une Pousse sur ta case, bleue ou rouge : qui passe dessus te paie.",
   couche: 4,
   cible: "aucune",
   jouable: ({ api, utilisateur }) => api.empechementPousse(utilisateur.position),

@@ -16,7 +16,8 @@ import type { Horloge } from "../moteur/horloge.js";
 import { ErreurJeu } from "../moteur/erreurs.js";
 import { parserAction } from "../moteur/actions.js";
 import { vueMiniJeuCourante } from "../moteur/mini-jeu-moteur.js";
-import { Partie, type EcouteurPartie, type OptionsPartie } from "../moteur/partie.js";
+import { PLATEAU_PAR_DEFAUT, Partie, type EcouteurPartie, type OptionsPartie } from "../moteur/partie.js";
+import { graphePourPlateauId } from "../moteur/plateau.js";
 import { basculerPause } from "../moteur/secours.js";
 import { oublierSouvenirs } from "../moteur/souvenirs-moteur.js";
 import type { EtatMoteur } from "../moteur/types.js";
@@ -137,7 +138,7 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
         this.teleCreatriceAttendue = options?.role === "tele";
         const code = await codeLibre();
         this.roomId = code;
-        this.partie = new Partie({ code, horloge: deps.horloge, ecouteur, ...deps.optionsPartie });
+        this.partie = new Partie({ code, horloge: deps.horloge, ecouteur, plateau: graphePourPlateauId(PLATEAU_PAR_DEFAUT) ?? undefined, ...deps.optionsPartie });
         this.partie.transaction(() => this.partie.snapshot());
       }
       deps.parties?.set(this.roomId, this.partie);
@@ -222,11 +223,12 @@ export function creerClasseSalle(deps: DependancesSalle): new () => Room {
       });
       quand("reglages", (_c, id, m) => {
         if (!estObjet(m)) throw new ErreurJeu("message_invalide", "Message de réglages invalide.");
-        if (m["dureeMinutes"] === undefined && m["preset"] === undefined && m["sonTele"] === undefined && m["introduction"] === undefined) throw new ErreurJeu("message_invalide", "Message de réglages invalide.");
+        if (["dureeMinutes", "preset", "sonTele", "introduction", "plateau"].every((cle) => m[cle] === undefined)) throw new ErreurJeu("message_invalide", "Message de réglages invalide.");
         if (m["dureeMinutes"] !== undefined) this.partie.definirDuree(id, m["dureeMinutes"]);
         if (m["preset"] !== undefined) this.partie.definirPreset(id, m["preset"]);
         if (m["sonTele"] !== undefined) this.partie.definirSonTele(id, m["sonTele"]);
         if (m["introduction"] !== undefined) this.partie.definirIntroduction(id, m["introduction"]);
+        if (m["plateau"] !== undefined) this.partie.definirPlateau(id, m["plateau"]);
       });
       quand("bot:ajouter", (_c, id) => this.partie.ajouterBot(id));
       quand("bot:retirer", (_c, id) => this.partie.retirerBot(id));

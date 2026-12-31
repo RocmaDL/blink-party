@@ -9,6 +9,10 @@ const AU_QUARTIER: Record<QuartierPlateau, string> = {
   port: "au Port",
   verger: "au Verger",
   clairiere: "à la Clairière",
+  grue: "au quai de la Grue",
+  lanternes: "au quai des Lanternes",
+  caisses: "au quai aux Caisses",
+  jetee: "sur la Jetée",
 };
 
 /** « au Port », « à l’Observatoire ». */

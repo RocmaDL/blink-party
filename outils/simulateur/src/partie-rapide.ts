@@ -1,6 +1,6 @@
 // Une partie entière en quelques secondes : le vrai moteur dans ce processus, une horloge simulée, et les mêmes faux
 // téléphones que par le réseau. Sert aux essais (apps/server/tests/parties-completes.test.ts) et à l’équilibre (equilibre.ts).
-import type { DureeMinutes, IdJoueur, MessagesClient } from "@blink/shared";
+import type { ChoixPlateau, DureeMinutes, IdJoueur, MessagesClient } from "@blink/shared";
 import { parserAction } from "../../../apps/server/src/moteur/actions.js";
 import { Alea } from "../../../apps/server/src/moteur/alea.js";
 import { ErreurJeu } from "../../../apps/server/src/moteur/erreurs.js";
@@ -20,6 +20,8 @@ export interface OptionsPartieRapide {
   bots?: number;
   /** Durée choisie dans le lobby (`DUREES_MINUTES`). */
   dureeMinutes?: DureeMinutes;
+  /** Plateau choisi par le Capitaine. Absent : les 78 cases, celui de `new Partie` sans option. */
+  plateau?: ChoixPlateau;
   tele?: ModeTele;
   caractere?: Partial<Caractere>;
   /** Téléphones coupés puis revenus, dans la partie. */
@@ -125,6 +127,7 @@ export function jouerPartieRapide(o: OptionsPartieRapide): Resume {
       tele.arriver();
     }
     if (o.dureeMinutes !== undefined) partie.definirDuree(capitaine, o.dureeMinutes);
+    if (o.plateau !== undefined) partie.definirPlateau(capitaine, o.plateau);
     partie.lancer(capitaine);
     if (o.tours !== undefined) partie.s.toursTotal = Math.min(partie.s.toursTotal, o.tours);
     controle.recevoirEtat(partie.etatPublic(), horloge.maintenant());

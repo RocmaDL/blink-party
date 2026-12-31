@@ -4,7 +4,7 @@
 import { dureeMs, type Evenement } from "@blink/shared";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { HorlogeSimulee } from "../src/moteur/horloge.js";
-import { CASE_PREMIER_BLINK, Partie } from "../src/moteur/partie.js";
+import { Partie } from "../src/moteur/partie.js";
 import { GRAPHE } from "../src/moteur/plateau.js";
 import { REGLAGES, dureeTourSecondes, type Reglages } from "../src/moteur/reglages.js";
 import type { EtatMoteur } from "../src/moteur/types.js";
@@ -249,13 +249,14 @@ describe("remise à zéro des restes de la partie précédente", () => {
 });
 
 describe("premier Blink", () => {
-  it(`est posé sur ${CASE_PREMIER_BLINK} sur le Potager de Saturne`, () => {
-    expect(GRAPHE.emplacementsBlink).toContain(CASE_PREMIER_BLINK);
-    expect(REGLAGES.blink.initial).toBe(CASE_PREMIER_BLINK);
+  it("est posé sur P11 sur le Potager de Saturne, comme dans l’ancienne simulation", () => {
+    expect(GRAPHE.plateau.premierBlink).toBe("P11");
+    expect(GRAPHE.emplacementsBlink).toContain("P11");
+    expect(REGLAGES.blink.initial).toBe("P11");
     for (const graine of [1, 2, 3, 42]) {
       const banc = creerBanc({ humains: 3, graine, partie: { botsActifs: false, plateau: GRAPHE } });
       banc.partie.lancer(banc.capitaine);
-      expect(banc.partie.s.caseBlink).toBe(CASE_PREMIER_BLINK);
+      expect(banc.partie.s.caseBlink).toBe("P11");
     }
   });
 

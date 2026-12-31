@@ -12,7 +12,7 @@ import type { JoueurEtat } from "./types.js";
 
 /** Tire l’offre du tour : `boutique.objets_proposes` objets (reglages.json) parmi ceux qui sont déjà en vente, 2 exemplaires chacun. */
 export function tirerOffre(p: Partie): { objet: IdObjet; stock: number; prixBase: number }[] {
-  const enVente = objetsEnVente(ouvertes(p));
+  const enVente = objetsEnVente(ouvertes(p), p.graphe.plateau);
   const actifs = [...REGISTRE_OBJETS.keys()].filter((o) => enVente.includes(o) && p.reglages.objets[o]?.actif !== false && !p.reglages.objets[o]?.hors_station);
   return p.rng
     .melanger(actifs)
@@ -88,7 +88,10 @@ export function offresPourJoueur(p: Partie, j: JoueurEtat): OffreStation[] {
   });
 }
 
-/** Offres montrées à la télé : prix de base, et prix après remise de rattrapage pour l’acheteur s’il y a droit. */
+/**
+ * Offres montrées à la télé : prix de base, et prix après remise de rattrapage pour l’acheteur s’il y a droit. Le stock publié est
+ * celui de l’ouverture : ce qui reste dirait quel objet vient d’être acheté. L’acheteur, lui, lit « Épuisé » sur son téléphone.
+ */
 export function offresPubliques(p: Partie): { objet: IdObjet; prix: number; stock: number; prixRemise?: number }[] {
   const station = p.s.station;
   if (!station) return [];
@@ -96,7 +99,8 @@ export function offresPubliques(p: Partie): { objet: IdObjet; prix: number; stoc
   const acheteur = id ? p.joueur(id) : undefined;
   return station.offres.map((o) => {
     const { prix, remise } = acheteur ? prixPourJoueur(p, acheteur, o.prixBase, acheteur.tour.valeurRattrapage) : { prix: o.prixBase, remise: 0 };
-    return { objet: o.objet, prix: o.prixBase, stock: o.stock, ...(remise > 0 ? { prixRemise: prix } : {}) };
+    const stock = p.s.offreTour.find((x) => x.objet === o.objet)?.stock ?? o.stock;
+    return { objet: o.objet, prix: o.prixBase, stock, ...(remise > 0 ? { prixRemise: prix } : {}) };
   });
 }
 
@@ -118,16 +122,6 @@ export function ouvrirFenetreStation(p: Partie): void {
   const station = p.s.station;
   if (!station) return;
   station.ouverte = true;
-  station.regarde = null;
-}
-
-/** L’acheteur regarde un objet sur son téléphone (null : plus aucun) : la télé le montre. */
-export function regarderStation(p: Partie, j: JoueurEtat, objet: IdObjet | null): void {
-  const station = p.s.station;
-  if (!station || !fenetreStationOuverte(p, j)) throw new ErreurJeu("hors_phase", "La boutique n’est pas ouverte pour toi.");
-  if (objet !== null && !station.offres.some((o) => o.objet === objet)) throw new ErreurJeu("objet_inconnu", "Cet objet n’est pas proposé.");
-  station.regarde = objet;
-  p.signaler();
 }
 
 export function acheterStation(p: Partie, j: JoueurEtat, objet: IdObjet): void {
@@ -161,7 +155,6 @@ export function fermerStation(p: Partie): void {
   if (!station?.ouverte) return;
   const avant = p.s.compteurEvenements;
   station.ouverte = false;
-  station.regarde = null;
   const ordre = new Map(p.s.ordrePriorite.map((id, i) => [id, i]));
   const presents = station.presents.map((id) => p.joueur(id)).sort((a, b) => (ordre.get(a.id) ?? 99) - (ordre.get(b.id) ?? 99));
   for (const j of presents) {

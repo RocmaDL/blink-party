@@ -8,13 +8,14 @@ import { annoncerCrepuscule } from "./crepuscule-moteur.js";
 import { deroulerEvenements, terminerEvenementPasse, verifierReponses } from "./evenements-moteur.js";
 import { annoncerNouveautes, estOuverte } from "./evolution-moteur.js";
 import { entrerBonusFin, entrerPodium } from "./fin-moteur.js";
-import { entrerMiniJeu } from "./mini-jeu-moteur.js";
+import { entrerMiniJeu, preparerMiniJeu } from "./mini-jeu-moteur.js";
 import { presenterNotion } from "./notions.js";
 import { entrerIntroduction } from "./introduction.js";
 import { entrerOrdrePassage } from "./ordre-passage.js";
 import { oublierParis, purgerParisAvance } from "./paris-avance-moteur.js";
 import type { Partie } from "./partie.js";
 import { jouerPresentation } from "./presentation-moteur.js";
+import { notionDeLaSerre, serreDesLeDepart } from "./pousses-moteur.js";
 import { entrerRecompenses } from "./recompenses.js";
 import { listeNavettesOuvertes } from "./route-moteur.js";
 import { tirerOffre } from "./station-moteur.js";
@@ -44,7 +45,7 @@ export function entrerPhase(p: Partie): void {
       break;
     case "transition_mini_jeu":
       purgerParisAvance(p);
-      p.minuterPhase(p.durees.transitionMiniJeuMs, () => p.aller("mini_jeu"));
+      p.minuterPhase(preparerMiniJeu(p), () => p.aller("mini_jeu"));
       break;
     case "mini_jeu":
       entrerMiniJeu(p);
@@ -119,6 +120,9 @@ function entrerAnnonceTour(p: Partie): void {
   // Une seule astuce par lot : les Blinks filants, à mi-partie puis à l’avant-dernier tour, passent avant le rattrapage.
   if (toursDeRappelFilants(s.toursTotal).includes(s.tour)) presenterNotion(p, "blinks_filants");
   else if (s.enRattrapage.length > 0 && remise) presenterNotion(p, "rattrapage");
+  else if (serreDesLeDepart(p)) presenterNotion(p, notionDeLaSerre(p));
+  // Des navettes ouvertes dès le départ, à Port-Brume : aucune nouveauté ne les annoncera non plus.
+  else if (s.tour === 1 && p.reglages.evolution.actif && listeNavettesOuvertes(p).length > 0) presenterNotion(p, "navette");
   // La télé joue le survol du plateau et les nouveautés, puis le Crépuscule à son premier tour, puis l’événement du tour s’il
   // y en a un, puis rejoint le premier joueur.
   attendreTele(p, p.idsDepuis(avant), dureeMs("debut_tour") + nouveautesMs, () => annoncerCrepuscule(p, () => montrerObjets(p)));

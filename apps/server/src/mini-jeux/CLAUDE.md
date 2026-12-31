@@ -59,7 +59,8 @@ pour chaque nouvel écran, la procédure de la bibliothèque pour un composant. 
   `avancementManche(ctx, numero)` pour les corser, `dureeJeuManches(manches, mancheMaxMs)` pour la déclaration.
 - **60 s au moins par action laissée au joueur** (`ACTION_MIN_MS`), et la manche s’arrête dès que tout le monde a répondu.
   Le compte à rebours ne se montre que dans les 10 dernières secondes (`<Minuteur discret>`). Seule exception : le temps
-  EST le jeu (mèche, extrait, bocal), avec sa raison dans `delaisCourts`.
+  EST le jeu (mèche, extrait, bocal), avec sa raison dans `delaisCourts`. « Balade ministère » le montre aussi du début à la
+  fin, à la demande de Rocma (29/12/2026).
 - **Entraînement** : la première fois, le moteur joue le film du jeu, puis une instance avec `ctx.entrainement === true`.
   Une seule manche, facile, en moins de 90 s, puis `ctx.signaler.jeuTermine()`. Son résultat, ses souvenirs et ses départs
   sont jetés, l’instance est détruite, et une instance neuve joue le vrai jeu. Rien n’y compte double.

@@ -5,6 +5,7 @@ import type { Astre, Couleur, DureeMinutes, IdObjet } from "./constantes.js";
 import type { IdNouveaute } from "./evolution.js";
 import type { ChoixPari, PariPrive, ParisAvancePrive, SelectionPari } from "./paris.js";
 import type { CoteTournesol } from "./plateau.js";
+import type { ChoixPlateau } from "./plateaux.js";
 
 export type IdJoueur = string;
 export type IdCase = string;
@@ -178,6 +179,13 @@ export interface EtatPublic {
   halte?: { joueurId: IdJoueur; lieu: LieuHalte; nom: string; caseId: IdCase } | null;
   /** Blink proposé (étape `blink`, avant la réponse). */
   blinkPropose?: { joueurId: IdJoueur; prix: number } | null;
+  /**
+   * Ajout : la roue des mini-jeux de la télé, pendant `transition_mini_jeu` seulement (absent ailleurs). Le serveur a déjà
+   * tiré : la roue montre `choix` (les mini-jeux jouables avec cette table, dans l’ordre du registre) et ne fait que
+   * s’arrêter sur `tireId`. `arretA` : heure du jeu (ms) où elle doit être posée ; null quand elle n’a pas à tourner
+   * (aucune télé à l’entrée de la phase, ou un seul mini-jeu possible). Rien d’autre du mini-jeu n’est publié avant `mini_jeu`.
+   */
+  roueMiniJeu?: { choix: { id: string; nom: string }[]; tireId: string; arretA: number | null };
   /** Au podium : dessins et mèmes gardés, à revoir sur `/souvenirs/<jeton>`. */
   souvenirs?: { jeton: string; nombre: number } | null;
   reglages: {
@@ -190,6 +198,11 @@ export interface EtatPublic {
     sonTele?: boolean;
     /** Ajout : introduction de début de partie (défaut `true`), réglée par le Capitaine dans le lobby. */
     introduction?: boolean;
+    /**
+     * Ajout : plateau choisi par le Capitaine au lobby. « hasard » : `plateau.id` donne celui qui a été tiré. Absent : partie
+     * commencée avant ce choix, sur son plateau d’origine.
+     */
+    plateau?: ChoixPlateau;
   };
   /** Étape de l’introduction, null hors phase. Depuis le 28/12/2026 : toujours `regles`, pendant le film `intro`. */
   introduction?: { etape: "regles" | "prets" | "visite"; prets: IdJoueur[] } | null;
@@ -212,6 +225,7 @@ export interface EtatPublic {
   classement: IdJoueur[];
   plateau: {
     id: string;
+    /** 0 : ce plateau n’a pas de navettes. */
     navetteOuverte: number;
     /**
      * Ajout : toutes les navettes ouvertes en ce moment, `navetteOuverte` en premier (les trois pendant le tour d’un
@@ -227,9 +241,9 @@ export interface EtatPublic {
     tournesol?: { cote: CoteTournesol; prix: number };
     /** Ajout : pièces dans la Citerne (case C0). S’arrêter pile dessus les gagne toutes. */
     citerne?: number;
-    /** Ajout : Pousses plantées par les joueurs. Passer dessus verse `peage` pièces au propriétaire. */
+    /** Ajout : Pousses plantées par les joueurs. Passer dessus verse son péage au propriétaire (`PoussePublique.peage`). */
     pousses?: PoussePublique[];
-    /** Ajout : ce que coûte une Pousse en ce moment (doublé au Crépuscule). */
+    /** Ajout : ce que coûterait une Pousse plantée maintenant (doublé au Crépuscule). Celles qui ont grandi coûtent plus. */
     peage?: number;
     /** Ajout : vrai pendant les derniers tours (bleues, rouges, péages et duels comptent double). */
     crepuscule?: boolean;
@@ -261,9 +275,16 @@ export interface EtatPublic {
   annoncesSecours?: string[];
 }
 
+/** Âge d’une Pousse : semis, pousse, citrouille. */
+export type StadePousse = 1 | 2 | 3;
+
 export interface PoussePublique {
   caseId: IdCase;
   joueurId: IdJoueur;
+  /** Ajout : son stade. Toujours 2 là où les Pousses ne grandissent pas. */
+  stade: StadePousse;
+  /** Ajout : ce qu’elle coûte à qui passe dessus en ce moment, Crépuscule compris. */
+  peage: number;
 }
 
 /** Ajout : attractions de quartier. Une case, une chose à y faire, en passant ou en s’arrêtant. */
@@ -313,7 +334,7 @@ export interface DuelPublic {
 }
 
 /** Ajout : quartier du plateau visé par un événement. */
-export type QuartierPlateau = "potager" | "observatoire" | "port" | "verger" | "clairiere";
+export type QuartierPlateau = "potager" | "observatoire" | "port" | "verger" | "clairiere" | "grue" | "lanternes" | "caisses" | "jetee";
 
 /** Ajout : événements du plateau (docs/superpowers/specs/2026-12-22-evenements-aleatoires.md). Liste extensible. */
 export type IdEvenement =
@@ -390,11 +411,13 @@ export interface PiegePublic {
   jusquAuTour: number;
 }
 
+/** L’étal, et rien de ce que l’acheteur regarde ou choisit : son achat est secret. */
 export interface StationPublic {
-  /** `prixRemise` (ajout) : prix payé par l’acheteur présent quand la remise de rattrapage s’applique. */
+  /**
+   * `stock` : celui de l’ouverture, jamais ce qui reste, qui trahirait l’achat. `prixRemise` (ajout) : prix payé par l’acheteur
+   * présent quand la remise de rattrapage s’applique.
+   */
   offres: { objet: IdObjet; prix: number; stock: number; prixRemise?: number }[];
-  /** Objet que l’acheteur regarde sur son téléphone, ou null. */
-  regarde?: IdObjet | null;
   /** Joueurs arrêtés à la Station ce tour-ci. */
   presents: IdJoueur[];
   /** Toujours null depuis le 28/12/2026 : l’acheteur prend son temps. */
@@ -495,8 +518,6 @@ export type ActionJoueur =
   | { type: "choisir_route"; direction: IdCase }
   | { type: "repondre_blink"; acheter: boolean }
   | { type: "repondre_halte"; entrer: boolean }
-  /** Objet que l’acheteur regarde à la Station, pour le montrer à la télé ; null : aucun. */
-  | { type: "station_regarder"; objet: IdObjet | null }
   | { type: "station_acheter"; objet: IdObjet }
   | { type: "station_fermer" }
   /** Ajout : choix de l’objet gratuit du gagnant d’un mini-jeu. */
@@ -610,7 +631,7 @@ export interface MessagesServeur {
 export interface MessagesClient {
   profil: { pseudo: string; astre: Astre; couleur: Couleur };
   /** `dureeMinutes` devient facultatif, `preset` est ajouté (facultatif) : au moins un des deux. Capitaine, lobby seulement. */
-  reglages: { dureeMinutes?: DureeMinutes; preset?: PresetPartie; sonTele?: boolean; introduction?: boolean };
+  reglages: { dureeMinutes?: DureeMinutes; preset?: PresetPartie; sonTele?: boolean; introduction?: boolean; plateau?: ChoixPlateau };
   "bot:ajouter": Record<string, never>;
   "bot:retirer": Record<string, never>;
   "joueur:retirer": { joueurId: IdJoueur };

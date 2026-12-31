@@ -47,7 +47,7 @@ Tous les paramètres sont dans `apps/server/src/moteur/reglages.json` et `packag
 | 39 | Événements à choix | Sans limite de temps | La table attend-elle longtemps le dernier vote ? | Le Capitaine passe |
 | 40 | Le Grand Tournesol (`attractions.tournesol.prix`) | 5 pièces | Le paie-t-on, et sait-on pourquoi ? | 3 |
 | 41 | La Citerne (`attractions.citerne`) | 10 au départ, 5 après l’avoir vidée, 40 au plus | La vise-t-on ? | 15 au départ |
-| 42 | La Serre et les Pousses (`objets.graine.prix`, `attractions.pousses.peage`) | Graine 5, péage 5 | Plante-t-on ? Le péage double du Crépuscule passe-t-il mal ? | Péage 3 |
+| 42 | La Serre et les Pousses (`objets.graine.prix`, `attractions.pousses.stades`) | Graine 5, péage 3, puis 5, puis 8 | Plante-t-on ? Une citrouille à 16 pièces au Crépuscule passe-t-elle mal ? | 3, 4, 6 |
 | 43 | La Lunette (`attractions.lunette.prix`) | 10 pièces | Sert-elle à rapprocher le Blink, ou à l’éloigner des autres ? | 15 |
 | 44 | La Cueillette (`attractions.cueillette.par_pomme`) | 3 pièces la pomme | S’arrête-t-on à temps ? Le jeu est-il attendu par les autres ? | 4 |
 | 45 | Le duel de dés (`attractions.duel.mise`) | 5 pièces | Trop de duels à 8 ? | 3 |

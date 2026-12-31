@@ -3,10 +3,9 @@
 import {
   CHOIX_PARI,
   MISE_COMBINE_MAX,
-  PLATEAU_ANNEAU_NAVETTES,
-  PLATEAU_POTAGER_SATURNE,
   SELECTIONS_MAX,
   TICKETS_MAX,
+  plateauParId,
   type ActionAttendue,
   type ActionJoueur,
   type ChoixPari,
@@ -32,7 +31,7 @@ const RESERVE = 8;
 
 /** Nombre de cases d’une case au Blink, comme on le compte sur la carte (sans les navettes, qui ouvrent et ferment). */
 function casesJusquAuBlink(etat: EtatPublic, de: IdCase): number {
-  const { liens } = etat.plateau.id === PLATEAU_ANNEAU_NAVETTES.id ? PLATEAU_ANNEAU_NAVETTES : PLATEAU_POTAGER_SATURNE;
+  const liens = plateauParId(etat.plateau.id)?.liens ?? [];
   const vues = new Set([de]);
   let bord = [de];
   for (let pas = 0; bord.length > 0; pas++) {
@@ -104,10 +103,9 @@ export function repondre(etat: EtatPublic, prive: EtatPrive, h: Hasard, essai = 
     case "station": {
       const garde = aGarder(etat, prive);
       const abordables = a.offres.filter((o) => o.achetable && pieces - o.prix >= garde);
-      const regarder: ActionJoueur[] = !simple && a.offres.length > 0 ? [{ type: "station_regarder", objet: h.choisir(a.offres).objet }] : [];
-      if (simple || a.achatsRestants <= 0 || abordables.length === 0 || !chance(h, 0.6)) return [...regarder, { type: "station_fermer" }];
+      if (simple || a.achatsRestants <= 0 || abordables.length === 0 || !chance(h, 0.6)) return [{ type: "station_fermer" }];
       const offre = h.choisir(abordables);
-      return [{ type: "station_regarder", objet: offre.objet }, { type: "station_acheter", objet: offre.objet }];
+      return [{ type: "station_acheter", objet: offre.objet }];
     }
     case "attraction": {
       // Souvent une réponse permise, parfois « passer » : la Cueillette repose sa question tant qu’on continue.

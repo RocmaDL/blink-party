@@ -1,6 +1,6 @@
 # 02. Économie
 
-Toutes les valeurs sont regroupées dans `apps/server/src/moteur/reglages.json` ; `simulation/reglages.json` en est la copie exacte, pour l’ancienne simulation (un essai du serveur vérifie que les deux disent la même chose). Règles revues le 28 décembre 2026 : `docs/superpowers/specs/2026-12-28-retours-soiree.md` fait foi. Ce sont des **valeurs de départ à valider à la partie de test**. La mesure repère les dérives grossières ; elle ne fixe pas un équilibre fin, car les bots ne jouent pas comme des gens. Ce document décrit le Potager de Saturne (78 cases et une place de départ, `05b-plateau-potager-saturne.md`), événements du plateau et attractions compris.
+Toutes les valeurs sont regroupées dans `apps/server/src/moteur/reglages.json` ; `simulation/reglages.json` en est la copie exacte, pour l’ancienne simulation (un essai du serveur vérifie que les deux disent la même chose). Règles revues le 28 décembre 2026 : `docs/superpowers/specs/2026-12-28-retours-soiree.md` fait foi. Ce sont des **valeurs de départ à valider à la partie de test**. La mesure repère les dérives grossières ; elle ne fixe pas un équilibre fin, car les bots ne jouent pas comme des gens. Ce document décrit l’ancien plateau, le Potager de Saturne de 78 cases (`05b-plateau-potager-saturne.md`), événements et attractions compris. **Les parties normales se jouent sur deux plateaux plus courts : leurs mesures sont dans `05c-deux-plateaux.md`.** Les valeurs ci-dessous sont communes aux trois.
 
 **Trois sources de chiffres.** « Mesure du 28 décembre » vaut pour le jeu d’aujourd’hui. « Mesure dans le vrai moteur » date du 22 décembre : achat d’office, prix par joueur, plateau ouvert d’un coup. Les tableaux de la partie « Ancienne simulation » datent d’avant la Clairière et les attractions : ils servent à comparer des leviers, pas à prévoir une partie.
 
@@ -16,7 +16,7 @@ Toutes les valeurs sont regroupées dans `apps/server/src/moteur/reglages.json`�
 | Case Cadeau | 1 objet au hasard parmi les objets gratuits ; si l’inventaire est plein, +3 pièces (`cases.cadeau_pieces_si_plein`) | |
 | Le Grand Tournesol (`attractions.tournesol.prix`) | 5 pièces pour le tourner | Coule dans la Citerne |
 | La Citerne (`attractions.citerne`) | 10 au départ, 5 après l’avoir vidée, 40 au plus | Reçoit les pièces perdues sur le plateau |
-| La Serre et les Pousses (`objets.graine.prix`, `attractions.pousses`) | Graine à 5, péage de 5, 2 Pousses par joueur | |
+| La Serre et les Pousses (`objets.graine.prix`, `attractions.pousses`) | Graine à 5 ; péage de 3, puis 5, puis 8 à chaque tour de table ; 2 Pousses par joueur, 1 dès 5 joueurs | Seulement au Potager de 29 cases. Sur l’ancien plateau, le péage reste à 5 |
 | La Lunette (`attractions.lunette.prix`) | 10 | Coule dans la Citerne |
 | La Pie (`attractions.pie`) | 5 pièces volées gratuitement ; un Blink coûte le prochain prix du voleur + 10 | |
 | La Cueillette (`attractions.cueillette`) | 6 pommes dont une véreuse, 3 pièces la pomme | |
@@ -96,6 +96,7 @@ Mesure de la simulation du 22 décembre 2026 (1 500 parties par ligne) : **99 �
 - Rien au premier ni au dernier tour, jamais deux fois le même dans une partie, un seul à la fois. Depuis le 28 décembre, ils attendent l’ouverture du Chaos : une partie en compte un ou deux.
 - Aucun événement ne donne ni ne prend de Blink, et une perte s’arrête à 0 pièce. Dès qu’un joueur a 3 Blinks (`blinks_max_pour_aide`), la promotion et le déménagement ne sont plus tirés.
 - Chacun se coupe seul (`evenements.liste.<id>.actif`), et tous ensemble avec `evenements.actif`.
+- Un plateau dit lesquels lui vont (`evenements` dans son fichier). Le Potager les a tous sauf Grand départ, faute de navettes. Port-Brume en a huit : ni Floraison, ni citrouille, ni Grand arrosage.
 
 **Effet mesuré avant le 28 décembre**, sur les mêmes parties jouées sans puis avec événements (1 500 par ligne) :
 
@@ -213,6 +214,8 @@ Ce qu’il faut en retenir :
 | Tour de table, plateau seul | 88,9 s | 111,3 s | 156,6 s | 202,3 s |
 
 ### Ce que font les attractions, en 90 minutes
+
+Mesuré sur l’ancien plateau, où une Pousse coûte toujours 5 pièces. Pour les Pousses qui grandissent : `05c-deux-plateaux.md`.
 
 | Mesure | 3 joueurs | 4 joueurs | 6 joueurs | 8 joueurs |
 | --- | ---: | ---: | ---: | ---: |

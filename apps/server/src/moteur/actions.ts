@@ -12,7 +12,7 @@ import { estChoixPari, parier, passerPari } from "./paris-moteur.js";
 import type { Partie } from "./partie.js";
 import { choisirObjetGratuit, jeterObjet, refuserObjetGratuit } from "./recompenses.js";
 import { choisirRoute } from "./route-moteur.js";
-import { acheterStation, fermerStationJoueur, regarderStation } from "./station-moteur.js";
+import { acheterStation, fermerStationJoueur } from "./station-moteur.js";
 import { lancerDeTour, verifierAttenteParis } from "./tour-joueur.js";
 import type { JoueurEtat } from "./types.js";
 
@@ -79,9 +79,6 @@ export function parserAction(brut: unknown): ActionJoueur {
     case "repondre_halte":
       if (typeof a["entrer"] !== "boolean") throw new ErreurJeu("message_invalide", INVALIDE);
       return { type: "repondre_halte", entrer: a["entrer"] };
-    case "station_regarder":
-      if (a["objet"] !== null && !estObjet(a["objet"])) throw new ErreurJeu("message_invalide", "Cet objet n’existe pas.");
-      return { type: "station_regarder", objet: a["objet"] };
     case "station_acheter":
     case "jeter_objet": {
       if (!estObjet(a["objet"])) throw new ErreurJeu("message_invalide", "Cet objet n’existe pas.");
@@ -116,8 +113,6 @@ export function executerAction(p: Partie, j: JoueurEtat, action: ActionJoueur): 
       return repondreBlink(p, j, action.acheter);
     case "repondre_halte":
       return repondreHalte(p, j, action.entrer);
-    case "station_regarder":
-      return regarderStation(p, j, action.objet);
     case "station_acheter":
       return acheterStation(p, j, action.objet);
     case "station_fermer":

@@ -6,19 +6,28 @@
 // code partagé et de reglages.json : un prix ou un palier qui change ne demande rien ici.
 import {
   OBJETS,
-  PLATEAU_ANNEAU_NAVETTES,
-  PLATEAU_POTAGER_SATURNE,
+  PLATEAU_POTAGER,
   RYTHME,
+  aMecanique,
+  nouveauteActive,
   nouveautesOuvertes,
+  objetExiste,
+  ouvertureDe,
+  palierDuels,
+  palierTournesol,
   pariGagnant,
+  plateauParId,
   tourNouveaute,
   typeVisible,
   type EtatPrive,
   type EtatPublic,
   type Evenement,
+  type IdAttraction,
   type IdCase,
   type IdJoueur,
+  type IdMecanique,
   type IdNouveaute,
+  type IdObjet,
   type Phase,
   type Plateau,
   type TypeCase,
@@ -106,6 +115,7 @@ const NOTIONS_ANNONCEES: Partial<Record<IdNouveaute, string[]>> = {
   boutique: ["station", "objets"],
   chaos: ["chaos"],
   attractions: ["duel"],
+  pie: ["duel"],
   final: ["crepuscule"],
 };
 
@@ -260,26 +270,44 @@ export class Controle {
   // ---------- Règles du moment ----------
 
   private get plateau(): Plateau {
-    return this.etat?.plateau.id === PLATEAU_ANNEAU_NAVETTES.id ? PLATEAU_ANNEAU_NAVETTES : PLATEAU_POTAGER_SATURNE;
+    return plateauParId(this.etat?.plateau.id) ?? PLATEAU_POTAGER;
   }
 
   /** Nouveautés qui doivent être ouvertes à ce tour ; undefined : le plateau n’évolue pas. */
   private ouvertes(tour: number): IdNouveaute[] | undefined {
     const e = this.etat;
-    return e?.plateau.nouveautes === undefined ? undefined : nouveautesOuvertes(tour, e.reglages.toursTotal);
+    return e?.plateau.nouveautes === undefined ? undefined : nouveautesOuvertes(tour, e.reglages.toursTotal, this.plateau);
   }
 
   private estOuverte(id: IdNouveaute, tour: number): boolean {
-    return this.ouvertes(tour)?.includes(id) ?? true;
+    return nouveauteActive(id, this.ouvertes(tour), this.plateau);
   }
 
   private exigerOuverte(id: IdNouveaute, tour: number, quoi: string): void {
     if (!this.estOuverte(id, tour)) this.anomalie("ferme_mais_actif", `${quoi} au tour ${tour}, alors que « ${id} » n’est pas ouvert`);
   }
 
+  /** Une attraction n’agit que si le plateau a sa case, et que son palier est ouvert. */
+  private exigerAttraction(id: IdAttraction, tour: number, quoi: string): void {
+    const type = id === "pie" ? "vol_blink" : id;
+    if (!this.plateau.cases.some((c) => c.type === type)) this.anomalie("mecanique_absente", `${quoi}, sur « ${this.plateau.id} »`);
+    const palier = ouvertureDe(type, this.plateau);
+    if (palier) this.exigerOuverte(palier, tour, quoi);
+  }
+
+  /** Un objet que ce plateau ne connaît pas (Clé de navette sans navettes, Graine sans Pousses) n’a rien à faire dans la partie. */
+  private exigerObjet(objet: IdObjet, ou: string): void {
+    if (!objetExiste(objet, this.plateau)) this.anomalie("mecanique_absente", `« ${objet} » ${ou}, sur « ${this.plateau.id} »`);
+  }
+
+  /** Une mécanique absente du plateau ne se voit nulle part. */
+  private exigerMecanique(id: IdMecanique, quoi: string): void {
+    if (!aMecanique(this.plateau, id)) this.anomalie("mecanique_absente", `${quoi}, sur « ${this.plateau.id} »`);
+  }
+
   private typeCase(id: IdCase | null, tour: number): TypeCase | null {
     const c = this.plateau.cases.find((x) => x.id === id);
-    return c ? typeVisible(c.type, this.ouvertes(tour)) : null;
+    return c ? typeVisible(c.type, this.ouvertes(tour), this.plateau) : null;
   }
 
   private prixPlein(): number {
@@ -382,12 +410,18 @@ export class Controle {
       if (j.pieces < 0 || !Number.isInteger(j.pieces)) this.anomalie("pieces_negatives", `${j.pseudo} a ${j.pieces} pièces`);
       if (j.blinks < 0 || j.blinks > blinksMax) this.anomalie("blinks_incoherents", `${j.pseudo} a ${j.blinks} Blinks`);
       if (j.nbObjets < 0 || j.nbObjets > reglages.inventaire_max) this.anomalie("objets_incoherents", `${j.pseudo} a ${j.nbObjets} objets`);
-      if (j.nbObjets > 0) this.exigerOuverte("boutique", e.tour, `${j.pseudo} a un objet`);
+      // Là où la Serre est ouverte dès le premier tour, une Graine arrive avant la boutique.
+      if (j.nbObjets > 0 && this.plateau.ouvreCases.serre !== undefined) this.exigerOuverte("boutique", e.tour, `${j.pseudo} a un objet`);
       if (enJeu && !this.plateau.cases.some((c) => c.id === j.position)) this.anomalie("case_incoherente", `${j.pseudo} est sur « ${j.position} »`);
       const prix = Math.max(1, this.prixPlein() - this.remise());
       if (enJeu && j.prixBlink !== undefined && j.prixBlink !== e.plateau.prixBlink - this.remise() && j.prixBlink !== prix) this.anomalie("prix_blink", `prix de ${j.pseudo} : ${j.prixBlink}, prix de la table : ${e.plateau.prixBlink}, remise ${this.remise()}`);
     }
     if (enJeu && !this.plateau.emplacementsBlink.includes(e.plateau.caseBlink)) this.anomalie("blink_mal_place", `Blink sur ${e.plateau.caseBlink}`);
+    if (e.plateau.tournesol) this.exigerMecanique("tournesol", "Tournesol dans l’état public");
+    if (e.plateau.citerne !== undefined) this.exigerMecanique("citerne", "Citerne dans l’état public");
+    if (e.plateau.pousses || e.plateau.peage !== undefined) this.exigerMecanique("pousses", "Pousses dans l’état public");
+    if (e.plateau.navettesOuvertes?.length) this.exigerMecanique("navettes", "navettes ouvertes dans l’état public");
+    for (const o of e.station?.offres ?? []) this.exigerObjet(o.objet, "en vente");
     const { citerne } = e.plateau;
     if (citerne !== undefined && (citerne < 0 || citerne > reglages.attractions.citerne.max)) this.anomalie("citerne_incoherente", `${citerne} pièces dans la Citerne`);
 
@@ -409,7 +443,8 @@ export class Controle {
     // Le plateau évolue : la bonne liste, et rien de fermé à l’écran.
     const attendues = this.ouvertes(e.tour);
     if (attendues && e.plateau.nouveautes?.join() !== attendues.join()) this.anomalie("nouveautes_fausses", `ouvertes : ${e.plateau.nouveautes?.join()} ; attendues au tour ${e.tour} : ${attendues.join()}`);
-    if (e.attraction || e.duel) this.exigerOuverte("attractions", e.tour, e.attraction ? "attraction montrée" : "duel montré");
+    if (e.attraction) this.exigerAttraction(e.attraction.id, e.tour, "attraction montrée");
+    if (e.duel) this.exigerOuverte(palierDuels(this.plateau), e.tour, "duel montré");
     if (e.station || e.halte?.lieu === "boutique") this.exigerOuverte("boutique", e.tour, "Station montrée");
     if (e.evenement) this.exigerOuverte("chaos", e.tour, `événement « ${e.evenement.id} »`);
     if (e.plateau.crepuscule) this.exigerOuverte("final", e.tour, "Crépuscule");
@@ -437,7 +472,8 @@ export class Controle {
     if (!e) return;
     if (p.inventaire.length > reglages.inventaire_max || p.inventaire.some((o) => !OBJETS.includes(o))) this.anomalie("objets_incoherents", `${this.nom(p.joueurId)} a en main : ${p.inventaire.join(", ")}`);
     const a = p.actionAttendue;
-    if (a?.type === "route" && a.choix.some((c) => c.prix)) this.exigerOuverte("attractions", e.tour, "Tournesol à payer sur une route");
+    if (a?.type === "route" && a.choix.some((c) => c.prix)) this.exigerOuverte(palierTournesol(this.plateau), e.tour, "Tournesol à payer sur une route");
+    for (const o of p.inventaire) this.exigerObjet(o, `en main (${this.nom(p.joueurId)})`);
     if (p.pari || p.parisAvance) this.exigerOuverte("paris", e.tour, `paris sur le téléphone de ${this.nom(p.joueurId)}`);
     if (p.parisAvance && e.joueurActifId === p.joueurId) this.anomalie("paris_a_son_tour", `${this.nom(p.joueurId)} voit l’onglet Paris pendant son tour`);
     const res = p.pari?.resultat;
@@ -495,7 +531,7 @@ export class Controle {
       case "nouveaute": {
         const n = (this.nouveautes[e.nouveaute] = (this.nouveautes[e.nouveaute] ?? 0) + 1);
         if (n > 1) this.anomalie("nouveaute_repetee", `« ${e.nouveaute} » annoncée ${n} fois`);
-        const attendu = tourNouveaute(e.nouveaute, this.etat?.reglages.toursTotal ?? 0);
+        const attendu = tourNouveaute(e.nouveaute, this.etat?.reglages.toursTotal ?? 0, this.plateau);
         if (e.tour !== attendu) this.anomalie("nouveautes_fausses", `« ${e.nouveaute} » annoncée au tour ${e.tour}, attendue au tour ${attendu}`);
         for (const notion of NOTIONS_ANNONCEES[e.nouveaute] ?? []) this.notion(notion).annoncees += 1;
         break;
@@ -514,7 +550,8 @@ export class Controle {
         this.de = null;
         break;
       case "objet_utilise":
-        this.exigerOuverte("boutique", e.tour, `objet « ${e.objet} » joué`);
+        if (e.objet !== "graine") this.exigerOuverte("boutique", e.tour, `objet « ${e.objet} » joué`);
+        this.exigerObjet(e.objet, "joué");
         this.objetsDuTour.add(e.objet);
         this.compterEvenement(`objet ${e.objet}`);
         break;
@@ -581,8 +618,8 @@ export class Controle {
         this.caseBlink = e.vers;
         break;
       case "objet_gagne": {
-        const cle = ({ station: "boutique", cadeau: "boutique", mini_jeu: "boutique", chaos: "chaos", evenement: "chaos", serre: "attractions" } as const)[e.source];
-        this.exigerOuverte(cle, e.tour, `objet reçu (${e.source})`);
+        if (e.source === "serre") this.exigerAttraction("serre", e.tour, "objet reçu (serre)");
+        else this.exigerOuverte(({ station: "boutique", cadeau: "boutique", mini_jeu: "boutique", chaos: "chaos", evenement: "chaos" } as const)[e.source], e.tour, `objet reçu (${e.source})`);
         this.compterEvenement(`objet reçu, ${e.source}`);
         break;
       }
@@ -595,17 +632,18 @@ export class Controle {
         if (e.donnees?.["temps"] === "annonce") this.compterEvenement(`événement ${String(e.donnees["id"])}`);
         break;
       case "tournesol":
+        this.exigerMecanique("tournesol", "le Tournesol tourne");
         if (e.joueurId) {
-          this.exigerOuverte("attractions", e.tour, "Tournesol payé");
+          this.exigerOuverte(palierTournesol(this.plateau), e.tour, "Tournesol payé");
           this.compterEvenement("Tournesol payé");
         }
         break;
       case "attraction":
-        this.exigerOuverte("attractions", e.tour, `attraction « ${e.attraction} »`);
+        this.exigerAttraction(e.attraction, e.tour, `attraction « ${e.attraction} »`);
         this.compterEvenement(`attraction ${e.attraction}`);
         break;
       case "duel":
-        this.exigerOuverte("attractions", e.tour, "duel");
+        this.exigerOuverte(palierDuels(this.plateau), e.tour, "duel");
         this.compterEvenement("duel");
         break;
       case "duel_resultat": {
@@ -621,11 +659,17 @@ export class Controle {
       case "citerne_videe":
       case "pousse":
         this.compterEvenement(e.type === "pousse" ? `pousse ${e.temps}` : e.type);
-        if (e.type !== "citerne_videe") this.exigerOuverte("attractions", e.tour, e.type);
+        if (e.type === "citerne_videe") this.exigerMecanique("citerne", "Citerne vidée");
+        else {
+          this.exigerMecanique("pousses", e.type);
+          this.exigerAttraction("serre", e.tour, e.type);
+        }
+        break;
+      case "citerne":
+        this.exigerMecanique("citerne", "des pièces coulent dans la Citerne");
         break;
       case "ordre_passage":
       case "rattrapage":
-      case "citerne":
       case "cueillette":
       case "pie":
       case "message":
@@ -662,7 +706,10 @@ export class Controle {
     const avant = liens.find((l) => l.de === e.de && l.vers === e.vers);
     const arriere = this.de?.demiTour ? liens.find((l) => l.de === e.vers && l.vers === e.de) : undefined;
     if (!avant && !arriere) this.anomalie("case_incoherente", `${s.pseudo} saute de ${e.de} à ${e.vers}, sans chemin entre les deux`);
-    if (avant?.navette !== undefined && !this.de?.demiTour) this.exigerOuverte("navettes", e.tour, "navette empruntée");
+    if (avant?.navette !== undefined && !this.de?.demiTour) {
+      this.exigerMecanique("navettes", "navette empruntée");
+      this.exigerOuverte("navettes", e.tour, "navette empruntée");
+    }
     const de = this.de;
     if (!de || de.joueurId !== e.joueurId) return this.anomalie("deplacement_faux", `${s.pseudo} avance sans avoir lancé son dé`);
     de.pas += 1;
@@ -831,7 +878,7 @@ export class Controle {
       if (avant && (avant.blinks < c.blinks || (avant.blinks === c.blinks && avant.pieces < c.pieces))) this.anomalie("classement_final", `${this.nom(avant.joueurId)} devant ${this.nom(c.joueurId)} à tort`);
     });
     if (this.ouvertes(e.tour)) {
-      const manquantes = nouveautesOuvertes(e.reglages.toursTotal, e.reglages.toursTotal).filter((id) => !this.nouveautes[id]);
+      const manquantes = nouveautesOuvertes(e.reglages.toursTotal, e.reglages.toursTotal, this.plateau).filter((id) => !this.nouveautes[id]);
       if (manquantes.length > 0) this.anomalie("nouveautes_fausses", `jamais annoncées : ${manquantes.join(", ")}`);
     }
   }

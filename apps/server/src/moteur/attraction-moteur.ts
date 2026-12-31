@@ -11,6 +11,7 @@ import { ErreurJeu } from "./erreurs.js";
 import { typeCase } from "./evolution-moteur.js";
 import { presenterNotion } from "./notions.js";
 import type { Partie } from "./partie.js";
+import { notionDeLaSerre, peagesPousse } from "./pousses-moteur.js";
 import { attendreTele } from "./synchro-tele.js";
 import { avancerEtape, entrerEtape, reprendreCourse } from "./tour-joueur.js";
 import type { AttractionEtat, JoueurEtat } from "./types.js";
@@ -21,6 +22,7 @@ function contexte(p: Partie, j: JoueurEtat, halte: AttractionEtat | null): Conte
     reglages: p.reglages.attractions,
     joueur: j,
     halte,
+    peagesPousse: peagesPousse(p),
     placesBlink: (quartier) => placesBlinkDuQuartier(p, quartier),
     deplacerBlink: (vers) => deplacerBlink(p, vers),
   };
@@ -52,7 +54,7 @@ export function entrerAttraction(p: Partie, j: JoueurEtat, m: ModuleAttraction):
   p.s.attraction = halte;
   halte.options = m.options(contexte(p, j, halte));
   p.evenement({ type: "attraction", joueurId: j.id, attraction: m.id, caseId: j.position ?? "" });
-  presenterNotion(p, m.id);
+  presenterNotion(p, m.id === "serre" ? notionDeLaSerre(p) : m.id);
   p.signaler();
   // La question ne s’ouvre qu’une fois l’arrivée jouée à la télé, et l’astuce lue s’il y en a une : un écran à la fois.
   attendreTele(p, p.idsDepuis(avant), dureeMs("attraction_arrivee"), () => poserQuestion(p));

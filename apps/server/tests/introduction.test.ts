@@ -218,8 +218,8 @@ describe("registre des notions", () => {
       expect(dureeNotion(id), id).toBeLessThanOrEqual(11_000);
       expect(n.rappel.split(" ").length, id).toBeLessThan(n.texte.split(" ").length);
     }
-    // Sans voix : 1 s et 0,25 s par mot, 7 s au plus.
-    expect(dureeRepliqueMs("inconnue", "un deux trois quatre")).toBe(2000);
+    // Sans voix : 2 s et 0,35 s par mot, 7 s au plus.
+    expect(dureeRepliqueMs("inconnue", "un deux trois quatre")).toBe(3400);
     expect(dureeRepliqueMs("inconnue", Array.from({ length: 40 }, () => "mot").join(" "))).toBe(7000);
   });
 

@@ -17,7 +17,7 @@ export function gainsPourNombre(p: Partie, n: number): number[] {
 
 /** Objets que l’on peut recevoir sans les acheter : la liste des réglages, limitée à ce que la Station vend déjà. */
 export function objetsGratuits(p: Partie): IdObjet[] {
-  const enVente = objetsEnVente(ouvertes(p));
+  const enVente = objetsEnVente(ouvertes(p), p.graphe.plateau);
   return (p.reglages.objets_gratuits as IdObjet[]).filter((o) => enVente.includes(o) && p.reglages.objets[o]?.actif && REGISTRE_OBJETS.has(o));
 }
 

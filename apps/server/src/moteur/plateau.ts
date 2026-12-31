@@ -2,7 +2,9 @@
 import {
   PLATEAU_ANNEAU_NAVETTES,
   PLATEAU_POTAGER_SATURNE,
+  aMecanique,
   navetteOuverteAuTour,
+  plateauParId,
   type CoteTournesol,
   type IdCase,
   type Plateau,
@@ -27,9 +29,6 @@ export class GraphePlateau {
   readonly emplacementsBlink: IdCase[];
   /** Vols directs d’un quai à l’autre : « P03>P24 » → numéro de la navette. */
   private readonly vols = new Map<string, number>();
-  /** Le plateau a une Clairière avec son Tournesol, et une Citerne. */
-  readonly aUnAiguillage: boolean;
-  readonly aUneCiterne: boolean;
   /** Distances depuis une case, calculées à la première demande : le plateau ne change jamais. */
   private readonly distances = new Map<string, Map<IdCase, number>>();
 
@@ -48,8 +47,6 @@ export class GraphePlateau {
       this.precedents.get(lien.vers)?.push({ vers: lien.de, navette: lien.navetteRetour ?? null, aiguillage: null });
     }
     this.emplacementsBlink = [...plateau.emplacementsBlink];
-    this.aUnAiguillage = plateau.liens.some((l) => l.aiguillage !== undefined);
-    this.aUneCiterne = plateau.cases.some((c) => c.type === "citerne");
   }
 
   type(id: IdCase): TypeCase {
@@ -78,9 +75,9 @@ export class GraphePlateau {
     return this.vols.has(`${de}>${vers}`);
   }
 
-  /** Le plateau a-t-il des navettes (cases suspendues ou vols directs) ? */
+  /** Le plateau a-t-il des navettes ? */
   aDesNavettes(): boolean {
-    return this.vols.size > 0 || this.ids.some((id) => this.navetteDeCase(id) !== null);
+    return aMecanique(this.plateau, "navettes");
   }
 
   /**
@@ -198,15 +195,9 @@ export { navetteOuverteAuTour };
 
 /** Renvoie le graphe d’un plateau sérialisé, ou null si son identifiant est inconnu. */
 export function graphePourPlateauId(id: string | undefined): GraphePlateau | null {
-  switch (id) {
-    case PLATEAU_POTAGER_SATURNE.id:
-      return new GraphePlateau(PLATEAU_POTAGER_SATURNE);
-    case PLATEAU_ANNEAU_NAVETTES.id:
-      return new GraphePlateau(PLATEAU_ANNEAU_NAVETTES);
-    default:
-      return null;
-  }
+  const plateau = plateauParId(id);
+  return plateau && new GraphePlateau(plateau);
 }
 
-/** Instance par défaut du plateau du jeu. */
+/** Plateau de `new Partie` sans option : les 78 cases, dont vivent les essais. La salle, elle, ouvre sur `potager`. */
 export const GRAPHE = new GraphePlateau(PLATEAU_POTAGER_SATURNE);

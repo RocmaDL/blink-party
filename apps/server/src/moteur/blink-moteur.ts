@@ -73,7 +73,7 @@ function ecartJoueurs(p: Partie, c: IdCase): number {
   return Math.min(99, ...p.s.joueurs.flatMap((j) => (j.position && !j.retire ? [p.graphe.distance(j.position, c)] : [])));
 }
 
-/** Aucune place à la bonne distance (jamais vu sur le Potager) : les emplacements les plus éloignés des joueurs. */
+/** Aucune place à la bonne distance, ce qui arrive à 8 joueurs sur les petits plateaux : les emplacements les plus loin des joueurs. */
 function placesLesPlusLoin(p: Partie): IdCase[] {
   const cases = p.graphe.emplacementsBlink.filter((c) => c !== p.s.caseBlink);
   const mieux = Math.max(...cases.map((c) => ecartJoueurs(p, c)));

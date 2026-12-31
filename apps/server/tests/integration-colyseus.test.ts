@@ -341,6 +341,18 @@ describe("serveur Colyseus : une Télé et trois joueurs", () => {
     cap.room.send("reglages", { dureeMinutes: 60, preset: "fete" });
     await attendre(() => tele.etat?.reglages.dureeMinutes === 60 && tele.etat.reglages.preset === "fete", "durée et préréglage");
 
+    // Le plateau : une salle s’ouvre sur le Potager, et le Capitaine en change. Au hasard, la télé sait aussitôt lequel est tiré.
+    expect(tele.etat).toMatchObject({ plateau: { id: "potager" }, reglages: { plateau: "potager" } });
+    cap.room.send("reglages", { plateau: "port-brume" });
+    await attendre(() => tele.etat?.plateau.id === "port-brume" && tele.etat.reglages.plateau === "port-brume", "Port-Brume diffusé");
+    cap.room.send("reglages", { plateau: "hasard" });
+    await attendre(() => tele.etat?.reglages.plateau === "hasard", "plateau au hasard");
+    expect(["potager", "port-brume", "potager-saturne"]).toContain(tele.etat?.plateau.id);
+    cap.room.send("reglages", { plateau: "potager-saturne" });
+    await attendre(() => tele.etat?.plateau.id === "potager-saturne" && tele.etat.reglages.plateau === "potager-saturne", "Grand Saturne diffusé");
+    cap.room.send("reglages", { plateau: "anneau-navettes" });
+    await attendre(() => cap.erreurs.some((e) => e.code === "plateau_invalide"), "plateau d’essai refusé");
+
     cap.room.send("reglages", { preset: "tournoi" });
     await attendre(() => cap.erreurs.some((e) => e.code === "preset_invalide"), "préréglage invalide");
     cap.room.send("reglages", {});

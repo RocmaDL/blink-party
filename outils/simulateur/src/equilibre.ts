@@ -2,6 +2,7 @@
 //
 //   npx tsx outils/simulateur/src/equilibre.ts                                   200 parties de 60 min, à 3, 4, 5, 6 et 8 joueurs
 //   npx tsx outils/simulateur/src/equilibre.ts --parties 50 --joueurs 4,8 --duree 90
+//   npx tsx outils/simulateur/src/equilibre.ts --plateau port-brume              sans l’option : les 78 cases d’avant
 //   npx tsx outils/simulateur/src/equilibre.ts --json /tmp/equilibre.json        garde aussi le résumé de chaque partie
 //
 // Un faux joueur choisit presque au hasard et répond en 1,5 à 6 s : les durées sont celles d’une table rapide, qui regarde tous
@@ -9,7 +10,7 @@
 import { fork } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { DUREES_MINUTES, JOUEURS_MAX, JOUEURS_MIN, type DureeMinutes } from "@blink/shared";
+import { DUREES_MINUTES, JOUEURS_MAX, JOUEURS_MIN, PLATEAUX_PROPOSES, type DureeMinutes } from "@blink/shared";
 import type { Resume } from "./controle.js";
 import { jouerPartieRapide } from "./partie-rapide.js";
 
@@ -17,6 +18,7 @@ interface Consigne {
   graine: number;
   joueurs: number;
   duree: DureeMinutes;
+  plateau: (typeof PLATEAUX_PROPOSES)[number] | null;
 }
 
 function lireOptions(args: string[]) {
@@ -27,17 +29,21 @@ function lireOptions(args: string[]) {
     if (!v || v.startsWith("--")) throw new Error(`Valeur manquante pour ${nom}`);
     return v;
   };
-  const connues = ["--parties", "--joueurs", "--duree", "--graine", "--processus", "--json"];
+  const connues = ["--parties", "--joueurs", "--duree", "--graine", "--processus", "--json", "--plateau"];
   const inconnue = args.find((a) => a.startsWith("--") && !connues.includes(a));
   if (inconnue) throw new Error(`Option inconnue : ${inconnue}. Options : ${connues.join(", ")}.`);
   const joueurs = valeur("--joueurs", "3,4,5,6,8").split(",").map(Number);
   if (joueurs.some((n) => !Number.isInteger(n) || n < JOUEURS_MIN || n > JOUEURS_MAX)) throw new Error(`--joueurs : de ${JOUEURS_MIN} à ${JOUEURS_MAX}, séparés par des virgules.`);
   const duree = DUREES_MINUTES.find((d) => String(d) === valeur("--duree", "60"));
   if (!duree) throw new Error(`--duree : ${DUREES_MINUTES.join(", ")} minutes.`);
+  const nom = valeur("--plateau", "");
+  const plateau = PLATEAUX_PROPOSES.find((p) => p === nom) ?? null;
+  if (nom && !plateau) throw new Error(`--plateau : ${PLATEAUX_PROPOSES.join(" ou ")}.`);
   return {
     parties: Number(valeur("--parties", "200")),
     joueurs,
     duree,
+    plateau,
     graine: Number(valeur("--graine", "1")),
     processus: Number(valeur("--processus", "2")),
     json: valeur("--json", ""),
@@ -181,12 +187,12 @@ function repartir(consignes: Consigne[], processus: number): Promise<{ consigne:
 if (process.argv.includes("--enfant")) {
   process.on("message", (m) => {
     const consigne = m as Consigne;
-    const resume = jouerPartieRapide({ graine: consigne.graine, joueurs: consigne.joueurs, dureeMinutes: consigne.duree });
+    const resume = jouerPartieRapide({ graine: consigne.graine, joueurs: consigne.joueurs, dureeMinutes: consigne.duree, ...(consigne.plateau ? { plateau: consigne.plateau } : {}) });
     process.send?.({ consigne, resume });
   });
 } else {
   const o = lireOptions(process.argv.slice(2));
-  const consignes = Array.from({ length: o.parties }, (_, i): Consigne => ({ graine: o.graine + i, joueurs: o.joueurs[i % o.joueurs.length] ?? 4, duree: o.duree }));
+  const consignes = Array.from({ length: o.parties }, (_, i): Consigne => ({ graine: o.graine + i, joueurs: o.joueurs[i % o.joueurs.length] ?? 4, duree: o.duree, plateau: o.plateau }));
   const faits = await repartir(consignes, o.processus);
   afficher(faits.map((f) => f.resume));
   if (o.json) writeFileSync(o.json, JSON.stringify(faits));

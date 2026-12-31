@@ -7,16 +7,16 @@ import { attendreTele } from "./synchro-tele.js";
 
 /** Premier tour du Crépuscule : l’ouverture de la nouveauté `final`. */
 export function premierTourDuSoir(p: Partie): number {
-  return Math.max(1, tourNouveaute("final", p.s.toursTotal));
+  return Math.max(1, tourNouveaute("final", p.s.toursTotal, p.graphe.plateau));
 }
 
-export function crepusculeActif(p: Partie): boolean {
-  return p.reglages.attractions.actif && p.s.toursTotal > 0 && p.s.tour >= premierTourDuSoir(p);
+export function crepusculeActif(p: Partie, tour = p.s.tour): boolean {
+  return p.reglages.attractions.actif && p.s.toursTotal > 0 && tour >= premierTourDuSoir(p);
 }
 
 /** Facteur appliqué aux montants qui doublent le soir, 1 sinon. */
-export function facteurDuSoir(p: Partie): number {
-  return crepusculeActif(p) ? p.reglages.attractions.crepuscule.facteur : 1;
+export function facteurDuSoir(p: Partie, tour = p.s.tour): number {
+  return crepusculeActif(p, tour) ? p.reglages.attractions.crepuscule.facteur : 1;
 }
 
 /** Annonce le Crépuscule à son premier tour, puis passe à la suite. Une reprise au même tour l’annonce de nouveau. */

@@ -55,7 +55,7 @@ describe("les dés à venir", () => {
   });
 
   it("rien avant le palier des paris, ni paris du moment ni paris d’avance", () => {
-    const palier = tourNouveaute("paris", 10);
+    const palier = tourNouveaute("paris", 10, PLATEAU_POTAGER_SATURNE);
     const avant = bancAvance({ tour: palier - 1 });
     expect(avance(avant, "j2")).toBeUndefined();
     expect(avant.partie.etatPrive("j2")!.pari).toBeUndefined();

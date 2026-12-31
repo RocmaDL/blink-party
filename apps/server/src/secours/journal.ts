@@ -42,7 +42,9 @@ export function decrireEvenement(p: Partie, e: Evenement): string {
     case "rattrapage":
       return e.description;
     case "tournesol": {
-      const cote = e.vers === "est" ? "l’Observatoire" : "le Verger";
+      const { liens, nomsRoutes } = p.graphe.plateau;
+      const regarde = liens.find((l) => l.aiguillage === e.vers);
+      const cote = (regarde && nomsRoutes?.[`${regarde.de}>${regarde.vers}`]?.replace(/^Vers /, "")) ?? "l’autre côté";
       return e.joueurId ? `${qui(e.joueurId)} tourne le Grand Tournesol vers ${cote}.` : `Le Grand Tournesol regarde ${cote}.`;
     }
     case "citerne":

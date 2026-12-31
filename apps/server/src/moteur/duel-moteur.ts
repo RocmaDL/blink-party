@@ -2,7 +2,7 @@
 // case. Les deux lancent un dé sur leur téléphone ; le plus petit verse la mise, ou ce qu’il a. Égalité : rien.
 //   duel annoncé (`duel_annonce`) → les deux dés, dans n’importe quel ordre, sans délai → résultat (`duel_des`) → fin.
 // L’étape attend deux joueurs, pas seulement le joueur actif (attente-moteur.ts).
-import { dureeMs, type ActionAttendue, type DuelPublic, type IdJoueur } from "@blink/shared";
+import { dureeMs, palierDuels, type ActionAttendue, type DuelPublic, type IdJoueur } from "@blink/shared";
 import { attendreDecision } from "./attente-moteur.js";
 import { facteurDuSoir } from "./crepuscule-moteur.js";
 import { ErreurJeu } from "./erreurs.js";
@@ -19,7 +19,7 @@ export function miseDuDuel(p: Partie): number {
 
 /** L’occupant défié par ce joueur qui vient de finir son lancer : le plus riche (à égalité, le mieux classé), ou null. */
 export function adversaireDuel(p: Partie, j: JoueurEtat): JoueurEtat | null {
-  if (!p.reglages.attractions.actif || !estOuverte(p, "attractions") || !j.tour.adeplace || j.tour.deplaceForce) return null;
+  if (!p.reglages.attractions.actif || !estOuverte(p, palierDuels(p.graphe.plateau)) || !j.tour.adeplace || j.tour.deplaceForce) return null;
   if (!j.position || p.graphe.type(j.position) === "depart") return null;
   const occupants = p.classement().filter((x) => x.id !== j.id && p.estActif(x) && x.position === j.position && !p.estVeille(x));
   const riche = occupants.sort((a, b) => b.pieces - a.pieces)[0];

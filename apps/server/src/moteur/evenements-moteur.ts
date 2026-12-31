@@ -4,7 +4,7 @@
 //   danger annoncé au tour d’avant → tirage et annonce → [choix, sans délai → résultat] → premier joueur.
 // Reprise après redémarrage : le point de reprise est l’entrée de la phase. L’annonce recommence, l’aléa sauvegardé
 // redonne le même événement, et le choix est reposé.
-import { dureeMs, tourNouveaute, type DonneesSceneEvenement, type EvenementPublic, type IdEvenement } from "@blink/shared";
+import { aEvenement, dureeMs, tourNouveaute, type DonneesSceneEvenement, type EvenementPublic, type IdEvenement } from "@blink/shared";
 import type { ContexteEvenement, ModuleEvenement, ResultatEvenement } from "../evenements/contrat.js";
 import { REGISTRE_EVENEMENTS } from "../evenements/index.js";
 import { attendreDecision, estAbsent } from "./attente-moteur.js";
@@ -24,7 +24,7 @@ import type { EvenementEtat, JoueurEtat } from "./types.js";
 /** Un événement est-il prévu au début de ce tour ? Le premier arrive avec les cases Chaos. */
 export function estTourEvenement(p: Partie, tour = p.s.tour): boolean {
   const r = p.reglages.evenements;
-  const premier = p.reglages.evolution.actif ? Math.max(r.premier_tour, tourNouveaute("chaos", p.s.toursTotal)) : r.premier_tour;
+  const premier = p.reglages.evolution.actif ? Math.max(r.premier_tour, tourNouveaute("chaos", p.s.toursTotal, p.graphe.plateau)) : r.premier_tour;
   if (!r.actif || tour < premier || (tour >= p.s.toursTotal && !r.dernier_tour)) return false;
   return (tour - premier) % Math.max(1, r.tous_les) === 0;
 }
@@ -47,7 +47,7 @@ function module(id: IdEvenement): ModuleEvenement {
   return m;
 }
 
-/** Événements qui peuvent être tirés maintenant : actifs, permis par les garde-fous, et pas encore vus si possible. */
+/** Événements qui peuvent être tirés maintenant : au goût du plateau, actifs, permis par les garde-fous, et pas encore vus si possible. */
 function candidats(p: Partie): ModuleEvenement[] {
   const r = p.reglages.evenements;
   const trop = Math.max(0, ...p.actifs().map((j) => j.blinks)) >= r.blinks_max_pour_aide;
@@ -55,7 +55,7 @@ function candidats(p: Partie): ModuleEvenement[] {
   const resteUnTour = p.s.tour < p.s.toursTotal;
   const permis = [...REGISTRE_EVENEMENTS.values()].filter((m) => {
     const reglage = r.liste[m.id];
-    return reglage?.actif === true && reglage.poids > 0 && !(m.aideBlink && trop) && !(m.danger && !resteUnTour);
+    return aEvenement(p.graphe.plateau, m.id) && reglage?.actif === true && reglage.poids > 0 && !(m.aideBlink && trop) && !(m.danger && !resteUnTour);
   });
   const vus = p.s.evenementsVus ?? [];
   const neufs = permis.filter((m) => !vus.includes(m.id));

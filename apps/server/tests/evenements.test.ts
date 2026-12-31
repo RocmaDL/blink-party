@@ -80,7 +80,7 @@ describe("tirage", () => {
     };
     expect(toursDe(8)).toEqual([5, 7]);
     expect(toursDe(12)).toEqual([8, 10]);
-    for (let total = 6; total <= 12; total++) expect(toursDe(total)[0], `${total} tours`).toBe(tourNouveaute("chaos", total));
+    for (let total = 6; total <= 12; total++) expect(toursDe(total)[0], `${total} tours`).toBe(tourNouveaute("chaos", total, PLATEAU_POTAGER_SATURNE));
   });
 
   it("plateau ouvert dès le départ : dès le deuxième tour", () => {
@@ -517,7 +517,7 @@ describe("parties entières avec des bots", () => {
       const annonces = scenes(banc).filter((d) => d.temps === "annonce");
       for (const d of annonces) vus.add(d.id);
       const tours = evenementsDe(banc, "scene").filter((e) => e.nom === "evenement" && (e.donnees as { temps?: string }).temps === "annonce").map((e) => e.tour);
-      const premier = tourNouveaute("chaos", banc.partie.s.toursTotal);
+      const premier = tourNouveaute("chaos", banc.partie.s.toursTotal, banc.partie.graphe.plateau);
       expect(tours.every((t) => t >= premier && (t - premier) % 2 === 0 && t < banc.partie.s.toursTotal)).toBe(true);
       expect(banc.rec.etats.every((e) => e.joueurs.every((j) => j.pieces >= 0 && j.blinks >= 0))).toBe(true);
       expect(banc.partie.s.fin?.classement).toHaveLength(n);

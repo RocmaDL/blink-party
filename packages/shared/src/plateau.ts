@@ -1,4 +1,13 @@
 import type { TypeCase } from "./constantes.js";
+import type { IdNouveaute } from "./evolution.js";
+import type { IdEvenement, QuartierPlateau } from "./protocole.js";
+
+/**
+ * Ce qu’un plateau peut avoir en propre. Une mécanique absente de `Plateau.mecaniques` ne se voit nulle part : ni télé, ni
+ * téléphone, ni voix, ni bot, ni objet.
+ */
+export const MECANIQUES = ["pousses", "tournesol", "citerne", "cueillette", "lunette", "navettes"] as const;
+export type IdMecanique = (typeof MECANIQUES)[number];
 
 /** Une case du plateau. x et y sont normalisés entre 0 et 1 (vue de dessus). */
 export interface CasePlateau {
@@ -8,7 +17,9 @@ export interface CasePlateau {
   y: number;
   emplacementBlink: boolean;
   z?: number;
-  quartier?: "potager" | "observatoire" | "port" | "verger" | "clairiere";
+  quartier?: QuartierPlateau;
+  /** Ajout : rotation de la case en degrés autour de la verticale, pour qu’elle suive le chemin (plateaux courbes). */
+  angle?: number;
 }
 
 /**
@@ -41,11 +52,39 @@ export interface Plateau {
   cases: CasePlateau[];
   liens: LienPlateau[];
   emplacementsBlink: string[];
+  /** Ajout : mécaniques de ce plateau (`aMecanique`). */
+  mecaniques: readonly IdMecanique[];
+  /**
+   * Ajout : place de chaque nouveauté dans la partie, de 0 (premier tour) à 1 (dernier tour). Une nouveauté absente n’arrive
+   * jamais ; si le plateau a pourtant de quoi la jouer (les navettes de Port-Brume), elle est là dès le premier tour.
+   */
+  ouverture: Partial<Record<IdNouveaute, number>>;
+  /** Ajout : nouveauté qui ouvre ce type de case. Absent : la case est ouverte dès le premier tour. */
+  ouvreCases: Partial<Record<TypeCase, IdNouveaute>>;
+  /** Ajout : événements qui vont à ce plateau (`aEvenement`). Absent : tous. */
+  evenements?: readonly IdEvenement[];
+  /** Ajout : case du premier Blink de la partie. Vide, ou hors de `emplacementsBlink` : tirée au hasard parmi eux. */
+  premierBlink: string;
   /**
    * Ajout : nom de chaque sortie d’un embranchement, « P02>B1a » → « Vers la Serre » (24 signes au plus), fourches à
    * reculons du Demi-tour comprises. Une seule source pour la flèche de la télé et le bouton du téléphone.
    */
   nomsRoutes?: Record<string, string>;
+}
+
+/** Ajout : ce plateau a-t-il cette mécanique ? */
+export function aMecanique(plateau: Plateau, id: IdMecanique): boolean {
+  return plateau.mecaniques.includes(id);
+}
+
+/** Ajout : cet événement peut-il arriver sur ce plateau ? Une citrouille géante n’a rien à faire sur un quai. */
+export function aEvenement(plateau: Plateau, id: IdEvenement): boolean {
+  return plateau.evenements === undefined || plateau.evenements.includes(id);
+}
+
+/** Ajout : les Pousses grandissent-elles ici ? Pas à Grand Saturne (78 cases), gardé tel quel : péage fixe. */
+export function poussesGrandissent(plateau: Plateau): boolean {
+  return aMecanique(plateau, "pousses") && plateau.id !== "potager-saturne";
 }
 
 /** Navette ouverte au tour donné (1, 2, 3, 1…), règle du plateau Anneau et navettes. */
@@ -64,10 +103,14 @@ export function navettesOuvertesAuTour(tour: number, combien: number): number[] 
 }
 
 /** Ajout : nom français d’un quartier, avec l’article, pour les textes visibles (« vers le Port »). */
-export const LIBELLE_QUARTIER: Record<NonNullable<CasePlateau["quartier"]>, string> = {
+export const LIBELLE_QUARTIER: Record<QuartierPlateau, string> = {
   potager: "le Potager",
   observatoire: "l’Observatoire",
   port: "le Port",
   verger: "le Verger",
   clairiere: "la Clairière",
+  grue: "le quai de la Grue",
+  lanternes: "le quai des Lanternes",
+  caisses: "le quai aux Caisses",
+  jetee: "la Jetée",
 };

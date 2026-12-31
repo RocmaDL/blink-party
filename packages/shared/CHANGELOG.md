@@ -2,6 +2,16 @@
 
 Toute modification doit rester compatible avec le web et le serveur. Noter ici la date, ce qui change et pourquoi.
 
+- 2026-12-29 (deux plateaux) : deux plateaux courts choisis au lobby. Conception : `docs/superpowers/specs/2026-12-29-deux-plateaux-design.md`.
+  - `Plateau` : `mecaniques`, `ouverture`, `ouvreCases`, `premierBlink` ; `CasePlateau.angle?`. `MECANIQUES`, `aMecanique(plateau, id)`. Chaque plateau dit ce qu’il a et quand ça s’ouvre ; `potager-saturne` porte les valeurs d’avant.
+  - `plateaux.ts` : `PLATEAUX`, `PLATEAUX_PROPOSES`, `ChoixPlateau`, `plateauParId(id)`. `potager-saturne` n’est plus proposé, mais reste chargeable.
+  - `EtatPublic.reglages.plateau?` et message `reglages { plateau? }` : le choix du Capitaine. « hasard » : `plateau.id` donne aussitôt le plateau tiré. Absent : partie commencée avant ce choix.
+  - `evolution.ts` : le plateau devient le dernier argument, obligatoire, de `tourNouveaute`, `nouveautesDuTour`, `nouveautesOuvertes`, `typeVisible`, `ouvertureDe` et `objetsEnVente`. `tourNouveaute` vaut `Infinity` si le plateau n’a pas cette nouveauté. `PLACE_NOUVEAUTE` disparaît. Ajouts : `nouveauteActive`, `palierDuels`, `palierTournesol`, `objetExiste`.
+  - `NOUVEAUTES` : ajout de `jardin` et `pie`. `QuartierPlateau` : ajout de `grue`, `lanternes`, `caisses`, `jetee`.
+  - `EtatPublic.plateau` : sans la mécanique, ni `tournesol`, ni `citerne`, ni `pousses`, ni `peage` ; `navettesOuvertes` vaut `[]`. Une nouveauté peut être jouable sans figurer dans `nouveautes` : elle est là dès le premier tour.
+  - La Pousse qui grandit : `PoussePublique` gagne `stade` (`StadePousse` : 1 semis, 2 pousse, 3 citrouille) et `peage`, ce qu’elle coûte en ce moment, Crépuscule compris. `plateau.peage` devient le prix d’une Pousse plantée maintenant. `poussesGrandissent(plateau)` : faux sur `potager-saturne`, où tout reste à 5 pièces, stade 2.
+  - `Plateau.evenements?` et `aEvenement(plateau, id)` : les événements qui vont à ce plateau. Absent : tous, comme sur `potager-saturne`.
+  - `VOIX[id].ms` devient facultatif : absent, aucune voix juste n’est enregistrée, la télé affiche le texte sans le dire. `dureeVoixMs` rend alors `null`. Nouvelles répliques : `nouveaute.jardin`, `nouveaute.pie`, `notion.pousse`, `notion.pousse.rappel`.
 - 2026-12-25 (paris sur le dé des autres) : ajouts uniquement, compatibles. Conception : `docs/superpowers/specs/2026-12-23-paris-sur-le-de.md`.
   - `paris.ts` : `CHOIX_PARI`, `BaremePari`, `MonPari`, `ResultatPari`, `PariPrive`, et les fonctions `pariGagnant`, `gainPari`, `allongeSerie`, communes au serveur et au téléphone.
   - `EtatPrive.pari?: PariPrive` : absent pour le joueur actif, un bot, et quand il n’y a pas de pari sur ce dé. `resultat` n’arrive qu’une fois le dé arrêté à la télé.

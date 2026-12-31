@@ -10,6 +10,7 @@ import { peutAcheterBlink, prixBlinkJoueur } from "./blink-moteur.js";
 import { ErreurJeu } from "./erreurs.js";
 import { NOTIONS } from "./notions.js";
 import type { Partie } from "./partie.js";
+import { notionDeLaSerre } from "./pousses-moteur.js";
 import { halteStation } from "./station-moteur.js";
 import { entrerEtape, entrerLieu, laisserBlink, prendreBlink, reprendreCourse } from "./tour-joueur.js";
 import type { HalteEtat, JoueurEtat } from "./types.js";
@@ -66,12 +67,13 @@ export function repondreHalte(p: Partie, j: JoueurEtat, entrer: boolean): void {
   reprendreCourse(p);
 }
 
-function descriptionHalte({ lieu }: HalteEtat): string {
-  return lieu === "boutique" ? "Des objets contre des pièces." : (NOTIONS[lieu]?.texte ?? "");
+function descriptionHalte(p: Partie, { lieu }: HalteEtat): string {
+  if (lieu === "boutique") return "Des objets contre des pièces.";
+  return NOTIONS[lieu === "serre" ? notionDeLaSerre(p) : lieu]?.texte ?? "";
 }
 
 export function actionHalte(p: Partie): ActionAttendue | null {
   const halte = p.s.halte;
   if (!halte) return null;
-  return { type: "halte", lieu: halte.lieu, nom: halte.nom, description: descriptionHalte(halte), enPassant: (p.s.pasRestants ?? 0) > 0 };
+  return { type: "halte", lieu: halte.lieu, nom: halte.nom, description: descriptionHalte(p, halte), enPassant: (p.s.pasRestants ?? 0) > 0 };
 }

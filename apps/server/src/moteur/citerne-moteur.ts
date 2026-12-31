@@ -1,12 +1,13 @@
 // La Citerne (case C0) : toutes les pièces perdues « vers la banque » y coulent (`ApiEffets.perdrePieces`, un seul point du
 // moteur), jusqu’à son maximum. S’arrêter pile dessus gagne tout. Un vol, un péage, un duel, un Blink ou un objet de la
 // Station ne passent pas par elle.
-import type { IdJoueur } from "@blink/shared";
+import { aMecanique, type IdJoueur } from "@blink/shared";
 import { presenterNotion } from "./notions.js";
 import type { Partie } from "./partie.js";
 
+/** Le plateau a-t-il une Citerne ? Sans elle, une pièce perdue est perdue pour de bon. */
 export function citerneActive(p: Partie): boolean {
-  return p.reglages.attractions.actif && p.graphe.aUneCiterne;
+  return p.reglages.attractions.actif && aMecanique(p.graphe.plateau, "citerne");
 }
 
 /** Des pièces perdues coulent dans la Citerne ; ce qui dépasse le maximum est perdu pour de bon. */

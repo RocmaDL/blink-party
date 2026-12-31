@@ -26,6 +26,7 @@ Aux mini-jeux, chaque faux joueur joue avec le bot du jeu (`module.bot`) : un mi
 ```sh
 npx tsx outils/simulateur/src/equilibre.ts                     # 200 parties, les chiffres pour régler l’équilibre
 npx tsx outils/simulateur/src/equilibre.ts --parties 50 --joueurs 4,8 --duree 90 --json /tmp/equilibre.json
+npx tsx outils/simulateur/src/equilibre.ts --plateau potager   # ou port-brume ; sans l’option, l’ancien plateau de 78 cases
 cd apps/server && npx vitest run tests/parties-completes.test.ts # parties entières, aucune anomalie permise
 ```
 

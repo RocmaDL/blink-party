@@ -2,6 +2,7 @@
 // dans les instantanés pour reprendre une partie après un redémarrage du serveur.
 import type {
   Astre,
+  ChoixPlateau,
   EtapeTourJoueur,
   IdAttraction,
   CoteTournesol,
@@ -174,8 +175,6 @@ export interface StationEtat {
   presents: IdJoueur[];
   /** Vrai tant que la fenêtre d’achat accepte des demandes. */
   ouverte: boolean;
-  /** Objet que l’acheteur regarde sur son téléphone, montré à la télé. */
-  regarde?: IdObjet | null;
 }
 
 /** Halte proposée au joueur actif (halte-moteur.ts), jusqu’à sa réponse. */
@@ -190,6 +189,8 @@ export interface HalteEtat {
 export interface PousseEtat {
   caseId: IdCase;
   joueurId: IdJoueur;
+  /** Tour de table où elle a été plantée : son âge fait son péage. Absent : elle ne grandit pas (ancien plateau, vieille sauvegarde). */
+  tour?: number;
 }
 
 /** Halte en cours à une attraction (attraction-moteur.ts), pendant l’étape `attraction` du joueur actif. */
@@ -308,6 +309,8 @@ export interface EtatMoteur {
   partieId: string;
   /** Identifiant du plateau nécessaire pour restaurer le graphe associé. */
   plateauId?: string;
+  /** Choix du Capitaine au lobby (« hasard » compris : `plateauId` garde le plateau tiré). Absent : partie d’avant ce choix. */
+  choixPlateau?: ChoixPlateau;
   graine: number;
   rngEtat: number;
   version: number;
@@ -406,6 +409,8 @@ export interface EtatMoteur {
   tirage: Record<IdJoueur, number>;
   scenesCeTour: number;
   miniJeu: MiniJeuEtat | null;
+  /** Mini-jeu tiré à l’entrée de `transition_mini_jeu`, pour la roue de la télé (absent d’une sauvegarde plus ancienne). */
+  roue?: { tireId: string; choix: string[]; arretA: number | null } | null;
   historiqueMiniJeux: string[];
   recompenses: RecompensesEtat | null;
   /** Événement du plateau en cours ou annoncé (absent d’un ancien instantané = aucun). */

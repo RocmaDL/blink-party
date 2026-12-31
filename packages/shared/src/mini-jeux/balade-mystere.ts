@@ -75,9 +75,7 @@ export type VueTeleBaladeMystere =
       finis: IdJoueur[];
       /** Ceux dont on attend encore le « J’ai fini ». */
       attendus: IdJoueur[];
-      /** Indices déjà donnés à tous. Jamais la ville ni le pays. */
-      indices: string[];
-      /** Tous les indices, à montrer si la vidéo ne se lance pas : on joue quand même. */
+      /** Deux phrases à montrer seulement si la vidéo ne se lance pas : on joue quand même. Jamais la ville ni le pays. */
       secours: string[];
       /** Classement provisoire, montré pendant le chargement de la dernière balade (null sinon). */
       classement: { joueurId: IdJoueur; total: number }[] | null;
@@ -120,7 +118,6 @@ export type VueTelephoneBaladeMystere =
       /** Combien ont fini, sur combien de joueurs présents. */
       finis: number;
       presents: number;
-      indices: string[];
     })
   | (TourBalade & {
       etape: "revelation";

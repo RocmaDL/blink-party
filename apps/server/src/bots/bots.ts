@@ -10,6 +10,7 @@ import { chronoMiniJeu, messageMiniJeu, prevenirBotEnPanne, versJoueurMiniJeu } 
 import { ciblesPossibles, objetsUtilisables } from "../moteur/objets-moteur.js";
 import type { Partie } from "../moteur/partie.js";
 import { objetAChoisir } from "../moteur/recompenses.js";
+import { vautLaPeineDePlanter } from "./graine-bot.js";
 import { routeBot } from "./route-bot.js";
 import { fenetreStationOuverte, offresPourJoueur } from "../moteur/station-moteur.js";
 import type { JoueurEtat, MiniJeuEtat } from "../moteur/types.js";
@@ -170,7 +171,7 @@ export class GestionnaireBots {
   /** Utilise parfois un objet (une chance sur trois), puis lance le dé. */
   private jouerObjet(bot: JoueurEtat): void {
     const p = this.p;
-    const utilisables = objetsUtilisables(p, bot);
+    const utilisables = objetsUtilisables(p, bot).filter((o) => o !== "graine" || !bot.position || vautLaPeineDePlanter(p, bot.id, bot.position));
     // Une Graine plantable est presque toujours plantée : elle rapporte dès le tour suivant.
     const plante = utilisables.includes("graine") && p.botRng.suivant() < 0.8;
     if (plante || (utilisables.length > 0 && p.botRng.suivant() < 0.35)) {

@@ -40,7 +40,7 @@ function noter(p: Partie, bot: JoueurEtat, r: RouteCandidate): number {
     if (attraction === "pie" || attraction === "cueillette") note += 4;
     if (attraction === "serre" && reste >= (p.reglages.objets["graine"]?.prix ?? 0) && bot.inventaire.length < p.reglages.inventaire_max) note += 3;
     const pousse = pousseSur(p, c);
-    if (pousse && pousse.joueurId !== bot.id) note -= Math.min(reste, montantPeage(p));
+    if (pousse && pousse.joueurId !== bot.id) note -= Math.min(reste, montantPeage(p, pousse));
   }
   if (type === "bleue") note += cases.bleue * soir;
   else if (type === "petite") note += cases.petite;

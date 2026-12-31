@@ -321,17 +321,14 @@ verifierMiniJeu<VueTelephoneBaladeMystere, PositionBalade>(baladeMystere, {
       expect(p.vue("tele")).toMatchObject({ mode: "revelation" });
       expect(p.maintenant).toBe(debut);
     },
-    "un indice à 35 s, un second à 60 s, à la télé comme sur les téléphones": (t) => {
+    "aucun indice de toute la balade, ni à la télé ni sur les téléphones (Rocma, 29/12/2026)": (t) => {
       const p = t.partie(3);
       ouvrir(p);
-      const nombre = () => ["tele", "j1", "j3"].map((c) => p.vue<{ indices: string[] }>(c).indices.length);
-      p.avancer(34_000);
-      expect(nombre()).toEqual([0, 0, 0]);
-      p.avancer(2_000);
-      expect(nombre()).toEqual([1, 1, 1]);
-      p.avancer(25_000);
-      expect(nombre()).toEqual([2, 2, 2]);
-      expect(p.vue<Tele<"devinette">>("tele").secours).toEqual(p.vue<Devinette>("j1").indices);
+      const { secours } = p.vue<Tele<"devinette">>("tele");
+      p.avancer(89_000);
+      expect(enDevinette(p)).toBe(true);
+      for (const cible of ["tele", "j1", "j3"]) expect(p.vue(cible)).not.toHaveProperty("indices");
+      for (const phrase of secours) expect(JSON.stringify(p.vue("j1"))).not.toContain(phrase);
     },
     "la vidéo suivante est annoncée à la télé dès la révélation, et jamais aux téléphones": (t) => {
       const p = t.partie(3);
@@ -356,7 +353,7 @@ verifierMiniJeu<VueTelephoneBaladeMystere, PositionBalade>(baladeMystere, {
   },
 
   secret: {
-    "avant la révélation, aucun téléphone ne reçoit le lieu ni la vidéo, et les indices attendent leur heure": (t) => {
+    "avant la révélation, aucun téléphone ne reçoit le lieu, la vidéo ni les phrases de secours": (t) => {
       const p = t.partie(3);
       ouvrir(p);
       const { video, secours } = p.vue<Tele<"devinette">>("tele");

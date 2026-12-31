@@ -8,10 +8,12 @@ import {
   DUREE_MINUTES_DEFAUT,
   JOUEURS_MAX,
   JOUEURS_MIN,
+  PLATEAUX_PROPOSES,
   PSEUDO_MAX,
   tournesolAuTour,
   type ActionJoueur,
   type Astre,
+  type ChoixPlateau,
   type Couleur,
   type DureeMinutes,
   type EtatPrive,
@@ -164,12 +166,10 @@ const ATTENTE_RETOUR = "On attend que tout le monde revienne.";
 /** Temps d’affichage à la télé de « Léa devient Capitaine. » */
 const ANNONCE_CAPITAINE_MS = 6_000;
 
-/**
- * Case du premier Blink de la partie (décision de game design validée par Rocma) : P11, sur le plateau Potager de
- * Saturne (`blink.initial` de reglages.json, cette constante sinon). Sur un plateau qui n’a pas cet emplacement
- * (plateaux de test), le premier Blink est tiré au hasard parmi les emplacements, comme avant.
- */
-export const CASE_PREMIER_BLINK = "P11";
+/** Plateau d’une nouvelle partie tant que le Capitaine n’a rien choisi. */
+export const PLATEAU_PAR_DEFAUT = PLATEAUX_PROPOSES[0];
+
+const estPropose = (id: unknown): id is (typeof PLATEAUX_PROPOSES)[number] => (PLATEAUX_PROPOSES as readonly unknown[]).includes(id);
 
 /** Options de `Partie.restaurer`. */
 export interface OptionsReprise {
@@ -186,7 +186,8 @@ export class Partie {
   readonly rng: Alea;
   readonly botRng: Alea;
   readonly horloge: HorlogePartie;
-  readonly graphe: GraphePlateau;
+  /** Plateau de la partie. Il ne change qu’au lobby (`definirPlateau`). */
+  private grapheActuel: GraphePlateau;
   readonly reglages: Reglages;
   readonly durees: Durees;
   readonly api: ApiObjets;
@@ -236,7 +237,7 @@ export class Partie {
     if (etatRestaure && !grapheInstantane) {
       throw new Error(`Plateau absent ou inconnu dans l’instantané : ${etatRestaure.plateauId ?? "non renseigné"}`);
     }
-    this.graphe = grapheInstantane ?? options.plateau ?? GRAPHE;
+    this.grapheActuel = grapheInstantane ?? options.plateau ?? GRAPHE;
     this.reglages = options.reglages ?? REGLAGES;
     this.durees = { ...DUREES, ...options.durees };
     this.ecouteur = options.ecouteur ?? {};
@@ -250,6 +251,7 @@ export class Partie {
         code: options.code,
         partieId: options.partieId ?? randomUUID(),
         plateauId: this.graphe.plateau.id,
+        ...(estPropose(this.graphe.plateau.id) ? { choixPlateau: this.graphe.plateau.id } : {}),
         graine,
         rngEtat: graine,
         version: 0,
@@ -318,6 +320,10 @@ export class Partie {
     if (!etatRestaure) this.recalculerReglagesLobby();
   }
 
+  get graphe(): GraphePlateau {
+    return this.grapheActuel;
+  }
+
   /**
    * Reprend une partie sauvegardée : tous les humains sont déconnectés jusqu’à leur retour, et la phase en cours
    * recommence à son début (US-41).
@@ -355,6 +361,7 @@ export class Partie {
     }
     replacerSurLePlateau(copie, graphePourPlateauId(copie.plateauId));
     const partie = new Partie(options, copie);
+    if (copie.phase === "lobby") partie.assurerUnChoix();
     // La reprise recommence à ce point : un second arrêt pendant la reprise enregistre le même point.
     partie.pointReprise = JSON.stringify(copie);
     if (copie.phase !== "lobby" && copie.numeroSauvegarde) partie.sauvegardes = [{ numero: copie.numeroSauvegarde, heure: options.horloge.maintenant(), etat: partie.pointReprise }];
@@ -883,6 +890,11 @@ export class Partie {
     replanifierAttenteTele(this);
   }
 
+  /** Une télé regarde, avec ou sans plateau 3D : la page dessine elle-même la roue des mini-jeux. */
+  get teleConnectee(): boolean {
+    return this.nbTeles > 0;
+  }
+
   /** Une télé joue les animations et dira « fini » : le serveur l’attend. Sinon, il suit la durée prévue. */
   get teleRepond(): boolean {
     return this.nbTeles > this.nbTelesSansPlateau;
@@ -1354,6 +1366,36 @@ export class Partie {
     });
   }
 
+  /**
+   * Plateau de la partie : le Capitaine le choisit au lobby. « hasard » tire tout de suite, pour que la télé construise déjà le
+   * bon plateau ; le tirage est sauvegardé avec le choix et tient toute la partie. La suivante tire de nouveau (`retourLobby`).
+   */
+  definirPlateau(joueurId: IdJoueur, choix: unknown): void {
+    this.transaction(() => {
+      this.exigerCapitaine(joueurId);
+      this.exigerLobby();
+      if (choix !== "hasard" && !estPropose(choix)) throw new ErreurJeu("plateau_invalide", "Choisis un des plateaux proposés, ou « Au hasard ».");
+      this.poserPlateau(choix);
+      this.lobbyModifie = true;
+      this.signaler();
+    });
+  }
+
+  private poserPlateau(choix: ChoixPlateau): void {
+    const graphe = graphePourPlateauId(choix === "hasard" ? this.rng.choisir(PLATEAUX_PROPOSES) : choix);
+    if (!graphe) throw new Error(`Plateau proposé mais inconnu : ${choix}`);
+    this.grapheActuel = graphe;
+    this.s.plateauId = graphe.plateau.id;
+    this.s.choixPlateau = choix;
+    this.s.caseBlink = graphe.emplacementsBlink[0] ?? this.s.caseBlink;
+    this.s.categoriesBlinksFilants = this.categoriesApplicables();
+  }
+
+  /** Une partie d’avant le choix du plateau n’en a aucun : de retour au lobby, la suivante part sur le plateau par défaut. */
+  private assurerUnChoix(): void {
+    if (this.s.choixPlateau === undefined) this.poserPlateau(PLATEAU_PAR_DEFAUT);
+  }
+
   ajouterBot(joueurId: IdJoueur): void {
     this.transaction(() => {
       this.exigerCapitaine(joueurId);
@@ -1510,7 +1552,7 @@ export class Partie {
       this.s.modeTest = this.s.joueurs.some((j) => j.estBot);
       this.s.toursTotal = plafonnerTours(toursPour(this.s.dureeMinutes, this.s.joueurs.length, this.reglages), process.env["BLINK_TOURS_MAX"]);
       this.s.tour = 0;
-      const premierBlink = this.reglages.blink.initial ?? CASE_PREMIER_BLINK;
+      const { premierBlink } = this.graphe.plateau;
       this.s.caseBlink = this.graphe.emplacementsBlink.includes(premierBlink) ? premierBlink : this.rng.choisir(this.graphe.emplacementsBlink);
       this.s.pieges = [];
       this.s.fin = null;
@@ -1584,7 +1626,7 @@ export class Partie {
     this.retourLobby(joueurId);
   }
 
-  /** Retour au lobby depuis le podium : mêmes joueurs et bots, réglages (durée, préréglage) conservés, nouvel identifiant de partie. */
+  /** Retour au lobby depuis le podium : mêmes joueurs et bots, réglages (durée, préréglage, plateau) conservés, nouvel identifiant de partie. */
   retourLobby(joueurId: IdJoueur): void {
     this.transaction(() => {
       this.exigerCapitaine(joueurId);
@@ -1622,6 +1664,8 @@ export class Partie {
       this.s.ordreJets = {};
       this.s.ordreAttendus = [];
       this.reinitialiserManche();
+      this.assurerUnChoix();
+      if (this.s.choixPlateau === "hasard") this.poserPlateau("hasard");
       this.derniersPrives.clear();
       this.recalculerReglagesLobby();
       this.lobbyModifie = true;

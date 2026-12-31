@@ -1,7 +1,7 @@
 // Embranchements (étape « route ») : le pion s’arrête au carrefour et le joueur choisit la prochaine case.
 import type { CoteTournesol, IdCase, TypeCase } from "@blink/shared";
 import { estAbsent } from "./attente-moteur.js";
-import { LIBELLE_QUARTIER, dureeMs, navettesOuvertesAuTour } from "@blink/shared";
+import { LIBELLE_QUARTIER, dureeMs, navettesOuvertesAuTour, palierTournesol } from "@blink/shared";
 import { peutAcheterBlink } from "./blink-moteur.js";
 import { ErreurJeu } from "./erreurs.js";
 import { evenementActif } from "./evenements-effets.js";
@@ -15,10 +15,10 @@ import type { JoueurEtat, RouteCandidate } from "./types.js";
 
 /**
  * Navettes ouvertes, dans l’ordre d’annonce : celles du tour (`navettes_ouvertes`), ou les trois avec la Clé de navette
- * ou pendant l’événement « Grand départ ». Aucune avant que les navettes n’arrivent sur le plateau.
+ * ou pendant l’événement « Grand départ ». Aucune sur un plateau sans navettes, ni avant qu’elles n’y arrivent.
  */
 export function listeNavettesOuvertes(p: Partie, j: JoueurEtat | null = null): number[] {
-  if (!estOuverte(p, "navettes")) return [];
+  if (!p.graphe.aDesNavettes() || !estOuverte(p, "navettes")) return [];
   return navettesOuvertesAuTour(p.s.tour, j?.tour.modif.cleNavette || evenementActif(p, "grand_depart") ? 3 : p.reglages.navettes_ouvertes);
 }
 
@@ -39,14 +39,14 @@ export interface Sortie {
 
 /**
  * Sorties proposées au joueur : celles qui sont ouvertes, et la sortie fermée de la Clairière s’il peut payer. Un absent
- * n’achète rien : on ne la lui propose pas. Avant les attractions, le Tournesol tourne seul et ne se paie pas. À reculons,
- * il ne compte pas.
+ * n’achète rien : on ne la lui propose pas. Avant son palier (`palierTournesol`), le Tournesol tourne seul et ne se paie pas.
+ * À reculons, il ne compte pas.
  */
 export function sortiesPour(p: Partie, j: JoueurEtat): Sortie[] {
   if (!j.position) return [];
   const cote = coteOuvert(p);
   const { prix } = p.reglages.attractions.tournesol;
-  const payant = estOuverte(p, "attractions") && j.pieces >= prix && !estAbsent(j);
+  const payant = estOuverte(p, palierTournesol(p.graphe.plateau)) && j.pieces >= prix && !estAbsent(j);
   return p.graphe.sorties(j.position, sensDe(j), navettesOuvertes(p, j)).flatMap(({ vers, aiguillage }): Sortie[] => {
     if (aiguillage === null || cote === null) return [{ suivante: vers }];
     if (aiguillage === cote) return [{ suivante: vers, aiguillage }];

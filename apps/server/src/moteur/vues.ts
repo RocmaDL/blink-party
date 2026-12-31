@@ -25,7 +25,7 @@ import { ciblesPossibles, objetsUtilisables } from "./objets-moteur.js";
 import { parisAvancePrive } from "./paris-avance-moteur.js";
 import { pariPrive } from "./paris-moteur.js";
 import type { Partie } from "./partie.js";
-import { montantPeage } from "./pousses-moteur.js";
+import { montantPeage, poussesActives, stadePousse, tourDePlantation } from "./pousses-moteur.js";
 import { presentationPublique } from "./presentation-moteur.js";
 import { objetAChoisir } from "./recompenses.js";
 import { dureeTourSecondes } from "./reglages.js";
@@ -33,7 +33,7 @@ import { listeNavettesOuvertes, routeParDefaut } from "./route-moteur.js";
 import { souvenirsPublics } from "./souvenirs-moteur.js";
 import { achatsRestants, fenetreStationOuverte, offresPourJoueur, offresPubliques } from "./station-moteur.js";
 import { tournesolActif } from "./tournesol-moteur.js";
-import type { JoueurEtat } from "./types.js";
+import type { EtatMoteur, JoueurEtat } from "./types.js";
 
 function effetsPublics(p: Partie, j: JoueurEtat): string[] {
   const effets: string[] = [];
@@ -126,7 +126,6 @@ export function construireEtatPublic(p: Partie): EtatPublic {
     ? {
         offres: offresPubliques(p),
         presents: [...s.station.presents],
-        regarde: s.station.regarde ?? null,
         fenetreFinA: null,
       }
     : null;
@@ -141,7 +140,7 @@ export function construireEtatPublic(p: Partie): EtatPublic {
     attente: attentePublique(p),
     halte: s.halte ?? null,
     blinkPropose: s.blinkPropose ?? null,
-    reglages: { dureeMinutes: s.dureeMinutes, toursTotal: s.toursTotal, modeTest: visibles.some((j) => j.estBot && !j.confie), preset: s.preset, sonTele: s.sonTele !== false, introduction: s.introductionActive !== false },
+    reglages: { dureeMinutes: s.dureeMinutes, toursTotal: s.toursTotal, modeTest: visibles.some((j) => j.estBot && !j.confie), preset: s.preset, sonTele: s.sonTele !== false, introduction: s.introductionActive !== false, ...(s.choixPlateau ? { plateau: s.choixPlateau } : {}) },
     // Le film `intro` a remplacé les étapes « prets » et « visite » : gardé pour les écrans qui lisent encore ce champ.
     introduction: s.phase === "introduction" ? { etape: "regles", prets: [] } : null,
     presentation: presentationPublique(p),
@@ -157,7 +156,7 @@ export function construireEtatPublic(p: Partie): EtatPublic {
     classement,
     plateau: {
       id: p.graphe.plateau.id,
-      navetteOuverte: navetteOuverteAuTour(Math.max(1, s.tour)),
+      navetteOuverte: p.graphe.aDesNavettes() ? navetteOuverteAuTour(Math.max(1, s.tour)) : 0,
       navettesOuvertes: listeNavettesOuvertes(p, s.phase === "tour_joueur" && s.joueurActifId ? p.joueur(s.joueurActifId) : null),
       caseBlink: s.caseBlink,
       prixBlink: prixPleinBlink(p),
@@ -166,8 +165,9 @@ export function construireEtatPublic(p: Partie): EtatPublic {
         ? {
             ...(tournesolActif(p) ? { tournesol: { cote: s.tournesol, prix: p.reglages.attractions.tournesol.prix } } : {}),
             ...(citerneActive(p) ? { citerne: s.citerne } : {}),
-            pousses: s.pousses.map((x) => ({ caseId: x.caseId, joueurId: x.joueurId })),
-            peage: montantPeage(p),
+            ...(poussesActives(p)
+              ? { pousses: s.pousses.map((x) => ({ caseId: x.caseId, joueurId: x.joueurId, stade: stadePousse(p, x), peage: montantPeage(p, x) })), peage: montantPeage(p, tourDePlantation(p)) }
+              : {}),
             crepuscule: s.phase !== "lobby" && crepusculeActif(p),
           }
         : {}),
@@ -192,6 +192,7 @@ export function construireEtatPublic(p: Partie): EtatPublic {
           }
         : null,
     numeroClin: s.phase === "transition_mini_jeu" ? s.historiqueMiniJeux.length + 1 : null,
+    ...(s.phase === "transition_mini_jeu" && s.roue ? { roueMiniJeu: roueMiniJeu(s.roue) } : {}),
     fin: s.fin,
     souvenirs: souvenirsPublics(p),
     pieges: s.pieges.map((t) => ({ caseId: t.caseId, poseurId: t.poseurId, jusquAuTour: t.jusquAuTour })),
@@ -323,4 +324,9 @@ export function construireEtatPrive(p: Partie, j: JoueurEtat): EtatPrive {
     astresPris: autres.map((x) => x.astre),
     couleursPrises: autres.map((x) => x.couleur),
   };
+}
+
+function roueMiniJeu(r: NonNullable<EtatMoteur["roue"]>): NonNullable<EtatPublic["roueMiniJeu"]> {
+  const choix = r.choix.map((id) => ({ id, nom: REGISTRE_MINI_JEUX.get(id)?.declaration.nom.fr ?? id }));
+  return { choix, tireId: r.tireId, arretA: r.arretA };
 }

@@ -1,11 +1,11 @@
 // Le Grand Tournesol, au centre de la Clairière : il n’ouvre qu’une des deux sorties. Il change de côté au début de
 // chaque tour ; un joueur qui passe peut payer pour le tourner, et il y reste jusqu’à la fin du tour, pour tous.
-import { tournesolAuTour, type CoteTournesol, type IdJoueur } from "@blink/shared";
+import { aMecanique, tournesolAuTour, type CoteTournesol, type IdJoueur } from "@blink/shared";
 import type { Partie } from "./partie.js";
 
 /** Le plateau a-t-il un Tournesol qui compte ? (faux sur un autre plateau, ou attractions coupées) */
 export function tournesolActif(p: Partie): boolean {
-  return p.reglages.attractions.actif && p.graphe.aUnAiguillage;
+  return p.reglages.attractions.actif && aMecanique(p.graphe.plateau, "tournesol");
 }
 
 /** Côté ouvert en ce moment, ou null : les deux sorties sont libres. */

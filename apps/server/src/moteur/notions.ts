@@ -19,8 +19,9 @@ export const PASSAGES_MAX = 2;
 /** Silence laissé après la voix. */
 const APRES_VOIX_MS = 400;
 
-const LECTURE_BASE_MS = 1000;
-const LECTURE_PAR_MOT_MS = 250;
+/** Lire une phrase que personne ne dit : 2 s + 0,35 s par mot, comme les événements et les présentations. */
+const LECTURE_BASE_MS = 2000;
+const LECTURE_PAR_MOT_MS = 350;
 const LECTURE_MAX_MS = 7000;
 
 /** Espace insécable avant « : ; ? ! » : les répliques sont écrites pour la voix, sans typographie. */
@@ -35,7 +36,7 @@ function replique(id: string): string {
 }
 
 const IDS = [
-  "blink", "citerne", "station", "objets", "navette", "chaos", "rattrapage", "tournesol", "serre", "lunette", "pie", "cueillette", "duel",
+  "blink", "citerne", "station", "objets", "navette", "chaos", "rattrapage", "tournesol", "serre", "pousse", "lunette", "pie", "cueillette", "duel",
   "crepuscule", "paris", "blinks_filants",
 ] as const;
 

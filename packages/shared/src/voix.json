@@ -63,13 +63,19 @@
   "texte": "La boutique ouvre ses portes ! Achète des objets, et joue-les avant ton dé.",
   "ms": 4613
  },
+ "nouveaute.jardin": {
+  "texte": "La Cueillette ouvre au Verger ! Et si tu paies le Grand Tournesol, il se tourne vers l’autre route."
+ },
  "nouveaute.chaos": {
-  "texte": "Oh non. Les cases Chaos sont là. Personne ne sait ce qui va tomber.",
-  "ms": 4248
+  "texte": "Les cases Chaos sont là. Personne ne sait ce qui va tomber.",
+  "ms": 3386
  },
  "nouveaute.attractions": {
   "texte": "De nouveaux lieux ouvrent dans chaque quartier. Et si tu tombes sur quelqu’un, c’est le duel !",
   "ms": 6685
+ },
+ "nouveaute.pie": {
+  "texte": "La Pie arrive ! Elle vole pour toi des pièces, ou même un Blink. Et si tu tombes sur quelqu’un, c’est le duel !"
  },
  "nouveaute.final": {
   "texte": "Derniers tours ! La nuit tombe, tout compte double. La boutique sort ses meilleurs objets.",
@@ -146,6 +152,12 @@
  "notion.serre.rappel": {
   "texte": "Une graine plantée te rapporte des pièces.",
   "ms": 2570
+ },
+ "notion.pousse": {
+  "texte": "La Serre vend des Graines. Plantes-en une : plus la Pousse grandit, plus on te paie pour passer."
+ },
+ "notion.pousse.rappel": {
+  "texte": "Une Pousse grandit à chaque tour, et son péage avec elle."
  },
  "notion.lunette": {
   "texte": "La Lunette envoie le Blink dans le quartier de ton choix.",
@@ -324,8 +336,7 @@
   "ms": 3780
  },
  "objet.graine": {
-  "texte": "La graine. Plante-la : qui passe dessus te paie.",
-  "ms": 3092
+  "texte": "La Graine. Plante-la : plus ta Pousse grandit, plus on te paie pour passer."
  },
  "rappel.ca-va-sauter": {
   "texte": "Ça va sauter ! Un mot avec les lettres, et vite.",

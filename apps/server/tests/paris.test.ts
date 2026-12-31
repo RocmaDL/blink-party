@@ -20,7 +20,7 @@ const MIN = dureeMs("paris_min");
 function bancParis(options: { humains?: number; notions?: boolean } = {}): Banc {
   const banc = banc3({ ...options, partie: { plateau: new GraphePlateau(PLATEAU_POTAGER_SATURNE), reglages: AVEC_PARIS } });
   // Les paris n’ouvrent qu’à leur palier (evolution.ts) : la partie en est là, et le tour de j1 recommence.
-  banc.partie.s.tour = tourNouveaute("paris", banc.partie.s.toursTotal);
+  banc.partie.s.tour = tourNouveaute("paris", banc.partie.s.toursTotal, banc.partie.graphe.plateau);
   banc.partie.transaction(() => banc.partie.aller("tour_joueur"));
   avancerJusquaTour(banc, "j1");
   banc.partie.s.caseBlink = "P20";
@@ -61,7 +61,7 @@ describe("gains", () => {
 describe("ouverture et fermeture", () => {
   it("pas de pari avant leur palier : le dé part tout de suite", () => {
     const b = bancParis();
-    b.partie.s.tour = tourNouveaute("paris", b.partie.s.toursTotal) - 1;
+    b.partie.s.tour = tourNouveaute("paris", b.partie.s.toursTotal, b.partie.graphe.plateau) - 1;
     b.partie.transaction(() => b.partie.aller("tour_joueur"));
     avancerJusquaTour(b, "j1");
     expect(prive(b, "j2").pari).toBeUndefined();

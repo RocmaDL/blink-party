@@ -4,7 +4,7 @@ Règles du plateau du Potager de Saturne et minutage de référence. Les durées
 
 ## Principe
 
-Une partie commence par un film court, « Le but du jeu », puis par le tirage au dé de l’ordre de passage. En cas d’égalité, les joueurs concernés relancent ; après 20 relances, l’ordre d’arrivée départage l’égalité. L’ordre obtenu reste le même pendant toute la partie.
+Une partie commence par un film court, « Le but du jeu », puis par le tirage au dé de l’ordre de passage. En cas d’égalité, les joueurs concernés relancent ; après 20 relances, l’ordre d’arrivée départage l’égalité. L’ordre obtenu reste le même pendant toute la partie. La télé et les téléphones montrent les faces des dés, pas des chiffres.
 
 Une manche comprend l’annonce du tour, le tour de chaque joueur dans cet ordre, puis un mini-jeu commun et ses récompenses. Une fois le Chaos ouvert, un tour sur deux, un événement du plateau s’ajoute à l’annonce (`02-economie.md`). Un seul joueur agit sur le plateau à la fois. Les autres suivent son tour sur la télé, parient sur les dés à venir, ou répondent à un duel ; ils gardent leurs compteurs et leurs objets sur leur téléphone.
 
@@ -76,7 +76,7 @@ Une fois les attractions ouvertes, un pion qui finit son lancer sur une case occ
 
 La carte du joueur est mise à jour et l’étape de fin dure 1 seconde avant le tour du joueur suivant.
 
-Après le tour du dernier joueur, la page Next.js prend le relais : transition, mini-jeu, récompenses. Le mini-jeu est joué une fois par manche. La première fois dans la partie, il est précédé de son film, puis d’un entraînement sans points ; les deux se passent si tous les humains connectés votent « Passer ». À quatre joueurs, les récompenses de référence sont de 15, 11, 8 et 4 pièces selon le rang. Une fois la boutique ouverte, le gagnant du mini-jeu choisit en outre un objet gratuit parmi 3 propositions (`mini_jeu.objet_gratuit_gagnant`, actif dans le moteur et dans la simulation depuis le 21 décembre 2026).
+Après le tour du dernier joueur, la page Next.js prend le relais : transition, mini-jeu, récompenses. Pendant la transition, une roue montre tous les mini-jeux jouables et s’arrête sur celui que le serveur a tiré (`roue_mini_jeu` 4,5 s, puis `roue_resultat` 3,5 s ; sans télé à l’entrée de la phase, ou avec un seul jeu possible, la transition garde ses 5 s). Le mini-jeu est joué une fois par manche. La première fois dans la partie, il est précédé de son film, puis d’un entraînement sans points ; les deux se passent si tous les humains connectés votent « Passer ». À quatre joueurs, les récompenses de référence sont de 15, 11, 8 et 4 pièces selon le rang. Une fois la boutique ouverte, le gagnant du mini-jeu choisit en outre un objet gratuit parmi 3 propositions (`mini_jeu.objet_gratuit_gagnant`, actif dans le moteur et dans la simulation depuis le 21 décembre 2026).
 
 ## Joueur absent et reprise
 

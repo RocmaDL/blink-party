@@ -5,6 +5,7 @@
 // téléphone. Plus l’épingle est proche de l’endroit filmé, plus elle rapporte. Quatre balades, la dernière aux points doubles.
 // Une épingle posée compte, même sans « J’ai fini » : le téléphone envoie chaque déplacement, on garde le dernier, et on
 // prend ce qu’il y a sur la carte à la fin du temps. « J’ai fini » sert seulement à ne pas attendre, et se défait.
+// Aucun indice pendant la balade, et le temps qui reste s’affiche du début à la fin (Rocma, 29/12/2026).
 // Un mini-jeu JOUE ; le moteur décide de ce que ça rapporte. Il ne touche jamais aux pièces, Blinks, objets ni au plateau.
 import {
   ID_BALADE_MYSTERE,
@@ -36,9 +37,6 @@ const CHARGEMENT_MS = 5_000;
 /** Temps pour regarder et poser, au plus : la manche s’arrête dès que tous les présents ont fini. */
 const DEVINETTE_MS = 90_000;
 const DEVINETTE_ESSAI_MS = 60_000;
-/** Un indice pour tous à ces moments de la devinette. */
-const INDICES_MS = [35_000, 60_000] as const;
-const INDICES_ESSAI_MS = [20_000, 40_000] as const;
 const REVELATION_MS = 10_000;
 
 /** La balade de l’entraînement : la ville que tout le monde sait placer. Elle ne revient pas dans le vrai jeu. */
@@ -83,9 +81,8 @@ interface Manche {
   /** Fin de la révélation, une fois la devinette close. */
   finRevelationA: number;
   epingles: Map<IdJoueur, Epingle>;
-  /** Phrases calculées depuis les coordonnées, et combien ont été données à tous. */
-  indices: string[];
-  indicesDonnes: number;
+  /** Phrases calculées depuis les coordonnées : la télé ne les montre que si la vidéo ne se lance pas. */
+  secours: string[];
   /** Estimations calculées à la clôture de la devinette. */
   estimations: EstimationBalade[] | null;
 }
@@ -217,8 +214,7 @@ export const baladeMystere: ModuleMiniJeu = {
         poses: ids.filter((id) => m.epingles.has(id)),
         finis: finis(m),
         attendus: presents().filter((id) => !m.epingles.get(id)?.fini),
-        indices: m.indices.slice(0, m.indicesDonnes),
-        secours: m.indices,
+        secours: m.secours,
         classement: m.derniere && !essai ? classementTotaux().map((id) => ({ joueurId: id, total: totaux.get(id) ?? 0 })) : null,
       };
       ctx.tele.afficher(vue);
@@ -236,7 +232,6 @@ export const baladeMystere: ModuleMiniJeu = {
         fini: e?.fini ?? false,
         finis: attendus.filter((x) => m.epingles.get(x)?.fini).length,
         presents: attendus.length,
-        indices: m.indices.slice(0, m.indicesDonnes),
       };
       ctx.telephone(id).afficher(vue);
     };
@@ -317,21 +312,11 @@ export const baladeMystere: ModuleMiniJeu = {
       const finJeu = ctx.finJeuA() ?? Number.POSITIVE_INFINITY;
       const ouvertA = Math.min(debutA + chargement, finJeu);
       const finA = Math.min(ouvertA + (essai ? DEVINETTE_ESSAI_MS : DEVINETTE_MS), finJeu);
-      const m: Manche = { ...suivant, derniere, debutA, ouvertA, finA, finRevelationA: 0, epingles: new Map(), indices: indicesPour(suivant.lieu), indicesDonnes: 0, estimations: null };
+      const m: Manche = { ...suivant, derniere, debutA, ouvertA, finA, finRevelationA: 0, epingles: new Map(), secours: indicesPour(suivant.lieu), estimations: null };
       manches.push(m);
       mode = "devinette";
       afficherDevinette();
-      minuteurs = [
-        ctx.horloge.apres(Math.max(0, finA - debutA), reveler),
-        ...(essai ? INDICES_ESSAI_MS : INDICES_MS).flatMap((ms, i) => {
-          const a = ouvertA + ms;
-          if (a >= finA) return [];
-          return [ctx.horloge.apres(a - debutA, () => {
-            m.indicesDonnes = i + 1;
-            afficherDevinette();
-          })];
-        }),
-      ];
+      minuteurs = [ctx.horloge.apres(Math.max(0, finA - debutA), reveler)];
     };
 
     const reveler = (): void => {

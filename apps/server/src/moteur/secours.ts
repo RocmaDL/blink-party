@@ -1,13 +1,14 @@
 // Dépannage d’une partie en cours (outil de secours, outils/secours) : pause, corrections, déblocage, retour à une
 // sauvegarde, joueur confié à un bot. Tout passe par la même transaction que les actions des joueurs, jamais au milieu
 // d’une résolution. Rien ici n’enfreint une règle : une demande impossible lève une ErreurJeu en français simple.
-import { OBJETS, PRESENTATIONS, type IdCase, type IdJoueur, type IdObjet } from "@blink/shared";
+import { OBJETS, PRESENTATIONS, objetExiste, type IdCase, type IdJoueur, type IdObjet } from "@blink/shared";
 import { REGISTRE_MINI_JEUX } from "../mini-jeux/index.js";
 import { REGISTRE_OBJETS } from "../objets/index.js";
 import { graineAleatoire } from "./alea.js";
 import { joueursAttendus, jouerDefaut } from "./attente-moteur.js";
 import { attractionPublique } from "./attraction-moteur.js";
 import { BLINKS_MAX, placesBlink, prixBlinkJoueur } from "./blink-moteur.js";
+import { citerneActive } from "./citerne-moteur.js";
 import { attendusDuel } from "./duel-moteur.js";
 import { ErreurJeu } from "./erreurs.js";
 import type { Minuteur } from "./horloge.js";
@@ -15,7 +16,7 @@ import { passerIntroduction } from "./introduction.js";
 import { annulerMiniJeu, avancerMiniJeu } from "./mini-jeu-moteur.js";
 import type { Partie } from "./partie.js";
 import { entrerPhase } from "./phases.js";
-import { empechementPousse } from "./pousses-moteur.js";
+import { empechementPousse, poussesActives, poussesParJoueur, tourDePlantation } from "./pousses-moteur.js";
 import { finRecompenses } from "./recompenses.js";
 import { prochainJoueurDuTour } from "./tour-joueur.js";
 import type { EtatMoteur, JoueurEtat } from "./types.js";
@@ -347,6 +348,8 @@ export function preparerCorrection(p: Partie, d: DemandeCorrection): Preparation
   const blinks = ecart("Blinks", d.blinks, BLINKS_MAX);
   const ajoutes = lireObjets(d.objetsAjoutes);
   const retires = lireObjets(d.objetsRetires);
+  const inutile = ajoutes.find((o) => !objetExiste(o, p.graphe.plateau));
+  if (inutile) throw refus(`Ce plateau se joue sans l’objet « ${nomObjet(inutile)} ».`);
 
   if (j.pieces + pieces < 0) throw refus(`${nom} n’a que ${pluriel(j.pieces, "pièce")} : on ne peut pas lui en retirer ${-pieces}.`);
   if (j.blinks + blinks < 0) throw refus(`${nom} n’a que ${pluriel(j.blinks, "Blink")} : on ne peut pas lui en retirer ${-blinks}.`);
@@ -470,8 +473,8 @@ export function preparerBlink(p: Partie, voulue: string): Preparation<{ case: Id
 export interface DemandePlateau {
   /** Nouveau total de la Citerne. */
   citerne?: number;
-  /** Pousse à poser sur une case pour ce joueur, ou à retirer (`joueurId` null). */
-  pousse?: { case: string; joueurId: IdJoueur | null };
+  /** Pousse à poser sur une case pour ce joueur, ou à retirer (`joueurId` null). `tour` : son âge, rendu par une annulation. */
+  pousse?: { case: string; joueurId: IdJoueur | null; tour?: number };
 }
 
 export interface FichePlateau {
@@ -480,14 +483,21 @@ export interface FichePlateau {
   pousses: string[];
 }
 
+/** Citerne ou Pousses : ce plateau a-t-il quelque chose à corriger ici ? */
+export function plateauCorrigeable(p: Partie): boolean {
+  return citerneActive(p) || poussesActives(p);
+}
+
 export function fichePlateau(p: Partie, e: EtatMoteur = p.s): FichePlateau {
   return { citerne: e.citerne, pousses: e.pousses.map((x) => `${x.caseId} : ${nomJoueur(p.joueur(x.joueurId))}`) };
 }
 
 export function preparerPlateau(p: Partie, d: DemandePlateau): Preparation<FichePlateau> {
   exigerPartieLancee(p);
-  const { citerne, pousses: reglesPousses, actif } = p.reglages.attractions;
-  if (!actif) throw refus("Cette partie se joue sans Citerne ni Pousses.");
+  const { citerne } = p.reglages.attractions;
+  if (!plateauCorrigeable(p)) throw refus("Cette partie se joue sans Citerne ni Pousses.");
+  if (d.citerne !== undefined && !citerneActive(p)) throw refus("Cette partie se joue sans Citerne.");
+  if (d.pousse && !poussesActives(p)) throw refus("Cette partie se joue sans Pousses.");
   const inverse: DemandePlateau = {};
   const faits: string[] = [];
   if (d.citerne !== undefined && d.citerne !== p.s.citerne) {
@@ -509,17 +519,20 @@ export function preparerPlateau(p: Partie, d: DemandePlateau): Preparation<Fiche
       if (j.retire) throw refus(`${nomJoueur(j)} n’est plus dans la partie.`);
       const empechement = empechementPousse(p, caseId);
       if (empechement) throw refus(empechement);
-      if (p.s.pousses.filter((x) => x.joueurId === j.id).length >= reglesPousses.par_joueur) throw refus(`${nomJoueur(j)} a déjà ${reglesPousses.par_joueur} Pousses. Retires-en une d’abord.`);
+      const places = poussesParJoueur(p);
+      if (p.s.pousses.filter((x) => x.joueurId === j.id).length >= places) throw refus(`${nomJoueur(j)} a déjà ${places > 1 ? `${places} Pousses. Retires-en une` : "une Pousse. Retire-la"} d’abord.`);
       faits.push(`${nomJoueur(j)} retrouve une Pousse`);
     }
-    inverse.pousse = { case: caseId, joueurId: actuelle?.joueurId ?? null };
+    inverse.pousse = { case: caseId, joueurId: actuelle?.joueurId ?? null, ...(actuelle?.tour === undefined ? {} : { tour: actuelle.tour }) };
   }
   if (faits.length === 0) throw refus("Cette correction ne change rien.");
+  const age = d.pousse?.tour === undefined ? tourDePlantation(p) : { tour: d.pousse.tour };
   const poser = (e: EtatMoteur): void => {
     if (d.citerne !== undefined) e.citerne = d.citerne;
     if (caseId === null) return;
     e.pousses = e.pousses.filter((x) => x.caseId !== caseId);
-    if (proprietaire !== null) e.pousses.push({ caseId, joueurId: proprietaire });
+    if (proprietaire !== null) e.pousses.push({ caseId, joueurId: proprietaire, ...age });
+    e.pousses.sort((a, b) => (a.tour ?? 0) - (b.tour ?? 0)); // la plus ancienne reste la première à faner
   };
   const apres = JSON.parse(JSON.stringify(p.s)) as EtatMoteur;
   poser(apres);

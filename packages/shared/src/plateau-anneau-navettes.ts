@@ -4,6 +4,29 @@ import type { Plateau } from "./plateau.js";
 export const PLATEAU_ANNEAU_NAVETTES: Plateau = {
   "id": "anneau-navettes",
   "nom": "Anneau et navettes",
+  "mecaniques": [
+    "navettes"
+  ],
+  "ouverture": {
+    "rouges": 0.15,
+    "paris": 0.25,
+    "navettes": 0.3,
+    "boutique": 0.45,
+    "chaos": 0.6,
+    "attractions": 0.75,
+    "final": 0.9
+  },
+  "ouvreCases": {
+    "rouge": "rouges",
+    "boutique": "boutique",
+    "cadeau": "boutique",
+    "chaos": "chaos",
+    "serre": "attractions",
+    "lunette": "attractions",
+    "cueillette": "attractions",
+    "vol_blink": "attractions"
+  },
+  "premierBlink": "",
   "cases": [
     {
       "id": "A0",

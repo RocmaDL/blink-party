@@ -77,7 +77,7 @@ Les quatre autres attractions, les Pousses et le duel sont décrits dans `03-cas
 
 ## Le Crépuscule
 
-Pendant le dernier quart de la partie, et au moins les deux derniers tours, le soir tombe sur le plateau : cases bleues, cases rouges, péages et duels comptent double (`attractions.crepuscule`). Le quart est arrondi au tour supérieur : 3 tours sur 10 à 4 joueurs en 90 minutes, 2 sur 8 à 8. La télé l’annonce une fois, en plein écran.
+Pendant le dernier quart de la partie, et au moins les deux derniers tours, le soir tombe sur le plateau : cases bleues, cases rouges, péages et duels comptent double (`attractions.crepuscule`). Le quart est arrondi au tour supérieur : 3 tours sur 10 à 4 joueurs en 90 minutes, 2 sur 8 à 8. La télé l’annonce une fois, en plein écran, et les cases bleues et rouges du plateau se retournent pour montrer +8 et −4. La petite case ne double pas (il n’y en a plus à ce stade).
 
 ## Navettes
 

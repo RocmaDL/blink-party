@@ -73,7 +73,8 @@ Les nombres de cases ci-dessous sont ceux du Potager de Saturne (78 cases et la 
 | Déclencheur | Arrêt |
 | Effet | Tirage d’un événement dans la liste ci-dessous, jamais deux mauvais de suite pour le même joueur. On ne peut pas la refuser. Poids favorables ×1,4 et défavorables ×0,6 pour les joueurs en rattrapage. |
 | Texte télé | Phrase propre à l’événement |
-| Scène | 7 s (`chaos`) : sirène, écran qui tremble, puis l’événement en une phrase |
+| Case | Pile ou face : moitié tête de mort à dents de scie, moitié trèfle à quatre feuilles. Le sort peut être bon ou mauvais |
+| Scène | 7 s (`chaos`) : une médaille à deux faces, crâne et trèfle, tourne avec la roulette des sorts puis montre le camp tiré. Rien n’annonce un malheur avant le verdict ; la voix dit « Case Chaos. Bonne chance. » |
 | Remarque | 11 cases sur 78. |
 
 ## Cases additionnelles proposées
@@ -100,7 +101,7 @@ Règles communes à la Serre, la Lunette, la Pie et la Cueillette :
 
 | Attraction | Case | Ce qu’elle propose | Réglages |
 | --- | --- | --- | --- |
-| **La Serre** (Potager) | B1a | Une Graine à 5 pièces (`04-objets-et-boutique.md`). Plantée, elle devient une **Pousse** : tout autre joueur qui passe dessus ou s’y arrête verse 5 pièces à son propriétaire, ou ce qu’il a. | `objets.graine.prix`, `pousses.peage`, `pousses.par_joueur` = 2 |
+| **La Serre** (Potager) | B1a | Une Graine à 5 pièces (`04-objets-et-boutique.md`). Plantée, elle devient une **Pousse** : tout autre joueur qui passe dessus ou s’y arrête verse un péage à son propriétaire, ou ce qu’il a. Elle grandit à chaque tour de table : semis (3 pièces), pousse (5), citrouille (8). Deux Pousses par joueur, une seule dès 5 joueurs ; en planter une de plus fait faner la plus ancienne. Sur l’ancien plateau de 78 cases, elle ne grandit pas : 5 pièces, deux par joueur. | `objets.graine.prix`, `pousses.stades`, `pousses.par_joueur` = 2, `pousses.par_joueur_des_5` = 1, `pousses.peage` = 5 (ancien plateau) |
 | **La Lunette** (Observatoire) | B2c | Payer 10 pièces et choisir le quartier où le Blink part se poser. Seuls les quartiers où il a une place permise sont proposés ; la case est tirée au hasard dans le quartier. | `lunette.prix` |
 | **La Pie** (Port) | B3c, type `vol_blink` | Voler 5 pièces à un joueur, gratuitement, ou un Blink, au prix du prochain Blink du voleur plus 10 pièces. | `pie.vol`, `pie.supplement_blink` |
 | **La Cueillette** (Verger) | B4b | Un arbre de 6 pommes, dont une véreuse. Chaque bonne pomme met 3 pièces au panier ; la véreuse fait tout perdre. On s’arrête quand on veut. Après cinq bonnes pommes, le panier est gardé. | `cueillette.pommes`, `cueillette.par_pomme` |

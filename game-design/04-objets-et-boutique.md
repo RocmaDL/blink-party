@@ -27,7 +27,7 @@ Les 9 premiers sont vendus à la Station. La Graine, dixième objet actif, ne se
 | 7 | Ancre | 13 | Le déplacement de la cible est divisé par 2 (arrondi au supérieur, minimum 1) | Un joueur | Bouclier |
 | 8 | Échangeur de places | 22 | Échange la position du joueur avec celle d’un joueur choisi | Un joueur | Bouclier |
 | 9 | Peau de banane | 11 | Pose un piège sur une case à 3 à 6 cases devant un joueur choisi. Le premier joueur qui **s’arrête** dessus (le poseur excepté) perd 5 pièces. Dure 3 tours. | Un joueur (sert à placer) | Aucun |
-| – | Graine | 5 | Se plante au début de son tour, sur la case où l’on est : bleue ou rouge, sans Pousse. Elle devient une Pousse à la couleur du joueur. **Passer dessus ou s’y arrêter** coûte 5 pièces à tout autre joueur, 10 au Crépuscule, versées au propriétaire. Deux Pousses au plus par joueur : la troisième fait faner la plus ancienne. | Soi (case actuelle) | Un autre chemin |
+| – | Graine | 5 | Se plante au début de son tour, sur la case où l’on est : bleue ou rouge, sans Pousse. Elle devient une Pousse à la couleur du joueur. **Passer dessus ou s’y arrêter** coûte 3 pièces à tout autre joueur le tour où on la plante, 5 au suivant, 8 ensuite, le double au Crépuscule, versées au propriétaire. Deux Pousses au plus par joueur, une seule dès 5 joueurs : en planter une de plus fait faner la plus ancienne. | Soi (case actuelle) | Un autre chemin |
 | 10 | Rallonge | à fixer | +2 à la valeur du dé | Soi | Ancre |
 | 11 | Miroir | à fixer | Renvoie le premier objet ciblant son porteur à son lanceur | Soi | Un objet déjà renvoyé n’est pas renvoyé de nouveau |
 | 12 | Assurance | à fixer | Annule la prochaine perte de pièces du joueur (case Rouge, facture, vol), ce tour et le suivant | Soi | Aucun |
@@ -63,7 +63,7 @@ Les 9 objets ci-dessus sont proposés à la Station, par paliers. **Version mini
 | Offre | Les objets déjà en vente (3, 6 ou 9), tirée au début de chaque manche et commune à toutes les Stations. |
 | Stock | 2 exemplaires de chaque objet, partagés par tous les joueurs pendant la manche. |
 | Achats par passage | 3 au plus (`cases.boutique_achats_max`) ; inventaire de 3 objets au plus. |
-| Fenêtre | Sans limite de temps, réservée au joueur dont c’est le tour. La télé montre l’étal et l’objet qu’il regarde. Elle ne s’ouvre pas s’il ne peut rien acheter : il passe sans s’arrêter ou, s’il finit son tour sur la case, il lit « Rien à ta portée pour l’instant. » Un absent ne fait pas halte en passant. |
+| Fenêtre | Sans limite de temps, réservée au joueur dont c’est le tour. La télé montre l’étal, jamais l’objet qu’il regarde ou achète : l’achat est secret. Elle ne s’ouvre pas s’il ne peut rien acheter : il passe sans s’arrêter ou, s’il finit son tour sur la case, il lit « Rien à ta portée pour l’instant. » Un absent ne fait pas halte en passant. |
 | Règlement | À la fermeture de la fenêtre. Une demande refusée (stock épuisé, pièces manquantes) ne coûte rien. |
 | Prix de rattrapage | −30 % (arrondi au supérieur, minimum 1) pour les derniers du classement, avec un insigne visible ; plafond de 6 pièces de valeur par manche, prime de mini-jeu comprise. |
 | Inventaire plein | La fenêtre ne s’ouvre pas : il faut jouer un objet avant de passer. Pendant l’achat, un joueur peut jeter un objet pour faire de la place. |

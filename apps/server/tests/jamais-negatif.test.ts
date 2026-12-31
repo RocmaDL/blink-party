@@ -168,7 +168,7 @@ describe("chaque retrait s’arrête à 0", () => {
     const banc = banc3();
     const p = banc.partie;
     p.s.caseBlink = "A1";
-    p.s.tour = tourNouveaute("boutique", p.s.toursTotal); // avant, la Station est fermée
+    p.s.tour = tourNouveaute("boutique", p.s.toursTotal, p.graphe.plateau); // avant, la Station est fermée
     installer(banc, { j1: { position: "A2", pieces: 30 } });
     lancerDeImpose(banc, 6);
     avancerJusquaEtape(banc, "route", "j1");

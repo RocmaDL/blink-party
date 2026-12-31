@@ -268,7 +268,7 @@ describe("la Serre, la Graine et les Pousses", () => {
   it("qui passe dessus paie, à chaque Pousse ; le propriétaire passe gratuitement", () => {
     const banc = bancPotager();
     planter(banc, "j1", "P05");
-    expect(banc.partie.etatPublic().plateau.pousses).toEqual([{ caseId: "P05", joueurId: "j1" }]);
+    expect(banc.partie.etatPublic().plateau.pousses).toEqual([{ caseId: "P05", joueurId: "j1", stade: 2, peage: A.pousses.peage }]);
     expect(evenementsDe(banc, "pousse")).toEqual([expect.objectContaining({ joueurId: "j1", caseId: "P05", temps: "plantee" })]);
     banc.partie.s.pousses.push({ caseId: "P06", joueurId: "j3" });
     installer(banc, { j1: { pieces: 0 }, j2: { position: "P04", pieces: 20 }, j3: { pieces: 0 } });

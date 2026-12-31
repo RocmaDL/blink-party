@@ -16,7 +16,9 @@ import { avancerJusqua, avancerJusquaPhase, avancerJusquaTour, bancPotager, cree
 const TOTAL = 8;
 /** Le vrai plateau, qui évolue, sans les événements ni les paris. */
 const QUI_EVOLUE: Reglages = { ...sansEvenements(), evolution: { actif: true } };
-const tourDe = (id: IdNouveaute): number => tourNouveaute(id, TOTAL);
+/** Les nouveautés de ce plateau : `jardin` et `pie` sont à d’autres. */
+const SIENNES = NOUVEAUTES.filter((id) => PLATEAU_POTAGER_SATURNE.ouverture[id] !== undefined);
+const tourDe = (id: IdNouveaute): number => tourNouveaute(id, TOTAL, PLATEAU_POTAGER_SATURNE);
 
 /** Partie de huit tours, au choix de j1, au tour voulu. */
 function auTour(tour: number, reglages: Reglages = QUI_EVOLUE): Banc {
@@ -34,7 +36,7 @@ function jouer(banc: Banc, depart: string, de: number): void {
 
 describe("paliers", () => {
   it("huit tours : rouges 2, paris et navettes 3, boutique 4, Chaos 5, attractions 6, nuit 7", () => {
-    expect(NOUVEAUTES.map(tourDe)).toEqual([2, 3, 3, 4, 5, 6, 7]);
+    expect(SIENNES.map(tourDe)).toEqual([2, 3, 3, 4, 5, 6, 7]);
   });
 
   it("au premier tour, le plateau n’a que des cases bleues, des petites cases, le départ et la Citerne", () => {
@@ -62,7 +64,7 @@ describe("paliers", () => {
   it("l’état public donne les nouveautés ouvertes, dans l’ordre", () => {
     expect(auTour(1).partie.etatPublic().plateau.nouveautes).toEqual([]);
     expect(auTour(4).partie.etatPublic().plateau.nouveautes).toEqual(["rouges", "paris", "navettes", "boutique"]);
-    expect(auTour(8).partie.etatPublic().plateau.nouveautes).toEqual([...NOUVEAUTES]);
+    expect(auTour(8).partie.etatPublic().plateau.nouveautes).toEqual(SIENNES);
   });
 });
 
@@ -90,7 +92,7 @@ describe("un pion peut toujours avancer", () => {
   });
 
   it("en jeu : à chaque palier, un six joué depuis chaque case fait six pas", { timeout: 120_000 }, () => {
-    for (const tour of [1, ...new Set(NOUVEAUTES.map(tourDe))]) {
+    for (const tour of [1, ...new Set(SIENNES.map(tourDe))]) {
       const cases = auTour(tour).partie.graphe.ids;
       for (const c of cases) {
         const banc = auTour(tour);
@@ -221,7 +223,7 @@ describe("l’annonce des nouveautés", () => {
   }
 
   it("une par nouveauté du tour : titre, phrase courte, cases, durée de la voix et 1,5 s", () => {
-    for (const id of NOUVEAUTES.filter((n) => n !== "paris")) {
+    for (const id of SIENNES.filter((n) => n !== "paris")) {
       const banc = annonce(tourDe(id));
       const e = evenementsDe(banc, "nouveaute").at(-1)!;
       expect(e.nouveaute).toBe(id);
@@ -272,7 +274,7 @@ describe("parties entières", () => {
       const banc = creerBanc({ humains: 0, bots: n - 1, graine: 100 + n, partie: { plateau: new GraphePlateau(PLATEAU_POTAGER_SATURNE), reglages: REGLAGES } });
       banc.partie.lancer(banc.capitaine);
       avancerJusquaPhase(banc, "podium");
-      expect(evenementsDe(banc, "nouveaute").map((e) => e.nouveaute), `${n} joueurs`).toEqual([...NOUVEAUTES]);
+      expect(evenementsDe(banc, "nouveaute").map((e) => e.nouveaute), `${n} joueurs`).toEqual(SIENNES);
       expect(banc.partie.s.fin?.classement).toHaveLength(n);
     }
   });

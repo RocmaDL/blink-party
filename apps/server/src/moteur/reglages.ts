@@ -25,8 +25,11 @@ export interface ReglagesAttractions {
   tournesol: { prix: number };
   /** Pièces de la Citerne au lancement, après une vidange, et au plus. */
   citerne: { depart: number; reste: number; max: number };
-  /** Ce que verse un passant, et combien de Pousses un joueur peut avoir. Le prix de la Graine : `objets.graine.prix`. */
-  pousses: { peage: number; par_joueur: number };
+  /**
+   * Ce que verse un passant, selon l’âge de la Pousse : semis, pousse, citrouille (`stades`), ou un montant fixe là où elle ne
+   * grandit pas (`peage`). Et combien de Pousses un joueur peut avoir, moins dès cinq joueurs. Prix de la Graine : `objets.graine.prix`.
+   */
+  pousses: { peage: number; stades: [number, number, number]; par_joueur: number; par_joueur_des_5: number };
   lunette: { prix: number };
   /** Pièces volées, et ce qui s’ajoute au prix du prochain Blink du voleur pour en voler un. */
   pie: { vol: number; supplement_blink: number };
@@ -118,7 +121,7 @@ export interface Reglages {
   objets: Record<string, ReglagesObjet>;
   objets_gratuits: string[];
   chaos: ReglagesChaos[];
-  /** `initial` : case du premier Blink de la partie (si le plateau a cet emplacement), voir CASE_PREMIER_BLINK. */
+  /** `initial` : premier Blink de l’ancienne simulation et de la démo Godot, sur les 78 cases. Le moteur lit `Plateau.premierBlink`. */
   /** `distance_min` : le Blink ne se pose jamais à moins de tant de cases devant un joueur, ni sur sa case. */
   blink: { reapparition: string; parmi: number; bruit: number; distance_min: number; initial?: string };
   duree: {

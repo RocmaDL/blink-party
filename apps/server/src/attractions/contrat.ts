@@ -14,6 +14,8 @@ export interface ContexteAttraction {
   joueur: JoueurEtat;
   /** Halte en cours, ou null quand le moteur demande seulement s’il y a quelque chose à faire ici. */
   halte: AttractionEtat | null;
+  /** Ce que rapporte une Pousse, stade après stade ; un seul montant là où elle ne grandit pas. */
+  peagesPousse: number[];
   /** Places permises pour le Blink dans ce quartier (jamais sur un joueur, ni juste devant lui) ; vide : aucune. */
   placesBlink(quartier: QuartierPlateau): IdCase[];
   /** Déplace le Blink sur cette case (événement `blink_deplace`), prise dans `placesBlink`. */

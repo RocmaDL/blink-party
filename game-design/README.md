@@ -14,6 +14,7 @@ Dossier rédigé le 18 décembre 2026. La boucle de jeu est au tour par tour : 
 | `04-objets-et-boutique.md` | 18 objets dont 9 actifs, la Graine de la Serre, la Station, objet gratuit du gagnant |
 | `05-plateaux.md` | Document historique : ancien plateau « Anneau et navettes » et pistes de plateaux suivants |
 | `05b-plateau-potager-saturne.md` | Plateau Godot : 78 cases et la place de départ, quatre quartiers, la Clairière et son Tournesol, vaisseaux à quai |
+| `05c-deux-plateaux.md` | Le Potager (29 cases) et Port-Brume (28 cases) : objectifs, mesures sur 3 000 parties, réglages essayés, commandes pour refaire |
 | `06-bonus-de-fin.md` | 12 catégories de Blinks bonus, tirage, mise en scène |
 | `07-regles-generales.md` | Durées et nombre de tours, réglages du chef, égalités, déconnexion, arrivées en cours de partie |
 | `08-contrat-mini-jeu.md` | Contrat pour les développeurs de mini-jeux, types TypeScript, exemple |

@@ -5,7 +5,7 @@ import { writeFileSync } from "node:fs";
 import { setTimeout as attendre } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { Client, type Room } from "@colyseus/sdk";
-import { ALPHABET_CODE, ASTRES, DUREES_MINUTES, type EtatPrive, type EtatPublic, type Evenement } from "@blink/shared";
+import { ALPHABET_CODE, ASTRES, DUREES_MINUTES, PLATEAUX_PROPOSES, type ChoixPlateau, type EtatPrive, type EtatPublic, type Evenement } from "@blink/shared";
 import { Alea } from "../../../apps/server/src/moteur/alea.js";
 import { Controle, type Resume } from "./controle.js";
 import { FausseTele, MODES_TELE, type ModeTele } from "./tele.js";
@@ -13,6 +13,8 @@ import { FauxTelephone, type Caractere, type Liaison } from "./telephone.js";
 
 const PSEUDOS = ["Zigzagueur", "Biscotte", "Patapouf", "Cosmonaute", "Cornichon", "Poulpito", "Chaussette", "Pistache"];
 const PORT_ESSAI = 2777;
+
+const CHOIX_PLATEAU: readonly ChoixPlateau[] = [...PLATEAUX_PROPOSES, "hasard"];
 
 const AIDE = `Usage : npx tsx outils/simulateur/src/index.ts (--code K7PX | --creer | --essai) [options]
 
@@ -28,6 +30,7 @@ Qui joue
   --bots 0               bots du serveur, ajoutés par le Capitaine
   --lancer               le premier joueur lance la partie, s’il est Capitaine
   --duree 60             ${DUREES_MINUTES.join(", ")} minutes
+  --plateau potager      ${CHOIX_PLATEAU.join(", ")}
   --delai 2500           temps de réponse moyen (ms)
 
 Comment
@@ -59,6 +62,7 @@ function lireOptions(args: string[]) {
       bots: { type: "string", default: "0" },
       lancer: { type: "boolean", default: false },
       duree: { type: "string", default: "60" },
+      plateau: { type: "string", default: "potager" },
       delai: { type: "string", default: "2500" },
       film: { type: "string", default: "voir" },
       entrainement: { type: "string", default: "jouer" },
@@ -112,6 +116,7 @@ function lireOptions(args: string[]) {
     bots,
     lancer: v.lancer || v.essai,
     duree,
+    plateau: parmi("plateau", v.plateau, CHOIX_PLATEAU),
     caractere,
     tele: parmi("tele", v.tele, MODES_TELE) as ModeTele,
     couper: v.couper === undefined ? null : nombre("couper", v.couper, 1, joueurs),
@@ -283,7 +288,7 @@ async function jouer(o: Options): Promise<Resume> {
     // Tout le monde a son profil avant le départ.
     for (let i = 0; i < 100 && telephones.some((t) => t.prive?.actionAttendue?.type === "profil"); i++) await attendre(100);
     for (let i = 0; i < o.bots; i++) salle?.send("bot:ajouter", {});
-    salle?.send("reglages", { dureeMinutes: o.duree });
+    salle?.send("reglages", { dureeMinutes: o.duree, plateau: o.plateau });
     salle?.send("lancer", {});
   }
 
