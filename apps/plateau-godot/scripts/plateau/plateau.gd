@@ -681,6 +681,9 @@ func _construire_blink() -> void:
 	_marqueur_blink.name = "Blink"
 	_marqueur_blink.visible = false
 	_marqueur_blink.occupee = func() -> bool: return case_blink != "" and not ids_sur_case(case_blink).is_empty()
+	_marqueur_blink.joueur = func() -> Vector3:
+		var pion: Pion = pions.get(actif_id) as Pion
+		return pion.global_position + Vector3(0, 0.8, 0) if pion != null else Vector3.INF
 	_racine_decor.add_child(_marqueur_blink)
 
 

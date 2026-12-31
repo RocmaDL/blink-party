@@ -8,6 +8,15 @@ Modèle : `## AAAA-MM-JJ, <Rocma ou Titouan> : <sujet>`, puis **Quoi** (ce qu’
 
 <!-- Nouvelle entrée juste en dessous. -->
 
+## 2026-12-31, Rocma : le Blink et les cartes ne cachent plus les joueurs
+- **Quoi** : à une attraction, l’œil du Blink posé sur la case d’à côté cachait le joueur qui choisit ; il se fait petit et descend sur sa case
+  tant qu’il est devant le joueur dont c’est le tour. Au début d’un tour, les noms des pions ne glissent plus sous la carte « Tour 2 » ni sous
+  la colonne des scores qui se déplie.
+- **Où** : `apps/plateau-godot/scripts/plateau/marqueur_blink.gd` (`masque`), `scripts/interface/etiquettes_pions.gd` (`ranger`), essais dans
+  `tests/test_annonces_lisibles.gd`.
+- **À savoir** : relancer `npm run plateau:exporter`. Changer une feuille de `apps/web/src/composants/` demande `npm run composants` : sinon
+  `blink.css` est périmé et un essai du site échoue.
+
 ## 2026-12-31, Rocma : petites retouches d’affichage
 - **Quoi** : l’annonce de la Pie dit « chipe » ; la pastille du temps de Balade ministère ne paraît plus rognée sur le téléphone ; « Qui vises-tu ? »
   et « mini-jeu » ne se coupent plus au trait d’union.

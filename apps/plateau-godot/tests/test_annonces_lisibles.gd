@@ -53,11 +53,13 @@ func _tout_controler(id: String) -> void:
 	_p.partie.recevoir_etat(_demo.etat_public())
 	await wait_seconds(1.0)
 	_le_blink_et_le_depart_se_voient(id)
+	_les_noms_sortent_de_sous_les_cartes(id)
 	_les_quartiers_tiennent_sous_le_titre(id)
 	await _le_vote_se_lit(id)
 	await _les_routes_disent_leur_nom(id)
 	await _les_annonces_filment_ce_qu_elles_nomment(id)
 	_p.partie.animateur.interrompre()
+	await _le_blink_laisse_voir_qui_choisit(id)
 
 
 # ---------------------------------------------------------------- mesures
@@ -164,6 +166,77 @@ func _le_blink_et_le_depart_se_voient(plateau: String) -> void:
 			assert_false(nom.intersects(_rect_depart()), "%s : le nom de %s cache « DÉPART »" % [ou, id])
 			for autre: String in e.places:
 				assert_false(autre != id and nom.intersects((e.places[autre] as Dictionary)["bloc"]), "%s : deux noms se touchent" % ou)
+	_p.placer_blink(avant)
+
+
+## Vu sur la télé au début d’un tour : la carte « Tour 2 » s’ouvrait sur les noms, qui glissaient dessous le temps de trouver leur place ;
+## même chose sous la colonne des scores quand elle se déplie, et pendant que la caméra avance.
+func _les_noms_sortent_de_sous_les_cartes(plateau: String) -> void:
+	var e: EtiquettesPions = _p.interface.etiquettes
+	var ids: Array = _p.pions.keys()
+	var cases: Array[String] = [_p.donnees.ordre_ids[1], _p.donnees.ordre_ids[2], _p.donnees.ordre_ids[3], _p.donnees.ordre_ids[4]]
+	for i: int in range(ids.size()):
+		_p.poser_sur_case(ids[i], cases[i % cases.size()])
+	_p.replacer_toutes(false)
+	var de: Vector3 = _p.donnees.position_case(cases[0]) + Vector3(-3.0, 0, 0)
+	var a: Vector3 = _p.donnees.position_case(cases[3]) + Vector3(3.0, 0, 0)
+	for recul: float in [-3.0, -1.5, 0.0, 1.5]:    # les pions passent derrière le titre à des hauteurs différentes
+		_p.interface.cacher_titre_scene()
+		_p.camera.regarder(de + Vector3(0, 0, recul), 16.0)
+		_p.camera.snap()
+		e.ranger(-1.0)
+		_p.interface.titre_scene("Tour 2", "Navettes ouvertes au quai des Lanternes et au quai aux Caisses.", Color.WHITE, 9.0)
+		var vus: int = 0
+		var caches: Array[String] = []
+		for pas: int in range(31):
+			_p.camera.regarder(de.lerp(a, pas / 30.0) + Vector3(0, 0, recul), 16.0)
+			_p.camera.snap()
+			e.ranger(0.033)
+			var cartes: Array[Rect2] = _p.interface.rects_occupes()
+			for id: String in e.places:
+				vus += 1
+				var nom: Rect2 = (e.places[id] as Dictionary)["bloc"]
+				if cartes.any(func(c: Rect2) -> bool: return c.intersects(nom)):
+					caches.append("%s à l’image %d" % [id, pas])
+		assert_gt(vus, 0, "%s, recul %s : des noms sont montrés" % [plateau, recul])
+		assert_eq(caches, [] as Array[String], "%s, recul %s : aucun nom sous une carte" % [plateau, recul])
+	_p.interface.cacher_titre_scene()
+
+
+## Vu sur la télé : à la Cueillette, l’œil du Blink, sur la case d’à côté, cachait le joueur qui choisissait.
+func _le_blink_laisse_voir_qui_choisit(plateau: String) -> void:
+	var id: String = _p.pions.keys()[0]
+	var avant: String = _p.case_blink
+	for autre: String in _p.pions.keys():
+		_p.poser_sur_case(autre, _p.donnees.depart)
+	for c: String in _p.donnees.ordre_ids:
+		var attraction: String = str(DemoAttractions.ATTRACTION_DE.get(_p.donnees.type_case(c), ""))
+		if attraction == "" or _p.ancre_attraction(attraction) == null:
+			continue
+		for lieu: String in Cadrage.voisines(_p.donnees, c):
+			if not _p.donnees.emplacements_blink.has(lieu):
+				continue
+			_p.poser_sur_case(id, c)
+			_p.replacer_toutes(false)
+			_p.actif_id = id
+			_p.placer_blink(lieu)
+			SceneAttraction.accompagner(_p, attraction, id)
+			SceneAttraction.cadrer(_p, attraction, id, true)
+			_p.camera.snap()
+			await wait_seconds(1.3)    # le pion glisse, l’œil se range
+			var pion: Pion = _p.pions[id]
+			var oeil: Node3D = _p.marqueur_blink().find_child("Oeil", false, false) as Node3D
+			if _p.camera.global_position.distance_to(oeil.global_position) > _p.camera.global_position.distance_to(pion.global_position):
+				continue    # derrière le joueur, il ne cache personne
+			var cote: Vector3 = _p.camera.global_basis.x * 0.8 * oeil.scale.x    # l’œil entier, cils compris
+			var haut: Vector3 = _p.camera.global_basis.y * 0.8 * oeil.scale.x
+			var place: Rect2 = _cadre([oeil.global_position + cote, oeil.global_position - cote, oeil.global_position + haut, oeil.global_position - haut * 0.6] as Array[Vector3])
+			var pied: Vector2 = _p.camera.unproject_position(pion.global_position)
+			var tete: Vector2 = EtiquettesPions.point_tete(_p.camera, pion)
+			var h: float = pied.y - tete.y
+			var joueur: Rect2 = Rect2(pied.x - h * 0.3, tete.y, h * 0.6, h)
+			assert_false(place.intersects(joueur), "%s, %s : le Blink de %s cache le joueur (%s, %s)" % [plateau, attraction, lieu, place, joueur])
+	_p.actif_id = ""
 	_p.placer_blink(avant)
 
 

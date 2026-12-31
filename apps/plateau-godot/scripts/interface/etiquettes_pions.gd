@@ -180,6 +180,7 @@ func ranger(delta: float) -> void:
 	var interdits: Array[Rect2] = interface.rects_occupes() if interface != null else ([] as Array[Rect2])
 	if plateau.de != null and plateau.de.en_jeu:
 		interdits.append(plateau.de.rect_ecran(ecran))
+	var cartes: Array[Rect2] = interdits.duplicate()
 	if plateau.actif_id == "":    # vue de loin, les noms sont là : ni le Blink ni le départ ne passent dessous
 		interdits.append_array(_a_laisser_voir(camera))
 	_ranger_enseignes(camera, interdits, zone, delta)
@@ -234,9 +235,13 @@ func ranger(delta: float) -> void:
 		# étiquettes se croisent le temps du lissage
 		if delta >= 0.0 and not regroupe and _decalages.has(id):
 			ecart = (_decalages[id] as Vector2).lerp(voulu, 1.0 - exp(-10.0 * delta))
-		_decalages[id] = ecart
 		var d: Vector2 = souhaits[i].size * 0.5
 		var pose: Vector2 = ZoneEcran.borner(souhaits[i].position + ecart + d, d, zone) - d
+		# une carte ou la colonne vient de s’ouvrir sur le nom : il prend sa place d’un coup, en glissant il passerait dessous
+		if ecart != voulu and cartes.any(func(c: Rect2) -> bool: return c.intersects(Rect2(pose, souhaits[i].size))):
+			ecart = voulu
+			pose = ZoneEcran.borner(souhaits[i].position + ecart + d, d, zone) - d
+		_decalages[id] = ecart
 		places[id] = _decouper(id, pion, Rect2(pose, souhaits[i].size))
 		interdits.append(Rect2(pose, souhaits[i].size))
 	for b: Dictionary in _bulles_fixes.values():
