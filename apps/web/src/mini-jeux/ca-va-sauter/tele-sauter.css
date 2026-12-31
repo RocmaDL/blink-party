@@ -134,16 +134,14 @@
 .cvs-mue__lueur { animation: cvs-mue-lueur var(--mue) linear both; }
 .cvs-mue__vapeur { transform-origin: 210px 200px; animation: cvs-mue-vapeur var(--mue) ease-out both; }
 .cvs-mue__onde { transform-origin: 210px 210px; animation: cvs-mue-onde var(--mue) ease-out both; }
-/* Les instruments attendent que l’ogive soit entière : un seul spectacle à la fois. */
-.cvs-tele-cadran, .cvs-tele-geiger { animation-delay: calc(var(--mue) * 0.8); }
 .cvs-flamme { transform-origin: 0 14px; animation: cvs-flamme 230ms ease-in-out infinite alternate; }
 .cvs-bombe__regard { transition: transform var(--d-moyen) var(--courbe-sortie); }
 .cvs-bombe__sueur { animation: cvs-sueur 1300ms ease-in infinite; }
 .cvs-bombe__feu { animation: cvs-couve 700ms ease-in-out infinite alternate; }
 .cvs-bombe__rouge { opacity: 0; transition: opacity 500ms linear; }
 .cvs-tele-scene .cvs-bombe__rouge { opacity: calc(var(--tension) * 0.6); }
-/* Posés sur les deux coins de la pancarte. */
-.cvs-tele-cadran, .cvs-tele-geiger { position: absolute; overflow: visible; animation: cvs-pose 420ms var(--courbe-rebond) both; }
+/* Posés sur les deux coins de la pancarte. Ils attendent que l’ogive soit entière : un seul spectacle à la fois. */
+.cvs-tele-cadran, .cvs-tele-geiger { position: absolute; overflow: visible; animation: cvs-pose 420ms var(--courbe-rebond) calc(var(--mue) * 0.8) both; }
 .cvs-tele-cadran { left: -34px; top: 96px; width: 128px; height: 128px; }
 .cvs-tele-geiger { left: 322px; top: 108px; width: 132px; height: 114px; }
 .cvs-tele-aiguillage { transition: transform 500ms var(--courbe-rebond); }

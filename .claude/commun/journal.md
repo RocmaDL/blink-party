@@ -8,6 +8,11 @@ Modèle : `## AAAA-MM-JJ, <Rocma ou Titouan> : <sujet>`, puis **Quoi** (ce qu’
 
 <!-- Nouvelle entrée juste en dessous. -->
 
+## 2026-12-31, Rocma : Ça va sauter, l’horloge attend la fin de la mue
+- **Quoi** : l’horloge et le compteur Geiger apparaissaient dès le début de la transformation de la bombe. Ils attendent de nouveau l’ogive entière.
+- **Où** : `apps/web/src/mini-jeux/ca-va-sauter/tele-sauter.css`.
+- **À savoir** : un `animation:` écrit plus bas dans la feuille remet à zéro un `animation-delay` écrit plus haut. Mettre le délai dans le raccourci.
+
 ## 2026-12-31, Rocma : consignes communes et envoi automatique
 - **Quoi** : `CLAUDE.md`, `.claude/commun/` (décisions, journal) et le skill `pousser`, partagés par nos deux Claude.
 - **À savoir** : après chaque modification finie, on pousse sur `main` sans demander. Tes réglages à toi vont dans `CLAUDE.local.md` et
