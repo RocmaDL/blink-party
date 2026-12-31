@@ -74,9 +74,9 @@ const ranger = (offres: readonly OffreStation[]): OffreStation[] => {
   return [...offres].sort((a, b) => rang(a) - rang(b));
 };
 
-/** L’étal : chaque objet dit à quoi il sert. On en touche un pour le voir en grand, ici et sur la télé, puis on l’achète. */
+/** L’étal : chaque objet dit à quoi il sert. On en touche un pour le voir en grand, puis on l’achète. Rien n’en part vers la télé : l’achat est secret. */
 export function Station({ action, moi, prive, etat, achats, surDemande }: { action: ActionStation; moi: JoueurPublic; prive: EtatPrive; etat: EtatPublic; achats: Achats; surDemande: (o: OffreStation) => void }) {
-  const { enLigne, envoyer: dire } = useContext(LienContexte);
+  const { enLigne } = useContext(LienContexte);
   const [choisi, setChoisi] = useState<IdObjet | null>(null);
   const [jette, setJette] = useState(false);
   const [aJeter, setAJeter] = useState<number | null>(null);
@@ -87,12 +87,6 @@ export function Station({ action, moi, prive, etat, achats, surDemande }: { acti
   const cle = `station:${etat.tour}:${etat.joueurActifId}:${jette}`;
   // La boutique s’ouvre aussi quand le pion ne fait que passer : le joueur doit savoir que son tour continue.
   const ensuite = phraseApresStation(etat.pasRestants);
-
-  // La télé montre l’objet que je regarde : la table donne son avis.
-  const regarder = (objet: IdObjet | null) => {
-    setChoisi(objet);
-    if (enLigne) dire("action", { type: "station_regarder", objet });
-  };
 
   if (jette && prive.inventaire.length > 0) {
     const jete = aJeter === null ? undefined : prive.inventaire[aJeter];
@@ -154,7 +148,7 @@ export function Station({ action, moi, prive, etat, achats, surDemande }: { acti
               desactivee={enCours !== null}
               etiquette={`${OBJET[o.objet].nom}, ${epuise ? "épuisé" : pluriel(o.prix, "pièce", "pièces")}. ${OBJET[o.objet].effet}${refus && !epuise ? ` ${refus}` : ""}`}
               fin={epuise ? <span className="objet__epuise">Épuisé</span> : <span className="objet__prix">{remise && <s>{o.prixInitial}</s>}<Prix n={o.prix} /></span>}
-              surAppui={() => regarder(o.objet === choisi ? null : o.objet)}
+              surAppui={() => setChoisi(o.objet === choisi ? null : o.objet)}
             >
               {refus === null && (
                 <Bouton

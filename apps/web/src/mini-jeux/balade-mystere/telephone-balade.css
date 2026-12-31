@@ -7,14 +7,12 @@
    il dit où un appui ne compte pas. */
 .bm-tel-carte--revelation > .bm-carte { background: var(--sol-ciel-vif); }
 
-/* La carte ne bouge jamais sous le doigt : deux lignes gardées du début à la fin pour l’indice. */
+/* La carte ne bouge jamais sous le doigt : deux lignes gardées du début à la fin, et la place du temps. */
 .bm-tel-bandeau { flex: none; }
 .bm-tel-ligne { height: 58px; display: grid; align-content: center; justify-items: start; font: 800 20px/1.25 var(--police-titre); text-wrap: balance; }
 .bm-tel-ligne > * { transform-origin: 0 100%; animation: bp-ouvre 420ms var(--courbe-rebond) backwards; }
-/* La même carte blanche qu’à la télé, au même moment. */
-.bm-tel-indice { translate: 0 -4px; padding: 8px var(--e-2) 5px; border-radius: var(--r-carte); background: var(--papier); font-size: clamp(16px, 4.6vw, 18px); line-height: 1.2; text-wrap: wrap; }
-/* « À 10 050 km au nord-ouest » tient sur une ligne : l’indice en prend deux, jamais trois. */
-@media (max-width: 374px) { .bm-tel-indice { padding-inline: 6px; font-size: 16px; } }
+.bm-tel-temps { --tel-chiffre: 24px; display: flex; }
+.bm-tel-temps[data-attente] { visibility: hidden; }
 
 .bm-tel-pouce { position: absolute; left: var(--e-3); right: var(--e-3); bottom: calc(var(--e-3) + var(--bas-sur, 0px)); display: grid; justify-items: end; gap: var(--e-2); pointer-events: none; }
 .bm-tel-pouce > * { pointer-events: auto; }
@@ -22,6 +20,8 @@
 /* Le liseré tient au bouton : quand il fait de l’œil, il cligne avec lui. */
 .bm-tel-fini { justify-self: stretch; }
 .bm-tel-fini > button { min-height: calc(var(--tel-bouton-h) + 10px); border: 5px solid var(--papier); }
+/* Tablette : la carte prend tout l’écran, le bouton garde la colonne du reste. */
+@media (min-width: 640px) { .bm-tel-fini { justify-self: center; width: 600px; } }
 
 /* Une pupille par joueur : pleine, il a fini. */
 .bm-tel-finis { display: flex; gap: var(--e-2); }

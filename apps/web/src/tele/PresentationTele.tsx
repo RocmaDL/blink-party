@@ -9,7 +9,9 @@ import type { EtatPublic, IdObjet, PresentationPublique, VoteDePassage } from "@
 import { Annonce, Icone, Tetes } from "../composants";
 import { Blink, Mira } from "../da";
 import { ImageObjet } from "../da/objet";
-import { compteVote, positionDuFilm } from "../lib/presentation";
+import { surGeste } from "../lib/gestes";
+import { platineFilm } from "../lib/platines";
+import { adresseFilm, compteVote, positionDuFilm } from "../lib/presentation";
 import { abonnerSon, lireSonCoupe } from "../lib/son";
 import { baisserFond } from "../lib/sons";
 import { trouverMiniJeu } from "../mini-jeux";
@@ -49,6 +51,7 @@ function Dessin({ id, etat, vue, maintenant }: { id: string; etat: EtatPublic; v
 export function PresentationTele({ presentation, etat, vue, maintenant, surFin }: PropsPresentationTele) {
   const { id, titre, resume, finA } = presentation;
   const video = useRef<HTMLVideoElement>(null);
+  const cadre = useRef<HTMLDivElement>(null);
   const ditFini = useRef(false);
   /** Le navigateur a refusé le son : il viendra au premier appui sur la télé. */
   const sonRefuse = useRef(false);
@@ -64,6 +67,37 @@ export function PresentationTele({ presentation, etat, vue, maintenant, surFin }
     if (fin === "absente") setPanne(true);
     surFin?.(id, fin);
   }, [id, surFin]);
+
+  // Le même lecteur sert à tous les films : Safari ne donne le son qu’à celui qui a été débloqué par un appui.
+  const heure = useRef({ finA, maintenant });
+  useEffect(() => {
+    heure.current = { finA, maintenant };
+  }, [finA, maintenant]);
+  useEffect(() => {
+    const place = cadre.current;
+    if (!place) return;
+    const v = platineFilm().prendre(adresseFilm(id));
+    video.current = v;
+    v.className = "presentation__film";
+    v.setAttribute("aria-label", resume);
+    v.onloadedmetadata = () => {
+      const position = positionDuFilm({ dureeS: v.duration, finA: heure.current.finA, maintenant: heure.current.maintenant() });
+      if (position > 0) v.currentTime = position;
+    };
+    v.onplaying = () => {
+      v.className = "presentation__film presentation__film--visible";
+      setJoue(true);
+    };
+    v.onended = () => prevenir("finie");
+    v.onerror = () => prevenir("absente");
+    place.append(v);
+    return () => {
+      v.onloadedmetadata = v.onplaying = v.onended = v.onerror = null;
+      video.current = null;
+      v.remove();
+      platineFilm().toutVider();
+    };
+  }, [id, resume, prevenir]);
 
   // Lecture, avec le son si le navigateur le veut bien : sinon le film part muet, et parle au premier appui sur la télé.
   useEffect(() => {
@@ -82,16 +116,15 @@ export function PresentationTele({ presentation, etat, vue, maintenant, surFin }
       });
     };
     lancer(false);
-    const parler = () => {
+    // Rendre le son hors d’un vrai appui arrêterait le film dans Safari : on relance, et un refus le remet en muet.
+    const oublier = surGeste(() => {
+      if (!sonRefuse.current) return;
       sonRefuse.current = false;
-      v.muted = lireSonCoupe();
-    };
-    window.addEventListener("pointerdown", parler);
-    window.addEventListener("keydown", parler);
+      lancer(false);
+    });
     return () => {
       ici = false;
-      window.removeEventListener("pointerdown", parler);
-      window.removeEventListener("keydown", parler);
+      oublier();
       v.pause();
     };
   }, [pause, panne, prevenir]);
@@ -132,23 +165,7 @@ export function PresentationTele({ presentation, etat, vue, maintenant, surFin }
             <Tetes equipe={etat.joueurs} />
           </div>
         ) : attente && !joue && <Annonce variante="carton" titre={titre} equipe={etat.joueurs} />}
-        {!panne && (
-          <video
-            ref={video}
-            className={joue ? "presentation__film presentation__film--visible" : "presentation__film"}
-            src={`/presentations/${encodeURIComponent(id)}.mp4`}
-            aria-label={resume}
-            playsInline
-            preload="auto"
-            onLoadedMetadata={(e) => {
-              const position = positionDuFilm({ dureeS: e.currentTarget.duration, finA, maintenant: maintenant() });
-              if (position > 0) e.currentTarget.currentTime = position;
-            }}
-            onPlaying={() => setJoue(true)}
-            onEnded={() => prevenir("finie")}
-            onError={() => prevenir("absente")}
-          />
-        )}
+        <div ref={cadre} hidden={panne} />
       </div>
       <Passer vote={presentation} className="presentation__passer" />
     </section>

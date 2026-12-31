@@ -6,12 +6,14 @@ import type { Evenement, EtatPrive, EtatPublic } from "@blink/shared";
 import type { TextePanne } from "../lib/appareil-plateau";
 import { chargerConfig } from "../lib/config";
 import { useEcranAllume } from "../lib/ecran-allume";
+import { estAppui, surGeste } from "../lib/gestes";
 import { useCompteARebours } from "../lib/horloge";
-import { finJoueeParLePlateau } from "../lib/filants";
+import { finJoueeParLePlateau, memeLieu, ROUE_EN_3D } from "../lib/filants";
 import { partDuPlateau } from "../lib/mini-jeu-plateau";
 import { debloquerSon, reglerSonCoupe, sonCoupeDepuis, sonDebloque } from "../lib/son";
 import { arreterBoucle, demarrerBoucle, jouerSon } from "../lib/sons";
 import { musiqueDeLaPage } from "../lib/musique-page";
+import { debloquerPlatines } from "../lib/platines";
 import { progressionBrute } from "../lib/pont-plateau-chargement";
 import { fermeeApresLePodium, vueDuMiniJeu } from "../lib/reconnexion";
 import { trouverMiniJeu } from "../mini-jeux";
@@ -25,7 +27,7 @@ import { EcranJeu } from "./EcranJeu";
 import { BlinksFilants, Podium, Recompenses } from "./Fin";
 import { QuiJoueEnPremier, useQuiCommence } from "./Introduction";
 import { Lobby } from "./Lobby";
-import { HoteMiniJeu, MiniJeuParLePlateau, TransitionClin } from "./MiniJeuTele";
+import { ClinParLePlateau, HoteMiniJeu, MiniJeuParLePlateau, TransitionClin } from "./MiniJeuTele";
 import { useJournal } from "./mise-en-scene";
 import { PlateauGodot } from "./PlateauGodot";
 import { PresentationTele } from "./PresentationTele";
@@ -59,23 +61,21 @@ export function groupeDe(etat: EtatPublic): Groupe {
 /** Déblocage du son au premier appui sur la télé (exigence du navigateur) ; aucun bouton visible. */
 function useDeblocageSon(surDeblocage: () => void) {
   useEffect(() => {
-    const debloquer = () => {
+    // Un iPad en guise de télé : sans ça, son interrupteur « silence » couperait la musique et la voix.
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (session) session.type = "playback";
+    return surGeste((e) => {
+      if (estAppui(e)) debloquerPlatines();
       if (debloquerSon() || sonDebloque()) surDeblocage();
-    };
-    window.addEventListener("pointerdown", debloquer);
-    window.addEventListener("keydown", debloquer);
-    return () => {
-      window.removeEventListener("pointerdown", debloquer);
-      window.removeEventListener("keydown", debloquer);
-    };
+    });
   }, [surDeblocage]);
 }
 
 /** Les écrans posés sur un sol. Les autres sont dans la nuit du plateau, s’il est là. */
 const SUR_SOL: ReadonlySet<Groupe> = new Set(["introduction", "clin", "mini_jeu", "recompenses"]);
 
-/** Rideau « paupières » : se ferme, change d’écran dans le noir, se rouvre (600 ms en tout). Des Blinks filants au podium, joués
- * par Godot dans le même lieu, rien ne se ferme et rien ne sonne. */
+/** Rideau « paupières » : se ferme, change d’écran dans le noir, se rouvre (600 ms en tout). Entre deux écrans joués par Godot dans
+ * le même lieu (Blinks filants et podium, plateau et roue des mini-jeux), rien ne se ferme et rien ne sonne. */
 function usePaupieres(groupe: Groupe, plateauPret: boolean) {
   const [affiche, setAffiche] = useState<Groupe>(groupe);
   // Lus sans relancer l’effet : un plateau prêt au milieu du geste laissait le rideau fermé, et la télé noire jusqu’à la fin.
@@ -91,7 +91,7 @@ function usePaupieres(groupe: Groupe, plateauPret: boolean) {
       return;
     }
     const { affiche: avant, plateauPret: pret } = moment.current;
-    if (groupe === avant || (finJoueeParLePlateau(avant, pret) && finJoueeParLePlateau(groupe, pret))) {
+    if (groupe === avant || memeLieu(avant, groupe, pret)) {
       const t = setTimeout(() => {
         setAffiche(groupe);
         // La phase a changé d’avis pendant la fermeture : on rouvre.
@@ -256,6 +256,11 @@ export function EcranTele({ etat, evenements, confirmerJoues, abonnerEvenements,
   const toutLEcran = plateauPret && evenements.some((e) => e.type === "tour_joueur" || e.type === "chaos");
   // Podium, puis Blinks filants : Godot les joue en 3D ; sans lui, la page affiche les siens.
   const finEn3D = finJoueeParLePlateau(affiche, plateauPret);
+  // La roue des mini-jeux : au milieu du plateau, s’il était prêt quand elle est arrivée. Prêt en cours de route, il attend : celle
+  // de la page finit son tour.
+  const [roueAuPlateau, setRoueAuPlateau] = useState(false);
+  if (affiche !== "clin" && roueAuPlateau !== plateauPret) setRoueAuPlateau(plateauPret);
+  const roueEn3D = affiche === "clin" && ROUE_EN_3D && roueAuPlateau && plateauPret;
   // Un mini-jeu joué par le plateau : visible dès l’intro, sous l’écran de la page, puis seul une fois sa scène dessinée.
   const [scenePrete, setScenePrete] = useState<string | null>(null);
   const vue = vueDuMiniJeu(vueMiniJeu, etat.miniJeu?.id);
@@ -270,7 +275,7 @@ export function EcranTele({ etat, evenements, confirmerJoues, abonnerEvenements,
   // Le film attend que les paupières aient changé d’écran. Le plateau ne dessine plus sous lui, sauf pour préparer un mini-jeu.
   const film = affiche === groupe ? (etat.presentation ?? null) : null;
   const surJoue = useVoixTele({ etat, ecran: affiche, evenements, abonnerEvenements, plateauPret, sansPlateau, finEn3D, vue });
-  const visibilitePlateau = (affiche === "jeu" && !film) || (affiche === "lobby" && plateauLa) || finEn3D || scene.visible;
+  const visibilitePlateau = (affiche === "jeu" && !film) || (affiche === "lobby" && plateauLa) || finEn3D || roueEn3D || scene.visible;
   const signalerDisponibiliteGodot = useCallback((pret: boolean, erreur: string | null) => {
     setGodotPret(pret);
     setGodotErreur(erreur);
@@ -317,7 +322,7 @@ export function EcranTele({ etat, evenements, confirmerJoues, abonnerEvenements,
         {affiche === "jeu" && !film && !quiCommence && <EcranJeu etat={etat} journal={journal} secondes={secondes} plateauPret={plateauPret} />}
         <Presence duree={320}>{affiche === "jeu" && quiCommence && <QuiJoueEnPremier etat={etat} sauf={quiCommence.sauf} />}</Presence>
         {telephone !== undefined && <TelephoneIncruste etat={etat} prive={telephone} maintenant={maintenant} visible={affiche === "jeu" && !quiCommence && !etalOuvert && !toutLEcran} />}
-        {affiche === "clin" && <TransitionClin etat={etat} />}
+        {affiche === "clin" && (roueEn3D ? <ClinParLePlateau etat={etat} maintenant={maintenant} /> : <TransitionClin etat={etat} maintenant={maintenant} />)}
         {/* En pause, l’écran du mini-jeu est démonté : musique et vidéo se taisent. Il revient à l’heure du jeu, comme après
             un rechargement de la télé. */}
         {affiche === "mini_jeu" && !etat.pause && !film && (scene.seul ? <MiniJeuParLePlateau etat={etat} vue={vue} /> : <HoteMiniJeu etat={etat} vue={vue} maintenant={maintenant} />)}

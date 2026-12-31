@@ -33,6 +33,7 @@
 /* Le résultat se pose sur le même disque, une fois le dé arrêté sur la télé. Avant, mon dé y attend la fin des paris. */
 .de-pose { flex: none; width: clamp(150px, 26svh, var(--tel-bouton-de)); aspect-ratio: 1; margin: 0 auto; display: grid; place-items: center; border-radius: 50%; background: var(--creux); }
 .de-pose__valeur { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: var(--joueur); color: var(--joueur-texte); box-shadow: var(--ombre-tranche-grande); font: 800 120px/1 var(--police-titre); animation: de-pose 520ms var(--courbe-ressort) both; }
+.de-pose__valeur--face > img { width: 72%; height: auto; }    /* le dé d’ordre se lit à ses points */
 @keyframes de-pose { from { transform: scale(0.4); opacity: 0; } 30% { opacity: 1; } to { transform: none; opacity: 1; } }
 /* Trois pupilles qui clignent : le dé roule. */
 .de-pose__attente { display: inline-flex; gap: 12px; }

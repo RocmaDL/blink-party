@@ -162,9 +162,9 @@ describe("téléphone au tour par tour", () => {
   it("une route annonce ce que coûtent les Pousses des autres, jamais la mienne", () => {
     const trace = { etapes: [e("bleue", false, "P1"), e("rouge", false, "P2"), e("bleue", false, "P3")], certaines: 2 };
     const joueurs = [{ id: "b", pseudo: "Léa", position: null, pieces: 4 }];
-    const ici = (...cases: [string, string][]) => T.notesDeRoute(trace, { manque: null, moi, joueurs, peage: 3, pousses: cases.map(([caseId, joueurId]) => ({ caseId, joueurId })) });
+    const ici = (...cases: [string, string][]) => T.notesDeRoute(trace, { manque: null, moi, joueurs, pousses: cases.map(([caseId, joueurId], i) => ({ caseId, joueurId, stade: i === 0 ? 1 : 3, peage: i === 0 ? 3 : 8 })) });
     assert.deepEqual(ici(["P1", "b"]), ["Pousse de Léa\u00A0: −3\u00A0pièces", "Autre choix en route"]);
-    assert.deepEqual(ici(["P1", "b"], ["P2", "b"]), ["2\u00A0Pousses\u00A0: −6\u00A0pièces", "Autre choix en route"]);
+    assert.deepEqual(ici(["P1", "b"], ["P2", "b"]), ["2\u00A0Pousses\u00A0: −11\u00A0pièces", "Autre choix en route"], "chacune à son prix");
     assert.deepEqual(ici(["P1", "a"], ["P3", "b"]), ["Autre choix en route"], "la mienne, ou au-delà du choix suivant");
   });
 
@@ -187,10 +187,11 @@ describe("téléphone au tour par tour", () => {
 
   it("la Graine reste visible, avec sa raison quand la case ne convient pas", () => {
     const plateau = { cases: [{ id: "P1", type: "bleue" }, { id: "P2", type: "rouge" }, { id: "P3", type: "chaos" }] } as unknown as Plateau;
-    const pousses = [{ caseId: "P2", joueurId: "b" }];
+    const pousses = [{ caseId: "P2", joueurId: "b", stade: 1, peage: 3 }] as const;
     assert.equal(T.raisonGraine(plateau, "P1", pousses), null);
     assert.match(T.raisonGraine(plateau, "P2", pousses)!, /déjà une Pousse/);
     assert.match(T.raisonGraine(plateau, "P3", pousses)!, /ni bleue ni rouge/);
+    assert.equal(T.raisonGraine(null, "P3", pousses), null, "plateau inconnu : on ne dit rien de la case");
     const action = (deJaLance: boolean, ...objetsUtilisables: ("ancre" | "graine")[]) => ({ type: "mon_tour", objetsUtilisables, deJaLance }) as Extract<ActionAttendue, { type: "mon_tour" }>;
     assert.deepEqual(T.objetsDuTour(action(false, "ancre", "graine"), ["ancre", "graine"], null), [{ id: "ancre", raison: null }, { id: "graine", raison: null }]);
     assert.deepEqual(T.objetsDuTour(action(false), ["ancre", "graine"], "Non."), [{ id: "graine", raison: "Non." }], "les autres objets refusés restent cachés");

@@ -33,10 +33,8 @@
 .bm-rideau--classement ~ .bm-tele-manche > .bm-tele-repere { display: inline-block; animation: bp-ouvre 360ms 560ms var(--courbe-rebond) backwards; }
 .bm-tele-temps { position: absolute; right: var(--tv-marge-x); top: var(--tv-marge-y); }
 
-/* Les indices, sur la vidéo ou à sa place. */
+/* La vidéo ne se lance pas : deux indices à sa place, et là seulement. */
 .bm-tele-indices { list-style: none; display: grid; gap: var(--e-4); }
-/* Sous le repère, ou sous la pastille d’entraînement, haute de 88 px. */
-.bm-devinette > .bm-tele-indices { position: absolute; left: var(--tv-marge-x); top: calc(var(--tv-marge-y) + 88px + var(--e-4)); justify-items: start; }
 .bm-tele-indices > li { padding: 22px var(--e-6) 26px; border-radius: var(--r-carte); background: var(--papier); font: 800 60px/1.1 var(--police-titre); transform-origin: 50% 0; animation: bp-ouvre 460ms var(--courbe-rebond) backwards; }
 /* À la place de la vidéo : la question, puis ce qui se passe, puis de quoi répondre. */
 .bm-tele-question .bm-tele-indices > li { animation-duration: 400ms; animation-delay: 340ms; }

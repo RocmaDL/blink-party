@@ -5,6 +5,7 @@
 // généré par outils/son) quand il existe, sinon les petits sons synthétisés de `son.ts`.
 // Le module fonctionne donc sans manifeste, puis avec, sans rien changer aux appelants.
 
+import { adresseSon, decoderSon, reglerBoucle } from "./fichier-son";
 import { lireManifeste, type Manifeste } from "./manifeste-son";
 import { contexteAudio, jouer as jouerSynthese, lireSonCoupe, type Effet } from "./son";
 
@@ -20,7 +21,8 @@ export type NomSon =
   | "piece_gain"
   | "blink_apparait"
   | "blink_filant"
-  | "pret";
+  | "pret"
+  | "roulette_tic";
 
 /** Son de repli (synthèse) quand le fichier du manifeste manque. */
 const REPLI: Record<NomSon, Effet> = {
@@ -36,6 +38,7 @@ const REPLI: Record<NomSon, Effet> = {
   blink_apparait: "clin",
   blink_filant: "fanfare",
   pret: "clin",
+  roulette_tic: "tic",
 };
 
 let manifeste: Manifeste = {};
@@ -69,15 +72,9 @@ async function tampon(cle: string): Promise<AudioBuffer | null> {
   const entree = manifeste[cle];
   const c = contexte();
   if (!entree || !c) return null;
-  try {
-    const rep = await fetch(`/son/${entree.fichier}`);
-    if (!rep.ok) return null;
-    const buf = await c.decodeAudioData(await rep.arrayBuffer());
-    tampons.set(cle, buf);
-    return buf;
-  } catch {
-    return null;
-  }
+  const buf = await decoderSon(c, adresseSon(entree.fichier));
+  if (buf) tampons.set(cle, buf);
+  return buf;
 }
 
 /** Joue un son : fichier du manifeste s’il est prêt, sinon synthèse de repli. */
@@ -163,17 +160,17 @@ export function demarrerBoucle(cle: string): void {
     if (prets.length === 0) return;
     const rang = departs.get(cle) ?? 0;
     departs.set(cle, rang + 1);
-    const debut = ((rang % 4) / 4) * Math.max(...prets.map((p) => p.buf.duration));
+    const debut = ((rang % 4) / 4) * Math.max(...prets.map((p) => manifeste[p.cle]?.dureeS ?? p.buf.duration));
     const t = c.currentTime + 0.03;
     boucles.set(cle, prets.map(({ cle: k, buf }) => {
       const source = c.createBufferSource();
       const gain = c.createGain();
       source.buffer = buf;
-      source.loop = true;
+      const depart = reglerBoucle(source, manifeste[k]?.dureeS, debut);
       gain.gain.setValueAtTime(0, t);
       gain.gain.setTargetAtTime(volumeBoucle(k), t, 0.12);
       source.connect(gain).connect(c.destination);
-      source.start(t, debut % buf.duration);
+      source.start(t, depart);
       return { cle: k, source, gain };
     }));
   });

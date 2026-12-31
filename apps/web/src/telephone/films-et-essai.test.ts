@@ -12,6 +12,7 @@ const { SCENARIOS } = (await importer("../apercu/scenarios.ts")) as typeof impor
 const { EcranTelephone } = (await importer("./EcranTelephone.tsx")) as typeof import("./EcranTelephone");
 const { HoteMiniJeu, MiniJeuParLePlateau } = (await importer("../tele/MiniJeuTele.tsx")) as typeof import("../tele/MiniJeuTele");
 const { PresentationTele } = (await importer("../tele/PresentationTele.tsx")) as typeof import("../tele/PresentationTele");
+const { adresseFilm } = (await importer("../lib/presentation.ts")) as typeof import("../lib/presentation");
 const { EcranJeu } = (await importer("../tele/EcranJeu.tsx")) as typeof import("../tele/EcranJeu");
 const { QuiJoueEnPremier } = (await importer("../tele/Introduction.tsx")) as typeof import("../tele/Introduction");
 
@@ -45,7 +46,8 @@ describe("film de présentation", () => {
   it("télé : le film, son nom pour les lecteurs d’écran, et le compte des votes", () => {
     const etat = etatTele("tele-film-mini-jeu");
     const html = renderToStaticMarkup(createElement(PresentationTele, { presentation: etat.presentation!, etat, vue: null, maintenant }));
-    assert.match(html, /src="\/presentations\/compte-juste\.mp4"/);
+    assert.match(html, /<section[^>]* aria-label="Compte juste"/);
+    assert.equal(adresseFilm(etat.presentation!.id), "/presentations/compte-juste.mp4");
     assert.equal(texte(html), "Passer : 2 / 4");
   });
 });

@@ -1,17 +1,33 @@
 // L’explosion, fabriquée en direct sous le bruit enregistré (outils/son/danger.py) : le claquement, le coup dans le ventre, les
 // déflagrations qui suivent, la terre qui gronde, et la bête qui rugit quand la fumée se déchire. Un rugissement d’animal, pas une voix.
-// Plus la puissance monte, plus c’est grave, long et répété.
+// Plus la puissance monte, plus c’est long et répété. Le volume, lui, est toujours au maximum (Rocma, 29/12/2026) : la sortie sature
+// exprès, contre un mur. Les basses vivent entre 50 et 120 Hz, saturées pour porter leurs harmoniques : plus bas, une télé ne rend rien.
 
 import { creerSouffle } from "./bruits";
+import { DEPARTS_S, salves } from "./logique";
 
 /** Quand la bête sort de la fumée, après le blanc : l’image et le son s’y retrouvent (tele-sauter.css). */
 export const RUGIT_MS = 950;
+
+/** Au-delà, l’enceinte couperait elle-même, plus sale. */
+const PLAFOND = 0.98;
+/** Combien de fois trop fort on pousse : la crête ne bouge plus, tout le reste monte jusqu’à elle. */
+const POUSSEE = 2.6;
+
+/** La sortie de l’explosion : tout s’écrase contre le maximum, sans limiteur qui baisserait le reste après chaque choc. */
+export function creerMur(c: BaseAudioContext): { entree: GainNode; sortie: AudioNode } {
+  const entree = c.createGain();
+  entree.gain.value = 0.25; // la courbe va de -1 à 1 : elle couvre ainsi quatre fois plus
+  const mur = c.createWaveShaper();
+  mur.curve = new Float32Array(Array.from({ length: 4097 }, (_, i) => PLAFOND * Math.tanh(POUSSEE * 4 * (i / 2048 - 1))));
+  entree.connect(mur).connect(c.destination);
+  return { entree, sortie: mur };
+}
 
 export function exploser(c: BaseAudioContext, vers: AudioNode, puissance: number): void {
   const souffle = creerSouffle(c);
   const debut = c.currentTime + 0.005;
   const sortie = c.createGain();
-  sortie.gain.value = 0.55 + 0.6 * puissance;
   sortie.connect(vers);
 
   const gain = (valeur: number): GainNode => {
@@ -32,12 +48,13 @@ export function exploser(c: BaseAudioContext, vers: AudioNode, puissance: number
     s.curve = new Float32Array(Array.from({ length: 513 }, (_, i) => Math.tanh(force * (i / 256 - 1))));
     return s;
   };
-  /** Monte d’un coup, puis s’éteint : `tenue` est le temps de tomber au tiers. */
-  const frappe = (t: number, niveau: number, tenue: number): GainNode => {
+  /** Monte d’un coup, reste en haut le temps de `plein`, puis s’éteint : `tenue` est le temps de tomber au tiers. */
+  const frappe = (t: number, niveau: number, plein: number, tenue: number): GainNode => {
     const g = gain(0);
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(niveau, t + 0.004);
-    g.gain.setTargetAtTime(0, t + 0.03, tenue);
+    g.gain.linearRampToValueAtTime(niveau, t + 0.003);
+    g.gain.setValueAtTime(niveau, t + plein);
+    g.gain.setTargetAtTime(0, t + plein, tenue);
     return g;
   };
   const bruit = (t: number, duree: number): AudioBufferSourceNode => {
@@ -58,26 +75,41 @@ export function exploser(c: BaseAudioContext, vers: AudioNode, puissance: number
     return o;
   };
 
-  const detoner = (t: number, force: number, cote: number) => {
+  // Les basses et le reste saturent chacun de leur côté : ensemble, le grave avalerait le claquement.
+  const basses = gain(1);
+  basses.connect(ecrase(2.4)).connect(gain(0.95)).connect(sortie);
+  const souffles = gain(1);
+  souffles.connect(ecrase(2)).connect(gain(0.75)).connect(sortie);
+
+  /** `ton` : plus grave ou plus aigu. `ventre` : sans la basse, pour les doublures : décalée de 10 ms, elle s’annulerait à 50 Hz. */
+  const detoner = (t: number, force: number, cote: number, ton = 1, ventre = true) => {
     const pan = c.createStereoPanner();
     pan.pan.value = cote;
-    pan.connect(sortie);
-    const tenue = 0.25 + 0.5 * force;
-    // Le claquement, le coup grave et ses harmoniques, puis le souffle qui s’assombrit.
-    bruit(t, 0.3).connect(filtre("highpass", 1400)).connect(frappe(t, 0.8 * force, 0.03)).connect(pan);
-    onde("sine", 150, 27, t, 0.5 + 0.7 * force, 4 * tenue).connect(ecrase(5)).connect(frappe(t, 0.95 * force, tenue)).connect(pan);
-    onde("triangle", 260, 52, t, 0.4 + 0.5 * force, 3 * tenue).connect(ecrase(4)).connect(frappe(t, 0.5 * force, 0.7 * tenue)).connect(pan);
-    const sombre = filtre("lowpass", 5200);
-    sombre.frequency.setValueAtTime(5200, t);
-    sombre.frequency.exponentialRampToValueAtTime(130, t + 1.2 + 1.4 * force);
-    bruit(t, 5 * tenue).connect(sombre).connect(ecrase(3.5)).connect(frappe(t, 0.9 * force, 1.1 * tenue)).connect(pan);
+    pan.connect(souffles);
+    const plein = 0.12 + 0.4 * force * (0.5 + 0.5 * puissance);
+    const tenue = 0.2 + 0.45 * force;
+    const fin = plein + 6 * tenue;
+    // Le coup de poing, puis la basse qui tombe et reste dans ce qu’une télé sait rendre, avec sa quinte.
+    if (ventre) onde("sine", 340, 55, t, 0.11, 0.4).connect(frappe(t, 1.2 * force, 0.05, 0.05)).connect(basses);
+    if (ventre) for (const [type, haut, milieu, bas, pousse, niveau] of [["sine", 170, 76, 47, 7, 1], ["triangle", 255, 114, 70, 4, 0.4]] as const) {
+      const o = onde(type, haut, milieu, t, 0.09, fin);
+      o.frequency.exponentialRampToValueAtTime(bas, t + 1.1 + 0.7 * force);
+      o.connect(ecrase(pousse)).connect(frappe(t, niveau * force, plein, tenue)).connect(basses);
+    }
+    // Le claquement qui déchire, puis le souffle qui s’assombrit.
+    bruit(t, 0.6).connect(filtre("highpass", 900 * ton)).connect(frappe(t, 1.6 * force, 0.07, 0.05)).connect(pan);
+    const sombre = filtre("lowpass", 7500 * ton);
+    sombre.frequency.setValueAtTime(7500 * ton, t);
+    sombre.frequency.exponentialRampToValueAtTime(260 * ton, t + 1.4 + 1.6 * force);
+    bruit(t, fin).connect(sombre).connect(ecrase(6)).connect(frappe(t, 1.1 * force, plein, 1.1 * tenue)).connect(pan);
   };
-  detoner(debut, 1, 0);
-  // Les réserves sautent à leur tour : une seule à l’essai, quatre à la dernière bombe.
-  [0.34, 0.72, 1.45, 2.2].slice(0, Math.round(4 * puissance)).forEach((dans, i) => detoner(debut + dans, 0.75 - 0.1 * i, i % 2 ? 0.6 : -0.6));
+  // Quatre fois presque ensemble, chacune à sa hauteur et de son côté : une seule explosion, énorme.
+  DEPARTS_S.forEach((dans, i) => detoner(debut + dans, i ? 0.8 : 1, [0, -0.7, 0.7, 0][i] ?? 0, [1, 0.8, 1.25, 0.65][i], i === 0));
+  // Puis elle recommence.
+  salves(puissance).forEach((dans, i) => detoner(debut + dans, 1 - 0.05 * i, i % 2 ? 0.5 : -0.5, 1 - 0.07 * i));
 
   // La terre gronde longtemps, par vagues.
-  const duree = 1.6 + 2.4 * puissance;
+  const duree = 2.2 + 2.6 * puissance;
   const vagues = gain(0.7);
   const houle = gain(0.3);
   onde("sine", 6.5, 3.2, debut, duree, duree).connect(houle).connect(vagues.gain);
@@ -85,7 +117,7 @@ export function exploser(c: BaseAudioContext, vers: AudioNode, puissance: number
   terre.gain.setValueAtTime(0, debut);
   terre.gain.linearRampToValueAtTime(1, debut + 0.4);
   terre.gain.linearRampToValueAtTime(0, debut + duree);
-  bruit(debut, duree).connect(filtre("lowpass", 120)).connect(ecrase(9)).connect(vagues).connect(terre).connect(sortie);
+  bruit(debut, duree).connect(filtre("bandpass", 78, 1.1)).connect(ecrase(14)).connect(vagues).connect(terre).connect(basses);
 
   // La bête : trois gorges désaccordées, une gueule qui s’ouvre puis se referme.
   const t = debut + RUGIT_MS / 1000;

@@ -204,7 +204,7 @@ function Banc({ module, reglages, vitesse, onVitesse, relancer }: { module: Modu
             {etat.sousPhase === "intro" ? (
               <HoteMiniJeu etat={pub} vue={vueTele} maintenant={maintenant} />
             ) : fini ? (
-              <TransitionClin etat={pub} />
+              <TransitionClin etat={pub} maintenant={maintenant} />
             ) : (
               <HoteMiniJeu etat={pub} vue={vueTele} maintenant={maintenant} />
             )}

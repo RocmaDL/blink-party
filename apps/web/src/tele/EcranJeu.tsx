@@ -107,7 +107,7 @@ function StationDeSecours({ etat }: { etat: EtatPublic }) {
       </div>
       <ul className={large ? "etal etal--large" : "etal"}>
         {offres.map((o) => (
-          <li key={o.objet} className={o.stock > 0 ? "etal__objet" : "etal__objet etal__objet--epuise"} data-regarde={o.objet === etat.station?.regarde || undefined}>
+          <li key={o.objet} className={o.stock > 0 ? "etal__objet" : "etal__objet etal__objet--epuise"}>
             <ImageObjet id={o.objet} taille={large ? 240 : 200} />
             <b>{OBJET[o.objet].nom}</b>
             {o.stock > 0 ? <span className="etal__prix">{o.prixRemise ?? o.prix}<Piece taille={58} /></span> : <span className="etal__prix etal__prix--epuise">Épuisé</span>}

@@ -45,7 +45,7 @@ export const OBJET: Record<IdObjet, InfoObjet> = {
   peau_de_banane: { nom: "Peau de banane", effet: "Piège 3 à 6 cases devant un joueur\u00A0: 5 pièces perdues.", quand: "Quand des joueurs se suivent\u00A0: le premier qui s’y arrête paie.", court: "Piège une case", cible: true },
   echangeur: { nom: "Échangeur de places", effet: "Échange ta place avec celle d’un joueur.", quand: "Quand un autre est tout près du Blink.", court: "Échange 2 places", cible: true },
   bouclier: { nom: "Bouclier", effet: "Pare le premier objet qui te vise, jusqu’à ton prochain tour.", quand: "Quand tu as beaucoup de pièces, ou une bonne place.", court: "Pare un objet", cible: false },
-  graine: { nom: "Graine", effet: "Plante une Pousse sur ta case\u00A0: les autres y paient 5\u00A0pièces.", quand: "Avant ton dé, sur une case bleue ou rouge très fréquentée.", court: "Plante un péage", cible: false },
+  graine: { nom: "Graine", effet: "Plante une Pousse sur ta case\u00A0: les autres paient pour y passer.", quand: "Avant ton dé, sur une case bleue ou rouge très fréquentée.", court: "Plante un péage", cible: false },
 };
 
 /** Ce que rapportent et coûtent les cases, recopié de `apps/server/src/moteur/reglages.json` (vérifié par `libelles.test.ts`). */
@@ -55,7 +55,9 @@ export const MONTANTS = {
   petite: 2,
   cadeauSiPlein: 3,
   graine: 5,
+  /** Péage d’une Pousse qui ne grandit pas, puis ceux du semis, de la pousse et de la citrouille. */
   peage: 5,
+  stades: [3, 5, 8],
   banane: 5,
   lunette: 10,
   pieVol: 5,
@@ -63,7 +65,7 @@ export const MONTANTS = {
   pommes: 6,
   parPomme: 3,
   tournesol: 5,
-  /** Le Crépuscule multiplie les cases bleues et rouges. */
+  /** Le Crépuscule multiplie les cases bleues et rouges, et les péages. */
   soir: 2,
   navettesParTour: 2,
 } as const;

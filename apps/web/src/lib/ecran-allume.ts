@@ -4,6 +4,7 @@
 // sinon repli NoSleep : une vidéo muette en boucle, fabriquée à partir d’un canvas (marche en HTTP).
 
 import { useEffect } from "react";
+import { surGeste } from "./gestes";
 
 interface Verrou {
   release: () => Promise<void>;
@@ -89,13 +90,13 @@ export function useEcranAllume(actif: boolean): void {
       if (!ok && !arrete) demarrerRepli();
     });
     document.addEventListener("visibilitychange", auRetour);
-    window.addEventListener("pointerdown", auToucher, { passive: true });
+    const oublier = surGeste(auToucher);
 
     return () => {
       arrete = true;
       if (peindre !== undefined) clearInterval(peindre);
       document.removeEventListener("visibilitychange", auRetour);
-      window.removeEventListener("pointerdown", auToucher);
+      oublier();
       void verrou?.release().catch(() => undefined);
       if (video) {
         video.pause();

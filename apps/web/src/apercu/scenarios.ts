@@ -1,6 +1,6 @@
 // Scénarios de la page /apercu : un état d’exemple par écran (sans serveur).
 
-import { ASTRES, COULEURS, PLATEAU_POTAGER_SATURNE, tournesolAuTour, type ActionAttendue, type ActionJoueur, type AttractionPublique, type ChoixPari, type Couleur, type EtatPrive, type EtatPublic, type Evenement, type IdObjet, type OffreStation } from "@blink/shared";
+import { ASTRES, COULEURS, PLATEAU_POTAGER_SATURNE, dureeMs, tournesolAuTour, type ActionAttendue, type ActionJoueur, type AttractionPublique, type ChoixPari, type Couleur, type EtatPrive, type EtatPublic, type Evenement, type IdObjet, type OffreStation } from "@blink/shared";
 import { enEntrainement, enPresentation, etatBase, joueurs, etatFin, etatLobby, etatMiniJeu, etatTour, evenementsFilants, evenementsParles, evenementsRecompenses, privePour, vuesCompteJuste } from "./fixtures";
 import { etatMemePasPeur, vuesMemePasPeur } from "./meme-pas-peur";
 import { etatRoulette, vuesRoulette } from "./roulette-a-tartes";
@@ -14,7 +14,8 @@ import { etatQuiz, scenariosQuiz, vuesTelephoneQuiz, vuesTeleQuiz } from "./gran
 import { etatCaVaSauter, vuesTelephoneSauter, vuesTeleSauter } from "./ca-va-sauter";
 import { etatTrait, vuesTelephoneTrait, vuesTeleTrait } from "./trait-pour-trait";
 import { etiquetteChoix } from "../telephone/tickets";
-import { etatDepart, etatJeu, etatObjetAChoisir, vueBalade } from "./un-ecran-a-la-fois";
+import { etatDepart, etatJeu, etatObjetAChoisir, vueBalade, vueTeleBalade } from "./un-ecran-a-la-fois";
+import { SCENARIOS_PLATEAUX } from "./deux-plateaux";
 
 export interface ScenarioTele {
   type: "tele";
@@ -22,6 +23,10 @@ export interface ScenarioTele {
   etat: () => EtatPublic;
   evenements?: () => Evenement[];
   vue?: () => unknown;
+  /** La vue d’après, au bout de tant de millisecondes : pour voir un passage, pas seulement un état. */
+  vueSuivante?: [number, () => unknown];
+  /** Les états d’après, chacun tant de millisecondes après le précédent, une fois le plateau 3D chargé. */
+  suite?: [number, () => EtatPublic][];
   statut?: "introuvable";
 }
 export interface ScenarioTel {
@@ -85,7 +90,7 @@ const surPotager = (e: EtatPublic, caseBlink = "P19", navettes = [2]): EtatPubli
   joueurs: e.joueurs.map((j, i) => ({ ...j, position: j.position && PLACES[i % PLACES.length]! })),
   plateau: {
     ...e.plateau, id: PLATEAU_POTAGER_SATURNE.id, caseBlink, navettesOuvertes: navettes, navetteOuverte: navettes[0]!,
-    tournesol: { cote: tournesolAuTour(e.tour), prix: 5 }, citerne: 17, peage: 5, pousses: [{ caseId: "P08", joueurId: "j3" }, { caseId: "P27", joueurId: "j1" }, { caseId: "EB1", joueurId: "j2" }],
+    tournesol: { cote: tournesolAuTour(e.tour), prix: 5 }, citerne: 17, peage: 5, pousses: [["P08", "j3"], ["P27", "j1"], ["EB1", "j2"]].map(([caseId, joueurId]) => ({ caseId: caseId!, joueurId: joueurId!, stade: 2 as const, peage: 5 })),
   },
 });
 const placer = (e: EtatPublic, id: string, position: string): EtatPublic => ({ ...e, joueurs: e.joueurs.map((j) => (j.id === id ? { ...j, position } : j)) });
@@ -102,7 +107,7 @@ const halte = (joueurId: string, a: Omit<AttractionPublique, "joueurId" | "finA"
   const attraction: AttractionPublique = { ...a, joueurId, finA: null };
   return { etat: () => etatTour("attraction", joueurId, { attraction, pasRestants: 2, ...surcharge }), prive: () => privePour({ joueurId, estCapitaine: joueurId === "j1", actionAttendue: { type: "attraction", attraction } }) };
 };
-const SERRE = { id: "serre", nom: "La Serre", consigne: "Achète une Graine à planter", options: [{ id: "graine", libelle: "Acheter une Graine", prix: 5, disponible: true }] } as const satisfies Omit<AttractionPublique, "joueurId" | "finA">;
+const SERRE = { id: "serre", nom: "La Serre", consigne: "Achète une Graine à planter", options: [{ id: "graine", libelle: "Une Graine", detail: "Qui passe sur ta Pousse te paie 5 pièces", prix: 5, disponible: true }] } as const satisfies Omit<AttractionPublique, "joueurId" | "finA">;
 const LUNETTE: Omit<AttractionPublique, "joueurId" | "finA"> = { id: "lunette", nom: "La Lunette", consigne: "Où envoyer le Blink ?", options: ([["port", "Port"], ["verger", "Verger"], ["clairiere", "Clairière"], ["observatoire", "Observatoire"]] as const).map(([quartier, libelle]) => ({ id: `quartier:${quartier}`, libelle, quartier, prix: 10, disponible: true })) };
 /** Les victimes de la Pie : mêmes raisons que le serveur, une option par adversaire et par butin. */
 const pie = (voleur: string, prix: number, bourse: number, autour = joueurs()): Omit<AttractionPublique, "joueurId" | "finA"> => ({
@@ -127,7 +132,7 @@ const repondreVerger = (p: EtatPrive, a: ActionJoueur): EtatPrive => {
   return a.option !== "cueillir" || n >= 5 ? { ...p, actionAttendue: { type: "attente" } } : { ...p, actionAttendue: { type: "attraction", attraction: { ...x.attraction, ...verger(n) } } };
 };
 const duel = (attaquantId: string, defenseurId: string, valeurs: Record<string, number> = {}): EtatPublic => etatTour("duel", attaquantId, { duel: { attaquantId, defenseurId, mise: 5, valeurs, finA: null } });
-const crepuscule = (e: EtatPublic): EtatPublic => { const p = surPotager({ ...e, tour: 10 }); return { ...p, plateau: { ...p.plateau, crepuscule: true, peage: 10 } }; };
+const crepuscule = (e: EtatPublic): EtatPublic => { const p = surPotager({ ...e, tour: 10 }); return { ...p, plateau: { ...p.plateau, crepuscule: true, peage: 10, pousses: p.plateau.pousses?.map((x) => ({ ...x, peage: 10 })) } }; };
 
 /** Le cas le plus large : huit joueurs, noms de douze lettres, pièces à trois chiffres. */
 const joueursLarges = () =>
@@ -167,6 +172,9 @@ const premierTour = (e: EtatPublic): EtatPublic => {
   return { ...debut, plateau };
 };
 
+/** Données de démonstration : en partie, la liste vient du registre du serveur. */
+const ROUE_DEMO = [["grand-quiz", "Grand quiz"], ["compte-juste", "Compte juste"], ["passager-clandestin", "Passager clandestin"], ["balade-mystere", "Balade ministère"], ["blind-test", "Blind test"], ["meme-pas-peur", "Mème pas peur"], ["ca-va-sauter", "Ça va sauter"], ["roulette-a-tartes", "Roulette à tartes"], ["tout-pour-ma-pomme", "Tout pour ma pomme"], ["trait-pour-trait", "Trait pour trait"]].map(([id, nom]) => ({ id: id!, nom: nom! }));
+
 export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
   "tele-lobby": { type: "tele", titre: "Télé : lobby", etat: () => etatLobby() },
   "tele-lobby-vide": { type: "tele", titre: "Télé : lobby, personne encore", etat: () => etatLobby({ joueurs: etatLobby().joueurs.slice(0, 0) }) },
@@ -205,6 +213,14 @@ export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
       }),
   },
   "tele-clin": { type: "tele", titre: "Télé : Clin d’œil n° 2", etat: () => etatBase("transition_mini_jeu", { miniJeu: { id: "compte-juste", nom: "Compte juste", regle: "Compte les pièces du pot avant qu’il se ferme\u00a0: le plus proche emporte les points.", numero: 2, sousPhase: "intro" } }) },
+  // La roue tourne à l’ouverture de la page ; `arretA` est l’heure où elle doit être posée.
+  "tele-clin-roue": { type: "tele", titre: "Télé : la roue des mini-jeux", etat: () => etatBase("transition_mini_jeu", { numeroClin: 2, phaseFinA: Date.now() + 8_000, roueMiniJeu: { choix: ROUE_DEMO, tireId: "trait-pour-trait", arretA: Date.now() + 4_500 } }) },
+  // La même au milieu du plateau 3D : un tour de joueur, la roue, puis le rideau et la règle du jeu tiré.
+  "tele-roue-plateau": { type: "tele", titre: "Télé : la roue, au milieu du plateau", etat: () => etatBase("tour_joueur"), vue: () => vuesCompteJuste().tele.intro, suite: [
+    // le temps que Godot taille les personnages, comme pendant un lobby
+    [8_000, () => etatBase("transition_mini_jeu", { numeroClin: 2, phaseFinA: Date.now() + dureeMs("roue_mini_jeu") + dureeMs("roue_resultat"), roueMiniJeu: { choix: ROUE_DEMO, tireId: "compte-juste", arretA: Date.now() + dureeMs("roue_mini_jeu") } })],
+    [dureeMs("roue_mini_jeu") + dureeMs("roue_resultat"), () => etatMiniJeu("intro")],
+  ] },
   "tele-mj-intro": { type: "tele", titre: "Télé : mini-jeu, intro", etat: () => etatMiniJeu("intro"), vue: () => vuesCompteJuste().tele.intro },
   "tele-mj-depart": { type: "tele", titre: "Télé : mini-jeu, décompte, ça commence à la télé", etat: () => etatDepart(20_000), vue: () => vuesCompteJuste().tele.intro },
   "tele-meme-depart": { type: "tele", titre: "Télé : Mème pas peur, décompte, ça commence sur le téléphone", etat: () => ({ ...etatMemePasPeur("intro"), phaseFinA: Date.now() + 20_000 }), vue: () => ({ etape: "intro", regle: "", exemple: vuesMemePasPeur().tele.ecriture.modele }) },
@@ -249,6 +265,7 @@ export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
   "tele-sauter-depart": { type: "tele", titre: "Télé : Ça va sauter, la partie s’annonce", etat: () => etatCaVaSauter(8), vue: () => vuesTeleSauter().depart },
   "tele-sauter-calme": { type: "tele", titre: "Télé : Ça va sauter, palier calme", etat: () => etatCaVaSauter(8), vue: () => vuesTeleSauter().calme },
   "tele-sauter-inquiet": { type: "tele", titre: "Télé : Ça va sauter, palier inquiet", etat: () => etatCaVaSauter(8), vue: () => vuesTeleSauter().inquiet },
+  "tele-sauter-mue": { type: "tele", titre: "Télé : Ça va sauter, la bombe devient une ogive", etat: () => etatCaVaSauter(8), vue: () => vuesTeleSauter().avantMue, vueSuivante: [1_200, () => vuesTeleSauter().mue] },
   "tele-sauter-alerte": { type: "tele", titre: "Télé : Ça va sauter, palier alerte, combo de 4", etat: () => etatCaVaSauter(8), vue: () => vuesTeleSauter().alerte },
   "tele-sauter-panique": { type: "tele", titre: "Télé : Ça va sauter, palier panique", etat: () => etatCaVaSauter(8), vue: () => vuesTeleSauter().panique },
   "tele-sauter-trois": { type: "tele", titre: "Télé : Ça va sauter, panique à 3 joueurs", etat: () => etatCaVaSauter(3), vue: () => vuesTeleSauter().trois },
@@ -379,7 +396,7 @@ export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
   "tel-route-demi-tour": { type: "tel", titre: "Téléphone : route à reculons, après un Demi-tour", etat: () => placer(surPotager(etatTour("route", "j3"), "P19", [3, 1]), "j3", "P28"), prive: () => { const arriere = (de: string, pas: number): string[] => { const l = PLATEAU_POTAGER_SATURNE.liens.find((x) => x.vers === de && !x.sensUnique); return pas <= 1 || !l ? [de] : [de, ...arriere(l.de, pas - 1)]; }; const depart = PLATEAU_POTAGER_SATURNE.liens.filter((l) => l.vers === "P28" && !l.sensUnique).map((l) => l.de); return privePour({ joueurId: "j3", estCapitaine: false, actionAttendue: { type: "route", choix: depart.map((d) => ({ direction: d, libelle: "Route principale · vers le Port · 4 cases", chemin: arriere(d, 4) })), parDefaut: depart[0]! } }); } },
   "tel-route-trois": { type: "tel", titre: "Téléphone : route, trois choix (le plateau actuel n’en a jamais plus de deux)", etat: () => placer(surPotager(etatTour("route", "j3"), "P15"), "j3", "P12"), prive: () => privePour({ joueurId: "j3", estCapitaine: false, actionAttendue: { type: "route", choix: [choix("P13", 5, "Route principale · vers l’Observatoire · 5 cases · passe par le Blink"), choix("B2a", 5, "Vers la Lunette · vers l’Observatoire · 5 cases"), choix("P11", 1, "Navette vers le Verger · vers le Verger · 1 case")], parDefaut: "P13" } }) },
   "tel-route-tournesol": { type: "tel", titre: "Téléphone : la Clairière, tourner le Tournesol pour 5 pièces", etat: () => placer(placer(surPotager(etatTour("route", "j2", { pasRestants: 4 })), "j2", "C0"), "j5", "CO3"), prive: () => privePour({ joueurId: "j2", estCapitaine: false, actionAttendue: { type: "route", choix: [{ ...choix("CO1", 4, "Vers le Verger · vers le Verger · 4 cases"), aiguillage: "ouest" }, { ...choix("CE1", 4, "Tourner le Tournesol · vers l’Observatoire · 4 cases"), prix: 5, aiguillage: "est" }], parDefaut: "CO1" } }) },
-  "tel-route-pousse": { type: "tel", titre: "Téléphone : route, une Pousse et un duel en chemin", etat: () => { const e = placer(placer(surPotager(etatTour("route", "j2"), "P19"), "j2", "P02"), "j3", "P06"); return { ...e, plateau: { ...e.plateau, pousses: [{ caseId: "P05", joueurId: "j3" }] } }; }, prive: () => privePour({ joueurId: "j2", estCapitaine: false, actionAttendue: { type: "route", choix: [choix("P03", 4, "Route principale · vers le Potager · 4 cases"), choix("B1a", 4, "Vers la Serre · vers le Potager · 4 cases")], parDefaut: "P03" } }) },
+  "tel-route-pousse": { type: "tel", titre: "Téléphone : route, une Pousse et un duel en chemin", etat: () => { const e = placer(placer(surPotager(etatTour("route", "j2"), "P19"), "j2", "P02"), "j3", "P06"); return { ...e, plateau: { ...e.plateau, pousses: [{ caseId: "P05", joueurId: "j3", stade: 2, peage: 5 }] } }; }, prive: () => privePour({ joueurId: "j2", estCapitaine: false, actionAttendue: { type: "route", choix: [choix("P03", 4, "Route principale · vers le Potager · 4 cases"), choix("B1a", 4, "Vers la Serre · vers le Potager · 4 cases")], parDefaut: "P03" } }) },
   "tel-serre": { type: "tel", titre: "Téléphone : la Serre", ...halte("j1", SERRE) },
   "tel-serre-pleine": { type: "tel", titre: "Téléphone : la Serre, trois objets déjà", ...halte("j1", { ...SERRE, options: [{ ...SERRE.options[0], disponible: false, raison: "Tes 3 places sont prises" }] }) },
   "tel-lunette": { type: "tel", titre: "Téléphone : la Lunette", ...halte("j2", LUNETTE) },
@@ -413,9 +430,9 @@ export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
   "tele-lobby-competition": { type: "tele", titre: "Télé : lobby, Compétition", etat: () => etatLobby({ reglages: { dureeMinutes: 60, toursTotal: 12, modeTest: false, preset: "competition" } }) },
   "tel-mj-depart": { type: "tel", titre: "Téléphone : mini-jeu, décompte, ça commence à la télé", etat: () => etatDepart(4_500), prive: act({ type: "mini_jeu" }), vue: () => vuesCompteJuste().telephone.intro },
   "tel-meme-depart": { type: "tel", titre: "Téléphone : Mème pas peur, décompte, ça commence ici", etat: () => ({ ...etatMemePasPeur("intro"), phaseFinA: Date.now() + 4_500 }), prive: act({ type: "mini_jeu" }) },
+  "tele-balade": { type: "tele", titre: "Télé : Balade ministère, on cherche", etat: () => etatJeu("balade-mystere", "Balade ministère"), vue: () => vueTeleBalade(30_000) },
   "tel-balade-chargement": { type: "tel", titre: "Téléphone : Balade ministère, la vidéo se charge", etat: () => etatJeu("balade-mystere", "Balade ministère"), prive: act({ type: "mini_jeu" }), vue: () => vueBalade(-8_000) },
   "tel-balade-carte": { type: "tel", titre: "Téléphone : Balade ministère, la carte", etat: () => etatJeu("balade-mystere", "Balade ministère"), prive: act({ type: "mini_jeu" }), vue: () => vueBalade(10_000) },
-  "tel-balade-indice": { type: "tel", titre: "Téléphone : Balade ministère, épingle posée et indice", etat: () => etatJeu("balade-mystere", "Balade ministère"), prive: act({ type: "mini_jeu" }), vue: () => vueBalade(62_000, { epingle: { lat: 41.9, lon: 12.5 }, finis: 3, indices: ["À 1 450 km au sud-est de Paris"] }) },
   "tel-balade-essai": { type: "tel", titre: "Téléphone : Balade ministère, l’essai", etat: () => enEntrainement(etatJeu("balade-mystere", "Balade ministère")), prive: act({ type: "mini_jeu" }), vue: () => vueBalade(4_000, { manche: 0, manches: 1, entrainement: true, finis: 0 }) },
   "tel-quiz-texte": { type: "tel", titre: "Téléphone : Grand quiz, quatre réponses", etat: () => etatQuiz("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneQuiz().texte },
   "tel-quiz-drapeaux": { type: "tel", titre: "Téléphone : Grand quiz, quatre drapeaux", etat: () => etatQuiz("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneQuiz().drapeaux },
@@ -423,6 +440,7 @@ export const SCENARIOS: Record<string, ScenarioTele | ScenarioTel> = {
   "tel-quiz-juste": { type: "tel", titre: "Téléphone : Grand quiz, bonne réponse", etat: () => etatQuiz("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneQuiz().juste },
   "tel-quiz-fausse": { type: "tel", titre: "Téléphone : Grand quiz, mauvaise réponse", etat: () => etatQuiz("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneQuiz().fausse },
   "tel-quiz-resultats": { type: "tel", titre: "Téléphone : Grand quiz, résultats", etat: () => etatQuiz("resultats"), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneQuiz().resultats },
+  "tel-balade-epingle": { type: "tel", titre: "Téléphone : Balade ministère, épingle posée", etat: () => etatJeu("balade-mystere", "Balade ministère"), prive: act({ type: "mini_jeu" }), vue: () => vueBalade(62_000, { epingle: { lat: 41.9, lon: 12.5 }, finis: 3 }) },
   "tel-blind": { type: "tel", titre: "Téléphone : Blind test, saisie", etat: () => etatBlind("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneBlind().saisie },
   "tel-blind-annonce": { type: "tel", titre: "Téléphone : Blind test, la catégorie arrive", etat: () => etatBlind("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneBlind().annonce },
   "tel-blind-indice": { type: "tel", titre: "Téléphone : Blind test, les trois indices", etat: () => etatBlind("jeu"), prive: act({ type: "mini_jeu" }), vue: () => vuesTelephoneBlind().indices },
@@ -541,11 +559,5 @@ for (const [surface, vues] of Object.entries(vuesPomme()) as ["tele" | "telephon
 
 Object.assign(SCENARIOS, scenariosQuiz, scenariosBlind, scenariosCompte, scenariosPassager, scenariosBalade);
 
-for (const s of Object.values(SCENARIOS)) {
-  if (s.type !== "tel") continue;
-  const { etat } = s;
-  s.etat = () => {
-    const e = etat();
-    return e.phase === "lobby" || e.plateau.id === PLATEAU_POTAGER_SATURNE.id ? e : surPotager(e);
-  };
-}
+// Les plateaux du lobby. Les autres scénarios de partie se jouent sur l’ancien parcours de 78 cases, qui les a toutes.
+Object.assign(SCENARIOS, SCENARIOS_PLATEAUX);

@@ -15,6 +15,49 @@
 /* Sans barres (ajouté à l’écran d’accueil), la zone du trait d’accueil est à nous : on l’évite. Dans Safari, la barre du
    bas la couvre déjà ; en tenir compte ferait monter l’action de 34 px au repli. */
 @media (display-mode: standalone), (display-mode: fullscreen) { .tel { --bas-sur: env(safe-area-inset-bottom, 0px); } }
+/* TABLETTE, ou téléphone couché : le contenu reste une colonne de 600 px au milieu ; les couleurs, la carte et la feuille à dessin vont
+   d’un bord à l’autre. Un écran prend sa marge dans `--tel-marge` ; ceux qui touchent les bords d’un téléphone sont nommés ici. */
+@media (min-width: 640px) {
+  .tel { --tel-marge: calc((100vw - 600px) / 2); }
+  .tel:not(.tel--clin) > .bp-entete { padding-right: calc(var(--tel-marge) - var(--e-2)); }
+  .tel :is(.bp-demande-action--serree, .bp-demande-action--serree:not(.bp-demande-action--question)) .bp-demande-action__pion, .tel .attente-tour__pion { right: calc(var(--tel-marge) - var(--e-2)); }
+  .tel .bp-demande-action--serree .bp-demande-action__haut:has(.bp-demande-action__pion) { padding-right: calc(var(--tel-marge) + 108px); }
+  .tel .lobby-equipe { margin-left: -10px; margin-right: -10px; }
+  .tel .attente-tour__feuille > .bp-onglets { margin-left: var(--tel-marge); margin-right: var(--tel-marge); }
+  .tel .tel-paupiere { padding-left: var(--tel-marge); }
+  .tel :is(.raccourcis, .pari__liste, .mes-objets, .ticket, .tpt-devine__haut) { padding-left: var(--tel-marge); padding-right: var(--tel-marge); }
+  /* Ce qui se tape à deux pouces : un peu plus large. */
+  .tel :is(.bp-clavier, .tpt-outils) { padding-left: max(0px, calc((100vw - 760px) / 2)); padding-right: max(0px, calc((100vw - 760px) / 2)); }
+}
+/* Vieil iPad (Safari 15) : il ne connaît pas les tailles prises sur la boîte (`cqw`, `cqh`). Des tailles prises sur l’écran à la place. */
+@supports not (width: 1cqw) {
+  .tel :is(.profil__pion, .bp-demande-action:not(.bp-demande-action--serree) .bp-demande-action__pion, .bp-ecran-centre__pion) { --pion: min(28vh, 60vw, 260px); }
+  .tel .pc-tel-suspect__tete { --pion: min(9vh, 24vw); }
+  .tel :is(.devant, .duel, .bp-ecran-centre__visuel > .duel) { --pion: min(20vh, 42vw, 170px); --chose: min(18vh, 42vw, 160px); }
+  .tel .panier { font: 800 72px/1 var(--police-titre); }
+  .tel .tpt-dessin__carre { --cote: min(100vw - 16px, 48vh); --haut: 60px; --pion: 76px; --ligne: calc(min(100vw - 16px, 48vh) - 110px); }
+  .tel .tpt-devine__pion { --pion: min(16vh, 24vw, 130px); }
+  .tel .mpp-meme { width: min(100%, 38vh * var(--rapport)); }
+  .tel .cvs-tel-scene { --ligne: 48px; }
+  .tel .cvs-tel-scene > .cvs-tel-lettres:not(.cvs-tel-lettres--annonce, .cvs-tel-lettres--boum) { font: 800 calc(clamp(54px, 12vh, 130px) * var(--serre, 1))/0.94 var(--police-titre); }
+  .tel .cvs-tel-scene > :is(.cvs-tel-lettres--annonce, .cvs-tel-lettres--boum) { font: 800 56px/1 var(--police-titre); }
+  .tel .cvs-tel-scene > .cvs-tel-frappe:not(.cvs-tel-frappe--vide) { font: 800 clamp(15px, calc(90vw / (var(--n) * 0.68 + 1)), 40px)/1.2 var(--police-titre); }
+  .tel .cvs-tel-scene > .cvs-tel-retour:not(.cvs-tel-retour--fort) { font: 800 20px/1.2 var(--police-titre); }
+  .tel .cvs-tel-porteur { height: 24vh; }
+  .tel .cvs-tel-porteur > span { --pion: 16vh; }
+  .tel .cvs-tel-porteur > .cvs-tel-bombe { bottom: 11vh; width: 13vh; height: 13vh; }
+  .tel .cvs-tel-bombe > b { font: 800 3.4vh/1 var(--police-titre); }
+  .tel .cvs-tel-duo__moi { --pion: min(30vh, 48vw); }
+  .tel .cvs-tel-duo > .cvs-tel-bombe { width: min(34vh, 50vw); height: min(34vh, 50vw); }
+  .tel .cvs-tel-duo > .cvs-tel-bombe > b { font-size: min(8.8vh, 13vw); }
+  .tel :is(.pom-scene__pion, .pom-scene--devant .pom-scene__pion) { --pion: min(22vh, 200px); }
+  .tel :is(.pom-scene__objet, .pom-scene--devant .pom-scene__objet) { font-size: min(20vh, 180px); }
+  .tel .pom-option > .pom-dessin { font-size: 64px; }
+  .tel :is(.rlt-cible__pion, .rlt-cible--large > .rlt-cible__pion) { --pion: min(14vh, 24vw); }
+  .tel :is(.rlt-carte__dessin, .rlt-carte__moi) { --cote: min(16vh, 34vw); --jeu: 8px; --pion: 72px; }
+  .tel .rlt-carte__nom { font: 800 26px/1 var(--police-titre); }
+  .tel .rlt-scene > span { --cote: min(22vh, 42vw); }
+}
 /* Un bandeau (navigateur intégré) au-dessus de l’écran : les deux se partagent la hauteur. */
 .tel-pile { height: 100vh; height: 100svh; display: flex; flex-direction: column; }
 .tel-pile > .tel { flex: 1; height: auto; margin-bottom: var(--clavier, 0px); }

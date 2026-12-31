@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "composants": "node scripts/composants.mjs",
+    "personnages": "node scripts/personnages-plateau.mjs",
     "test": "node --test src/lib/*.test.ts src/telephone/*.test.ts src/mini-jeux/*.test.ts src/mini-jeux/hotes/*.test.ts src/composants/*.test.ts src/dev/vitrine/*.test.ts src/souvenirs/*.test.ts ../../scripts/*.test.mjs"
   },
   "dependencies": {
@@ -34,5 +35,12 @@
     "eslint": "^9",
     "eslint-config-next": "^16.5.3",
     "typescript": "^5"
-  }
+  },
+  "browserslist": [
+    "chrome >= 100",
+    "edge >= 100",
+    "firefox >= 100",
+    "safari >= 15.4",
+    "ios_saf >= 15.4"
+  ]
 }

@@ -28,6 +28,8 @@ export interface PousseSurCarte {
   caseId: string;
   /** Couleur du joueur qui l’a plantée. */
   couleur: Couleur;
+  /** Son âge : 1 semis, 2 pousse (par défaut), 3 citrouille. */
+  stade?: 1 | 2 | 3;
 }
 
 export interface QuartierSurCarte {
@@ -67,6 +69,8 @@ export interface PropsMiniCarte {
   /** Pousses plantées par les joueurs. */
   pousses?: readonly PousseSurCarte[];
   variante?: "petite" | "grande";
+  /** Couleurs du sol : le lilas du Potager, ou l’eau et les quais de Port-Brume. Les cases ne changent pas. */
+  decor?: "ciel" | "port";
   /** Quartiers à toucher : la carte n’en montre plus que les noms, les pions et le Blink. */
   quartiers?: readonly QuartierSurCarte[];
   /** Quartier retenu. */
@@ -93,6 +97,10 @@ export interface PropsMiniCarte {
   prixBlink?: number | null;
   /** Côté du pion du joueur, en unités du dessin ; les autres en ont les trois quarts. Par défaut, selon la variante. */
   cotePion?: number;
+  /** Taille des cases, face à celle du dessin : plus de 1 quand la carte est vue de loin et qu’elles ont la place. Par défaut 1. */
+  tailleCases?: number;
+  /** Taille des nombres écrits en 16, posée par CartePlateau pour qu’ils fassent toujours 16 px à l’écran au moins. */
+  tailleNombres?: number;
   /** Unités du dessin par unité du plateau : plus grand, les cases s’écartent sans grossir. Par défaut ECHELLE_PLAN. */
   echelle?: number;
   /** Partie du plan à montrer (`cadreDuPlan`). Par défaut, tout ce que la variante doit montrer. */
@@ -179,6 +187,32 @@ function placerRepere(bout: Point, evites: readonly Point[], ecart: number): Poi
   return mieux;
 }
 
+interface Rond extends Point { r: number }
+
+/**
+ * La pastille d’une case, contre elle, du premier côté où elle ne cache rien : dessous de préférence, puis en remontant par
+ * la droite et la gauche, et un peu plus loin s’il le faut (un pion se dresse au-dessus). Rien de libre : là où elle cache le moins.
+ */
+function placerPastille(c: Rond, l: number, h: number, evites: readonly Rond[]): Point {
+  const vide = (p: Point, e: Rond) => Math.hypot(Math.max(0, Math.abs(e.x - p.x) - l / 2), Math.max(0, Math.abs(e.y - p.y) - h / 2)) - e.r;
+  let mieux: Point = c;
+  let note = -Infinity;
+  for (const loin of [0, 12, 24, 36]) {
+    for (let k = 0; k <= 16; k++) {
+      const a = Math.PI / 2 + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * (Math.PI / 8);
+      const p = { x: c.x, y: c.y };
+      while (vide(p, c) < loin) {
+        p.x += 2 * Math.cos(a);
+        p.y += 2 * Math.sin(a);
+      }
+      const n = Math.min(...evites.map((e) => vide(p, e)));
+      if (n >= 0) return p;
+      if (n > note) [mieux, note] = [p, n];
+    }
+  }
+  return mieux;
+}
+
 interface PropsPion {
   joueur: JoueurSurCarte;
   x: number;
@@ -217,7 +251,7 @@ function PionSurCarte({ joueur, x, y, points, liens, cote, moi, actif, hors }: P
 }
 
 /** Le plateau vu de haut : où sont les pions, le Blink et les navettes à quai, et où mène chaque trajet. */
-export function MiniCarte({ plateau, joueurs, moiId, actifId = null, caseBlink, navettes = [], gains, itineraire = null, variante = "petite", trajets = [], trajetChoisi = null, surTrajet, tournesol = null, citerne = null, pousses = [], quartiers = [], quartierChoisi = null, surQuartier, pieges = [], atteignables, nombres = true, caseChoisie = null, sens = false, prixBlink = null, cotePion, cadrage, echelle = E, surAppui, etiquette = "Carte du plateau" }: PropsMiniCarte) {
+export function MiniCarte({ plateau, joueurs, moiId, actifId = null, caseBlink, navettes = [], gains, itineraire = null, variante = "petite", decor = "ciel", trajets = [], trajetChoisi = null, surTrajet, tournesol = null, citerne = null, pousses = [], quartiers = [], quartierChoisi = null, surQuartier, pieges = [], atteignables, nombres = true, caseChoisie = null, sens = false, prixBlink = null, cotePion, tailleCases = 1, tailleNombres, cadrage, echelle = E, surAppui, etiquette = "Carte du plateau" }: PropsMiniCarte) {
   const { points, chemins, zones, sorties, fleches } = useMemo(() => {
     const pts = new Map(plateau.cases.map((c) => [c.id, { x: c.x * echelle, y: c.y * echelle }]));
     const entre = (l: { de: string; vers: string }) => ligne([pts.get(l.de), pts.get(l.vers)].filter((p): p is Point => !!p));
@@ -282,15 +316,28 @@ export function MiniCarte({ plateau, joueurs, moiId, actifId = null, caseBlink, 
     return { ...t, i, sures, suite, lettre, arrivee: t.cases.at(-1) ?? "" };
   });
   const arrivees = new Set(traces.map((t) => t.arrivee));
-  const cadre = cadrage ?? (compare ? boite([...traces.flatMap((t) => [...t.sures, ...t.suite, t.lettre]), ...evites], 7 + 17 * gros, 7 + 17 * gros, 230) : boite([...points.values()], cotes.moi * 0.58, cotes.moi * 0.95));
+
+  // Ce que contient la Citerne s’écrit à côté d’elle, sans cacher les cases voisines : ce sont elles qu’on compare.
+  const fermee = (id: string) => tournesol !== null && !viser && !compare && sorties.some((s) => s.cote !== tournesol && s.cases.slice(0, -1).includes(id));
+  const reservoir = citerne !== null && citerne > 0 && !viser ? plateau.cases.find((c) => c.type === "citerne" && (!compare || surTrajets.has(c.id))) : undefined;
+  const larg = String(citerne ?? "").length * 13 + 34;
+  const [n, grosPastille] = [tailleNombres ?? 1, tailleNombres === undefined ? 1 : tailleNombres * 0.8];
+  const pastille = reservoir && placerPastille({ ...points.get(reservoir.id)!, r: RAYON * (compare ? 1.4 : 1.9) * tailleCases }, larg * grosPastille, 26 * grosPastille, [
+    ...plateau.cases.filter((c) => c.id !== reservoir.id && !fermee(c.id)).map((c) => ({ ...points.get(c.id)!, r: RAYON * (surTrajets.has(c.id) || atteignables?.has(c.id) || LIEUX.has(c.type) ? 1.75 : 1.15) * tailleCases })),
+    ...(nombres ? lire([...(atteignables?.keys() ?? [])]).map((p) => ({ x: p.x - 3.5 * tailleCases - 11 * n, y: p.y + 3.5 * tailleCases + 11 * n, r: 13 * n })) : []),
+    ...traces.map((t) => ({ ...t.lettre, r: 19 * gros })),
+    ...visibles.map((j) => ({ j, r: (j.id === moiId ? cotes.moi : cotes.autre) / 2 })).map(({ j, r }) => ({ x: points.get(j.position!)!.x, y: points.get(j.position!)!.y - r * 0.7, r: r * 1.15 })),
+    ...(blink ? [{ ...blink, r: largeurBlink / 2 }] : []),
+  ]);
+  // La marge du cadre suffit en haut et en bas ; la pastille est plus large qu’elle.
+  const bords = pastille && compare ? [{ x: pastille.x - larg / 2 + 20, y: pastille.y }, { x: pastille.x + larg / 2 - 20, y: pastille.y }] : [];
+  const cadre = cadrage ?? (compare ? boite([...traces.flatMap((t) => [...t.sures, ...t.suite, t.lettre]), ...evites, ...bords], 7 + 17 * gros, 7 + 17 * gros, 230) : boite([...points.values()], cotes.moi * 0.58, cotes.moi * 0.95));
   const noms = viser ? placerNoms(quartiers.flatMap((q) => (zones.has(q.id) ? [{ id: q.id, l: q.nom.length * 19 + 40, x: zones.get(q.id)!.x, y: zones.get(q.id)!.y }] : [])), cadre) : null;
 
-  const reservoir = plateau.cases.find((c) => c.type === "citerne");
-  const larg = String(citerne ?? "").length * 15 + 36;
-  const largPrix = String(prixBlink ?? "").length * 10 + 26;
+  const largPrix = String(prixBlink ?? "").length * 11.4 + 30;
 
   const dessin = (
-    <svg className="bp-mini-carte__dessin" viewBox={`${cadre.x} ${cadre.y} ${cadre.l} ${cadre.h}`} {...(viser ? { role: "group", "aria-label": etiquette } : surAppui || compare ? { "aria-hidden": true } : { role: "img", "aria-label": etiquette })}>
+    <svg className="bp-mini-carte__dessin" style={{ ["--nombres" as string]: tailleNombres } as CSSProperties} viewBox={`${cadre.x} ${cadre.y} ${cadre.l} ${cadre.h}`} {...(viser ? { role: "group", "aria-label": etiquette } : surAppui || compare ? { "aria-hidden": true } : { role: "img", "aria-label": etiquette })}>
       {quartiers.map((q) => {
         const zone = zones.get(q.id);
         return zone && <path key={q.id} className={classes("bp-mini-carte__zone", quartierChoisi === q.id && "bp-mini-carte__zone--choisie")} d={zone.d} />;
@@ -329,18 +376,17 @@ export function MiniCarte({ plateau, joueurs, moiId, actifId = null, caseBlink, 
       ))}
       {atteignables && [...atteignables.keys()].map((id) => {
         const p = points.get(id);
-        return p && <circle key={id} className="bp-mini-carte__atteinte" cx={p.x} cy={p.y} r={RAYON * 1.75} />;
+        return p && <circle key={id} className="bp-mini-carte__atteinte" cx={p.x} cy={p.y} r={RAYON * 1.75 * tailleCases} />;
       })}
       {plateau.cases.map((c) => {
         const p = points.get(c.id)!;
         const forme = FORMES_CASE[c.type] ?? FORMES_CASE.cadeau;
         const lieu = LIEUX.has(c.type) && !viser;
-        const fermee = tournesol !== null && !viser && !compare && sorties.some((s) => s.cote !== tournesol && s.cases.slice(0, -1).includes(c.id));
         // La petite carte ne garde que les lieux : le reste du chemin se réduit à des perles.
         const perle = !lieu && !compare && variante === "petite";
-        const echelle = lieu ? (compare ? 1.25 : variante === "petite" ? 1.8 : 1.6) : 1;
+        const echelle = (lieu ? (compare ? 1.25 : variante === "petite" ? 1.8 : 1.6) : 1) * tailleCases;
         return (
-          <g key={c.id} transform={`translate(${p.x} ${p.y}) scale(${arrivees.has(c.id) ? Math.max(1.35, echelle) : echelle})`} className={classes("bp-mini-carte__case", perle && "bp-mini-carte__case--perle", fermee && "bp-mini-carte__case--fermee", compare && !surTrajets.has(c.id) && "bp-mini-carte__case--hors")}>
+          <g key={c.id} transform={`translate(${p.x} ${p.y}) scale(${arrivees.has(c.id) ? Math.max(1.35, echelle) : echelle})`} className={classes("bp-mini-carte__case", perle && "bp-mini-carte__case--perle", fermee(c.id) && "bp-mini-carte__case--fermee", compare && !surTrajets.has(c.id) && "bp-mini-carte__case--hors")}>
             {perle ? <circle r={6.5} /> : <path d={forme.d} fill={forme.fond} />}
             {!perle && <SymboleCase type={c.type} />}
           </g>
@@ -357,14 +403,14 @@ export function MiniCarte({ plateau, joueurs, moiId, actifId = null, caseBlink, 
       })}
       {pousses.map((q) => {
         const p = points.get(q.caseId);
-        return p && <g key={q.caseId} className={classes("bp-mini-carte__pousse", compare && !surTrajets.has(q.caseId) && "bp-mini-carte__case--hors")} transform={`translate(${p.x} ${p.y - 3}) scale(${compare ? 1.15 : 1.5})`}><Pousse couleur={`var(--j-${q.couleur})`} /></g>;
+        return p && <g key={q.caseId} className={classes("bp-mini-carte__pousse", compare && !surTrajets.has(q.caseId) && "bp-mini-carte__case--hors")} transform={`translate(${p.x} ${p.y - 3}) scale(${(compare ? 1.15 : 1.5) * tailleCases})`}><Pousse couleur={`var(--j-${q.couleur})`} stade={q.stade} /></g>;
       })}
       {blink && (
         <g transform={`translate(${blink.x - largeurBlink / 2} ${blink.y - largeurBlink * 0.35 - (surCase.has(caseBlink) ? RAYON * 2.2 : 0)})`}>
           <Blink largeur={largeurBlink} />
         </g>
       )}
-      {caseChoisie !== null && points.has(caseChoisie) && <circle className="bp-mini-carte__choisie" cx={points.get(caseChoisie)!.x} cy={points.get(caseChoisie)!.y} r={RAYON * 2} />}
+      {caseChoisie !== null && points.has(caseChoisie) && <circle className="bp-mini-carte__choisie" cx={points.get(caseChoisie)!.x} cy={points.get(caseChoisie)!.y} r={RAYON * 2 * tailleCases} />}
       {visibles.map((j) => {
         // Mon repère reste pile sur ma case ; les autres se rangent autour, sans passer au-dessus du cadre.
         const ici = surCase.get(j.position!)!;
@@ -377,34 +423,42 @@ export function MiniCarte({ plateau, joueurs, moiId, actifId = null, caseBlink, 
         const y = Math.round(base.y + ecart * Math.sin(a) * 0.55);
         return <PionSurCarte key={j.id} joueur={j} x={x} y={y} points={points} liens={plateau.liens} cote={j.id === moiId ? cotes.moi : cotes.autre} moi={j.id === moiId} actif={!compare && j.id === actifId} hors={compare && !surTrajets.has(j.position!)} />;
       })}
-      {nombres && atteignables && [...atteignables].map(([id, faces]) => {
-        const p = points.get(id);
-        const mot = faces.join("·");
-        const l = Math.max(19, mot.length * 9 + 8);
-        return p && (
-          <g key={id} className="bp-mini-carte__face" transform={`translate(${p.x - 13} ${p.y + 13})`}>
-            <rect x={-l / 2} y={-9.5} width={l} height={19} rx={6} />
-            <text dy="0.36em" textAnchor="middle">{mot}</text>
-          </g>
-        );
-      })}
       {nombres && gains && [...vols].map(([cle, vol]) => {
         const gain = gains.get(vol.navette) ?? 0;
         if (gain <= 0) return null;
         const mot = `−${gain}\u00A0case${gain > 1 ? "s" : ""}`;
-        const l = mot.length * 9.4 + 14;
+        const l = mot.length * 10.7 + 16;
         return (
           <g key={cle} className="bp-mini-carte__gain" transform={`translate(${vol.milieu.x} ${vol.milieu.y})`}>
-            <rect x={-l / 2} y={-12} width={l} height={24} rx={12} />
-            <text dy="0.36em" textAnchor="middle">{mot}</text>
+            <g className="bp-mini-carte__nombre">
+              <rect x={-l / 2} y={-13.5} width={l} height={27} rx={13.5} />
+              <text dy="0.36em" textAnchor="middle">{mot}</text>
+            </g>
+          </g>
+        );
+      })}
+      {nombres && atteignables && [...atteignables].map(([id, faces]) => {
+        const p = points.get(id);
+        const mot = faces.join("·");
+        const l = Math.max(22, mot.length * 10.3 + 9);
+        // Le coin tourné vers la case ne bouge pas : quand le nombre grossit, il s’en écarte au lieu de la couvrir.
+        return p && (
+          <g key={id} className="bp-mini-carte__face" transform={`translate(${p.x - 3.5 * tailleCases} ${p.y + 3.5 * tailleCases})`}>
+            <g className="bp-mini-carte__nombre">
+              <rect x={-11 - l / 2} y={0} width={l} height={22} rx={7} />
+              <text x={-11} y={11} dy="0.36em" textAnchor="middle">{mot}</text>
+            </g>
           </g>
         );
       })}
       {prixBlink !== null && blink && (
-        <g className="bp-mini-carte__prix" transform={`translate(${blink.x} ${blink.y + 25})`}>
-          <rect x={-largPrix / 2} y={-10.5} width={largPrix} height={21} rx={10.5} />
-          <circle cx={-largPrix / 2 + 11} r={6} />
-          <text x={largPrix / 2 - 7} dy="0.36em" textAnchor="end">{prixBlink}</text>
+        // À portée de mon dé, sa case porte déjà un nombre à gauche : le prix se range à droite.
+        <g className="bp-mini-carte__prix" transform={`translate(${blink.x + (nombres && atteignables?.has(caseBlink) ? (largPrix / 2) * n : 0)} ${blink.y + 25})`}>
+          <g className="bp-mini-carte__nombre">
+            <rect x={-largPrix / 2} y={-12} width={largPrix} height={24} rx={12} />
+            <circle cx={-largPrix / 2 + 12.5} r={7} />
+            <text x={largPrix / 2 - 8} dy="0.36em" textAnchor="end">{prixBlink}</text>
+          </g>
         </g>
       )}
       {traces.map((t) => (
@@ -415,8 +469,8 @@ export function MiniCarte({ plateau, joueurs, moiId, actifId = null, caseBlink, 
           <text x={t.lettre.x} y={t.lettre.y} dy="0.36em" textAnchor="middle" style={{ fontSize: 20 * gros }}>{t.repere}</text>
         </g>
       ))}
-      {citerne !== null && citerne > 0 && !viser && reservoir && (!compare || surTrajets.has(reservoir.id)) && (
-        <g className="bp-mini-carte__citerne" transform={`translate(${reservoir.x * echelle} ${reservoir.y * echelle + (compare ? 25 : 37)})`}>
+      {pastille && (
+        <g className="bp-mini-carte__citerne" transform={`translate(${pastille.x} ${pastille.y}) scale(${grosPastille})`}>
           <rect x={-larg / 2} y={-13} width={larg} height={26} rx={13} />
           <circle cx={-larg / 2 + 14} r={7.5} />
           <text x={larg / 2 - 9} dy="0.36em" textAnchor="end">{citerne}</text>
@@ -452,7 +506,7 @@ export function MiniCarte({ plateau, joueurs, moiId, actifId = null, caseBlink, 
       })}
     </svg>
   );
-  const nom = classes("bp-mini-carte", viser && "bp-mini-carte--quartiers", `bp-mini-carte--${variante}`, compare && "bp-mini-carte--trajets");
+  const nom = classes("bp-mini-carte", viser && "bp-mini-carte--quartiers", `bp-mini-carte--${variante}`, decor === "port" && "bp-mini-carte--port", compare && "bp-mini-carte--trajets");
   if (!surAppui) return <div className={nom}>{dessin}</div>;
   return (
     <button type="button" className={nom} aria-label={etiquette} onClick={surAppui}>

@@ -72,3 +72,16 @@ export const FILANTS_EN_3D: boolean = true;
 export function finJoueeParLePlateau(ecran: string, plateauPret: boolean, filants3D: boolean = FILANTS_EN_3D): boolean {
   return plateauPret && (ecran === "podium" || (ecran === "filants" && filants3D));
 }
+
+/**
+ * La roue des mini-jeux tourne en 3D au milieu du plateau. À allumer quand sa scène est dans l’export de `public/plateau`.
+ * Sans Godot, la page montre la sienne (`tele/RoueMiniJeu.tsx`).
+ */
+export const ROUE_EN_3D: boolean = true;
+
+/** Deux écrans que Godot joue l’un après l’autre au même endroit : ni rideau ni son de passage entre eux. */
+export function memeLieu(avant: string, apres: string, plateauPret: boolean): boolean {
+  if (finJoueeParLePlateau(avant, plateauPret) && finJoueeParLePlateau(apres, plateauPret)) return true;
+  const surLePlateau = (ecran: string) => ecran === "jeu" || (ecran === "clin" && ROUE_EN_3D);
+  return plateauPret && surLePlateau(avant) && surLePlateau(apres);
+}

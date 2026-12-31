@@ -110,6 +110,11 @@ export function actionChoisirRoute(choix: Pick<ChoixRoute, "prochaineCase">): Ac
   return { type: "choisir_route", direction: choix.prochaineCase };
 }
 
+/** Ce que le serveur dit d’une route, quand on n’a pas son plateau pour en lire les cases : « 5 cases », « Passe par la boutique ». */
+export function notesDuServeur({ libelle }: Pick<ChoixRoute, "libelle">): string[] {
+  return libelle.split(" · ").slice(1).filter((p) => !p.startsWith("vers ")).map((p) => p.charAt(0).toUpperCase() + p.slice(1));
+}
+
 export interface EtapeRoute {
   id: IdCase;
   type: TypeCase | null;
@@ -155,7 +160,6 @@ export interface ContexteRoute {
   moi?: Pick<JoueurPublic, "id" | "pieces">;
   joueurs?: readonly (Pick<JoueurPublic, "id" | "pseudo" | "position" | "pieces"> & { effets?: readonly string[] })[];
   pousses?: readonly PoussePublique[];
-  peage?: number;
   citerne?: number;
   /** Cases jusqu’au Blink en prenant cette route ; null si on l’ignore. */
   blinkA?: number | null;
@@ -185,7 +189,7 @@ export function blinkParRoute(plateau: Pick<Plateau, "liens"> | null, de: IdCase
 }
 
 /** Ce qu’une route apporte ou coûte, en trois phrases très courtes au plus, la plus importante d’abord. */
-export function notesDeRoute({ etapes, certaines }: TraceRoute, { manque, nom = "", moi, joueurs = [], pousses = [], peage = 0, citerne = 0, blinkA = null, plusCourt = false, duels = true }: ContexteRoute): string[] {
+export function notesDeRoute({ etapes, certaines }: TraceRoute, { manque, nom = "", moi, joueurs = [], pousses = [], citerne = 0, blinkA = null, plusCourt = false, duels = true }: ContexteRoute): string[] {
   const notes: string[] = [];
   const sures = etapes.slice(0, certaines);
   const arrivee = certaines === etapes.length ? etapes.at(-1) : undefined;
@@ -196,9 +200,9 @@ export function notesDeRoute({ etapes, certaines }: TraceRoute, { manque, nom = 
   } else if (blinkA !== null) notes.push(`Blink à ${pluriel(blinkA, "case", "cases")}${plusCourt ? ", le plus court" : ""}`);
   if (arrivee?.type === "citerne" && citerne > 0) notes.push(`Tu vides la Citerne\u00A0: ${signe(citerne)}\u00A0pièces`);
   const dues = pousses.filter((p) => p.joueurId !== moi?.id && sures.some((e) => e.id === p.caseId));
-  if (dues.length > 0 && peage > 0) {
+  if (dues.length > 0) {
     const chez = dues.length === 1 ? joueurs.find((j) => j.id === dues[0]!.joueurId)?.pseudo : undefined;
-    notes.push(`${dues.length > 1 ? `${dues.length}\u00A0Pousses` : chez ? `Pousse ${de(chez)}${chez}` : "Une Pousse"}\u00A0: ${signe(-peage * dues.length)}\u00A0pièces`);
+    notes.push(`${dues.length > 1 ? `${dues.length}\u00A0Pousses` : chez ? `Pousse ${de(chez)}${chez}` : "Une Pousse"}\u00A0: ${signe(-dues.reduce((n, p) => n + p.peage, 0))}\u00A0pièces`);
   }
   if (duels && arrivee && moi && arrivee.type !== "depart") {
     const rival = joueurs.filter((j) => j.id !== moi.id && j.position === arrivee.id && defiable(j)).sort((a, b) => b.pieces - a.pieces)[0];
@@ -214,11 +218,11 @@ export function notesDeRoute({ etapes, certaines }: TraceRoute, { manque, nom = 
 
 // ---------- La Graine ----------
 
-/** Pourquoi la Graine ne se plante pas ici, ou null si elle peut l’être. */
+/** Pourquoi la Graine ne se plante pas ici, ou null si elle peut l’être, ou si on ne connaît pas la case. */
 export function raisonGraine(plateau: Pick<Plateau, "cases"> | null, position: IdCase | null, pousses: readonly PoussePublique[]): string | null {
   const type = plateau?.cases.find((c) => c.id === position)?.type;
   if (pousses.some((p) => p.caseId === position)) return "Il y a déjà une Pousse sur ta case.";
-  return type === "bleue" || type === "rouge" ? null : "Ta case n’est ni bleue ni rouge.";
+  return !type || type === "bleue" || type === "rouge" ? null : "Ta case n’est ni bleue ni rouge.";
 }
 
 /** Objets à montrer avant le dé : ceux que le serveur accepte, et la Graine, grisée avec sa raison quand elle attend mieux. */

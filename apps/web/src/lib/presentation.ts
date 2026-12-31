@@ -18,3 +18,6 @@ export function positionDuFilm({ dureeS, finA, maintenant }: { dureeS: number; f
   // Moins d’une seconde de retard : c’est le temps d’ouvrir le fichier, pas un rechargement.
   return position < 1 ? 0 : Math.min(position, dureeS);
 }
+
+/** Le fichier d’un film de présentation. */
+export const adresseFilm = (id: string): string => `/presentations/${encodeURIComponent(id)}.mp4`;

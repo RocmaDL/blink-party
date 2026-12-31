@@ -2364,7 +2364,7 @@
       "dossier": "src/composants/mini-carte",
       "classe": "bp-mini-carte",
       "famille": "media",
-      "role": "Le plateau vu de haut : où sont les pions, le Blink, les attractions et les Pousses, quelles routes sont ouvertes, où mène chaque trajet et jusqu’où va le prochain dé.",
+      "role": "Le plateau vu de haut, avec les couleurs du sien (`decor`) : où sont les pions, le Blink, les attractions et les Pousses, quelles routes sont ouvertes, où mène chaque trajet et jusqu’où va le prochain dé.",
       "surfaces": [
         "telephone"
       ],
@@ -2477,6 +2477,17 @@
           ]
         },
         {
+          "nom": "decor",
+          "type": "\"ciel\" | \"port\"",
+          "requis": false,
+          "defaut": "\"ciel\"",
+          "role": "Couleurs du sol : le lilas du Potager, ou l’eau et les quais de Port-Brume. Les cases ne changent pas.",
+          "valeurs": [
+            "ciel",
+            "port"
+          ]
+        },
+        {
           "nom": "quartiers",
           "type": "readonly QuartierSurCarte[]",
           "requis": false,
@@ -2564,6 +2575,19 @@
           "role": "Côté du pion du joueur, en unités du dessin ; les autres en ont les trois quarts. Par défaut, selon la variante."
         },
         {
+          "nom": "tailleCases",
+          "type": "number",
+          "requis": false,
+          "defaut": "1",
+          "role": "Taille des cases, face à celle du dessin : plus de 1 quand la carte est vue de loin et qu’elles ont la place. Par défaut 1."
+        },
+        {
+          "nom": "tailleNombres",
+          "type": "number",
+          "requis": false,
+          "role": "Taille des nombres écrits en 16, posée par CartePlateau pour qu’ils fassent toujours 16 px à l’écran au moins."
+        },
+        {
           "nom": "echelle",
           "type": "number",
           "requis": false,
@@ -2596,13 +2620,19 @@
           "nom": "Au repos",
           "surface": "telephone",
           "variante": "petite",
-          "code": "<div style={boite(240)}><MiniCarte plateau={plateau} joueurs={placer(joueurs)} moiId={joueur.id} actifId={joueurs[1]?.id} caseBlink={cases[20]!} navettes={[1]} tournesol=\"est\" citerne={17} pousses={[{ caseId: cases[9]!, couleur: joueur.couleur }]} surAppui={() => {}} etiquette=\"Agrandir la carte\" /></div>"
+          "code": "<div style={boite(240)}><MiniCarte plateau={plateau} joueurs={placer(joueurs)} moiId={joueur.id} actifId={joueurs[1]?.id} caseBlink={cases[20]!} navettes={[1]} tournesol=\"est\" citerne={17} pousses={([1, 2, 3] as const).map((stade, i) => ({ caseId: cases[9 + 4 * i]!, couleur: joueur.couleur, stade }))} surAppui={() => {}} etiquette=\"Agrandir la carte\" /></div>"
         },
         {
           "nom": "Plein écran",
           "surface": "telephone",
           "variante": "grande",
-          "code": "<div style={boite(340)}><MiniCarte variante=\"grande\" plateau={plateau} joueurs={placer(joueurs)} moiId={joueur.id} actifId={joueur.id} caseBlink={cases[20]!} navettes={[1, 2]} tournesol=\"ouest\" citerne={32} pousses={[{ caseId: cases[9]!, couleur: joueur.couleur }]} /></div>"
+          "code": "<div style={boite(340)}><MiniCarte variante=\"grande\" plateau={plateau} joueurs={placer(joueurs)} moiId={joueur.id} actifId={joueur.id} caseBlink={cases[20]!} navettes={[1, 2]} tournesol=\"ouest\" citerne={32} pousses={([1, 2, 3] as const).map((stade, i) => ({ caseId: cases[9 + 4 * i]!, couleur: joueur.couleur, stade }))} /></div>"
+        },
+        {
+          "nom": "Le décor de Port-Brume",
+          "surface": "telephone",
+          "variante": "grande",
+          "code": "<div style={boite(400)}><MiniCarte variante=\"grande\" decor=\"port\" plateau={port} joueurs={joueurs.map((j, i) => ({ ...j, position: port.cases[(i * 5 + 3) % port.cases.length]!.id }))} moiId={joueur.id} actifId={joueur.id} caseBlink={port.premierBlink} navettes={[1, 2]} /></div>"
         },
         {
           "nom": "Une navette raccourcit la route du Blink",

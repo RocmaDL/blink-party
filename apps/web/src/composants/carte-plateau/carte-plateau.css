@@ -1,8 +1,12 @@
 /* La carte à explorer. La fenêtre prend toute la place ; la fiche d’une case se pose dessous. */
-.bp-carte-plateau { position: relative; flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; background: var(--sol-lilas); }
+.bp-carte-plateau { --outils: 64px; position: relative; flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; background: var(--sol-lilas); }
+.bp-carte-plateau--port { background: var(--d-petrole); }
 .bp-carte-plateau__cadre { position: relative; flex: 1 1 0; min-height: 150px; }
-.bp-carte-plateau__fenetre { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; }
-.bp-carte-plateau__fenetre:active { cursor: grabbing; }
+.bp-carte-plateau__fenetre { position: absolute; inset: 0; overflow: hidden; }
+/* La place au-dessus des boutons. La carte s’y cadre et s’y arrête, mais se dessine et se touche jusqu’au bord : c’est le rôle de ::before. */
+.bp-carte-plateau__libre { position: absolute; inset: 0 0 var(--outils); touch-action: none; cursor: grab; }
+.bp-carte-plateau__libre::before { content: ""; position: absolute; inset: 0 0 calc(-1 * var(--outils)); }
+.bp-carte-plateau__libre:active { cursor: grabbing; }
 .bp-carte-plateau__feuille { position: absolute; top: 0; left: 0; visibility: hidden; transform-origin: 0 0; pointer-events: none; }
 .bp-carte-plateau__feuille .bp-mini-carte { border-radius: 0; overflow: visible; }
 

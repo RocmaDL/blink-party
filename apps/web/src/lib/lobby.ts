@@ -13,31 +13,36 @@ export function ligneEtatLobby(nbJoueurs: number, pseudoCapitaine: string | null
 }
 
 export interface MorceauxReglages {
+  /** `null` pour une partie d’avant le choix du plateau. */
+  plateau: string | null;
   duree: string;
   esprit: string;
   /** `null` tant que l’heure de fin n’est pas connue. */
   fin: string | null;
 }
 
-/** Les trois morceaux de la ligne 2, pour animer chacun séparément. */
+/** Les morceaux de la ligne 2, pour animer chacun séparément. `plateau` : son nom (`nomDuChoix`). */
 export function morceauxReglagesLobby(
   dureeMinutes: number,
   preset: "fete" | "competition" | undefined,
   heureFinEstimee: number | null,
+  plateau: string | null = null,
 ): MorceauxReglages {
   return {
+    plateau,
     duree: `${dureeMinutes} min`,
     esprit: (preset ?? "fete") === "fete" ? "Fête" : "Compétition",
     fin: heureFinEstimee === null ? null : `fin vers ${formaterHeure(heureFinEstimee)}`,
   };
 }
 
-/** Ligne 2 : « 60 min · Fête · fin vers 12 h 34 » (sans la fin si inconnue). */
+/** Ligne 2 : « Port-Brume · 60 min · Fête · fin vers 12 h 34 » (sans le plateau ni la fin s’ils sont inconnus). */
 export function ligneReglagesLobby(
   dureeMinutes: number,
   preset: "fete" | "competition" | undefined,
   heureFinEstimee: number | null,
+  plateau: string | null = null,
 ): string {
-  const { duree, esprit, fin } = morceauxReglagesLobby(dureeMinutes, preset, heureFinEstimee);
-  return [duree, esprit, fin].filter((m) => m !== null).join(" · ");
+  const morceaux = morceauxReglagesLobby(dureeMinutes, preset, heureFinEstimee, plateau);
+  return [morceaux.plateau, morceaux.duree, morceaux.esprit, morceaux.fin].filter((m) => m !== null).join(" · ");
 }

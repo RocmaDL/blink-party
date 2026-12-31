@@ -3,8 +3,8 @@
 //
 // Une case pas encore ouverte n’existe pas pour le joueur : elle se montre et se lit comme une petite case (+2 pièces).
 
-import { LIBELLE_QUARTIER, navettesOuvertesAuTour, tournesolAuTour, typeVisible, type EtatPublic, type IdCase, type IdNouveaute, type JoueurPublic, type Plateau, type TypeCase } from "@blink/shared";
-import { de as elision, nombre, pluriel, signe } from "../lib/format.ts";
+import { aMecanique, LIBELLE_QUARTIER, navettesOuvertesAuTour, nouveauteActive, palierTournesol, plateauParId, poussesGrandissent, tournesolAuTour, typeVisible, type CoteTournesol, type EtatPublic, type IdCase, type IdNouveaute, type JoueurPublic, type Plateau, type TypeCase } from "@blink/shared";
+import { de as elision, nombre, pluriel, sansArticle, signe } from "../lib/format.ts";
 import { MONTANTS } from "../lib/libelles.ts";
 import { aRebours, cheminCourt, distance, estOuvert, navettesAPortee, type Cliche } from "./carte.ts";
 import { LIEU_DE_HALTE, NOM_LIEU } from "./tour.ts";
@@ -14,16 +14,34 @@ import { LIEU_DE_HALTE, NOM_LIEU } from "./tour.ts";
 /** Le plateau avec ses cases fermées remplacées par des petites cases. Sans liste (serveur plus ancien), tout est ouvert. */
 export function plateauVisible(plateau: Plateau, ouvertes: readonly IdNouveaute[] | undefined): Plateau {
   if (ouvertes === undefined) return plateau;
-  return { ...plateau, cases: plateau.cases.map((c) => ({ ...c, type: typeVisible(c.type, ouvertes) })) };
+  return { ...plateau, cases: plateau.cases.map((c) => ({ ...c, type: typeVisible(c.type, ouvertes, plateau) })) };
 }
 
-/** Cette nouveauté est-elle arrivée ? Un serveur plus ancien n’en dit rien : tout est là. */
-export const estArrivee = (etat: Pick<EtatPublic, "plateau">, id: IdNouveaute): boolean => etat.plateau.nouveautes === undefined || etat.plateau.nouveautes.includes(id);
+/** Cette nouveauté est-elle arrivée ? Un serveur plus ancien n’en dit rien : tout est là. Plateau inconnu : seule la liste compte. */
+export function estArrivee(etat: Pick<EtatPublic, "plateau">, id: IdNouveaute): boolean {
+  const { id: idPlateau, nouveautes } = etat.plateau;
+  const plateau = plateauParId(idPlateau);
+  return plateau ? nouveauteActive(id, nouveautes, plateau) : nouveautes === undefined || nouveautes.includes(id);
+}
 
-/** Vaisseaux à quai ce tour-ci : aucun avant que les navettes n’arrivent. */
+/** Vaisseaux à quai ce tour-ci : aucun avant que les navettes n’arrivent, jamais sur un plateau qui n’en a pas. */
 export function navettesAQuai(etat: Pick<EtatPublic, "plateau">): number[] {
-  if (!estArrivee(etat, "navettes")) return [];
+  const plateau = plateauParId(etat.plateau.id);
+  if ((plateau && !aMecanique(plateau, "navettes")) || !estArrivee(etat, "navettes")) return [];
   return etat.plateau.navettesOuvertes ?? [etat.plateau.navetteOuverte];
+}
+
+/**
+ * Où mène la sortie que le Tournesol ouvre de ce côté : « vers la Serre », comme la flèche de la télé. Null sans Tournesol, ou
+ * si elle mène à un lieu encore fermé : on n’annonce pas ce qui viendra. `plateau` : celui du jour (`plateauVisible`).
+ */
+export function sortieDuTournesol(plateau: Plateau, cote: CoteTournesol): string | null {
+  const lien = plateau.liens.find((l) => l.aiguillage === cote);
+  const nom = lien && plateau.nomsRoutes?.[`${lien.de}>${lien.vers}`];
+  if (!nom) return null;
+  const lieu = (Object.keys(NOM_LIEU) as (keyof typeof NOM_LIEU)[]).find((t) => nom.endsWith(NOM_LIEU[t]));
+  if (lieu && !plateau.cases.some((c) => c.type === lieu)) return null;
+  return nom.charAt(0).toLowerCase() + nom.slice(1);
 }
 
 // ---------- Où mène mon prochain dé ----------
@@ -157,8 +175,10 @@ export interface Raccourci {
   navette: number | null;
   de: IdCase;
   vers: IdCase;
-  /** « Navette vers le Verger ». */
+  /** « Navette vers le quai des Lanternes ». */
   nom: string;
+  /** Le même en un mot, pour un petit bouton : « Lanternes », « Tournesol ». */
+  court: string;
   /** Mon prochain dé peut-il m’y faire passer ? */
   aPortee: boolean;
   /** Cases gagnées de ma case au Blink. 0 : hors de portée, ou la route ordinaire est aussi courte. */
@@ -205,6 +225,7 @@ export function raccourcis(etat: EtatPublic, plateau: Plateau, montre: Cliche, m
       de: l.de,
       vers: l.vers,
       nom: `Navette${quartier ? ` vers ${LIBELLE_QUARTIER[quartier]}` : ""}`,
+      court: quartier ? sansArticle(LIBELLE_QUARTIER[quartier]).replace(/^quai (de la |des |aux )/, "") : "Navette",
       // Chacune se compare à la route sans navette : deux navettes aussi bonnes l’une que l’autre raccourcissent toutes les deux.
       aPortee,
       gain: aPortee ? gagne(jusquAuBlink([], tournesol), jusquAuBlink([l.navette!], tournesol)) : 0,
@@ -214,10 +235,10 @@ export function raccourcis(etat: EtatPublic, plateau: Plateau, montre: Cliche, m
   });
   const prix = etat.plateau.tournesol?.prix ?? MONTANTS.tournesol;
   const fermee = tournesol === null ? undefined : plateau.liens.find((l) => l.aiguillage !== undefined && l.aiguillage !== tournesol);
-  if (fermee && estArrivee(etat, "attractions") && moi.pieces >= prix) {
+  if (fermee && estArrivee(etat, palierTournesol(plateau)) && moi.pieces >= prix) {
     const loin = distance(plateau, ici, fermee.de, navettes, tournesol);
     const gain = loin !== null && loin < pasMax(de) ? gagne(jusquAuBlink(proches, tournesol), jusquAuBlink(proches, null)) : 0;
-    if (gain > 0) res.push({ id: "tournesol", navette: null, de: fermee.de, vers: fermee.vers, nom: `Tourner le Tournesol pour ${pluriel(prix, "pièce", "pièces")}`, aPortee: true, gain, loin, acces: phraseAcces(loin, de) });
+    if (gain > 0) res.push({ id: "tournesol", navette: null, de: fermee.de, vers: fermee.vers, nom: `Tourner le Tournesol pour ${pluriel(prix, "pièce", "pièces")}`, court: "Tournesol", aPortee: true, gain, loin, acces: phraseAcces(loin, de) });
   }
   return res.sort((a, b) => b.gain - a.gain || (a.loin ?? 99) - (b.loin ?? 99));
 }
@@ -324,6 +345,13 @@ export interface FicheDeCase {
   trajet: IdCase[] | null;
 }
 
+/** Ce que rapportera une Graine : « 3 pièces, puis 5, puis 8 », ou un montant fixe là où les Pousses ne grandissent pas. Doublé le soir. */
+export function tarifPousse(etat: EtatPublic, plateau: Plateau): string {
+  const soir = etat.plateau.crepuscule ? MONTANTS.soir : 1;
+  const montants = poussesGrandissent(plateau) ? MONTANTS.stades : [MONTANTS.peage];
+  return montants.map((n, i) => `${n * soir}${i === 0 ? "\u00A0pièces" : ""}`).join(", puis ");
+}
+
 /** Tout ce qu’on peut dire d’une case touchée. `montre` : ce que la télé a déjà montré, jamais plus. */
 export function ficheDeCase(etat: EtatPublic, plateau: Plateau, montre: Cliche, moi: JoueurPublic, id: IdCase): FicheDeCase | null {
   const c = plateau.cases.find((x) => x.id === id);
@@ -343,8 +371,9 @@ export function ficheDeCase(etat: EtatPublic, plateau: Plateau, montre: Cliche, 
   }
   const pousse = pousses.find((x) => x.caseId === id);
   if (pousse) {
-    const peage = etat.plateau.peage ?? MONTANTS.peage;
-    notes.push({ genre: "pousse", texte: pousse.joueurId === moi.id ? `Ta Pousse\u00A0: les autres te versent ${peage}\u00A0pièces en passant.` : `Pousse ${elision(pseudo(pousse.joueurId))}${pseudo(pousse.joueurId)}\u00A0: passer dessus coûte ${peage}\u00A0pièces.` });
+    const { peage, stade } = pousse;
+    const suite = poussesGrandissent(plateau) && stade < 3 ? " Elle grandit à chaque tour." : "";
+    notes.push({ genre: "pousse", texte: (pousse.joueurId === moi.id ? `Ta Pousse\u00A0: les autres te versent ${peage}\u00A0pièces en passant.` : `Pousse ${elision(pseudo(pousse.joueurId))}${pseudo(pousse.joueurId)}\u00A0: passer dessus coûte ${peage}\u00A0pièces.`) + suite });
   }
   const navettes = navettesDeMonDe(etat, moi.id);
   for (const l of plateau.liens.filter((x) => x.de === id && x.navette !== undefined && navettes.includes(x.navette))) {
@@ -353,7 +382,7 @@ export function ficheDeCase(etat: EtatPublic, plateau: Plateau, montre: Cliche, 
   }
   const de = monDe(etat, moi);
   const sol = dansMonSens(plateau, de);
-  const peutTourner = estArrivee(etat, "attractions") && moi.pieces >= (etat.plateau.tournesol?.prix ?? MONTANTS.tournesol);
+  const peutTourner = estArrivee(etat, palierTournesol(plateau)) && moi.pieces >= (etat.plateau.tournesol?.prix ?? MONTANTS.tournesol);
   const ici = montre.positions[moi.id] ?? null;
   const proches = navettesAPortee(sol, ici, navettes, tournesol, pasMax(de));
   const chemin = cheminVers(sol, ici, id, proches, tournesol, peutTourner, de);

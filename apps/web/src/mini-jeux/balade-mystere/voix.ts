@@ -3,7 +3,7 @@
 import type { VueTeleBaladeMystere } from "@blink/shared";
 import type { Replique } from "../../lib/voix-regles";
 
-/** « Plus que quelques secondes ! » : quand le compte à rebours apparaît. */
+/** « Plus que quelques secondes ! » : quand le compte à rebours passe au rouge. */
 const FIN_PROCHE_MS = 10_000;
 
 export function voixBalade(vue: unknown, avant: unknown): Replique[] {

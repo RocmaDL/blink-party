@@ -62,4 +62,12 @@ describe("écrans de fin joués par le plateau", () => {
   it("aucun autre écran n’est laissé au plateau", () => {
     for (const ecran of ["lobby", "introduction", "jeu", "clin", "mini_jeu", "recompenses"]) assert.equal(m.finJoueeParLePlateau(ecran, true, true), false, ecran);
   });
+
+  it("du plateau à la roue des mini-jeux, pas de rideau ; il revient pour le mini-jeu, ou si Godot manque", () => {
+    assert.equal(m.memeLieu("jeu", "clin", true), true);
+    assert.equal(m.memeLieu("jeu", "clin", false), false);
+    assert.equal(m.memeLieu("clin", "mini_jeu", true), false);
+    assert.equal(m.memeLieu("filants", "podium", true), true);
+    assert.equal(m.memeLieu("jeu", "filants", true), false);
+  });
 });

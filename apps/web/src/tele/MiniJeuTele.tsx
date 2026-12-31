@@ -1,25 +1,49 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { EtatPublic } from "@blink/shared";
-import { Annonce, Icone, Tetes } from "../composants";
+import { Icone, Tetes } from "../composants";
 import { useDepart } from "../lib/horloge";
+import { dureeRotationMs } from "../lib/roue";
 import { jouerSon } from "../lib/sons";
 import { trouverMiniJeu } from "../mini-jeux";
 import { EssaiTele } from "./PresentationTele";
+import { JeuTire, RoueMiniJeu } from "./RoueMiniJeu";
 
-/** Le titre du mini-jeu : un œil blanc s’ouvre sur son sol, toute la table passe la tête en bas. */
-export function TransitionClin({ etat }: { etat: EtatPublic }) {
+/** La roue des mini-jeux, puis le titre de celui qui va se jouer : un œil blanc s’ouvre sur son sol, toute la table passe la tête en bas. */
+export function TransitionClin({ etat, maintenant }: { etat: EtatPublic; maintenant: () => number }) {
   const mj = etat.miniJeu;
+  // La dernière roue reçue est gardée : pendant que le rideau se ferme, l’état est déjà passé au mini-jeu.
+  const [roue, setRoue] = useState(etat.roueMiniJeu);
+  if (etat.roueMiniJeu && etat.roueMiniJeu.tireId !== roue?.tireId) setRoue(etat.roueMiniJeu);
+  const tourne = Boolean(roue && roue.choix.length > 1);
   useEffect(() => {
-    jouerSon("mini_jeu_intro");
-  }, []);
+    if (!tourne) jouerSon("mini_jeu_intro");
+  }, [tourne]);
+  const tire = roue?.choix.find((c) => c.id === roue.tireId);
+  const id = tire?.id ?? mj?.id ?? "";
+  const nom = tire?.nom ?? mj?.nom ?? "Un mini-jeu arrive";
   return (
-    <div className="tele-ecran" data-sol={(mj && trouverMiniJeu(mj.id)?.sol) || "ciel"}>
-      <Annonce variante="carton" titre={mj?.nom ?? "Un mini-jeu arrive"} equipe={etat.joueurs} />
+    <div className="tele-ecran" data-sol="ciel">
+      {roue && tourne ? (
+        <RoueMiniJeu
+          key={roue.tireId}
+          roue={roue}
+          pause={Boolean(etat.pause)}
+          maintenant={maintenant}
+          avant={<>
+            <h1 className="clin__nom">Quel <span style={{ whiteSpace: "nowrap" }}>mini-jeu</span>{"\u00A0"}?</h1>
+            <p className="clin__regle">{CONSIGNE}</p>
+            <Tetes equipe={etat.joueurs} />
+          </>}
+          resultat={<JeuTire id={id} nom={nom} equipe={etat.joueurs} sorti />}
+        />
+      ) : <JeuTire id={id} nom={nom} equipe={etat.joueurs} />}
     </div>
   );
 }
+
+const CONSIGNE = "Tout le monde joue. Garde ton téléphone en main.";
 
 /** Godot joue ce mini-jeu, seul à l’écran : il ne reste ici que le texte pour lecteurs d’écran, et le bandeau de l’entraînement. */
 export function MiniJeuParLePlateau({ etat, vue }: { etat: EtatPublic; vue: unknown }) {
@@ -32,6 +56,23 @@ export function MiniJeuParLePlateau({ etat, vue }: { etat: EtatPublic; vue: unkn
         <p role="status">{typeof phrase === "string" ? phrase : etat.miniJeu?.regle}</p>
       </div>
     </>
+  );
+}
+
+/** Roue des mini-jeux jouée par Godot : la page n’en garde que le texte pour lecteurs d’écran, le jeu une fois la roue arrêtée. */
+export function ClinParLePlateau({ etat, maintenant }: { etat: EtatPublic; maintenant: () => number }) {
+  const arretA = etat.roueMiniJeu?.arretA ?? null;
+  const [arretee, setArretee] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setArretee(true), dureeRotationMs(arretA, maintenant()));
+    return () => clearTimeout(t);
+  }, [arretA, maintenant]);
+  const tire = etat.roueMiniJeu?.choix.find((c) => c.id === etat.roueMiniJeu?.tireId);
+  return (
+    <div className="sr-only">
+      <h1>Clin d’œil n°{" "}{etat.miniJeu?.numero ?? etat.numeroClin ?? 1}</h1>
+      <p role="status">{arretee ? `${tire?.nom ?? etat.miniJeu?.nom ?? "Un mini-jeu arrive"}. ${CONSIGNE}` : ""}</p>
+    </div>
   );
 }
 

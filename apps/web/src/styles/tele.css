@@ -261,9 +261,6 @@
 .etal__prix { align-self: start; display: inline-flex; align-items: center; gap: var(--e-3); font: 800 72px/1.1 var(--police-titre); }
 .etal__prix--epuise { font-size: var(--tv-texte); }
 .etal__objet--epuise .image-objet { opacity: 0.35; }
-/* Celui qu’il regarde sur son téléphone prend sa couleur et s’avance. */
-.etal__objet { transition: scale 420ms var(--courbe-ressort); }
-.etal__objet[data-regarde] { z-index: 1; scale: 1.07; background: var(--joueur); }
 
 /* ---------- Le tour, sans plateau 3D : celui qui joue est monté en haut de la colline, les autres le regardent ---------- */
 .tour-seul__numero { position: absolute; left: var(--tv-marge-x); top: var(--tv-marge-y); font: 800 var(--tv-texte)/1.2 var(--police-titre); }

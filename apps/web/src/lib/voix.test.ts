@@ -130,16 +130,19 @@ describe("voix : une réplique à la fois", () => {
 
 describe("voix : ce qui se passe", () => {
   const e = (x: object) => ({ id: "1", tour: 1, ...x }) as unknown as Evenement;
-  it("nouveauté, astuce et son rappel, Chaos annoncé puis nommé ; le reste se tait", () => {
+  it("nouveauté, astuce et son rappel, Chaos annoncé sans malheur puis nommé ; le reste se tait", () => {
     assert.deepEqual(R.voixDeLEvenement(e({ type: "nouveaute", nouveaute: "boutique" })), ["nouveaute.boutique"]);
     assert.deepEqual(R.voixDeLEvenement(e({ type: "notion", notion: "citerne", premiere: true })), ["notion.citerne"]);
     assert.deepEqual(R.voixDeLEvenement(e({ type: "notion", notion: "citerne", premiere: false })), ["notion.citerne.rappel"]);
-    assert.deepEqual(R.voixDeLEvenement(e({ type: "chaos", evenementChaos: "bombe" })), ["chaos.alerte", "chaos.bombe"]);
+    assert.deepEqual(R.voixDeLEvenement(e({ type: "chaos", evenementChaos: "bombe" })), ["notion.chaos", "chaos.bombe"]);
+    // l’astuce s’affiche mais ne se dit pas : la case la dit juste après
+    assert.deepEqual(R.voixDeLEvenement(e({ type: "notion", notion: "chaos", premiere: true })), []);
+    assert.deepEqual(R.voixDeLEvenement(e({ type: "notion", notion: "chaos", premiere: false })), []);
     assert.deepEqual(R.voixDeLEvenement(e({ type: "message", texte: "x" })), []);
   });
 
   const jeu = (sousPhase: string, numero = 2) => ({ id: "blind-test", numero, sousPhase });
-  const m = (x: Partial<MomentVoix> = {}): MomentVoix => ({ ecran: "jeu", miniJeu: null, presentation: false, regarde: null, souvenirs: false, finEn3D: true, ...x });
+  const m = (x: Partial<MomentVoix> = {}): MomentVoix => ({ ecran: "jeu", miniJeu: null, presentation: false, souvenirs: false, finEn3D: true, ...x });
   /** Les répliques d’une suite de moments, le premier servant de départ. */
   const raconter = (...moments: Partial<MomentVoix>[]) => {
     let suivi: SuiviVoix = R.SUIVI_VOIX;
@@ -167,10 +170,6 @@ describe("voix : ce qui se passe", () => {
     assert.deepEqual(raconter({ ecran: "mini_jeu", miniJeu: jeu("jeu") }), [""]);
     assert.deepEqual(raconter({ ecran: "podium" }), [""]);
   });
-  it("à la Station, chaque objet regardé se dit aussitôt", () => {
-    assert.deepEqual(raconter({}, { regarde: "ancre" }, { regarde: "ancre" }, { regarde: "bouclier" }, {}), ["", "objet.ancre", "", "objet.bouclier", ""]);
-    assert.equal(R.suivreVoix({ ...R.SUIVI_VOIX, avant: m() }, m({ regarde: "ancre" })).repliques[0]?.urgente, true);
-  });
   it("la victoire se dit pendant le suspense du plateau, l’album après, et seulement s’il existe", () => {
     const podium = (x: Partial<MomentVoix>) => R.suivreVoix({ ...R.SUIVI_VOIX, avant: m({ ecran: "filants" }) }, m({ ecran: "podium", ...x })).repliques.map((r) => [r.id, r.dansMs]);
     assert.deepEqual(podium({ souvenirs: true }), [["commun.podium", R.VICTOIRE_MS], ["commun.souvenirs", R.ALBUM_MS]]);
@@ -179,22 +178,29 @@ describe("voix : ce qui se passe", () => {
   });
 
   it("tout ce que la télé peut dire a son texte dans outils/voix/repliques.json", async () => {
-    const { NOUVEAUTES, OBJETS, PRESENTATIONS } = (await import("@blink/shared")) as typeof import("@blink/shared");
+    const { NOUVEAUTES, PRESENTATIONS } = (await import("@blink/shared")) as typeof import("@blink/shared");
     const miniJeux = Object.keys(PRESENTATIONS).filter((id) => id !== "intro" && id !== "objets");
     const { NOTIONS } = (await importer("../../../server/src/moteur/notions.ts")) as { NOTIONS: object };
     const attendues = [
       ...NOUVEAUTES.map((n) => `nouveaute.${n}`),
-      ...OBJETS.map((o) => `objet.${o}`),
       ...miniJeux.map((j) => `rappel.${j}`),
       ...Object.keys(NOTIONS).flatMap((n) => [`notion.${n}`, `notion.${n}.rappel`]),
       ...["mini_jeu", "entrainement", "cette_fois", "resultats", "filants", "podium", "souvenirs"].map((c) => `commun.${c}`),
-      "chaos.alerte",
+      "notion.chaos",
     ];
     assert.deepEqual(attendues.filter((id) => !(id in repliques)), []);
   });
+  it("aucun objet ne se dit : l’achat est secret, et la table entend la télé", () => {
+    assert.deepEqual(R.voixAPrecharger(["objet.ancre", "commun.podium"], null), ["commun.podium"]);
+  });
+  it("une réplique sans voix juste ne se charge pas : la télé affiche son texte et se tait", async () => {
+    const { VOIX, dureeVoixMs } = (await import("@blink/shared")) as typeof import("@blink/shared");
+    assert.deepEqual(R.voixAPrecharger(["notion.sans_voix", "commun.podium"], null), ["commun.podium"]);
+    assert.deepEqual(R.voixAPrecharger(Object.keys(VOIX), null).filter((id) => dureeVoixMs(id) === null), []);
+  });
   it("on charge d’abord le rappel du mini-jeu qui vient, et jamais les répliques propres aux jeux", () => {
-    const ids = R.voixAPrecharger(["sauter.boum", "notion.blink", "objet.ancre", "commun.podium", "rappel.blind-test", "rappel.compte-juste", "chaos.alerte", "chaos.bombe"], "blind-test");
-    assert.deepEqual(ids, ["rappel.blind-test", "commun.podium", "chaos.alerte", "objet.ancre", "notion.blink"]);
+    const ids = R.voixAPrecharger(["sauter.boum", "notion.blink", "objet.ancre", "commun.podium", "rappel.blind-test", "rappel.compte-juste", "notion.chaos", "chaos.bombe"], "blind-test");
+    assert.deepEqual(ids, ["rappel.blind-test", "commun.podium", "notion.chaos", "notion.blink"]);
   });
 });
 

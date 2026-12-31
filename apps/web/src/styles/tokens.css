@@ -24,6 +24,8 @@
   --c-rue: #080D3A;        /* le plus profond du ciel */
   --c-releve: #1C2A86;
   --c-trait: #6D78C8;
+  --impact-noir: #000000;  /* les images d’impact de « Ça va sauter », et rien d’autre : le seul noir et le seul blanc purs du jeu */
+  --impact-blanc: #FFFFFF;
   --c-lampe: #FFF3D6;      /* blanc des yeux ; texte sur le ciel : 13,03:1 sur outremer */
   --c-brume: #B9C2F0;
   --c-store: #FF6B4A;      /* case rouge */
@@ -37,6 +39,8 @@
   --c-boutique: #33D69F;
   --c-chaos: #FF2E3E;      /* bord de la case Chaos */
   --c-chaos-fond: #1A0509; /* son cœur noir, sous la tête de mort crème */
+  --c-chaos-chance: #3EE05A;      /* son autre moitié : bord rond et trèfle à quatre feuilles */
+  --c-chaos-chance-fond: #06280F; /* le fond de cette moitié, sous le trèfle */
   --c-serre: #C8F290;      /* case Serre : achat d’une Graine */
   --c-lunette: var(--c-lampe);    /* case Lunette : envoyer le Blink dans un quartier */
   --c-cueillette: #FF9A3D; /* case Cueillette : le pommier */
@@ -52,6 +56,10 @@
   --d-terre: #C96F45;
   --d-braise: #B8563A;
   --d-allee: #2A3794;
+  /* Port-Brume. Sur l’eau : cuivre 4,31:1, brume 9,95:1, lampe 13,6:1, jaune du Blink 10,4:1. */
+  --d-petrole: #0C2B2E;    /* l’eau de nuit : le fond de la carte du téléphone */
+  --d-cuivre: #C9743A;     /* les quais tracés sur la carte ; le bois (2,58:1) y serait trop sombre */
+  --d-brume-port: #BFD8CF; /* les perles du chemin, sur la petite carte */
 
   /* ------------------------------------------------------------------
      2. Les 8 couleurs de joueur (ordre d’attribution par défaut)

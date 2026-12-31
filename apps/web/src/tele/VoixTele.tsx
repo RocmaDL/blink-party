@@ -63,7 +63,6 @@ export function useVoixTele({ etat, ecran, evenements, abonnerEvenements, platea
   const suivi = useRef(SUIVI_VOIX);
   const { id = null, numero = 0, sousPhase = null } = etat.miniJeu ?? {};
   const presentation = Boolean(etat.presentation);
-  const regarde = etat.etape === "station" ? (etat.station?.regarde ?? null) : null;
   const souvenirs = Boolean(etat.souvenirs);
   const minuteurs = useRef<{ ecran: string; ids: ReturnType<typeof setTimeout>[] }>({ ecran, ids: [] });
   useEffect(() => {
@@ -71,13 +70,13 @@ export function useVoixTele({ etat, ecran, evenements, abonnerEvenements, platea
       minuteurs.current.ids.forEach(clearTimeout);
       minuteurs.current = { ecran, ids: [] };
     }
-    const pas = suivreVoix(suivi.current, { ecran, miniJeu: id && sousPhase ? { id, numero, sousPhase } : null, presentation, regarde, souvenirs, finEn3D });
+    const pas = suivreVoix(suivi.current, { ecran, miniJeu: id && sousPhase ? { id, numero, sousPhase } : null, presentation, souvenirs, finEn3D });
     suivi.current = pas.suivi;
     for (const { id: replique, dansMs = 0, urgente } of pas.repliques) {
       if (dansMs === 0) direVoix(replique, { urgente });
       else minuteurs.current.ids.push(setTimeout(() => direVoix(replique, { urgente }), dansMs));
     }
-  }, [ecran, id, numero, sousPhase, presentation, regarde, souvenirs, finEn3D]);
+  }, [ecran, id, numero, sousPhase, presentation, souvenirs, finEn3D]);
   useEffect(() => () => minuteurs.current.ids.forEach(clearTimeout), []);
 
   // ---------- Le mini-jeu en cours ----------
@@ -97,12 +96,6 @@ export function useVoixTele({ etat, ecran, evenements, abonnerEvenements, platea
   useEffect(() => {
     jeu.current?.suivre(ecran === "mini_jeu" && id && sousPhase ? { id, numero, sousPhase, vue, voix: trouverMiniJeu(id)?.voix, silence: pause || presentation } : null);
   }, [ecran, id, numero, sousPhase, vue, pause, presentation]);
-
-  // L’étal est refermé : on ne finit pas de décrire un objet qu’on ne voit plus.
-  const aLaStation = etat.etape === "station";
-  useEffect(() => {
-    if (aLaStation) return () => couperVoix("objet.");
-  }, [aLaStation]);
 
   // En pause, et pendant un film qui a sa propre voix : silence.
   useEffect(() => {

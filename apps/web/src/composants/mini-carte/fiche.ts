@@ -3,7 +3,7 @@ import type { Fiche } from "../types";
 export const fiche: Fiche = {
   nom: "MiniCarte",
   famille: "media",
-  role: "Le plateau vu de haut : où sont les pions, le Blink, les attractions et les Pousses, quelles routes sont ouvertes, où mène chaque trajet et jusqu’où va le prochain dé.",
+  role: "Le plateau vu de haut, avec les couleurs du sien (`decor`) : où sont les pions, le Blink, les attractions et les Pousses, quelles routes sont ouvertes, où mène chaque trajet et jusqu’où va le prochain dé.",
   surfaces: ["telephone"],
   variantes: {
     petite: "Les lieux et les pions en grand, le reste du chemin en perles : l’essentiel en un regard. Le choix par défaut.",

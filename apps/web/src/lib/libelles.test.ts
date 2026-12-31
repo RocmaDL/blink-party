@@ -10,7 +10,7 @@ const reglages = JSON.parse(readFileSync(new URL("moteur/reglages.json", serveur
   cases: { bleue: number; rouge: number; petite: number; cadeau_pieces_si_plein: number };
   navettes_ouvertes: number;
   bonus_fin: { categories_tirees: Record<string, number>; blinks_par_categorie: number };
-  attractions: { tournesol: { prix: number }; pousses: { peage: number }; lunette: { prix: number }; pie: { vol: number; supplement_blink: number }; cueillette: { pommes: number; par_pomme: number }; crepuscule: { facteur: number } };
+  attractions: { tournesol: { prix: number }; pousses: { peage: number; stades: number[] }; lunette: { prix: number }; pie: { vol: number; supplement_blink: number }; cueillette: { pommes: number; par_pomme: number }; crepuscule: { facteur: number } };
 };
 const mots = (t: string) => t.split(/[\s\u00A0]+/).filter((m) => /[\p{L}\p{N}]/u.test(m)).length;
 const moduleServeur = (id: string) => readFileSync(new URL(`objets/${id.replaceAll("_", "-")}.ts`, serveur), "utf8");
@@ -31,13 +31,13 @@ describe("libellés des objets", () => {
     assert.ok(OBJET.peau_de_banane.effet.includes(`${reglages.objets["peau_de_banane"]?.perte} pièces perdues`));
     const [, mini, maxi] = /rng\.entier\((\d+), (\d+)\)/.exec(moduleServeur("peau_de_banane")) ?? [];
     assert.ok(OBJET.peau_de_banane.effet.includes(`${mini} à ${maxi} cases`));
-    assert.ok(OBJET.graine.effet.includes(`paient ${reglages.attractions.pousses.peage}\u00A0pièces`));
+    assert.doesNotMatch(OBJET.graine.effet, /\d/, "le péage d’une Pousse change : son montant se lit ailleurs");
   });
 
   it("les montants des cases, dits par la carte du téléphone, sont ceux des réglages", () => {
     const { cases: c, attractions: a, objets: o } = reglages;
     assert.deepEqual({ ...MONTANTS }, {
-      bleue: c.bleue, rouge: c.rouge, petite: c.petite, cadeauSiPlein: c.cadeau_pieces_si_plein, graine: o["graine"]?.prix, peage: a.pousses.peage, banane: o["peau_de_banane"]?.perte,
+      bleue: c.bleue, rouge: c.rouge, petite: c.petite, cadeauSiPlein: c.cadeau_pieces_si_plein, graine: o["graine"]?.prix, peage: a.pousses.peage, stades: a.pousses.stades, banane: o["peau_de_banane"]?.perte,
       lunette: a.lunette.prix, pieVol: a.pie.vol, pieBlinkEnPlus: a.pie.supplement_blink, pommes: a.cueillette.pommes, parPomme: a.cueillette.par_pomme, tournesol: a.tournesol.prix, soir: a.crepuscule.facteur, navettesParTour: reglages.navettes_ouvertes,
     });
   });

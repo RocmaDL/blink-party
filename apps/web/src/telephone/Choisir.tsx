@@ -3,10 +3,10 @@
 // Les choix du tour : quelle route, qui viser, quel objet gagné, et la réponse à un événement du plateau.
 
 import { useContext, useState } from "react";
-import type { ActionAttendue, EtatPrive, EtatPublic, IdObjet, JoueurPublic } from "@blink/shared";
+import { palierDuels, type ActionAttendue, type EtatPrive, type EtatPublic, type IdObjet, type JoueurPublic } from "@blink/shared";
 import { Choix, DemandeAction, EcranCentre } from "../composants";
 import { Piece, Pion } from "../da";
-import { pluriel, rangOrdinal } from "../lib/format";
+import { insecables, pluriel, rangOrdinal } from "../lib/format";
 import { OBJET } from "../lib/libelles";
 import { ImageObjet, LienContexte, rappelEvenement, regardCible, Tuile, useEnvoi, vibrer } from "./commun";
 import { Devant } from "./Demandes";
@@ -15,7 +15,7 @@ import { IconeCase, NOM_CASE } from "./IconeCase";
 import { CartePartie, plateauDe } from "./CartePartie";
 import type { Cliche } from "./carte";
 import { estArrivee, navettesAQuai } from "./parcours";
-import { actionChoisirRoute, blinkParRoute, choixDeRoute, notesDeRoute, tracerRoute } from "./tour";
+import { actionChoisirRoute, blinkParRoute, choixDeRoute, notesDeRoute, notesDuServeur, tracerRoute } from "./tour";
 
 type Action<T extends ActionAttendue["type"]> = Extract<ActionAttendue, { type: T }>;
 
@@ -39,14 +39,15 @@ export function Route({ action, etat, moi, montre }: { action: Action<"route">; 
   const { enCours, envoyer } = useEnvoi(cle);
   const plateau = plateauDe(etat);
   const manque = moi.prixBlink === undefined ? null : moi.prixBlink - moi.pieces;
-  const { tournesol, pousses = [], peage, citerne } = etat.plateau;
+  const { tournesol, pousses = [], citerne } = etat.plateau;
   // Trop pauvre pour tourner le Tournesol : à la Clairière, la route ouverte est la seule, donc certaine.
   const cote = tournesol && moi.pieces < tournesol.prix ? tournesol.cote : null;
   const proposees = choixDeRoute(action);
   const blinks = blinkParRoute(plateau, moi.position, proposees.map((c) => c.prochaineCase), etat.plateau.caseBlink, navettesAQuai(etat), tournesol?.cote ?? null, Math.max(...proposees.map((c) => c.chemin.length)));
   const routes = proposees.map((c, i) => {
     const trace = tracerRoute(plateau, c.chemin, etat.plateau.caseBlink, navettesAQuai(etat), moi.position, cote);
-    const notes = notesDeRoute(trace, { manque, nom: c.nom, moi, joueurs: etat.joueurs, pousses, peage, citerne, duels: estArrivee(etat, "attractions"), ...blinks[i] });
+    // Sans le plateau, on ne sait rien des cases : le serveur, lui, a dit où passe la route.
+    const notes = plateau === null ? notesDuServeur(c).map(insecables) : notesDeRoute(trace, { manque, nom: c.nom, moi, joueurs: etat.joueurs, pousses, citerne, duels: estArrivee(etat, palierDuels(plateau)), ...blinks[i] });
     return { ...c, lettre: LETTRES[i] ?? String(i + 1), trace, notes };
   });
   const partir = (id: string) => {
@@ -57,7 +58,7 @@ export function Route({ action, etat, moi, montre }: { action: Action<"route">; 
   };
   return (
     <DemandeAction cle={cle} variante="serree" inerte={!enLigne} titre={"Quelle route\u00A0?"} detail={rappelEvenement(etat)}>
-      {moi.position && (
+      {plateau && moi.position && (
         <div className="carte-route">
           <CartePartie
             etat={etat}

@@ -3,11 +3,12 @@
 // Le lobby au téléphone. Le Capitaine invite, règle et lance ; les autres attendent, et leur pion guette les arrivées.
 
 import { useContext, useEffect, useRef, useState, type CSSProperties } from "react";
-import { DUREES_MINUTES, JOUEURS_MIN, type EtatPublic, type JoueurPublic } from "@blink/shared";
+import { DUREES_MINUTES, JOUEURS_MIN, type ChoixPlateau, type EtatPublic, type JoueurPublic } from "@blink/shared";
 import { Bouton, Choix, DemandeAction, EcranCentre, Feuille, Icone, Interrupteur, PionJoueur, Presence } from "../composants";
 import { Casquette, coiffe, type Regard } from "../da";
 import { formaterHeure, pluriel } from "../lib/format";
 import { ligneReglagesLobby } from "../lib/lobby";
+import { CHOIX_PLATEAU, nomDuChoix } from "../lib/plateaux";
 import { LienContexte, type Envoyer } from "./commun";
 
 const PLACES = 8;
@@ -49,6 +50,11 @@ function Equipe({ etat, moi, regard, retirer }: { etat: EtatPublic; moi: JoueurP
   );
 }
 
+/** Le plateau de la partie. « Au hasard » se tire dès l’appui : retoucher le choix en cours n’envoie rien, sinon il changerait. */
+export function ReglagePlateau({ choix, envoyer }: { choix: ChoixPlateau | undefined; envoyer: Envoyer }) {
+  return <Choix etiquette="Plateau" colonnes={2} options={CHOIX_PLATEAU.map(({ id, nom }) => ({ valeur: id, libelle: nom }))} valeur={choix ?? null} surChoix={(id) => { if (choix !== id) envoyer("reglages", { plateau: id }); }} />;
+}
+
 export function Attente({ etat, moi, capitaine, envoyer, surInviter }: { etat: EtatPublic; moi: JoueurPublic; capitaine: boolean; envoyer: Envoyer; surInviter: (declencheur: HTMLElement) => void }) {
   const { enLigne } = useContext(LienContexte);
   // Le compteur et la liste comptent la même chose : les joueurs à bord (la vue publique ne liste qu’eux).
@@ -59,11 +65,13 @@ export function Attente({ etat, moi, capitaine, envoyer, surInviter }: { etat: E
   const guet = useGuet(aBord);
 
   if (!capitaine) {
+    const plateau = nomDuChoix(etat.reglages.plateau);
     const attendu = peutLancer ? `${etat.joueurs.find((j) => j.id === etat.capitaineId)?.pseudo ?? "Le Capitaine"} lance la partie` : encore;
     return (
       <EcranCentre
         regard={guet ?? "haut-droite"}
         titre={<span key={attendu} className="bp-chiffre">{attendu}{!peutLancer && <span className="sr-only"> pour pouvoir lancer</span>}</span>}
+        note={plateau && `Plateau\u00A0: ${etat.reglages.plateau === "hasard" ? "au hasard" : plateau}`}
         bas={
           <>
             <p className="sr-only">À bord · {aBord} sur {PLACES}</p>
@@ -81,7 +89,8 @@ function LobbyCapitaine({ etat, moi, envoyer, surInviter, aBord, peutLancer, enc
   const [reglagesOuverts, setReglagesOuverts] = useState(false);
   const [aRetirer, setARetirer] = useState<JoueurPublic | null>(null);
   const ligneReglages = useRef<HTMLButtonElement>(null);
-  const { dureeMinutes, preset = "fete", toursTotal, sonTele, introduction } = etat.reglages;
+  const { plateau, dureeMinutes, preset = "fete", toursTotal, sonTele, introduction } = etat.reglages;
+  const nomPlateau = nomDuChoix(plateau);
 
   const retirer = (joueur: JoueurPublic) => {
     envoyer("joueur:retirer", { joueurId: joueur.id });
@@ -108,13 +117,15 @@ function LobbyCapitaine({ etat, moi, envoyer, surInviter, aBord, peutLancer, enc
           </div>
         )}
         <Bouton ref={ligneReglages} className="lobby-reglages" variante="secondaire" taille="compact" large aria-haspopup="dialog" onClick={() => setReglagesOuverts(true)}>
-          <span className="sr-only">Réglages{"\u00A0"}: </span>{ligneReglagesLobby(dureeMinutes, preset, null)}<Icone nom="haut" />
+          {/* Le plateau a sa ligne : avec un nom long, la suite n’ouvrirait pas la seconde par un point. */}
+          <span className="sr-only">Réglages{"\u00A0"}: </span><span>{nomPlateau && <>{nomPlateau}<span className="sr-only"> · </span><br /></>}{ligneReglagesLobby(dureeMinutes, preset, null)}</span><Icone nom="haut" />
         </Bouton>
       </DemandeAction>
 
       <Presence>
         {reglagesOuverts && (
           <Feuille titre="Réglages" fermer={() => setReglagesOuverts(false)}>
+            <ReglagePlateau choix={plateau} envoyer={envoyer} />
             <Choix etiquette="Durée" options={DUREES_MINUTES.map((d) => ({ valeur: d, libelle: `${d} min` }))} valeur={dureeMinutes} surChoix={(d) => envoyer("reglages", { dureeMinutes: d })} />
             <p role="status">
               {pluriel(toursTotal, "tour", "tours")}

@@ -190,7 +190,7 @@ function useGuet(actif: boolean): number {
   return coup;
 }
 
-/** La balade en plein écran. Si la vidéo ne se lance pas, les indices la remplacent : la manche se joue quand même. */
+/** La balade en plein écran. Aucun indice, sauf si la vidéo ne se lance pas : deux phrases la remplacent. */
 function TeleDevinette({ v, joueurs, maintenant, departDans, litDepuis }: { v: VueDevinette; joueurs: JoueurPublic[]; maintenant: () => number; departDans: number; litDepuis: number | null }) {
   // `departDans` vient d’un compte à rebours qui part après la première image : sans ce calcul, le rideau s’ouvrait un
   // instant sur « La vidéo ne se lance pas » et ses deux indices.
@@ -251,11 +251,10 @@ function TeleDevinette({ v, joueurs, maintenant, departDans, litDepuis }: { v: V
         {!v.entrainement && (ecran === "video" || !provisoire) && <span className="bm-tele-repere" aria-hidden="true">{v.manche + 1}/{v.manches}{v.fois === 2 && " ×2"}</span>}
         <span className="sr-only">{nomBalade(v)}</span>
       </p>
-      {ecran === "video" && <TeleIndices indices={v.indices} />}
       <div className="bm-tele-temps">
         {enChargement
           ? <Minuteur key="depart" variante="chiffre" finA={v.ouvertA} urgentMs={0} maintenant={maintenant} etiquette="Départ" />
-          : <Minuteur key="fin" discret variante="chiffre" finA={v.finMancheA} maintenant={maintenant} />}
+          : <Minuteur key="fin" variante="chiffre" urgentMs={10_000} finA={v.finMancheA} maintenant={maintenant} />}
       </div>
     </div>
   );

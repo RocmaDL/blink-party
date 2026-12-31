@@ -36,6 +36,8 @@ export function vuesTeleSauter() {
     depart: jeu(cercle(8), { mode: "depart", lettres: "", tension: 0 }),
     calme: jeu(HUIT, { tension: 0.14 }),
     inquiet: jeu(HUIT, { frappe: "ETAB", tension: 0.44 }),
+    avantMue: jeu(HUIT, { frappe: "ETAB", tension: 0.52 }),
+    mue: jeu(HUIT, { frappe: "ETABL", tension: 0.56 }),
     alerte: jeu(HUIT, { frappe: "ETABLISS", tension: 0.68, combo: 4 }),
     panique: jeu(HUIT, { frappe: "ETABLISSEM", tension: 0.95, actifId: "j4" }),
     trois: jeu(cercle(3), { frappe: "ETABLISSEMENTS", tension: 0.9, actifId: "j1" }),

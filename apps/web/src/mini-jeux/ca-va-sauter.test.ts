@@ -114,6 +114,55 @@ describe("Ça va sauter : le débit des messages", () => {
   });
 });
 
+describe("Ça va sauter : les images d’impact", () => {
+  it("claquent : cinq images au plus, chacune trop courte pour être regardée, et tout est fini avant que la bête sorte", () => {
+    assert.ok(m.IMPACTS.length >= 3 && m.IMPACTS.length <= 5);
+    assert.ok(m.IMPACT_MS >= 60 && m.IMPACT_MS <= 100);
+    assert.ok(m.IMPACTS.length * m.IMPACT_MS < 500);
+  });
+
+  it("ne font jamais plus de deux éclairs, boule de feu comprise : trois en une seconde peuvent déclencher une crise", () => {
+    // L’image figée d’avant est sombre, la fumée d’après aussi : on compte chaque passage du sombre au clair.
+    const suite = ["noir", ...m.IMPACTS, "noir"];
+    assert.equal(suite.filter((fond, i) => fond === "blanc" && suite[i - 1] === "noir").length, 2);
+  });
+
+  it("l’explosion se répète : quatre départs collés, puis des salves assez espacées pour s’entendre une à une", () => {
+    assert.equal(m.DEPARTS_S.length, 4);
+    assert.ok(m.DEPARTS_S.every((d, i) => i === 0 ? d === 0 : d - m.DEPARTS_S[i - 1]! >= 0.005 && d - m.DEPARTS_S[i - 1]! <= 0.015));
+    assert.equal(m.salves(0.3).length, 1);
+    for (const p of [0.6, 1]) {
+      const s = m.salves(p);
+      assert.ok(s.length >= 3);
+      assert.ok(s.every((t, i) => t - (s[i - 1] ?? 0) >= 0.25));
+    }
+  });
+});
+
+describe("Ça va sauter : la bombe se change en ogive", () => {
+  it("se voit : près de deux secondes, et jamais de quoi gêner la lecture des lettres", () => {
+    assert.ok(m.MUE_MS >= 1500 && m.MUE_MS <= 2200);
+  });
+
+  it("chaque bruit tombe sur son geste : la coque craque, puis le trèfle se plaque, dans cet ordre et avant la fin", () => {
+    const temps = m.SONS_MUE.map((s) => s.a);
+    assert.deepEqual(temps, [...temps].sort((a, b) => a - b));
+    assert.equal(m.SONS_MUE.find((s) => s.cle === "bombe_fissure_1")?.a, m.MUE.ouvre);
+    assert.equal(m.SONS_MUE.find((s) => s.cle === "bombe_coup")?.a, m.MUE.plaque);
+    assert.ok(temps.every((a) => a >= 0 && a < 1));
+  });
+
+  it("ne se joue qu’en passant de la ronde à l’ogive : ni à l’ouverture en pleine alerte, ni de l’alerte à la panique", () => {
+    const suite = (...paliers: import("./ca-va-sauter/logique").Palier[]) => {
+      let e = m.mueDepart(paliers[0]!);
+      return paliers.map((p) => (e = m.mueSuivante(e, p)).mue);
+    };
+    assert.deepEqual(suite("calme", "inquiet", "alerte", "panique"), [false, false, true, true]);
+    assert.deepEqual(suite("alerte", "panique"), [false, false]);
+    assert.deepEqual(suite("inquiet", "panique", "calme", "inquiet", "alerte"), [false, true, false, false, true]);
+  });
+});
+
 describe("Ça va sauter : les paliers de la tension", () => {
   it("quatre paliers, aux seuils annoncés, et la panique commence au point de non-retour du serveur", () => {
     assert.deepEqual([0, 0.29, 0.3, 0.54, 0.55, 0.79, 0.8, 1].map((t) => m.palierDe(t)), ["calme", "calme", "inquiet", "inquiet", "alerte", "alerte", "panique", "panique"]);

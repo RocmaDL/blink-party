@@ -7,12 +7,13 @@
 
 import { useEffect, useRef } from "react";
 import type { VueTeleCaVaSauter } from "@blink/shared";
+import { adresseSon, decoderSon, reglerBoucle } from "../../lib/fichier-son";
 import { lireManifeste } from "../../lib/manifeste-son";
 import { contexteAudio, lireSonCoupe } from "../../lib/son";
 import { abonnerFond } from "../../lib/sons";
 import { creerBruits, creerLimite, creerPlafond, type Bruits } from "./bruits";
-import { exploser } from "./fracas";
-import { cassures, entreDeuxAlarmes, entreDeuxBips, entreDeuxCoeurs, entreDeuxCordes, entreDeuxGrognements, entreDeuxMetaux, entreDeuxPannes, entreDeuxPas, entreDeuxRafales, entreDeuxTics, FEINTE_MS, FIGE_MS, folieDe, FORCE_EXPLOSION, forceDuSon, puissance, SEUILS, tirerFeinte, vitesseMusique } from "./logique";
+import { creerMur, exploser } from "./fracas";
+import { cassures, DEPARTS_S, entreDeuxAlarmes, entreDeuxBips, entreDeuxCoeurs, entreDeuxCordes, entreDeuxGrognements, entreDeuxMetaux, entreDeuxPannes, entreDeuxPas, entreDeuxRafales, entreDeuxTics, FEINTE_MS, FIGE_MS, folieDe, FORCE_EXPLOSION, forceDuSon, MUE_MS, puissance, salves, SEUILS, SONS_MUE, tirerFeinte, vitesseMusique } from "./logique";
 import { creerPeur, type Peur } from "./peur";
 import { note } from "./synthese";
 
@@ -27,6 +28,8 @@ type Cle = (typeof CLES)[number];
 const SOUS_LA_VOIX = 0.25;
 /** La sirène dure 4,4 s : dans la panique, elle ne s’arrête plus. */
 const SIRENE_MS = { alerte: 7000, panique: 4300 };
+/** Ce qui reste du son juste avant chaque nouvelle salve de l’explosion. */
+const CREUX = 0.04;
 /** Après l’explosion, les oreilles sifflent. */
 const ACOUPHENE_MS = 900;
 
@@ -41,11 +44,11 @@ interface Table {
   force: GainNode;
   peur: Peur;
   bruits: Bruits;
-  jouer: (cle: Cle, vers: "fond" | "devant" | "boum", x?: { volume?: number; vitesse?: number; boucle?: boolean }) => { source: AudioBufferSourceNode; gain: GainNode } | null;
+  jouer: (cle: Cle, vers: "fond" | "devant" | "boum", x?: { volume?: number; vitesse?: number; boucle?: boolean; dans?: number }) => { source: AudioBufferSourceNode; gain: GainNode } | null;
   /** Tout s’arrête net, sans claquement : le silence d’avant l’explosion. Avec une durée (s), rien d’autre ne passe d’ici là. */
   silence: (duree?: number) => void;
-  /** L’explosion a sa propre sortie, sans être tassée avec le reste : c’est le son le plus fort de la partie, et la dernière bombe le plus fort de tous. */
-  exploser: (violence: number) => void;
+  /** L’explosion a sa propre sortie, au volume maximum, saturée : c’est le son le plus fort de la partie. La violence la rend plus longue, pas plus forte ; l’essai seul la retient. */
+  exploser: (violence: number, essai: boolean) => void;
   fermer: () => void;
 }
 
@@ -69,36 +72,35 @@ function ouvrirTable(c: AudioContext): Table {
   const plafond = creerPlafond(c);
   sortie.connect(force).connect(porte).connect(creerLimite(c, plafond));
   const boum = c.createGain();
-  const ampleur = c.createGain();
-  ampleur.connect(plafond);
-  boum.connect(creerLimite(c, ampleur));
+  const mur = creerMur(c);
+  boum.connect(mur.entree);
   const peur = creerPeur(c, fond);
   const bruits = creerBruits(c, devant);
-  const sons = new Map<Cle, { tampon: AudioBuffer; volume: number }>();
+  const sons = new Map<Cle, { tampon: AudioBuffer; volume: number; dureeS?: number }>();
   const enCours = new Set<{ source: AudioBufferSourceNode; gain: GainNode }>();
   void (async () => {
     try {
       const manifeste = lireManifeste(await (await fetch("/son/manifeste.json")).json());
       await Promise.all(CLES.map(async (cle) => {
         const entree = manifeste[cle];
-        const rep = entree && (await fetch(`/son/${entree.fichier}`));
-        if (entree && rep && rep.ok) sons.set(cle, { tampon: await c.decodeAudioData(await rep.arrayBuffer()), volume: entree.volume ?? 1 });
+        const tampon = entree && (await decoderSon(c, adresseSon(entree.fichier)));
+        if (tampon) sons.set(cle, { tampon, volume: entree.volume ?? 1, dureeS: entree.dureeS });
       }));
     } catch {
       // Sans réseau ni fichiers, il reste le fond joué en direct.
     }
   })();
-  const jouer: Table["jouer"] = (cle, vers, { volume = 1, vitesse = 1, boucle = false } = {}) => {
+  const jouer: Table["jouer"] = (cle, vers, { volume = 1, vitesse = 1, boucle = false, dans = 0 } = {}) => {
     const son = sons.get(cle);
     if (!son || c.state !== "running" || lireSonCoupe()) return null;
     const source = c.createBufferSource();
     const gain = c.createGain();
     source.buffer = son.tampon;
-    source.loop = boucle;
+    const depart = boucle ? reglerBoucle(source, son.dureeS) : 0;
     source.playbackRate.value = vitesse;
     gain.gain.value = son.volume * volume;
     source.connect(gain).connect({ fond, devant, boum }[vers]);
-    source.start();
+    source.start(c.currentTime + dans, depart);
     const joue = { source, gain };
     enCours.add(joue);
     source.onended = () => enCours.delete(joue);
@@ -106,11 +108,19 @@ function ouvrirTable(c: AudioContext): Table {
   };
   return {
     c, fond, devant, force, peur, bruits, jouer,
-    exploser: (violence) => {
+    exploser: (violence, essai) => {
+      const plein = essai ? 0.35 : 1;
+      const vitesse = 1.08 - 0.22 * violence;
       boum.gain.cancelScheduledValues(c.currentTime);
-      boum.gain.setValueAtTime(1, c.currentTime);
-      ampleur.gain.value = 0.7 + 0.3 * violence;
-      jouer("bombe_explosion", "boum", { volume: 0.5 + 0.5 * violence, vitesse: 1.08 - 0.22 * violence });
+      boum.gain.setValueAtTime(plein, c.currentTime);
+      // Quatre fois le même bruit, presque ensemble, chacun à sa hauteur : pareils, ils se creuseraient au lieu de s’ajouter.
+      DEPARTS_S.forEach((dans, i) => jouer("bombe_explosion", "boum", { dans, volume: i ? 0.9 : 1.3, vitesse: vitesse * ([1, 0.84, 1.17, 0.7][i] ?? 1) }));
+      // Puis il recommence. La sortie est déjà au maximum : sans un court creux avant, on n’entendrait pas le coup suivant.
+      salves(violence).forEach((dans, i) => {
+        jouer("bombe_explosion", "boum", { dans, volume: 1.2, vitesse: vitesse * (1 - 0.06 * i) });
+        boum.gain.setTargetAtTime(plein * CREUX, c.currentTime + dans - 0.07, 0.012);
+        boum.gain.setValueAtTime(plein, c.currentTime + dans);
+      });
       exploser(c, boum, violence);
     },
     silence: (duree = 0) => {
@@ -140,6 +150,7 @@ function ouvrirTable(c: AudioContext): Table {
         for (const { source } of enCours) source.stop();
         porte.disconnect();
         plafond.disconnect();
+        mur.sortie.disconnect();
       }, 3000);
     },
   };
@@ -175,6 +186,8 @@ export function useSonBombe(v: VueJeu, surPouls: (quoi: Pouls, folie: number) =>
     /** La fausse fin de cette bombe, et jusqu’à quand elle dure. */
     let feinte: number | null = null;
     let feinteJusqua = 0;
+    /** Les bruits de la mue encore à venir. */
+    let mue: { cle: Cle; volume: number; vitesse: number; quand: number }[] = [];
     const taire = () => {
       t?.peur.taire(0.5);
       if (!musique || !c) return;
@@ -198,6 +211,7 @@ export function useSonBombe(v: VueJeu, surPouls: (quoi: Pouls, folie: number) =>
       if (mode !== "tour") {
         avant = 0;
         feinteJusqua = 0;
+        mue = [];
         return taire();
       }
       const folie = folieDe(tension);
@@ -236,6 +250,16 @@ export function useSonBombe(v: VueJeu, surPouls: (quoi: Pouls, folie: number) =>
       // Ce qui n’arrive qu’une fois : la bombe se fend, le courant lâche.
       const [vues, dues] = [cassures(avant), cassures(tension)];
       if (dues > vues) jouer(`bombe_fissure_${1 + (dues % 3)}` as Cle, "devant", { volume: 0.7 + 0.12 * dues, vitesse: 1.1 - 0.06 * dues });
+      // Elle devient une ogive : chaque bruit sur son geste, et la sirène attend qu’elle soit entière. Une vue déjà chaude à
+      // l’ouverture (télé rechargée) ne se change pas à l’écran : pas de bruit non plus.
+      if (avant > 0 && avant < SEUILS.alerte && tension >= SEUILS.alerte) {
+        mue = SONS_MUE.map((s) => ({ ...s, quand: m + s.a * MUE_MS }));
+        prochain.sirene = m + MUE_MS;
+      }
+      while (mue[0] && m >= mue[0].quand) {
+        const { cle, volume, vitesse } = mue.shift()!;
+        jouer(cle, "devant", { volume, vitesse });
+      }
       if (avant < SEUILS.panique && tension >= SEUILS.panique) {
         jouer("bombe_coupure", "devant");
         jouer("bombe_corne", "devant");
@@ -322,7 +346,7 @@ export function useSonBombe(v: VueJeu, surPouls: (quoi: Pouls, folie: number) =>
       t.force.gain.setTargetAtTime(FORCE_EXPLOSION, t.c.currentTime + FIGE_MS / 2000, 0.02);
       const dans = (ms: number, faire: () => void) => window.setTimeout(() => !lireSonCoupe() && faire(), ms);
       explosion.current = [
-        dans(FIGE_MS, () => t.exploser(violence)),
+        dans(FIGE_MS, () => t.exploser(violence, v.entrainement)),
         dans(FIGE_MS + ACOUPHENE_MS, () => t.jouer("bombe_acouphene", "devant")),
       ];
     }
@@ -333,7 +357,7 @@ export function useSonBombe(v: VueJeu, surPouls: (quoi: Pouls, folie: number) =>
       note(t.c, t.devant, "triangle", f, f * 1.7, 0.16, 0.3);
       if (fait.inExtremis) note(t.c, t.devant, "sine", 980, 330, 0.5, 0.18, 0.16);
     }
-  }, [fait, combo, violence]);
+  }, [fait, combo, violence, v.entrainement]);
 
   const souffleN = souffle?.n ?? null;
   const souffleEntendu = useRef(souffleN);

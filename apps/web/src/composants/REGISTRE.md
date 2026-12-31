@@ -26,7 +26,7 @@ Avant d’écrire un élément d’interface, chercher ici. Règle de contributi
 | [Ligne](#ligne) | Une rangée d’une liste : un signe à gauche, un titre et son détail, un état ou une action à droite. | telephone, tele | pleine, nue | aucun |
 | [ListeJoueurs](#listejoueurs) | Où en est chaque joueur pendant une manche : qui a répondu, qui cherche, ce que chacun vient de gagner. | tele, telephone | cartes, compacte, rangee | aucun |
 | [Message](#message) | Un retour court juste après une action : trouvé, raté, problème de son. | telephone, tele | info, succes, erreur | blind-test, tout-pour-ma-pomme |
-| [MiniCarte](#minicarte) | Le plateau vu de haut : où sont les pions, le Blink, les attractions et les Pousses, quelles routes sont ouvertes, où mène chaque trajet et jusqu’où va le prochain dé. | telephone | petite, grande | aucun |
+| [MiniCarte](#minicarte) | Le plateau vu de haut, avec les couleurs du sien (`decor`) : où sont les pions, le Blink, les attractions et les Pousses, quelles routes sont ouvertes, où mène chaque trajet et jusqu’où va le prochain dé. | telephone | petite, grande | aucun |
 | [Minuteur](#minuteur) | Le temps qui reste avant la fin d’une manche, à l’heure du serveur. | telephone, tele | barre, chiffre | balade-mystere, blind-test, compte-juste, grand-quiz, meme-pas-peur, passager-clandestin, roulette-a-tartes, tout-pour-ma-pomme, trait-pour-trait |
 | [Onglets](#onglets) | Deux à quatre vues toujours accessibles, en bas du téléphone : la carte, les paris, mes objets. | telephone | aucune | aucun |
 | [Panneau](#panneau) | Un cadre qui regroupe des éléments d’un même sujet, avec un titre si besoin. | tele, telephone | releve, nuit, contour | aucun |
@@ -803,7 +803,7 @@ Mots-clés : message, retour, toast, notification.
 
 ## MiniCarte
 
-Le plateau vu de haut : où sont les pions, le Blink, les attractions et les Pousses, quelles routes sont ouvertes, où mène chaque trajet et jusqu’où va le prochain dé. Dossier : `src/composants/mini-carte`. Famille : media. États : repos, joueur dont c’est le tour, trajets à comparer, trajet choisi, quartiers à toucher, quartier choisi, case choisie, appui.
+Le plateau vu de haut, avec les couleurs du sien (`decor`) : où sont les pions, le Blink, les attractions et les Pousses, quelles routes sont ouvertes, où mène chaque trajet et jusqu’où va le prochain dé. Dossier : `src/composants/mini-carte`. Famille : media. États : repos, joueur dont c’est le tour, trajets à comparer, trajet choisi, quartiers à toucher, quartier choisi, case choisie, appui.
 
 Pas pour : Une carte à explorer du doigt (CartePlateau) ; une carte du monde ou une image (CadreMedia) ; l’ordre des joueurs (Classement, ListeJoueurs).
 
@@ -826,6 +826,7 @@ Mots-clés : mini-carte, minicarte, bifurcation, trajet, quartier, attraction, 
 | `citerne?` | `number \| null` | `null` | Pièces dans la Citerne, écrites à côté d’elle. 0 ou absent : rien. |
 | `pousses?` | `readonly PousseSurCarte[]` | `[]` | Pousses plantées par les joueurs. |
 | `variante?` | `"petite" \| "grande"` | `"petite"` |  |
+| `decor?` | `"ciel" \| "port"` | `"ciel"` | Couleurs du sol : le lilas du Potager, ou l’eau et les quais de Port-Brume. Les cases ne changent pas. |
 | `quartiers?` | `readonly QuartierSurCarte[]` | `[]` | Quartiers à toucher : la carte n’en montre plus que les noms, les pions et le Blink. |
 | `quartierChoisi?` | `string \| null` | `null` | Quartier retenu. |
 | `surQuartier?` | `(id: string) => void` |  | On touche un quartier, au doigt ou au clavier. |
@@ -839,6 +840,8 @@ Mots-clés : mini-carte, minicarte, bifurcation, trajet, quartier, attraction, 
 | `sens?` | `boolean` | `false` | Un chevron par lien : le sens de la marche. |
 | `prixBlink?` | `number \| null` | `null` | Prix du Blink pour ce joueur, écrit sous lui. |
 | `cotePion?` | `number` |  | Côté du pion du joueur, en unités du dessin ; les autres en ont les trois quarts. Par défaut, selon la variante. |
+| `tailleCases?` | `number` | `1` | Taille des cases, face à celle du dessin : plus de 1 quand la carte est vue de loin et qu’elles ont la place. Par défaut 1. |
+| `tailleNombres?` | `number` |  | Taille des nombres écrits en 16, posée par CartePlateau pour qu’ils fassent toujours 16 px à l’écran au moins. |
 | `echelle?` | `number` | `E` | Unités du dessin par unité du plateau : plus grand, les cases s’écartent sans grossir. Par défaut ECHELLE_PLAN. |
 | `cadrage?` | `CadrePlan` |  | Partie du plan à montrer (`cadreDuPlan`). Par défaut, tout ce que la variante doit montrer. |
 | `surAppui?` | `() => void` |  | La carte devient un bouton, par exemple pour ouvrir la grande. |
@@ -846,10 +849,10 @@ Mots-clés : mini-carte, minicarte, bifurcation, trajet, quartier, attraction, 
 
 ```tsx
 // Au repos (telephone)
-<div style={boite(240)}><MiniCarte plateau={plateau} joueurs={placer(joueurs)} moiId={joueur.id} actifId={joueurs[1]?.id} caseBlink={cases[20]!} navettes={[1]} tournesol="est" citerne={17} pousses={[{ caseId: cases[9]!, couleur: joueur.couleur }]} surAppui={() => {}} etiquette="Agrandir la carte" /></div>
+<div style={boite(240)}><MiniCarte plateau={plateau} joueurs={placer(joueurs)} moiId={joueur.id} actifId={joueurs[1]?.id} caseBlink={cases[20]!} navettes={[1]} tournesol="est" citerne={17} pousses={([1, 2, 3] as const).map((stade, i) => ({ caseId: cases[9 + 4 * i]!, couleur: joueur.couleur, stade }))} surAppui={() => {}} etiquette="Agrandir la carte" /></div>
 
 // Plein écran (telephone)
-<div style={boite(340)}><MiniCarte variante="grande" plateau={plateau} joueurs={placer(joueurs)} moiId={joueur.id} actifId={joueur.id} caseBlink={cases[20]!} navettes={[1, 2]} tournesol="ouest" citerne={32} pousses={[{ caseId: cases[9]!, couleur: joueur.couleur }]} /></div>
+<div style={boite(340)}><MiniCarte variante="grande" plateau={plateau} joueurs={placer(joueurs)} moiId={joueur.id} actifId={joueur.id} caseBlink={cases[20]!} navettes={[1, 2]} tournesol="ouest" citerne={32} pousses={([1, 2, 3] as const).map((stade, i) => ({ caseId: cases[9 + 4 * i]!, couleur: joueur.couleur, stade }))} /></div>
 ```
 
 ## Minuteur

@@ -1,8 +1,8 @@
 "use client";
 
-// L’explosion, à la hauteur de la peur qui la précède. Un blanc, une boule de feu qui avale l’écran, la fumée noire ; et quand elle
+// L’explosion, à la hauteur de la peur qui la précède. Les images d’impact (impact.tsx), une boule de feu qui avale l’écran, la fumée noire ; et quand elle
 // se déchire, la bête est là, plus grande que l’image, la gueule ouverte. Tout suit `--puissance` (logique.ts) : la première secoue,
-// la dernière arrache tout. Un seul éclair : du blanc au noir, la lumière ne fait que descendre.
+// la dernière arrache tout. Après la dernière image d’impact, presque blanche, la lumière ne fait que descendre.
 
 import { useEffect, useRef } from "react";
 
@@ -83,15 +83,17 @@ export function TeleEnfer() {
   );
 }
 
-/** Du plus clair au plus sombre : la lumière ne remonte jamais, donc un seul éclair. */
+/** Du plus clair au plus sombre : la lumière ne remonte jamais. */
 const BOULES = [["var(--c-cueillette)", 21], ["var(--c-store)", 33], ["var(--j-tomate)", 47], ["var(--c-rue)", 58]].map(([teinte, graine]) => ({ teinte: teinte as string, d: bouffees(960, 540, 900, 700, 16, graine as number) }));
 
-/** Devant tout, sauf ce qui se lit : le blanc, puis la boule de feu. */
+/** La première boule gonfle déjà derrière la dernière image d’impact : à son retrait, elle couvre tout l’écran, sans un instant de noir. */
+const DEPART_FEU = [-210, 40, 130, 230];
+
+/** Devant tout, sauf ce qui se lit : la boule de feu. Elle naît dans la dernière image d’impact. */
 export function TeleBrasier() {
   return (
     <div className="cvs-tele-brasier" aria-hidden="true">
-      <i />
-      {BOULES.map(({ teinte, d }, i) => <svg key={teinte} viewBox="0 0 1920 1080" style={{ animationDelay: `${40 + i * 120}ms` }}><path d={d} fill={teinte} /></svg>)}
+      {BOULES.map(({ teinte, d }, i) => <svg key={teinte} viewBox="0 0 1920 1080" style={{ animationDelay: `calc(var(--choc) + ${DEPART_FEU[i]}ms)` }}><path d={d} fill={teinte} /></svg>)}
     </div>
   );
 }

@@ -11,6 +11,7 @@ import type { Cliche } from "./carte";
 import { ImageObjet, LienContexte, rappelEvenement, useEnvoi } from "./commun";
 import { BoutonDe, Cube } from "./De3D";
 import { FicheObjet } from "./FicheObjet";
+import { tarifPousse } from "./parcours";
 import { objetsDuTour, raisonGraine } from "./tour";
 
 /** De vraies faces à toucher ; le chiffre seul pour les lecteurs d’écran. */
@@ -30,14 +31,15 @@ function useResultat(valeur: number | null, retardMs: number): number | null {
   return valeur === null ? null : vu;
 }
 
-function Resultat({ valeur, retardMs, nom }: { valeur: number | null; retardMs: number; nom: string }) {
+/** `face` : le dé se montre avec ses points (ordre de passage), pas avec un chiffre. */
+function Resultat({ valeur, retardMs, nom, face = false }: { valeur: number | null; retardMs: number; nom: string; face?: boolean }) {
   const vu = useResultat(valeur, retardMs);
   return (
     <span className="de-pose">
       {vu === null ? (
         <span className="de-pose__attente" role="img" aria-label="Le dé roule"><i /><i /><i /></span>
       ) : (
-        <span className="de-pose__valeur" role="img" aria-label={`${nom}\u00A0: ${vu}`}>{vu}</span>
+        <span className={face ? "de-pose__valeur de-pose__valeur--face" : "de-pose__valeur"} role="img" aria-label={`${nom}\u00A0: ${vu}`}>{face ? <De valeur={vu} taille={132} /> : vu}</span>
       )}
     </span>
   );
@@ -59,7 +61,7 @@ export function DeOrdre({ etat, prive }: { etat: EtatPublic; prive: EtatPrive })
     );
   }
   return (
-    <EcranCentre variante="envoye" titre={"Qui commence\u00A0?"} geant={prive.deTire === null ? undefined : <Resultat valeur={prive.deTire} retardMs={0} nom="Ton dé" />} note="Regarde la télé">
+    <EcranCentre variante="envoye" titre={"Qui commence\u00A0?"} geant={prive.deTire === null ? undefined : <Resultat valeur={prive.deTire} retardMs={0} nom="Ton dé" face />} note="Regarde la télé">
       <span className="sr-only">Les autres lancent encore</span>
     </EcranCentre>
   );
@@ -82,7 +84,8 @@ export function MonTour({ etat, prive, moi, action, montre }: { etat: EtatPublic
     setValeur(null);
   }
   // La Graine est toujours là, avec sa raison quand la case ne va pas.
-  const objets = objetsDuTour(action, prive.inventaire, raisonGraine(plateauDe(etat), moi.position, etat.plateau.pousses ?? []));
+  const plateau = plateauDe(etat);
+  const objets = objetsDuTour(action, prive.inventaire, raisonGraine(plateau, moi.position, etat.plateau.pousses ?? []));
   const vu = choisi === null ? null : (objets[choisi] ?? null);
   const { enCours, envoyer } = useEnvoi(`${etat.tour}:${lance}:${prive.inventaire.join()}:${action.objetsUtilisables.join()}`);
 
@@ -100,7 +103,8 @@ export function MonTour({ etat, prive, moi, action, montre }: { etat: EtatPublic
 
   const jouer = (id: IdObjet) => envoyer(id, { type: "utiliser_objet", objet: id, ...(id === "de_choisi" && valeur ? { valeur } : {}) });
   const blink = versLeBlink(etat, montre, moi.id);
-  const details = [rappelEvenement(etat), phraseRaccourci(etat, montre, moi)].filter(Boolean);
+  // Le raccourci parle du dé : devant la Graine, sa place va au péage.
+  const details = vu?.id === "graine" ? [] : [rappelEvenement(etat), phraseRaccourci(etat, montre, moi)].filter(Boolean);
   const verbe = vu?.id === "graine" ? "Planter" : "Utiliser";
   return (
     <DemandeAction
@@ -122,7 +126,7 @@ export function MonTour({ etat, prive, moi, action, montre }: { etat: EtatPublic
           <ImageObjet id={vu.id} taille={150} />
           <h2>{OBJET[vu.id].nom}</h2>
           {/* Six faces à toucher disent déjà « de 1 à 6 ». */}
-          <p className={vu.id === "de_choisi" ? "sr-only" : undefined}>{OBJET[vu.id].effet}</p>
+          <p className={vu.id === "de_choisi" ? "sr-only" : undefined}>{OBJET[vu.id].effet}{vu.id === "graine" && plateau && ` Péage\u00A0: ${tarifPousse(etat, plateau)}.`}</p>
           {vu.raison && <p className="objet__refus"><Icone nom="alerte" />{vu.raison}</p>}
           {vu.id === "de_choisi" && <Choix etiquette="Valeur du dé" options={VALEURS} valeur={valeur} surChoix={setValeur} colonnes={3} />}
         </div>

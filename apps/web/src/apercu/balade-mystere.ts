@@ -22,7 +22,7 @@ const totaux = ids.map((joueurId, i) => ({ joueurId, total: 2_640 - i * 290 }));
 /** `depuis` : temps écoulé depuis le lever du rideau, négatif pendant le chargement. */
 const devinette = (depuis: number, de: Partial<Tele<"devinette">> = {}): Tele<"devinette"> => {
   const ouvertA = Date.now() - depuis;
-  return { etape: "jeu", mode: "devinette", ...tour, video: { id: "", debut: 0 }, son: false, ouvertA, finMancheA: ouvertA + 90_000, chargementMs: 11_000, devinetteMs: 90_000, poses: [], finis: [], attendus: ids, indices: [], secours: ["À 1 450 km au sud-est de Paris", "Italie"], classement: null, ...de };
+  return { etape: "jeu", mode: "devinette", ...tour, video: { id: "", debut: 0 }, son: false, ouvertA, finMancheA: ouvertA + 90_000, chargementMs: 11_000, devinetteMs: 90_000, poses: [], finis: [], attendus: ids, secours: ["À 1 100\u00a0km au sud-est de Paris", "À 2 150\u00a0km au nord-ouest du Caire"], classement: null, ...de };
 };
 const LIEUX = {
   rome: { ville: "Rome", pays: "Italie", lat: 41.9028, lon: 12.4964, chaine: "Roma Walks | Roma Walking Tours" },
@@ -48,7 +48,7 @@ export const scenariosBalade: Record<string, ScenarioTele | ScenarioTel> = Objec
   ...Object.entries({
     intro: [() => etat("intro"), () => ({ etape: "intro", regle: REGLE, rappel: false })],
     rideau: [() => etat("jeu"), () => devinette(-9_000, { poses: ["j3"] })],
-    // Sans vidéo, la télé finit toujours par montrer les indices : c’est aussi l’écran de secours.
+    // Sans vidéo, la télé finit toujours par montrer ses deux phrases de secours.
     secours: [() => etat("jeu"), () => devinette(20_000, { poses: ["j1", "j3", "j4", "j6"], finis: ["j3", "j6"], attendus: ["j1", "j2", "j4", "j5", "j7", "j8"] })],
     provisoire: [() => etat("jeu"), () => devinette(-4_500, { ...dernier, classement: totaux })],
     essai: [() => enEntrainement(etat("jeu", 4), ["j1"]), () => devinette(-9_000, { ...essai, attendus: ids.slice(0, 4) })],
@@ -66,7 +66,6 @@ export const scenariosBalade: Record<string, ScenarioTele | ScenarioTel> = Objec
     intro: [() => etat("intro"), () => ({ etape: "intro", regle: REGLE })],
     fini: [() => etat("jeu"), () => vueBalade(30_000, { epingle: { lat: 41.9, lon: 12.5 }, fini: true, finis: 3 })],
     doubles: [() => etat("jeu"), () => vueBalade(-4_500, { ...dernier })],
-    "indice-long": [() => etat("jeu"), () => vueBalade(84_000, { indices: ["À 1 450 km au sud-est de Paris", "À 10 050 km au sud-ouest de Rio de Janeiro"] })],
     "essai-pose": [() => enEntrainement(etat("jeu")), () => vueBalade(12_000, { ...essai, epingle: { lat: 41.9, lon: 12.5 } })],
     revelation: [() => etat("jeu"), () => revele()],
     "revelation-loin": [() => etat("jeu"), () => revele({ ...dernier, lieu: LIEUX.carthagene, mien: PEKIN, rang: 8 })],

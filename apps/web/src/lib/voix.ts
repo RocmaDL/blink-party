@@ -1,9 +1,11 @@
 "use client";
 
-// La voix off de la télé : les fichiers /voix/<id>.ogg, dits un par un par-dessus une musique baissée. Rien si le Capitaine a
+// La voix off de la télé : les fichiers /voix/<id>, dits un par un par-dessus une musique baissée. Rien si le Capitaine a
 // coupé le son, ni avant le premier appui que le navigateur exige ; un fichier absent se tait. Les règles (file, urgence, quelle
 // réplique pour quel moment) sont dans voix-regles.ts ; la liste des répliques dans outils/voix/repliques.json.
 
+import { dureeVoixMs } from "@blink/shared";
+import { decoderSon, telechargerSon, type OctetsSon } from "./fichier-son";
 import { abonnerSon, contexteAudio, lireSonCoupe, sonDebloque } from "./son";
 import { baisserFond } from "./sons";
 import { creerFileVoix, type OptionsVoix } from "./voix-regles";
@@ -15,12 +17,13 @@ const MUSIQUE_SOUS_VOIX = 0.3;
 const PAUSE_PRECHARGEMENT_MS = 150;
 
 /** Les fichiers tels quels, quelques dizaines de Ko chacun ; décodés seulement au moment de parler. */
-const fichiers = new Map<string, Promise<ArrayBuffer | null>>();
+const fichiers = new Map<string, Promise<OctetsSon | null>>();
+const adresse = (id: string): string => `/voix/${encodeURIComponent(id)}`;
 
-function fichier(id: string): Promise<ArrayBuffer | null> {
+function fichier(id: string): Promise<OctetsSon | null> {
   let f = fichiers.get(id);
   if (!f) {
-    f = fetch(`/voix/${encodeURIComponent(id)}.ogg`).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+    f = telechargerSon(adresse(id));
     fichiers.set(id, f);
   }
   return f;
@@ -31,8 +34,7 @@ const file = creerFileVoix<AudioBuffer>({
   charger: async (id) => {
     const octets = await fichier(id);
     const c = contexteAudio();
-    // Copie : le décodage vide le tampon qu’on lui donne, et la réplique peut resservir.
-    return octets && c ? c.decodeAudioData(octets.slice(0)) : null;
+    return octets && c ? decoderSon(c, adresse(id), octets) : null;
   },
   jouer: (son, fini) => {
     const c = contexteAudio()!;
@@ -54,9 +56,9 @@ const file = creerFileVoix<AudioBuffer>({
 
 let suitLeSon = false;
 
-/** Dit une réplique, à la suite de celle en cours. `urgente` : tout de suite, à la place des autres. */
+/** Dit une réplique, à la suite de celle en cours. `urgente` : tout de suite, à la place des autres. Sans voix juste, rien. */
 export function direVoix(id: string, options?: OptionsVoix): void {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || dureeVoixMs(id) === null) return;
   if (!suitLeSon) {
     suitLeSon = true;
     abonnerSon(() => lireSonCoupe() && file.couper());

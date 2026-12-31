@@ -52,9 +52,9 @@ describe("carte du téléphone", () => {
   });
 
   it("la Citerne, le Tournesol et les Pousses changent après la scène de la télé, même quand un pion repart", () => {
-    const avec = (e: EtatPublic, citerne: number) => ({ ...e, plateau: { ...e.plateau, citerne, tournesol: { cote: "est", prix: 5 }, pousses: [{ caseId: "P1", joueurId: "b" }] } }) as EtatPublic;
+    const avec = (e: EtatPublic, citerne: number) => ({ ...e, plateau: { ...e.plateau, citerne, tournesol: { cote: "est", prix: 5 }, pousses: [{ caseId: "P1", joueurId: "b", stade: 1, peage: 3 }] } }) as EtatPublic;
     let s = C.debuterSuivi(avec(etat("de", "A0"), 10));
-    assert.deepEqual(s.montre.decor, { tournesol: "est", citerne: 10, pousses: [{ caseId: "P1", joueurId: "b" }] });
+    assert.deepEqual(s.montre.decor, { tournesol: "est", citerne: 10, pousses: [{ caseId: "P1", joueurId: "b", stade: 1, peage: 3 }] });
     const lus = [avec(etat("deplacement", "A2"), 10), avec(etat("deplacement", "A4"), 13), avec(etat("case", "A4"), 13), avec(etat("fin", "A4"), 13)].map((e) => (s = C.suivre(s, e)).montre.decor.citerne);
     assert.deepEqual(lus, [10, 10, 13, 13]);
     assert.deepEqual(C.debuterSuivi(etat("de", "A0")).montre.decor, { tournesol: null, citerne: 0, pousses: [] }, "serveur plus ancien");

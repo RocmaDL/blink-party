@@ -42,3 +42,5 @@
   .bp-feuille__voile, .bp-feuille__page, [data-sortie] > .bp-feuille .bp-feuille__page { transition: none; }
   [data-sortie] > .bp-feuille { opacity: 0; }
 }
+
+@media (max-height: 600px) { .bp-feuille__contenu { gap: var(--e-2); } }

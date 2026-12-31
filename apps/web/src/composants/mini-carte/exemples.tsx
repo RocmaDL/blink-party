@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { PLATEAU_POTAGER_SATURNE as plateau, type Plateau } from "@blink/shared";
+import { PLATEAU_POTAGER_SATURNE as plateau, plateauParId, type Plateau } from "@blink/shared";
 import type { Exemple } from "../types";
 import { MiniCarte } from "./MiniCarte";
 
@@ -14,18 +14,26 @@ const fourche = plateau.cases.find((c) => plateau.liens.filter((l) => l.de === c
 const [a, b] = plateau.liens.filter((l) => l.de === fourche && l.navette === undefined).map((l) => [fourche, ...avancer(l.vers, 4)]) as [string[], string[]];
 const boite = (hauteur: number) => ({ width: "100%", maxWidth: 360, height: hauteur });
 
+const port = plateauParId("port-brume")!;
+
 export const exemples: Exemple[] = [
   {
     nom: "Au repos",
     surface: "telephone",
     variante: "petite",
-    Rendu: ({ joueur, joueurs }) => <div style={boite(240)}><MiniCarte plateau={plateau} joueurs={placer(joueurs)} moiId={joueur.id} actifId={joueurs[1]?.id} caseBlink={cases[20]!} navettes={[1]} tournesol="est" citerne={17} pousses={[{ caseId: cases[9]!, couleur: joueur.couleur }]} surAppui={() => {}} etiquette="Agrandir la carte" /></div>,
+    Rendu: ({ joueur, joueurs }) => <div style={boite(240)}><MiniCarte plateau={plateau} joueurs={placer(joueurs)} moiId={joueur.id} actifId={joueurs[1]?.id} caseBlink={cases[20]!} navettes={[1]} tournesol="est" citerne={17} pousses={([1, 2, 3] as const).map((stade, i) => ({ caseId: cases[9 + 4 * i]!, couleur: joueur.couleur, stade }))} surAppui={() => {}} etiquette="Agrandir la carte" /></div>,
   },
   {
     nom: "Plein écran",
     surface: "telephone",
     variante: "grande",
-    Rendu: ({ joueur, joueurs }) => <div style={boite(340)}><MiniCarte variante="grande" plateau={plateau} joueurs={placer(joueurs)} moiId={joueur.id} actifId={joueur.id} caseBlink={cases[20]!} navettes={[1, 2]} tournesol="ouest" citerne={32} pousses={[{ caseId: cases[9]!, couleur: joueur.couleur }]} /></div>,
+    Rendu: ({ joueur, joueurs }) => <div style={boite(340)}><MiniCarte variante="grande" plateau={plateau} joueurs={placer(joueurs)} moiId={joueur.id} actifId={joueur.id} caseBlink={cases[20]!} navettes={[1, 2]} tournesol="ouest" citerne={32} pousses={([1, 2, 3] as const).map((stade, i) => ({ caseId: cases[9 + 4 * i]!, couleur: joueur.couleur, stade }))} /></div>,
+  },
+  {
+    nom: "Le décor de Port-Brume",
+    surface: "telephone",
+    variante: "grande",
+    Rendu: ({ joueur, joueurs }) => <div style={boite(400)}><MiniCarte variante="grande" decor="port" plateau={port} joueurs={joueurs.map((j, i) => ({ ...j, position: port.cases[(i * 5 + 3) % port.cases.length]!.id }))} moiId={joueur.id} actifId={joueur.id} caseBlink={port.premierBlink} navettes={[1, 2]} /></div>,
   },
   {
     nom: "Une navette raccourcit la route du Blink",

@@ -52,8 +52,10 @@
 .bp-choix--vignettes.bp-choix--contenir .bp-choix__texte > span > img, .bp-choix--vignettes.bp-choix--contenir .bp-choix__texte > span > video { object-fit: contain; }
 .bp-choix--vignettes .bp-choix__coche { right: 9px; top: 9px; width: 34px; height: 34px; background: var(--joueur); color: var(--joueur-texte); }
 
-/* iPhone SE : quatre réponses tiennent sans défiler. */
+/* iPhone SE : quatre réponses tiennent sans défiler, et les quatre plateaux des réglages laissent « OK » à l’écran. */
 @media (max-height: 600px) {
+  .bp-choix--rangee .bp-choix__option { min-height: 48px; }
+  .bp-choix--cartes .bp-choix__option { min-height: 64px; }
   .bp-choix--reponses { gap: var(--e-2); }
   .bp-choix--reponses .bp-choix__option { min-height: 58px; font-size: 20px; }
   .bp-choix__lettre { width: 40px; height: 40px; font-size: 22px; }

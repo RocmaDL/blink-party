@@ -19,9 +19,33 @@ function tracerPresentation(id: string, etat: string) {
 }
 
 function ApercuTele({ s }: { s: ScenarioTele }) {
-  const [etat] = useState(s.etat);
+  const [etat, setEtat] = useState(s.etat);
+  const { suite } = s;
+  useEffect(() => {
+    if (!suite) return;
+    let fin = false;
+    const passer = async () => {
+      const pause = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+      do await pause(300); while (!fin && document.querySelector(".chargement"));
+      for (const [ms, suivant] of suite) {
+        await pause(ms);
+        if (fin) return;
+        setEtat(suivant());
+      }
+    };
+    void passer();
+    return () => {
+      fin = true;
+    };
+  }, [suite]);
   const [lot] = useState(() => s.evenements?.() ?? []);
-  const [vue] = useState(() => s.vue?.() ?? null);
+  const [vue, setVue] = useState<unknown>(() => s.vue?.() ?? null);
+  const { vueSuivante } = s;
+  useEffect(() => {
+    if (!vueSuivante) return;
+    const id = setTimeout(() => setVue(vueSuivante[1]()), vueSuivante[0]);
+    return () => clearTimeout(id);
+  }, [vueSuivante]);
   const abonner = useCallback(
     (cb: (l: Evenement[]) => void) => {
       const id = setTimeout(() => cb(lot), 350);
@@ -78,6 +102,8 @@ function ApercuTel({ s }: { s: ScenarioTel }) {
       // Trace lue par les vérifications automatiques : un double appui ne doit envoyer qu’une action.
       const f = window as Window & { __envois?: unknown[] };
       (f.__envois ??= []).push([type, message]);
+      // Comme au serveur, un réglage du lobby revient dans l’état : l’aperçu montre le choix qu’on vient de faire.
+      if (type === "reglages") setEtat((e) => ({ ...e, reglages: { ...e.reglages, ...(message as Partial<typeof e.reglages>) } }));
       if (type === "action" && repondre) setTimeout(() => setPrive((p) => repondre(p, message as ActionJoueur)), 250);
       if (type === "action" && refuser) setTimeout(() => setErreur((e) => ({ code: "apercu", message: refuser, n: (e?.n ?? 0) + 1 })), 250);
     },

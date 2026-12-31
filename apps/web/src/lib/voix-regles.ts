@@ -1,6 +1,6 @@
 // Quelle réplique dire, et quand : tout ce qui se décide sans navigateur (essais : voix.test.ts). Le son lui-même est dans voix.ts.
 
-import { VOIX, type Evenement } from "@blink/shared";
+import { dureeVoixMs, VOIX, type Evenement } from "@blink/shared";
 
 // ---------- Une réplique à la fois ----------
 
@@ -105,9 +105,12 @@ export function voixDeLEvenement(e: Evenement): string[] {
     case "nouveaute":
       return [`nouveaute.${e.nouveaute}`];
     case "notion":
+      // La case Chaos le dit elle-même, quand le pion s’y pose : sans ça, on l’entendrait deux fois de suite.
+      if (e.notion === "chaos") return [];
       return [e.premiere ? `notion.${e.notion}` : `notion.${e.notion}.rappel`];
     case "chaos":
-      return ["chaos.alerte", `chaos.${e.evenementChaos}`];
+      // « Case Chaos. Bonne chance. » : pile ou face, rien n’annonce un malheur avant le sort.
+      return ["notion.chaos", `chaos.${e.evenementChaos}`];
     default:
       return [];
   }
@@ -122,8 +125,6 @@ export interface MomentVoix {
   miniJeu: { id: string; numero: number; sousPhase: string } | null;
   /** Un film est à l’écran : il a sa propre voix. */
   presentation: boolean;
-  /** Objet que l’acheteur regarde à la Station. */
-  regarde: string | null;
   /** Dessins et mèmes gardés, avec leur QR code au podium. */
   souvenirs: boolean;
   /** Le podium est joué en 3D, avec son suspense. Sinon la page montre le gagnant tout de suite. */
@@ -174,7 +175,6 @@ export function suivreVoix(suivi: SuiviVoix, m: MomentVoix): { suivi: SuiviVoix;
       if (mj.sousPhase === "resultats") repliques.push({ id: "commun.resultats" });
     }
   }
-  if (m.regarde !== null && m.regarde !== avant.regarde) repliques.push({ id: `objet.${m.regarde}`, urgente: true });
   if (arrive("filants")) repliques.push({ id: "commun.filants" });
   if (arrive("podium")) {
     repliques.push({ id: "commun.podium", dansMs: m.finEn3D ? VICTOIRE_MS : 0 });
@@ -292,14 +292,13 @@ export function creerSuiviMiniJeu({ dire, apres }: { dire: (r: Replique) => void
 
 // ---------- Ce qu’on garde sous la main ----------
 
-/** Répliques à charger d’avance, les plus pressées d’abord. Le reste se charge en parlant : un fichier fait quelques dizaines de Ko. */
+/** Répliques à charger d’avance, les plus pressées d’abord, sans celles qui n’ont pas de voix juste. Le reste se charge en parlant : un fichier fait quelques dizaines de Ko. */
 export function voixAPrecharger(toutes: readonly string[], miniJeu: string | null): string[] {
   const rang = (id: string): number => {
     if (miniJeu && id === `rappel.${miniJeu}`) return 0;
     if (id.startsWith("commun.")) return 1;
-    if (id === "chaos.alerte") return 2;
-    if (id.startsWith("objet.")) return 3;
-    return id.startsWith("notion.") || id.startsWith("nouveaute.") ? 4 : 9;
+    if (id === "notion.chaos") return 2;
+    return id.startsWith("notion.") || id.startsWith("nouveaute.") ? 3 : 9;
   };
-  return toutes.filter((id) => rang(id) < 9).sort((a, b) => rang(a) - rang(b));
+  return toutes.filter((id) => rang(id) < 9 && dureeVoixMs(id) !== null).sort((a, b) => rang(a) - rang(b));
 }

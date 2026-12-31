@@ -5,6 +5,7 @@ import { JOUEURS_MIN, type EtatPublic, type JoueurPublic } from "@blink/shared";
 import { PionJoueur } from "../composants";
 import { Blink, Casquette, coiffe, Logo } from "../da";
 import { ligneEtatLobby, morceauxReglagesLobby } from "../lib/lobby";
+import { nomDuChoix } from "../lib/plateaux";
 import { jouerSon } from "../lib/sons";
 import { useQrSvg } from "../lib/use-qr";
 
@@ -35,7 +36,7 @@ export function Lobby({ etat, urlPublique, godotPret }: { etat: EtatPublic; urlP
   const capitaine = etat.joueurs.find((j) => j.id === etat.capitaineId);
   const arrivant = useArrivant(etat.joueurs);
   const vedette = arrivant ?? (aBord.length >= JOUEURS_MIN ? capitaine : undefined);
-  const reglages = morceauxReglagesLobby(etat.reglages.dureeMinutes, etat.reglages.preset, etat.heureFinEstimee);
+  const reglages = morceauxReglagesLobby(etat.reglages.dureeMinutes, etat.reglages.preset, etat.heureFinEstimee, nomDuChoix(etat.reglages.plateau));
 
   // Deux lignes : qui, puis quoi.
   const ligne = ligneEtatLobby(aBord.length, capitaine?.pseudo ?? null);
@@ -80,7 +81,14 @@ export function Lobby({ etat, urlPublique, godotPret }: { etat: EtatPublic; urlP
 
       <div className="lobby__reglages" role="group" aria-label="Réglages de la partie">
         <span className="sr-only">{reglages.duree} · {reglages.esprit}</span>
-        {reglages.fin !== null && <p className="lobby__fin bp-chiffre" key={reglages.fin}>{reglages.fin}</p>}
+        {/* Le plateau choisi par le Capitaine, puis l’heure de fin : chacun cligne quand il change. */}
+        {(reglages.plateau !== null || reglages.fin !== null) && (
+          <p className="lobby__fin">
+            {reglages.plateau !== null && <span className="bp-chiffre" key={reglages.plateau}>{reglages.plateau}</span>}
+            {reglages.plateau !== null && reglages.fin !== null && " · "}
+            {reglages.fin !== null && <span className="bp-chiffre" key={reglages.fin}>{reglages.fin}</span>}
+          </p>
+        )}
       </div>
 
       {!godotPret && (

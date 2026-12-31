@@ -15,9 +15,10 @@ import type { PropsMiniJeuTele } from "../types";
 import { lireVue } from "../vue";
 import { Bombe } from "./bombe";
 import { Mot } from "./dessins";
-import { BORD, cassures, DUEL, dureeDuVol, FIGE_MS, folieDe, gonfle, impacts, LARGE, palierDe, PIEDS, placeCouche, placeDuDuel, placesDeLaFile, PORTEUR, POSEE, puissance, raisonCourte, tailleDesLettres, tailleDuMot, type Place } from "./logique";
+import { BORD, cassures, DUEL, dureeDuVol, FIGE_MS, folieDe, gonfle, IMPACT_MS, IMPACTS, impacts, LARGE, MUE_MS, mueDepart, mueSuivante, palierDe, PIEDS, placeCouche, placeDuDuel, placesDeLaFile, PORTEUR, POSEE, puissance, raisonCourte, tailleDesLettres, tailleDuMot, type Place } from "./logique";
 import { FiltresPanne, Neige, usePouls } from "./pouls";
 import { TeleBrasier, TeleDebris, TeleEnfer } from "./explosion";
+import { TeleImpacts } from "./impact";
 import { useSonBombe } from "./son-bombe";
 import { TeleBandes, TeleDecor, TeleEssaim, TeleGueule, TeleInstruments, TeleParticules, TelePaupieres, TeleVerre } from "./tele-decor";
 import "./tele-sauter.css";
@@ -117,6 +118,11 @@ function TeleScene({ v, joueur }: { v: VueJeu; joueur: (id: string) => JoueurAff
   const visage = { x: bombe.x, y: bombe.y - 220 * echelle };
 
   const actif = v.actifId ? joueur(v.actifId) : undefined;
+  // Elle se change sous nos yeux, une fois par bombe (état dérivé, sans effet).
+  const [avantMue, setAvantMue] = useState(() => mueDepart(palier));
+  const mue = mueSuivante(avantMue, palier);
+  if (mue !== avantMue) setAvantMue(mue);
+
   const sautes = v.joueurs.filter((j) => j.place !== null).length;
   const chocs = v.entrainement ? 0 : impacts(sautes);
   const force = boum ? puissance(v.tension, sautes, v.joueurs.length, v.entrainement) : 0;
@@ -126,6 +132,8 @@ function TeleScene({ v, joueur }: { v: VueJeu; joueur: (id: string) => JoueurAff
     ["--puissance" as string]: force,
     ["--folie" as string]: enJeu && !souffle ? folieDe(v.tension) : 0,
     ["--vol" as string]: `${dureeDuVol(v.combo)}ms`,
+    ["--mue" as string]: `${MUE_MS}ms`,
+    ["--choc" as string]: `${IMPACTS.length * IMPACT_MS}ms`,
   } as CSSProperties;
 
   return (
@@ -157,14 +165,14 @@ function TeleScene({ v, joueur }: { v: VueJeu; joueur: (id: string) => JoueurAff
         <div className="cvs-tele-centre" style={{ transform: `translate(${bombe.x}px, ${bombe.y}px)` }}>
           {/* Deux noms pour la même animation : elle se rejoue à chaque passage sans recréer la bombe. */}
           <div className={v.mode !== "tour" ? "cvs-tele-saut" : v.tour % 2 ? "cvs-tele-saut cvs-tele-saut--a" : "cvs-tele-saut cvs-tele-saut--b"}>
-            <div className="cvs-tele-bombe" style={{ transform: `scale(${echelle})` }}>
+            <div className={mue.mue ? "cvs-tele-mise cvs-tele-mise--avant" : "cvs-tele-mise"}><div className="cvs-tele-bombe" style={{ transform: `scale(${echelle})` }}>
               {panique && <><div className="cvs-tele-spectre cvs-tele-spectre--a"><Bombe angle={0} spectre="var(--c-lampe)" /></div><div className="cvs-tele-spectre cvs-tele-spectre--b"><Bombe angle={0} spectre="var(--c-citerne)" /></div></>}
               <div className="cvs-tele-frisson">
                 {grave && <TeleInstruments tension={v.tension} />}
-                <Bombe angle={enJeu ? cote * 90 || 180 : null} palier={palier} fentes={enJeu ? cassures(v.tension) : 0} />
+                <Bombe angle={enJeu ? cote * 90 || 180 : null} palier={palier} fentes={enJeu ? cassures(v.tension) : 0} mue={mue.mue} />
               </div>
               <p className="cvs-tele-lettres" style={{ ["--taille" as string]: enJeu ? `${tailleDesLettres(v.lettres)}px` : "92px" }}>{enJeu ? v.lettres : v.duel ? "Duel" : "Prêts\u00a0?"}</p>
-            </div>
+            </div></div>
           </div>
         </div>
       )}
@@ -177,6 +185,7 @@ function TeleScene({ v, joueur }: { v: VueJeu; joueur: (id: string) => JoueurAff
       {/* Les fentes sont dans la vitre : l’image tremble derrière, pas elles. */}
       {souffle && <TeleVerre nombre={Math.max(2, chocs)} />}
 
+      {phase && <TeleImpacts />}
       {grave && !v.entrainement && <TeleBandes />}
       <TeleMot v={v} souffle={souffle} />
       {v.combo > 1 && v.mode === "tour" && <p key={`combo-${v.combo}`} className="cvs-tele-combo" data-fort={v.combo >= 5 || undefined}>{`×${v.combo}\u00a0!`}</p>}

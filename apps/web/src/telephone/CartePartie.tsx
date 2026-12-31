@@ -4,24 +4,25 @@
 // trajets à une bifurcation. Les positions passent par `carte.ts`, qui ne devance jamais la télé.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { PLATEAU_ANNEAU_NAVETTES, PLATEAU_POTAGER_SATURNE, type EtatPublic, type IdCase, type IdNouveaute, type JoueurPublic, type Plateau } from "@blink/shared";
+import { plateauParId, type EtatPublic, type IdCase, type IdNouveaute, type JoueurPublic, type Plateau } from "@blink/shared";
 import { Bouton, CartePlateau, Icone, MiniCarte, Presence, type VueGardee } from "../composants";
 import { Pion } from "../da";
 import { pluriel } from "../lib/format";
 import { cheminCourt, debuterSuivi, suivre, type Cliche, type Suivi } from "./carte";
 import { vibrer } from "./commun";
 import { IconeCase, NOM_CASE } from "./IconeCase";
-import { casesDeMonDe, compteConnu, dejaJoue, ficheDeCase, monDe, navettesAQuai, navettesDeMonDe, phraseGain, plateauVisible, raccourcis, routeDuBlink, tournesolDeMonDe, type FicheDeCase, type Raccourci } from "./parcours";
+import { casesDeMonDe, compteConnu, dejaJoue, ficheDeCase, monDe, navettesAQuai, navettesDeMonDe, phraseGain, plateauVisible, raccourcis, routeDuBlink, sortieDuTournesol, tournesolDeMonDe, type FicheDeCase, type Raccourci } from "./parcours";
 import { NOM_LIEU } from "./tour";
-
-const PLATEAUX = [PLATEAU_POTAGER_SATURNE, PLATEAU_ANNEAU_NAVETTES];
 
 /** Un plateau par palier de nouveautés, gardé : la carte ne se recalcule pas à chaque message du serveur. */
 const VISIBLES = new Map<string, Plateau>();
 
-/** Le plateau tel qu’il est aujourd’hui : ce qui n’est pas encore ouvert y est une petite case, partout au téléphone. */
+/**
+ * Le plateau tel qu’il est aujourd’hui : ce qui n’est pas encore ouvert y est une petite case, partout au téléphone. Null si
+ * cette page ne le connaît pas (ouverte avant une mise à jour) : la carte se cache, le reste du téléphone marche.
+ */
 export function plateauDe(etat: EtatPublic): Plateau | null {
-  const plateau = PLATEAUX.find((p) => p.id === etat.plateau.id);
+  const plateau = plateauParId(etat.plateau.id);
   if (!plateau) return null;
   const ouvertes: readonly IdNouveaute[] | undefined = etat.plateau.nouveautes;
   const cle = `${plateau.id}:${ouvertes?.join() ?? "tout"}`;
@@ -76,6 +77,7 @@ function surLaCarte(etat: EtatPublic, plateau: Plateau, montre: Cliche, moiId: s
   const couleur = (id: string) => etat.joueurs.find((j) => j.id === id)?.couleur;
   return {
     plateau,
+    decor: plateau.id === "port-brume" ? ("port" as const) : ("ciel" as const),
     joueurs: etat.joueurs.map((j) => ({ ...j, connecte: j.estBot || j.connecte, position: montre.positions[j.id] ?? null })),
     moiId,
     actifId: etat.phase === "tour_joueur" ? etat.joueurActifId : null,
@@ -83,18 +85,20 @@ function surLaCarte(etat: EtatPublic, plateau: Plateau, montre: Cliche, moiId: s
     navettes: navettesAQuai(etat),
     tournesol,
     citerne,
-    pousses: pousses.flatMap((p) => couleur(p.joueurId) ? [{ caseId: p.caseId, couleur: couleur(p.joueurId)! }] : []),
+    pousses: pousses.flatMap((p) => couleur(p.joueurId) ? [{ caseId: p.caseId, couleur: couleur(p.joueurId)!, stade: p.stade }] : []),
     pieges: (etat.pieges ?? []).flatMap((p) => couleur(p.poseurId) ? [{ caseId: p.caseId, couleur: couleur(p.poseurId)! }] : []),
   };
 }
 
 function decrire(etat: EtatPublic, montre: Cliche, moiId: string, debut: string): string {
   const { tournesol, citerne } = montre.decor;
+  const plateau = plateauDe(etat);
+  const sortie = plateau && tournesol && sortieDuTournesol(plateau, tournesol);
   const blink = versLeBlink(etat, montre, moiId);
   return [
     debut,
     blink && phraseBlink(blink),
-    tournesol && `Le Tournesol ouvre la route vers ${tournesol === "est" ? "l’Observatoire" : "le Verger"}`,
+    sortie && `Le Tournesol ouvre la route ${sortie}`,
     citerne > 0 && `${pluriel(citerne, "pièce", "pièces")} dans la Citerne`,
   ].filter(Boolean).join(". ");
 }
@@ -234,7 +238,7 @@ function Raccourcis({ coupes, joue, vu, toucher }: { coupes: readonly Raccourci[
       {coupes.map((r) => (
         <button key={r.id} type="button" className="raccourci" aria-pressed={r.id === vu?.id} aria-label={phraseComplete(r, joue)} onClick={() => toucher(r.id)}>
           {r.navette !== null && <svg className="raccourci__vol" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 24C10 12 16 9 24 9" /><path d="M18 3l8 6-8 7" /></svg>}
-          <span className="raccourci__mots"><span>{r.navette === null ? "Tournesol" : r.nom.replace(/^.* vers (le |la |l’)?/, "")}</span> <b>{phraseGain(r)}</b></span>
+          <span className="raccourci__mots"><span>{r.court}</span> <b>{phraseGain(r)}</b></span>
         </button>
       ))}
       <p className="raccourcis__acces" role="status">{vu && <>{joue && <span>Au prochain tour.</span>} <span>{vu.acces}</span></>}</p>

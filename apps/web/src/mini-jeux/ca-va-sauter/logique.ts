@@ -97,6 +97,28 @@ export const palierDe = (tension: number): Palier => [...PALIERS].reverse().find
 /** Passé le point de non-retour, la part de folie : de 0 à 1. Tout ce qui dénature l’image en dépend. */
 export const folieDe = (tension: number): number => Math.round(borner((borner(tension) - SEUILS.panique) / (1 - SEUILS.panique)) * 100) / 100;
 
+/** À partir de l’alerte, la bombe est une ogive. */
+export const estOgive = (palier: Palier): boolean => palier === "alerte" || palier === "panique";
+/**
+ * La mue : la ronde avale sa mèche, sa coque s’ouvre, l’ogive pousse dedans, et les deux moitiés de coque deviennent les ailerons.
+ * Une seule horloge pour l’image (`--mue`, tele-sauter.css) et pour le son : les temps forts sont des parts de la durée.
+ */
+export const MUE_MS = 1900;
+export const MUE = { ouvre: 0.26, plaque: 0.86 } as const;
+export const SONS_MUE = [
+  { a: 0, cle: "bombe_metal_1", volume: 1.1, vitesse: 0.62 },
+  { a: MUE.ouvre, cle: "bombe_fissure_1", volume: 1.15, vitesse: 0.86 },
+  { a: 0.6, cle: "bombe_metal_3", volume: 0.8, vitesse: 1.25 },
+  { a: MUE.plaque, cle: "bombe_coup", volume: 1.1, vitesse: 0.92 },
+] as const;
+export interface EtatMue {
+  ogive: boolean;
+  /** Vrai si on l’a vue se changer : un écran ouvert en pleine alerte trouve l’ogive déjà là. */
+  mue: boolean;
+}
+export const mueDepart = (palier: Palier): EtatMue => ({ ogive: estOgive(palier), mue: false });
+export const mueSuivante = (e: EtatMue, palier: Palier): EtatMue => (estOgive(palier) === e.ogive ? e : { ogive: !e.ogive, mue: !e.ogive });
+
 /** Une cadence, en ms : muette sous `debut`, puis de `lent` à `rapide`, en accélérant sans cesse. */
 const cadence = (debut: number, lent: number, rapide: number) => (tension: number): number | null =>
   borner(tension) < debut ? null : Math.round(lent * (rapide / lent) ** ((borner(tension) - debut) / (1 - debut)));
@@ -190,6 +212,19 @@ export const RAFALE = [0, 400, 420, 60, 90, 50, 90, 50, 260, 90, 60, 60, 60, 120
 
 /** L’image figée avant le souffle : la même pour la télé, le son et les téléphones. */
 export const FIGE_MS = 400;
+
+/**
+ * Les images d’impact, comme dans l’animation japonaise : au moment du choc, quelques dessins au trait, en noir et blanc pur, chacun deux
+ * images de cinéma. On ne les lit pas, on les reçoit. Le fond change le moins possible : chaque passage du noir au blanc est un éclair, et
+ * plus de trois par seconde peuvent déclencher une crise d’épilepsie (WCAG 2.3.1). Ici deux, boule de feu comprise.
+ */
+export const IMPACT_MS = 84;
+export const IMPACTS = ["blanc", "noir", "noir", "blanc"] as const;
+
+/** Le même bruit lancé quatre fois, presque ensemble (Rocma, 29/12/2026) : une seule explosion, quatre fois plus épaisse. */
+export const DEPARTS_S = [0, 0.01, 0.02, 0.03] as const;
+/** Puis elle recommence, en secondes après le choc. Une seule fois à l’essai. */
+export const salves = (puissance: number): number[] => [0.36, 0.74, 1.3, 2].slice(0, puissance < 0.45 ? 1 : 3 + Math.round(puissance));
 
 // ---------- La scène, sur la télé : 1728 × 972 px, toute la zone sûre ----------
 

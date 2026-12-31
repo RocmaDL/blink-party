@@ -39,6 +39,11 @@ describe("ligne des réglages du lobby", () => {
     assert.equal(ligneReglagesLobby(60, undefined, null), "60 min · Fête");
   });
 
+  it("met le plateau en tête quand il est connu", () => {
+    assert.equal(ligneReglagesLobby(60, "fete", null, "Port-Brume"), "Port-Brume · 60 min · Fête");
+    assert.equal(ligneReglagesLobby(60, "fete", null, null), "60 min · Fête", "une partie d’avant ce choix");
+  });
+
   it("ajoute l’heure de fin quand elle est connue", () => {
     assert.equal(ligneReglagesLobby(60, "competition", h1151), `60 min · Compétition · fin vers ${formaterHeure(h1151)}`);
     assert.match(formaterHeure(h1151), /^11\u00a0h\u00a051$/);

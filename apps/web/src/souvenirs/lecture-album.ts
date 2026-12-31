@@ -10,7 +10,7 @@ const ATTENTE_MS = 8000;
 /** L’album d’une partie sur le serveur de jeu. Un jeton inconnu n’est pas une panne : on ne propose pas de réessayer. */
 export async function lireAlbum(serveur: string, jeton: string, lire: typeof fetch = fetch): Promise<Exclude<LectureAlbum, { etat: "attente" }>> {
   try {
-    const r = await lire(`${serveur}/souvenirs/${encodeURIComponent(jeton)}`, { cache: "no-store", signal: AbortSignal.timeout(ATTENTE_MS) });
+    const r = await lire(`${serveur}/souvenirs/${encodeURIComponent(jeton)}`, { cache: "no-store", signal: AbortSignal.timeout?.(ATTENTE_MS) }); // absent avant Safari 16 : on attend alors le navigateur
     if (r.status === 404) return { etat: "introuvable" };
     return r.ok ? { etat: "pret", album: (await r.json()) as AlbumSouvenirs } : { etat: "panne" };
   } catch {

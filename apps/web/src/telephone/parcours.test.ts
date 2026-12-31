@@ -6,7 +6,7 @@ import type { EtatPublic, JoueurPublic, Plateau } from "@blink/shared";
 const importer = (chemin: string) => import(new URL(chemin, import.meta.url).href);
 await importer("../composants/outils/charger-tsx.mjs");
 const P = (await importer("./parcours.ts")) as typeof import("./parcours");
-const { NOUVEAUTES, PLATEAU_POTAGER_SATURNE, navettesOuvertesAuTour, tournesolAuTour } = await import("@blink/shared");
+const { NOUVEAUTES, PLATEAU_POTAGER_SATURNE, PLATEAUX_PROPOSES, navettesOuvertesAuTour, nouveautesOuvertes, plateauParId, tournesolAuTour } = await import("@blink/shared");
 type Cliche = import("./carte").Cliche;
 
 const plateau = PLATEAU_POTAGER_SATURNE;
@@ -196,14 +196,35 @@ describe("la fiche d’une case", () => {
   it("pièges, Pousses et navettes à quai, avec qui les a posés ; les joueurs dessus", () => {
     const id = case1("bleue");
     const e = etat({ pieges: [{ caseId: id, poseurId: "lea", jusquAuTour: 5 }] });
-    const f = fiche(id, e, montre("P01", { pousses: [{ caseId: id, joueurId: "moi" }] }, id));
+    const f = fiche(id, e, montre("P01", { pousses: [{ caseId: id, joueurId: "moi", stade: 2, peage: 5 }] }, id));
     assert.deepEqual(f.notes.map((n) => n.genre), ["piege", "pousse"]);
     assert.match(f.notes[0]!.texte, /Peau de banane de Léa\u00A0: −5\u00A0pièces/);
-    assert.match(f.notes[1]!.texte, /^Ta Pousse/);
+    assert.equal(f.notes[1]!.texte, "Ta Pousse\u00A0: les autres te versent 5\u00A0pièces en passant.");
     assert.deepEqual(f.occupants.map((j) => j.id), ["lea"]);
     const quai = plateau.liens.find((l) => l.navette === 1)!;
     assert.ok(fiche(quai.de).notes.some((n) => n.genre === "navette"));
     assert.ok(!fiche(quai.de, etat({}, { nouveautes: [] })).notes.some((n) => n.genre === "navette"));
+  });
+});
+
+describe("la Pousse qui grandit", () => {
+  const potager = plateauParId("potager")!;
+  const sur = (p: Plateau, x: Partial<EtatPublic["plateau"]> = {}) => etat({}, { id: p.id, ...x });
+
+  it("touchée sur la carte, elle dit son vrai péage, et qu’elle grandit tant que c’est vrai", () => {
+    const lire = (p: Plateau, stade: 1 | 2 | 3, peage: number) =>
+      P.ficheDeCase(sur(p), p, montre("P01", { pousses: [{ caseId: "P03", joueurId: "lea", stade, peage }] }), joueur("moi"), "P03")!.notes.find((n) => n.genre === "pousse")!.texte;
+    assert.equal(lire(potager, 1, 3), "Pousse de Léa\u00A0: passer dessus coûte 3\u00A0pièces. Elle grandit à chaque tour.");
+    assert.equal(lire(potager, 2, 10), "Pousse de Léa\u00A0: passer dessus coûte 10\u00A0pièces. Elle grandit à chaque tour.");
+    assert.equal(lire(potager, 3, 16), "Pousse de Léa\u00A0: passer dessus coûte 16\u00A0pièces.");
+    assert.equal(lire(plateau, 2, 5), "Pousse de Léa\u00A0: passer dessus coûte 5\u00A0pièces.");
+  });
+
+  it("le tarif annoncé avant d’acheter ou de planter suit le plateau et le Crépuscule", () => {
+    assert.equal(P.tarifPousse(sur(potager), potager), "3\u00A0pièces, puis 5, puis 8");
+    assert.equal(P.tarifPousse(sur(potager, { crepuscule: true }), potager), "6\u00A0pièces, puis 10, puis 16");
+    assert.equal(P.tarifPousse(sur(plateau), plateau), "5\u00A0pièces");
+    assert.equal(P.tarifPousse(sur(plateau, { crepuscule: true }), plateau), "10\u00A0pièces");
   });
 });
 
@@ -281,5 +302,105 @@ describe("les raccourcis", () => {
     const f = P.ficheDeCase(etat({}, { navettesOuvertes: [2, 3] }), plateau, montre("P10"), joueur("moi", 0), "P13")!;
     assert.deepEqual([f.trajet!.at(0), f.trajet!.at(-1), f.trajet!.length - 1], ["P10", "P13", 3]);
     assert.match(f.chemin, /À 3\u00A0cases/);
+  });
+});
+
+describe("les deux plateaux proposés", () => {
+  const potager = plateauParId("potager")!;
+  const port = plateauParId("port-brume")!;
+  /** L’état tel que le serveur le publie : sans la mécanique, ni Tournesol, ni Citerne, ni navette. */
+  const surPlateau = (p: Plateau, tour: number, x: Partial<EtatPublic> = {}) =>
+    etat({ tour, joueurActifId: "moi", ...x }, {
+      id: p.id,
+      nouveautes: nouveautesOuvertes(tour, 10, p),
+      ...(p.id === "port-brume" ? { navettesOuvertes: navettesOuvertesAuTour(tour, 2), navetteOuverte: navettesOuvertesAuTour(tour, 1)[0]! } : { navettesOuvertes: [], navetteOuverte: 0, tournesol: { cote: tournesolAuTour(tour), prix: 5 }, citerne: 4 }),
+    });
+  const la = (position: string, caseBlink: string, tournesol: Cliche["decor"]["tournesol"]): Cliche => ({ positions: { moi: position, lea: null }, caseBlink, decor: { tournesol, citerne: 0, pousses: [] } });
+  const quartierDe = (p: Plateau, id: string) => p.cases.find((c) => c.id === id)!.quartier;
+
+  it("premier tour : les Serres sont ouvertes au Potager, les navettes sont à quai à Port-Brume", () => {
+    const debutPotager = P.plateauVisible(potager, []);
+    assert.deepEqual([...new Set(debutPotager.cases.map((c) => c.type))].sort(), ["bleue", "citerne", "depart", "petite", "serre"]);
+    assert.deepEqual([...new Set(P.plateauVisible(port, []).cases.map((c) => c.type))].sort(), ["bleue", "depart", "petite"]);
+    assert.deepEqual(P.navettesAQuai(surPlateau(port, 1)), [1, 2], "elles sont là sans figurer parmi les nouveautés");
+  });
+
+  it("au Potager, aucune navette, même si l’état en annonçait une", () => {
+    assert.deepEqual(P.navettesAQuai(surPlateau(potager, 4)), []);
+    const menteur = surPlateau(potager, 4);
+    menteur.plateau.navettesOuvertes = [1, 2];
+    assert.deepEqual(P.navettesAQuai(menteur), []);
+    for (const c of potager.cases) {
+      const liste = P.raccourcis(surPlateau(potager, 4), potager, la(c.id, "P20", "ouest"), joueur("moi", 40));
+      assert.ok(liste.every((r) => r.id === "tournesol"), c.id);
+    }
+  });
+
+  it("à Port-Brume, chaque navette dit le quai où elle se pose, sur le raccourci comme sur la case", () => {
+    const attendus = { P03: ["Navette vers le quai des Lanternes", "Lanternes"], P09: ["Navette vers le quai aux Caisses", "Caisses"], P18: ["Navette vers le quai de la Grue", "Grue"] } as const;
+    const vus = new Set<string>();
+    for (const tour of [1, 2, 3]) {
+      const e = surPlateau(port, tour);
+      for (const r of P.raccourcis(e, port, la("P01", "P12", null), joueur("moi", 40))) {
+        const [nom, court] = attendus[r.de as keyof typeof attendus];
+        assert.deepEqual([r.nom, r.court], [nom, court]);
+        assert.equal(port.liens.find((l) => l.de === r.de && l.navette === r.navette)!.vers, r.vers);
+        const note = P.ficheDeCase(e, port, la("P01", "P12", null), joueur("moi", 40), r.de)!.notes.find((n) => n.genre === "navette")!;
+        assert.equal(note.texte, `Une navette en part${nom.replace("Navette", "")}, pour une seule case de ton dé.`);
+        vus.add(r.de);
+      }
+    }
+    assert.deepEqual([...vus].sort(), ["P03", "P09", "P18"]);
+  });
+
+  it("à Port-Brume, la navette des Lanternes coupe la jetée : la route tracée la prend", () => {
+    const e = surPlateau(port, 1);
+    const montreIci = la("P02", "P12", null);
+    const [mieux] = P.raccourcis(e, port, montreIci, joueur("moi", 40));
+    assert.deepEqual([mieux!.de, mieux!.vers, mieux!.aPortee], ["P03", "P10", true]);
+    assert.deepEqual(P.routeDuBlink(e, port, montreIci, joueur("moi", 40)), ["P02", "P03", "P10", "P11", "P12"]);
+    assert.equal(mieux!.gain, 6, "P04 à P09 en moins");
+  });
+
+  it("au Potager, le Tournesol dit la Serre ou la Cueillette, et rien tant que la Cueillette est fermée", () => {
+    const tout = P.plateauVisible(potager, [...NOUVEAUTES]);
+    assert.equal(P.sortieDuTournesol(tout, "est"), "vers la Serre");
+    assert.equal(P.sortieDuTournesol(tout, "ouest"), "vers la Cueillette");
+    const debut = P.plateauVisible(potager, []);
+    assert.equal(P.sortieDuTournesol(debut, "est"), "vers la Serre");
+    assert.equal(P.sortieDuTournesol(debut, "ouest"), null, "un lieu fermé ne s’annonce pas");
+    assert.equal(P.sortieDuTournesol(plateau, "est"), "vers l’Observatoire", "le grand plateau garde ses mots");
+    assert.equal(P.sortieDuTournesol(plateau, "ouest"), "vers le Verger");
+    assert.equal(P.sortieDuTournesol(port, "est"), null, "pas de Tournesol à Port-Brume");
+  });
+
+  it("au Potager, le Tournesol se paie dès que le jardin s’ouvre, pas avant", () => {
+    const e = surPlateau(potager, 5);
+    assert.ok(e.plateau.nouveautes!.includes("jardin"));
+    // Tour 5 : l’est est ouvert. Le Blink attend juste après la sortie fermée, à l’ouest.
+    const avant = { ...e, plateau: { ...e.plateau, nouveautes: e.plateau.nouveautes!.filter((n) => n !== "jardin") } };
+    const paye = (x: EtatPublic) => P.raccourcis(x, potager, la("CS2", "P18", "est"), joueur("moi", 40)).filter((r) => r.id === "tournesol").map((r) => [r.de, r.vers, r.court]);
+    assert.deepEqual(paye(avant), []);
+    assert.deepEqual(paye(e), [["C0", "CO1", "Tournesol"]]);
+  });
+
+  it("chaque route de chaque plateau proposé mène d’un quartier connu à un autre, et porte un nom", () => {
+    for (const id of PLATEAUX_PROPOSES) {
+      const p = plateauParId(id)!;
+      for (const c of p.cases) {
+        assert.ok(quartierDe(p, c.id), `${id} ${c.id}`);
+        const sorties = p.liens.filter((l) => l.de === c.id);
+        if (sorties.length > 1) for (const l of sorties) assert.ok(p.nomsRoutes![`${l.de}>${l.vers}`], `${id} ${l.de}>${l.vers}`);
+        const f = P.ficheDeCase(surPlateau(p, 10), p, la("P01", p.premierBlink, null), joueur("moi", 40), c.id)!;
+        assert.ok(f.titre.length > 3 && f.effet.endsWith("."), `${id} ${c.id}`);
+        assert.doesNotMatch([f.effet, f.chemin, ...f.notes.map((n) => n.texte)].join(" "), /undefined|NaN/, `${id} ${c.id}`);
+      }
+    }
+  });
+
+  it("un plateau inconnu ne lève aucune exception : on lit la liste des nouveautés telle quelle", () => {
+    const e = etat({}, { id: "demain", nouveautes: ["paris"] });
+    assert.deepEqual([P.estArrivee(e, "paris"), P.estArrivee(e, "boutique")], [true, false]);
+    assert.deepEqual(P.navettesAQuai(e), []);
   });
 });

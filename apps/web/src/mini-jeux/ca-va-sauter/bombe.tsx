@@ -1,6 +1,6 @@
-// La bombe : une petite ronde inquiète qui tient sa pancarte et suit des yeux celui qui l’a. À l’alerte, elle devient une ogive
-// de dessin animé, trèfle radioactif sur le nez. Dessins propres à Blink Party, 420 × 420 ; la pancarte est toujours à la même place.
-import type { Palier } from "./logique";
+// La bombe : une petite ronde inquiète qui tient sa pancarte et suit des yeux celui qui l’a. À l’alerte, elle avale sa mèche, sa
+// coque s’ouvre et l’ogive pousse dedans : les deux moitiés rouges deviennent ses ailerons, et le trèfle se plaque sur son nez. Dessins propres à Blink Party, 420 × 420 ; la pancarte est toujours à la même place.
+import { estOgive, type Palier } from "./logique";
 
 const NUIT = "var(--c-nuit)";
 
@@ -110,12 +110,101 @@ function Fentes({ nombre }: { nombre: number }) {
   );
 }
 
-const OGIVE = "M210 20C288 74 324 144 324 228V384H96V228C96 144 132 74 210 20Z";
+export const OGIVE = "M210 20C288 74 324 144 324 228V384H96V228C96 144 132 74 210 20Z";
 const NEZ = "M210 20C256 52 286 89 304 132H116C134 89 164 52 210 20Z";
+export const AILERONS = [
+  { classe: "cvs-ogive__aileron cvs-ogive__aileron--gauche", d: "M104 262 34 340 40 396 118 376Z" },
+  { classe: "cvs-ogive__aileron cvs-ogive__aileron--droite", d: "M316 262 386 340 380 396 302 376Z" },
+] as const;
 
-/** `angle` : vers qui elle regarde, en degrés, 0 vers le haut. `null` : elle dort. `fentes` : combien de fois elle s’est fendue. `spectre` : sa silhouette, pour l’image qui se dédouble. */
-export function Bombe({ angle, palier = "calme", fentes = 0, spectre }: { angle: number | null; palier?: Palier; fentes?: number; spectre?: string }) {
-  const ogive = palier === "alerte" || palier === "panique";
+/** La coque de la ronde s’ouvre là : une couture en dents de scie, de haut en bas. */
+const COUTURE = "M210 80 196 128 222 180 194 236 224 290 196 340 210 384";
+const DENTS = "L196 340 224 290 194 236 222 180 196 128Z";
+/** Ses deux moitiés, chacune avec son bout d’ombre. */
+const COQUE = [
+  { classe: "cvs-mue__coque--gauche", fond: `M210 80A152 152 0 0 0 210 384${DENTS}`, ombre: "M210 384A152 152 0 0 1 66 282A170 170 0 0 0 210 268Z" },
+  { classe: "cvs-mue__coque--droite", fond: `M210 80A152 152 0 0 1 210 384${DENTS}`, ombre: "M292 104A152 152 0 0 1 210 384V268A170 170 0 0 0 292 104Z" },
+] as const;
+/** La vapeur qui fuse par la couture. */
+const VAPEUR = [[120, 96], [300, 96], [70, 180], [350, 180]] as const;
+
+/** La ronde, sans son visage : pieds, mèche, goulot, coque. */
+function Ronde({ dort, inquiete }: { dort: boolean; inquiete: boolean }) {
+  return (
+    <>
+      <ellipse cx="152" cy="388" rx="36" ry="17" fill={NUIT} />
+      <ellipse cx="268" cy="388" rx="36" ry="17" fill={NUIT} />
+      <Goulot allume={!dort} />
+      <circle cx="210" cy="232" r="152" fill="var(--c-store)" />
+      <path d="M292 104a152 152 0 1 1-226 178 170 170 0 0 0 226-178Z" fill="var(--d-braise)" />
+      {/* Ce qu’elle cache se devine avant l’alerte : une couture, et du métal dessous. */}
+      {inquiete && <path d={COUTURE} fill="none" stroke={NUIT} strokeWidth="13" />}
+      {inquiete && <path d={COUTURE} fill="none" stroke="var(--c-argent)" strokeWidth="4" />}
+      <circle className="cvs-bombe__rouge" cx="210" cy="232" r="152" fill="var(--j-tomate)" />
+      <circle cx="210" cy="232" r="152" fill="none" stroke={NUIT} strokeWidth="9" />
+      <ellipse cx="122" cy="142" rx="25" ry="13" transform="rotate(-42 122 142)" fill="var(--c-anneau-rouge)" />
+    </>
+  );
+}
+
+/** L’ogive, sans son visage. Chaque pièce a sa boîte : pendant la mue, elles arrivent l’une après l’autre. */
+function Ogive() {
+  return (
+    <>
+      {AILERONS.map((a) => <path key={a.classe} className={a.classe} d={a.d} fill="var(--c-store)" stroke={NUIT} strokeWidth="9" />)}
+      <path className="cvs-ogive__tuyere" d="M150 384h120l14 22H136Z" fill={NUIT} />
+      <g className="cvs-ogive__corps">
+        <path d={OGIVE} fill="var(--c-argent-fonce)" />
+        <path d="M210 20C288 74 324 144 324 228V384H270C296 250 290 110 210 20Z" fill="var(--c-trait)" />
+        <path d={NEZ} fill="var(--j-tomate)" stroke={NUIT} strokeWidth="9" />
+        <path className="cvs-bombe__rouge" d={OGIVE} fill="var(--j-tomate)" />
+        <path d={OGIVE} fill="none" stroke={NUIT} strokeWidth="9" />
+      </g>
+    </>
+  );
+}
+
+/** Ce qui reste de la ronde pendant qu’elle se change : tout finit invisible. */
+function Depouille() {
+  return (
+    <g className="cvs-mue">
+      <g className="cvs-mue__pieds">
+        <ellipse cx="152" cy="388" rx="36" ry="17" fill={NUIT} />
+        <ellipse cx="268" cy="388" rx="36" ry="17" fill={NUIT} />
+      </g>
+      <g className="cvs-mue__meche"><MecheAllumee /></g>
+      <g className="cvs-mue__goulot"><Goulot allume={false} /></g>
+      {COQUE.map((c) => (
+        <g key={c.classe} className={c.classe}>
+          <path d={c.fond} fill="var(--c-store)" />
+          <path d={c.ombre} fill="var(--d-braise)" />
+          <path d={c.fond} fill="none" stroke={NUIT} strokeWidth="9" />
+        </g>
+      ))}
+      <g className="cvs-mue__lueur" fill="none">
+        <path d={COUTURE} stroke="var(--c-cueillette)" strokeWidth="16" />
+        <path d={COUTURE} stroke="var(--c-lampe)" strokeWidth="6" />
+      </g>
+      {VAPEUR.map(([x, y]) => <circle key={`${x}-${y}`} className="cvs-mue__vapeur" cx={x} cy={y} r="26" fill="var(--c-lampe)" />)}
+    </g>
+  );
+}
+
+interface PropsBombe {
+  /** Vers qui elle regarde, en degrés, 0 vers le haut. `null` : elle dort. */
+  angle: number | null;
+  palier?: Palier;
+  /** Combien de fois elle s’est fendue. */
+  fentes?: number;
+  /** On l’a vue passer de la ronde à l’ogive : elle se change sous nos yeux (`MUE_MS`). */
+  mue?: boolean;
+  /** Sa silhouette seule, dans cette couleur, pour l’image qui se dédouble. */
+  spectre?: string;
+}
+
+/** Une seule bombe du début à la fin : son visage et sa pancarte ne quittent jamais l’écran, tout le reste se change autour d’eux. */
+export function Bombe({ angle, palier = "calme", fentes = 0, mue = false, spectre }: PropsBombe) {
+  const ogive = estOgive(palier);
   if (spectre) {
     return (
       <svg className="cvs-bombe" viewBox="0 0 420 420" aria-hidden="true">
@@ -127,35 +216,17 @@ export function Bombe({ angle, palier = "calme", fentes = 0, spectre }: { angle:
     );
   }
   return (
-    <svg key={ogive ? "ogive" : "ronde"} className={ogive ? "cvs-bombe cvs-bombe--ogive" : "cvs-bombe"} viewBox="0 0 420 420" aria-hidden="true">
+    <svg className={mue ? "cvs-bombe cvs-bombe--mue" : "cvs-bombe"} viewBox="0 0 420 420" aria-hidden="true">
       <g strokeLinecap="round" strokeLinejoin="round">
-        {ogive ? (
-          <>
-            <path d="M104 262 34 340 40 396 118 376ZM316 262 386 340 380 396 302 376Z" fill="var(--c-store)" stroke={NUIT} strokeWidth="9" />
-            <path d="M150 384h120l14 22H136Z" fill={NUIT} />
-            <path d={OGIVE} fill="var(--c-argent-fonce)" />
-            <path d="M210 20C288 74 324 144 324 228V384H270C296 250 290 110 210 20Z" fill="var(--c-trait)" />
-            <path d={NEZ} fill="var(--j-tomate)" stroke={NUIT} strokeWidth="9" />
-            <path className="cvs-bombe__rouge" d={OGIVE} fill="var(--j-tomate)" />
-            <path d={OGIVE} fill="none" stroke={NUIT} strokeWidth="9" />
-            {fentes > 0 && <Fentes nombre={fentes} />}
-            <Trefle x={210} y={92} taille={0.95} />
-            <Visage y={180} angle={angle} palier={palier} />
-          </>
-        ) : (
-          <>
-            <ellipse cx="152" cy="388" rx="36" ry="17" fill={NUIT} />
-            <ellipse cx="268" cy="388" rx="36" ry="17" fill={NUIT} />
-            <Goulot allume={angle !== null} />
-            <circle cx="210" cy="232" r="152" fill="var(--c-store)" />
-            <path d="M292 104a152 152 0 1 1-226 178 170 170 0 0 0 226-178Z" fill="var(--d-braise)" />
-            <circle className="cvs-bombe__rouge" cx="210" cy="232" r="152" fill="var(--j-tomate)" />
-            <circle cx="210" cy="232" r="152" fill="none" stroke={NUIT} strokeWidth="9" />
-            {fentes > 0 && <Fentes nombre={fentes} />}
-            <ellipse cx="122" cy="142" rx="25" ry="13" transform="rotate(-42 122 142)" fill="var(--c-anneau-rouge)" />
-            <Visage y={164} angle={angle} palier={palier} />
-          </>
-        )}
+        {mue && <circle className="cvs-mue__onde" cx="210" cy="210" r="190" fill="none" stroke="var(--c-lampe)" strokeWidth="14" />}
+        {/* La pancarte n’est pas dedans : les lettres à lire ne bougent pas pendant qu’elle se tord. */}
+        <g className="cvs-bombe__corps">
+          {ogive ? <Ogive /> : <Ronde dort={angle === null} inquiete={palier === "inquiet"} />}
+          {mue && <Depouille />}
+          {fentes > 0 && <g className="cvs-bombe__fentes"><Fentes nombre={fentes} /></g>}
+          {ogive && <g className="cvs-ogive__trefle"><Trefle x={210} y={92} taille={0.95} /></g>}
+          <g className="cvs-bombe__visage"><Visage y={ogive ? 180 : 164} angle={angle} palier={palier} /></g>
+        </g>
         <Pancarte />
       </g>
     </svg>

@@ -5,16 +5,17 @@
 
 import { useContext, useState, type ReactNode } from "react";
 import { LIBELLE_QUARTIER, type ActionAttendue, type AttractionPublique, type EtatPublic, type JoueurPublic, type OptionAttraction } from "@blink/shared";
-import { DemandeAction, EcranCentre, Icone, Ligne, PionJoueur, type ReponseDemande } from "../composants";
+import { Choix, DemandeAction, EcranCentre, Icone, Ligne, PionJoueur, type ReponseDemande } from "../composants";
 import { Blink, Piece, Pion, type Regard } from "../da";
 import { LaPie } from "../da/pie";
 import { Pousse } from "../da/cases";
 import { insecables, pluriel, sansArticle } from "../lib/format";
 import { OBJET } from "../lib/libelles";
 import { choixPie, pommesRestantes, type Butin } from "./calculs-attraction";
-import { CartePartie } from "./CartePartie";
+import { CartePartie, plateauDe } from "./CartePartie";
 import type { Cliche } from "./carte";
 import { Achat, LienContexte, Prix, regardCible, Tuile, useEnvoi, vibrer } from "./commun";
+import { tarifPousse } from "./parcours";
 import { BoutonDe } from "./De3D";
 import { Devant } from "./Demandes";
 
@@ -82,12 +83,13 @@ export function Attraction(props: PropsAttraction) {
 
 // ---------- La Serre ----------
 
-function Serre({ attraction, moi, reponse, cadre }: PropsPanneau) {
+function Serre({ attraction, etat, moi, reponse, cadre }: PropsPanneau) {
   const graine = attraction.options.find((o) => o.id === "graine");
   const prix = graine?.prix ?? 0;
+  const plateau = plateauDe(etat);
   return cadre(
     {
-      phrase: OBJET.graine.effet,
+      phrase: `${OBJET.graine.effet}${plateau ? ` Péage\u00A0: ${tarifPousse(etat, plateau)}.` : ""}`,
       scene: (
         <svg className="devant__large" viewBox="-30 -27 60 44" aria-hidden="true">
           <ellipse cy={7} rx={24} ry={8} fill="var(--c-case-bleue)" stroke="var(--c-nuit)" strokeWidth={2.4} />
@@ -108,26 +110,32 @@ function Lunette({ attraction, etat, moi, montre, enCours, reponse, cadre }: Pro
   const option = libres.find((o) => o.quartier === vise);
   const prix = option?.prix ?? libres[0]?.prix ?? 0;
   const nom = option?.quartier && LIBELLE_QUARTIER[option.quartier];
+  const viser = (quartier: string) => {
+    if (enCours !== null) return;
+    vibrer(10);
+    setVise(quartier);
+  };
   return cadre(
     {
       phrase: nom ? `Le Blink part vers ${nom}.` : undefined,
       principal: reponse(option?.id ?? "", { libelle: <Achat mot="Envoyer" prix={prix} reste={!!option && moi.pieces - prix} />, etiquette: nom ? `Envoyer le Blink vers ${nom}, ${pluriel(prix, "pièce", "pièces")}` : "Envoyer le Blink", desactivee: !option }),
     },
-    <div className="halte__carte">
-      <CartePartie
-        etat={etat}
-        montre={montre}
-        moiId={moi.id}
-        variante="petite"
-        quartiers={libres.map((o) => ({ id: o.quartier!, nom: sansArticle(LIBELLE_QUARTIER[o.quartier!]) }))}
-        quartierChoisi={vise}
-        surQuartier={(id) => {
-          if (enCours !== null) return;
-          vibrer(10);
-          setVise(id);
-        }}
-      />
-    </div>,
+    // Un plateau que cette page ne connaît pas n’a pas de carte : on vise alors avec des boutons.
+    plateauDe(etat) === null ? (
+      <Choix etiquette="Quartier" variante="cartes" options={libres.map((o) => ({ valeur: o.quartier as string, libelle: o.libelle }))} valeur={vise} surChoix={viser} />
+    ) : (
+      <div className="halte__carte">
+        <CartePartie
+          etat={etat}
+          montre={montre}
+          moiId={moi.id}
+          variante="petite"
+          quartiers={libres.map((o) => ({ id: o.quartier!, nom: sansArticle(LIBELLE_QUARTIER[o.quartier!]) }))}
+          quartierChoisi={vise}
+          surQuartier={viser}
+        />
+      </div>
+    ),
   );
 }
 

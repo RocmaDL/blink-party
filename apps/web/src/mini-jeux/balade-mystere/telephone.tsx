@@ -152,14 +152,11 @@ function TelephoneDevinette({ v, maintenant, envoyer, joueur }: PropsDevinette) 
   };
 
   const etape = etapeEssai(zoome, epingle !== null, fini);
-  // Insécables : l’indice se coupe avant « de Paris », ni après « nord- », ni après « de ».
-  const indice = v.indices.at(-1)?.replaceAll("-", "\u2011").replace(/ d[eu] .*/, (ville) => ` ${ville.slice(1).replaceAll(" ", "\u00a0")}`);
-  const consigne = epingle ? "Ton épingle compte déjà." : <>Pose ton épingle{indice ? <span className="sr-only"> sur la carte</span> : " sur la carte"}</>;
+  const consigne = epingle ? "Ton épingle compte déjà." : "Pose ton épingle sur la carte";
   return (
     <>
-      {/* Un indice arrive : il prend la grande ligne, et la consigne monte ici. */}
       <div className="bm-tel-bandeau">
-        <BandeauTour variante="tous" moi={!fini} consigne={fini ? undefined : indice ? consigne : v.fois === 2 ? <span aria-hidden="true">Points doubles</span> : undefined} />
+        <BandeauTour variante="tous" moi={!fini} consigne={!fini && v.fois === 2 ? <span aria-hidden="true">Points doubles</span> : undefined} />
       </div>
       <Gabarit
         variante="plein"
@@ -167,14 +164,13 @@ function TelephoneDevinette({ v, maintenant, envoyer, joueur }: PropsDevinette) 
         consigne={<>
           <p className="sr-only">{nomBalade(v)}</p>
           <p role="status" className="bm-tel-ligne">
-            {indice
-              ? <span key={indice} className="bm-tel-indice"><span className="sr-only">Indice{"\u00a0"}: </span>{indice}</span>
-              : v.entrainement ? <span key={etape}>{GESTES[etape]}</span>
+            {v.entrainement ? <span key={etape}>{GESTES[etape]}</span>
               : fini ? <TelephoneFinis finis={v.finis} presents={v.presents} />
               : <b key={epingle ? "posee" : "aucune"}>{consigne}</b>}
           </p>
         </>}
-        minuteur={<Minuteur discret finA={v.finMancheA} maintenant={maintenant} />}
+        // Le temps se lit du début à la fin. Il ne part qu’avec la vidéo : d’ici là, seule sa place est gardée.
+        minuteur={<span className="bm-tel-temps" data-attente={enChargement || undefined}><Minuteur variante="chiffre" urgentMs={10_000} finA={v.finMancheA} maintenant={maintenant} /></span>}
       >
         <div className="bm-tel-carte">
           <CarteMonde

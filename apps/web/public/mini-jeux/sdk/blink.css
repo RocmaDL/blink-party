@@ -10,6 +10,8 @@
   --c-rue: #080D3A;
   --c-releve: #1C2A86;
   --c-trait: #6D78C8;
+  --impact-noir: #000000;
+  --impact-blanc: #FFFFFF;
   --c-lampe: #FFF3D6;
   --c-brume: #B9C2F0;
   --c-store: #FF6B4A;
@@ -21,6 +23,8 @@
   --c-boutique: #33D69F;
   --c-chaos: #FF2E3E;
   --c-chaos-fond: #1A0509;
+  --c-chaos-chance: #3EE05A;
+  --c-chaos-chance-fond: #06280F;
   --c-serre: #C8F290;
   --c-lunette: var(--c-lampe);
   --c-cueillette: #FF9A3D;
@@ -34,6 +38,9 @@
   --d-terre: #C96F45;
   --d-braise: #B8563A;
   --d-allee: #2A3794;
+  --d-petrole: #0C2B2E;
+  --d-cuivre: #C9743A;
+  --d-brume-port: #BFD8CF;
   --j-tomate: #FF3D2E;
   --j-ciel: #7AB4FF;
   --j-pomme: #C8F290;
@@ -383,10 +390,13 @@ button, input { font: inherit; color: inherit; }
 .bp-tele .bp-cadre-media { gap: var(--e-3); }
 .bp-tele .bp-cadre-media__cadre { padding: 14px; }
 .bp-tele .bp-cadre-media__repli, .bp-tele .bp-cadre-media__legende { font-size: var(--tv-min); }
-.bp-carte-plateau { position: relative; flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; background: var(--sol-lilas); }
+.bp-carte-plateau { --outils: 64px; position: relative; flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; background: var(--sol-lilas); }
+.bp-carte-plateau--port { background: var(--d-petrole); }
 .bp-carte-plateau__cadre { position: relative; flex: 1 1 0; min-height: 150px; }
-.bp-carte-plateau__fenetre { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; }
-.bp-carte-plateau__fenetre:active { cursor: grabbing; }
+.bp-carte-plateau__fenetre { position: absolute; inset: 0; overflow: hidden; }
+.bp-carte-plateau__libre { position: absolute; inset: 0 0 var(--outils); touch-action: none; cursor: grab; }
+.bp-carte-plateau__libre::before { content: ""; position: absolute; inset: 0 0 calc(-1 * var(--outils)); }
+.bp-carte-plateau__libre:active { cursor: grabbing; }
 .bp-carte-plateau__feuille { position: absolute; top: 0; left: 0; visibility: hidden; transform-origin: 0 0; pointer-events: none; }
 .bp-carte-plateau__feuille .bp-mini-carte { border-radius: 0; overflow: visible; }
 .bp-carte-plateau__outils { position: absolute; left: var(--e-2); right: var(--e-2); bottom: var(--e-2); display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--e-2); pointer-events: none; }
@@ -469,6 +479,8 @@ button, input { font: inherit; color: inherit; }
 .bp-choix--vignettes.bp-choix--contenir .bp-choix__texte > span > img, .bp-choix--vignettes.bp-choix--contenir .bp-choix__texte > span > video { object-fit: contain; }
 .bp-choix--vignettes .bp-choix__coche { right: 9px; top: 9px; width: 34px; height: 34px; background: var(--joueur); color: var(--joueur-texte); }
 @media (max-height: 600px) {
+  .bp-choix--rangee .bp-choix__option { min-height: 48px; }
+  .bp-choix--cartes .bp-choix__option { min-height: 64px; }
   .bp-choix--reponses { gap: var(--e-2); }
   .bp-choix--reponses .bp-choix__option { min-height: 58px; font-size: 20px; }
   .bp-choix__lettre { width: 40px; height: 40px; font-size: 22px; }
@@ -737,6 +749,7 @@ button, input { font: inherit; color: inherit; }
   .bp-feuille__voile, .bp-feuille__page, [data-sortie] > .bp-feuille .bp-feuille__page { transition: none; }
   [data-sortie] > .bp-feuille { opacity: 0; }
 }
+@media (max-height: 600px) { .bp-feuille__contenu { gap: var(--e-2); } }
 .bp-gabarit {
   box-sizing: border-box; flex: 1; min-height: 0; width: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow-y: auto; overscroll-behavior: contain;
   font: 500 var(--tel-texte)/var(--interligne-texte) var(--police-texte); color: var(--texte);
@@ -874,12 +887,14 @@ button.bp-ligne[disabled] { box-shadow: none; color: var(--encre-douce); cursor:
 @media (prefers-reduced-motion: reduce) {
   .bp-message { animation: none; }
 }
-.bp-mini-carte { position: relative; display: block; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; border-radius: var(--r-carte); background: var(--sol-lilas); color: var(--encre); overflow: hidden; }
+.bp-mini-carte { --carte-fond: var(--sol-lilas); --carte-route: var(--encre-douce); --carte-perle: var(--papier); --carte-trait: var(--encre); --carte-zone: var(--papier); }
+.bp-mini-carte--port { --carte-fond: var(--d-petrole); --carte-route: var(--d-cuivre); --carte-perle: var(--d-brume-port); --carte-trait: var(--c-lampe); --carte-zone: var(--d-cuivre); }
+.bp-mini-carte { position: relative; display: block; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0; border-radius: var(--r-carte); background: var(--carte-fond); color: var(--encre); overflow: hidden; }
 button.bp-mini-carte { cursor: pointer; touch-action: manipulation; }
 button.bp-mini-carte:active .bp-mini-carte__dessin { transform: scale(0.98); }
 .bp-mini-carte__dessin { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .bp-mini-carte__loupe { position: absolute; right: 8px; bottom: 8px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--encre); color: var(--papier); }
-.bp-mini-carte__route { fill: none; stroke: var(--encre-douce); stroke-width: 7; stroke-linecap: round; }
+.bp-mini-carte__route { fill: none; stroke: var(--carte-route); stroke-width: 7; stroke-linecap: round; }
 .bp-mini-carte__navette path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .bp-mini-carte__navette .bp-mini-carte__vol-bord { stroke: var(--c-nuit); stroke-width: 14; }
 .bp-mini-carte__navette .bp-mini-carte__vol { stroke: var(--c-argent); stroke-width: 8; }
@@ -891,27 +906,28 @@ button.bp-mini-carte:active .bp-mini-carte__dessin { transform: scale(0.98); }
 .bp-mini-carte__itineraire--bord { stroke: var(--encre); stroke-width: 18; }
 .bp-mini-carte__itineraire--blink { stroke: var(--c-blink); }
 .bp-mini-carte__gain rect { fill: var(--c-blink); stroke: var(--c-nuit); stroke-width: 2.5; }
-.bp-mini-carte__gain text { fill: var(--c-nuit); font: 800 14px/1 var(--police-titre); }
+.bp-mini-carte__gain text { fill: var(--c-nuit); font: 800 16px/1 var(--police-titre); }
 .bp-mini-carte__case > path:first-child { stroke: var(--c-nuit); stroke-width: 2.5; }
-.bp-mini-carte__case--perle circle { fill: var(--papier); stroke: var(--c-nuit); stroke-width: 2; }
+.bp-mini-carte__case--perle circle { fill: var(--carte-perle); stroke: var(--c-nuit); stroke-width: 2; }
 .bp-mini-carte__case--hors { opacity: 0.25; }
-.bp-mini-carte__route--ouverte { stroke: var(--encre); stroke-width: 9; }
+.bp-mini-carte__route--ouverte { stroke: var(--carte-trait); stroke-width: 9; }
 .bp-mini-carte__route--fermee { stroke-dasharray: 0.1 12; stroke-width: 5; opacity: 0.7; }
 .bp-mini-carte__case--fermee { opacity: 0; }
-.bp-mini-carte__sens { fill: none; stroke: var(--encre); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.bp-mini-carte__sens { fill: none; stroke: var(--carte-trait); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
 .bp-mini-carte__atteinte { fill: var(--papier); stroke: var(--encre); stroke-width: 2.5; }
-.bp-mini-carte__choisie { fill: none; stroke: var(--encre); stroke-width: 5; stroke-dasharray: 9 6; }
+.bp-mini-carte__choisie { fill: none; stroke: var(--carte-trait); stroke-width: 5; stroke-dasharray: 9 6; }
 .bp-mini-carte__face rect { fill: var(--papier); stroke: var(--c-nuit); stroke-width: 2; }
-.bp-mini-carte__face text { fill: var(--c-nuit); font: 800 14px/1 var(--police-titre); }
+.bp-mini-carte__face text { fill: var(--c-nuit); font: 800 16px/1 var(--police-titre); }
+.bp-mini-carte__nombre { transform: scale(var(--nombres, 1)); }
 .bp-mini-carte__piege circle { fill: var(--c-nuit); stroke: var(--pion); stroke-width: 2.5; }
 .bp-mini-carte__piege path { fill: var(--c-lampe); }
 .bp-mini-carte__prix rect { fill: var(--c-blink); stroke: var(--c-nuit); stroke-width: 2.5; }
 .bp-mini-carte__prix circle { fill: var(--c-argent); stroke: var(--c-nuit); stroke-width: 2; }
-.bp-mini-carte__prix text { fill: var(--c-nuit); font: 800 14px/1 var(--police-titre); }
+.bp-mini-carte__prix text { fill: var(--c-nuit); font: 800 16px/1 var(--police-titre); }
 .bp-mini-carte__citerne rect { fill: var(--papier); stroke: var(--c-nuit); stroke-width: 2.5; }
 .bp-mini-carte__citerne circle { fill: var(--c-argent); stroke: var(--c-nuit); stroke-width: 2; }
 .bp-mini-carte__citerne text { fill: var(--c-nuit); font: 800 21px/1 var(--police-titre); }
-.bp-mini-carte__zone { fill: none; stroke: var(--papier); stroke-width: 50; stroke-linecap: round; stroke-linejoin: round; opacity: 0.55; }
+.bp-mini-carte__zone { fill: none; stroke: var(--carte-zone); stroke-width: 50; stroke-linecap: round; stroke-linejoin: round; opacity: 0.55; }
 .bp-mini-carte__zone--choisie { stroke: var(--joueur); opacity: 1; }
 .bp-mini-carte__quartier { cursor: pointer; outline: none; }
 .bp-mini-carte__nom { fill: var(--papier); stroke: var(--c-nuit); stroke-width: 3; }
@@ -919,8 +935,8 @@ button.bp-mini-carte:active .bp-mini-carte__dessin { transform: scale(0.98); }
 .bp-mini-carte__quartier--choisi .bp-mini-carte__nom { fill: var(--joueur); stroke-width: 5; }
 .bp-mini-carte__quartier:focus-visible .bp-mini-carte__nom { stroke: var(--focus); stroke-width: 6; }
 .bp-mini-carte__repere { fill: var(--papier); stroke: var(--c-nuit); stroke-width: 3; stroke-linejoin: round; }
-.bp-mini-carte__anneau { fill: none; stroke: var(--encre); stroke-width: 4; }
-.bp-mini-carte__onde { fill: none; stroke: var(--encre); stroke-width: 4; transform-box: fill-box; transform-origin: center; animation: bp-mini-carte-onde 1.8s ease-out infinite; }
+.bp-mini-carte__anneau { fill: none; stroke: var(--carte-trait); stroke-width: 4; }
+.bp-mini-carte__onde { fill: none; stroke: var(--carte-trait); stroke-width: 4; transform-box: fill-box; transform-origin: center; animation: bp-mini-carte-onde 1.8s ease-out infinite; }
 @keyframes bp-mini-carte-onde { from { transform: scale(1); opacity: 0.9; } 70%, to { transform: scale(1.55); opacity: 0; } }
 .bp-mini-carte__trajet path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .bp-mini-carte__trajet--pale { opacity: 0.25; }
