@@ -1,7 +1,7 @@
 # Voix off du jeu
 
 Une seule voix, clonée de `docs/video/film-2/source/voix/ref.wav`, pour les astuces, les mini-jeux et les films.
-Sortie : `apps/web/public/voix/<id>.ogg` et `packages/shared/src/voix.json` (texte et durée de chaque réplique).
+Sortie : `apps/web/public/voix/<id>.ogg` (avec sa copie `.mp3` pour Safari d’avant 18.4) et `packages/shared/src/voix.json` (texte et durée de chaque réplique).
 
 `repliques.json` est la source : un identifiant, une phrase. Les clés `film.…` ne servent qu’aux films.
 
@@ -37,4 +37,6 @@ bash outils/lourd.sh $PY outils/voix/decouper.py
 `decouper.py` réécoute chaque prise et ne livre pas une réplique mal dite : il la liste, à refaire avec une autre graine.
 Une phrase courte se refait seule : dite d’une traite avec d’autres, elle garde parfois un bout de la précédente.
 
-Un texte modifié demande de refaire sa voix, puis le film qui s’en sert (`outils/films/README.md`).
+Un texte modifié demande de refaire sa voix, puis le film qui s’en sert (`outils/films/README.md`). En attendant,
+`python3 outils/voix/decouper.py --textes` recopie les textes dans `voix.json` : une réplique dont la voix n’est plus juste y
+perd son `ms`, la télé montre alors son texte et se tait. Les répliques qui attendent une voix sont dans `a-refaire.md`.

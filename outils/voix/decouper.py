@@ -1,11 +1,14 @@
 """Voix off du jeu, étape 2 : contrôle et découpe les prises de generer.py, puis écrit apps/web/public/voix/<id>.ogg et
 packages/shared/src/voix.json. Une réplique mal dite n’est pas livrée : elle est listée, à refaire avec
 « generer.py --seulement <id> --graine <autre> ».
-Usage : ~/.config/VoiceStudio/runtime/project/.venv/bin/python outils/voix/decouper.py"""
+Usage : ~/.config/VoiceStudio/runtime/project/.venv/bin/python outils/voix/decouper.py
+        python3 outils/voix/decouper.py --textes     recopie seulement les textes dans voix.json, sans toucher aux voix"""
 import difflib, json, os, re, subprocess, sys, unicodedata
 from pathlib import Path
-import numpy as np, soundfile as sf
-from faster_whisper import WhisperModel
+TEXTES_SEULS = "--textes" in sys.argv[1:]
+if not TEXTES_SEULS:
+    import numpy as np, soundfile as sf
+    from faster_whisper import WhisperModel
 
 RACINE = Path(__file__).resolve().parents[2]
 CACHE = Path.home() / ".cache/blinkparty-voix"
@@ -50,8 +53,23 @@ def nette(x, fs):
     n = int(.012 * fs); y[:n] *= np.linspace(0, 1, n); n = int(.05 * fs); y[-n:] *= np.linspace(1, 0, n)
     return y
 
+def ecrire_voix(r, durees):
+    """voix.json. Sans prise neuve, une réplique garde sa voix tant que son texte n’a pas changé ; sinon elle n’a pas de « ms »,
+    et la télé montre le texte sans rien dire, plutôt que de rejouer l’ancienne phrase."""
+    chemin = RACINE / "packages/shared/src/voix.json"
+    avant = json.loads(chemin.read_text()) if chemin.exists() else {}
+    jeu = {}
+    for c, texte in r.items():
+        if c.startswith("film."): continue
+        vieille = avant.get(c, {})
+        ms = durees.get(c) or (vieille.get("ms") if vieille.get("texte") == texte else None)
+        jeu[c] = {"texte": texte, **({"ms": ms} if ms else {})}
+    chemin.write_text(json.dumps(jeu, ensure_ascii=False, indent=1) + "\n")
+    return [c for c in jeu if "ms" not in jeu[c]]
+
 def main():
     r = json.loads((RACINE / "outils/voix/repliques.json").read_text())
+    if TEXTES_SEULS: return print(f"Sans voix juste : {', '.join(ecrire_voix(r, {})) or 'aucune'}")
     SORTIE.mkdir(parents=True, exist_ok=True); FILMS.mkdir(exist_ok=True)
     # Sur une carte graphique (Colab) : BLINK_WHISPER=cuda, et un modèle plus fin avec BLINK_WHISPER_MODELE=small.
     puce = os.environ.get("BLINK_WHISPER", "cpu")
@@ -82,9 +100,9 @@ def main():
         film = c.startswith("film."); cible = (FILMS / f"{c}.wav") if film else (SORTIE / f"{c}.ogg")
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(tmp), "-af", "loudnorm=I=-16:TP=-1.5:LRA=7", "-ar", "48000", "-ac", "1", *([] if film else ["-c:a", "libopus", "-b:a", "48k"]), str(cible)], check=True)
         durees[c] = round(1000 * len(y) / fs)
-    jeu = {c: {"texte": r[c], "ms": durees.get(c, int(1000 * len(r[c]) / 15.5) + 250)} for c in r if not c.startswith("film.")}
-    (RACINE / "packages/shared/src/voix.json").write_text(json.dumps(jeu, ensure_ascii=False, indent=1) + "\n")
+    ecrire_voix(r, durees)
     (CACHE / "films.json").write_text(json.dumps({c: {"texte": r[c], "ms": durees[c]} for c in r if c.startswith("film.") and c in durees}, ensure_ascii=False, indent=1))
+    subprocess.run([sys.executable, str(RACINE / "outils/son/mp3.py")], check=True)  # la copie que lit un vieux Safari
     print(f"{len(durees)} répliques livrées, {len(refaire)} à refaire : {','.join(refaire)}")
 
 if __name__ == "__main__":

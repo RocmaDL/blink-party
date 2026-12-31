@@ -30,12 +30,12 @@ export function fichierVoix(cle: string): string | null {
   return existsSync(f) ? f : null;
 }
 const textes = lire(join(RACINE, "outils/voix/repliques.json")) as Record<string, string>;
-type Dites = Record<string, { texte: string; ms: number }>;
+type Dites = Record<string, { texte: string; ms?: number }>;
 /** Durées et mots du dernier montage : de quoi redessiner un film sans ses voix (monter.sh --images). */
 const reperes = lire(join(RACINE, "outils/films/reperes.json")) as { durees: Dites; mots: Record<string, { mot: string; debut: number }[]> };
 const dites: Dites = { ...lire(join(RACINE, "packages/shared/src/voix.json"), {}), ...lire(join(VOIX, "films.json"), {}) };
 const durees: Record<string, number> = {};
-for (const cle of def.voix) { const d = fichierVoix(cle) ? dites[cle] : reperes.durees[cle]; if (d && d.texte === textes[cle]) durees[cle] = d.ms / 1000; }
+for (const cle of def.voix) { const d = fichierVoix(cle) ? dites[cle] : reperes.durees[cle]; if (d?.ms && d.texte === textes[cle]) durees[cle] = d.ms / 1000; }
 const m = new Montage(def, textes, durees, { ...reperes.mots, ...lire(join(CACHE, "mots.json"), {}) });
 
 // ---------- Une image ----------

@@ -268,6 +268,7 @@ def copier(sortie: Path):
         for nom in sorted(voulus):
             shutil.copy2(sortie / nom, dest / nom)
         shutil.copy2(sortie / "manifeste.json", dest / "manifeste.json")
+    subprocess.run([sys.executable, str(ICI / "mp3.py")], check=True)  # la copie que lit un vieux Safari
 
 
 if __name__ == "__main__":

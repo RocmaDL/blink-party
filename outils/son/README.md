@@ -16,7 +16,7 @@ Une musique longue demande deux à six minutes de calcul et environ 1 Go de mém
 
 Sorties :
 - `assets-son/` : `*.ogg`, `manifeste.json`, `spectrogrammes/*.png`, `ecouter.html` (avant et après côte à côte, plus une partie simulée où la musique suit le jeu) ;
-- `apps/web/public/son/` : tout, servi sous `/son/` ;
+- `apps/web/public/son/` : tout, servi sous `/son/`, avec une copie `.mp3` de chaque son pour Safari d’avant 18.4 (`mp3.py`, lancé à la fin) ;
 - `apps/plateau-godot/assets/son/` : tout sauf la musique du lobby.
 
 `assets-son/v1/` et `assets-son/v2/` gardent les versions précédentes, pour comparer. La graine de chaque son dépend de son nom : deux exécutions donnent les mêmes échantillons.
