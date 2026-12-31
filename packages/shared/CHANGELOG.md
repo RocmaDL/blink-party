@@ -4,7 +4,7 @@ Toute modification doit rester compatible avec le web et le serveur. Noter ici l
 
 - 2026-12-29 (deux plateaux) : deux plateaux courts choisis au lobby. Conception : `docs/superpowers/specs/2026-12-29-deux-plateaux-design.md`.
   - `Plateau` : `mecaniques`, `ouverture`, `ouvreCases`, `premierBlink` ; `CasePlateau.angle?`. `MECANIQUES`, `aMecanique(plateau, id)`. Chaque plateau dit ce qu’il a et quand ça s’ouvre ; `potager-saturne` porte les valeurs d’avant.
-  - `plateaux.ts` : `PLATEAUX`, `PLATEAUX_PROPOSES`, `ChoixPlateau`, `plateauParId(id)`. `potager-saturne` n’est plus proposé, mais reste chargeable.
+  - `plateaux.ts` : `PLATEAUX`, `PLATEAUX_PROPOSES`, `ChoixPlateau`, `plateauParId(id)`. `potager-saturne`, d’abord retiré du choix, y est revenu le 31/12/2026 sous le nom « Grand Saturne ».
   - `EtatPublic.reglages.plateau?` et message `reglages { plateau? }` : le choix du Capitaine. « hasard » : `plateau.id` donne aussitôt le plateau tiré. Absent : partie commencée avant ce choix.
   - `evolution.ts` : le plateau devient le dernier argument, obligatoire, de `tourNouveaute`, `nouveautesDuTour`, `nouveautesOuvertes`, `typeVisible`, `ouvertureDe` et `objetsEnVente`. `tourNouveaute` vaut `Infinity` si le plateau n’a pas cette nouveauté. `PLACE_NOUVEAUTE` disparaît. Ajouts : `nouveauteActive`, `palierDuels`, `palierTournesol`, `objetExiste`.
   - `NOUVEAUTES` : ajout de `jardin` et `pie`. `QuartierPlateau` : ajout de `grue`, `lanternes`, `caisses`, `jetee`.

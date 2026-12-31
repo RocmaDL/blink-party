@@ -84,7 +84,7 @@ anguleux, en bois et en cuivre, vert pétrole.
 ## Mis de côté
 
 La **Lunette**, la route extérieure et le quartier de l’Observatoire. Leur code et leurs modèles restent dans le dépôt.
-L’ancien plateau de 78 cases n’est plus proposé ; son fichier reste, pour reprendre une partie déjà commencée.
+Ils ne servent plus qu’à Grand Saturne, l’ancien plateau de 78 cases, revenu au choix le 31/12/2026.
 
 ## Réutilisation 3D
 

@@ -1,0 +1,2 @@
+# Les deux Claude écrivent en haut du journal : garder les deux entrées au lieu d’ouvrir un conflit.
+.claude/commun/journal.md merge=union

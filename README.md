@@ -22,7 +22,7 @@ Lancez `npm run soiree` (ou `bash scripts/soiree.sh`). Le script détecte l’IP
 
 Différences avec le mode développement :
 
-- l’export web du plateau (`apps/web/public/plateau/`) et les sons (`apps/web/public/son/`) sont embarqués dans l’image du site ; ces fichiers sont ignorés par git, donc absents d’un clone : l’export est refait à chaque `npm run soiree` ;
+- l’export web du plateau (`apps/web/public/plateau/`) et les sons (`apps/web/public/son/`) sont embarqués dans l’image du site ; l’export du plateau est ignoré par git, donc absent d’un clone : il est refait à chaque `npm run soiree` ;
 - le site est compilé (`next build` puis `next start`) : démarrage rapide, pages nettement plus fluides sur le navigateur de la Télé ;
 - le serveur de jeu ne surveille plus les fichiers et aucun dépôt n’est monté : le code est figé dans les images ;
 - les migrations Prisma sont appliquées au démarrage du serveur ;

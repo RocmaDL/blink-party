@@ -29,3 +29,7 @@ bugs-a-corriger/
 
 # Python
 __pycache__/
+
+# Réglages personnels de Claude Code. Le reste de .claude/ est partagé.
+.claude/settings.local.json
+CLAUDE.local.md
