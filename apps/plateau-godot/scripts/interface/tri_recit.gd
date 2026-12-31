@@ -7,7 +7,6 @@ extends RefCounted
 ## Titres de `AnimateurPlateau` que l’interface montre autrement.
 const ASTUCE: String = "Bon à savoir"
 const RAPPEL: String = "Rappel"
-const ORDRE: String = "Ordre de passage"
 const DEUX_POINTS: String = Recit.NBSP + ": "
 ## Le dessin d’une astuce ou d’un titre : la première de ces choses qu’il nomme. Pas le Chaos : son picto est une spirale, sa case un crâne.
 const DESSINS: Dictionary = {
@@ -38,7 +37,9 @@ static func phrase(texte: String, pseudo: String, dit: String = "", tour: String
 			return Recit.choisit(pseudo)    # le panneau pose la question
 	if texte.begins_with("La boutique%s%s achète " % [DEUX_POINTS, pseudo]):
 		return texte.trim_prefix("La boutique" + DEUX_POINTS)    # l’enseigne est à l’écran
-	return texte.replace(DEUX_POINTS + "passer dessus coûtera ", ", péage ").replace(" aux autres.", ".") if texte.begins_with(pseudo + " plante une Pousse") else texte
+	if texte.begins_with(pseudo + " plante une Pousse"):
+		return texte.replace(DEUX_POINTS + "passer dessus coûtera ", ", péage ").replace(" aux autres.", ".").replace(DEUX_POINTS, ", péage ").replace(" pour passer dessus, et", ", et")
+	return texte
 
 
 ## « Tour 3 sur 8 » : l’en-tête des scores compte les tours, l’annonce n’en crie que le numéro.
@@ -53,17 +54,3 @@ static func dessin(texte: String) -> Texture2D:
 		if texte.contains(mot):
 			return Charte.image(DESSINS[mot])
 	return null
-
-
-## Les joueurs dans l’ordre écrit par « 1. Léa (6)   2. Tom (5) » ; vide si tous n’y sont pas : la liste s’affiche alors telle quelle.
-static func ordre(texte: String, joueurs: Array) -> Array[String]:
-	var res: Array[String] = []
-	for entree: String in texte.split(Recit.NBSP + Recit.NBSP + " "):
-		var qui: String = entree.substr(entree.find("." + Recit.NBSP) + 2)
-		var score: int = qui.rfind(Recit.NBSP + "(")
-		qui = qui.left(score) if score >= 0 else qui
-		for j: Dictionary in joueurs:
-			if str(j["pseudo"]).replace(" ", Recit.NBSP) == qui and not res.has(str(j["id"])):
-				res.append(str(j["id"]))
-				break
-	return res if res.size() == joueurs.size() else ([] as Array[String])

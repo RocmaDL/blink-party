@@ -12,7 +12,9 @@ extends Node
 ## Dans le navigateur, la lecture passe par `MoteurSonWeb` ; les lecteurs Godot ci-dessous servent partout ailleurs, et de repli.
 
 const DOSSIER: String = "res://assets/son/"
-const PLATEAU: String = "res://donnees/potager-saturne.json"
+const DONNEES: String = "res://donnees/%s.json"
+## Plateau d’un serveur qui ne dit pas encore sur lequel on joue.
+const PLATEAU_ANCIEN: String = "potager-saturne"
 const NB_VOIX: int = 10
 const BUS_MUSIQUE: StringName = &"Musique"
 const BUS_AMBIANCE: StringName = &"Ambiance"
@@ -36,7 +38,8 @@ var _tween_ambiance: Tween
 var _couches: Dictionary = {}       # rôle (« quartier », « tension ») -> { cle, lecteur, tween }
 var _quartier: String = ""
 var _tension: bool = false
-var _quartiers: Dictionary = {}     # case -> quartier (lu dans les données du plateau)
+var _plateau: String = PLATEAU_ANCIEN    # celui de la partie (`etat.plateau.id`)
+var _quartiers: Dictionary = {}     # plateau -> { case -> quartier } (lu dans ses données)
 var _departs: Dictionary = {}       # musique -> rang du prochain départ
 var _tween_baisse: Tween
 var _baisse_db: float = 0.0
@@ -93,7 +96,10 @@ func _sur_etat(etat: Dictionary) -> void:
 	if regl.has("sonTele"):
 		regler_actif(bool(regl["sonTele"]))
 	var total: int = int(regl.get("toursTotal", 0))
-	var soir: Variant = _dico(etat.get("plateau")).get("crepuscule")    # la musique se tend quand le soir tombe à l’écran
+	var pl: Dictionary = _dico(etat.get("plateau"))
+	if str(pl.get("id", "")) != "":
+		_plateau = str(pl["id"])
+	var soir: Variant = pl.get("crepuscule")    # la musique se tend quand le soir tombe à l’écran
 	tension(bool(soir) if typeof(soir) == TYPE_BOOL else total > TOURS_TENDUS + 1 and int(etat.get("tour", 0)) > total - TOURS_TENDUS)
 	var actif_id: Variant = etat.get("joueurActifId")
 	var joueurs: Variant = etat.get("joueurs")
@@ -102,19 +108,23 @@ func _sur_etat(etat: Dictionary) -> void:
 	for j: Variant in joueurs:
 		var jd: Dictionary = _dico(j)
 		if str(jd.get("id", "")) == str(actif_id) and jd.get("position") != null:
-			quartier(_quartier_de(str(jd["position"])))
+			quartier(_quartier_de(_plateau, str(jd["position"])))
 
 
 func _dico(v: Variant) -> Dictionary:
 	return v if typeof(v) == TYPE_DICTIONARY else {}
 
 
-func _quartier_de(case_id: String) -> String:
-	if _quartiers.is_empty() and FileAccess.file_exists(PLATEAU):
-		var d: Dictionary = _dico(JSON.parse_string(FileAccess.get_file_as_string(PLATEAU)))
-		for c: Variant in d.get("cases", []):
-			_quartiers[str(_dico(c).get("id", ""))] = str(_dico(c).get("quartier", ""))
-	return str(_quartiers.get(case_id, ""))
+## Quartier d’une case sur ce plateau ; "" si l’un ou l’autre est inconnu.
+func _quartier_de(id_plateau: String, case_id: String) -> String:
+	if not _quartiers.has(id_plateau):
+		var cases: Dictionary = {}
+		var chemin: String = DONNEES % id_plateau
+		if id_plateau.is_valid_filename() and FileAccess.file_exists(chemin):
+			for c: Variant in _dico(JSON.parse_string(FileAccess.get_file_as_string(chemin))).get("cases", []):
+				cases[str(_dico(c).get("id", ""))] = str(_dico(c).get("quartier", ""))
+		_quartiers[id_plateau] = cases
+	return str((_quartiers[id_plateau] as Dictionary).get(case_id, ""))
 
 
 ## Coupe ou rétablit tout le son. Rétabli, la musique et l’ambiance demandées entre-temps reprennent.

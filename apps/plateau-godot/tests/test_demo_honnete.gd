@@ -7,7 +7,7 @@ func _demo(nb: int, graine: int) -> DemoPartie:
 	var demo: DemoPartie = DemoPartie.new()
 	autofree(demo)
 	demo._rng.seed = graine
-	demo.preparer(DonneesPlateau.charger(Plateau.CHEMIN_PLATEAU), nb)
+	demo.preparer(DonneesPlateau.charger(ThemePlateau.pour("potager-saturne").fichier), nb)
 	return demo
 
 
@@ -76,7 +76,7 @@ func test_memes_valeurs_que_le_serveur() -> void:
 	assert_eq(Array(EconomieDemo.PRIX_BLINK_PALIERS), (r["prix_blink_paliers"] as Array).map(func(x: Variant) -> int: return int(x)), "prix_blink_paliers")
 	assert_eq(str(r["prix_blink_portee"]), "table", "prix_blink_portee")
 	assert_eq(EconomieDemo.PIECES_DEPART, int(r["pieces_depart"]), "pieces_depart")
-	assert_eq(EconomieDemo.CASE_BLINK_INITIALE, str(r["blink"]["initial"]), "blink.initial")
+	assert_eq(DemoPartie.NAVETTES_PAR_TOUR, int(r["navettes_ouvertes"]), "navettes_ouvertes")
 	assert_eq(EconomieDemo.DISTANCE_BLINK, int(r["blink"]["distance_min"]), "blink.distance_min")
 	assert_eq(EconomieDemo.CASE_BLEUE, int(r["cases"]["bleue"]), "cases.bleue")
 	assert_eq(EconomieDemo.CASE_ROUGE, int(r["cases"]["rouge"]), "cases.rouge")
@@ -100,7 +100,9 @@ func test_memes_valeurs_que_le_serveur() -> void:
 		[int(at["tournesol"]["prix"]), int(at["lunette"]["prix"]), int(at["duel"]["mise"])], "prix du Tournesol, de la Lunette, mise du duel")
 	assert_eq([EconomieDemo.CITERNE_DEPART, EconomieDemo.CITERNE_RESTE, EconomieDemo.CITERNE_MAX],
 		[int(at["citerne"]["depart"]), int(at["citerne"]["reste"]), int(at["citerne"]["max"])], "Citerne")
-	assert_eq([EconomieDemo.PEAGE, EconomieDemo.POUSSES_PAR_JOUEUR], [int(at["pousses"]["peage"]), int(at["pousses"]["par_joueur"])], "Pousses")
+	assert_eq([EconomieDemo.PEAGE, EconomieDemo.POUSSES_PAR_JOUEUR, EconomieDemo.POUSSES_PAR_JOUEUR_DES_5],
+		[int(at["pousses"]["peage"]), int(at["pousses"]["par_joueur"]), int(at["pousses"]["par_joueur_des_5"])], "Pousses")
+	assert_eq(EconomieDemo.PEAGE_STADES as Array, (at["pousses"]["stades"] as Array).map(func(x: Variant) -> int: return int(x)), "péage de chaque stade")
 	assert_eq([EconomieDemo.PIE_VOL, EconomieDemo.PIE_SUPPLEMENT_BLINK], [int(at["pie"]["vol"]), int(at["pie"]["supplement_blink"])], "Pie")
 	assert_eq([EconomieDemo.CUEILLETTE_POMMES, EconomieDemo.CUEILLETTE_PAR_POMME], [int(at["cueillette"]["pommes"]), int(at["cueillette"]["par_pomme"])], "Cueillette")
 	assert_eq(EconomieDemo.CREPUSCULE_FACTEUR, int(at["crepuscule"]["facteur"]), "Crépuscule")
@@ -116,9 +118,32 @@ func test_memes_valeurs_que_le_serveur() -> void:
 func test_memes_annonces_que_le_serveur() -> void:
 	var source: String = FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../server/src/moteur/evolution-moteur.ts"))
 	assert_ne(source, "", "evolution-moteur.ts introuvable")
+	assert_eq(DemoEvolution.TEXTES.keys(), Array(Evolution.NOUVEAUTES), "une annonce pour chaque nouveauté")
 	for id: String in DemoEvolution.TEXTES:
 		assert_true(source.contains(DemoEvolution.TEXTES[id][0]), "titre de « %s »" % id)
 		assert_true(source.contains(DemoEvolution.TEXTES[id][1]), "phrase de « %s »" % id)
+	var repliques: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../../outils/voix/repliques.json")))
+	assert_eq(DemoEvolution.SERRE, str(repliques["notion.pousse"]), "la Serre du premier tour")
+
+
+## À la Serre, le prix de la Pousse suit le plateau : il monte sur les petits, il est fixe sur l’ancien.
+func test_la_serre_dit_le_prix_de_la_pousse() -> void:
+	for cas: Array in [["potager", "3 pièces, puis 5, puis 8"], ["potager-saturne", "5 pièces"]]:
+		var demo: DemoPartie = DemoPartie.new()
+		autofree(demo)
+		demo.preparer(DonneesPlateau.charger("res://donnees/%s.json" % cas[0]), 4)
+		var o: Dictionary = DemoAttractions.options(demo, demo.joueurs[0], "serre")[0]
+		assert_eq(str(o["detail"]), "Qui passe sur ta Pousse te paie %s" % cas[1], cas[0])
+
+
+## Un événement du jardin ne se joue pas sur un quai (`Plateau.evenements`).
+func test_les_evenements_vont_au_plateau() -> void:
+	var port: DonneesPlateau = DonneesPlateau.charger("res://donnees/port-brume.json")
+	var potager: DonneesPlateau = DonneesPlateau.charger("res://donnees/potager.json")
+	for id: String in ["floraison", "grand_arrosage", "citrouille_geante"]:
+		assert_true(potager.a_evenement(id) and not port.a_evenement(id), id)
+	assert_true(port.a_evenement("grand_depart") and not potager.a_evenement("grand_depart"))
+	assert_true(DonneesPlateau.charger("res://donnees/potager-saturne.json").a_evenement("grand_depart"), "l’ancien plateau garde tout")
 
 
 ## Une partie qui évolue : au premier tour, rien d’autre que des gains ; à la fin, tout est ouvert.
@@ -131,7 +156,7 @@ func test_une_partie_qui_evolue() -> void:
 	for j: Dictionary in demo.joueurs:
 		assert_gt(int(j["pieces"]), 0, "le premier tour ne prend rien à personne")
 	demo.avance_rapide(demo.tours_total)
-	assert_eq((demo.etat_public()["plateau"]["nouveautes"] as Array).size(), Evolution.NOUVEAUTES.size())
+	assert_eq((demo.etat_public()["plateau"]["nouveautes"] as Array).size(), demo.d.ouverture.size())
 
 
 ## La table attend quelqu’un : l’état le dit, et aucun compte à rebours ne part.

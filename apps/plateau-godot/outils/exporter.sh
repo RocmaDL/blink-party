@@ -13,10 +13,12 @@ if [ -f "$RACINE/packages/shared/src/rythme.json" ]; then
   cp "$RACINE/packages/shared/src/rythme.json" "$PROJET/donnees/rythme.json"
 fi
 
-# Plateau de 64 cases partagé avec le serveur
-if [ -f "$RACINE/packages/shared/src/plateaux/potager-saturne.json" ]; then
-  cp "$RACINE/packages/shared/src/plateaux/potager-saturne.json" "$PROJET/donnees/potager-saturne.json"
-fi
+# Les plateaux, partagés avec le serveur : un thème pour chacun dans scripts/plateau/themes/
+for plateau in potager port-brume potager-saturne; do
+  if [ -f "$RACINE/packages/shared/src/plateaux/$plateau.json" ]; then
+    cp "$RACINE/packages/shared/src/plateaux/$plateau.json" "$PROJET/donnees/$plateau.json"
+  fi
+done
 
 # Sons générés par l’agent du son (manifeste + .ogg), si présents
 if [ -f "$RACINE/assets-son/manifeste.json" ]; then

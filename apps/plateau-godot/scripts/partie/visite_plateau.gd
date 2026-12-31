@@ -18,7 +18,8 @@ const ARRETS: Array = [
 		{"cible": "citerne", "titre": "La Citerne", "texte": "Pile dessus, tout est pour toi"},
 	],
 	[
-		{"cible": "serre", "titre": "La Serre", "texte": "Plante une Graine, les autres te paient"},
+		# `texte_fixe` : sur l’ancien plateau, une Pousse ne grandit pas
+		{"cible": "serre", "titre": "La Serre", "texte": "Plante une Graine, son péage grandit", "texte_fixe": "Plante une Graine, les autres te paient"},
 		{"cible": "lunette", "titre": "La Lunette", "texte": "Choisis où le Blink s’envole"},
 	],
 	[
@@ -35,14 +36,21 @@ static func arrets(partie: int) -> Array:
 	return ARRETS[clampi(partie, 1, ARRETS.size()) - 1]
 
 
+## Légende d’un arrêt, juste sur ce plateau.
+static func texte(d: DonneesPlateau, arret: Dictionary) -> String:
+	return str(arret["texte"] if Pousses.grandissent(d) else arret.get("texte_fixe", arret["texte"]))
+
+
 ## Case où l’on profite de cette attraction, "" si le plateau n’en a pas.
 static func case_pour(d: DonneesPlateau, cible: String) -> String:
+	if cible == "tournesol" and not d.a_mecanique("tournesol"):
+		return ""
 	return d.case_de_type(str(TYPES.get(cible, "")))
 
 
 ## Joue une partie de la visite en `duree` secondes au plus. `continuer` dit si la visite doit se poursuivre.
 static func jouer(plateau: Plateau, partie: int, duree: float, continuer: Callable) -> void:
-	var liste: Array = arrets(partie)
+	var liste: Array = arrets(partie).filter(func(a: Dictionary) -> bool: return case_pour(plateau.donnees, a["cible"]) != "")
 	var par_arret: float = duree / maxf(liste.size(), 1)
 	for a: Variant in liste:
 		if not continuer.call():
@@ -50,10 +58,8 @@ static func jouer(plateau: Plateau, partie: int, duree: float, continuer: Callab
 		var arret: Dictionary = a
 		var cible: String = arret["cible"]
 		var cid: String = case_pour(plateau.donnees, cible)
-		if cid == "":
-			continue
-		_viser(plateau, cible, cid)
-		plateau.interface.titre_scene(str(arret["titre"]), str(arret["texte"]), TURQUOISE, par_arret - 0.2)
+		viser(plateau, cible)
+		plateau.interface.titre_scene(str(arret["titre"]), texte(plateau.donnees, arret), TURQUOISE, par_arret - 0.2)
 		var case_noeud: CasePlateau = plateau.cases.get(cid) as CasePlateau
 		if case_noeud != null and cible != "tournesol":
 			case_noeud.arret()
@@ -71,13 +77,17 @@ static func jouer(plateau: Plateau, partie: int, duree: float, continuer: Callab
 	plateau.cacher_titre_si_besoin()
 
 
-## L’attraction et sa case, sous le titre.
-static func _viser(plateau: Plateau, cible: String, cid: String) -> void:
+## L’attraction et sa case, sous le titre. `part` : 0 vise la case, 1 l’attraction. Sous un titre de deux lignes, il faut viser plus
+## haut et reculer pour ne pas la couper.
+static func viser(plateau: Plateau, cible: String, part: float = 0.5, distance: float = DISTANCE_ARRET) -> void:
+	var cid: String = case_pour(plateau.donnees, cible)
+	if cid == "":
+		return
 	var point: Vector3 = plateau.donnees.position_case(cid)
-	var ancre: Node3D = plateau.ancre_attraction(cible)
+	var ancre: Node3D = plateau.ancre_attraction(cible, point)
 	if ancre != null and ancre.is_inside_tree():
-		point = (point + ancre.global_position + Vector3(0, float(SceneAttraction.HAUTEURS.get(cible, 1.6)), 0)) * 0.5
-	Cadrage.viser(plateau, point, Cadrage.centre(true, false, plateau.get_viewport().get_visible_rect().size), plateau.yaw_pour_case(cid), DISTANCE_ARRET, ELEVATION)
+		point = point.lerp(ancre.global_position + Vector3(0, float(SceneAttraction.HAUTEURS.get(cible, 1.6)), 0), part)
+	Cadrage.viser(plateau, point, Cadrage.centre(true, false, plateau.get_viewport().get_visible_rect().size), plateau.yaw_pour_case(cid), distance, ELEVATION)
 
 
 static func _attendre_ou_arreter(noeud: Node, duree: float, continuer: Callable) -> void:

@@ -24,9 +24,8 @@ const VENT_PLANTE: float = 0.10
 const EMPRISE_STATION: Array = [Vector3(-0.85, 0.1, 0.95), Vector3(0.15, 0.1, 0.95), Vector3(1.15, 0.1, 0.80)]
 const ECHELLE_STATION: float = 0.86
 const HAUT_STATION: float = 3.4
-## La Station sous sa bâche : demi-largeur, demi-profondeur, et hauteur sans l’enseigne (m, à l’échelle 1).
-const DEMI_STATION: Vector2 = Vector2(1.85, 1.15)
-const HAUT_BACHE_STATION: float = 3.2
+## La Station sous sa bâche, enseigne comprise, à l’échelle du plateau (voir `Attractions.BACHES`).
+const BACHE_STATION: Array = [Vector3(0, 0, 0.2), Vector2(1.99, 1.29), 3.0]
 ## Deux Stations voisines partagent une devanture : pas deux boutiques à moins de cela (m).
 const ECART_STATIONS: float = 7.5
 
@@ -35,30 +34,41 @@ var donnees: DonneesPlateau
 var terrain: Terrain
 var occupation: Occupation
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-## Angle de la caméra de suivi dans ce quartier (degrés) : les façades lui font face.
+## Angle de la caméra de suivi là où l’on pose en ce moment (degrés) : les façades lui font face. Le même partout dans un quartier
+## de l’ancien plateau ; sur les petites cartes, celui de la case voisine (`lieu` et `pres_de` le règlent).
 var yaw_camera: float = 0.0
 var stations: Array[Vector2] = []      # centres des Stations posées
 var attractions: Dictionary = {}       # « serre », « pie »… -> Node3D au pied du modèle, avant (+Z) vers la caméra
-## Ce qu’une bâche couvre tant que la nouveauté n’est pas arrivée (voir `Baches`) : { cle, repere, demi, haut }.
+## Ce qu’une bâche couvre tant que la nouveauté n’est pas arrivée (voir `Baches`) : { cle, repere, demi, haut }. `cle` : la nouveauté
+## qui l’ouvre sur ce plateau, "" si c’est ouvert dès le premier tour.
 var bachables: Array[Dictionary] = []
 var _cases_q: Array[String] = []
+var _angle_unique: bool = true         # toutes les cases du quartier se regardent sous le même angle
 var _scenes: Array[Vector2] = []       # centres des petites scènes déjà posées
 
 
 ## Coroutine (voir `Tranches`). D’abord ce qui a une place imposée : l’attraction et les Stations, près de leur case.
 ## `decorer` vient ensuite, quand tous les quartiers ont pris ces places.
-func preparer(q: String, d: DonneesPlateau, t: Terrain, o: Occupation, yaw: float) -> void:
+func preparer(q: String, d: DonneesPlateau, t: Terrain, o: Occupation) -> void:
 	nom = q
 	donnees = d
 	terrain = t
 	occupation = o
-	yaw_camera = yaw
 	rng.seed = 20261218 + hash(q)
+	Attractions.toile = toile_bache()
 	for cid: String in d.ordre_ids:
 		if d.quartier(cid) == q and d.navette_de_case(cid) == 0:
 			_cases_q.append(cid)
+	if not _cases_q.is_empty():
+		yaw_camera = d.angle(_cases_q[0])
+	_angle_unique = _cases_q.all(func(c: String) -> bool: return d.angle(c) == yaw_camera)
 	await _attractions()
 	await _stations()
+
+
+## Couleur des bâches du plateau de ce quartier.
+func toile_bache() -> Color:
+	return Attractions.TOILE
 
 
 ## Coroutine : le reste du décor.
@@ -86,6 +96,19 @@ func vers_plan(local: Vector2) -> Vector2:
 	return Vector2(cos(a), -sin(a)) * local.x + Vector2(sin(a), cos(a)) * local.y
 
 
+## Angle de la caméra pour un objet posé en `p` : celui de la case du quartier la plus proche.
+func angle_ici(p: Vector2) -> float:
+	var res: float = yaw_camera
+	var mieux: float = 1e9
+	for cid: String in _cases_q:
+		var c: Vector3 = donnees.position_case(cid)
+		var ecart: float = p.distance_squared_to(Vector2(c.x, c.z))
+		if ecart < mieux:
+			mieux = ecart
+			res = donnees.angle(cid)
+	return res
+
+
 ## Vrai si toute l’emprise tient autour de `p` : place libre, et aucune case cachée.
 func tient(p: Vector2, emprise: Array, haut: float) -> bool:
 	for e: Vector3 in emprise:
@@ -99,11 +122,12 @@ func tient(p: Vector2, emprise: Array, haut: float) -> bool:
 
 ## Lieu d’une nouvelle scène : la place qui tient et qui s’éloigne le plus des autres scènes, à `repos` mètres au moins.
 ## `dmin`, `dmax` : distance au chemin. Renvoie null si le quartier est plein.
-## `denivele` : pente tolérée sous un objet plat (m).
+## `denivele` : pente tolérée sous un objet plat (m). `yaw_camera` prend l’angle du lieu trouvé.
 func lieu(emprise: Array, haut: float, repos: float, dmin: float = 1.5, dmax: float = 6.0, denivele: float = 9.0) -> Variant:
 	await Tranches.ceder(self)
 	var choix: Variant = null
 	var mieux: float = 0.0
+	var angle: float = yaw_camera
 	var liste: Array = occupation.places.get(nom, [])
 	for place: Array in liste:
 		var d: float = place[1]
@@ -116,9 +140,15 @@ func lieu(emprise: Array, haut: float, repos: float, dmin: float = 1.5, dmax: fl
 		if ecart < repos:
 			continue
 		var note: float = minf(ecart, repos * 1.7) + rng.randf() * repos * 0.5
-		if note > mieux and tient(p, emprise, haut) and (denivele > 5.0 or terrain_penche(p) < denivele):
+		if note <= mieux:
+			continue
+		if not _angle_unique:
+			yaw_camera = angle_ici(p)
+		if tient(p, emprise, haut) and (denivele > 5.0 or terrain_penche(p) < denivele):
 			mieux = note
 			choix = p
+			angle = yaw_camera
+	yaw_camera = angle
 	if choix != null:
 		_scenes.append(choix)
 	return choix
@@ -232,6 +262,7 @@ func plantes(centre: Vector2, etendue: float, nombre: int, sortes: Array) -> voi
 ## l’`emprise` tient sans rien cacher. `loin` : points à tenir à distance (m). Renvoie null si rien ne va.
 func pres_de(cid: String, emprise: Array, haut: float, portee: float, loin: Array[Vector2] = [], distance: float = 0.0) -> Variant:
 	await Tranches.ceder(self)
+	yaw_camera = donnees.angle(cid)
 	var p3: Vector3 = donnees.position_case(cid)
 	var c: Vector2 = Vector2(p3.x, p3.z)
 	var derriere: Vector2 = vers_plan(Vector2(0, -1))
@@ -254,6 +285,11 @@ func pres_de(cid: String, emprise: Array, haut: float, portee: float, loin: Arra
 	return choix
 
 
+## Ce que couvrira la bâche de la nouveauté `cle`. `mesures`, depuis le pied de `n` : voir `Attractions.BACHES`.
+func bachable(cle: String, n: Node3D, mesures: Array) -> void:
+	bachables.append({"cle": cle, "repere": n.transform.orthonormalized().translated_local(mesures[0]), "demi": mesures[1], "haut": float(mesures[2])})
+
+
 ## Pose l’attraction `id` derrière la case `cid`, son avant (+Z) vers la caméra.
 func _attraction(id: String, cid: String) -> void:
 	var emprise: Array = Attractions.EMPRISES.get(id, [Vector3(0, 0, Attractions.RAYON)])
@@ -269,7 +305,7 @@ func _attraction(id: String, cid: String) -> void:
 	add_child(n)
 	Attractions.garnir(id, n)
 	attractions[id] = n
-	bachables.append({"cle": "attractions", "repere": n.transform, "demi": Attractions.DEMIS_BACHE.get(id, Vector2.ONE * Attractions.RAYON), "haut": float(Attractions.HAUTEURS[id])})
+	bachable(Evolution.ouverture_de(str(Attractions.CASES[id]), donnees), n, Attractions.BACHES[id])
 	_scenes.append(pp)
 	for e: Vector3 in emprise:
 		occupation.occuper(pp + vers_plan(Vector2(e.x, e.y)), e.z)
@@ -295,7 +331,7 @@ func _stations() -> void:
 		n.position = Vector3(lieu_.x, altitude(lieu_, 1.3), lieu_.y)
 		n.rotation_degrees.y = yaw_camera + hasard(-5.0, 5.0)
 		add_child(n)
-		bachables.append({"cle": "boutique", "repere": n.transform.orthonormalized(), "demi": DEMI_STATION * ECHELLE_STATION, "haut": HAUT_BACHE_STATION * ECHELLE_STATION})
+		bachable("boutique", n, BACHE_STATION)
 		for e: Vector3 in emprise:
 			occupation.occuper(lieu_ + vers_plan(Vector2(e.x, e.y)), e.z)
 

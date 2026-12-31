@@ -5,15 +5,18 @@ extends RefCounted
 
 const ATTRACTION_DE: Dictionary = {"serre": "serre", "lunette": "lunette", "vol_blink": "pie", "cueillette": "cueillette"}
 const NOMS: Dictionary = {"serre": "La Serre", "lunette": "La Lunette", "pie": "La Pie", "cueillette": "La Cueillette"}
-const QUARTIERS: Dictionary = {"potager": "Le Potager", "observatoire": "L’Observatoire", "port": "Le Port", "verger": "Le Verger", "clairiere": "La Clairière"}
+const QUARTIERS: Dictionary = {"potager": "Le Potager", "observatoire": "L’Observatoire", "port": "Le Port", "verger": "Le Verger", "clairiere": "La Clairière",
+	"grue": "Le quai de la Grue", "lanternes": "Le quai des Lanternes", "caisses": "Le quai aux Caisses", "jetee": "La Jetée"}
 const REFLEXION: float = 4.5
 const REFLEXION_POMME: float = 2.6
 
 
 # ---------------------------------------------------------------- Citerne
 
-## Des pièces perdues coulent dans la Citerne, jusqu’à son maximum.
+## Des pièces perdues coulent dans la Citerne, jusqu’à son maximum. Sans Citerne, elles disparaissent.
 static func verser(demo: DemoPartie, jid: Variant, montant: int) -> Array:
+	if not demo.d.a_mecanique("citerne"):
+		return []
 	var verse: int = mini(montant, EconomieDemo.CITERNE_MAX - demo.citerne)
 	if verse <= 0:
 		return []
@@ -46,7 +49,7 @@ static func ouvrir_la_route(demo: DemoPartie, j: Dictionary, de: String, vers: S
 
 ## Sans de quoi payer, il n’y a qu’une route.
 static func routes(demo: DemoPartie, j: Dictionary, de: String, suites: PackedStringArray) -> PackedStringArray:
-	if int(j["pieces"]) >= EconomieDemo.TOURNESOL_PRIX and demo.ouverte("attractions"):
+	if int(j["pieces"]) >= EconomieDemo.TOURNESOL_PRIX and demo.ouverte(Evolution.palier_tournesol(demo.d)):
 		return suites
 	var res: PackedStringArray = PackedStringArray()
 	for s: String in suites:
@@ -57,7 +60,7 @@ static func routes(demo: DemoPartie, j: Dictionary, de: String, suites: PackedSt
 
 
 static func du_soir(demo: DemoPartie) -> bool:
-	return demo.tour >= EconomieDemo.debut_crepuscule(demo.tours_total)
+	return demo.tour >= EconomieDemo.debut_crepuscule(demo.tours_total, demo.d)
 
 
 # ---------------------------------------------------------------- Pousses
@@ -65,22 +68,39 @@ static func du_soir(demo: DemoPartie) -> bool:
 static func planter(demo: DemoPartie, j: Dictionary, cid: String) -> Array:
 	var evs: Array = []
 	var siennes: Array = demo.pousses.filter(func(p: Dictionary) -> bool: return p["joueurId"] == j["id"])
-	if siennes.size() >= EconomieDemo.POUSSES_PAR_JOUEUR:
+	var places: int = EconomieDemo.POUSSES_PAR_JOUEUR_DES_5 if Pousses.grandissent(demo.d) and demo.joueurs.size() >= 5 else EconomieDemo.POUSSES_PAR_JOUEUR
+	if siennes.size() >= places:
 		demo.pousses.erase(siennes[0])
 		evs.append(demo.ev("pousse", {"joueurId": j["id"], "caseId": siennes[0]["caseId"], "temps": "fanee"}))
-	demo.pousses.append({"caseId": cid, "joueurId": j["id"]})
+	demo.pousses.append({"caseId": cid, "joueurId": j["id"], "tour": demo.tour})
 	return evs + [demo.ev("pousse", {"joueurId": j["id"], "caseId": cid, "temps": "plantee"}),
 		demo.ev("objet_utilise", {"joueurId": j["id"], "objet": "graine", "effet": "%s plante une Graine." % j["pseudo"]})]
 
 
+## Un stade de plus à chaque tour de table. Sans âge, ou sur l’ancien plateau, elle ne grandit pas.
+static func stade(demo: DemoPartie, p: Dictionary) -> int:
+	return clampi(demo.tour - int(p["tour"]) + 1, 1, 3) if p.has("tour") and Pousses.grandissent(demo.d) else 2
+
+
+static func montant_peage(demo: DemoPartie, p: Dictionary) -> int:
+	var base: int = EconomieDemo.PEAGE_STADES[stade(demo, p) - 1] if p.has("tour") and Pousses.grandissent(demo.d) else EconomieDemo.PEAGE
+	return base * demo.facteur()
+
+
+## Comme `EtatPublic.plateau.pousses` : l’âge et le péage du moment, jamais le tour où on l’a plantée.
+static func pousses_publiques(demo: DemoPartie) -> Array:
+	return demo.pousses.map(func(p: Dictionary) -> Dictionary:
+		return {"caseId": p["caseId"], "joueurId": p["joueurId"], "stade": stade(demo, p), "peage": montant_peage(demo, p)})
+
+
 static func peut_planter(demo: DemoPartie, cid: String) -> bool:
-	return demo.type_case(cid) in ["bleue", "rouge"] and not demo.pousses.any(func(p: Dictionary) -> bool: return p["caseId"] == cid)
+	return demo.d.a_mecanique("pousses") and demo.d.a_case(cid) and demo.type_case(cid) in ["bleue", "rouge"] and not demo.pousses.any(func(p: Dictionary) -> bool: return p["caseId"] == cid)
 
 
 static func peage(demo: DemoPartie, j: Dictionary, cid: String) -> Array:
 	for p: Dictionary in demo.pousses:
 		if p["caseId"] == cid and p["joueurId"] != j["id"]:
-			var montant: int = mini(int(j["pieces"]), EconomieDemo.PEAGE * demo.facteur())
+			var montant: int = mini(int(j["pieces"]), montant_peage(demo, p))
 			if montant > 0:
 				return [demo.ev("peage", {"joueurId": j["id"], "proprietaireId": p["joueurId"], "caseId": cid, "montant": montant})] \
 					+ demo._transferer(j, demo.joueur(p["joueurId"]), montant, "Pousse")
@@ -91,7 +111,7 @@ static func peage(demo: DemoPartie, j: Dictionary, cid: String) -> Array:
 
 static func adversaire(demo: DemoPartie, j: Dictionary) -> Dictionary:
 	var riche: Dictionary = {}
-	if demo.d.type_case(str(j["position"])) == "depart" or not demo.ouverte("attractions"):
+	if demo.d.type_case(str(j["position"])) == "depart" or not demo.ouverte(Evolution.palier_duels(demo.d)):
 		return riche
 	for o: Dictionary in demo.joueurs:
 		if o["id"] != j["id"] and o["position"] == j["position"] and (riche.is_empty() or int(o["pieces"]) > int(riche["pieces"])):
@@ -151,7 +171,9 @@ static func options(demo: DemoPartie, j: Dictionary, id: String) -> Array:
 	match id:
 		"serre":
 			var plein: String = "Tes %d places sont prises" % EconomieDemo.INVENTAIRE_MAX if int(j["nbObjets"]) >= EconomieDemo.INVENTAIRE_MAX else ""
-			return [_option({"id": "graine", "libelle": "Une Graine", "detail": "Qui passe sur ta Pousse te paie", "prix": EconomieDemo.PRIX_GRAINE},
+			var tarif: Array = (EconomieDemo.PEAGE_STADES if Pousses.grandissent(demo.d) else [EconomieDemo.PEAGE]).map(func(n: int) -> int: return n * demo.facteur())
+			var detail: String = ", puis ".join([Recit.n_pieces(tarif[0])] + tarif.slice(1).map(func(n: int) -> String: return str(n)))
+			return [_option({"id": "graine", "libelle": "Une Graine", "detail": "Qui passe sur ta Pousse te paie %s" % detail, "prix": EconomieDemo.PRIX_GRAINE},
 				plein if plein != "" else _manque(j, EconomieDemo.PRIX_GRAINE))]
 		"lunette":
 			var res: Array = []
@@ -281,9 +303,19 @@ static func _garder(demo: DemoPartie, j: Dictionary, c: Dictionary) -> Array:
 
 # ---------------------------------------------------------------- captures
 
+const MECANIQUE_DU_MOMENT: Dictionary = {
+	"tournesol": "tournesol", "citerne": "citerne", "citerne_perte": "citerne", "lunette": "lunette", "cueillette": "cueillette",
+	"cueillette_vereuse": "cueillette", "pousse": "pousses", "peage": "pousses",
+}
+
+
 ## Un seul moment (`--moment=tournesol`, `citerne`, `serre`, `lunette`, `pie`, `pie_blink`, `cueillette`, `cueillette_vereuse`,
 ## `pousse`, `peage`, `duel`, `duel_egalite`, `crepuscule`, `manche`). Faux si ce n’en est pas un.
 static func moment(demo: DemoPartie, lequel: String) -> bool:
+	var mecanique: String = str(MECANIQUE_DU_MOMENT.get(lequel, ""))
+	if mecanique != "" and not demo.d.a_mecanique(mecanique):
+		push_warning("%s n’a pas « %s »" % [demo.d.nom, mecanique])
+		return true
 	var j: Dictionary = demo.joueur(demo.actif)
 	var autre: Dictionary = demo.joueurs[0] if demo.joueurs[0] != j else demo.joueurs[1]
 	j["pieces"] = maxi(int(j["pieces"]), 24)
@@ -336,7 +368,7 @@ static func moment(demo: DemoPartie, lequel: String) -> bool:
 			await demo.lot(planter(demo, j, str(j["position"])))
 		"peage":
 			var cid: String = _case_a_planter(demo)
-			demo.pousses.append({"caseId": cid, "joueurId": autre["id"]})
+			demo.pousses.append({"caseId": cid, "joueurId": autre["id"], "tour": demo.tour - 2})    # deux tours plus tard : une citrouille
 			j["position"] = str(demo._reculer(cid, 2)[-1])
 			await demo.tour_de(demo.actif, 4)
 		"duel", "duel_egalite":
@@ -349,7 +381,7 @@ static func moment(demo: DemoPartie, lequel: String) -> bool:
 			demo.etape = "fin"
 			demo.publier_etat()
 		"crepuscule":
-			demo.tour = EconomieDemo.debut_crepuscule(demo.tours_total)
+			demo.tour = EconomieDemo.debut_crepuscule(demo.tours_total, demo.d)
 			demo.actif = ""
 			demo.etape = ""
 			demo.publier_etat()
@@ -359,17 +391,18 @@ static func moment(demo: DemoPartie, lequel: String) -> bool:
 	return true
 
 
-## Une case bleue de l’anneau, avec deux cases ordinaires avant elle.
+## Une case bleue ou rouge de l’anneau, libre : celles des captures d’abord, sinon la première venue.
 static func _case_a_planter(demo: DemoPartie) -> String:
-	for cid: String in ["P10", "P11", "P19", "P20", "P29", "P05"]:
-		if peut_planter(demo, cid) and cid != demo.case_blink:
+	for cid: String in PackedStringArray(["P10", "P11", "P19", "P20", "P29", "P05"]) + demo.d.ordre_ids:
+		var libre: bool = not demo.pousses.any(func(p: Dictionary) -> bool: return p["caseId"] == cid)
+		if libre and cid != demo.case_blink and demo.d.a_case(cid) and demo.type_case(cid) in ["bleue", "rouge"]:
 			return cid
 	return "P10"
 
 
 ## Le pion arrive en marchant, fait halte, puis finit son lancer.
 static func _venir(demo: DemoPartie, j: Dictionary, id: String, choix: Array) -> void:
-	for cid: String in demo.d.ordre_ids:
+	for cid: String in PackedStringArray([str(j["position"])]) + demo.d.ordre_ids:    # `--case=P12` : la seconde Serre
 		if ATTRACTION_DE.get(demo.d.type_case(cid), "") == id:
 			j["position"] = str(demo._reculer(cid, 1)[-1])
 			demo.joueurs[2]["position"] = demo.d.suivants(cid)[0]    # un voisin sur la case d’après, comme en vraie partie

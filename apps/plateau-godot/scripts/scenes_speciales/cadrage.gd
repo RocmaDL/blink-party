@@ -34,6 +34,16 @@ static func libre(titre: bool = false, panneau: bool = false, taille: Vector2 = 
 	return zone
 
 
+## Ce qui reste sous le titre affiché, à droite des scores. La carte vedette s’efface pendant un titre : sa place est libre.
+static func sous_le_titre(plateau: Plateau) -> Rect2:
+	var ecran: Vector2 = plateau.get_viewport().get_visible_rect().size
+	var zone: Rect2 = ZoneEcran.action(ecran)
+	if plateau.interface.cartes.visible:    # dépliée, la colonne est plus large que la place qu’on lui garde
+		zone = zone.grow_side(SIDE_LEFT, minf(zone.position.x - plateau.interface.cartes.rect().end.x - ZoneEcran.ECART, 0.0))
+	var haut: float = plateau.interface.bas_du_titre() + ZoneEcran.ECART
+	return Rect2(zone.position.x, haut, zone.size.x, ecran.y - ZoneEcran.MARGE_BAS - haut)
+
+
 ## Bord gauche du panneau de droite. Le téléphone montré dans le coin le repousse vers la gauche.
 static func gauche_panneau(taille: Vector2 = ZoneEcran.TAILLE_REF) -> float:
 	var droite: float = taille.x - ZoneEcran.MARGE_X

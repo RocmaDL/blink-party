@@ -1,12 +1,18 @@
 class_name Plateau
 extends Node3D
-## Scène principale : le plateau (place de départ, 78 cases en cinq quartiers, trois navettes), les pions,
+## Scène principale : le plateau (place de départ, cases, quartiers, navettes s’il en a), les pions,
 ## le dé, la caméra et l’interface. Cette classe construit et expose la vue ; les animations
 ## d’événements sont dans `AnimateurPlateau`, l’état dans `EtatPlateau`.
+##
+## Quel plateau : celui de la partie (`etat.plateau.id`, voir `changer_plateau`) ; en attendant, `--plateau=<id>` ou le Potager.
+## Son habit vient de `ThemePlateau`, ses règles de ses données.
 
 signal construit
+## L’ancien plateau vient d’être retiré, la construction du nouveau commence.
+signal chantier
 
-const CHEMIN_PLATEAU: String = "res://donnees/potager-saturne.json"
+## Celui d’une partie neuve, avant que le serveur ne dise le sien (`PLATEAU_PAR_DEFAUT` dans `packages/shared`).
+const PLATEAU_PAR_DEFAUT: String = "potager"
 const SCENE_CASE: PackedScene = preload("res://scenes/plateau/CasePlateau.tscn")
 const SCENE_PION: PackedScene = preload("res://scenes/pion/Pion.tscn")
 const SCENE_DE: PackedScene = preload("res://scenes/de/De3D.tscn")
@@ -15,16 +21,6 @@ const SCENE_QUAI: PackedScene = preload("res://scenes/lobby/Quai.tscn")
 const QuaiSceneScript = preload("res://scripts/lobby/quai.gd")
 const Lumiere = preload("res://scripts/outils/lumiere.gd")
 const Occupation = preload("res://scripts/plateau/occupation.gd")
-const QUARTIERS: Dictionary = {
-	"potager": preload("res://scenes/quartiers/Potager.tscn"),
-	"observatoire": preload("res://scenes/quartiers/Observatoire.tscn"),
-	"port": preload("res://scenes/quartiers/Port.tscn"),
-	"verger": preload("res://scenes/quartiers/Verger.tscn"),
-	"clairiere": preload("res://scenes/quartiers/Clairiere.tscn"),
-}
-## Angle de caméra par quartier (la caméra est à l’intérieur de la boucle). La Clairière se regarde comme le Potager,
-## d’où l’on vient par la Serre : l’Observatoire est à droite, le Verger à gauche, le Tournesol et la Citerne au fond.
-const YAW_QUARTIER: Dictionary = {"potager": 0.0, "observatoire": -90.0, "port": 180.0, "verger": 90.0, "clairiere": 0.0}
 const HAUT_CASE: float = 0.25
 ## Cadrage du départ : distance pour huit joueurs, largeur (m) qu’on voit alors dans la zone d’action, largeur
 ## minimale à cadrer (l’arche), élévation, point regardé par rapport au milieu de la rangée.
@@ -47,6 +43,11 @@ const COULEURS_JOUEUR: Dictionary = {
 	"mandarine": Color("FFA114"), "lagon": Color("3FE6E6"), "rose": Color("F7699F"), "lune": Color("F4F1E4"),
 }
 
+## Plateau en place, ou en construction. À fixer avant d’entrer dans l’arbre pour en choisir un autre que celui des options.
+var id_plateau: String = ""
+var theme: ThemePlateau
+## +1 à chaque plateau commencé : ce qui attendait la fin de l’ancien se reconnaît à cela, et s’arrête.
+var construction: int = 0
 var donnees: DonneesPlateau
 var terrain: Terrain
 var chemins: Chemins
@@ -85,6 +86,8 @@ var _case_ouverte: String = ""      # case où les pions se sont écartés pour 
 var _marqueur_blink: MarqueurBlink
 var _yaw_derniere_case: float = 0.0
 var _racine_decor: Node3D
+var _cible_initiale: Node3D
+var _demande: String = ""           # dernier plateau demandé, même inconnu : on n’avertit qu’une fois
 ## Demandés avant la fin de la construction : appliqués dès que le plateau existe.
 var _cote_tournesol: String = "est"
 var _total_citerne: int = 10
@@ -112,16 +115,15 @@ func _ready() -> void:
 	progressif = progressif or _mode_pont(args)
 	Tranches.synchrone = not progressif
 	Tranches.commencer()
-	donnees = DonneesPlateau.charger(CHEMIN_PLATEAU)
+	_demande = id_plateau if id_plateau != "" else plateau_demande(args)
+	_choisir(ThemePlateau.pour(_demande))
 	Pont.etat_recu.connect(_lire_navettes_par_tour)    # avant `Partie`, qui applique le même état
 	_tc("donnees")
 	_environnement()
 	_tc("environnement")
 	# Ce qui sert dès le lobby (interface, pions, caméra, quai) se construit tout de suite ;
 	# le plateau lui-même (`_construire_plateau`) vient après, par tranches, tant que le quai est seul visible.
-	_racine_decor = Node3D.new()
-	_racine_decor.name = "Decor"
-	add_child(_racine_decor)
+	_nouvelle_racine()
 	interface = SCENE_INTERFACE.instantiate() as Interface
 	add_child(interface)
 	de = SCENE_DE.instantiate() as De3D
@@ -152,6 +154,92 @@ func _ready() -> void:
 	print("[plateau] construit en %d ms, %d noeuds" % [Time.get_ticks_msec() - t0, get_tree().get_node_count()])
 
 
+# ---------------------------------------------------------------- choix du plateau
+
+## Plateau demandé par les options (`--plateau=<id>`), sinon celui d’une partie neuve.
+static func plateau_demande(args: PackedStringArray) -> String:
+	for a: String in args:
+		if a.begins_with("--plateau=") and a != "--plateau=":
+			return a.trim_prefix("--plateau=")
+	return PLATEAU_PAR_DEFAUT
+
+
+func _choisir(t: ThemePlateau) -> void:
+	theme = t
+	id_plateau = t.id
+	donnees = DonneesPlateau.charger(t.fichier)
+	construction += 1
+
+
+func _nouvelle_racine() -> void:
+	_racine_decor = Node3D.new()
+	_racine_decor.name = "Decor"
+	add_child(_racine_decor)
+
+
+## Passe à un autre plateau, même si celui d’avant n’est pas fini de construire : rien n’en reste. Tant que le quai (lobby) est à
+## l’écran, le nouveau se bâtit par tranches ; sinon, d’un trait. `construit` signale la fin. Sans effet si c’est déjà lui.
+func changer_plateau(id: String) -> void:
+	if id == "" or id == _demande:
+		return
+	_demande = id
+	var suivant: ThemePlateau = ThemePlateau.pour(id)
+	if suivant.id == id_plateau:
+		return
+	_vider()
+	var paliers: Variant = donnees.nouveautes
+	_choisir(suivant)
+	donnees.nouveautes = paliers    # le plateau neuf naît avec ses cases fermées, l’état qui suit dira les siennes
+	_lumiere_du_soir.regler_ciel(theme.ciel())
+	progressif = quai.visible
+	Tranches.synchrone = not progressif
+	OutilsMesh.garder_copies()
+	chantier.emit()
+	_vue_initiale()
+	_racine_decor.visible = not quai.visible
+	if progressif:
+		_construire_apres_quai()
+		return
+	Tranches.commencer()
+	_construire_plateau()
+
+
+## Retire l’ancien plateau. Il quitte l’arbre tout de suite et disparaît un peu plus tard : les étapes de construction qui
+## attendaient l’image suivante doivent le voir parti pour s’arrêter (voir `Tranches.ceder`).
+func _vider() -> void:
+	MarquesEvenement.actualiser(self, {})
+	complet = false
+	remove_child(_racine_decor)
+	get_tree().create_timer(0.1).timeout.connect(_racine_decor.queue_free)
+	_nouvelle_racine()
+	OmbresPeintes.oublier()
+	terrain = null
+	chemins = null
+	navettes = null
+	place_depart = null
+	fleches = null
+	pousses = null
+	baches = null
+	_marqueur_blink = null
+	quartiers = {}
+	cases = {}
+	_sur_case = {}
+	for p: Pion in pions.values():
+		p.case_id = ""
+	_case_ouverte = ""
+	case_blink = ""
+	navette_ouverte = 0
+	_yaw_derniere_case = 0.0
+	_cote_tournesol = "est"
+	_total_citerne = 10
+	_liste_pousses = []
+	camera.volumes = []
+	if _soir:
+		crepuscule(false, 0.0)
+
+
+# ---------------------------------------------------------------- construction
+
 ## Vrai quand la page Next pilote le plateau : le quai s’affiche d’abord, le plateau se construit ensuite.
 func _mode_pont(args: PackedStringArray) -> bool:
 	if args.has("--sans-partie"):
@@ -164,7 +252,7 @@ func _mode_pont(args: PackedStringArray) -> bool:
 ## lointain, Blink, flèches. Coroutine : voir `Tranches` (en mode synchrone, elle ne suspend jamais).
 func _construire_plateau() -> void:
 	var t0: int = Time.get_ticks_msec()
-	terrain = Terrain.new()
+	terrain = theme.nouveau_terrain()
 	terrain.name = "Terrain"
 	_racine_decor.add_child(terrain)
 	await terrain.construire(donnees)
@@ -176,11 +264,12 @@ func _construire_plateau() -> void:
 	_racine_decor.add_child(chemins)
 	await chemins.construire(donnees, terrain)
 	_tc("chemins")
-	navettes = Navettes.new()
-	navettes.name = "Navettes"
-	_racine_decor.add_child(navettes)
-	await navettes.construire(donnees, terrain)
-	afficher_navette_ouverte(navette_ouverte)
+	if donnees.a_mecanique("navettes"):
+		navettes = Navettes.new()
+		navettes.name = "Navettes"
+		_racine_decor.add_child(navettes)
+		await navettes.construire(donnees, terrain)
+		afficher_navette_ouverte(navette_ouverte)
 	place_depart = PlaceDepart.new()
 	place_depart.name = "PlaceDepart"
 	_racine_decor.add_child(place_depart)
@@ -188,18 +277,19 @@ func _construire_plateau() -> void:
 	_colorer_depart()
 	_tc("navettes")
 	var occupation: Occupation = Occupation.new()
-	await occupation.preparer(donnees, terrain, _angle_quartier, camera.distance_suivi, camera.elevation_suivi_deg, camera.decalage_regard)
+	await occupation.preparer(donnees, terrain, donnees.angle, camera.distance_suivi, camera.elevation_suivi_deg, camera.decalage_regard)
 	_reserver_places(occupation)
 	var coeur: String = donnees.case_de_type("citerne")
 	if coeur != "":
 		var c: Vector3 = donnees.position_case(coeur)
 		occupation.attribuer(donnees.quartier(coeur), Vector2(c.x, c.z), QuartierClairiere.RAYON_RESERVE)
 	_tc("occupation")
-	for q: String in QUARTIERS.keys():
-		var inst: Quartier = (QUARTIERS[q] as PackedScene).instantiate() as Quartier
+	var scenes: Dictionary = theme.quartiers()
+	for q: String in scenes:
+		var inst: Quartier = (load(str(scenes[q])) as PackedScene).instantiate() as Quartier
 		inst.name = q.capitalize()
 		_racine_decor.add_child(inst)
-		await inst.preparer(q, donnees, terrain, occupation, float(YAW_QUARTIER[q]))
+		await inst.preparer(q, donnees, terrain, occupation)
 		quartiers[q] = inst
 	_tc("attractions et Stations")
 	for q: String in quartiers:
@@ -210,14 +300,15 @@ func _construire_plateau() -> void:
 	_racine_decor.add_child(baches)
 	baches.preparer(quartiers.values())
 	_bacher()
-	pousses = Pousses.new()
-	pousses.name = "Pousses"
-	_racine_decor.add_child(pousses)
-	pousses.construire(donnees, terrain, _angle_quartier)
+	if donnees.a_mecanique("pousses"):
+		pousses = Pousses.new()
+		pousses.name = "Pousses"
+		_racine_decor.add_child(pousses)
+		pousses.construire(donnees, terrain, donnees.angle)
 	tourner_tournesol(_cote_tournesol, 0.0)
 	afficher_citerne(_total_citerne, false)
 	poser_pousses(_liste_pousses)
-	var lointain: DecorLointain = DecorLointain.new()
+	var lointain: DecorLointain = theme.nouveau_lointain()
 	lointain.name = "Lointain"
 	_racine_decor.add_child(lointain)
 	await lointain.construire(donnees.centre(), _rng_decor())
@@ -236,11 +327,6 @@ func _construire_plateau() -> void:
 	construit.emit()
 
 
-## Angle de la caméra de suivi sur une case posée au sol (sans toucher à l’angle courant, voir `yaw_pour_case`).
-func _angle_quartier(case_id: String) -> float:
-	return float(YAW_QUARTIER.get(donnees.quartier(case_id), 0.0))
-
-
 ## Places que le décor doit laisser vides (centre dans le plan, rayon en mètres) : l’estrade de départ, avec l’arche
 ## derrière et le premier pas devant, et chaque quai avec sa rampe et sa passerelle.
 func _reserver_places(occupation: Occupation) -> void:
@@ -256,14 +342,20 @@ func _reserver_places(occupation: Occupation) -> void:
 				occupation.reserver(c.lerp(Vector2(arret.x, arret.z), 0.55), 1.2)
 
 
-## Laisse le quai se dessiner (et le message `pret` partir), puis construit le plateau par tranches.
+## Laisse le quai se dessiner (et le message `pret` partir), puis construit le plateau par tranches. S’arrête si le plateau change
+## pendant une attente : un autre appel s’occupe déjà du nouveau.
 func _construire_apres_quai() -> void:
+	var numero: int = construction
 	for _i: int in range(4):
 		if Tranches.synchrone:
 			break
 		await get_tree().process_frame
+		if construction != numero:
+			return
 	if not Tranches.synchrone:
 		await Prechauffage.lancer(_racine_decor, camera)
+		if construction != numero:
+			return
 		_tc("prechauffage")
 	Tranches.commencer()
 	await _construire_plateau()
@@ -400,7 +492,7 @@ func _lancer_demo(args: PackedStringArray) -> void:
 
 
 ## Captures du décor vivant (option `--fixe --apercu=ouest,citerne40,pousses,soir`) : route du Tournesol, total de la
-## Citerne, seize Pousses de huit couleurs, crépuscule.
+## Citerne, seize Pousses de huit couleurs (`stades` : une par case, aux trois âges), crépuscule.
 func _apercu(quoi: PackedStringArray) -> void:
 	for mot: String in quoi:
 		if mot in Tournesol.ANGLES:
@@ -420,6 +512,12 @@ func _apercu(quoi: PackedStringArray) -> void:
 				if donnees.type_case(cid) in ["bleue", "rouge"] and liste.size() < 16 and hash(cid) % 5 < 2:
 					liste.append({"caseId": cid, "couleur": teintes[liste.size() % teintes.size()]})
 			poser_pousses(liste)
+		elif mot == "stades":    # semis, pousse, citrouille côte à côte, puis les mêmes pour le joueur suivant
+			var trois: Array = []
+			for cid: String in donnees.ordre_ids:
+				if donnees.type_case(cid) in ["bleue", "rouge"]:
+					trois.append({"caseId": cid, "couleur": COULEURS_JOUEUR.values()[floori(trois.size() / 3.0) % COULEURS_JOUEUR.size()], "stade": trois.size() % 3 + 1})
+			poser_pousses(trois)
 
 
 ## Démonstration du cadrage du dé (option `--fixe --actif=<id> --de`, avec `--video`) : un lancer toutes les 4 s.
@@ -448,6 +546,8 @@ func _boucle_marche(act: String, pas: int) -> void:
 ## Volumes hauts (quais, vaisseaux) que la caméra de suivi doit éviter, présents ou non : un vaisseau peut arriver.
 func volumes_camera() -> Array[AABB]:
 	var res: Array[AABB] = []
+	if navettes == null:
+		return res
 	for n: Node in navettes.find_children("*", "MeshInstance3D", true, false):
 		var m: MeshInstance3D = n as MeshInstance3D
 		if m.mesh == null:
@@ -484,6 +584,7 @@ func _environnement() -> void:
 	_lumiere_du_soir.name = "Crepuscule"
 	add_child(_lumiere_du_soir)
 	_lumiere_du_soir.preparer(soleil, mat)
+	_lumiere_du_soir.regler_ciel(theme.ciel())
 
 
 func _demo_lobby() -> void:
@@ -564,12 +665,13 @@ func _construire_cases() -> void:
 	racine.name = "Cases"
 	_racine_decor.add_child(racine)
 	for cid: String in donnees.ordre_ids:
-		await Tranches.ceder(self)
+		await Tranches.ceder(racine)
 		var c: CasePlateau = SCENE_CASE.instantiate() as CasePlateau
 		c.name = cid
 		racine.add_child(c)
 		if cid != donnees.depart:    # l’estrade (`PlaceDepart`) tient lieu de case de départ
-			c.configurer(donnees.type_visible(cid), float(YAW_QUARTIER.get(donnees.quartier(cid), 0.0)))
+			c.montrer_soir(_soir)    # le soir a pu tomber pendant la construction
+			c.configurer(donnees.type_visible(cid), donnees.angle(cid))
 		c.position = donnees.position_case(cid)
 		cases[cid] = c
 
@@ -583,6 +685,9 @@ func _construire_blink() -> void:
 
 
 func _vue_initiale() -> void:
+	var large: Dictionary = theme.vue_ensemble()
+	camera.distance_ensemble = large["distance"]
+	camera.decalage_ensemble = large["decalage"]
 	var vue: String = "suivi"
 	var cible_id: String = "P03"
 	for arg: String in OS.get_cmdline_user_args():
@@ -597,12 +702,15 @@ func _vue_initiale() -> void:
 		camera.regler_yaw(float(_arg_valeur("--yaw", "0")))
 		camera.ensemble(donnees.centre())
 	else:
-		var cible: Node3D = Node3D.new()
-		cible.position = donnees.position_case(cible_id)
-		add_child(cible)
+		if _cible_initiale == null:
+			_cible_initiale = Node3D.new()
+			add_child(_cible_initiale)
+		if not donnees.a_case(cible_id):
+			cible_id = donnees.depart
+		_cible_initiale.position = donnees.position_case(cible_id)
 		if not _a_arg("--yaw"):
 			camera.regler_yaw(yaw_pour_case(cible_id))
-		camera.suivre(cible)
+		camera.suivre(_cible_initiale)
 	camera.snap()
 	if _a_arg("--mesure"):
 		call_deferred("_mesurer_cases")
@@ -652,8 +760,7 @@ func yaw_pour_case(case_id: String) -> float:
 		return _yaw_derniere_case
 	if donnees.navette_de_case(case_id) != 0:
 		return _yaw_derniere_case      # sur une navette : on garde l’angle du départ
-	var q: String = donnees.quartier(case_id)
-	_yaw_derniere_case = float(YAW_QUARTIER.get(q, 0.0))
+	_yaw_derniere_case = donnees.angle(case_id)
 	return _yaw_derniere_case
 
 
@@ -662,7 +769,7 @@ func yaw_pour_case(case_id: String) -> float:
 func afficher_navette_ouverte(numero: int) -> void:
 	navette_ouverte = numero
 	donnees.navettes_ouvertes.clear()
-	if numero > 0 and Evolution.ouverte("navettes", donnees.nouveautes):    # avant leur palier, elles restent au hangar
+	if numero > 0 and Evolution.active("navettes", donnees.nouveautes, donnees):    # avant leur palier, elles restent au hangar
 		for i: int in range(mini(navettes_par_tour, donnees.navettes.size())):
 			donnees.navettes_ouvertes.append((numero - 1 + i) % donnees.navettes.size() + 1)
 	if navettes != null:
@@ -683,8 +790,8 @@ func montrer_nouveautes(ouvertes: Variant) -> void:
 
 func _bacher() -> void:
 	if baches != null:
-		for cle: String in ["boutique", "attractions"]:
-			baches.montrer(cle, not Evolution.ouverte(cle, donnees.nouveautes))
+		for cle: String in baches.cles():
+			baches.montrer(cle, not Evolution.active(cle, donnees.nouveautes, donnees))
 
 
 ## Le serveur dit combien de navettes sont ouvertes (`plateau.navettesOuvertes` ; les trois pendant le tour d’un
@@ -698,12 +805,27 @@ func _lire_navettes_par_tour(etat: Dictionary) -> void:
 
 ## Attraction posée près de sa case : « serre », « lunette », « pie », « cueillette », « citerne », « tournesol ». Le nœud
 ## est au pied du modèle, son avant (+Z) vers la caméra ; ce qui bouge dedans a un nom (voir CLAUDE.md, « Attractions »).
-## null si le plateau n’est pas construit ou si l’attraction n’existe pas.
-func ancre_attraction(id: String) -> Node3D:
+## null si le plateau n’est pas construit ou si l’attraction n’existe pas. Le Potager a deux Serres : `pres_de` prend la plus
+## proche de ce point ; sans lui, c’est la première.
+func ancre_attraction(id: String, pres_de: Vector3 = Vector3.INF) -> Node3D:
+	var choisie: Node3D = null
 	for q: Quartier in quartiers.values():
-		if q.attractions.has(id):
-			return q.attractions[id]
-	return null
+		if not q.attractions.has(id):
+			continue
+		var ancre: Node3D = q.attractions[id]
+		if not pres_de.is_finite():
+			return ancre
+		if choisie == null or pres_de.distance_to(ancre.global_position) < pres_de.distance_to(choisie.global_position):
+			choisie = ancre
+	return choisie
+
+
+## L’attraction où se trouve ce joueur : celle qui borde sa case.
+func attraction_du_joueur(id: String, joueur: String) -> Node3D:
+	var pion: Pion = pions.get(joueur) as Pion
+	if pion == null:
+		return ancre_attraction(id)
+	return ancre_attraction(id, donnees.position_case(pion.case_id) if donnees.a_case(pion.case_id) else pion.global_position)
 
 
 ## Le Grand Tournesol pivote vers « est » ou « ouest » : cette route s’allume, l’autre se ferme. `duree` 0 : tout de suite.
@@ -726,11 +848,11 @@ func afficher_citerne(total: int, anime: bool) -> void:
 
 
 ## Une Pousse à la couleur de son propriétaire, au bord de la case.
-func planter_pousse(case_id: String, couleur: Color, anime: bool) -> void:
+func planter_pousse(case_id: String, couleur: Color, anime: bool, stade: int = 2) -> void:
 	if pousses != null:
-		pousses.planter(case_id, couleur, anime)
+		pousses.planter(case_id, couleur, anime, stade)
 	else:
-		_liste_pousses.append({"caseId": case_id, "couleur": couleur})
+		_liste_pousses.append({"caseId": case_id, "couleur": couleur, "stade": stade})
 
 
 func faner_pousse(case_id: String, anime: bool) -> void:
@@ -740,22 +862,32 @@ func faner_pousse(case_id: String, anime: bool) -> void:
 		_liste_pousses = _liste_pousses.filter(func(p: Dictionary) -> bool: return str(p.get("caseId", "")) != case_id)
 
 
-## Toutes les Pousses d’un coup, sans animation. Chaque élément : `caseId`, et `couleur` (Color) ou `joueurId`, comme dans
-## `EtatPublic.plateau.pousses`.
-func poser_pousses(liste: Array) -> void:
+## Toutes les Pousses d’un coup. Chaque élément : `caseId`, `stade`, et `couleur` (Color) ou `joueurId`, comme dans
+## `EtatPublic.plateau.pousses`. `anime` : celles qui ont pris un stade grandissent sous nos yeux.
+func poser_pousses(liste: Array, anime: bool = false) -> void:
 	var completes: Array = []
 	for p: Dictionary in liste:
 		var teinte: Variant = p.get("couleur", joueur(str(p.get("joueurId", ""))).get("couleur"))
-		completes.append({"caseId": str(p.get("caseId", "")), "couleur": teinte if teinte is Color else Color.WHITE})
+		completes.append({"caseId": str(p.get("caseId", "")), "couleur": teinte if teinte is Color else Color.WHITE, "stade": int(p.get("stade", 2))})
 	_liste_pousses = completes
 	if pousses != null:
-		pousses.poser(completes)
+		pousses.poser(completes, anime)
 
 
-## Le soir tombe (dernier quart de la partie), ou le jour revient. `duree` 0 : tout de suite.
+## Le soir tombe (dernier quart de la partie), ou le jour revient. `duree` 0 : tout de suite. Avec une durée, les cases
+## bleues et rouges se retournent en cascade, du centre vers les bords, et montrent le montant du soir.
 func crepuscule(oui: bool, duree: float) -> void:
 	_soir = oui
 	_lumiere_du_soir.basculer(oui, duree)
+	var centre: Vector3 = donnees.centre()
+	var loin: float = 0.001
+	for cid: String in cases:
+		loin = maxf(loin, (cases[cid] as CasePlateau).position.distance_to(centre))
+	var etale: float = maxf(0.0, duree - CasePlateau.DUREE_RETOURNEMENT)
+	for cid: String in cases:
+		if cid != donnees.depart:
+			var c: CasePlateau = cases[cid]
+			c.montrer_soir(oui, duree > 0.0, etale * c.position.distance_to(centre) / loin)
 
 
 ## Vrai quand le soir est tombé, ou qu’il tombe.
@@ -763,9 +895,9 @@ func fait_soir() -> bool:
 	return _soir
 
 
-## Le ciel rougit pour le Chaos, puis revient à son heure.
-func ciel_rouge(oui: bool, duree: float) -> void:
-	_lumiere_du_soir.rougir(oui, duree)
+## Le ciel rougit pour le Chaos (ou prend la `teinte` demandée), puis revient à son heure.
+func ciel_rouge(oui: bool, duree: float, teinte: Dictionary = Crepuscule.CHAOS) -> void:
+	_lumiere_du_soir.rougir(oui, duree, teinte)
 
 
 func placer_blink(case_id: String) -> void:
@@ -774,6 +906,8 @@ func placer_blink(case_id: String) -> void:
 	if cases.has(case_id):
 		(cases[case_id] as CasePlateau).montrer_blink(true)
 	case_blink = case_id
+	if _marqueur_blink == null:
+		return    # plateau en construction : l’état qui suit sa fin le posera
 	if not donnees.a_case(case_id):
 		_marqueur_blink.visible = false
 		return
@@ -790,6 +924,8 @@ func marqueur_blink() -> Node3D:
 
 
 func montrer_choix_route(case_id: String, directions: PackedStringArray) -> void:
+	if fleches == null:
+		return
 	var pion: Pion = pions.get(actif_id) as Pion
 	if not donnees.a_case(case_id) or pion == null:
 		fleches.cacher()
@@ -810,7 +946,8 @@ func montrer_choix_route(case_id: String, directions: PackedStringArray) -> void
 
 
 func cacher_choix_route() -> void:
-	fleches.cacher()
+	if fleches != null:
+		fleches.cacher()
 
 
 # ---------------------------------------------------------------- pions

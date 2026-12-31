@@ -1,9 +1,8 @@
 class_name SceneStation
 extends SceneSpeciale
 ## La Station est ouverte : la caméra quitte le plateau pour l’étal, où toute la table voit les objets, leur prix et ce qu’ils font.
-## L’objet que l’acheteur regarde sur son téléphone (`regarde`) vient au premier plan, avec son nom et sa phrase ; tant qu’il n’en
-## regarde aucun, l’ardoise les présente un à un. Aucune minuterie : il attend devant le comptoir, tranquille.
-## L’inventaire est secret : la télé ne montre jamais l’objet acheté, seulement un paquet (`livrer`).
+## L’ardoise les présente un à un, toujours au même rythme. Aucune minuterie : l’acheteur attend devant le comptoir, tranquille.
+## L’achat est secret : rien ici ne dépend de ce que l’acheteur regarde ou choisit, et la télé ne montre qu’un paquet (`livrer`).
 ##
 ## C’est un vrai lieu, loin au-dessus du plateau, avec sa propre caméra : même soleil dans tous les quartiers, et le
 ## plateau, hors champ, n’est plus dessiné. Modèles : `outils/blender/objets.py` ; les ancres disent où tout se pose.
@@ -26,7 +25,7 @@ const OBJETS: Dictionary = {
 	"peau_de_banane": ["Peau de banane", "Piège une case", "Piège 3 à 6 cases devant un joueur\u00A0: 5 pièces perdues."],
 	"echangeur": ["Échangeur de places", "Échange 2 places", "Échange ta place avec celle d’un joueur."],
 	"bouclier": ["Bouclier", "Pare un objet", "Pare le premier objet qui te vise, jusqu’à ton prochain tour."],
-	"graine": ["Graine", "Plante un péage", "Plante une Pousse sur ta case\u00A0: les autres y paient 5\u00A0pièces."],    # vendue à la Serre seulement
+	"graine": ["Graine", "Plante un péage", "Plante une Pousse sur ta case\u00A0: les autres paient pour y passer."],    # vendue à la Serre seulement
 }
 
 const PLACES: int = 9
@@ -42,17 +41,11 @@ const ECHELLE_OBJET: float = 0.98
 const ECHELLE_CLIENT: float = 1.1
 ## Temps passé sur chaque objet à la portée de l’acheteur (s).
 const PRESENTATION: float = 3.2
-## L’objet regardé : distance à la caméra (m), place de son milieu à l’écran, taille, et temps pour venir (s).
-const PRES: float = 7.4
-const PLACE_REGARDE: Vector2 = Vector2(800, 470)
-const ECHELLE_REGARDE: float = 1.5
-const VENUE_S: float = 0.35
 const GROUPE: StringName = &"station"
 
 var offres: Array[Dictionary] = []    # {objet, prix, avant, stock, portee}
 var bourse: int = 0
 var en_vue: int = -1                  # place de l’objet présenté sur l’ardoise
-var regarde: int = -1                 # place de l’objet que l’acheteur regarde, −1 s’il n’en regarde aucun
 
 var _racine: Node3D
 var _camera: Camera3D
@@ -63,8 +56,6 @@ var _textes: StationTextes
 var _volet: StationVolet
 var _t: float = 0.0
 var _depuis: float = 0.0
-var _avances: Array[float] = []       # 0 : sur l’étal ; 1 : au premier plan
-var _voile: MeshInstance3D
 var _ferme: bool = false
 
 
@@ -101,7 +92,6 @@ func ouvrir(p: Plateau, offre: Dictionary, acheteur: Dictionary) -> void:
 	_camera.add_to_group(Pion.CAMERA_A_PART)
 	_racine.add_child(_camera)
 	_camera.transform = cadrage(DISTANCE)
-	_poser_voile()
 	actualiser(offre)
 	Sons.jouer("station_ouvre")
 	_volet = StationVolet.new()
@@ -117,18 +107,6 @@ func ouvrir(p: Plateau, offre: Dictionary, acheteur: Dictionary) -> void:
 ## Offre du serveur, au premier affichage puis à chaque état reçu.
 func actualiser(offre: Dictionary) -> void:
 	offres = lire_offres(offre, bourse)
-	var vise: int = -1
-	for i: int in range(offres.size()):
-		if offre.get("regarde") != null and str(offre["regarde"]) == str(offres[i]["objet"]):
-			vise = i
-	if vise != regarde:
-		regarde = vise
-		if vise >= 0:
-			en_vue = vise
-			_depuis = 0.0
-			Sons.jouer("clic")
-		else:
-			_depuis = 0.0
 	for i: int in range(PLACES):
 		var utile: bool = i < offres.size() and int(offres[i]["stock"]) > 0
 		if i >= _objets.size():
@@ -138,7 +116,6 @@ func actualiser(offre: Dictionary) -> void:
 				n.position = _ancres_objet[i]
 				_racine.add_child(n)
 			_objets.append(n)
-			_avances.append(0.0)
 		if _objets[i] != null:
 			_objets[i].visible = utile
 
@@ -183,7 +160,6 @@ func livrer(nombre: int) -> void:
 	if _racine == null or _ferme:
 		return
 	en_vue = -1
-	regarde = -1
 	_textes.merci = true
 	var arrivee: Vector3 = _client.position + Vector3(0, 1.3, 0)
 	var depart: Vector3 = Vector3(arrivee.x - 2.4, 1.2, -0.2)
@@ -259,7 +235,7 @@ func _process(delta: float) -> void:
 		return
 	_t += delta
 	_depuis += delta
-	if not _textes.merci and regarde < 0 and _t > 0.9 and (en_vue < 0 or _depuis >= PRESENTATION):
+	if not _textes.merci and _t > 0.9 and (en_vue < 0 or _depuis >= PRESENTATION):
 		en_vue = suivant(offres, en_vue)
 		_depuis = 0.0
 	for i: int in range(_objets.size()):
@@ -269,58 +245,14 @@ func _process(delta: float) -> void:
 		if i == en_vue:
 			var x: float = clampf(_depuis / 0.7, 0.0, 1.0)
 			voulu += TAU * (1.0 - pow(1.0 - x, 3.0))
-			if regarde < 0:
-				_objets[i].position.y = _ancres_objet[i].y + 0.32 * sin(PI * x)
+			_objets[i].position.y = _ancres_objet[i].y + 0.32 * sin(PI * x)
 		_objets[i].rotation.y = voulu
-		_avancer(i, delta)
-	var devant: float = 0.0
-	for v: float in _avances:
-		devant = maxf(devant, v)
-	(_voile.material_override as StandardMaterial3D).albedo_color.a = 0.84 * devant
-	_voile.visible = devant > 0.01
-	_textes.devant = devant
-	_textes.queue_redraw()
-
-
-## L’objet regardé quitte l’étal et grossit au premier plan ; les autres y retournent.
-func _avancer(i: int, delta: float) -> void:
-	var but: float = 1.0 if i == regarde else 0.0
-	if _avances[i] == 0.0 and but == 0.0:
 		_objets[i].scale = Vector3.ONE * _echelle_sur_etal(i)
-		return
-	_avances[i] = move_toward(_avances[i], but, delta / VENUE_S)
-	var u: float = smoothstep(0.0, 1.0, _avances[i])
-	_objets[i].position = _ancres_objet[i].lerp(place_regarde(), u)
-	_objets[i].scale = Vector3.ONE * lerpf(_echelle_sur_etal(i), ECHELLE_REGARDE, u)
+	_textes.queue_redraw()
 
 
 func _echelle_sur_etal(i: int) -> float:
 	return ECHELLE_OBJET * (1.0 if i < offres.size() and int(offres[i]["stock"]) > 0 and offres[i]["portee"] else 0.8)
-
-
-## Pied de l’objet au premier plan, dans le repère du lieu : son milieu s’affiche en `PLACE_REGARDE`.
-static func place_regarde() -> Vector3:
-	var c: Transform3D = cadrage(DISTANCE)
-	var metres: float = 2.0 * PRES * tan(deg_to_rad(FOV * 0.5)) / ZoneEcran.TAILLE_REF.y
-	var ecart: Vector2 = (PLACE_REGARDE - ZoneEcran.TAILLE_REF * 0.5) * metres
-	return c * Vector3(ecart.x, -ecart.y, -PRES) - Vector3(0, 0.55 * ECHELLE_REGARDE, 0)
-
-
-## Un voile de nuit entre l’étal et l’objet regardé.
-func _poser_voile() -> void:
-	var q: QuadMesh = QuadMesh.new()
-	q.size = Vector2(24, 14)
-	var m: StandardMaterial3D = StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = Color(StationTextes.NUIT, 0.0)
-	_voile = MeshInstance3D.new()
-	_voile.mesh = q
-	_voile.material_override = m
-	_voile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_voile.position = Vector3(0, 0, -PRES - 1.4)
-	_voile.visible = false
-	_camera.add_child(_voile)
 
 
 func _ancre(modele: Node3D, nom: String) -> Vector3:

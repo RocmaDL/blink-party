@@ -313,8 +313,9 @@ func _pion(id: String) -> Pion:
 # ---------------------------------------------------------------- ordre et tours
 
 ## Le dé d’ordre : un titre pendant que les dés roulent, puis la liste, un joueur toutes les 0,7 s, et le temps
-## de la lire. Mêmes durées que le serveur (`dureeRevelationOrdreMs`). Aucun dé à l’écran : on l’entend rouler, se taire, puis
-## tomber quand la liste s’ouvre, avec les mêmes écarts que pendant un tour.
+## de la lire. Mêmes durées que le serveur (`dureeRevelationOrdreMs`). Aucun dé 3D : on l’entend rouler, se taire, puis
+## tomber quand la liste s’ouvre, avec les mêmes écarts que pendant un tour. Chaque résultat est une face de dé. En cas
+## d’égalité, tous les dés se montrent d’un coup : on voit qui relance.
 func _ordre_passage(ev: Dictionary) -> void:
 	_nb_chaos = 0    # une nouvelle partie commence
 	var valeurs: Dictionary = ev.get("valeurs", {})
@@ -325,26 +326,26 @@ func _ordre_passage(ev: Dictionary) -> void:
 	Sons.jouer("de_roule")
 	await _attendre(suspense)
 	Sons.jouer("de_stop")
+	var pas: float = Rythme.duree("ordre_par_joueur")
 	if ordre.is_empty():
-		plateau.interface.titre_scene("Égalité", "Les ex æquo relancent le dé.", ROSE, Rythme.duree("annonce_joueur"))
-		await _attendre(Rythme.duree("annonce_joueur"))
+		var lances: Array[Dictionary] = []
+		for jid: String in valeurs:
+			lances.append({"id": jid, "nom": _pseudo(jid), "valeur": int(valeurs[jid])})
+		var tenue: float = pas * lances.size() + Rythme.duree("annonce_joueur")
+		plateau.interface.titre_des("Égalité\u00A0: les ex æquo relancent", lances, ROSE, tenue)
+		await _attendre(tenue)
 		return
-	var entrees: PackedStringArray = PackedStringArray()
+	var entrees: Array[Dictionary] = []
 	for i: int in range(ordre.size()):
 		var jid: String = str(ordre[i])
-		var qui: String = _pseudo(jid).replace(" ", Recit.NBSP)    # une ligne ne coupe jamais un pseudo
-		entrees.append("%d.\u00A0%s\u00A0(%d)" % [i + 1, qui, int(valeurs.get(jid, 0))] if valeurs.has(jid) else "%d.\u00A0%s" % [i + 1, qui])
-	var pas: float = Rythme.duree("ordre_par_joueur")
+		entrees.append({"id": jid, "nom": "%d.\u00A0%s" % [i + 1, _pseudo(jid)], "valeur": int(valeurs.get(jid, 0))})
 	var total: float = pas * entrees.size() + Rythme.duree("ordre_liste")
-	plateau.interface.titre_scene("Ordre de passage", "\u00A0\u00A0 ".join(entrees), TURQUOISE, total)
-	plateau.interface.devoiler_titre(0)
-	var visibles: int = 0
+	plateau.interface.titre_des("Ordre de passage", entrees, TURQUOISE, total, true)
+	plateau.interface.devoiler_des(0)
 	for i: int in range(entrees.size()):
-		visibles += entrees[i].length() + (3 if i > 0 else 0)
-		plateau.interface.devoiler_titre(visibles)
+		plateau.interface.devoiler_des(i + 1)
 		Sons.jouer("compteur_tic", i)
 		await _attendre(pas)
-	plateau.interface.devoiler_titre(-1)
 	plateau.interface.cartes.ordonner(PackedStringArray(ordre))
 	Sons.jouer("annonce_tour")
 	await _attendre(Rythme.duree("ordre_liste"))
@@ -389,7 +390,8 @@ func _de(ev: Dictionary) -> void:
 		dire(Recit.mise_tout(tout, _noms()), str(tout[0]["joueurId"]) if tout.size() == 1 else "")
 	sonner_le_de()
 	# le résultat s’écrit quand le dé s’arrête, pas avant
-	_phrase_de = dire.bind(Recit.resultat_de(_pseudo(jid), valeurs, total), jid)
+	var arriere: bool = etat != null and bool((etat.joueurs.get(jid, {}) as Dictionary).get("arriere", false))
+	_phrase_de = dire.bind(Recit.resultat_de(_pseudo(jid), valeurs, total, arriere), jid)
 	plateau.de.frappe.connect(_phrase_de, CONNECT_ONE_SHOT)
 	pion.masquer_compteur()
 	# de gauche à droite dans l’ordre de la phrase « fait 2, 6 et 4 »
@@ -499,7 +501,7 @@ func _pas(evs: Array) -> void:
 		var index: int = premier_index[0] + k
 		pion.afficher_compteur(restants[index])
 		pion.case_id = cibles[index]
-		# l’angle ne change qu’aux frontières de quartier (pas à chaque case) ; transition douce côté caméra
+		# l’angle ne change qu’aux frontières de quartier et aux coins de la carte (pas à chaque case) ; transition douce côté caméra
 		var avant: String = cibles[index - 1] if index > 0 else depart
 		if d.quartier_change(avant, cibles[index]):
 			plateau.camera.regler_yaw(plateau.yaw_pour_case(cibles[index]))
@@ -510,7 +512,7 @@ func _pas(evs: Array) -> void:
 			var cote: String = d.aiguillage_du_lien(cibles[index], cibles[index + 1])
 			if cote != "":    # le Tournesol a choisi pour lui : pas de quoi payer l’autre route
 				_route = Recit.route(d, cibles[index], cibles[index + 1])
-				dire(Recit.tournesol_suivi(_pseudo(jid), cote), jid)
+				dire(Recit.tournesol_suivi(_pseudo(jid), cote, d), jid)
 			elif _route != "" and Recit.au_bout(d, _route, cibles[index]):
 				_route = ""
 				dire(Recit.poursuit(_pseudo(jid)), jid)
@@ -831,6 +833,9 @@ func _notion(ev: Dictionary) -> void:
 	# « Un objet se joue au début de ton tour » arrive après l’achat : sur l’étal, le cadre cacherait les objets
 	if str(ev.get("notion", "")) == "objets":
 		await _quitter_la_halte()
+	# annoncée au premier tour, avant que personne ne joue : on va voir la Serre dont on parle
+	elif str(ev.get("notion", "")) == "pousse" and plateau.actif_id == "":
+		VisitePlateau.viser(plateau, "serre", 1.0, 18.0)
 	var duree: float = float(ev.get("dureeMs", 4000)) / 1000.0
 	plateau.interface.titre_scene("Bon à savoir" if bool(ev.get("premiere", true)) else "Rappel", texte, TURQUOISE, duree)
 	await _attendre(duree)

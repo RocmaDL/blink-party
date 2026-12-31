@@ -82,6 +82,7 @@ func test_marches_noms_et_oeil_sont_dans_l_ecran() -> void:
 ## Dans la vraie partie : le podium s’ouvre à la phase « podium », efface l’affichage de jeu, et tout revient ensuite.
 func test_la_partie_ouvre_puis_ferme_le_podium() -> void:
 	var plateau: Plateau = Plateau.new()
+	plateau.id_plateau = "potager-saturne"
 	plateau.progressif = true
 	add_child_autofree(plateau)
 	plateau.terminer_construction()

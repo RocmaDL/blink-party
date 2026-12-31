@@ -66,11 +66,21 @@ def socle(nom, contour, couleur, clair, sombre):
     return m
 
 
+def _reglages():
+    chemin = pathlib.Path(__file__).resolve().parents[2] / "apps" / "server" / "src" / "moteur" / "reglages.json"
+    return json.loads(chemin.read_text(encoding="utf-8"))
+
+
 def reglage(cle, defaut=None):
     """Valeur d’économie du serveur : le chiffre gravé sur une case ne peut pas mentir. `defaut` : si la clé n’existe pas encore."""
-    chemin = pathlib.Path(__file__).resolve().parents[2] / "apps" / "server" / "src" / "moteur" / "reglages.json"
-    cases = json.loads(chemin.read_text(encoding="utf-8"))["cases"]
+    cases = _reglages()["cases"]
     return int(cases[cle] if defaut is None else cases.get(cle, defaut))
+
+
+def reglage_du_soir(cle):
+    """La même valeur au Crépuscule, multipliée par le facteur des réglages."""
+    r = _reglages()
+    return int(round(r["cases"][cle] * r["attractions"]["crepuscule"]["facteur"]))
 
 
 def valeur(m, signe, n, hauteur=0.70):

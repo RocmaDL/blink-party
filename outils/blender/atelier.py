@@ -23,6 +23,7 @@ PALETTE = {
     "nuit": "0E1652", "releve": "1C2A86", "trait": "6D78C8", "lampe": "FFF3D6", "brume": "B9C2F0",
     "argent": "DCE3FF", "bleue": "3F86FF", "store": "FF6B4A", "boutique": "33D69F", "chaos": "FF6FD8",
     "lilas": "9670FF", "ciel": "7AB4FF", "feuille": "2FBF8C", "feuille_claire": "8CEBC2", "feuille_sombre": "1F9E78", "blink": "FFD23F", "violet": "9670FF", "ambre": "E9A35C", "terre": "C96F45", "braise": "B8563A",
+    "petrole": "0C2B2E", "brume_port": "BFD8CF", "bois": "8A5A3C", "cuivre": "C9743A",    # Port-Brume
 }
 
 

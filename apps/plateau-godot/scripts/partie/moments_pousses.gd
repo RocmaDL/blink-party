@@ -31,7 +31,7 @@ static func planter(a: AnimateurPlateau, evs: Array) -> void:
 	var jid: String = str(plantee.get("joueurId", ""))
 	var cid: String = str(plantee.get("caseId", ""))
 	var pion: Pion = a._pion(jid)
-	var phrase: String = Recit.pousse_plantee(a._pseudo(jid), prix(a))
+	var phrase: String = Recit.pousse_plantee(a._pseudo(jid), prix(a), Pousses.grandissent(p.donnees))
 	if not fanee.is_empty():
 		phrase = Recit.typo("%s plante une Pousse : la plus ancienne fane." % a._pseudo(jid))
 	a.dire(phrase, jid)
@@ -44,14 +44,14 @@ static func planter(a: AnimateurPlateau, evs: Array) -> void:
 	p.camera.zoom(ZOOM_PLANTER, 44.0)
 	pion.rebondir()
 	await a._attendre(0.35)
-	p.planter_pousse(cid, pion.couleur, true)
+	p.planter_pousse(cid, pion.couleur, true, Pousses.stade_neuf(p.donnees))
 	EffetEtincelles.jaillir(p, place(p, cid) + Vector3(0, 0.3, 0), pion.couleur, 14)
 	await a._attendre(duree - 0.35)
 	if p.camera.suit(pion):
 		p.camera.suivre(pion)    # reprend la distance de suivi
 
 
-## Ce que coûte un passage aujourd’hui (doublé au Crépuscule, le serveur l’envoie).
+## Ce que coûte la Pousse qu’on vient de planter (doublé au Crépuscule, le serveur l’envoie).
 static func prix(a: AnimateurPlateau) -> int:
 	return a.etat.peage if a.etat != null else 0
 

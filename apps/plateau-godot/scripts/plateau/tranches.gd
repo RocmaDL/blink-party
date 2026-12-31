@@ -20,6 +20,8 @@ static func commencer() -> void:
 	plus_longue_us = 0
 
 
+## `noeud` est ce que l’on construit, ou son parent. S’il a quitté l’arbre pendant l’attente (`Plateau.changer_plateau`), son
+## chantier est abandonné : la coroutine et celles qui l’attendent s’arrêtent là pour de bon, et disparaissent avec le nœud.
 static func ceder(noeud: Node) -> void:
 	if synchrone:
 		return
@@ -28,4 +30,6 @@ static func ceder(noeud: Node) -> void:
 		return
 	plus_longue_us = maxi(plus_longue_us, ecoule)
 	await noeud.get_tree().process_frame
+	if is_instance_valid(noeud) and not noeud.is_inside_tree():
+		await noeud.tree_entered    # il n’y revient jamais
 	_debut_us = Time.get_ticks_usec()

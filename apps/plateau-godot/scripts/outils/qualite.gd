@@ -206,16 +206,21 @@ func _attendre_plateau() -> void:
 	if not (scene is Plateau):
 		return
 	plateau = scene as Node3D
-	if not plateau.complet:
-		await plateau.construit
-	await _finir_plateau()
+	plateau.construit.connect(_finir_plateau)
+	plateau.chantier.connect(func() -> void: montrer(a_l_ecran))    # un autre plateau : même hâte que pour le premier
+	if plateau.complet:
+		_finir_plateau()
 
 
-## Le plateau vient d’être construit : son décor est fondu en grands maillages, puis la qualité lui est appliquée.
+## Un plateau vient d’être construit : son décor est fondu en grands maillages, puis la qualité lui est appliquée. S’il change
+## encore pendant ce temps, on laisse tomber : `construit` reviendra pour le suivant.
 func _finir_plateau() -> void:
+	var numero: int = plateau.construction
 	var places: Dictionary = Regroupeur.relever(plateau.quartiers.values())
 	for _i: int in range(Regroupeur.IMAGES_DE_GUET):
 		await get_tree().process_frame
+		if plateau.construction != numero:
+			return
 	var mobiles: Dictionary = Regroupeur.mobiles(places)
 	Tranches.commencer()
 	var t0: int = Time.get_ticks_msec()

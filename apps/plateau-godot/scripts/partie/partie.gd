@@ -11,6 +11,9 @@ extends Node
 ## Tant que le plateau n’est pas entièrement construit (il se bâtit en tâche de fond pendant le
 ## lobby), un état de partie et les lots d’événements sont retenus : rien ne se joue avant, et
 ## `fini` n’est donc envoyé qu’après coup. Le lancement force la fin de la construction.
+##
+## L’état dit aussi sur quel plateau on joue (`plateau.id`) : dès qu’il change, au lobby ou parce que la télé est rechargée en
+## pleine partie, on passe à celui-là. Un état sans identifiant (serveur plus ancien) garde le plateau en place.
 
 signal etat_applique
 
@@ -30,6 +33,7 @@ var _delai: Timer
 var _station: SceneStation
 var _podium: ScenePodium
 var _filants: SceneFilants
+var _roue: SceneRoue
 ## Heure du dernier état reçu (`maintenantServeur`, ms) et instant de sa réception (`Time.get_ticks_msec`).
 var _heure_recue: float = -1.0
 var _recu_a: int = 0
@@ -55,6 +59,7 @@ func demarrer(p: Plateau) -> void:
 	lecteur.anomalie.connect(_sur_anomalie)
 	animateur.commence.connect(_sur_commence)
 	plateau.construit.connect(_sur_plateau_complet)
+	plateau.chantier.connect(_sur_chantier)
 	etat.joueurs_changes.connect(_creer_joueurs)
 	etat.recale.connect(_recaler_vue)
 	_delai = Timer.new()
@@ -84,6 +89,9 @@ func recevoir_etat(d: Dictionary) -> void:
 		_recu_a = Time.get_ticks_msec()
 	if phase_recue != etat.phase:
 		plateau.quai.afficher_phase(phase_recue)
+	var pl: Variant = d.get("plateau")
+	if typeof(pl) == TYPE_DICTIONARY:
+		plateau.changer_plateau(str((pl as Dictionary).get("id", "")))
 	if phase_recue == "lobby":
 		_etat_retenu = {}         # retour au lobby : un état de partie retenu n’a plus lieu d’être
 	elif not plateau.complet:
@@ -110,6 +118,19 @@ func recevoir_evenements(lot: Array) -> void:
 	lecteur.recevoir_lot(lot)
 
 
+## On passe à un autre plateau : ce qui se jouait et l’état mis de côté parlaient de l’ancien. Tout sera reposé d’un coup, comme au
+## premier état.
+func _sur_chantier() -> void:
+	lecteur.abandonner()
+	_delai.stop()
+	_en_attente = {}
+	_etat_retenu = {}
+	_cote = ""
+	_pousses = []
+	_premier_recalage = true
+	plateau.interface.citerne.ardoise = null
+
+
 ## Le plateau vient d’être terminé : on rejoue, dans l’ordre, l’état puis les lots retenus.
 func _sur_plateau_complet() -> void:
 	if not _etat_retenu.is_empty():
@@ -120,6 +141,10 @@ func _sur_plateau_complet() -> void:
 	_lots_retenus = []
 	for lot: Variant in lots:
 		recevoir_evenements(lot as Array)
+	if envoyer_fini:    # dans la page : ce qui figerait l’image en pleine partie se prépare pendant le lobby
+		await Prechauffage.matieres_rares(plateau)
+		if is_instance_valid(plateau):
+			SceneRoue.prechauffer(plateau)
 
 
 func _sur_anomalie(message: String) -> void:
@@ -249,6 +274,26 @@ func _podium_ui(deja_vu: bool) -> void:
 		_podium.fermer()
 		_podium = null
 	_filants_ui()
+	_roue_ui()
+
+
+## La roue des mini-jeux, au milieu du plateau, le temps de « transition_mini_jeu ». Une télé rechargée après coup voit tout de
+## suite le jeu tiré : la scène se cale sur l’heure d’arrêt donnée par le serveur.
+func _roue_ui() -> void:
+	if not is_instance_valid(_roue):
+		_roue = null
+	if etat.phase == "transition_mini_jeu":
+		var arret: Variant = etat.roue.get("arretA")
+		var reste: float = (float(arret) - etat.maintenant) / 1000.0 if arret != null else -INF
+		if _roue == null:
+			_roue = SceneRoue.new()
+			plateau.add_child(_roue)
+			_roue.ouvrir(plateau, etat.roue, etat.numero_clin, reste, etat.en_pause)
+		else:
+			_roue.actualiser(reste, etat.en_pause)
+	elif _roue != null:
+		_roue.fermer()
+		_roue = null
 
 
 ## La remise des Blinks filants, juste avant le podium et au même endroit. Une télé rechargée au milieu retombe sur le bon prix :
@@ -328,14 +373,15 @@ func _blink_ui(actif: Pion, pseudo: String) -> void:
 	animateur.dire(Recit.blink_propose(pseudo, prix), etat.actif_id)
 
 
-## Les routes que le joueur peut prendre. Le Tournesol ne se paie pas avant le palier des attractions : seule sa route ouverte compte.
+## Les routes que le joueur peut prendre. Le Tournesol ne se paie pas avant son palier : seule sa route ouverte compte.
 func _suites_ouvertes(case_id: String) -> PackedStringArray:
-	var suites: PackedStringArray = plateau.donnees.suivants_ouverts(case_id, etat.navette_ouverte if etat.ouverte("navettes") else 0)
-	if etat.ouverte("attractions") or etat.tournesol == "":
+	var d: DonneesPlateau = plateau.donnees
+	var suites: PackedStringArray = d.suivants_ouverts(case_id, etat.navette_ouverte if etat.active("navettes", d) else 0)
+	if etat.tournesol == "" or etat.active(Evolution.palier_tournesol(d), d):
 		return suites
 	var res: PackedStringArray = PackedStringArray()
 	for s: String in suites:
-		if plateau.donnees.aiguillage_du_lien(case_id, s) in ["", etat.tournesol]:
+		if d.aiguillage_du_lien(case_id, s) in ["", etat.tournesol]:
 			res.append(s)
 	return res
 
@@ -403,7 +449,7 @@ func _recaler_clairiere() -> void:
 		plateau.afficher_citerne(etat.citerne, false)
 	if etat.pousses != _pousses:
 		_pousses = etat.pousses.duplicate(true)
-		plateau.poser_pousses(_pousses)
+		plateau.poser_pousses(_pousses, not _premier_recalage)
 	if etat.crepuscule != plateau.fait_soir():
 		plateau.crepuscule(etat.crepuscule, 0.0)
 	plateau.interface.afficher_double(etat.crepuscule)
@@ -415,6 +461,9 @@ func _musique() -> void:
 	match etat.phase:
 		"ordre_passage", "annonce_tour", "tour_joueur":
 			Sons.musique("musique_plateau")
+			Sons.ambiance("ambiance_plateau")
+		"transition_mini_jeu":    # la roue des mini-jeux : ses clics, et l’air du plateau
+			Sons.musique("")
 			Sons.ambiance("ambiance_plateau")
 		"podium":
 			Sons.musique("musique_podium")

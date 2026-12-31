@@ -25,8 +25,12 @@ const COTE_TELEPHONE: float = 38.0
 const ECART: float = 6.0
 ## Déplacement accepté (px) avant de renoncer à montrer un pseudo : plus loin, on ne sait plus à qui il est.
 const PORTEE: float = 190.0
+## Vue de loin, personne ne joue : plutôt que de perdre un nom, on le pose plus loin, au bout de son trait.
+const PORTEE_DE_LOIN: float = 620.0
 ## Au-delà de cet écart (px), un trait relie l’étiquette au pion.
 const DISTANCE_TRAIT: float = 34.0
+## L’écriteau du portique de départ, depuis le pied de l’arche (m).
+const ECRITEAU: Array[Vector3] = [Vector3(-1.9, 3.0, 0.2), Vector3(1.9, 3.0, 0.2), Vector3(1.9, 3.6, 0), Vector3(-1.9, 3.6, 0)]
 ## Un pion plus loin que cela (px) à côté de la zone d’action n’est pas encore à l’image : son compteur attend.
 const RECUL_MAX: float = 160.0
 
@@ -34,6 +38,14 @@ const RECUL_MAX: float = 160.0
 const PORTEE_CASES_M: float = 9.0
 const RAYON_CASE_M: float = 0.98
 const RAYON_CITERNE_M: float = 1.3
+## L’enseigne d’un lieu, à l’écart du plateau : sa hauteur, la longueur de trait voulue, et ce que coûte de couvrir une case (px).
+const TAILLE_ENSEIGNE: int = 46
+const HAUTEUR_ENSEIGNE: float = 72.0
+const TRAIT_ENSEIGNE: float = 70.0
+const COUT_CASE: float = 260.0
+## La caméra est presque posée quand une case ne glisse plus de cela (px par seconde) depuis ce temps (s).
+const GLISSE_MAX: float = 220.0
+const CALME_S: float = 0.1
 
 var plateau: Plateau = null
 var interface: Interface = null
@@ -41,6 +53,12 @@ var interface: Interface = null
 var places: Dictionary = {}
 ## Panneaux des routes au choix, rangés après le joueur actif : [{ rect, texte, point }].
 var panneaux: Array[Dictionary] = []
+## Lieux à nommer (le vote du Blink) : [{ texte, case }], et leur dernier rangement : [{ rect, texte, point, bout, trait }].
+var lieux: Array[Dictionary] = []
+var enseignes: Array[Dictionary] = []
+var _enseignes_tenues: Dictionary = {}    # case -> { ecart, debut }, voir `_ranger_enseignes`
+var _enseignes_vues: Vector2 = Vector2.INF    # où tombait la première case à l’image, et depuis quand elle ne glisse plus
+var _enseignes_calme: float = 0.0
 var _ecarts_panneaux: Dictionary = {}    # texte -> { ecart, point, temps }, voir `_au_plus_pres`
 var _panneaux_tenus: Dictionary = {}     # texte -> { cote, ecart, temps } : de quel côté de sa flèche il est, et où il en est de son trajet
 var _decalages: Dictionary = {}    # id -> Vector2 : écart lissé entre la place voulue et la place donnée
@@ -75,6 +93,7 @@ func _notification(quoi: int) -> void:
 		return
 	places.clear()
 	panneaux.clear()
+	enseignes.clear()
 	if plateau != null and is_visible_in_tree():
 		ranger(-1.0)
 	queue_redraw()
@@ -161,6 +180,9 @@ func ranger(delta: float) -> void:
 	var interdits: Array[Rect2] = interface.rects_occupes() if interface != null else ([] as Array[Rect2])
 	if plateau.de != null and plateau.de.en_jeu:
 		interdits.append(plateau.de.rect_ecran(ecran))
+	if plateau.actif_id == "":    # vue de loin, les noms sont là : ni le Blink ni le départ ne passent dessous
+		interdits.append_array(_a_laisser_voir(camera))
+	_ranger_enseignes(camera, interdits, zone, delta)
 	var ids: Array[String] = _ordre_priorite()
 	var souhaits: Array[Rect2] = []
 	var gardes: Array[String] = []
@@ -194,13 +216,15 @@ func ranger(delta: float) -> void:
 		var pion: Pion = plateau.pions[id]
 		var place: Rect2 = rangees[i]
 		if not place.has_area():
-			if not (pion.compteur_visible or _bulles.has(id)):
-				_decalages.erase(id)
-				continue
-			# compteur ou bulle : jamais abandonné ; plus loin, au bout de son trait, et au pire contre le bord de la zone
+			var tenace: bool = pion.compteur_visible or _bulles.has(id)
 			var pris: Array[Rect2] = interdits.duplicate()
 			pris.append_array(rangees.slice(i + 1))
-			place = ZoneEcran.ranger([souhaits[i]] as Array[Rect2], pris, zone, ECART, zone.size.x)[0]
+			if tenace or plateau.actif_id == "" and interface != null and not interface._scene_visible:    # sous un titre, il n’y a pas la place
+				place = ZoneEcran.ranger([souhaits[i]] as Array[Rect2], pris, zone, ECART, zone.size.x if tenace else PORTEE_DE_LOIN)[0]
+			if not place.has_area() and not tenace:
+				_decalages.erase(id)
+				continue
+			# compteur ou bulle : jamais abandonné ; au pire contre le bord de la zone
 			if not place.has_area():
 				var demi: Vector2 = souhaits[i].size * 0.5
 				place = Rect2(ZoneEcran.borner(souhaits[i].get_center(), demi, zone) - demi, souhaits[i].size)
@@ -226,14 +250,128 @@ func ranger(delta: float) -> void:
 	_ranger_panneaux(camera, interdits, zone, delta)
 
 
+## Le Blink avec sa case, et l’écriteau « DÉPART ».
+func _a_laisser_voir(camera: Camera3D) -> Array[Rect2]:
+	var res: Array[Rect2] = []
+	if plateau.donnees.a_case(plateau.case_blink) and plateau.marqueur_blink() != null and plateau.marqueur_blink().is_visible_in_tree():
+		var libre: bool = plateau.ids_sur_case(plateau.case_blink).is_empty()
+		var oeil: Vector3 = plateau.position_blink() + Vector3(0, MarqueurBlink.HAUTEUR if libre else MarqueurBlink.HAUTEUR_OCCUPEE, 0)
+		var cote: Vector3 = camera.global_basis.x * 0.6
+		var points: Array[Vector3] = Cadrage.bords_case(plateau, plateau.case_blink, rad_to_deg(camera.global_rotation.y))
+		points.append_array([oeil + cote, oeil - cote, oeil + Vector3(0, 0.5, 0)])
+		_ajouter_cadre(res, camera, points)
+	var arche: Node3D = plateau.place_depart.find_child("Arche", false, false) as Node3D if plateau.place_depart != null else null
+	if arche != null and arche.is_visible_in_tree():
+		_ajouter_cadre(res, camera, ECRITEAU.map(func(e: Vector3) -> Vector3: return arche.global_position + e))
+	return res
+
+
+## Le rectangle de l’écran qui contient ces points, s’ils sont tous devant la caméra.
+func _ajouter_cadre(a: Array[Rect2], camera: Camera3D, points: Array) -> void:
+	if points.any(func(p: Vector3) -> bool: return camera.is_position_behind(p)):
+		return
+	var r: Rect2 = Rect2(camera.unproject_position(points[0]), Vector2.ZERO)
+	for p: Vector3 in points:
+		r = r.expand(camera.unproject_position(p))
+	a.append(r)
+
+
+## Le nom de chaque lieu au vote, hors du plateau autant que possible, au bout d’un trait qui part de sa case. Il s’ouvre quand la
+## caméra est posée, sinon il courrait d’un bord à l’autre ; ensuite il garde sa place tant qu’elle est bonne.
+func _ranger_enseignes(camera: Camera3D, interdits: Array[Rect2], zone: Rect2, delta: float) -> void:
+	enseignes.clear()
+	if lieux.is_empty():
+		_enseignes_tenues.clear()
+		_enseignes_vues = Vector2.INF
+		return
+	if delta >= 0.0:
+		var ici: Vector2 = Vector2.INF
+		for l: Dictionary in lieux:
+			var pos: Vector3 = plateau.donnees.position_case(l["case"])
+			if not camera.is_position_behind(pos) and get_viewport_rect().has_point(camera.unproject_position(pos)):
+				ici = camera.unproject_position(pos)
+				break
+		_enseignes_calme = _enseignes_calme + delta if ici.is_finite() and _enseignes_vues.is_finite() and ici.distance_to(_enseignes_vues) <= GLISSE_MAX * maxf(delta, 0.001) else 0.0
+		_enseignes_vues = ici
+		if _enseignes_calme < CALME_S:
+			_enseignes_tenues.clear()
+			return
+	var cases: Array[Rect2] = []    # couvertes seulement s’il n’y a pas d’autre place
+	var visees: Dictionary = {}
+	var yaw: float = rad_to_deg(camera.global_rotation.y)
+	for cid: String in plateau.donnees.ordre_ids:
+		var avant: int = cases.size()
+		_ajouter_cadre(cases, camera, Cadrage.bords_case(plateau, cid, yaw))
+		if cases.size() > avant and lieux.any(func(l: Dictionary) -> bool: return l["case"] == cid):
+			visees[cid] = cases[avant]
+	var durs: Array[Rect2] = interdits.duplicate()
+	durs.assign(durs + visees.values())
+	var milieu: Vector2 = camera.unproject_position(plateau.donnees.centre())
+	for l: Dictionary in lieux:
+		var cid: String = l["case"]
+		if not visees.has(cid) or not get_viewport_rect().has_point((visees[cid] as Rect2).get_center()):
+			continue
+		var c: Vector2 = (visees[cid] as Rect2).get_center()
+		var t: Vector2 = Vector2(_largeur(str(l["texte"]), _police, TAILLE_ENSEIGNE) + 16.0, HAUTEUR_ENSEIGNE)
+		var tenue: Dictionary = _enseignes_tenues.get(cid, {}) if delta >= 0.0 else {}
+		var place: Rect2 = Rect2(c + (tenue["ecart"] as Vector2), t) if not tenue.is_empty() else Rect2()
+		if not place.has_area() or not zone.encloses(place) or durs.any(func(r: Rect2) -> bool: return r.intersects(place)):
+			place = _place_d_enseigne(c, t, (c - milieu).normalized(), durs, cases, zone)
+			if not place.has_area():
+				continue
+			tenue = {"ecart": place.position - c, "debut": _temps}
+			_enseignes_tenues[cid] = tenue
+		durs.append(place)
+		interdits.append(place)
+		var bout: Vector2 = c.clamp(place.position, place.end)
+		enseignes.append({"rect": place, "texte": l["texte"], "point": c + (bout - c).limit_length((visees[cid] as Rect2).size.y * 0.5), "bout": bout, "trait": true, "debut": tenue["debut"]})
+
+
+## La moins gênante des places libres : au bout d’un trait court, vers le dehors, sans couvrir de case, et son trait ne barre rien.
+func _place_d_enseigne(c: Vector2, t: Vector2, dehors: Vector2, durs: Array[Rect2], cases: Array[Rect2], zone: Rect2) -> Rect2:
+	var mieux: Rect2 = Rect2()
+	var cout_min: float = INF
+	var y: float = zone.position.y
+	while y <= zone.end.y - t.y:
+		var x: float = zone.position.x
+		while x <= zone.end.x - t.x:
+			var r: Rect2 = Rect2(x, y, t.x, t.y)
+			var vers: Vector2 = c.clamp(r.position, r.end) - c
+			var cout: float = absf(vers.length() - TRAIT_ENSEIGNE) - 60.0 * (r.get_center() - c).normalized().dot(dehors)
+			x += 30.0
+			if cout >= cout_min or vers.length() < TRAIT_ENSEIGNE * 0.6 or durs.any(func(d: Rect2) -> bool: return d.grow(ECART).intersects(r)):
+				continue
+			for k: Rect2 in cases:
+				cout += COUT_CASE if k.intersects(r) else 0.0
+			for d: Rect2 in durs:
+				if not d.has_point(c) and _barre(d, c, c + vers):
+					cout += COUT_CASE
+			if cout < cout_min:
+				cout_min = cout
+				mieux = r
+		y += 24.0
+	return mieux
+
+
+static func _barre(r: Rect2, a: Vector2, b: Vector2) -> bool:
+	var coins: Array[Vector2] = [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+	for i: int in range(4):
+		if Geometry2D.segment_intersects_segment(a, b, coins[i], coins[(i + 1) % 4]) != null:
+			return true
+	return false
+
+
 ## « Détour », « Route principale » : contre chaque flèche, avec les mots du téléphone. Un panneau ne couvre ni une flèche,
-## ni le joueur qui choisit. Il garde son côté tant que la place y est libre, et glisse quand il en change : la caméra arrive encore.
+## ni le joueur qui choisit, et ne passe de l’autre côté de lui qu’au bout d’un trait : sans trait, on le prenait pour l’autre route.
+## Il garde son côté tant que la place y est libre, et glisse quand il en change : la caméra arrive encore.
 func _ranger_panneaux(camera: Camera3D, interdits: Array[Rect2], zone: Rect2, delta: float) -> void:
 	panneaux.clear()
 	if plateau.fleches == null or plateau.fleches.panneaux.is_empty():
 		return
 	var actif: Pion = plateau.pions.get(plateau.actif_id) as Pion
+	var pion: Vector2 = Vector2.INF
 	if actif != null and _devant(camera, actif):
+		pion = camera.unproject_position(actif.global_position + Vector3.UP * actif.hauteur * 0.5)
 		interdits.append(_emprise(camera, actif.global_position + Vector3.UP * actif.hauteur * 0.5, actif.hauteur * 0.5))
 	interdits.append_array(_cases_voisines(camera))
 	var visibles: Array[Dictionary] = []
@@ -269,11 +407,12 @@ func _ranger_panneaux(camera: Camera3D, interdits: Array[Rect2], zone: Rect2, de
 			tenu = {}
 		elif tenu["cote"] != "":
 			essais.push_front(tenu["cote"])
+		var oppose: Callable = func(r: Rect2) -> bool: return pion != Vector2.INF and (r.get_center() - pion).dot(c - pion) <= 0.0
 		var place: Rect2 = Rect2()
 		var cote: String = ""
 		for essai: String in essais:
 			var r: Rect2 = Rect2(cotes[essai], t)
-			if zone.encloses(r) and not interdits.any(func(i: Rect2) -> bool: return i.intersects(r)):
+			if zone.encloses(r) and not oppose.call(r) and not interdits.any(func(i: Rect2) -> bool: return i.intersects(r)):
 				place = r
 				cote = essai
 				break
@@ -287,7 +426,7 @@ func _ranger_panneaux(camera: Camera3D, interdits: Array[Rect2], zone: Rect2, de
 			# un trait la relie au bord de la flèche, sans passer dessus
 			var bout: Vector2 = c.clamp(place.position, place.end)
 			var bord: Vector2 = c + (bout - c).limit_length(e.size.x * 0.36)
-			panneaux.append({"rect": place, "texte": texte, "point": bord, "bout": bout, "trait": bout.distance_to(bord) > 30.0, "prix": prix})
+			panneaux.append({"rect": place, "texte": texte, "point": bord, "bout": bout, "trait": bout.distance_to(bord) > 30.0 or oppose.call(place), "prix": prix})
 
 
 ## La place libre la plus proche de la flèche `e`, tout autour. Gardée tant que la caméra ne bouge pas ; pendant qu’elle bouge,
@@ -441,11 +580,17 @@ func _draw() -> void:
 			if pion == null:    # joueur retiré depuis le dernier rangement
 				continue
 			draw_line(pied, tete, Charte.fond_joueur(pion.couleur) if p.has("rect") else Charte.PAPIER, 7.0, true)
-	for f: Dictionary in panneaux:
-		if bool(f["trait"]):
+	for f: Dictionary in panneaux + enseignes:
+		if bool(f["trait"]) and _temps - float(f.get("debut", -INF)) > Charte.OUVRIR_S * 0.5:
 			draw_line(f["bout"], f["point"], Charte.PAPIER, 7.0, true)
 	for f: Dictionary in panneaux:
 		_dessiner_panneau(f)
+	for e: Dictionary in enseignes:
+		var h: float = Charte.ressort((_temps - float(e["debut"])) / Charte.OUVRIR_S)
+		draw_set_transform(Vector2(0.0, (e["rect"] as Rect2).get_center().y * (1.0 - h)), 0.0, Vector2(1.0, h))
+		Charte.carte(self, e["rect"], Charte.PAPIER, Charte.TOUCHE, 5.0)
+		Charte.ecrire(self, str(e["texte"]), (e["rect"] as Rect2).get_center() + Vector2(0, -1), _police, TAILLE_ENSEIGNE, Charte.ENCRE, 0.5)
+		draw_set_transform(Vector2.ZERO)
 	var ids: Array = places.keys()
 	ids.reverse()    # le premier rangé (l’actif) est dessiné en dernier
 	for id: String in ids:

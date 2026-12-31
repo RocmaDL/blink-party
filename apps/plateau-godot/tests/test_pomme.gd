@@ -16,6 +16,7 @@ func before_all() -> void:
 	_ecran.size = Vector2i(1920, 1080)
 	add_child(_ecran)
 	plateau = (load(SCENE_PLATEAU) as PackedScene).instantiate() as Plateau
+	plateau.id_plateau = "potager-saturne"
 	_ecran.add_child(plateau)
 	if plateau.demo != null:
 		plateau.demo.free()    # sinon la démonstration joue sa partie pendant les essais

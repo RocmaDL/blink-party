@@ -5,6 +5,7 @@ extends Node3D
 ## Le maillage est construit sur une grille régulière : les sommets dehors sont ramenés sur le bord, puis la falaise
 ## part des bords.
 
+## Couleurs de l’ancien plateau, et valeur par défaut de `palettes`.
 const PALETTES: Dictionary = {
 	# [sol, sol clair, roche, roche profonde]
 	"potager": [Color("E8A87E"), Color("F2BD97"), Color("B8645A"), Color("5E3550")],
@@ -18,6 +19,8 @@ const RAYON_BASE: float = 4.4
 ## Autour d’un quai, l’île avance de cela en moins (m) : assez de terre sous le quai et la trappe, sans former un cap.
 const RETRAIT_QUAI: float = 1.5
 
+## Quartier -> couleurs du sol, à poser avant `construire` (voir `ThemePlateau.palettes`).
+var palettes: Dictionary = PALETTES
 var donnees: DonneesPlateau
 var _segments: Array = []        # [Vector2 a, Vector2 b, float retrait du bord de l’île]
 var _points: Array[Vector2] = []
@@ -234,7 +237,7 @@ func couleur_sol(p: Vector2) -> Color:
 	var c: Color = Color(0, 0, 0, 1)
 	var v: float = sin(p.x * 0.8 + 1.3) * cos(p.y * 0.7) * 0.5 + 0.5
 	for q: String in w.keys():
-		var pal: Array = PALETTES.get(q, PALETTES["potager"])
+		var pal: Array = palettes.get(q, PALETTES["potager"])
 		var base: Color = (pal[0] as Color).lerp(pal[1], 0.3 * v)
 		c += base * float(w[q])
 	c.a = float(w.get("potager", 0.0))
@@ -245,7 +248,7 @@ func couleur_roche(p: Vector2, profondeur: float) -> Color:
 	var w: Dictionary = _poids_quartiers(p)
 	var c: Color = Color(0, 0, 0, 1)
 	for q: String in w.keys():
-		var pal: Array = PALETTES.get(q, PALETTES["potager"])
+		var pal: Array = palettes.get(q, PALETTES["potager"])
 		c += (pal[2] as Color).lerp(pal[3], profondeur) * float(w[q])
 	c.a = 0.0
 	return c

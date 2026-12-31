@@ -8,6 +8,7 @@ const ELEV_DEG: float = 50.0
 
 func _plateau() -> Plateau:
 	var p: Plateau = Plateau.new()
+	p.id_plateau = "potager-saturne"
 	add_child_autofree(p)
 	if not p.complet:
 		await wait_for_signal(p.construit, 120.0)
@@ -66,7 +67,7 @@ func test_avec_bras_la_camera_ne_touche_aucun_volume() -> void:
 func test_un_seul_angle_par_quartier() -> void:
 	var p: Plateau = await _plateau()
 	for cid: String in p.donnees.ordre_ids:
-		assert_eq(p.yaw_pour_case(cid), float(Plateau.YAW_QUARTIER[p.donnees.quartier(cid)]), cid)
+		assert_eq(p.yaw_pour_case(cid), p.donnees.angle(cid), cid)
 
 
 func test_distance_degagee_sans_obstacle() -> void:
@@ -82,6 +83,7 @@ func test_camera_libre_hors_des_volumes() -> void:
 	vue.own_world_3d = true
 	add_child_autofree(vue)
 	var p: Plateau = Plateau.new()
+	p.id_plateau = "potager-saturne"
 	vue.add_child(p)
 	if not p.complet:
 		await wait_for_signal(p.construit, 120.0)

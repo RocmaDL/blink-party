@@ -10,7 +10,7 @@ const TAILLES: Array[Vector2i] = [Vector2i(1920, 1080), Vector2i(1920, 1200)]
 ## Phrases réelles, les plus longues de chaque source (serveur, Chaos, objets, récit).
 static func phrases() -> PackedStringArray:
 	var noms: Dictionary = {"a": LONG_A, "b": LONG_B, "c": "Jean-Charles"}
-	var d: DonneesPlateau = DonneesPlateau.charger(Plateau.CHEMIN_PLATEAU)
+	var d: DonneesPlateau = DonneesPlateau.charger(ThemePlateau.pour("potager-saturne").fichier)
 	var res: PackedStringArray = PackedStringArray([
 		"%s est en rattrapage : −30 %% à la boutique et +2 pièces au mini-jeu." % LONG_A,
 		"%s n’a pas assez de pièces pour le Blink (120)." % LONG_A,
@@ -27,6 +27,17 @@ static func phrases() -> PackedStringArray:
 	])
 	for cote: String in Recit.ROUTES_TOURNESOL.keys():
 		res.append_array([Recit.tournesol(cote), Recit.tournesol_paye(LONG_A, cote), Recit.tournesol_suivi(LONG_A, cote)])
+	for id: String in ["potager", "port-brume"]:
+		var petit: DonneesPlateau = DonneesPlateau.charger(ThemePlateau.pour(id).fichier)
+		for cid: String in petit.ordre_ids:
+			if petit.suivants(cid).size() > 1:
+				res.append(Recit.choix_route(LONG_A, petit, cid, petit.suivants(cid)))
+				for s: String in petit.suivants(cid):
+					res.append(Recit.repart(LONG_A, petit, cid, s))
+		for q: String in petit.noms_quartiers():
+			res.append(Recit.lunette(LONG_A, 10, q))
+		for cote: String in Recit.ROUTES_TOURNESOL.keys():
+			res.append_array([Recit.tournesol(cote, petit), Recit.tournesol_paye(LONG_A, cote, petit), Recit.tournesol_suivi(LONG_A, cote, petit)])
 	for id: String in Recit.ATTRACTIONS.keys():
 		res.append_array([Recit.halte(LONG_A, {"lieu": id}), Recit.attraction(LONG_A, id), Recit.choix_attraction(LONG_A, id), Recit.choix_attraction(LONG_A, id, 15)])
 	for q: String in d.noms_quartiers():
@@ -34,7 +45,7 @@ static func phrases() -> PackedStringArray:
 	res.append_array([
 		Recit.choix_tournesol(LONG_A, 5), Recit.citerne_videe(LONG_A, 40), Recit.crepuscule(3), Recit.crepuscule(1), Recit.graine(LONG_A, 5),
 		Recit.pie(LONG_A, LONG_B, 5), Recit.pie(LONG_A, LONG_B, 0), Recit.pie_blink(LONG_A, 130), Recit.pomme(LONG_A, true, 15), Recit.pomme(LONG_A, false, 0),
-		Recit.fin_cueillette(LONG_A, 15, true), Recit.fin_cueillette(LONG_A, 0, false), Recit.pousse_plantee(LONG_A, 6), Recit.pousse_fanee(LONG_A),
+		Recit.fin_cueillette(LONG_A, 15, true), Recit.fin_cueillette(LONG_A, 0, false), Recit.pousse_plantee(LONG_A, 6), Recit.pousse_plantee(LONG_A, 6, true), Recit.pousse_fanee(LONG_A),
 		Recit.peage(LONG_A, LONG_B, 6), Recit.duel(LONG_A, LONG_B, 10), Recit.duel_attente(LONG_A, LONG_B, []), Recit.duel_attente(LONG_A, LONG_B, [LONG_A]),
 		Recit.duel_resultat(LONG_A, LONG_B, 6, 5, 10), Recit.duel_resultat(LONG_A, LONG_B, 6, 5, 0), Recit.duel_resultat("", "", 4, 4, 0), Recit.echange(LONG_A, LONG_B, 8),
 	])
@@ -138,6 +149,9 @@ func test_titres_de_scene() -> void:
 	for partie: int in [1, 2, 3]:
 		for a: Dictionary in VisitePlateau.arrets(partie):
 			cas.append([a["titre"], a["texte"]])
+	cas.append(["Bon à savoir", Recit.typo(DemoEvolution.SERRE)])
+	for id: String in DemoEvolution.TEXTES:
+		cas.append(DemoEvolution.TEXTES[id])
 	cas.append_array([["Duel de dés", "Le plus grand dé gagne 10\u00A0pièces"], ["%s gagne" % LONG_A, "%s n’a aucune pièce à donner" % LONG_B], ["Toute la Citerne\u00A0!", "%s gagne 40\u00A0pièces" % LONG_A]])
 	for t: Vector2i in TAILLES:
 		var i: Interface = _interface(t)
@@ -166,7 +180,7 @@ func test_le_titre_laisse_lire_les_gains() -> void:
 func test_panneau_des_attractions() -> void:
 	var demo: DemoPartie = DemoPartie.new()
 	autofree(demo)
-	demo.preparer(DonneesPlateau.charger(Plateau.CHEMIN_PLATEAU), 8)
+	demo.preparer(DonneesPlateau.charger(ThemePlateau.pour("potager-saturne").fichier), 8)
 	for j: Dictionary in demo.joueurs:
 		j["pseudo"] = LONG_A
 		j["pieces"] = 3

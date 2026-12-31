@@ -32,13 +32,16 @@ var achat_certain: bool = false
 const PAUSE_FIN_DE_PARTIE: float = 6.0
 const PODIUM: float = 18.0
 
+## Navettes à quai en même temps (`navettes_ouvertes` dans `reglages.json`).
+const NAVETTES_PAR_TOUR: int = 2
+
 var partie: Partie
 var d: DonneesPlateau
 var joueurs: Array = []
 var tour: int = 1
 var tours_total: int = 8
 var navette: int = 1
-var case_blink: String = EconomieDemo.CASE_BLINK_INITIALE
+var case_blink: String = ""
 var actif: String = ""
 var etape: String = ""
 var pas_restants: int = -1
@@ -51,7 +54,6 @@ var halte: Dictionary = {}
 var blink_propose: Dictionary = {}
 ## Événement « Blink en promotion » : pièces de moins (`--moment=blink_promo`).
 var remise: int = 0
-var regarde: String = ""
 ## Captures : le prochain Blink proposé est refusé ; sort du prochain Chaos.
 var blink_refuse: bool = false
 var sort_prevu: String = ""
@@ -73,6 +75,8 @@ var duel: Dictionary = {}
 ## La fin de partie (voir `DemoFilants`) : ce que chacun a fait, les prix remis, l’heure de fin de la phase.
 var stats: Dictionary = {}
 var prix_filants: Array = []
+## Roue des mini-jeux de l’état publié (`DemoRoue`), vide sinon.
+var roue: Dictionary = {}
 var tirage: bool = false
 var phase_fin_a: float = -1.0
 ## Joueur -> Graines dans son sac.
@@ -108,7 +112,7 @@ func preparer(donnees: DonneesPlateau, nb_joueurs: int) -> void:
 	joueurs = []
 	tour = 1
 	navette = 1
-	case_blink = EconomieDemo.CASE_BLINK_INITIALE
+	case_blink = d.premier_blink
 	cote = "est"
 	citerne = EconomieDemo.CITERNE_DEPART
 	pousses = []
@@ -117,7 +121,7 @@ func preparer(donnees: DonneesPlateau, nb_joueurs: int) -> void:
 	for i: int in range(nb_joueurs):
 		var j: Array = JOUEURS[i]
 		joueurs.append({
-			"id": j[0], "pseudo": NOMS_LONGS[i] if _noms_longs else j[1], "astre": j[2], "couleur": j[3], "position": "D0",
+			"id": j[0], "pseudo": NOMS_LONGS[i] if _noms_longs else j[1], "astre": j[2], "couleur": j[3], "position": d.depart,
 			"pieces": EconomieDemo.PIECES_DEPART, "blinks": 0, "nbObjets": 0, "estBot": false, "connecte": true, "immunite": 0,
 		})
 
@@ -142,10 +146,7 @@ func etat_public() -> Dictionary:
 		"joueurActifId": actif if actif != "" else null, "etape": etape if etape != "" else null,
 		"pasRestants": pas_restants if pas_restants >= 0 else null,
 		"joueurs": liste,
-		"plateau": {"id": "potager-saturne", "navetteOuverte": navette, "caseBlink": case_blink, "prixBlink": EconomieDemo.prix_blink(nb_achats),
-			"nouveautes": DemoEvolution.ouvertes(self),
-			"tournesol": {"cote": cote, "prix": EconomieDemo.TOURNESOL_PRIX}, "citerne": citerne, "pousses": pousses.duplicate(true),
-			"peage": EconomieDemo.PEAGE * facteur(), "crepuscule": DemoAttractions.du_soir(self)},
+		"plateau": _plateau_public(),
 		"attente": {"joueurs": attendus.duplicate(), "depuis": Time.get_ticks_msec()} if not attendus.is_empty() else null,
 		"halte": halte if etape == "halte" and not halte.is_empty() else null,
 		"blinkPropose": blink_propose if etape == "blink" and not blink_propose.is_empty() else null,
@@ -156,7 +157,26 @@ func etat_public() -> Dictionary:
 		"evenement": evenement if not evenement.is_empty() else null,
 		"phaseFinA": phase_fin_a if phase_fin_a >= 0.0 else null,
 		"fin": _fin_publique() if phase in ["bonus_fin", "podium"] else null,
+		"numeroClin": roue.get("numeroClin"), "roueMiniJeu": roue.get("roueMiniJeu"),
 	}
+
+
+## Même forme que `EtatPublic.plateau` : une mécanique que ce plateau n’a pas n’y est pas nommée.
+func _plateau_public() -> Dictionary:
+	var pl: Dictionary = {
+		"id": d.id, "navetteOuverte": navette, "caseBlink": case_blink, "prixBlink": EconomieDemo.prix_blink(nb_achats),
+		"nouveautes": DemoEvolution.ouvertes(self), "crepuscule": DemoAttractions.du_soir(self), "navettesOuvertes": [],
+	}
+	if d.a_mecanique("navettes") and ouverte("navettes"):
+		pl["navettesOuvertes"] = range(NAVETTES_PAR_TOUR).map(func(i: int) -> int: return (navette - 1 + i) % d.navettes.size() + 1)
+	if d.a_mecanique("tournesol"):
+		pl["tournesol"] = {"cote": cote, "prix": EconomieDemo.TOURNESOL_PRIX}
+	if d.a_mecanique("citerne"):
+		pl["citerne"] = citerne
+	if d.a_mecanique("pousses"):
+		pl["pousses"] = DemoAttractions.pousses_publiques(self)
+		pl["peage"] = DemoAttractions.montant_peage(self, {"tour": tour})
+	return pl
 
 
 ## Le soir, cases bleues, cases rouges, péages et duels comptent double.
@@ -166,12 +186,12 @@ func facteur() -> int:
 
 ## Même forme que `EtatPublic.station` : tous les objets, dans un ordre qui change à chaque tour.
 func _offre_station() -> Dictionary:
-	var noms: Array = Evolution.objets_en_vente(DemoEvolution.ouvertes(self))
+	var noms: Array = Evolution.objets_en_vente(DemoEvolution.ouvertes(self), d)
 	var offres: Array = []
 	for i: int in range(noms.size()):
 		var o: String = noms[(i + tour * 4) % noms.size()]
 		offres.append({"objet": o, "prix": EconomieDemo.PRIX_OBJETS[o], "stock": 2})
-	return {"offres": offres, "presents": [actif], "fenetreFinA": null, "regarde": regarde if regarde != "" else null}
+	return {"offres": offres, "presents": [actif], "fenetreFinA": null}
 
 
 ## Le même pour toute la table, promotion comprise.
@@ -180,12 +200,12 @@ func prix_pour(_j: Dictionary) -> int:
 
 
 func ouverte(nouveaute: String) -> bool:
-	return Evolution.ouverte(nouveaute, DemoEvolution.ouvertes(self))
+	return Evolution.active(nouveaute, DemoEvolution.ouvertes(self), d)
 
 
 ## Ce que la case fait maintenant : +2 tant que son palier n’est pas ouvert.
 func type_case(cid: String) -> String:
-	return Evolution.type_visible(d.type_case(cid), DemoEvolution.ouvertes(self))
+	return Evolution.type_visible(d.type_case(cid), DemoEvolution.ouvertes(self), d)
 
 
 func publier_etat() -> void:
@@ -278,8 +298,11 @@ func _annoncer_manche() -> void:
 	actif = ""
 	etape = ""
 	publier_etat()
-	await lot([ev("message", {"texte": "Tour %d sur %d%s." % [tour, tours_total, " : la navette %d est ouverte" % navette if ouverte("navettes") else ""]}),
-		ev("tournesol", {"vers": cote, "joueurId": null})])
+	var navettes: bool = d.a_mecanique("navettes") and ouverte("navettes")
+	var evs: Array = [ev("message", {"texte": "Tour %d sur %d%s." % [tour, tours_total, " : la navette %d est ouverte" % navette if navettes else ""]})]
+	if d.a_mecanique("tournesol"):
+		evs.append(ev("tournesol", {"vers": cote, "joueurId": null}))
+	await lot(evs)
 	await DemoEvolution.annoncer(self)
 	if DemoAttractions.du_soir(self) and not _soir_annonce:
 		_soir_annonce = true
@@ -519,15 +542,8 @@ func _station(j: Dictionary) -> Array:
 		return []
 	etape = "station"
 	attendus = [j["id"]]
-	regarde = ""
 	publier_etat()
-	await attendre(REFLEXION_STATION * 0.35)
-	for k: int in range(2):    # il en regarde deux avant de se décider
-		var o: Array = _offre_station()["offres"]
-		regarde = str(o[(k * 2 + 1) % o.size()]["objet"])
-		publier_etat()
-		await attendre(REFLEXION_STATION * 0.3)
-	regarde = ""
+	await attendre(REFLEXION_STATION * 0.95)
 	attendus = []
 	if achat_certain or _rng.randf() < 0.5:
 		return _perdre(j, EconomieDemo.PRIX_OBJET, "Station") + _donner_objet(j, "station", "")
@@ -649,14 +665,20 @@ func scenario_video() -> void:
 	var n: int = ordre.size()
 	await tour_de(ordre[0], 3, ["P03"])
 	await tour_de(ordre[1 % n], 5, ["B1a"])
-	joueur(ordre[2 % n])["position"] = "P01"
+	_placer(ordre[2 % n], "P01")
 	await tour_de(ordre[2 % n], 6, ["P03", "P24"])
-	joueur(ordre[3 % n])["position"] = "CS2"
+	_placer(ordre[3 % n], "CS2")
 	await tour_de(ordre[3 % n], 1)
-	joueur(ordre[4 % n])["position"] = "P32"
+	_placer(ordre[4 % n], "P32")
 	await tour_de(ordre[4 % n], 3, ["B4a"])
 	actif = ""
 	publier_etat()
+
+
+## Captures : pose ce joueur sur une case, si le plateau l’a.
+func _placer(id: String, cid: String) -> void:
+	if d.a_case(cid):
+		joueur(id)["position"] = cid
 
 
 ## Un seul grand moment, tout de suite (`--fixe --actif=j2 --case=P11 --moment=achat|vol|station|navette|des|podium`), pour les captures.
@@ -671,7 +693,7 @@ func moment(lequel: String) -> void:
 	if lequel.begins_with("evenement:"):    # --moment=evenement:floraison
 		await DemoEvenement.jouer(self, lequel.trim_prefix("evenement:"))
 		return
-	if await DemoFilants.moment(self, lequel) or await DemoAttractions.moment(self, lequel) or await DemoParis.moment(self, lequel):
+	if await DemoRoue.moment(self, lequel) or await DemoFilants.moment(self, lequel) or await DemoAttractions.moment(self, lequel) or await DemoParis.moment(self, lequel):
 		return
 	if lequel == "des":    # le dé double, puis trois dés
 		await lot([ev("de", {"joueurId": actif, "valeurs": [5, 3], "total": 8})])
@@ -693,7 +715,7 @@ func moment(lequel: String) -> void:
 		await _effet_case(j, str(j["position"]))
 		return
 	if lequel == "halte":    # la Station en passant : le pion achète, puis finit ses pas
-		j["position"] = "P05"    # Station en P07, puis deux cases de plus
+		j["position"] = str(_reculer(d.case_de_type("boutique"), 2)[-1])    # deux cases avant, deux cases après
 		j["pieces"] = maxi(int(j["pieces"]), EconomieDemo.PRIX_OBJET)
 		j["nbObjets"] = 0
 		achat_certain = true
@@ -707,9 +729,12 @@ func moment(lequel: String) -> void:
 		j["pieces"] = maxi(int(j["pieces"]), prix_pour(j) + 12)
 		await tour_de(actif, 4, [case_blink])
 		return
-	if lequel == "navette":    # du Potager au Port, à travers la planète
-		j["position"] = "P02"
-		await tour_de(actif, 3, ["P24"])
+	if lequel == "navette":    # la première, prise une case après le départ du pion
+		if not d.a_mecanique("navettes"):
+			push_warning("%s n’a pas de navettes" % d.nom)
+			return
+		j["position"] = str(_reculer(str(d.navettes[0]["de"]), 1)[-1])
+		await tour_de(actif, 3, [str(d.navettes[0]["vers"])])
 		return
 	if lequel == "station":    # l’étal, puis l’achat livré dans son paquet
 		j["pieces"] = maxi(int(j["pieces"]), EconomieDemo.PRIX_OBJET)
@@ -748,7 +773,7 @@ func scenario_blink() -> void:
 		if int(j["blinks"]) == 0 and not proie.is_empty():
 			j["pieces"] = maxi(int(j["pieces"]), prix_pour(j) + EconomieDemo.PIE_SUPPLEMENT_BLINK)
 			choix_prevu = ["blink:%s" % proie[0]["id"]]
-			j["position"] = "B3b"
+			j["position"] = str(_reculer(d.case_de_type("vol_blink"), 1)[-1])
 			await tour_de(id, 1)
 			break
 	actif = ""

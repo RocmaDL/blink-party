@@ -22,6 +22,9 @@ const EPAISSEUR_JETON: float = 0.22
 ## Lueur de la case Chaos : un carré posé au ras de la case, un seul maillage et un seul matériau pour toutes.
 const COTE_LUEUR: float = 3.7
 static var _forme_lueur: PlaneMesh = null
+## Types dont le montant double au Crépuscule : ils ont un second modèle, `case_<type>_soir.glb`, au montant du soir.
+## La petite case ne double pas (`cases/petite.ts`).
+const TYPES_DU_SOIR: Array[String] = ["bleue", "rouge"]
 
 ## Ce que la case montre et fait : son type, ou `petite` tant qu’elle est fermée (voir `Evolution`).
 var type_case: String = "bleue"
@@ -29,6 +32,7 @@ var rayon: float = 1.0
 var _corps: Node3D
 var _yaw_deg: float = 0.0
 var _porte_blink: bool = false
+var _soir: bool = false
 var _mouvement: Tween
 var _lueur: MeshInstance3D
 
@@ -68,6 +72,20 @@ func rhabiller(type: String) -> void:
 	type_case = type
 	if not _porte_blink:
 		_habiller(type)
+
+
+## Le Crépuscule tombe (ou le jour revient) : les bleues et les rouges montrent le montant qu’elles valent. `anime` :
+## la case se retourne devant tout le monde, après `delai`. Sous le Blink, elle le montrera quand il s’en ira.
+func montrer_soir(oui: bool, anime: bool = false, delai: float = 0.0) -> void:
+	if oui == _soir:
+		return
+	_soir = oui
+	if not TYPES_DU_SOIR.has(type_case) or _porte_blink or _corps == null:
+		return
+	if anime:
+		retourner(type_case, delai)
+	else:
+		_habiller(type_case)
 
 
 ## La case se retourne et change de visage devant tout le monde (annonce d’une nouveauté). `delai` : pour la cascade.
@@ -119,7 +137,10 @@ func _poser_corps(type: String) -> void:
 	if _corps != null:
 		remove_child(_corps)
 		_corps.queue_free()
-	_corps = OutilsMesh.modele(DOSSIER + (type if TYPES.has(type) else "bleue") + ".glb", true, 2.5)
+	var fichier: String = type if TYPES.has(type) else "bleue"
+	if _soir and TYPES_DU_SOIR.has(fichier):
+		fichier += "_soir"
+	_corps = OutilsMesh.modele(DOSSIER + fichier + ".glb", true, 2.5)
 	_corps.name = "Corps"
 	_corps.position.y = HAUT_PLATEAU
 	_corps.rotation_degrees.y = _yaw_deg
@@ -127,7 +148,7 @@ func _poser_corps(type: String) -> void:
 	_luire(type == "chaos")
 
 
-## Une lueur rouge qui bat au pied de la case Chaos : on la repère de loin, même du coin de l’œil.
+## Une lueur qui bat au pied de la case Chaos, rouge à gauche et verte à droite : on la repère de loin, même du coin de l’œil.
 func _luire(oui: bool) -> void:
 	if oui and _lueur == null:
 		if _forme_lueur == null:
@@ -144,6 +165,7 @@ func _luire(oui: bool) -> void:
 		add_child(_lueur)
 	if _lueur != null:
 		_lueur.visible = oui
+		_lueur.rotation_degrees.y = _yaw_deg    # la couture de la lueur suit celle de la case
 
 
 ## Un pion passe dessus : la case grossit à 112 % puis revient (0,2 s).

@@ -15,7 +15,6 @@ const SOUS_LE_TITRE: float = 0.12
 ## Deux pions plus éloignés que cela (m) ne tiennent pas dans un cadre serré ; au plus trois arrêts : on a le temps de voir.
 const PORTEE_GROUPE: float = 9.5
 const ARRETS_MAX: int = 3
-const QUARTIERS: PackedStringArray = ["potager", "observatoire", "port", "verger", "clairiere"]
 
 var _duree: float = 6.0
 var _params: Dictionary = {}
@@ -130,7 +129,7 @@ func _conclure(id: String) -> void:
 		"citrouille_geante":
 			_cadrer_citrouille()
 			await _attendre(_duree * 0.45)
-			EffetEtincelles.jaillir(self, MarquesEvenement.PIED_CITROUILLE + Vector3(0, 8.5, 0), MarquesEvenement.ARGENT, 60)
+			EffetEtincelles.jaillir(self, MarquesEvenement.pied_citrouille(plateau.donnees) + Vector3(0, 8.5, 0), MarquesEvenement.ARGENT, 60)
 			MarquesEvenement.actualiser(plateau, {})
 			var osent: Array = _qui_a_repondu("tout_prendre")
 			if osent.size() == 1:    # seul à oser : on va le voir
@@ -209,8 +208,9 @@ func _jour_bleu() -> void:
 	for pion: Pion in plateau.pions.values():
 		var q: String = plateau.donnees.quartier(pion.case_id)
 		foule[q] = int(foule.get(q, 0)) + 1
-	var ou: String = QUARTIERS[0]
-	for q: String in QUARTIERS:
+	var quartiers: PackedStringArray = plateau.donnees.noms_quartiers()
+	var ou: String = quartiers[0]
+	for q: String in quartiers:
 		if int(foule.get(q, 0)) > int(foule.get(ou, 0)):
 			ou = q
 	var ici: Array = rouges.filter(func(c: String) -> bool: return plateau.donnees.quartier(c) == ou)
@@ -330,19 +330,20 @@ func _cadrer(point: Vector3, yaw: float, distance: float, elevation: float = 50.
 	plateau.camera.zoom(distance, elevation)
 
 
+## Toutes les cases du quartier, entières sous le titre. On vise les cases elles-mêmes : le Verger est en arc, le milieu de son
+## rectangle est dans l’herbe.
 func _cadrer_quartier(q: String) -> void:
-	var a: Vector3 = Vector3.INF
-	var b: Vector3 = -Vector3.INF
+	var yaw: float = plateau.donnees.angle_quartier(q)
+	var points: Array[Vector3] = []
 	for cid: String in plateau.donnees.ordre_ids:
 		if plateau.donnees.quartier(cid) == q and plateau.donnees.navette_de_case(cid) == 0 and cid != plateau.donnees.depart:
-			a = a.min(plateau.donnees.position_case(cid))
-			b = b.max(plateau.donnees.position_case(cid))
-	if a.x < b.x:
-		_cadrer((a + b) * 0.5, float(Plateau.YAW_QUARTIER.get(q, 0.0)), DISTANCE_QUARTIER, ELEVATION_QUARTIER)
+			points.append_array(Cadrage.bords_case(plateau, cid, yaw))
+	if not points.is_empty():
+		Cadrage.contenir(plateau, points, Cadrage.sous_le_titre(plateau), yaw, ELEVATION_QUARTIER, DISTANCE_QUARTIER)
 
 
 func _cadrer_citrouille() -> void:
-	_cadrer(MarquesEvenement.PIED_CITROUILLE + Vector3(0, 6.0, 0), 0.0, DISTANCE_CITROUILLE, 34.0)
+	_cadrer(MarquesEvenement.pied_citrouille(plateau.donnees) + Vector3(0, 6.0, 0), 0.0, DISTANCE_CITROUILLE, 34.0)
 
 
 ## Joueurs présents sur le plateau dont la réponse est `option` (connue seulement au temps « resultat »).

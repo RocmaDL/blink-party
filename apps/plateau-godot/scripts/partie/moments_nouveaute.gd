@@ -14,11 +14,18 @@ const DISTANCE: float = 16.0
 const ELEVATION: float = 44.0
 ## Les cases à moins de cela de l’arrêt se retournent avec lui (m).
 const VOISINAGE: float = 7.0
-## L’étal, l’attraction ou le quai est derrière la case : on vise un peu plus loin (m), sinon il passe sous le titre.
-const RECUL: Dictionary = {"boutique": 2.4, "attractions": 2.4, "navettes": 3.0}
+## Place gardée au-dessus de ce qu’on découvre, pour l’envol de la bâche (m).
+const AIR: float = 1.0
+## Hauteur d’un vaisseau à quai (m).
+const HAUT_VAISSEAU: float = 2.4
+## Les cases que nomme le titre de chaque palier. Il peut en ouvrir d’autres (les cadeaux avec la boutique) : la caméra n’y va pas.
+const NOMMEES: Dictionary = {
+	"rouges": ["rouge"], "boutique": ["boutique"], "chaos": ["chaos"], "jardin": ["cueillette"], "pie": ["vol_blink"],
+	"attractions": ["serre", "lunette", "vol_blink", "cueillette"],
+}
 const COULEURS: Dictionary = {"rouges": ROUGE, "chaos": SANG, "final": LAMPE}
 ## Ce qu’on entend quand un groupe de cases se retourne.
-const SONS: Dictionary = {"rouges": "case_rouge", "chaos": "grondement", "boutique": "case_cadeau", "attractions": "case_cadeau", "navettes": "annonce_tour"}
+const SONS: Dictionary = {"rouges": "case_rouge", "chaos": "grondement", "boutique": "case_cadeau", "attractions": "case_cadeau", "jardin": "case_cadeau", "pie": "case_cadeau", "navettes": "annonce_tour"}
 
 
 static func jouer(a: AnimateurPlateau, evs: Array) -> void:
@@ -27,7 +34,8 @@ static func jouer(a: AnimateurPlateau, evs: Array) -> void:
 	var id: String = str(ev.get("nouveaute", ""))
 	var duree: float = clampf(float(ev.get("dureeMs", 5000)) / 1000.0, 3.0, 14.0)
 	# un état arrivé avant l’annonce a pu tout ouvrir : on referme sans rien dire, pour le rouvrir devant tout le monde
-	var avant: Array = Evolution.NOUVEAUTES if p.donnees.nouveautes == null else p.donnees.nouveautes
+	var toutes: Array = Evolution.NOUVEAUTES.filter(func(n: String) -> bool: return p.donnees.ouverture.has(n))
+	var avant: Array = toutes if p.donnees.nouveautes == null else p.donnees.nouveautes
 	var fermees: Array = avant.filter(func(n: String) -> bool: return n != id)
 	p.montrer_nouveautes(fermees)
 	p.donnees.nouveautes = fermees + [id]
@@ -56,30 +64,46 @@ static func _liste(d: DonneesPlateau, id: String, brutes: Variant) -> Array[Stri
 				res.append(str(c))
 	if res.is_empty():
 		for cid: String in d.ordre_ids:
-			if str(Evolution.OUVERTURE.get(d.type_case(cid), "")) == id:
+			if Evolution.ouverture_de(d.type_case(cid), d) == id:
 				res.append(cid)
 	return res
 
 
-## Où la caméra s’arrête : la première case d’un quartier vu de face (la caméra n’a pas à tourner), sinon la première.
-static func arret(d: DonneesPlateau, cases: Array[String]) -> String:
-	for cid: String in cases:
-		if float(Plateau.YAW_QUARTIER.get(d.quartier(cid), 0.0)) == 0.0:
+## Où la caméra s’arrête : parmi les cases que nomme le titre, la première vue de face (la caméra n’a pas à tourner), sinon la
+## première.
+static func arret(d: DonneesPlateau, id: String, cases: Array[String]) -> String:
+	var nommees: Array = cases.filter(func(c: String) -> bool: return (NOMMEES.get(id, []) as Array).has(d.type_case(c)))
+	if nommees.is_empty():
+		nommees = cases
+	for cid: String in nommees:
+		if d.angle(cid) == 0.0:
 			return cid
-	return "" if cases.is_empty() else cases[0]
+	return "" if nommees.is_empty() else nommees[0]
+
+
+## La case et ce que le palier y découvre (l’étal, l’attraction, le vaisseau à quai), entiers sous le titre.
+static func _cadrer(p: Plateau, id: String, cid: String) -> void:
+	var yaw: float = p.yaw_pour_case(cid)
+	var points: Array[Vector3] = Cadrage.bords_case(p, cid, yaw)
+	if id == "navettes":
+		var ligne: Dictionary = p.donnees.navettes.filter(func(n: Dictionary) -> bool: return str(n["de"]) == cid)[0]
+		var poste: Vector3 = p.navettes.poste(p.navettes.quai_depart(int(ligne["id"])))
+		points.append_array([poste, poste + Vector3(0, HAUT_VAISSEAU, 0)])
+	else:
+		points.append_array(p.baches.coins(id, p.donnees.position_case(cid), AIR))
+	Cadrage.contenir(p, points, Cadrage.sous_le_titre(p), yaw, ELEVATION, DISTANCE)
 
 
 static func _cases(a: AnimateurPlateau, id: String, cases: Array[String], duree: float) -> void:
 	var p: Plateau = a.plateau
 	var d: DonneesPlateau = p.donnees
 	var reste: Array[String] = cases.duplicate()
-	var cid: String = arret(d, _quais(p) if id == "navettes" else cases)
+	var cid: String = arret(d, id, _quais(p) if id == "navettes" else cases)
 	var pas: float = duree * PART_DE_PRES
 	if id == "chaos":
-		p.ciel_rouge(true, 0.7)
+		p.ciel_rouge(true, 0.7, Crepuscule.TENDU)    # pas de rouge : une case Chaos peut aussi porter chance
 	if cid != "":
-		var recul: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(p.yaw_pour_case(cid))) * float(RECUL.get(id, 0.0))
-		Cadrage.viser(p, d.position_case(cid) + recul + Vector3(0, 0.6, 0), Cadrage.centre(true, false, p.get_viewport().get_visible_rect().size), p.yaw_pour_case(cid), DISTANCE, ELEVATION)
+		_cadrer(p, id, cid)
 	await a._attendre(pas * 0.5)
 	Sons.jouer(str(SONS.get(id, "case_bleue")))
 	if id == "navettes":    # les vaisseaux sortent du hangar ; l’état d’avant pouvait n’en compter aucun
@@ -109,7 +133,7 @@ static func _cases(a: AnimateurPlateau, id: String, cases: Array[String], duree:
 		_retourner(a, reste[k], fin * 0.35 * float(k) / maxf(reste.size() - 1, 1))
 	await a._attendre(fin * 0.45)
 	if id == "chaos":
-		p.ciel_rouge(false, fin * 0.3)
+		p.ciel_rouge(false, fin * 0.3, Crepuscule.TENDU)
 	await a._attendre(fin * 0.3)
 
 

@@ -38,6 +38,7 @@ func test_elision_et_accords() -> void:
 	assert_eq(Recit.de("Léa"), "de Léa")
 	assert_eq(Recit.n_cases(1), "1 case")
 	assert_eq(Recit.resultat_de("Léa", [5], 5).replace(Recit.NBSP, " "), "Léa avance de 5 cases.")
+	assert_eq(Recit.resultat_de("Léa", [1], 1, true).replace(Recit.NBSP, " "), "Léa recule de 1 case.", "Demi-tour")
 	assert_eq(Recit.resultat_de("Léa", [5, 2], 7).replace(Recit.NBSP, " "), "Léa fait 5 et 2 : 7 cases à parcourir.")
 
 
@@ -96,6 +97,40 @@ func test_routes_de_la_clairiere() -> void:
 			noms.append(n)
 
 
+## Les deux petits plateaux : chaque route porte le nom de ses données, rien n’y parle d’un lieu qu’ils n’ont pas.
+func test_routes_des_petits_plateaux() -> void:
+	var potager: DonneesPlateau = DonneesPlateau.charger("res://donnees/potager.json")
+	assert_eq(Recit.tournesol("est", potager), "Le Tournesol ouvre la route de la Serre.")
+	assert_eq(_nu(Recit.tournesol_paye("Léa", "ouest", potager)), "Tournesol : Léa ouvre la route de la Cueillette.")
+	assert_eq(_nu(Recit.tournesol_suivi("Léa", "ouest", potager)), "Tournesol : Léa suit la route de la Cueillette.")
+	assert_eq(Recit.tournesol("", potager), "Le Tournesol ouvre une route.")
+	potager.nouveautes = []
+	assert_eq(Recit.tournesol("ouest", potager), "Le Tournesol ouvre une route.", "la Cueillette n’est pas encore ouverte")
+	var port: DonneesPlateau = DonneesPlateau.charger("res://donnees/port-brume.json")
+	assert_eq(Recit.route(port, "P12", "J1"), "vers la jetée de la Pie")
+	assert_eq(Recit.repart("Léa", port, "P03", "P10"), "Léa prend la navette vers le quai des Lanternes.")
+	assert_eq(_nu(Recit.choix_route("Léa", port, "P03", port.suivants("P03"))), "Léa suit la route principale, ou prend la navette vers les Lanternes ?")
+	var pie: String = port.case_de_type("vol_blink")
+	assert_true(Recit.au_bout(port, "vers la jetée de la Pie", pie))
+	assert_false(Recit.au_bout(port, "vers la jetée de la Pie", "J1"))
+	assert_true(Recit.au_bout(port, "navette vers les Lanternes", "P10"))
+	assert_false(Recit.au_bout(port, "navette vers les Lanternes", "P03"))
+	var saturne: DonneesPlateau = DonneesPlateau.charger("res://donnees/potager-saturne.json")
+	for cote: String in ["est", "ouest"]:
+		assert_eq(Recit.tournesol(cote, saturne), Recit.tournesol(cote), "Grand Saturne dit la même chose qu’avant")
+	for d: DonneesPlateau in [potager, port]:
+		for q: String in d.noms_quartiers():
+			assert_true(Recit.LIEUX.has(q), "%s : %s" % [d.id, q])
+			assert_true(MarquesEvenement.NOMS_QUARTIERS.has(q), "%s : %s" % [d.id, q])
+			assert_true(DemoAttractions.QUARTIERS.has(q), "%s : %s" % [d.id, q])
+		for cid: String in d.ordre_ids:
+			var noms: Array = []
+			for s: String in d.suivants(cid):
+				var n: String = Recit.route(d, cid, s)
+				assert_false(noms.has(n), "%s, %s : deux routes « %s »" % [d.id, cid, n])
+				noms.append(n)
+
+
 func test_attractions_et_pousses() -> void:
 	assert_eq(Recit.attraction("Léa", "pie"), "Léa arrive chez la Pie.")
 	assert_eq(_nu(Recit.pomme("Léa", true, 9)), "Cueillette : Léa cueille une bonne pomme, panier à 9 pièces.")
@@ -107,6 +142,7 @@ func test_attractions_et_pousses() -> void:
 	assert_eq(_nu(Recit.lunette("Léa", 10, "port")), "Lunette : Léa paie 10 pièces et envoie le Blink au Port.")
 	assert_eq(_nu(Recit.peage("Léa", "Inès", 3)), "Pousse d’Inès : Léa donne 3 pièces.")
 	assert_eq(_nu(Recit.pousse_plantee("Léa", 3)), "Léa plante une Pousse : passer dessus coûtera 3 pièces aux autres.")
+	assert_eq(_nu(Recit.pousse_plantee("Léa", 3, true)), "Léa plante une Pousse : 3 pièces pour passer dessus, et elle va grandir.")
 
 
 func test_duel() -> void:

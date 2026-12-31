@@ -21,8 +21,9 @@ signal survol_fini
 ## Pulsation du ressort (rad/s) qui accompagne le pion une fois rejoint.
 @export var raideur: float = 5.5
 
-## La perspective agrandit ce qui est près : on vise un peu plus bas que le milieu du plateau, vers la caméra (m).
-const DECALAGE_ENSEMBLE: Vector3 = Vector3(-8.2, 0.0, 2.0)
+## La perspective agrandit ce qui est près : on vise un peu plus bas que le milieu du plateau, vers la caméra (m). Comme la distance,
+## chaque plateau donne la sienne (`ThemePlateau.vue_ensemble`).
+var decalage_ensemble: Vector3 = Vector3(-8.2, 0.0, 2.0)
 ## Pulsation pendant les voyages (changement de joueur, survol) : départ et arrivée doux, environ 1,6 s.
 const RAIDEUR_VOYAGE: float = 3.0
 ## Pulsation de la rotation : un changement de quartier dure environ 2 s, sans à-coup au départ.
@@ -207,14 +208,14 @@ func regarder(point: Vector3, distance: float = -1.0) -> void:
 func ensemble(centre: Vector3) -> void:
 	_arreter_tween()
 	_liberer()
-	_regard_voulu = centre + DECALAGE_ENSEMBLE.rotated(Vector3.UP, _yaw_voulu)
+	_regard_voulu = centre + decalage_ensemble.rotated(Vector3.UP, _yaw_voulu)
 	_distance_voulue = distance_ensemble
 	_elevation_voulue = elevation_ensemble_deg
 
 
 ## La vue d’ensemble, de face, pour une étape de `presenter`.
 func cadre_ensemble(centre: Vector3) -> Dictionary:
-	return {"regard": centre + DECALAGE_ENSEMBLE, "distance": distance_ensemble, "elevation": elevation_ensemble_deg}
+	return {"regard": centre + decalage_ensemble, "distance": distance_ensemble, "elevation": elevation_ensemble_deg}
 
 
 ## Survol : la caméra passe d’un point à l’autre pendant `duree` secondes

@@ -4,6 +4,10 @@ extends RefCounted
 ## Convention : dans le JSON, x et y sont les coordonnées du plan (mètres) et z la hauteur.
 ## Dans Godot : Vector3(x, z, y) (Y vers le haut).
 
+## Angle de la caméra par quartier (degrés), quand la case ne dit pas le sien : l’ancien plateau, où la caméra est à l’intérieur de la
+## boucle. La Clairière s’y regarde comme le Potager, d’où l’on vient. Absent : 0, vu de face.
+const ANGLE_QUARTIER: Dictionary = {"observatoire": -90.0, "port": 180.0, "verger": 90.0}
+
 var id: String = ""
 var nom: String = ""
 var cases: Dictionary = {}        # id -> Dictionary (type, x, y, z, quartier, emplacementBlink)
@@ -16,6 +20,11 @@ var depart: String = ""           # place de départ (hors anneau, on n’y revi
 var places_depart: Array[Vector3] = []   # une place par joueur, de gauche à droite
 var navettes_ouvertes: Array[int] = []   # vaisseaux à quai en ce moment (voir `Plateau.afficher_navette_ouverte`)
 var noms_routes: Dictionary = {}         # "de>vers" -> nom de la route au carrefour (« Vers la Serre ») ; vide si absent
+var mecaniques: PackedStringArray = PackedStringArray()   # ce que ce plateau a : « navettes », « pousses », « tournesol »… (voir `a_mecanique`)
+var evenements: PackedStringArray = PackedStringArray()   # événements qui vont à ce plateau ; vide : tous (voir `a_evenement`)
+var ouverture: Dictionary = {}           # nouveauté -> place dans la partie, de 0 à 1 (voir `Evolution`)
+var ouvre_cases: Dictionary = {}         # type de case -> nouveauté qui l’ouvre
+var premier_blink: String = ""           # case du Blink au début de la partie
 var nouveautes: Variant = null           # paliers ouverts (voir `Evolution`) ; null : le serveur n’en parle pas, tout est ouvert
 var _suivants: Dictionary = {}    # id -> PackedStringArray
 var _navette_du_lien: Dictionary = {}   # "de>vers" -> numéro de navette (entrée seulement)
@@ -59,6 +68,13 @@ static func depuis_dictionnaire(d: Dictionary) -> DonneesPlateau:
 		p.quais.append(q)
 	var routes: Variant = d.get("nomsRoutes", {})
 	p.noms_routes = routes if routes is Dictionary else {}
+	for m: Variant in d.get("mecaniques", []):
+		p.mecaniques.append(str(m))
+	for e: Variant in d.get("evenements", []):
+		p.evenements.append(str(e))
+	p.ouverture = d.get("ouverture", {})
+	p.ouvre_cases = d.get("ouvreCases", {})
+	p.premier_blink = str(d.get("premierBlink", ""))
 	var dep: Dictionary = d.get("depart", {})
 	p.depart = str(dep.get("case", ""))
 	for pl: Dictionary in dep.get("places", []):
@@ -74,18 +90,59 @@ func a_case(case_id: String) -> bool:
 	return cases.has(case_id)
 
 
+## Ce plateau a-t-il cette mécanique ? (« navettes », « pousses », « tournesol », « citerne », « cueillette », « lunette »)
+func a_mecanique(mecanique: String) -> bool:
+	return mecaniques.has(mecanique)
+
+
+## Cet événement peut-il arriver ici ? (`Plateau.evenements`, packages/shared/src/plateau.ts)
+func a_evenement(evenement: String) -> bool:
+	return evenements.is_empty() or evenements.has(evenement)
+
+
+## Angle de la caméra de suivi sur cette case (degrés) : le sien, sinon celui de son quartier.
+func angle(case_id: String) -> float:
+	var c: Dictionary = cases.get(case_id, {})
+	return float(c.get("angle", ANGLE_QUARTIER.get(str(c.get("quartier", "")), 0.0)))
+
+
+## Angle d’où l’on regarde un quartier entier : celui de la plupart de ses cases.
+func angle_quartier(q: String) -> float:
+	var voix: Dictionary = {}
+	var res: float = 0.0
+	for cid: String in ordre_ids:
+		if quartier(cid) == q and cid != depart:
+			var a: float = angle(cid)
+			voix[a] = int(voix.get(a, 0)) + 1
+			if int(voix[a]) > int(voix.get(res, 0)) or voix.size() == 1:
+				res = a
+	return res
+
+
+## Place que prennent les cases au sol, vue de dessus (m) : x, puis z de Godot.
+func etendue() -> Rect2:
+	if ordre_ids.is_empty():
+		return Rect2()
+	var premiere: Vector3 = position_case(ordre_ids[0])
+	var res: Rect2 = Rect2(premiere.x, premiere.z, 0.0, 0.0)
+	for cid: String in ordre_ids:
+		var p: Vector3 = position_case(cid)
+		res = res.expand(Vector2(p.x, p.z))
+	return res
+
+
 func type_case(case_id: String) -> String:
 	return str((cases[case_id] as Dictionary).get("type", "bleue"))
 
 
 ## Ce que la case montre et fait en ce moment : son type, ou `petite` tant que sa nouveauté n’est pas arrivée.
 func type_visible(case_id: String) -> String:
-	return Evolution.type_visible(type_case(case_id), nouveautes)
+	return Evolution.type_visible(type_case(case_id), nouveautes, self)
 
 
-## Vrai si le pas de `de` vers `vers` doit réorienter la caméra : frontière de quartier (à pied ou en
-## vaisseau), ou sortie d’une case de navette. Arriver sur une case de navette ne change rien (la caméra garde l’angle du
-## départ, voir `Plateau.yaw_pour_case`).
+## Vrai si le pas de `de` vers `vers` doit réorienter la caméra : frontière de quartier (à pied ou en vaisseau), changement
+## d’angle au milieu d’un quartier (les petites cartes tournent à chaque coin), ou sortie d’une case de navette. Arriver sur une
+## case de navette ne change rien (la caméra garde l’angle du départ, voir `Plateau.yaw_pour_case`).
 func quartier_change(de: String, vers: String) -> bool:
 	if not a_case(de) or not a_case(vers):
 		return false
@@ -93,7 +150,7 @@ func quartier_change(de: String, vers: String) -> bool:
 		return false
 	if navette_de_case(de) != 0:
 		return true
-	return quartier(de) != quartier(vers)
+	return quartier(de) != quartier(vers) or angle(de) != angle(vers)
 
 
 func quartier(case_id: String) -> String:

@@ -40,7 +40,7 @@ var tournesol: String = ""
 var tournesol_prix: int = 0
 ## Pièces dans la Citerne ; −1 : le serveur n’en parle pas.
 var citerne: int = -1
-## Pousses plantées : [{ caseId, joueurId }], et ce que coûte un passage.
+## Pousses plantées : [{ caseId, joueurId, stade, peage }], et ce que coûterait une Pousse plantée maintenant.
 var pousses: Array = []
 var peage: int = 0
 ## Derniers tours : tout compte double.
@@ -55,6 +55,9 @@ var attendus: PackedStringArray = PackedStringArray()
 ## Étape « halte » : { joueurId, lieu, nom, caseId }. Étape « blink » : { joueurId, prix }. Vides sinon.
 var halte: Dictionary = {}
 var blink_propose: Dictionary = {}
+## Roue des mini-jeux (`EtatPublic.roueMiniJeu`) pendant « transition_mini_jeu », sinon vide, et le numéro du mini-jeu qui vient.
+var roue: Dictionary = {}
+var numero_clin: int = 1
 ## Classement final (`EtatPublic.fin`) aux phases « bonus_fin » et « podium », sinon vide.
 var fin: Dictionary = {}
 ## La soirée a un album : Next pose sa carte à droite du podium.
@@ -108,6 +111,9 @@ func appliquer(etat: Dictionary) -> void:
 	en_pause = etat.get("pause", null) != null
 	var evt: Variant = etat.get("evenement", null)
 	evenement = evt if typeof(evt) == TYPE_DICTIONARY else {}
+	roue = _dictionnaire(etat.get("roueMiniJeu"))
+	var clin: Variant = etat.get("numeroClin", null)
+	numero_clin = int(clin) if clin != null else 1
 	var f: Variant = etat.get("fin", null)
 	fin = f if typeof(f) == TYPE_DICTIONARY else {}
 	album = etat.get("souvenirs", null) != null
@@ -129,6 +135,7 @@ func appliquer(etat: Dictionary) -> void:
 				"connecte": bool(jd.get("connecte", true)),
 				"prison": typeof(jd.get("effets")) == TYPE_ARRAY and (jd["effets"] as Array).has("prison"),
 				"prix_blink": int(jd.get("prixBlink", prix_blink)),
+				"arriere": bool(_dictionnaire(jd.get("prochainDe")).get("arriere", false)),    # Demi-tour, ce tour-ci
 			}
 		var change: bool = nouveaux_ids != ids
 		joueurs = nouveaux
@@ -178,8 +185,9 @@ func attend(id: String, fin_a: Variant = null) -> bool:
 	return fin_a != null or attendus.has(id)
 
 
-func ouverte(nouveaute: String) -> bool:
-	return Evolution.ouverte(nouveaute, nouveautes)
+## Cette nouveauté compte-t-elle déjà sur ce plateau ? (voir `Evolution.active`)
+func active(nouveaute: String, d: DonneesPlateau) -> bool:
+	return Evolution.active(nouveaute, nouveautes, d)
 
 
 ## Pseudo du joueur qui passe après `id`, vide si c’est le dernier de la manche.

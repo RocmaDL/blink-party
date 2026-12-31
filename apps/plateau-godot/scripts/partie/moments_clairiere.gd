@@ -29,7 +29,7 @@ static func fleur_du_tour(a: AnimateurPlateau, ev: Dictionary, titre: String) ->
 		return 0.0
 	var cote: String = str(ev.get("vers", ""))
 	p.interface.degager(true)
-	p.interface.titre_scene(titre, Recit.tournesol(cote), TURQUOISE, PART_FLEUR_S + 0.3)
+	p.interface.titre_scene(titre, Recit.tournesol(cote, p.donnees), TURQUOISE, PART_FLEUR_S + 0.3)
 	_cadrer_les_routes(p, fleur)
 	await a._attendre(1.1)
 	Sons.jouer("objet_utilise")
@@ -61,14 +61,14 @@ static func tourner(a: AnimateurPlateau, evs: Array) -> void:
 	var duree: float = Rythme.duree("tournesol_tourne")
 	var cote: String = str(ev.get("vers", ""))
 	if ev.get("joueurId") == null:
-		a.dire(Recit.tournesol(cote))
+		a.dire(Recit.tournesol(cote, p.donnees))
 		_viser_la_fleur(p)
 		p.tourner_tournesol(cote, duree * 0.5)
 		await a._attendre(duree)
 		return
 	var jid: String = str(ev.get("joueurId"))
 	p.cacher_choix_route()
-	a.dire(Recit.tournesol_paye(a._pseudo(jid), cote), jid)
+	a.dire(Recit.tournesol_paye(a._pseudo(jid), cote, p.donnees), jid)
 	_viser_la_fleur(p)
 	regler(a, evs, duree)
 	await a._attendre(duree * 0.35)

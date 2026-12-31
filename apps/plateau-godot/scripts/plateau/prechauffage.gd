@@ -10,6 +10,8 @@ extends RefCounted
 const IMAGES_VISIBLES: int = 3
 const TAILLE_M: float = 0.02
 const DISTANCE_M: float = 6.0
+## Entre deux matières de `matieres_rares` (s) : chacune arrête l’image un quart de seconde, jamais deux à la suite.
+const PAUSE_S: float = 0.35
 
 
 ## Coroutine : ajoute les maillages sous `racine`, attend quelques images, les retire.
@@ -23,11 +25,68 @@ static func lancer(racine: Node3D, camera: Camera3D) -> void:
 		noeuds.append(_modele_contour(devant))
 	for n: MeshInstance3D in noeuds:
 		racine.add_child(n)
+	var arbre: SceneTree = racine.get_tree()    # le plateau peut changer pendant l’attente : la racine n’y serait plus
 	for _i: int in range(IMAGES_VISIBLES):
-		await racine.get_tree().process_frame
+		await arbre.process_frame
 	for n: MeshInstance3D in noeuds:
 		if is_instance_valid(n):
 			n.queue_free()
+
+
+## Coroutine lancée une fois le plateau construit : les matières qu’on ne voit pas au départ et qui arrêteraient l’image en
+## pleine partie. Le pion d’un joueur absent (toon et contour en fondu), le décor répété et les textes à deux faces.
+static func matieres_rares(p: Node3D) -> void:
+	var arbre: SceneTree = p.get_tree()
+	var gestes: Array[Callable] = [_pion_fondu.bind(false), _decor_repete, _texte_deux_faces]
+	if OutilsMesh.contours_actifs:
+		gestes.append(_pion_fondu.bind(true))
+	for faire: Callable in gestes:
+		await arbre.create_timer(PAUSE_S).timeout
+		if not is_instance_valid(p) or not p.is_inside_tree():
+			return
+		var vue: Camera3D = p.get_viewport().get_camera_3d()
+		if vue == null:
+			continue
+		var n: Node3D = faire.call()
+		n.scale = Vector3.ONE * TAILLE_M
+		p.add_child(n)
+		n.global_position = vue.global_position - vue.global_transform.basis.z * DISTANCE_M
+		for _i: int in range(IMAGES_VISIBLES):
+			await arbre.process_frame
+		if is_instance_valid(n):
+			n.queue_free()
+
+
+static func _pion_fondu(contour: bool) -> Node3D:
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.mesh = _quad(true)
+	var mat: ShaderMaterial = OutilsMesh.toon(Color.WHITE, true)
+	if contour:
+		mat = mat.next_pass as ShaderMaterial
+	mat = mat.duplicate() as ShaderMaterial
+	mat.next_pass = null
+	mat.shader = Pion.CONTOUR_FONDU if contour else Pion.TOON_FONDU
+	mat.set_shader_parameter("opacite", 0.5)
+	mi.material_override = mat
+	return mi
+
+
+static func _decor_repete() -> Node3D:
+	var mm: MultiMesh = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = _quad(true)
+	mm.instance_count = 1
+	mm.set_instance_transform(0, Transform3D.IDENTITY)
+	var mi: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = OutilsMesh.toon(Color.WHITE, true)
+	return mi
+
+
+static func _texte_deux_faces() -> Node3D:
+	var l: Label3D = Label3D.new()
+	l.text = "+"
+	return l
 
 
 static func _quad(avec_custom: bool) -> ArrayMesh:

@@ -16,6 +16,31 @@ func preparer(quartiers: Array) -> void:
 		_places.append_array(q.bachables)
 
 
+## Les nouveautés qui ont quelque chose sous une bâche, sur ce plateau.
+func cles() -> PackedStringArray:
+	var res: PackedStringArray = PackedStringArray()
+	for p: Dictionary in _places:
+		if str(p["cle"]) != "" and not res.has(str(p["cle"])):
+			res.append(str(p["cle"]))
+	return res
+
+
+## Les huit coins de ce que ce palier découvre au plus près de `point`, et `air` mètres au-dessus. Vide s’il ne découvre rien.
+func coins(cle: String, point: Vector3, air: float = 0.0) -> Array[Vector3]:
+	var pres: Dictionary = {}
+	for p: Dictionary in _places:
+		if str(p["cle"]) == cle and (pres.is_empty() or (p["repere"] as Transform3D).origin.distance_to(point) < (pres["repere"] as Transform3D).origin.distance_to(point)):
+			pres = p
+	var res: Array[Vector3] = []
+	if not pres.is_empty():
+		var demi: Vector2 = pres["demi"]
+		for x: float in [-demi.x, demi.x]:
+			for z: float in [-demi.y, demi.y]:
+				for y: float in [0.0, float(pres["haut"]) + air]:
+					res.append((pres["repere"] as Transform3D).orthonormalized() * Vector3(x, y, z))
+	return res
+
+
 func montrer(cle: String, oui: bool) -> void:
 	if oui == _posees.has(cle):
 		return

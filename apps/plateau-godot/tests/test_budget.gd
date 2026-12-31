@@ -2,6 +2,7 @@ extends GutTest
 ## Le budget de l’image (`scripts/outils/budget.gd`, expliqué dans CLAUDE.md) : un dépassement fait échouer ce test.
 
 const MODELES: String = "res://assets/modeles/"
+const PLATEAUX: Array[String] = ["potager-saturne", "potager"]
 
 
 func test_chaque_modele_tient_dans_son_budget() -> void:
@@ -15,8 +16,9 @@ func test_chaque_modele_tient_dans_son_budget() -> void:
 	gut.p("triangles : " + ", ".join(releve))
 
 
-func test_le_plateau_entier_tient_dans_son_budget() -> void:
+func test_le_plateau_entier_tient_dans_son_budget(id: String = use_parameters(PLATEAUX)) -> void:
 	var p: Plateau = Plateau.new()
+	p.id_plateau = id
 	add_child_autofree(p)
 	if not p.complet:
 		await wait_for_signal(p.construit, 120.0)
@@ -33,14 +35,14 @@ func test_le_plateau_entier_tient_dans_son_budget() -> void:
 	for m: MeshInstance3D in mobiles:
 		assert_true(m.is_visible_in_tree() and m.mesh != null, "%s bouge : il doit rester à part" % m.get_path())
 	var apres: Dictionary = Budget.compter(p._racine_decor)
-	gut.p("plateau : %s, puis %s une fois %d objets fondus, %d animés à part" % [avant, apres, fondus, mobiles.size()])
+	gut.p("%s : %s, puis %s une fois %d objets fondus, %d animés à part" % [id, avant, apres, fondus, mobiles.size()])
 	assert_between(mobiles.size(), 1, 12, "le décor animé (pales du moulin, soucoupe, parabole) reste à part, et lui seul")
 	assert_gt(fondus, 60, "le décor immobile doit se fondre : voir `Regroupeur`")
 	assert_lt(int(apres["dessins"]), int(avant["dessins"]) - fondus, "fondre le décor doit retirer des appels de dessin")
 	assert_almost_eq(int(apres["triangles"]), int(avant["triangles"]), 50, "fondre ne doit rien perdre ni rien ajouter à l’image")
 	p.montrer_nouveautes([])
 	var ferme: Dictionary = Budget.compter(p._racine_decor)
-	gut.p("plateau du premier tour, tout fermé : %s" % ferme)
+	gut.p("%s au premier tour, tout fermé : %s" % [id, ferme])
 	for etat: Dictionary in [apres, ferme]:
 		assert_lte(int(etat["triangles"]), Budget.TRIANGLES_PLATEAU, "triangles")
 		assert_lte(int(etat["dessins"]), Budget.DESSINS_PLATEAU, "appels de dessin")

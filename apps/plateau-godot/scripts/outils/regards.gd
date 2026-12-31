@@ -45,9 +45,9 @@ func preparer(p: Plateau, seulement: Node = null) -> void:
 	await p.get_tree().physics_frame
 
 
-## Angles que la caméra prend sur une case : celui de son quartier et le passage vers ceux des cases voisines.
+## Angles que la caméra prend sur une case : le sien et le passage vers ceux des cases voisines.
 func angles(cid: String) -> Array[float]:
-	var ici: float = float(Plateau.YAW_QUARTIER.get(plateau.donnees.quartier(cid), 0.0))
+	var ici: float = plateau.donnees.angle(cid)
 	var res: Array[float] = [ici]
 	var voisines: Array = Array(plateau.donnees.suivants(cid))
 	for l: Dictionary in plateau.donnees.liens:
@@ -56,7 +56,7 @@ func angles(cid: String) -> Array[float]:
 	for v: String in voisines:
 		if plateau.donnees.navette_de_case(v) != 0:
 			continue
-		var ecart: float = rad_to_deg(angle_difference(deg_to_rad(ici), deg_to_rad(float(Plateau.YAW_QUARTIER.get(plateau.donnees.quartier(v), 0.0)))))
+		var ecart: float = rad_to_deg(angle_difference(deg_to_rad(ici), deg_to_rad(plateau.donnees.angle(v))))
 		for part: float in [0.25, 0.5]:
 			var a: float = ici + ecart * part
 			if absf(ecart) > 1.0 and not res.has(a):

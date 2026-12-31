@@ -7,6 +7,7 @@ const DELAI_MAX_S: float = 120.0
 
 func _nouveau_plateau() -> Plateau:
 	var plateau: Plateau = Plateau.new()
+	plateau.id_plateau = "potager-saturne"
 	plateau.progressif = true
 	add_child_autofree(plateau)
 	return plateau

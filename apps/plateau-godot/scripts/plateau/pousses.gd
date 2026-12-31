@@ -1,14 +1,18 @@
 class_name Pousses
 extends Node3D
-## Les Pousses plantées par les joueurs : une petite plante de leur couleur au bord de la case, hors du chemin, du côté
-## opposé à la caméra pour ne cacher ni le symbole ni les pions.
+## Les Pousses plantées par les joueurs : une plante de leur couleur au bord de la case, hors du chemin, du côté opposé à la
+## caméra pour ne cacher ni le symbole ni les pions. Elle grandit à chaque tour de table, et son péage avec elle : semis,
+## pousse, citrouille (`stade` 1, 2 et 3, donné par le serveur).
 
-const MODELE: String = "res://assets/modeles/pousse.glb"
+const MODELES: Array[String] = ["res://assets/modeles/pousse_semis.glb", "res://assets/modeles/pousse_feuillue.glb", "res://assets/modeles/pousse_citrouille.glb"]
+## Celle de l’ancien plateau, où elle ne grandit pas.
+const MODELE_FIXE: String = "res://assets/modeles/pousse.glb"
 const DISTANCE: float = 1.5
 ## Places essayées autour de la case (degrés, depuis l’arrière vu de la caméra).
 const ANGLES: Array[float] = [48.0, -48.0, 30.0, -30.0, 66.0, -66.0, 125.0, -125.0]
 const DUREE_POUSSE: float = 0.9
 const DUREE_FANEE: float = 0.7
+const DUREE_CROISSANCE: float = 0.6
 
 var donnees: DonneesPlateau
 var terrain: Terrain
@@ -22,23 +26,38 @@ func construire(d: DonneesPlateau, t: Terrain, angle_camera: Callable) -> void:
 	_angle_camera = angle_camera
 
 
-func planter(case_id: String, couleur: Color, anime: bool) -> void:
+## Les Pousses grandissent-elles sur ce plateau ? Pas sur l’ancien, de 78 cases (`poussesGrandissent`, `packages/shared`).
+static func grandissent(d: DonneesPlateau) -> bool:
+	return d.a_mecanique("pousses") and d.id != "potager-saturne"
+
+
+## Stade d’une Pousse qui vient d’être plantée.
+static func stade_neuf(d: DonneesPlateau) -> int:
+	return 1 if grandissent(d) else 2
+
+
+func planter(case_id: String, couleur: Color, anime: bool, stade: int = 2) -> void:
 	if not donnees.a_case(case_id):
 		return
 	faner(case_id, false)
-	var n: Node3D = Astres.modele_peint(MODELE, couleur)
+	var n: Node3D = Astres.modele_peint(MODELES[clampi(stade, 1, MODELES.size()) - 1] if grandissent(donnees) else MODELE_FIXE, couleur)
 	for m: Node in n.find_children("*", "MeshInstance3D", true, false):
 		(m as MeshInstance3D).material_override = Quartier.matiere(true, 0.0)
 	n.name = "Pousse_%s" % case_id
+	n.set_meta("stade", stade)
+	n.set_meta("couleur", couleur)
 	n.add_to_group(Regroupeur.GROUPE_ANIME)
 	n.rotation.y = deg_to_rad(float(_angle_camera.call(case_id)))
 	n.position = place(case_id)
 	add_child(n)
 	plantees[case_id] = n
 	if anime:
-		n.scale = Vector3.ONE * 0.05
-		var t: Tween = n.create_tween()
-		t.tween_property(n, "scale", Vector3.ONE, DUREE_POUSSE).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+		_gonfler(n, 0.05, DUREE_POUSSE, Tween.TRANS_ELASTIC)
+
+
+func _gonfler(n: Node3D, depart: float, duree: float, courbe: Tween.TransitionType) -> void:
+	n.scale = Vector3.ONE * depart
+	n.create_tween().tween_property(n, "scale", Vector3.ONE, duree).set_trans(courbe).set_ease(Tween.EASE_OUT)
 
 
 func faner(case_id: String, anime: bool) -> void:
@@ -55,12 +74,26 @@ func faner(case_id: String, anime: bool) -> void:
 	t.tween_callback(n.queue_free)
 
 
-## État complet, sans animation. `liste` : [{ caseId, couleur: Color }].
-func poser(liste: Array) -> void:
-	for cid: String in plantees.keys():
-		faner(cid, false)
+## État complet. `liste` : [{ caseId, couleur: Color, stade? }]. Une plante déjà en place et du même âge ne bouge pas. `anime` :
+## celles qui ont grandi gonflent d’un coup.
+func poser(liste: Array, anime: bool = false) -> void:
+	var voulues: Dictionary = {}
 	for p: Dictionary in liste:
-		planter(str(p.get("caseId", "")), p.get("couleur", Color.WHITE), false)
+		voulues[str(p.get("caseId", ""))] = p
+	for cid: String in plantees.keys():
+		if not voulues.has(cid):
+			faner(cid, false)
+	for cid: String in voulues:
+		var couleur: Color = voulues[cid].get("couleur", Color.WHITE)
+		var stade: int = int(voulues[cid].get("stade", 2))
+		var la: Node3D = plantees.get(cid) as Node3D
+		var meme: bool = la != null and la.get_meta("couleur") == couleur
+		if meme and la.get_meta("stade") == stade:
+			continue
+		var grandit: bool = anime and meme and stade > int(la.get_meta("stade"))
+		planter(cid, couleur, false, stade)
+		if grandit and plantees.has(cid):
+			_gonfler(plantees[cid] as Node3D, 0.55, DUREE_CROISSANCE, Tween.TRANS_BACK)
 
 
 ## Où pousse la plante : au bord de la case, là où ni le ruban ni le vide ne la gênent.

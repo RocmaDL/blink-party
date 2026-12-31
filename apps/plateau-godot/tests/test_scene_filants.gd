@@ -44,6 +44,7 @@ func _partie() -> Partie:
 		_vue.own_world_3d = true
 		add_child(_vue)
 		_plateau = Plateau.new()
+		_plateau.id_plateau = "potager-saturne"
 		_plateau.progressif = true
 		_vue.add_child(_plateau)
 		_plateau.terminer_construction()
@@ -437,7 +438,7 @@ func test_la_demo_remet_des_prix_honnetes() -> void:
 		var demo: DemoPartie = DemoPartie.new()
 		autofree(demo)
 		demo._rng.seed = graine
-		demo.preparer(DonneesPlateau.charger(Plateau.CHEMIN_PLATEAU), [3, 5, 8][graine % 3])
+		demo.preparer(DonneesPlateau.charger(ThemePlateau.pour("potager-saturne").fichier), [3, 5, 8][graine % 3])
 		demo.avance_rapide(8)
 		var servis: Array = []
 		for x: Dictionary in DemoFilants.prix(demo):

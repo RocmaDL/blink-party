@@ -18,6 +18,7 @@ var plateau: Plateau
 
 func before_all() -> void:
 	plateau = Plateau.new()
+	plateau.id_plateau = "potager-saturne"
 	add_child(plateau)
 	if not plateau.complet:
 		await wait_for_signal(plateau.construit, 120.0)
@@ -110,6 +111,23 @@ func test_le_crepuscule_change_la_lumiere_et_revient() -> void:
 	assert_ne(soleil.light_color, Color.WHITE, "la lumière du soir")
 	plateau.crepuscule(false, 0.0)
 	assert_eq(soleil.light_color, Color.WHITE)
+
+
+func test_le_crepuscule_change_les_montants_des_cases() -> void:
+	var bleue: CasePlateau = null
+	for cid: String in plateau.cases:
+		if cid != plateau.donnees.depart and cid != plateau.case_blink and (plateau.cases[cid] as CasePlateau).type_case == "bleue":
+			bleue = plateau.cases[cid]
+			break
+	plateau.crepuscule(true, 0.0)
+	assert_not_null(bleue._corps.find_child("Valeur_8", true, false), "rechargée pendant le Crépuscule : +8 tout de suite")
+	plateau.crepuscule(false, 0.0)
+	assert_not_null(bleue._corps.find_child("Valeur_4", true, false))
+	plateau.crepuscule(true, 1.0)
+	assert_not_null(bleue._corps.find_child("Valeur_4", true, false), "pendant l’annonce, la case n’a pas encore tourné")
+	await wait_seconds(2.5)
+	assert_not_null(bleue._corps.find_child("Valeur_8", true, false), "puis elle se retourne")
+	plateau.crepuscule(false, 0.0)
 
 
 func test_le_tournesol_ne_ressemble_pas_au_blink() -> void:

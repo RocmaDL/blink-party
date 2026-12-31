@@ -9,7 +9,9 @@ const DISTANCE: float = 10.0
 const ELEVATION: float = 34.0
 ## Où se tient le joueur, depuis le pied de l’attraction (m : droite de l’écran, vers la caméra) : tout près d’elle, sans rien
 ## cacher de ce qui bouge. La case peut être à plusieurs mètres ; à deux dans l’image, on comprend qui fait quoi.
+## Le quartier qui pose l’attraction peut en choisir une autre (`PLACE_JOUEUR`, sur l’ancre).
 const PLACES: Dictionary = {"cueillette": Vector2(2.0, 1.1), "pie": Vector2(-1.9, 1.0), "serre": Vector2(-2.65, 0.6), "lunette": Vector2(-2.1, 0.9)}
+const PLACE_JOUEUR: StringName = &"place_joueur"
 ## Demi-largeurs (m) : la Serre est plus large que l’estrade ronde des autres.
 const DEMIS: Dictionary = {"serre": 2.0}
 const DEMI_PION: float = 0.7
@@ -99,7 +101,7 @@ func fermer() -> void:
 ## serveur remet les pions sur leur case : on le rappelle donc après (`Partie`).
 static func accompagner(p: Plateau, id_: String, joueur: String) -> void:
 	var pion: Pion = p.pions.get(joueur) as Pion
-	var ancre: Node3D = p.ancre_attraction(id_)
+	var ancre: Node3D = p.attraction_du_joueur(id_, joueur)
 	if pion == null or ancre == null:
 		return
 	pion.regarder(ancre)
@@ -111,7 +113,7 @@ static func accompagner(p: Plateau, id_: String, joueur: String) -> void:
 
 
 static func place_du_joueur(ancre: Node3D, id_: String) -> Vector3:
-	var p: Vector2 = PLACES.get(id_, Vector2(-1.9, 1.0))
+	var p: Vector2 = ancre.get_meta(PLACE_JOUEUR, PLACES.get(id_, Vector2(-1.9, 1.0)))
 	return ancre.global_position + ancre.global_basis.orthonormalized() * Vector3(p.x, 0.0, p.y)
 
 
@@ -130,7 +132,7 @@ func _ecran() -> Vector2:
 
 ## L’attraction et le joueur à côté d’elle, dans la place libre.
 static func cadrer(p: Plateau, id_: String, joueur: String, avec_panneau: bool) -> void:
-	var ancre: Node3D = p.ancre_attraction(id_)
+	var ancre: Node3D = p.attraction_du_joueur(id_, joueur)
 	var pion: Pion = p.pions.get(joueur) as Pion
 	if pion == null:
 		return

@@ -12,6 +12,7 @@ func before_all() -> void:
 	_vue.own_world_3d = true
 	add_child(_vue)
 	_p = Plateau.new()
+	_p.id_plateau = "potager-saturne"
 	_vue.add_child(_p)
 	if not _p.complet:
 		await wait_for_signal(_p.construit, 120.0)
@@ -53,7 +54,7 @@ func _types() -> Dictionary:
 func test_au_premier_tour_les_cases_fermees_sont_petites() -> void:
 	await _etat()
 	var vus: Dictionary = _types()
-	for type: String in Evolution.OUVERTURE:
+	for type: String in _p.donnees.ouvre_cases:
 		assert_false(vus.has(type), "%s est encore fermée au tour 1" % type)
 	assert_gt(int(vus.get("petite", 0)), 20)
 	assert_gt(int(vus.get("bleue", 0)), 0)
@@ -64,7 +65,7 @@ func test_au_premier_tour_les_cases_fermees_sont_petites() -> void:
 func test_chaque_nouveaute_ouvre_ses_cases() -> void:
 	for tour: int in range(1, _demo.tours_total + 1):
 		_demo.tour = tour
-		for id: String in Evolution.du_tour(tour, _demo.tours_total):
+		for id: String in Evolution.du_tour(tour, _demo.tours_total, _demo.d):
 			var ev: Dictionary = DemoEvolution.evenement(_demo, id)
 			Engine.time_scale = 4.0
 			var debut: int = Time.get_ticks_msec()
@@ -74,7 +75,7 @@ func test_chaque_nouveaute_ouvre_ses_cases() -> void:
 			assert_between(duree, DemoEvolution.DUREE_MS / 1000.0 - 0.6, DemoEvolution.DUREE_MS / 1000.0 + 2.0, id)
 			await wait_seconds(0.8)
 			for cid: String in _p.donnees.ordre_ids:
-				if str(Evolution.OUVERTURE.get(_p.donnees.type_case(cid), "")) == id:
+				if Evolution.ouverture_de(_p.donnees.type_case(cid), _p.donnees) == id:
 					assert_eq((_p.cases[cid] as CasePlateau).type_case, _p.donnees.type_case(cid), "%s, case %s" % [id, cid])
 		await _etat()
 	assert_false(_types().has("petite") and _p.donnees.case_de_type("petite") == "", "tout est ouvert à la fin")
@@ -84,19 +85,22 @@ func test_chaque_nouveaute_ouvre_ses_cases() -> void:
 func test_un_seul_arret_vu_de_face() -> void:
 	for id: String in Evolution.NOUVEAUTES:
 		var cases: Array[String] = MomentsNouveaute._liste(_p.donnees, id, null)
-		var cid: String = MomentsNouveaute.arret(_p.donnees, cases)
+		var cid: String = MomentsNouveaute.arret(_p.donnees, id, cases)
 		if cases.is_empty():
 			assert_eq(cid, "", id)
 			continue
 		assert_has(cases, cid, id)
-		var de_face: bool = cases.any(func(c: String) -> bool: return _p.yaw_pour_case(c) == 0.0)
+		var nommees: Array = cases.filter(func(c: String) -> bool: return (MomentsNouveaute.NOMMEES.get(id, []) as Array).has(_p.donnees.type_case(c)))
+		if not nommees.is_empty():
+			assert_has(nommees, cid, "%s : la caméra va voir ce que dit le titre" % id)
+		var de_face: bool = (cases if nommees.is_empty() else nommees).any(func(c: String) -> bool: return _p.yaw_pour_case(c) == 0.0)
 		if de_face:
 			assert_eq(_p.yaw_pour_case(cid), 0.0, "%s : %s" % [id, cid])
 
 
 ## La nuit s’annonce une fois : l’événement `crepuscule` du même tour ne la rejoue pas.
 func test_une_seule_tombee_de_la_nuit() -> void:
-	_demo.tour = Evolution.tour_nouveaute("final", _demo.tours_total)
+	_demo.tour = Evolution.tour_nouveaute("final", _demo.tours_total, _demo.d)
 	Engine.time_scale = 4.0
 	await _p.partie.animateur.jouer([DemoEvolution.evenement(_demo, "final")])
 	Engine.time_scale = 1.0
@@ -174,8 +178,8 @@ func test_prix_du_blink_en_promotion() -> void:
 	await wait_seconds(0.4)
 
 
-## L’objet que l’acheteur regarde sur son téléphone est celui que la télé présente.
-func test_la_boutique_suit_le_regard() -> void:
+## L’achat est secret : même si l’état disait ce que l’acheteur regarde, la télé n’en montrerait rien.
+func test_la_boutique_ne_trahit_pas_l_acheteur() -> void:
 	_demo.tour = _demo.tours_total
 	_demo.joueur("j2")["pieces"] = 40
 	_demo.joueur("j2")["position"] = _p.donnees.case_de_type("boutique")
@@ -189,13 +193,16 @@ func test_la_boutique_suit_le_regard() -> void:
 	assert_not_null(s)
 	if s == null:
 		return
-	var offres: Array = _demo._offre_station()["offres"]
-	for i: int in range(offres.size()):
-		_demo.regarde = str(offres[i]["objet"])
-		await _etat()
-		assert_eq(s.regarde, i, _demo.regarde)
+	for o: Dictionary in _demo._offre_station()["offres"]:
+		var avant: int = s.en_vue
+		var dite: Dictionary = _demo._offre_station()
+		dite["regarde"] = o["objet"]
+		s.actualiser(dite)
+		assert_eq(s.en_vue, avant, str(o["objet"]))
+		for i: int in range(s._objets.size()):
+			if s._objets[i] != null:
+				assert_almost_eq(s._objets[i].position.x, s._ancres_objet[i].x, 0.001, "tous restent sur l’étal")
 	_demo.etape = "fin"
-	_demo.regarde = ""
 	_demo.attendus = []
 	await _etat()
 

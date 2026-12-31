@@ -75,14 +75,18 @@ func _bosquet(i: int) -> void:
 ## Moulin de jardin : quatre pales crème et corail sur un mât. Une rotation toutes les 9 s.
 func _moulin() -> void:
 	var p: Variant = await lieu([Vector3(0, 0, 0.7)], 3.0, 4.0, 1.8)
-	if p == null:
-		return
+	if p != null:
+		await dresser_moulin(self, p, 1.1)
+
+
+## Pose le moulin en `p` pour le quartier `q` (celui-ci, ou `QuartierSemailles`), à l’échelle voulue.
+static func dresser_moulin(q: Quartier, p: Vector2, echelle: float) -> void:
 	var mat: ArrayMesh = Formes.fabriquer("moulin_mat", func(f: RefCounted) -> void:
 		f.revolution([Vector2(0, 0), Vector2(0.62, 0), Vector2(0.60, 0.20), Vector2(0.44, 0.30), Vector2(0.30, 1.75), Vector2(0.36, 1.80), Vector2(0.36, 1.92)], Formes.LAMPE, Transform3D.IDENTITY, 12)
 		f.revolution([Vector2(0.44, 1.90), Vector2(0.30, 2.18), Vector2(0, 2.46)], Formes.CORAIL, Transform3D.IDENTITY, 12)
 		f.boite(Vector3(0.34, 0.60, 0.10), Formes.RELEVE, Formes.a(Vector3(0, 0.52, 0.42), Vector3(-6, 0, 0)), 0.04)
 		f.revolution([Vector2(0.09, 0), Vector2(0.09, 0.50)], Formes.RELEVE, Formes.a(Vector3(0, 1.90, 0.10), Vector3(62, 0, 0)), 8))
-	var n: MeshInstance3D = await forme(mat, p, 0.65, 2.9, 1.1)
+	var n: MeshInstance3D = await q.forme(mat, p, 0.65, 2.9, echelle)
 	if n == null:
 		return
 	var pales: ArrayMesh = Formes.fabriquer("moulin_pales", func(f: RefCounted) -> void:
@@ -99,5 +103,5 @@ func _moulin() -> void:
 	axe.scale = Vector3.ONE * 1.2
 	n.add_child(axe)
 	axe.add_child(roue)
-	var t: Tween = create_tween().set_loops()
+	var t: Tween = q.create_tween().set_loops()
 	t.tween_property(roue, "rotation:z", -TAU, 9.0).from(0.0)

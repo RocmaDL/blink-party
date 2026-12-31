@@ -80,6 +80,14 @@ static func normales_lissees(m: Mesh, s: int) -> PackedVector3Array:
 	return liste[s] if s < liste.size() else PackedVector3Array()
 
 
+## Un autre plateau va se construire (`Plateau.changer_plateau`) : les copies resservent, jusqu’au prochain `oublier_copies`. Les
+## modèles déjà habillés ont perdu leurs normales lissées, sans lesquelles le `Regroupeur` ne les fondrait plus : à refaire.
+static func garder_copies() -> void:
+	if not _garder_copies:
+		_garder_copies = true
+		_cache_habille.clear()
+
+
 ## Une fois le plateau construit, les copies intermédiaires des maillages ne servent plus. `fondus` : ceux que le
 ## `Regroupeur` a remplacés, à ne pas garder non plus.
 static func oublier_copies(fondus: Dictionary = {}) -> void:

@@ -75,6 +75,26 @@ func test_pas_successifs() -> void:
 	assert_eq((get_signal_parameters(_lecteur, "lot_joue", 0)[0] as PackedStringArray).size(), 5)
 
 
+## Le plateau change en pleine file : tout est acquitté tout de suite, sans être montré, et la suite se joue normalement.
+func test_abandonner_acquitte_tout() -> void:
+	_anim.duree = 5.0
+	_lecteur.recevoir_lot([_ev("a1", "message"), _ev("a2", "tour_joueur", {"joueurId": "j1"})])
+	_lecteur.recevoir_lot([_ev("b1", "message")])
+	await get_tree().process_frame
+	_lecteur.abandonner()
+	assert_false(_lecteur.occupe())
+	assert_eq(_anim.nb_interruptions, 1)
+	assert_eq(_anim.appels.size(), 1, "ce qui attendait n’est pas joué")
+	assert_eq(get_signal_parameters(_lecteur, "lot_joue", 0), [PackedStringArray(["a1", "a2"])])
+	assert_eq(get_signal_parameters(_lecteur, "lot_joue", 1), [PackedStringArray(["b1"])])
+	_lecteur.abandonner()
+	assert_eq(_anim.nb_interruptions, 1, "rien à abandonner")
+	_anim.duree = 0.05
+	_lecteur.recevoir_lot([_ev("c1", "message")])
+	await wait_for_signal(_lecteur.file_vide, 2.0)
+	assert_eq(_anim.appels.size(), 2, "le lot d’après se joue")
+
+
 func test_lot_vide_acquitte() -> void:
 	_lecteur.recevoir_lot([])
 	await wait_for_signal(_lecteur.file_vide, 2.0)

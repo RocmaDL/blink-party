@@ -10,7 +10,7 @@ var occupation: Occupation
 
 
 func before_all() -> void:
-	donnees = DonneesPlateau.charger(Plateau.CHEMIN_PLATEAU)
+	donnees = DonneesPlateau.charger(ThemePlateau.pour("potager-saturne").fichier)
 	terrain = Terrain.new()
 	add_child(terrain)
 	await terrain.construire(donnees)

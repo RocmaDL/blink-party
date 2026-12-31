@@ -74,14 +74,13 @@ func _rochers(i: int) -> void:
 
 ## Îlots au large du bord extérieur : un caillou coiffé d’herbe et son pommier. Ils ne cachent jamais une case.
 func _ilots() -> void:
-	var socle: ArrayMesh = Formes.fabriquer("ilot", func(f: RefCounted) -> void:
-		f.revolution([Vector2(0, -1.75), Vector2(0.42, -1.45), Vector2(0.72, -0.95), Vector2(1.22, -0.45), Vector2(1.42, -0.12)], Color("8A7656"), Transform3D.IDENTITY, 11)
-		f.revolution([Vector2(1.42, -0.14), Vector2(1.52, -0.02), Vector2(1.40, 0.10), Vector2(0.80, 0.18), Vector2(0, 0.20)], Color("AAD284"), Transform3D.IDENTITY, 14), 0.72)
+	var socle: ArrayMesh = socle_ilot()
 	var poses: Array[Vector2] = []
 	var cases: Array = _cases_q.duplicate()
 	for cid: String in cases:
 		if poses.size() >= 3:
 			break
+		yaw_camera = donnees.angle(cid)
 		var pc: Vector3 = donnees.position_case(cid)
 		var c: Vector2 = Vector2(pc.x, pc.z)
 		for recul: float in [7.2, 8.6]:
@@ -109,3 +108,10 @@ func _ilots() -> void:
 				t.tween_property(n, "position:y", y, 4.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 			poses.append(p)
 			break
+
+
+## Le caillou coiffé d’herbe, sans son pommier (sert aussi à `QuartierPommeraie`).
+static func socle_ilot() -> ArrayMesh:
+	return Formes.fabriquer("ilot", func(f: RefCounted) -> void:
+		f.revolution([Vector2(0, -1.75), Vector2(0.42, -1.45), Vector2(0.72, -0.95), Vector2(1.22, -0.45), Vector2(1.42, -0.12)], Color("8A7656"), Transform3D.IDENTITY, 11)
+		f.revolution([Vector2(1.42, -0.14), Vector2(1.52, -0.02), Vector2(1.40, 0.10), Vector2(0.80, 0.18), Vector2(0, 0.20)], Color("AAD284"), Transform3D.IDENTITY, 14), 0.72)

@@ -40,8 +40,23 @@ Recherche : `docs/recherche-claude-godot.md`. Style : `DESIGN.md` à la racine f
 `scripts/lobby` (lobby : `quai.gd` pour les joueurs, `decor_quai.gd` pour le lieu, `noms_quai.gd`, `places_quai.gd`) · `scripts/maquette` (assemblage, démo, mode piloté) · `scripts/pont` (autoload `Pont`) · `scripts/rythme.gd`
 (durées de `packages/shared/src/rythme.json`, copiées dans `donnees/` par l’export) · `tests/` (GUT).
 
-## Carte, Clairière et attractions
-Conception : `docs/superpowers/specs/2026-12-22-plateau-carrefours-et-attractions.md`. Carte : `donnees/potager-saturne.json` (78 cases et D0).
+## Trois plateaux, un thème chacun
+Conception : `docs/superpowers/specs/2026-12-29-deux-plateaux-design.md`. Au lobby : `potager`, `port-brume` et le plus grand,
+`potager-saturne` (« Grand Saturne », 78 cases).
+- Les règles d’un plateau sont dans `donnees/<id>.json` : mécaniques, paliers, angles, événements. Demander `DonneesPlateau.a_mecanique` ou
+  `a_evenement`, jamais l’identifiant du plateau. Ces fichiers sont écrits par `game-design/simulation/tracer_plateaux.py`, pas à la main.
+- L’habit est un thème : `ThemePlateau.pour(id)` (`scripts/plateau/themes/`) donne quartiers, terrain, lointain, ciel et vue d’ensemble.
+- `Plateau` construit celui de `--plateau=<id>`, sinon le Potager. `changer_plateau(id)` le remplace quand l’état en nomme un autre.
+- Potager : `QuartierJardin` (Semailles, Pommeraie, Cœur) sur `TerrainPotager`. Un lit de terre par case plantable ; ni citrouille ni navet en
+  décor, on les prendrait pour une Pousse mûre. Il a **deux Serres** : prendre `attraction_du_joueur("serre", joueur)`, jamais
+  `ancre_attraction("serre")` seule. La citrouille géante y a sa place à part (`MarquesEvenement.PIED_CITROUILLE`).
+- Port-Brume : `QuartierQuai` (Grue, Lanternes, Caisses, Jetée) sur `TerrainPort`, pontons déduits de la carte, mer de nuages dans
+  `LointainPort`. Un objet qui gêne n’est pas posé et rejoint `refuses`, que les essais veulent vide. Les passerelles de ses navettes
+  partagent une seule matière (`QuartierGrue`) : une par planche en ajouterait 64, sur 125 permises.
+- Aucun texte ne nomme une mécanique absente du plateau joué : `tests/test_demo_honnete.gd`, et côté serveur `deux-plateaux.test.ts`.
+
+## Grand Saturne : carte, Clairière et attractions
+Le premier plateau, proposé au lobby comme les deux autres. Conception : `docs/superpowers/specs/2026-12-22-plateau-carrefours-et-attractions.md`. Carte : `donnees/potager-saturne.json` (78 cases et D0).
 - Cinq quartiers. La Clairière est au centre, au sol, vue de face (angle 0). Chaque quartier se construit en deux temps :
   `preparer()` pose l’attraction et les Stations de tous les quartiers, puis `decorer()` remplit ce qui reste.
 - Les attractions (`attractions.gd`, une par quartier, près de leur case) partagent l’estrade crème et le matériau du décor.
@@ -57,7 +72,7 @@ Conception : `docs/superpowers/specs/2026-12-22-plateau-carrefours-et-attraction
 - **Rien ne cache une case ni un pion.** `Regards` pose la caméra de suivi sur chaque case, sous chaque angle qu’elle prend en jeu, et
   lance des rayons contre les vrais triangles du décor. `tests/test_regards.gd` refuse la moindre gêne sur la case suivie, ses voisines
   et le pion, et plus de 34 % d’une case lointaine. À relancer dès qu’un objet haut change de place.
-- Captures : `--fixe --apercu=ouest,citerne40,pousses,soir` règle le Tournesol, la Citerne, seize Pousses et le crépuscule.
+- Captures : `--fixe --apercu=ouest,citerne40,pousses,soir` règle le Tournesol, la Citerne, seize Pousses et le crépuscule ; `stades` plante les trois âges côte à côte.
 
 ## Le plateau évolue pendant la partie
 Spec : `docs/superpowers/specs/2026-12-28-retours-soiree.md` §2 à §5.
@@ -65,23 +80,36 @@ Spec : `docs/superpowers/specs/2026-12-28-retours-soiree.md` §2 à §5.
   `packages/shared/src/evolution.ts` ; `tests/test_evolution.gd` compare les deux. Ne jamais lire `type_case` pour savoir ce qu’une case
   fait maintenant : c’est `DonneesPlateau.type_visible`. Une case fermée est une `petite` (+2).
 - `Plateau.montrer_nouveautes(liste)` met cases, bâches (`Baches`), navettes et Tournesol d’accord, sans animation. L’annonce
-  (`nouveaute`) est dans `MomentsNouveaute` : trois arrêts de caméra au plus, puis une vue large ; `dureeMs` fixe la durée.
+  (`nouveaute`) est dans `MomentsNouveaute` : un seul arrêt, sur une case que nomme le titre (`NOMMEES`), avec ce que la bâche
+  découvre, entiers sous le titre (`Cadrage.contenir` dans `Cadrage.sous_le_titre`), puis une vue large ; `dureeMs` fixe la durée.
+- Vu de loin, aucun nom ne couvre le Blink, sa case ni « DÉPART » (`EtiquettesPions._a_laisser_voir`). Au vote du Blink, les quartiers sont des
+  enseignes à l’écart, au bout d’un trait (`EtiquettesPions.lieux`). Contrôle sur les trois plateaux : `tests/test_annonces_lisibles.gd`.
 - `final` et `crepuscule` tombent le même tour : la nuit n’est annoncée qu’une fois (`AnimateurPlateau.nuit_annoncee_au`).
 - **Aucun compte à rebours sur le plateau.** Quand la table attend quelqu’un (`attente`, `EtatPlateau.attend`), une ligne calme :
   `Recit.choisit`, `Recit.halte`. L’étape `halte` ne bouge jamais la caméra. L’étape `blink` ouvre `SceneProposition` ; la cérémonie
   ne part que sur `blink_achete`.
-- `station.regarde` : l’objet que l’acheteur regarde passe au premier plan (`SceneStation.regarde`). Ses phrases sont celles de
-  `apps/web/src/lib/libelles.ts`, comparées par `tests/test_scene_station.gd`.
+- Boutique : l’achat est secret. Le serveur n’envoie rien de ce que l’acheteur regarde, et la télé n’a plus de quoi le montrer : l’ardoise présente
+  les objets un à un. Leurs phrases sont celles de `apps/web/src/lib/libelles.ts`, comparées par `tests/test_scene_station.gd`.
 - Prix du Blink : pastille permanente (`PastilleBlink`), le même pour tous (`plateau.prixBlink`). `joueurs[].prixBlink` comprend une promotion : la
   proposition d’achat (`PanneauBlink`) montre alors ce prix, et celui de la table barré à côté.
+- Roue des mini-jeux (`scripts/scenes_speciales/roue/`) : `SceneRoue`, ouverte par `Partie._roue_ui` pendant `transition_mini_jeu`.
+  Elle reste sur le plateau (sa caméra n’est pas dans `CAMERA_A_PART`) et cherche seule une place libre près du centre
+  (`trouver_place`). Mêmes calculs que `apps/web/src/lib/roue.ts` : changer l’un, c’est changer l’autre (`test_roue.gd`).
+  Personnages : `donnees/personnages.json`, écrit par `npm run personnages` (apps/web) après chaque retouche de `PersonnageJeu.tsx`.
+  Captures : `--fixe --moment=roue` (ou `roue:blind-test`), `--ecoule=6` pour une télé rechargée.
+- Préparation pendant le lobby : une matière vue pour la première fois se compile et fige l’image un quart de seconde.
+  `Prechauffage.matieres_rares` puis `SceneRoue.prechauffer` les dessinent en minuscule, une par une, dès que le plateau est construit
+  (lancés par `Partie`, dans la page seulement). Un shader qui n’apparaît qu’en cours de partie s’ajoute à `matieres_rares`.
 - Blinks filants : trois prix, un joueur différent à chaque fois. Le gagnant n’est pas toujours le premier : le trio de tête, montré une fois
   le Blink posé, écrit « en a déjà un » sur la ligne de celui qui avait mieux fait (`FilantsTextes`).
 - Un seul nom à l’écran : « la boutique ». « Station » ne reste que dans le code et dans `raison`.
 - Pont : `voix { active }` baisse musique et ambiance (`Sons.voix`) ; `joue { ids }` prévient la page qu’un groupe d’événements
-  commence. Pour `chaos`, il part 2,2 s avant le verdict : la voix ne souffle pas le résultat de la roulette.
+  commence. Pour `chaos`, il part 2,5 s avant le verdict : la voix ne souffle pas le résultat de la roulette.
 - Captures : `--fixe --apercu=debut` (tout fermé), `--moment=nouveaute:chaos`, `--moment=blink_refus`.
 
 ## La case Chaos
+- Une case Chaos peut porter chance autant que malheur : moitié crâne, moitié trèfle à quatre feuilles. Tant que le sort n’est pas tombé, ni
+  rouge seul, ni sirène, ni « Oh non » : ciel presque noir (`Crepuscule.TENDU`), et une médaille à deux faces qui hésite sur la tranche.
 - `SceneChaos` mène le temps (6,6 s ; 5,1 s à partir de la troisième fois dans la partie, roulette raccourcie), `ToileChaos` dessine la
   vignette, la roulette et le verdict, `EffetsChaos` joue en une seconde le geste propre à chaque sort. Les pièces et les déplacements
   sont les événements suivants. `chaos` dans `rythme.json` doit rester au-dessus de `SceneChaos.duree_s()`.
@@ -200,17 +228,17 @@ Les limites sont dans `scripts/outils/budget.gd`. Relevé du 28/12/2026 pour le 
 
 | | Relevé | Limite |
 |---|---|---|
-| Triangles, plateau entier tout ouvert, contours compris (tout fermé : 366 312) | 391 308 | 400 000 |
+| Triangles, ancien plateau entier, le 29/12/2026, tout ouvert, contours compris (tout fermé : 366 312) | 393 464 | 400 000 |
 | Appels de dessin, plateau entier, sans les ombres (tout fermé : 371) | 366 | 420 |
 | Matériaux différents, une fois le décor fondu | 120 | 125 |
 | Triangles d’un pion | 1 351 à 2 672 | 4 500 |
-| Triangles d’une case (Chaos : 1 126) | 568 à 2 198 | 3 000 |
+| Triangles d’une case (Chaos : 1 224) | 568 à 2 198 | 3 000 |
 | Podium | 8 115 | 10 000 |
 | Particules par effet | 70 | 80 |
 | Lumières qui portent une ombre | 1 | 1 |
 | Lobby à huit joueurs : triangles | 87 761 | 110 000 |
 | Lobby à huit joueurs : appels de dessin | 109 | 130 |
-| Modèles (`assets/modeles`) | 5,9 Mo | 6,5 Mo |
+| Modèles (`assets/modeles`), le 29/12/2026 : il reste 14 748 octets | 6 485 252 octets | 6 500 000 octets |
 | Sons (`assets/son`) | 3,6 Mo | 4,5 Mo |
 
 En jeu, viser moins de 120 appels de dessin et 150 000 triangles dans la vue de suivi, en moyenne sur toutes les cases, pour la 3D seule.

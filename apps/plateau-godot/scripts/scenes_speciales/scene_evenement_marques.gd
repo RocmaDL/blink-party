@@ -25,9 +25,12 @@ const ANNEAU_EXT: float = 1.36
 const RAYON_EAU: float = 1.42
 ## La citrouille géante pousse derrière le Potager, au fond de l’image : ni la Clairière ni une case ne passent derrière elle.
 const TAILLE_CITROUILLE: float = 6.4
-const PIED_CITROUILLE: Vector3 = Vector3(17.0, -6.0, -16.0)
-const TAILLE_NOM: float = 0.00042
-const NOMS_QUARTIERS: Dictionary = {"potager": "Potager", "observatoire": "Observatoire", "port": "Port", "verger": "Verger", "clairiere": "Clairière"}
+const RECUL_CITROUILLE: float = 10.6    # m derrière la case la plus lointaine
+const ECART_CITROUILLE: float = 2.0     # m à droite du milieu de la carte
+## Le petit Potager a une Serre au milieu du bord du fond : la citrouille pousse à sa droite, contre l’île.
+const PIED_CITROUILLE: Dictionary = {"potager": Vector3(11.5, -3.0, -20.5)}
+const NOMS_QUARTIERS: Dictionary = {"potager": "Potager", "observatoire": "Observatoire", "port": "Port", "verger": "Verger", "clairiere": "Clairière",
+	"grue": "Quai de la Grue", "lanternes": "Quai des Lanternes", "caisses": "Quai aux Caisses", "jetee": "Jetée"}
 
 static var _courante: MarquesEvenement = null
 
@@ -102,8 +105,7 @@ func _construire() -> void:
 				_poser_colis(c)
 		"vote_blink":
 			_poser_anneaux(cases_visees(), JAUNE)
-			for c: String in cases_visees():
-				_nommer(c)
+			_nommer(cases_visees())
 		"blink_brade":
 			_poser_prix()
 		"jour_bleu":
@@ -121,7 +123,7 @@ func _construire() -> void:
 			_suivre(_petit_de(0.62, int(donnees.get("valeur", 1))), "", 1.35)
 		"citrouille_geante":
 			var c: Node3D = OutilsMesh.modele(CITROUILLE, true, 4.0)
-			c.position = PIED_CITROUILLE
+			c.position = pied_citrouille(plateau.donnees)
 			c.rotation.y = 0.5
 			c.scale = Vector3.ONE * TAILLE_CITROUILLE
 			_ajouter(c)
@@ -141,6 +143,13 @@ static func cases_rouges(d: DonneesPlateau) -> Array[String]:
 		if d.navette_de_case(cid) == 0 and d.type_visible(cid) == "rouge":
 			res.append(cid)
 	return res
+
+
+static func pied_citrouille(d: DonneesPlateau) -> Vector3:
+	if PIED_CITROUILLE.has(d.id):
+		return PIED_CITROUILLE[d.id]
+	var carte: Rect2 = d.etendue()
+	return Vector3(carte.get_center().x + ECART_CITROUILLE, -6.0, carte.position.y - RECUL_CITROUILLE)
 
 
 # ---------------------------------------------------------------- pose
@@ -227,23 +236,11 @@ func _poser_colis(cid: String) -> void:
 	_ajouter(c)
 
 
-## Nom du quartier devant la case, celui que proposent les téléphones. De la même taille à l’écran de près ou de loin.
-func _nommer(cid: String) -> void:
-	var l: Label3D = Label3D.new()
-	l.text = str(NOMS_QUARTIERS.get(plateau.donnees.quartier(cid), ""))
-	l.font = Polices.titre(800)
-	l.font_size = 96
-	l.fixed_size = true
-	l.pixel_size = TAILLE_NOM
-	l.outline_size = 30
-	l.modulate = LAMPE
-	l.outline_modulate = NUIT
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.no_depth_test = true
-	l.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	l.position = plateau.donnees.position_case(cid)
-	l.offset = Vector2(0, -78)
-	_ajouter(l)
+## Nom du quartier de chaque case, celui que proposent les téléphones. `EtiquettesPions` l’écrit à l’écart, au bout d’un trait : posé
+## devant la case, il couvrait le plateau et le Blink.
+func _nommer(cases: Array[String]) -> void:
+	for cid: String in cases:
+		plateau.interface.etiquettes.lieux.append({"texte": str(NOMS_QUARTIERS.get(plateau.donnees.quartier(cid), "")), "case": cid})
 
 
 ## Remise au pied du Blink, devant sa case : « −8 » et une pièce.
@@ -286,7 +283,7 @@ static func colorer(p: Plateau, liste: Array, type: String, rebond: bool = false
 		if cid == p.case_blink:
 			c.type_case = type      # l’habit du Blink reste ; la case prendra le bon à son départ
 			continue
-		c.configurer(type, float(Plateau.YAW_QUARTIER.get(p.donnees.quartier(cid), 0.0)))
+		c.configurer(type, p.donnees.angle(cid))
 		if rebond:
 			c.arret()
 
@@ -365,6 +362,8 @@ func monter_l_eau(u: float) -> void:
 ## Tout se range en 0,4 s, puis les cases retrouvent leur couleur.
 func retirer() -> void:
 	cle = "-"
+	if is_instance_valid(plateau.interface):
+		plateau.interface.etiquettes.lieux.clear()
 	if _courante == self:
 		_courante = null
 	for cid: String in _cases_bleues:
@@ -391,7 +390,7 @@ func retirer() -> void:
 # ---------------------------------------------------------------- repères
 
 func _yaw(cid: String) -> float:
-	return deg_to_rad(float(Plateau.YAW_QUARTIER.get(plateau.donnees.quartier(cid), 0.0)))
+	return deg_to_rad(plateau.donnees.angle(cid))
 
 
 func _sol(p: Vector3, defaut: float) -> float:

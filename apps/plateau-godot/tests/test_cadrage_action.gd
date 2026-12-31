@@ -16,6 +16,7 @@ func _plateau(nb: int) -> Plateau:
 	_vue.own_world_3d = true
 	add_child_autofree(_vue)
 	var p: Plateau = Plateau.new()
+	p.id_plateau = "potager-saturne"
 	_vue.add_child(p)
 	if not p.complet:
 		await wait_for_signal(p.construit, 120.0)

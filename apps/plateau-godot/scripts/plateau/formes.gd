@@ -169,6 +169,30 @@ func boite(taille: Vector3, teinte: Color, t: Transform3D = Transform3D.IDENTITY
 				_facette([px[Vector3i(s, u, v)], py[Vector3i(s, u, v)], pz[Vector3i(s, u, v)]], centre, teinte)
 
 
+## Planche découpée selon `contour` (dans le plan x, y), de la profondeur `z0` à `z1`, tranche comprise.
+func plaque(contour: PackedVector2Array, z0: float, z1: float, face: Color, tranche: Color) -> void:
+	var c: PackedVector2Array = contour.duplicate()
+	if Geometry2D.is_polygon_clockwise(c):
+		c.reverse()
+	var ids: PackedInt32Array = Geometry2D.triangulate_polygon(c)
+	for k: int in range(0, ids.size(), 3):
+		for cote: Array in [[z1, Vector3.BACK, face], [z0, Vector3.FORWARD, tranche]]:
+			var p: Array[Vector3] = []
+			for i: int in range(3):
+				p.append(Vector3(c[ids[k + i]].x, c[ids[k + i]].y, cote[0]))
+			_tri(p[0], p[1], p[2], cote[1], cote[1], cote[1], cote[2])
+	for i: int in range(c.size()):
+		var a2: Vector2 = c[i]
+		var b2: Vector2 = c[(i + 1) % c.size()]
+		var n: Vector3 = Vector3(b2.y - a2.y, a2.x - b2.x, 0).normalized()
+		var a0: Vector3 = Vector3(a2.x, a2.y, z0)
+		var b0: Vector3 = Vector3(b2.x, b2.y, z0)
+		var a1: Vector3 = Vector3(a2.x, a2.y, z1)
+		var b1: Vector3 = Vector3(b2.x, b2.y, z1)
+		_tri(a0, b0, b1, n, n, n, tranche)
+		_tri(a0, b1, a1, n, n, n, tranche)
+
+
 ## Feuille ou brin : lame épaisse qui part de `pied`, penche vers `dir` et finit en pointe.
 func brin(pied: Vector3, dir: Vector3, longueur: float, largeur: float, teinte: Color) -> void:
 	var cote: Vector3 = dir.cross(Vector3.UP).normalized() * largeur * 0.5

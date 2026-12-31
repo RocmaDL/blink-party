@@ -51,7 +51,7 @@ static func graine(a: AnimateurPlateau, evs: Array) -> void:
 	var pris: float = await _retenir(a, "graine")
 	MomentsClairiere.regler(a, evs, duree - pris)
 	Sons.jouer("achat_objet")
-	var serre: Node3D = p.ancre_attraction("serre")
+	var serre: Node3D = p.attraction_du_joueur("serre", jid)
 	if pion != null and serre != null and ResourceLoader.exists(MODELE_GRAINE):
 		var g: Node3D = OutilsMesh.modele(MODELE_GRAINE, true, 3.0)
 		p.add_child(g)

@@ -4,8 +4,34 @@ extends RefCounted
 ## `--fixe --avance=2 --moment=evenement:floraison` ; `:effet` ou `:resultat` à la suite montre la conclusion.
 ## L’annonce, puis l’état avec la marque durable, puis le tour d’un joueur avec cette marque.
 
-const QUARTIER: String = "port"
-const LIEU: String = "au Port"
+## Quartier visé : le Port sur l’ancien plateau, le deuxième sur les autres.
+static func _quartier(d: DonneesPlateau) -> String:
+	var noms: PackedStringArray = d.noms_quartiers()
+	return "port" if noms.has("port") else noms[mini(1, noms.size() - 1)]
+
+
+static func _lieu(q: String) -> String:
+	return str((Recit.LIEUX[q] as Array)[0])
+
+
+## `prefere` si le plateau a cette case dans le quartier visé, sinon une autre de ce quartier.
+static func _dans(d: DonneesPlateau, prefere: String, rang: int) -> String:
+	var cases: Array = _cases(d, _quartier(d))
+	return prefere if cases.has(prefere) else str(cases[mini(rang, cases.size() - 1)])
+
+
+## Trois cases où le Blink peut aller, une par quartier.
+static func _choix_du_vote(d: DonneesPlateau) -> Array:
+	var res: Array = ["P05", "P24", "P35"]
+	if res.all(func(c: String) -> bool: return d.a_case(c)):
+		return res
+	res = []
+	var vus: Array = []
+	for cid: String in d.emplacements_blink:
+		if res.size() < 3 and not vus.has(d.quartier(cid)):
+			vus.append(d.quartier(cid))
+			res.append(cid)
+	return res
 
 
 static func _cases(d: DonneesPlateau, q: String) -> Array:
@@ -19,6 +45,8 @@ static func _cases(d: DonneesPlateau, q: String) -> Array:
 ## Contenu de `DonneesSceneEvenement`, plus `rappel`.
 static func donnees(demo: DemoPartie, id: String) -> Dictionary:
 	var d: DonneesPlateau = demo.d
+	var quartier: String = _quartier(d)
+	var lieu: String = _lieu(quartier)
 	var tous: Array = demo.joueurs.map(func(j: Dictionary) -> String: return str(j["id"]))
 	match id:
 		"panier_garni":
@@ -30,17 +58,17 @@ static func donnees(demo: DemoPartie, id: String) -> Dictionary:
 		"jour_bleu":
 			return {"nom": "Jour de trêve", "texte": "Pendant ce tour, les cases rouges deviennent bleues : elles donnent 4 pièces.", "rappel": "+4 sur les cases rouges"}
 		"floraison":
-			return {"nom": "Floraison", "texte": "Pendant ce tour, s’arrêter %s rapporte 4 pièces de plus." % LIEU, "rappel": "+4 %s" % LIEU, "quartier": QUARTIER, "cases": _cases(d, QUARTIER), "valeur": 4}
+			return {"nom": "Floraison", "texte": "Pendant ce tour, s’arrêter %s rapporte 4 pièces de plus." % lieu, "rappel": "+4 %s" % lieu, "quartier": quartier, "cases": _cases(d, quartier), "valeur": 4}
 		"colis_perdu":
-			return {"nom": "Colis perdu", "texte": "Un colis attend %s : 8 pièces pour qui passe dessus en premier." % LIEU, "rappel": "+8 sur le colis, %s" % LIEU, "quartier": QUARTIER, "cases": ["P21"], "valeur": 8}
+			return {"nom": "Colis perdu", "texte": "Un colis attend %s : 8 pièces pour qui passe dessus en premier." % lieu, "rappel": "+8 sur le colis, %s" % lieu, "quartier": quartier, "cases": [_dans(d, "P21", 1)], "valeur": 8}
 		"grand_arrosage":
-			return {"nom": "Grand arrosage", "texte": "Au prochain tour, l’eau monte %s. Sur place : 5 pièces de moins. Ailleurs : 2 de plus." % LIEU, "rappel": "l’eau monte %s au prochain tour" % LIEU, "quartier": QUARTIER, "cases": _cases(d, QUARTIER)}
+			return {"nom": "Grand arrosage", "texte": "Au prochain tour, l’eau monte %s. Sur place : 5 pièces de moins. Ailleurs : 2 de plus." % lieu, "rappel": "l’eau monte %s au prochain tour" % lieu, "quartier": quartier, "cases": _cases(d, quartier)}
 		"vent_dans_le_dos":
 			return {"nom": "Vent dans le dos", "texte": "Nadia et Inès lancent deux dés pendant ce tour.", "rappel": "deux dés pour les derniers", "joueurs": ["j4", "j6"]}
 		"citrouille_geante":
 			return {"nom": "La citrouille géante", "texte": "Partager : 3 pièces. Tout prendre : 8 pièces si personne d’autre n’ose, sinon rien.", "rappel": "partager ou tout prendre"}
 		"vote_blink":
-			return {"nom": "Le Blink déménage", "texte": "Dans quel quartier part le Blink ? Votez sur vos téléphones.", "rappel": "votez pour son quartier", "cases": ["P05", "P24", "P35"]}
+			return {"nom": "Le Blink déménage", "texte": "Dans quel quartier part le Blink ? Votez sur vos téléphones.", "rappel": "votez pour son quartier", "cases": _choix_du_vote(d)}
 		"un_de_pour_tous":
 			return {"nom": "Un dé pour tous", "texte": "Un seul dé pour ce tour : tout le monde avance de 4 cases.", "rappel": "4 cases pour tout le monde", "valeur": 4}
 	return {}
@@ -49,8 +77,8 @@ static func donnees(demo: DemoPartie, id: String) -> Dictionary:
 static func jouer(demo: DemoPartie, demande: String) -> void:
 	var id: String = demande.get_slice(":", 0)
 	var donnees_: Dictionary = donnees(demo, id)
-	if donnees_.is_empty():
-		push_warning("Événement inconnu : %s" % id)
+	if donnees_.is_empty() or not demo.d.a_evenement(id):
+		push_warning("Événement inconnu sur ce plateau : %s" % id)
 		return
 	donnees_["id"] = id
 	var choix: bool = id in ["citrouille_geante", "vote_blink"]
@@ -70,8 +98,8 @@ static func jouer(demo: DemoPartie, demande: String) -> void:
 			demo.evenement = {}
 	else:
 		if id == "grand_arrosage":    # deux joueurs dans le quartier visé
-			demo.joueurs[0]["position"] = "P21"
-			demo.joueurs[2]["position"] = "P24"
+			demo.joueurs[0]["position"] = _dans(demo.d, "P21", 1)
+			demo.joueurs[2]["position"] = _dans(demo.d, "P24", 3)
 		_publier(demo, donnees_, "actif")
 		await demo.attendre(1.0)
 		await _conclure(demo, id, donnees_)
@@ -82,12 +110,13 @@ static func jouer(demo: DemoPartie, demande: String) -> void:
 
 static func _conclure(demo: DemoPartie, id: String, donnees_: Dictionary) -> void:
 	demo.evenement = {}
+	var quartier: String = _quartier(demo.d)
 	match id:
 		"grand_arrosage":
-			var dedans: Array = demo.joueurs.filter(func(j: Dictionary) -> bool: return demo.d.quartier(str(j["position"])) == QUARTIER)
+			var dedans: Array = demo.joueurs.filter(func(j: Dictionary) -> bool: return demo.d.quartier(str(j["position"])) == quartier)
 			donnees_["joueurs"] = dedans.map(func(j: Dictionary) -> String: return str(j["id"]))
 			var noms: Array = dedans.map(func(j: Dictionary) -> String: return str(j["pseudo"]))
-			var evs: Array = [_scene(demo, donnees_, "effet", "L’eau monte %s : %s sur place." % [LIEU, Recit.liste(noms) + (" sont" if noms.size() > 1 else " est")])]
+			var evs: Array = [_scene(demo, donnees_, "effet", "L’eau monte %s : %s sur place." % [_lieu(quartier), Recit.liste(noms) + (" sont" if noms.size() > 1 else " est")])]
 			for j: Dictionary in demo.joueurs:
 				evs.append(demo.ev("pieces", {"joueurId": j["id"], "delta": -5 if dedans.has(j) else 2, "raison": "grand arrosage"}))
 			await demo.lot(evs)
@@ -100,10 +129,11 @@ static func _conclure(demo: DemoPartie, id: String, donnees_: Dictionary) -> voi
 				evs.append(demo.ev("pieces", {"joueurId": j["id"], "delta": 8 if j["pseudo"] == "Tom" else 3, "raison": "citrouille géante"}))
 			await demo.lot(evs)
 		"vote_blink":
-			donnees_["cases"] = ["P24"]
+			var vers: String = str(_choix_du_vote(demo.d)[1])
+			donnees_["cases"] = [vers]
 			var de: String = demo.case_blink
-			demo.case_blink = "P24"
-			await demo.lot([_scene(demo, donnees_, "resultat", "Le Blink s’installe au Port, avec 4 voix."), demo.ev("blink_deplace", {"de": de, "vers": "P24"})])
+			demo.case_blink = vers
+			await demo.lot([_scene(demo, donnees_, "resultat", "Le Blink s’installe %s, avec 4 voix." % _lieu(demo.d.quartier(vers))), demo.ev("blink_deplace", {"de": de, "vers": vers})])
 		"colis_perdu":
 			var j: Dictionary = demo.joueurs[0]
 			donnees_["joueurs"] = [j["id"]]

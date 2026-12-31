@@ -12,6 +12,35 @@ func test_valeur_gravee_identique_aux_reglages_du_serveur() -> void:
 		assert_not_null(modele.find_child(attendu, true, false), "case %s : refaire `outils/blender/modeler.sh case_%s`" % [type, type])
 
 
+## Au Crépuscule, la case montre ce qu’on gagne vraiment : le montant des réglages multiplié par le facteur du soir.
+func test_valeur_du_soir_identique_aux_reglages_du_serveur() -> void:
+	var chemin: String = ProjectSettings.globalize_path("res://").path_join("../server/src/moteur/reglages.json")
+	var reglages: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(chemin))
+	var facteur: float = float(reglages["attractions"]["crepuscule"]["facteur"])
+	for type: String in ["bleue", "rouge"]:
+		var modele: Node = (load("res://assets/modeles/case_%s_soir.glb" % type) as PackedScene).instantiate()
+		autofree(modele)
+		var attendu: String = "Valeur_%d" % roundi(float(reglages["cases"][type]) * facteur)
+		assert_not_null(modele.find_child(attendu, true, false), "case %s du soir : refaire `outils/blender/modeler.sh case_%s_soir`" % [type, type])
+
+
+## Le soir change le visage des cases bleues et rouges, et lui seul : la petite case ne double pas.
+func test_le_soir_double_les_bleues_et_les_rouges() -> void:
+	var attendus: Dictionary = {"bleue": ["Valeur_4", "Valeur_8"], "rouge": ["Valeur_2", "Valeur_4"], "petite": ["Valeur_2", "Valeur_2"]}
+	for type: String in attendus:
+		var case_: CasePlateau = CasePlateau.new()
+		add_child_autofree(case_)
+		case_.configurer(type)
+		assert_not_null(case_._corps.find_child(attendus[type][0], true, false), "%s, le jour" % type)
+		case_.montrer_soir(true)
+		assert_not_null(case_._corps.find_child(attendus[type][1], true, false), "%s, le soir" % type)
+		case_.montrer_blink(true)
+		case_.montrer_blink(false)
+		assert_not_null(case_._corps.find_child(attendus[type][1], true, false), "%s : le soir reste après le Blink" % type)
+		case_.montrer_soir(false)
+		assert_not_null(case_._corps.find_child(attendus[type][0], true, false), "%s, le jour revenu" % type)
+
+
 func test_la_case_se_tourne_vers_la_camera() -> void:
 	var camera: Camera3D = Camera3D.new()
 	add_child_autofree(camera)

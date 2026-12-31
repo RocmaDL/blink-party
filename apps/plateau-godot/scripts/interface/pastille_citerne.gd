@@ -2,7 +2,7 @@ class_name PastilleCiterne
 extends Control
 ## « Citerne 14 », sous les scores : ce que gagnera le prochain qui s’arrête au centre du plateau. Elle ne s’ouvre que quand le nombre
 ## change, le temps de le lire, et au carrefour qui mène à la Citerne (`retenir`) : le reste du temps, l’ardoise de la Citerne suffit. Quand
-## cette ardoise se lit à l’écran, la pastille s’efface : un seul nombre à la fois.
+## cette ardoise se lit à l’écran, la pastille s’efface : un seul nombre à la fois. Dans la boutique, elle se tait : elle toucherait l’étal.
 
 const HAUTEUR: float = 58.0
 const MARGE: float = 26.0
@@ -74,12 +74,23 @@ static func _large(t: String, police: Font, taille: int) -> float:
 
 func _process(delta: float) -> void:
 	_reste = maxf(_reste - delta, 0.0)
+	if _ailleurs():
+		_reste = 0.0
+		_ouverte = 0.0
+		visible = false
+		return
 	_ouverte = move_toward(_ouverte, 1.0 if total >= 0 and not en_grand and (_retenue or _reste > 0.0) else 0.0, delta / FONDU_S)
 	visible = _ouverte > 0.0
 	if visible:
 		scale.y = 1.0 if _ouverte >= 1.0 else ease(_ouverte, 0.4)
 		self_modulate.a = clampf(_ouverte * 3.0, 0.0, 1.0)
 		queue_redraw()
+
+
+## Vrai quand l’image montre un lieu à part (la boutique, les Blinks filants, le podium) et non le plateau.
+func _ailleurs() -> bool:
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	return camera != null and camera.is_in_group(Pion.CAMERA_A_PART)
 
 
 ## Vrai si l’ardoise se lit à l’écran sans rien par-dessus (`occupes` : le reste de l’interface).

@@ -52,7 +52,7 @@ static func jouer(s: SceneChaos, id: String, bon: bool, pion: Pion) -> void:
 		_:
 			if bon:
 				pion.feter()
-				EffetEtincelles.jaillir(s.plateau, pied + Vector3(0, 1.0, 0), ToileChaos.CHAUD)
+				EffetEtincelles.jaillir(s.plateau, pied + Vector3(0, 1.0, 0), ToileChaos.VERT)
 			else:
 				s.plateau.camera.secouer(0.25, 0.5)
 				pion.encaisser()
@@ -139,7 +139,7 @@ static func _pluie(s: SceneChaos, pion: Pion, pied: Vector3, partout: bool) -> v
 	for autre: Pion in (s.plateau.pions.values() if partout else [pion]):
 		if autre.visible:
 			autre.feter()
-	EffetEtincelles.jaillir(s.plateau, pied + Vector3(0, 0.8, 0), ToileChaos.CHAUD, 40)
+	EffetEtincelles.jaillir(s.plateau, pied + Vector3(0, 0.8, 0), ToileChaos.VERT, 40)
 	await s._attendre(DUREE_S)
 
 

@@ -14,6 +14,7 @@ func before_all() -> void:
 	_vue.own_world_3d = true
 	add_child(_vue)
 	_p = Plateau.new()
+	_p.id_plateau = "potager-saturne"
 	_vue.add_child(_p)
 	if not _p.complet:
 		await wait_for_signal(_p.construit, 120.0)

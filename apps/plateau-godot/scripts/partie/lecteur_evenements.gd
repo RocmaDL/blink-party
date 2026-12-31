@@ -49,6 +49,7 @@ var nb_lots_joues: int = 0
 var _ids_joues: Dictionary = {}       # id -> true, avec `_ordre_ids` pour oublier les plus anciens
 var _ordre_ids: Array[String] = []
 var _delai_depasse: bool = false
+var _abandon: bool = false             # voir `abandonner`
 ## Dernier jeton dont le groupe a fini : un groupe sans animation (scène affichée par Next) finit pendant l’appel,
 ## avant que `_jouer_groupe` n’attende le signal ; ce jeton évite d’attendre alors jusqu’au délai de secours.
 var _dernier_termine: int = -1
@@ -68,6 +69,18 @@ func recevoir_lot(evenements: Array) -> void:
 		_jouer_file()
 
 
+## Le plateau change : ce qui se joue et ce qui attend parlait de l’ancien. Tout est acquitté sans être montré, puis la file repart
+## normalement.
+func abandonner() -> void:
+	if not _en_cours:
+		return
+	_abandon = true
+	if animateur != null and animateur.has_method("interrompre"):
+		animateur.interrompre()
+	_dernier_termine = _jeton
+	_groupe_termine.emit(_jeton)
+
+
 func _jouer_file() -> void:
 	_en_cours = true
 	while not _file.is_empty():
@@ -81,7 +94,9 @@ func _jouer_file() -> void:
 			for g: Variant in groupe:
 				if str((g as Dictionary).get("type", "")) == "" or str((g as Dictionary).get("id", "")) == "":
 					_signaler("événement sans id ou sans type : %s" % JSON.stringify(g).left(120))
-			if animateur == null:
+			if _abandon:
+				pass
+			elif animateur == null:
 				await get_tree().process_frame
 			elif TYPES_CONNUS.has(Regroupement.type_de(groupe[0])):
 				await _jouer_groupe(groupe)
@@ -92,6 +107,7 @@ func _jouer_file() -> void:
 		nb_lots_joues += 1
 		lot_joue.emit(ids)
 	_en_cours = false
+	_abandon = false
 	file_vide.emit()
 
 

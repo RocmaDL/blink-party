@@ -10,6 +10,8 @@ const NBSP: String = "\u00A0"
 const LIEUX: Dictionary = {
 	"potager": ["au Potager", "vers le Potager"], "observatoire": ["à l’Observatoire", "vers l’Observatoire"],
 	"port": ["au Port", "vers le Port"], "verger": ["au Verger", "vers le Verger"], "clairiere": ["à la Clairière", "vers la Clairière"],
+	"grue": ["au quai de la Grue", "vers le quai de la Grue"], "lanternes": ["au quai des Lanternes", "vers le quai des Lanternes"],
+	"caisses": ["au quai aux Caisses", "vers le quai aux Caisses"], "jetee": ["sur la Jetée", "vers la Jetée"],
 }
 ## Côté ouvert par le Tournesol -> la route, telle qu’elle se dit.
 const ROUTES_TOURNESOL: Dictionary = {"est": "la route de l’Observatoire", "ouest": "la route du Verger"}
@@ -109,7 +111,8 @@ static func mise_tout(tout: Array[Dictionary], noms: Dictionary) -> String:
 	return "%s misent tout." % liste(tout.map(func(t: Dictionary) -> String: return nom(noms, t.get("joueurId"))))
 
 
-static func resultat_de(pseudo: String, valeurs: Array, total: int) -> String:
+## `arriere` : le joueur a pris un Demi-tour, son pion part à reculons.
+static func resultat_de(pseudo: String, valeurs: Array, total: int, arriere: bool = false) -> String:
 	var somme: int = 0
 	var parts: PackedStringArray = PackedStringArray()
 	for v: Variant in valeurs:
@@ -119,7 +122,7 @@ static func resultat_de(pseudo: String, valeurs: Array, total: int) -> String:
 	if total < somme:
 		return typo("%s fait %s, l’ancre freine : %s à parcourir." % [pseudo, obtenu, n_cases(total)])
 	if valeurs.size() < 2:
-		return "%s avance de %s." % [pseudo, n_cases(total)]
+		return "%s %s de %s." % [pseudo, "recule" if arriere else "avance", n_cases(total)]
 	return typo("%s fait %s : %s à parcourir." % [pseudo, obtenu, n_cases(total)])
 
 
@@ -127,10 +130,10 @@ static func resultat_de(pseudo: String, valeurs: Array, total: int) -> String:
 
 ## Nom d’une route, comme sur le téléphone : ce qu’on trouve au bout. « route principale », « vers la Serre », « navette vers
 ## le Port ». Une seule source pour les deux écrans : `nomsRoutes`, dans les données du plateau (« P02>B1a »).
-## Tant que les attractions ne sont pas ouvertes, aucune étiquette n’en parle : « autre chemin ».
+## Tant qu’une attraction n’est pas ouverte, aucune étiquette n’en parle : « autre chemin ».
 static func route(d: DonneesPlateau, de_case: String, vers: String) -> String:
 	var ecrit: String = str(d.noms_routes.get("%s>%s" % [de_case, vers], ""))
-	if ecrit != "" and not Evolution.ouverte("attractions", d.nouveautes) and _nomme_une_attraction(ecrit):
+	if ecrit != "" and _nomme_une_attraction_fermee(ecrit, d):
 		return AUTRE_CHEMIN
 	if ecrit != "":
 		return ecrit.left(1).to_lower() + ecrit.substr(1)
@@ -148,8 +151,10 @@ static func route(d: DonneesPlateau, de_case: String, vers: String) -> String:
 const AUTRE_CHEMIN: String = "autre chemin"
 
 
-static func _nomme_une_attraction(texte: String) -> bool:
-	return ATTRACTIONS.values().any(func(a: Array) -> bool: return texte.ends_with(str(a[0])))
+static func _nomme_une_attraction_fermee(texte: String, d: DonneesPlateau) -> bool:
+	return Attractions.CASES.keys().any(func(id: String) -> bool:
+		var type: String = str(Attractions.CASES[id])
+		return texte.ends_with(str((ATTRACTIONS[id] as Array)[0])) and Evolution.type_visible(type, d.nouveautes, d) != type)
 
 
 ## « Navettes ouvertes au Potager et à l’Observatoire. », pour l’annonce du tour ; "" si aucun vaisseau n’est à quai.
@@ -203,19 +208,36 @@ static func poursuit(pseudo: String) -> String:
 	return "%s continue sa route." % pseudo
 
 
-## Vrai quand la case `cid` est ce que la route `nom` promettait (« vers la Serre », « navette vers le Port »).
+## Vrai quand la case `cid` est ce que la route `nom` promettait (« vers la Serre », « vers la jetée de la Pie », « navette vers le
+## Port », « navette vers les Lanternes »).
 static func au_bout(d: DonneesPlateau, nom: String, cid: String) -> bool:
 	for id: String in Attractions.CASES:
-		if nom == "vers la " + str((ATTRACTIONS[id] as Array)[0]) and d.type_case(cid) == str(Attractions.CASES[id]):
+		if nom.begins_with("vers la ") and nom.ends_with(" la " + str((ATTRACTIONS[id] as Array)[0])) and d.type_case(cid) == str(Attractions.CASES[id]):
 			return true
-	return nom.ends_with(_lieu(d.quartier(cid), 1))
+	var lieu: String = _lieu(d.quartier(cid), 1)
+	return nom.ends_with(lieu) or (nom.begins_with("navette ") and nom.ends_with(" " + lieu.get_slice(" ", lieu.get_slice_count(" ") - 1)))
 
 
 # ---------------------------------------------------------------- Clairière : Tournesol, Citerne, Crépuscule
 
+## La route ouverte de ce côté, telle qu’elle se dit : « la route de la Serre ». `d` : le plateau, dont les panneaux nomment les
+## routes ; sans lui, celles de l’ancien. `defaut` si la route n’a pas de nom, ou si elle mène à une attraction encore fermée.
+static func _route_du_tournesol(cote: String, d: DonneesPlateau, defaut: String) -> String:
+	if d == null:
+		return str(ROUTES_TOURNESOL.get(cote, defaut))
+	var liens: Array = d.liens.filter(func(l: Dictionary) -> bool: return cote != "" and str(l.get("aiguillage", "")) == cote)
+	if liens.is_empty():
+		return defaut
+	var bout: String = route(d, str(liens[0]["de"]), str(liens[0]["vers"]))
+	if not bout.begins_with("vers "):
+		return defaut
+	bout = bout.trim_prefix("vers ")
+	return "la route " + ("du " + bout.trim_prefix("le ") if bout.begins_with("le ") else "de " + bout)
+
+
 ## Au début d’un tour.
-static func tournesol(cote: String) -> String:
-	return "Le Tournesol ouvre %s." % ROUTES_TOURNESOL.get(cote, "une route")
+static func tournesol(cote: String, d: DonneesPlateau = null) -> String:
+	return "Le Tournesol ouvre %s." % _route_du_tournesol(cote, d, "une route")
 
 
 ## À l’embranchement : une route est ouverte, l’autre se paie.
@@ -224,13 +246,13 @@ static func choix_tournesol(pseudo: String, prix: int) -> String:
 
 
 ## Le prix se lit déjà deux fois, sur le pion et dans la colonne : la phrase reste courte, sa carte ne couvre pas la case du bas.
-static func tournesol_paye(pseudo: String, cote: String) -> String:
-	return typo("Tournesol : %s ouvre %s." % [pseudo, ROUTES_TOURNESOL.get(cote, "l’autre route")])
+static func tournesol_paye(pseudo: String, cote: String, d: DonneesPlateau = null) -> String:
+	return typo("Tournesol : %s ouvre %s." % [pseudo, _route_du_tournesol(cote, d, "l’autre route")])
 
 
 ## Le joueur ne peut pas payer : le pion suit la route ouverte sans s’arrêter.
-static func tournesol_suivi(pseudo: String, cote: String) -> String:
-	return typo("Tournesol : %s suit %s." % [pseudo, ROUTES_TOURNESOL.get(cote, "la route ouverte")])
+static func tournesol_suivi(pseudo: String, cote: String, d: DonneesPlateau = null) -> String:
+	return typo("Tournesol : %s suit %s." % [pseudo, _route_du_tournesol(cote, d, "la route ouverte")])
 
 
 static func citerne_videe(pseudo: String, montant: int) -> String:
@@ -325,9 +347,12 @@ static func fin_cueillette(pseudo: String, panier: int, bonne: bool) -> String:
 
 # ---------------------------------------------------------------- Pousses et duel
 
-static func pousse_plantee(pseudo: String, peage: int) -> String:
+## `grandit` : son péage montera aux tours suivants.
+static func pousse_plantee(pseudo: String, peage: int, grandit: bool = false) -> String:
 	if peage <= 0:
 		return "%s plante une Pousse." % pseudo
+	if grandit:
+		return typo("%s plante une Pousse : %s pour passer dessus, et elle va grandir." % [pseudo, n_pieces(peage)])
 	return typo("%s plante une Pousse : passer dessus coûtera %s aux autres." % [pseudo, n_pieces(peage)])
 
 

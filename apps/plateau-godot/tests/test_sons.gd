@@ -23,9 +23,9 @@ func _etat(tour: int, total: int, case_id: String, son: bool = true) -> Dictiona
 
 
 func _case_du(quartier: String) -> String:
-	Sons._quartier_de("")
-	for c: String in Sons._quartiers:
-		if Sons._quartiers[c] == quartier:
+	Sons._quartier_de("potager-saturne", "")
+	for c: String in Sons._quartiers["potager-saturne"]:
+		if Sons._quartiers["potager-saturne"][c] == quartier:
 			return c
 	return ""
 
@@ -143,6 +143,10 @@ func test_muet_du_capitaine_puis_retabli() -> void:
 
 func test_baisse_sous_un_effet_important() -> void:
 	var bus: int = AudioServer.get_bus_index(Sons.BUS_MUSIQUE)
+	if Sons._tween_baisse != null:    # un grand effet joué par l’essai d’avant baisse peut-être encore la musique
+		Sons._tween_baisse.kill()
+	Sons._baisse_fin = 0
+	Sons._regler_bus(0.0)
 	Sons.jouer("saut_case", 0)
 	await wait_seconds(0.2)
 	assert_almost_eq(AudioServer.get_bus_volume_db(bus), 0.0, 0.05, "un pas ne baisse pas la musique")

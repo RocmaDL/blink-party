@@ -18,6 +18,7 @@ func before_all() -> void:
 	_vue.own_world_3d = true
 	add_child(_vue)
 	_p = Plateau.new()
+	_p.id_plateau = "potager-saturne"
 	_vue.add_child(_p)
 	if not _p.complet:
 		await wait_for_signal(_p.construit, 120.0)
@@ -137,6 +138,15 @@ func test_pastille_ou_ardoise() -> void:
 	assert_true(pastille.visible, "le nombre change : elle s’ouvre")
 	await wait_seconds(PastilleCiterne.LECTURE_S)
 	assert_false(pastille.visible, "lu : elle se referme")
+	var ailleurs: Camera3D = Camera3D.new()    # la boutique, le podium : l’étal occupe la place de la pastille
+	ailleurs.add_to_group(Pion.CAMERA_A_PART)
+	_p.add_child(ailleurs)
+	ailleurs.make_current()
+	pastille.afficher(33, true)
+	await wait_seconds(0.6)
+	assert_false(pastille.visible, "dans un lieu à part, elle se tait")
+	ailleurs.free()
+	_p.camera.make_current()
 
 
 func test_pousse_et_peage() -> void:

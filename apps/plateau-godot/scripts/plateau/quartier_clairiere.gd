@@ -32,13 +32,15 @@ func _attractions() -> void:
 		return
 	var c: Vector3 = donnees.position_case(cid)
 	centre = Vector2(c.x, c.z)
+	yaw_camera = donnees.angle(cid)
 	terrain.dessiner_pelouse(centre, RAYON_PELOUSE)
-	tournesol = Tournesol.new()
-	tournesol.name = "Tournesol"
-	_poser_fixe(tournesol, PLACE_TOURNESOL, EMPRISE_TIGE, RAYON_MOTTE)
-	tournesol.construire()
-	tournesol.scale = Vector3.ONE * ECHELLE_TOURNESOL
-	attractions["tournesol"] = tournesol
+	if donnees.a_mecanique("tournesol"):
+		tournesol = Tournesol.new()
+		tournesol.name = "Tournesol"
+		_poser_fixe(tournesol, PLACE_TOURNESOL, EMPRISE_TIGE, RAYON_MOTTE)
+		tournesol.construire()
+		tournesol.scale = Vector3.ONE * ECHELLE_TOURNESOL
+		attractions["tournesol"] = tournesol
 	citerne = Citerne.new()
 	citerne.name = "Citerne"
 	_poser_fixe(citerne, PLACE_CITERNE, EMPRISE_CITERNE, EMPRISE_CITERNE.x)

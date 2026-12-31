@@ -36,5 +36,7 @@
   "intro_prets_max": 30,
   "visite_partie": 9,
   "ordre_par_joueur": 0.7,
-  "ordre_liste": 3
+  "ordre_liste": 3,
+  "roue_mini_jeu": 6,
+  "roue_resultat": 3.5
 }

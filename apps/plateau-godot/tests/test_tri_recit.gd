@@ -7,7 +7,7 @@ var _d: DonneesPlateau
 
 
 func before_all() -> void:
-	_d = DonneesPlateau.charger(Plateau.CHEMIN_PLATEAU)
+	_d = DonneesPlateau.charger(ThemePlateau.pour("potager-saturne").fichier)
 
 
 func _dit(texte: String, dit: String = "", tour: String = TOUR) -> String:
@@ -55,6 +55,7 @@ func test_une_question_n_est_posee_qu_une_fois() -> void:
 
 func test_plus_court() -> void:
 	assert_eq(_dit(Recit.pousse_plantee("Léa", 3)), "Léa plante une Pousse, péage 3 pièces.")
+	assert_eq(_dit(Recit.pousse_plantee("Léa", 2, true)), "Léa plante une Pousse, péage 2 pièces, et elle va grandir.")
 	var achat: Array = [{"type": "pieces", "joueurId": "j1", "delta": -12, "raison": "Station"}, {"type": "objet_gagne", "joueurId": "j1"}]
 	assert_eq(_dit(Recit.achats(achat, {"j1": "Léa"})), "Léa achète un objet pour 12 pièces.")
 
@@ -79,9 +80,3 @@ func test_chaque_dessin_existe() -> void:
 func test_titres_du_tour() -> void:
 	assert_eq(TriRecit.titre_du_tour("Tour 3 sur 8"), "Tour 3")
 	assert_eq(TriRecit.titre_du_tour("Tour 12 sur 12"), "Dernier tour")
-
-
-func test_l_ordre_se_relit() -> void:
-	var joueurs: Array = [{"id": "a", "pseudo": "Léa"}, {"id": "b", "pseudo": "Jean Paul"}, {"id": "c", "pseudo": "Léa B"}]
-	assert_eq(TriRecit.ordre("1.\u00A0Jean\u00A0Paul\u00A0(6)\u00A0\u00A0 2.\u00A0Léa\u00A0B\u00A0(4)\u00A0\u00A0 3.\u00A0Léa\u00A0(4)", joueurs), ["b", "c", "a"] as Array[String])
-	assert_eq(TriRecit.ordre("1.\u00A0Jean\u00A0Paul\u00A0\u00A0 2.\u00A0Léa", joueurs), [] as Array[String], "il manque quelqu’un : la liste s’affiche telle quelle")

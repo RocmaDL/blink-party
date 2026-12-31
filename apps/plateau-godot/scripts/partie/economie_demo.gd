@@ -7,7 +7,6 @@ const PIECES_DEPART: int = 0
 ## Prix du premier Blink acheté par la table, du deuxième, puis de tous les suivants : le même pour tout le monde.
 const PRIX_BLINK_PALIERS: Array[int] = [20, 30, 40]
 const BLINKS_MAX: int = 4
-const CASE_BLINK_INITIALE: String = "P11"
 ## Le Blink ne se pose jamais à moins de tant de cases devant un joueur.
 const DISTANCE_BLINK: int = 5
 const CASE_BLEUE: int = 4
@@ -29,8 +28,11 @@ const TOURNESOL_PRIX: int = 5
 const CITERNE_DEPART: int = 10
 const CITERNE_RESTE: int = 5
 const CITERNE_MAX: int = 40
+## Péage d’une Pousse qui ne grandit pas (ancien plateau), puis d’un semis, d’une pousse et d’une citrouille.
 const PEAGE: int = 5
+const PEAGE_STADES: Array[int] = [3, 5, 8]
 const POUSSES_PAR_JOUEUR: int = 2
+const POUSSES_PAR_JOUEUR_DES_5: int = 1
 const LUNETTE_PRIX: int = 10
 const PIE_VOL: int = 5
 const PIE_SUPPLEMENT_BLINK: int = 10
@@ -54,9 +56,9 @@ static func prix_blink(achats: int) -> int:
 	return PRIX_BLINK_PALIERS[mini(achats, PRIX_BLINK_PALIERS.size() - 1)]
 
 
-## Premier tour du Crépuscule, comme `crepuscule-moteur.ts` : la dernière nouveauté.
-static func debut_crepuscule(tours_total: int) -> int:
-	return Evolution.tour_nouveaute("final", tours_total)
+## Premier tour du Crépuscule sur ce plateau, comme `crepuscule-moteur.ts` : la dernière nouveauté.
+static func debut_crepuscule(tours_total: int, d: DonneesPlateau) -> int:
+	return Evolution.tour_nouveaute("final", tours_total, d)
 
 
 static func gain_mini_jeu(nb_joueurs: int, rang: int) -> int:

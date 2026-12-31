@@ -92,6 +92,7 @@ func test_chaque_sort_rend_l_ecran() -> void:
 	vue.own_world_3d = true
 	add_child_autofree(vue)
 	var p: Plateau = Plateau.new()
+	p.id_plateau = "potager-saturne"
 	vue.add_child(p)
 	if not p.complet:
 		await wait_for_signal(p.construit, 120.0)
@@ -149,6 +150,61 @@ func test_chaque_sort_rend_l_ecran() -> void:
 	assert_eq(p.process_mode, Node.PROCESS_MODE_INHERIT)
 	assert_eq(p.camera.get_child_count(), enfants)
 	assert_true(p.interface.cartes.visible)
+
+
+## L’objet géant a deux faces. La roulette l’amène sur la tranche, il hésite, puis le verdict montre la face du sort tiré.
+func test_la_face_montree_est_celle_du_sort() -> void:
+	for bon: bool in [false, true]:
+		for depuis: float in [-7.3, -PI / 2, 0.0, PI / 2, 4.0, 11.5 * PI, 23.0]:
+			var a: float = SceneChaos.angle_final(bon, depuis)
+			assert_eq(SceneChaos.face_trefle(a), bon, "bon %s depuis %f" % [bon, depuis])
+			assert_lte(absf(a - depuis), PI + 0.001, "il ne refait pas un tour entier")
+	var bord: float = 9.5 * PI
+	assert_almost_eq(SceneChaos.angle_roulette(0.0, 2.0, bord), 2.0, 0.001)
+	assert_almost_eq(SceneChaos.angle_roulette(1.0, 2.0, bord), bord, 0.001, "la roulette finit sur la tranche")
+	assert_almost_eq(SceneChaos.angle_roulette(SceneChaos.DERNIER_CRAN, 2.0, bord), bord, 0.001)
+	var faces: Dictionary = {}
+	for i: int in range(20):
+		faces[SceneChaos.face_trefle(SceneChaos.angle_roulette(lerpf(SceneChaos.DERNIER_CRAN, 1.0, i / 19.0), 2.0, bord))] = true
+	assert_eq(faces.size(), 2, "au dernier cran il hésite entre les deux faces")
+
+
+## Tant que le sort n’est pas tombé, rien n’annonce un malheur : ni rouge, ni sirène.
+func test_rien_de_rouge_avant_le_verdict() -> void:
+	for bon: bool in [false, true]:
+		assert_eq(ToileChaos.couleur_eclair(bon, 0.0), ToileChaos.LAMPE, "l’éclair du début est crème")
+	assert_eq(ToileChaos.couleur_eclair(true, 0.5), ToileChaos.LAMPE)
+	assert_eq(ToileChaos.couleur_eclair(false, 0.5), ToileChaos.ROUGE)
+	var vue: SubViewport = SubViewport.new()
+	vue.size = Vector2i(1920, 1080)
+	vue.own_world_3d = true
+	add_child_autofree(vue)
+	var p: Plateau = Plateau.new()
+	p.id_plateau = "potager-saturne"
+	vue.add_child(p)
+	if not p.complet:
+		await wait_for_signal(p.construit, 120.0)
+	var s: SceneChaos = SceneChaos.new()
+	p.add_child(s)
+	s.jouer(p, {"id": "1", "evenementChaos": "jackpot", "libelle": "Jackpot", "description": "Une phrase.", "bon": true})
+	var lumiere: Crepuscule = p.find_children("*", "Crepuscule", true, false)[0] as Crepuscule
+	var vus: int = 0
+	var debut: int = Time.get_ticks_msec()
+	while is_instance_valid(s.toile) and s.toile.verdict <= 0.0 and Time.get_ticks_msec() - debut < 9000:
+		assert_true(lumiere.rouge == 0.0 or lumiere.humeur == Crepuscule.TENDU, "pas de ciel rouge")
+		vus += 1
+		await wait_seconds(0.2)
+	assert_gt(vus, 10, "le suspense a bien été suivi")
+	await wait_seconds(0.6)
+	assert_true(s.face_montree_trefle(), "bon sort : le trèfle fait face")
+	assert_eq(lumiere.humeur, Crepuscule.CHANCE)
+	s.ranger()
+
+
+## Les durées ne changent pas avec la nouvelle scène.
+func test_durees_inchangees() -> void:
+	assert_almost_eq(SceneChaos.duree_s(), 6.6, 0.001)
+	assert_almost_eq(SceneChaos.duree_s(true), 5.1, 0.001)
 
 
 func after_each() -> void:

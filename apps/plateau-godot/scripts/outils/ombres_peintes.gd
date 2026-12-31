@@ -24,6 +24,12 @@ static func pretes() -> bool:
 	return _image != null
 
 
+## Le plateau change : l’image de l’ancien ne vaut plus rien, elle sera refaite sur le nouveau.
+static func oublier() -> void:
+	_image = null
+	activer(false)
+
+
 ## Montre ou cache les ombres peintes (elles restent en mémoire).
 static func activer(oui: bool) -> void:
 	var cadre: Vector4 = _cadre if oui and _image != null else Vector4.ZERO

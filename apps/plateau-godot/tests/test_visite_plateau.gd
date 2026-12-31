@@ -47,3 +47,27 @@ func test_l_etape_de_l_introduction_se_lit_dans_l_etat() -> void:
 	assert_eq(etat.introduction_etape, "visite")
 	etat.appliquer({"phase": "ordre_passage", "introduction": null})
 	assert_eq(etat.introduction_etape, "")
+
+
+## Sur l’ancien plateau, une Pousse garde son péage : la légende ne doit pas dire le contraire.
+func test_la_legende_de_la_serre_suit_la_regle_du_plateau() -> void:
+	var serre: Dictionary = VisitePlateau.arrets(2)[0]
+	assert_string_contains(VisitePlateau.texte(DonneesPlateau.charger("res://donnees/potager.json"), serre), "grandit")
+	assert_false(VisitePlateau.texte(_plateau_reel(), serre).contains("grandit"))
+
+
+## Chaque plateau ne montre que ce qu’il a.
+func test_la_visite_suit_le_plateau() -> void:
+	var attendus: Dictionary = {
+		"potager": ["tournesol", "citerne", "serre", "pie", "cueillette"],
+		"port-brume": ["pie"],
+		"potager-saturne": ["tournesol", "citerne", "serre", "lunette", "pie", "cueillette"],
+	}
+	for id: String in attendus:
+		var d: DonneesPlateau = DonneesPlateau.charger(ThemePlateau.pour(id).fichier)
+		var vus: Array = []
+		for partie: int in [1, 2, 3]:
+			for a: Dictionary in VisitePlateau.arrets(partie):
+				if VisitePlateau.case_pour(d, a["cible"]) != "":
+					vus.append(a["cible"])
+		assert_eq(vus, attendus[id], id)

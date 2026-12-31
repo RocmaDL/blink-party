@@ -15,11 +15,24 @@ const RAYON: float = 1.45
 const EMPRISES: Dictionary = {"serre": [Vector3(-0.95, 0, 1.1), Vector3(0, 0, 1.1), Vector3(0.95, 0, 1.1), Vector3(1.0, 1.45, 0.6)]}
 const ECHELLE_SERRE: float = 0.84
 const HAUTEURS: Dictionary = {"serre": 2.0, "lunette": 2.5, "pie": 3.1, "cueillette": 3.4}
-## Demi-largeur et demi-profondeur de la bâche, quand l’attraction n’est pas ronde (m).
-const DEMIS_BACHE: Dictionary = {"serre": Vector2(2.05, 1.25)}
+## Bâche de chacune, depuis son pied : milieu, demi-largeur et demi-profondeur, hauteur (m). La plus petite qui tient tous les sommets
+## du modèle, 5 cm de marge comprise : la toile se resserre vers le haut, la boîte de l’objet ne suffit pas (`tests/test_baches.gd`).
+const BACHES: Dictionary = {
+	"serre": [Vector3(0.2, 0, 0.1), Vector2(2.24, 2.02), 2.4],
+	"lunette": [Vector3(0, 0, -0.05), Vector2(1.48, 1.55), 2.7],
+	"pie": [Vector3(0.1, 0, -0.5), Vector2(1.62, 1.98), 3.5],
+	"cueillette": [Vector3(0, 0, 0.05), Vector2(1.83, 1.56), 3.7],
+}
+const BACHE: String = "bache"
+## Teinte de la toile dans le modèle (« trait » de `outils/blender/atelier.py`).
+const TOILE: Color = Color("6D78C8")
 const NB_POMMES: int = 6
 ## Au repos, la Lunette lève le nez vers la caméra (degrés).
 const REPOS_TUBE: float = -24.0
+
+## Teinte de la toile sur le plateau en cours : ses quartiers la règlent en se préparant (`Quartier.toile_bache`), les bâches viennent après.
+static var toile: Color = TOILE
+static var _toiles: Dictionary = {}    # maillage et teinte -> maillage repeint
 
 
 static func garnir(id: String, n: Node3D) -> void:
@@ -39,8 +52,28 @@ static func modele(fichier: String, parent: Node3D, vent: float = 0.0) -> Node3D
 	var m: Node3D = OutilsMesh.modele(MODELES + fichier + ".glb", true, Quartier.EPAISSEUR_TRAIT, Color.WHITE, vent)
 	for mi: Node in m.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).material_override = Quartier.matiere(true, vent)
+		if fichier == BACHE and toile != TOILE:
+			(mi as MeshInstance3D).mesh = _repeindre((mi as MeshInstance3D).mesh)
 	parent.add_child(m)
 	return m
+
+
+## La bâche à la couleur du plateau. La teinte est dans les sommets : la matière reste celle de tout le décor. La corde ne change pas.
+static func _repeindre(source: Mesh) -> ArrayMesh:
+	var cle: String = "%d|%s" % [source.get_instance_id(), toile.to_html()]
+	if not _toiles.has(cle):
+		var rapport: Color = Color(toile.r / TOILE.r, toile.g / TOILE.g, toile.b / TOILE.b)    # garde les creux peints dans le modèle
+		var res: ArrayMesh = ArrayMesh.new()
+		for s: int in range(source.get_surface_count()):
+			var arr: Array = OutilsMesh.tableaux(source, s).duplicate()
+			var teintes: PackedColorArray = (arr[Mesh.ARRAY_COLOR] as PackedColorArray).duplicate()
+			for i: int in range(teintes.size()):
+				if teintes[i].b > teintes[i].r:    # la toile est bleue, la corde crème
+					teintes[i] *= rapport
+			arr[Mesh.ARRAY_COLOR] = teintes
+			res.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, OutilsMesh.FORMAT_LISSE if arr[Mesh.ARRAY_CUSTOM0] != null else 0)
+		_toiles[cle] = res
+	return _toiles[cle]
 
 
 ## Ancre d’un modèle, mise à part du décor fondu, garnie de `fichier`.

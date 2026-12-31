@@ -40,6 +40,7 @@ var _mini_jeu: Control    # calque de la scène de mini-jeu, au-dessus de tout c
 var _annonces_coupees: bool = false
 var _annonce: AnnonceTour
 var _scene: CadreTexte
+var _des: RangeeDes = null    # sous le titre, les dés de l’ordre de passage
 var _tween_scene: Tween
 var _scene_visible: bool = false
 var _premier_tour: bool = true
@@ -115,14 +116,14 @@ func _fond_du_double() -> StyleBoxFlat:
 	return fond
 
 
-## La colonne se plie et se déplie : le titre de scène reste toujours à sa droite, le prix du Blink et la Citerne toujours dessous,
-## côte à côte.
+## La colonne se plie et se déplie : le titre de scène reste toujours à sa droite, le prix du Blink puis la Citerne toujours dessous,
+## l’un sous l’autre : à côté, elle s’étalait sur le plateau.
 func _process(_delta: float) -> void:
 	_placer_le_tour()
 	var sous: Vector2 = Vector2(ZoneEcran.MARGE_X, cartes.rect().end.y + 14.0)
 	if prix_blink.visible:
 		prix_blink.position = sous
-		sous.x += prix_blink.size.x + 10.0
+		sous.y += prix_blink.size.y + 8.0
 	citerne.position = sous
 	var occupes: Array[Rect2] = rects_occupes()
 	occupes.erase(Rect2(citerne.position, citerne.size))
@@ -259,18 +260,12 @@ func titre_scene(titre: String, sous: String, couleur: Color, duree: float, tail
 	elif titre == _tour.text:
 		titre = TriRecit.titre_du_tour(titre)
 		taille_titre = TAILLE_GRAND_TITRE
-	elif titre == TriRecit.ORDRE and etiquettes.plateau != null:
-		_ordre = TriRecit.ordre(sous, etiquettes.plateau.joueurs)
-		if not _ordre.is_empty():    # les autres se lisent sur le plateau, un numéro aux pieds de chaque pion
-			var premier: Dictionary = etiquettes.plateau.joueur(_ordre[0])
-			titre = "%s commence" % premier["pseudo"]
-			sous = ""
-			couleur = premier["couleur"]
 	var joueur: Dictionary = _joueur_de(couleur, sous)
 	if not joueur.is_empty():
 		dessin = PictosPions.texture(str(joueur["astre"]), joueur["couleur"])
 	_scene.taille_titre = taille_titre
 	_scene.largeur_max = minf(LARGEUR_SCENE, taille().x - ZoneEcran.MARGE_X - _fin_colonne(1.0))
+	_retirer_des()
 	_scene.ecrire(titre, sous, dessin)
 	_scene.corps.visible_characters = -1
 	_scene.habiller(Charte.PAPIER if joueur.is_empty() else Charte.fond_joueur(joueur["couleur"]))
@@ -298,6 +293,50 @@ func _joueur_de(couleur: Color, phrase: String) -> Dictionary:
 	return res
 
 
+## Un titre et, dessous, une face de dé par joueur (`entrees` : { id, nom, valeur }). `devoiler_des` les ouvre une à une. À l’ordre de
+## passage (`ordre`), le premier est dans le titre, à sa couleur, et chaque pion reçoit son numéro.
+func titre_des(titre: String, entrees: Array[Dictionary], couleur: Color, duree: float, ordre: bool = false) -> void:
+	var joueurs: Array = entrees.map(func(e: Dictionary) -> Dictionary: return etiquettes.plateau.joueur(str(e["id"])))
+	if ordre and not entrees.is_empty() and joueurs[0].has("couleur"):
+		titre = "%s commence" % joueurs[0]["pseudo"]
+		couleur = joueurs[0]["couleur"]
+	titre_scene(titre, "", couleur, duree)
+	if _annonces_coupees:
+		return
+	if ordre:
+		_ordre.assign(entrees.map(func(e: Dictionary) -> String: return str(e["id"])))
+	_des = RangeeDes.new()
+	_scene.add_child(_des)
+	var pion: float = _scene.cote_image + 12.0 if _scene.image.visible else 0.0
+	# sur une carte de papier, chaque nom est à la couleur de son joueur ; sur celle du premier, de papier
+	var fonds: Array = joueurs.map(func(j: Dictionary) -> Color: return Charte.PAPIER if ordre or not j.has("couleur") else Charte.fond_joueur(j["couleur"]))
+	# toute la largeur : à huit noms longs, une ligne de plus pousserait la carte sur les noms des pions, et eux sur leurs yeux
+	_des.remplir(entrees, fonds, taille().x - ZoneEcran.MARGE_X - _fin_colonne() - 2.0 * _scene.marge.x - pion)
+	var haut: float = _scene.size.y
+	_scene.size = Vector2(maxf(_scene.size.x, _des.size.x + 2.0 * _scene.marge.x + pion), haut + _des.size.y + 8.0)
+	_scene.titre.position.x = (_scene.size.x + pion - _scene.titre.size.x) * 0.5
+	_scene.image.position.y = _scene.size.y - Charte.TRANCHE - _scene.cote_image + 4.0
+	_des.position = Vector2((_scene.size.x + pion - _des.size.x) * 0.5, haut - _scene.marge.y - Charte.TRANCHE)
+	_scene.pivot_offset = _scene.size * 0.5
+	_scene.queue_redraw()
+	_placer_titre()
+
+
+func devoiler_des(n: int) -> void:
+	if _des == null:
+		return
+	_des.devoiler(n)
+	for id: String in _ordre.slice(etiquettes.rangs.size(), _ordre.size() if n < 0 else n):
+		etiquettes.donner_un_rang(id)
+
+
+func _retirer_des() -> void:
+	if _des != null:
+		_scene.remove_child(_des)
+		_des.queue_free()
+		_des = null
+
+
 ## Au milieu de l’écran, ou à droite de la colonne si elle est trop large pour cela ; les « +5 » qui s’affichent au bout des lignes
 ## gardent leur place, sauf si le titre a besoin de toute la largeur.
 func _placer_titre() -> void:
@@ -314,17 +353,6 @@ func _fin_colonne(pli: float = -1.0) -> float:
 	if not cartes.visible:
 		return ZoneEcran.MARGE_X
 	return ZoneEcran.MARGE_X + cartes.largeur(pli) + (10.0 + _double.size.x if _double.visible else 0.0) + ZoneEcran.ECART
-
-
-## Dévoile le texte du titre de scène jusqu’à `caracteres` : le cadre a déjà sa taille finale, rien ne bouge. À l’ordre de passage,
-## chaque appel dévoile le joueur suivant, et −1 tous ceux qui restent.
-func devoiler_titre(caracteres: int) -> void:
-	if _ordre.is_empty():
-		_scene.corps.visible_characters = caracteres
-	elif caracteres != 0:
-		var fait: int = etiquettes.rangs.size()
-		for id: String in _ordre.slice(fait, _ordre.size() if caracteres < 0 else fait + 1):
-			etiquettes.donner_un_rang(id)
 
 
 func cacher_titre_scene() -> void:
