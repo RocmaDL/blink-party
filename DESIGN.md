@@ -41,6 +41,44 @@ L’hôte pose le sol du mini-jeu (`data-sol`, réglé dans `apps/web/src/mini-j
 - Une couleur qui informe a toujours une forme, un signe (+, −) ou un mot avec elle.
 - Texte à l’encre partout, jamais de blanc sur une couleur de joueur ou de case. `--texte-doux` : jamais sur une couleur de joueur, et en gros seulement sur un sol vif.
 - **Risque ouvert** : un écran clair peut éblouir dans un salon sombre. À juger le soir, sur une vraie télé. Remède : assombrir d’un cran les cinq sols pâles, tant que `--encre-douce` garde 4,5:1 dessus.
+- Case Chaos, l’autre moitié : bord rond et trèfle `--c-chaos-chance` `#3EE05A`, fond `--c-chaos-chance-fond` `#06280F`. Décor seulement.
+- Décor des plateaux : `--d-ambre`, `--d-terre`, `--d-braise`, `--d-allee` (jamais pour du texte ni de l’interface). Au Potager s’ajoutent la terre riche des lits à Pousses (`#A5583F`) et le rose des fleurs (`#FF9FC4`), dans le décor 3D seulement.
+
+### Port-Brume (plateau 3D)
+
+Un port de contrebande, la nuit, au-dessus d’une mer de nuages : bois et cuivre sur fond pétrole, formes anguleuses. À part le crème, qui est celui de `--c-lampe`, ces teintes ne servent qu’au décor de ce plateau, jamais au texte ni à l’interface. Trois ont une variable CSS, pour la carte du téléphone.
+
+| Teinte | Valeur | Usage |
+| --- | --- | --- |
+| Pétrole, `--d-petrole` | `#0C2B2E` | ciel et creux de la mer de nuages ; fond de la carte du téléphone |
+| Brume, `--d-brume-port` | `#BFD8CF` | nuages éclairés, collier de brume au pied des rochers ; perles du chemin sur la petite carte |
+| Bois | `#8A5A3C` | planches, poteaux |
+| Bois clair | `#9C6A48` | une planche sur quatre, bras des lanternes |
+| Bois foncé | `#7B4F35` | une planche sur quatre, pieds et renforts |
+| Poutre | `#6A4630` | dessous des pontons, socles, intérieur de l’épave |
+| Bois neuf | `#C7A57A` | caisses tombées du navire, pour les séparer des planches |
+| Cuivre, `--d-cuivre` | `#C9743A` | ferrures, faîtages, têtes de pieux, cerclage de la place ; quais tracés sur la carte |
+| Corde | `#DCC19A` | cordages, filet, guirlandes |
+| Toile | `#2B7A75` | bâches, cabine de la grue, toit des échoppes, bouées |
+| Toile claire | `#3A928A` | dessus des ballots, fanions, bardeaux clairs |
+| Verre | `#3FA59B` | boules de verre du filet |
+| Lanterne | `#FFF3D6` | verres allumés, lettres du portique |
+| Fond d’échoppe | `#F3CFA0` | mur du fond, éclairé de l’intérieur |
+
+Le bois des pontons est assombri de 18 % (`TerrainPort.SOL_ASSOMBRI`) : les cases ressortent, et les objets posés dessus aussi. Contrastes relevés sur des captures en 1920 × 1080, contre la teinte médiane des planches à l’écran (`#6B452D` à `#6E4831`), puis contre leurs parties les plus claires (neuvième décile).
+
+| Case | Planche médiane | Planche claire |
+| --- | --- | --- |
+| Bleue | 2,3:1 | 1,7:1 |
+| Rouge | 2,8:1 | 2,1:1 |
+| Pie | 2,4:1 | 1,7:1 |
+| Boutique | 4,2:1 | 3,2:1 |
+| Cadeau | 4,5:1 | 3,4:1 |
+| Blink | 5,5:1 | 4,1:1 |
+
+- La bleue, la rouge et la Pie restent sous 3:1. Ce qui les détache est ailleurs : contour nuit, liseré clair, teinte froide ou vive sur un bois terne, symbole nuit. Ne retirer ni le contour ni le liseré sur ce plateau.
+- Le chemin outremer n’a que 1,5:1 contre le bois : ses chevrons crème et son bord nuit le dessinent.
+- Lumières peintes : un halo ajouté par lanterne et une tache chaude sur la mer, aucune lampe de plus.
 
 ## 3. Typographies (SIL Open Font License 1.1)
 
@@ -79,6 +117,7 @@ Seule exception : le téléphone incrusté en bas à droite de la télé (touch
 | Bouton principal ; bouton du dé | 68 px de haut, 58 px sur un petit écran ; disque de 148 à 208 px, selon la place |
 | Zone d’action | moitié basse ; rien d’indispensable à toucher dans le premier quart |
 | Écrans à vérifier | 390 × 664, 375 × 547, 320 × 547 (ce que Safari laisse voir) |
+| Tablette, dès 640 px de large | une colonne de 600 px au milieu (760 px pour un clavier ou des outils de dessin) ; les couleurs, la carte et la feuille à dessin vont d’un bord à l’autre. Mêmes tailles de texte : un pixel d’iPad est déjà plus grand que celui d’un téléphone |
 
 ## 5. Espaces, formes, tranches
 
@@ -114,21 +153,24 @@ Une question du spectateur, une seule place. Le centre et la droite de l’écra
 - Paris sur le dé : « +8 » ou « −14 » à côté de la ligne du joueur, avec « 3 d’affilée » quand la série paie. « Mise tout » se dit dans la vedette pendant que le dé roule. Le téléphone ne donne le résultat qu’après la télé.
 - Pendant un tour, au-dessus des pions : le compteur de cases et les gains, rien d’autre. Un joueur touché pendant le tour d’un autre porte son nom.
 - Le classement ne se réordonne qu’entre deux joueurs. Rien d’autre en permanence : le reste se dit dans la vedette.
-- Le compte à rebours n’apparaît que dans les dix dernières secondes, en haut à droite. Exceptions : un jeu de vitesse (Blind test, Grand quiz), et le « 3, 2, 1 » avant un mini-jeu, au milieu de son dessin, avec l’icône de l’écran à regarder ; le téléphone compte en même temps.
+- Le compte à rebours n’apparaît que dans les dix dernières secondes, en haut à droite. Exceptions : un jeu de vitesse (Blind test, Grand quiz) ; « Balade ministère », où les secondes restent affichées du début à la fin, à la télé et sur le téléphone ; et le « 3, 2, 1 » avant un mini-jeu, au milieu de son dessin, avec l’icône de l’écran à regarder ; le téléphone compte en même temps.
 
 ### Les lieux et les grands moments (télé)
 
 | Moment | Ce que voit la table |
 | --- | --- |
 | Mini-jeu | son nom, sa règle et son dessin, l’équipe qui passe la tête en bas, « 3, 2, 1 », puis le jeu dans toute la zone sûre (1728 × 972 px). À la fin, les pions poussent les barres du classement, du dernier au premier |
-| La boutique | un étal à part : les objets et leur prix payé. Celui que l’acheteur regarde sur son téléphone passe au premier plan, avec son nom et son effet. Aucun compte à rebours. L’achat reste secret : un paquet fermé |
-| Nouveauté | la caméra passe sur les cases concernées, elles se retournent et changent de visage ; un titre, une phrase, la voix |
-| Case Chaos | l’image se fige, la scène rougit et tremble, le crâne tourne les sorts, puis le verdict plein cadre. 6,6 s, puis 5,1 s à partir de la troisième fois. Avec l’explosion de « Ça va sauter », la seule scène qui a le droit de secouer l’écran |
+| La boutique | un étal à part : les objets en vente et leur prix payé. L’ardoise les présente un à un, avec leur nom et leur effet, sans suivre l’acheteur : ce qu’il regarde reste sur son téléphone, et aucune voix ne le dit. Aucun compte à rebours. L’achat reste secret : un paquet fermé |
+| Nouveauté | la caméra passe sur les cases concernées, elles se retournent et changent de visage ; un titre, une phrase, la voix. Sans voix enregistrée, la phrase reste 2 s et 0,35 s par mot, 7 s au plus |
+| Case Chaos | pile ou face : l’image se fige, le ciel devient presque noir, la vignette est rouge à gauche et verte à droite, une médaille géante (crâne d’un côté, trèfle à quatre feuilles de l’autre) tourne avec la roulette des sorts, hésite sur la tranche et montre le camp tiré. Rien n’annonce un malheur avant le verdict. Mauvais : le crâne avale l’image, tout devient rouge. Bon : le trèfle vient en grand et s’épanouit, l’écran passe au vert et au chaud, sans rayons ni or. Chaque nom de sort porte le signe de son camp. 6,6 s, puis 5,1 s à partir de la troisième fois. Avec l’explosion de « Ça va sauter », la seule scène qui a le droit de secouer l’écran |
 | Blink gagné, chipé | la scène s’assombrit autour du pion, l’œil vole jusqu’à lui et entre dedans. Rayons et étincelles dorés sont réservés au Blink |
 | Crépuscule | une colline orange monte, l’équipe derrière : « Tout compte double », 6 s |
 | Fin de partie | le podium en 3D : troisième, deuxième, puis le gagnant sous l’œil doré. Un nom n’apparaît qu’une fois son pion arrivé. Sans la 3D, le gagnant d’abord, puis les marches |
 
 Dans un lieu à part, le reste de l’affichage s’efface ou reste entier, jamais à moitié. Les objets ont une seule image : le modèle de l’étal, rendu en 256 px pour les téléphones (`apps/web/public/objets/`).
+
+- Ordre de passage : le bandeau montre la face du dé de chacun, jamais un chiffre entre parenthèses ; le rang (« 1. », « 2. ») précède le pseudo. Le téléphone montre la même face.
+- Roue des mini-jeux, avant chaque Clin d’œil : une roue de fête foraine tombe au milieu du plateau, un quartier et un personnage en bois peint par jeu, un clou à chaque frontière. La Pie s’y perche et son bec claque sur les clous. En 6 s, chute comprise : élan à reculons, pleine vitesse, ralenti pendant que la caméra s’approche, puis la roue cale sur le quartier d’avant et bascule. Le personnage tiré quitte la roue, fait un tour sur lui-même et se pose au sol (l’herbe au Potager, les planches à Port-Brume), vu d’en bas, la roue en décor. Son nom s’écrit à gauche sur un panneau de sa couleur (132 px). Chaque jeu garde la même couleur partout où sa roue apparaît ; ni jaune ni violet. Un jeu sans dessin reçoit une boîte crème. Après un rechargement ou avec un seul jeu possible : le jeu tiré, sans rotation. Sans plateau 3D, la page dessine la même roue.
 
 ## 7. Cases
 
@@ -141,7 +183,7 @@ Trois indices par case : forme, couleur, symbole nuit au centre.
 | Rouge | disque | `--c-store` | « −2 », la perte exacte |
 | Blink | grand disque à 8 rayons | `--c-blink` | le Blink |
 | Boutique | carré arrondi | `--c-boutique` | devanture à auvent |
-| Chaos | disque à dents de scie | `--c-chaos-fond`, bord `--c-chaos` | tête de mort crème |
+| Chaos | disque coupé de haut en bas : dents de scie à gauche, rond lisse à droite | `--c-chaos-fond` bordé `--c-chaos`, `--c-chaos-chance-fond` bordé `--c-chaos-chance` | moitié de tête de mort crème, trèfle à quatre feuilles |
 | Cadeau | hexagone | `--c-brume` | paquet, ruban `--c-store` |
 | Pie (`vol_blink`) | losange | violet `#9670FF` | masque de voleur, yeux crème |
 | Serre | arche | `--c-serre` | pousse à deux feuilles |
@@ -150,7 +192,8 @@ Trois indices par case : forme, couleur, symbole nuit au centre.
 | Citerne | goutte, plus grande que les autres | `--c-citerne` | pièce au-dessus des vagues |
 | Générique (futures cases) | hexagone | `--c-brume` par défaut | icône libre, trait nuit |
 
-- Le chiffre gravé vient de `reglages.json` : après un changement, `outils/blender/modeler.sh case_bleue case_rouge` (un test le rappelle).
+- Le chiffre gravé vient de `reglages.json` : après un changement, `outils/blender/modeler.sh case_bleue case_rouge case_bleue_soir case_rouge_soir` (un test le rappelle).
+- Au Crépuscule, les cases bleues et rouges se retournent et montrent le montant doublé (« +8 », « −4 »), du centre vers le bord du plateau. La petite case ne double pas.
 - Une case se tourne vers la caméra : son symbole se lit toujours à l’endroit.
 - Choix de route : une flèche en volume par route, à la couleur du joueur, avec le nom de la route écrit contre elle. Elles s’effacent dès que le pion part.
 - Une nouvelle case : une forme encore libre, une couleur hors jaune, un symbole lisible à 40 px.
@@ -166,7 +209,9 @@ Trois gestes. **Ouvrir** : un ressort (`bp-ouvre`, `bp-saute` pour un pion ou u
 - Une annonce à la fois, 900 ms au moins. Trois éclairs par seconde et 40 animations à la fois au plus.
 - Navigateurs visés : Chromium 108 à la télé (ni `@starting-style`, ni `color-mix`), iOS 17.5 et Chrome 117 au téléphone.
 
-Une exception, voulue par Rocma le 28/12/2026 : la panique de « Ça va sauter » a le droit d’abîmer l’image. L’écran perd le signal par à-coups de 0,1 à 0,3 s (bandes décalées, rouge séparé, neige), la caméra tangue et se resserre, la vitre se fend et garde ses impacts d’une bombe à l’autre, l’image se fige en négatif 0,4 s avant l’explosion. L’explosion elle-même est un seul éclair, qui va du crème au bleu nuit, puis un séisme de toute l’image ; elle grandit à chaque bombe. Une bête se lève derrière la colline ; une fois par bombe au plus, les paupières de l’image se ferment 0,7 s, puis ses mâchoires claquent sur l’écran : une fausse fin. Quatre limites :
+À l’alerte de « Ça va sauter », la bombe se change en ogive sous les yeux de tous, en 1,9 s : elle avale sa mèche, sa coque s’ouvre le long d’une couture visible dès l’inquiétude, l’ogive pousse dedans, les deux moitiés rouges deviennent ses ailerons, le trèfle se plaque. Son visage et sa pancarte ne quittent jamais l’écran, et les lettres ne bougent pas. Le décor et la sirène attendent la fin.
+
+Une exception, voulue par Rocma le 28/12/2026 : la panique de « Ça va sauter » a le droit d’abîmer l’image. L’écran perd le signal par à-coups de 0,1 à 0,3 s (bandes décalées, rouge séparé, neige), la caméra tangue et se resserre, la vitre se fend et garde ses impacts d’une bombe à l’autre, l’image se fige en noir et blanc 0,4 s avant l’explosion. L’explosion s’ouvre sur quatre images d’impact, comme dans l’animation japonaise (Rocma, 29/12/2026) : des dessins à l’encre, 84 ms chacun, blanc, noir, noir, blanc, seul endroit du jeu où le noir et le blanc sont purs (`--impact-noir`, `--impact-blanc`). La boule de feu naît derrière la dernière et la lumière ne fait plus que descendre : deux éclairs en tout. Puis un séisme de toute l’image ; elle grandit à chaque bombe. Le son est au maximum et sature exprès : quatre départs à 10 ms d’écart, puis trois ou quatre salves, une seule à l’essai. Une bête se lève derrière la colline ; une fois par bombe au plus, les paupières de l’image se ferment 0,7 s, puis ses mâchoires claquent sur l’écran : une fausse fin. Quatre limites :
 
 - les lettres à placer, le mot tapé et le bandeau se lisent toujours, sauf dans l’image figée ; le mot et le bandeau restent hors de la caméra ;
 - pas plus de trois éclairs par seconde, même dans les dernières secondes, sauf sur de petites zones (2 % de l’écran au plus) ;

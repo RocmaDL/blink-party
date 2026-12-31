@@ -66,6 +66,13 @@ Le bandeau du téléphone contient un menu en haut à droite : inviter quelqu�
 - iPhone : aucun plein écran dans Safari. Seul l’ajout à l’écran d’accueil donne tout l’écran (Partager, puis « Sur l’écran d’accueil »).
 - Dans le navigateur intégré d’une autre application (lecteur de QR code, messagerie), ni l’un ni l’autre ne marche : ouvrez d’abord la page dans le navigateur.
 
+**Navigateurs.** Téléphones et tablettes : Safari 15.4 ou plus récent (iPhone, iPad), Chrome, Edge ou Firefox 100 ou plus récent. Safari a trois règles à lui, et le code les suit :
+- il ne lit les sons Ogg que depuis la version 18.4 : chaque son a une copie MP3, et la page choisit seule (`apps/web/src/lib/fichier-son.ts`) ;
+- il n’autorise le son que lecteur par lecteur, pendant un appui : la télé garde les mêmes lecteurs toute la partie (`apps/web/src/lib/platines.ts`). Ne pas créer de `new Audio()` ni de `<video>` avec du son ailleurs ;
+- il ne compte pas un doigt qui se pose comme un appui : passer par `apps/web/src/lib/gestes.ts`.
+
+`outils/safari/banc.py` ouvre les écrans de `/apercu` dans WebKitGTK, le moteur de Safari sous Linux, et note les erreurs et les débordements. Il ne remplace pas un vrai iPhone pour le son, le clavier et le plein écran.
+
 **Fixez l’IP du PC sur la box** (réservation d’adresse, ou bail DHCP fixe). Si l’adresse change, le raccourci installé sur un téléphone ne retrouve plus la télé.
 
 **Chargement de la télé.** À l’ouverture, la télé affiche un écran de chargement où huit pions se réveillent un à un, puis le lobby apparaît quand le plateau Godot est prêt. Si le plateau ne répond pas au bout d’environ 25 s, le lobby s’affiche quand même avec un affichage de secours.

@@ -1,9 +1,10 @@
 // L’achat du Blink, chaque attraction du plateau, le Tournesol, la Citerne, une Pousse, le duel, le Crépuscule et la boutique,
 // joués sur de vrais téléphones, avec le téléphone du joueur montré dans le coin de la télé. Le plateau évolue : chaque lieu est
 // vu au tour où il est ouvert (`tourNouveaute`, packages/shared/src/evolution.ts), et jamais avant.
+// Il se joue sur Grand Saturne, seul plateau qui réunit tous ces lieux : les cases ci-dessous sont les siennes.
 // Le scénario a son propre serveur (serveur-prive.mjs) : avant chaque lancer, l’outil de secours pose le pion à la porte du
 // lieu à voir et donne un « Dé choisi » ; tout le reste passe par les écrans.
-import { captureEtapes, jouerAction, jouerAvecSession, ouvrirTele, ouvrirTelephone, passerIntroduction } from "../outils.mjs";
+import { captureEtapes, choisirPlateau, jouerAction, jouerAvecSession, ouvrirTele, ouvrirTelephone, passerIntroduction } from "../outils.mjs";
 import { demarrerServeurPrive } from "../serveur-prive.mjs";
 
 /** À quatre tours : la boutique s’ouvre au deuxième, les attractions et les duels au troisième, le Crépuscule tombe au dernier. */
@@ -39,6 +40,7 @@ async function jouer(s, { port, secours }, surRechargement) {
   const { page: tele, code } = await ouvrirTele(s, { telephone: true });
   const telephones = [];
   for (const nom of ["Alba", "Basile", "Chloé", "Dario"]) telephones.push(await ouvrirTelephone(s, code, nom));
+  await choisirPlateau(telephones[0].page, "Grand Saturne");
   await telephones[0].page.getByRole("button", { name: "Lancer la partie" }).click();
   await passerIntroduction(telephones);
   for (const page of [tele, ...telephones.map((t) => t.page)]) page.on("load", surRechargement);
@@ -222,12 +224,26 @@ async function jouer(s, { port, secours }, surRechargement) {
       await devant(tour.qui, "la boutique", "Entrer");
       await titre(tour.qui, "La boutique");
       await tele.evaluate(guetterLeRetourDuTelephone);
+      const avant = (await fiche(tour.qui.pseudo)).objets;
+      const etal = await tele.evaluate(() => JSON.stringify(window.__plateauTele.etat.station));
+      const voixAvant = new Set(s.sonores);
       await tour.qui.page.getByRole("group", { name: "Les objets de la boutique" }).locator(".objet:not(.objet--refuse) .objet__tete").first().click({ timeout: ATTENTE });
       await bouton(tour.qui, /^Acheter ./).click();
       await photos(tour.qui, "station");
       await bouton(tour.qui, /^J’ai fini$/).click({ timeout: ATTENTE });
       await attendre(async () => (await fiche(tour.qui.pseudo)).pieces < 40, "l’achat n’a pas été payé");
       await s.capture(tele, "station-tele-achat");
+      // L’achat est secret : l’étal de la télé ne change pas, aucun écran à part celui de l’acheteur ne nomme l’objet, aucune voix non plus.
+      const [achete] = (await fiche(tour.qui.pseudo)).objets.filter((o) => !avant.includes(o));
+      verifier(achete, "l’objet acheté n’est pas dans le sac");
+      const etalApres = await tele.evaluate(() => JSON.stringify(window.__plateauTele.etat.station ?? null));
+      verifier(etalApres === "null" || etalApres === etal, `L’étal de la télé a changé après l’achat :\n${etal}\n${etalApres}`);
+      for (const { page, pseudo } of tour.autres) verifier(!(await page.locator("main").innerText()).includes(achete), `Le téléphone de ${pseudo} nomme l’objet acheté (${achete}).`);
+      const annonce = await tele.evaluate(() => document.body.innerText);
+      verifier(!annonce.includes(achete), `La télé nomme l’objet acheté (${achete}).`);
+      const voix = [...s.sonores].filter((v) => !voixAvant.has(v) && v.includes("/objet."));
+      verifier(voix.length === 0, `La télé charge une voix d’objet après l’achat : ${voix.join(", ")}.`);
+      console.log(`    achat secret (${achete}) : ni la télé, ni les voix, ni les autres téléphones ne le disent`);
       await attendre(() => tele.evaluate(() => window.__etal.retourA !== null), "le téléphone n’est pas revenu dans le coin de la télé");
       const { nonJoues, retourA, joueA } = await tele.evaluate(() => window.__etal);
       await s.capture(tele, "station-tele-retour");

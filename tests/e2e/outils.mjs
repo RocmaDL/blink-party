@@ -142,6 +142,15 @@ export async function ouvrirTelephone(session, code, pseudo, ctxExistant) {
   return { ctx, page, pseudo };
 }
 
+/** Le Capitaine choisit le plateau au lobby : « Potager de Saturne », « Port-Brume », « Grand Saturne » ou « Au hasard ». */
+export async function choisirPlateau(page, nom) {
+  await page.getByRole("button", { name: /^Réglages/ }).click();
+  const choix = page.getByRole("group", { name: "Plateau" });
+  await choix.getByRole("button", { name: nom, exact: true }).click();
+  await choix.getByRole("button", { name: nom, exact: true, pressed: true }).waitFor({ timeout: 10_000 });
+  await page.getByRole("button", { name: "OK", exact: true }).click();
+}
+
 export async function captureEtapes(session, tele, telephones, prefixe = "etape") {
   await session.capture(tele, `${prefixe}-tele`);
   for (let i = 0; i < telephones.length; i++) {

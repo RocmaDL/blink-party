@@ -27,7 +27,8 @@ un document plus ancien (DESIGN.md §pauses, normes « 5 minutes minimum », « 
   par défaut (celui de l’ancien délai).
 - **Mini-jeux** : une action laissée au joueur dure au moins 60 s, et la manche s’arrête dès que tout le monde a répondu. Le compte à
   rebours ne se montre que dans les 10 dernières secondes. Exceptions, où le temps EST le jeu : la mèche de « Ça va sauter », l’extrait
-  du Blind test, le bocal de Compte juste, le temps de dessin.
+  du Blind test, le bocal de Compte juste, le temps de dessin. Depuis le 29/12/2026, « Balade ministère » aussi, à la demande de
+  Rocma : ses indices sont retirés et le temps restant s’affiche du début à la fin.
 - Les écrans d’affichage (résultats, récompenses, annonces) gardent leur durée.
 
 ## 2. Le plateau évolue
