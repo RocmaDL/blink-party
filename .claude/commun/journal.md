@@ -8,6 +8,12 @@ Modèle : `## AAAA-MM-JJ, <Rocma ou Titouan> : <sujet>`, puis **Quoi** (ce qu’
 
 <!-- Nouvelle entrée juste en dessous. -->
 
+## 2026-12-31, Rocma : petites retouches d’affichage
+- **Quoi** : l’annonce de la Pie dit « chipe » ; la pastille du temps de Balade ministère ne paraît plus rognée sur le téléphone ; « Qui vises-tu ? »
+  et « mini-jeu » ne se coupent plus au trait d’union.
+- **Où** : `evolution-moteur.ts`, `composants/minuteur/minuteur.css`, `telephone/Choisir.tsx`, `telephone/AttenteTour.tsx`.
+- **À savoir** : aucune police du jeu n’a le trait d’union insécable (U+2011). Pour ne pas couper un mot, un `span` en `white-space: nowrap`.
+
 ## 2026-12-31, Rocma : Ça va sauter, l’horloge attend la fin de la mue
 - **Quoi** : l’horloge et le compteur Geiger apparaissaient dès le début de la transformation de la bombe. Ils attendent de nouveau l’ogive entière.
 - **Où** : `apps/web/src/mini-jeux/ca-va-sauter/tele-sauter.css`.

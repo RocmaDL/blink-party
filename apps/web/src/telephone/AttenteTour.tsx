@@ -32,6 +32,9 @@ const PHASE: Partial<Record<EtatPublic["phase"], string>> = {
   bonus_fin: "Les Blinks filants tombent",
 };
 
+/** « mini-jeu » ne se coupe pas au trait d’union. */
+const sansCouper = (texte: string) => texte.split(/(mini-jeu)/).map((mot, i) => (i % 2 ? <span key={i}>{mot}</span> : mot));
+
 /** « Léa est à la Pie », « Duel : Léa contre Tom », ou null quand rien de particulier ne se joue. À moi, on dit « tu » : la
  * télé annonce la scène un instant avant que mon téléphone ne demande quelque chose. */
 function titreScene(etat: EtatPublic, actif: JoueurPublic, moiId: string): string | null {
@@ -75,10 +78,9 @@ export function AttenteTour({ etat, prive, moi, montre, memoire, onglet, surOngl
       {/* Plus haut tant que dure un événement, pas seulement quand il s’écrit : la carte ne saute pas entre deux phrases. */}
       <div className={`attente-tour__tete ${rappel ? "attente-tour__tete--rappel" : ""}`}>
         <div key={titre} className="attente-tour__mots">
-          {/* « mini-jeu » ne se coupe pas au trait d’union. */}
-          <h1>{titre.split(/(mini-jeu)/).map((mot, i) => (i % 2 ? <span key={i}>{mot}</span> : mot))}</h1>
+          <h1>{sansCouper(titre)}</h1>
           <p className="sr-only">{[(scene || !autre) && "Regarde la télé", activite !== titre && activite, scene && rappel].filter(Boolean).join(". ")}</p>
-          {dessous && <p>{dessous}</p>}
+          {dessous && <p>{sansCouper(dessous)}</p>}
         </div>
         <span key={vedette.id} className="attente-tour__pion"><Pion astre={vedette.astre} couleur={vedette.couleur} taille={100} estompe={absent} regard={absent ? "dort" : scene || !autre ? "haut" : "bas"} /></span>
       </div>

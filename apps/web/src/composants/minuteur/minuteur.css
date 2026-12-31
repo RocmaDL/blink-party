@@ -6,8 +6,9 @@
 .bp-minuteur--urgent > i { background: var(--perte); animation: bp-minuteur-presse 500ms steps(1) infinite; }
 @keyframes bp-minuteur-presse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
 
-.bp-minuteur-chiffre { --paupiere: var(--joueur); position: relative; isolation: isolate; overflow: hidden; display: inline-grid; place-items: center; width: 2.1em; height: 2.1em; border-radius: 50%; background: var(--papier); color: var(--encre); font: 800 var(--tel-chiffre)/1 var(--police-titre); text-align: center; }
-.bp-papier .bp-minuteur-chiffre { background: var(--creux); }
+.bp-minuteur-chiffre { --paupiere: var(--rainure); position: relative; isolation: isolate; overflow: hidden; display: inline-grid; place-items: center; width: 2.1em; height: 2.1em; border-radius: 50%; background: var(--papier); color: var(--encre); font: 800 var(--tel-chiffre)/1 var(--police-titre); text-align: center; }
+/* Sur le fond du joueur, une paupière de sa couleur ferait croire à un disque rogné : elle ne la prend que sur du papier. */
+.bp-papier .bp-minuteur-chiffre { --paupiere: var(--joueur); background: var(--creux); }
 .bp-minuteur-chiffre__paupiere { position: absolute; z-index: -1; left: -12%; right: -12%; top: 0; bottom: 0; border-radius: var(--r-paupiere); background: var(--paupiere); transform-origin: 50% 0; transition: transform 1s linear; }
 /* Fin proche : l’œil passe à l’encre, sa paupière au rouge, et il bat. */
 .bp-minuteur-chiffre--urgent, .bp-papier .bp-minuteur-chiffre--urgent { --paupiere: var(--perte); background: var(--encre); color: var(--papier); animation: bp-minuteur-battement 1s var(--courbe-sortie) infinite; }

@@ -36,7 +36,7 @@ const TEXTES: Record<IdNouveaute, TexteNouveaute> = {
   jardin: { titre: "La Cueillette", texte: "Cueille des pommes au Verger. Et paie le Grand Tournesol pour changer de route.", notions: [] },
   chaos: { titre: "Les cases Chaos", texte: "Personne ne sait ce qui va tomber.", notions: ["chaos"] },
   attractions: { titre: "De nouveaux lieux", texte: "Un par quartier. Et sur une case occupée, c’est le duel.", notions: ["duel"] },
-  pie: { titre: "La Pie", texte: "Elle vole des pièces pour toi. Et sur une case occupée, c’est le duel.", notions: ["duel"] },
+  pie: { titre: "La Pie", texte: "Elle chipe des pièces pour toi. Et sur une case occupée, c’est le duel.", notions: ["duel"] },
   final: { titre: "La nuit tombe", texte: "Tout compte double. La boutique sort ses meilleurs objets.", notions: ["crepuscule"] },
 };
 

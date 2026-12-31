@@ -119,7 +119,7 @@ export function Cible({ action, etat }: { action: Action<"cible">; etat: EtatPub
       cle={cle}
       variante={scene ? "ample" : "serree"}
       inerte={!enLigne}
-      titre={"Qui vises-tu\u00A0?"}
+      titre={<span className="cible__titre">{"Qui vises-tu\u00A0?"}</span>}
       phrase={OBJET[action.objet].effet}
       regard="malin"
       visuel={scene ? <Devant regard="malin"><ImageObjet id={action.objet} taille={150} /></Devant> : undefined}

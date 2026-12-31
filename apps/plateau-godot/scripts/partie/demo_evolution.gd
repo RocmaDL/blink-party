@@ -11,7 +11,7 @@ const TEXTES: Dictionary = {
 	"jardin": ["La Cueillette", "Cueille des pommes au Verger. Et paie le Grand Tournesol pour changer de route."],
 	"chaos": ["Les cases Chaos", "Personne ne sait ce qui va tomber."],
 	"attractions": ["De nouveaux lieux", "Un par quartier. Et sur une case occupée, c’est le duel."],
-	"pie": ["La Pie", "Elle vole des pièces pour toi. Et sur une case occupée, c’est le duel."],
+	"pie": ["La Pie", "Elle chipe des pièces pour toi. Et sur une case occupée, c’est le duel."],
 	"final": ["La nuit tombe", "Tout compte double. La boutique sort ses meilleurs objets."],
 }
 const DUREE_MS: int = 6500
