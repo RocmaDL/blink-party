@@ -218,20 +218,20 @@ test("l’épingle part après un instant ; un double appui l’en empêche ; la
   }
 });
 
-test("huit épingles au même endroit : leurs têtes s’écartent toutes", () => {
+test("dix épingles au même endroit : leurs têtes s’écartent toutes", () => {
   const pied = { x: 30, y: 200, taille: 40 };
-  const places = eventail(Array.from({ length: 8 }, () => pied), [], 400).map((e) => ({ x: pied.x + e.x, y: pied.y + e.y }));
+  const places = eventail(Array.from({ length: 10 }, () => pied), [], 400).map((e) => ({ x: pied.x + e.x, y: pied.y + e.y }));
   assert.deepEqual(places[0], { x: 30, y: 200 }, "la première garde sa place");
   places.forEach((a, i) => places.slice(i + 1).forEach((b) => assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 36, "deux têtes se couvrent")));
   assert.ok(places.every((p) => p.x >= 20 && p.x <= 380 && p.y >= 20 && p.y <= 200), "une tête sort du cadre, ou descend sous sa place");
   assert.deepEqual(eventail([{ x: 50, y: 50, taille: 40 }, { x: 350, y: 50, taille: 40 }]), [{ x: 0, y: 0 }, { x: 0, y: 0 }]);
 });
 
-test("huit épingles sur le vrai lieu : aucune tête ne cache le drapeau, à la télé comme au téléphone", () => {
+test("dix épingles sur le vrai lieu : aucune tête ne cache le drapeau, à la télé comme au téléphone", () => {
   for (const [taille, largeur] of [[96, 1240], [60, 390]] as const) for (const x of [taille, largeur / 2, largeur - taille]) {
     const but = { x, y: 400 };
     const fanion = { x: x + 0.4 * taille, y: but.y - 0.75 * taille };
-    for (const { tete } of placerTetes(but, Array.from({ length: 8 }, () => but), taille, largeur)) {
+    for (const { tete } of placerTetes(but, Array.from({ length: 10 }, () => but), taille, largeur)) {
       const ecart = Math.hypot(tete.x - fanion.x, tete.y - fanion.y) / ((tete.taille + taille) / 2);
       assert.ok(ecart >= 0.9, `une tête à ${ecart.toFixed(2)} du drapeau (taille ${taille}, x ${x})`);
     }

@@ -7,15 +7,15 @@ import { avancerJusquaPhase, banc3, creerBanc, enregistreur } from "./aides.js";
 import { HorlogeSimulee } from "../src/moteur/horloge.js";
 
 describe("bots", () => {
-  it("seul le Capitaine ajoute et retire des bots, 8 au plus", () => {
+  it("seul le Capitaine ajoute et retire des bots, 10 au plus", () => {
     const banc = creerBanc({ humains: 2 });
     expect(() => banc.partie.ajouterBot("j2")).toThrow(/Capitaine/);
     banc.partie.ajouterBot("j1");
     expect(banc.partie.s.joueurs.filter((j) => j.estBot)).toHaveLength(1);
-    for (let i = 0; i < 5; i++) banc.partie.ajouterBot("j1");
+    for (let i = 0; i < 7; i++) banc.partie.ajouterBot("j1");
     expect(() => banc.partie.ajouterBot("j1")).toThrow(/complète/);
     banc.partie.retirerBot("j1");
-    expect(banc.partie.s.joueurs).toHaveLength(7);
+    expect(banc.partie.s.joueurs).toHaveLength(9);
   });
   it("lancer exige 3 participants", () => {
     const banc = creerBanc({ humains: 2 });

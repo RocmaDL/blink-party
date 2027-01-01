@@ -1,8 +1,8 @@
 class_name PlacesQuai
 extends RefCounted
-## Attribution stable des huit emplacements du quai, indépendante du rendu.
+## Attribution stable des dix emplacements du quai, indépendante du rendu.
 
-const NB_PLACES: int = 8
+const NB_PLACES: int = 10
 
 
 static func nouveaux_ids(anciens: Array[String], actuels: Array[String]) -> Array[String]:

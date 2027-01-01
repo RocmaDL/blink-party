@@ -54,25 +54,28 @@
 .mpp-tele-haut--grille .mpp-tele-voix .mpp-dessin { width: 52px; height: 52px; }
 .mpp-tele-grille { position: absolute; inset: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; align-content: start; gap: 0 24px; }
 .mpp-tele-grille > li { flex: none; width: calc((100% - 24px * (var(--colonnes) - 1)) / var(--colonnes)); }
+/* Cinq colonnes, à neuf et dix : ses points passent sous le nom, qui garde toute la case. */
+.mpp-tele-grille--cinq { --signe: 88px; }
+.mpp-tele-grille--cinq .mpp-tele-signature { flex-direction: column; align-items: center; gap: 0; }
 .mpp-tele .mpp-tele-grille { margin: 116px 0 0; }
 .mpp-tele .mpp-tele-grille--serree { margin-top: 124px; }
-/* `cqw` : la largeur de la case. L’image y fait `--h` de haut, posée au-dessus de la ligne du nom. */
-.mpp-tele-case { container-type: inline-size; isolation: isolate; position: relative; min-width: 0; display: grid; grid-template-rows: calc(var(--image) + 92px) 56px; justify-items: center; align-items: center; }
-.mpp-tele-case > * { --h: min(var(--image), 100cqw / var(--rapport)); }
+/* `cqw` : la largeur de la case. L’image y fait `--h` de haut, ou `--texte` si sa légende la dépasse, posée au-dessus de la ligne du nom. */
+.mpp-tele-case { container-type: inline-size; isolation: isolate; position: relative; min-width: 0; display: grid; grid-template-rows: calc(var(--image) + 92px) var(--signe, 56px); justify-items: center; align-items: center; }
+.mpp-tele-case > * { --h: max(min(var(--image), 100cqw / var(--rapport)), var(--texte, 0px)); }
 .mpp-tele-case > .mpp-place { flex: none; align-self: end; height: var(--image); place-items: end center; }
 .mpp-tele-signature { display: flex; align-items: baseline; gap: var(--e-3); font: 800 clamp(36px, 8.4cqw, 52px)/1 var(--police-titre); white-space: nowrap; animation: mpp-tele-signe 360ms var(--courbe-sortie) calc(440ms + var(--rang, 0) * 80ms) backwards; }
 .mpp-tele-signature b { font: 800 clamp(44px, 10.3cqw, 64px)/1 var(--police-titre); }
 
 /* Son numéro dépasse derrière lui, comme une pupille sur sa paupière. */
-.mpp-tele-numero { position: absolute; z-index: -1; left: calc(50% - 54px); bottom: calc(56px + var(--h) - 28px); box-sizing: border-box; width: 108px; height: 108px; padding-bottom: 22px; display: grid; place-items: center; border-radius: 50%; background: var(--encre); color: var(--papier); font: 800 60px/1 var(--police-titre); animation: mpp-tele-sort 560ms var(--courbe-ressort) calc(360ms + var(--rang) * 70ms) backwards; }
+.mpp-tele-numero { position: absolute; z-index: -1; left: calc(50% - 54px); bottom: calc(var(--signe, 56px) + var(--h) - 28px); box-sizing: border-box; width: 108px; height: 108px; padding-bottom: 22px; display: grid; place-items: center; border-radius: 50%; background: var(--encre); color: var(--papier); font: 800 60px/1 var(--police-titre); animation: mpp-tele-sort 560ms var(--courbe-ressort) calc(360ms + var(--rang) * 70ms) backwards; }
 .mpp-tele-numero[data-plonge] { translate: 0 110%; opacity: 0; animation: mpp-tele-plonge 200ms var(--courbe-paupiere) calc(120ms + var(--rang) * 80ms) backwards; }
 
 /* L’auteur était caché derrière son mème : il passe la tête au-dessus. Le préféré sautille ;
    il grandit aussi, sauf sur deux rangées, où sa tête cacherait le nom du dessus. */
-.mpp-tele-auteur { position: absolute; z-index: -1; left: 50%; bottom: calc(56px + var(--h) - 46px); margin-left: -66px; transform-origin: 50% 100%; animation: mpp-tele-sort 620ms var(--courbe-ressort) calc(320ms + var(--rang, 0) * 80ms) backwards; }
+.mpp-tele-auteur { position: absolute; z-index: -1; left: 50%; bottom: calc(var(--signe, 56px) + var(--h) - 46px); margin-left: -66px; transform-origin: 50% 100%; animation: mpp-tele-sort 620ms var(--courbe-ressort) calc(320ms + var(--rang, 0) * 80ms) backwards; }
 .mpp-tele-case--premiere > .mpp-tele-auteur { animation: mpp-tele-sort 620ms var(--courbe-ressort) calc(320ms + var(--rang, 0) * 80ms) backwards, mpp-tele-rire 1.3s 2.4s 3; }
 /* Ses cœurs, contre sa tête : le mème reste entier. */
-.mpp-tele-coeurs { position: absolute; left: calc(50% + 60px); bottom: calc(48px + var(--h)); width: 96px; height: 96px; display: grid; place-items: center; animation: bp-saute 480ms var(--courbe-ressort) calc(1.5s + var(--rang, 0) * 80ms) backwards; }
+.mpp-tele-coeurs { position: absolute; left: calc(50% + 60px); bottom: calc(var(--signe, 56px) - 8px + var(--h)); width: 96px; height: 96px; display: grid; place-items: center; animation: bp-saute 480ms var(--courbe-ressort) calc(1.5s + var(--rang, 0) * 80ms) backwards; }
 .mpp-tele-grille:not(.mpp-tele-grille--serree) > .mpp-tele-case--premiere > .mpp-tele-auteur { scale: 1.24; }
 .mpp-tele-grille:not(.mpp-tele-grille--serree) > .mpp-tele-case--premiere > .mpp-tele-coeurs { left: calc(50% + 76px); }
 .mpp-tele-coeurs > * { grid-area: 1 / 1; }

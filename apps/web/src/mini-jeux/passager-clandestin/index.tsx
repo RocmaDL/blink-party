@@ -159,7 +159,7 @@ function TeleBord({ v, joueurs, maintenant }: { v: VueTele<"indices"> | VueTele<
   return (
     <>
       <p className="sr-only">Tout le monde joue. {faits.length} sur {v.enJeu.length}</p>
-      <ul className={`pc-bord${bord.length > 4 ? " pc-bord--deux" : ""}${scene ? " pc-bord--scene" : ""}`} style={{ "--colonnes": colonnes, "--lignes": v.essai ? 1 : v.numero - 1 } as CSSProperties} aria-label="À bord">
+      <ul className={`pc-bord${bord.length > 4 ? " pc-bord--deux" : ""}${colonnes > 4 ? " pc-bord--cinq" : ""}${scene ? " pc-bord--scene" : ""}`} style={{ "--colonnes": colonnes, "--lignes": v.essai ? 1 : v.numero - 1 } as CSSProperties} aria-label="À bord">
         {bord.map((j, i) => {
           const rang = v.enJeu.findIndex((x) => x.joueurId === j.id);
           const descendu = rang < 0;
@@ -205,6 +205,7 @@ function TeleBord({ v, joueurs, maintenant }: { v: VueTele<"indices"> | VueTele<
 /** De combien baisser chaque dessin, en % de sa taille : d’abord ses pieds touchent la colline ; s’il descend, il n’en reste que les yeux. */
 const POSES: Record<Astre, readonly [pied: number, fond: number]> = {
   anneau: [14, 40], croissant: [2, 36], comete: [5, 23], caillou: [8, 36], soleil: [0, 35], nuage: [16, 26], satellite: [15, 33], fusee: [0, 40],
+  soucoupe: [4, 50], ballon: [0, 44],
 };
 const pose = (j: JoueurPublic) => ({ "--pied": `${POSES[j.astre][0]}%`, "--fond": `${POSES[j.astre][1]}%` }) as CSSProperties;
 

@@ -14,7 +14,7 @@
       "groupe": "Contrat",
       "par": "tests",
       "titre": "Conforme au contrat",
-      "regle": "Le jeu va au bout de 3 à 8 joueurs, avec des départs et des retours à chaque moment, des messages hostiles et une exception dans un minuteur ; même graine, même partie.",
+      "regle": "Le jeu va au bout de 3 à 10 joueurs, avec des départs et des retours à chaque moment, des messages hostiles et une exception dans un minuteur ; même graine, même partie.",
       "comment": "Banc de conformité, par le vrai moteur.",
       "corriger": "Lire le test en échec, puis docs/mini-jeux/README.md, § 5 « Erreurs fréquentes »."
     },
@@ -204,7 +204,7 @@
       "par": "navigateur",
       "titre": "Texte lisible à la télé",
       "regle": "36 px au moins, mesuré à l’écran.",
-      "comment": "Taille réelle de chaque texte, à 3 et à 8 joueurs.",
+      "comment": "Taille réelle de chaque texte, à 3 et à 10 joueurs.",
       "corriger": "Prendre `--tv-min` ou plus. Raccourcir le texte plutôt que le réduire."
     },
     {
@@ -221,7 +221,7 @@
       "groupe": "Écrans",
       "par": "navigateur",
       "titre": "Zone sûre de la télé",
-      "regle": "Aucun texte à moins de 96 px des côtés ni de 54 px du haut et du bas. À huit joueurs, les résultats tiennent sous le titre, règle de départage comprise.",
+      "regle": "Aucun texte à moins de 96 px des côtés ni de 54 px du haut et du bas. À dix joueurs, les résultats tiennent sous le titre, règle de départage comprise.",
       "comment": "Position de chaque texte. L’écran final est mesuré deux fois : tel que joué, puis comme si deux scores étaient égaux.",
       "corriger": "Rester dans la zone de l’hôte, sans marge négative. Pour les résultats, prendre `Classement` (variante `ecran`) et une règle de départage courte."
     },
@@ -240,7 +240,7 @@
       "par": "navigateur",
       "titre": "Une télé bien remplie",
       "regle": "Le contenu occupe au moins les deux tiers de la hauteur et de la largeur de sa zone.",
-      "comment": "Encombrement du contenu, à 3 et à 8 joueurs.",
+      "comment": "Encombrement du contenu, à 3 et à 10 joueurs.",
       "corriger": "Agrandir le sujet de l’écran (question, image). Ne rien ajouter pour meubler."
     },
     {

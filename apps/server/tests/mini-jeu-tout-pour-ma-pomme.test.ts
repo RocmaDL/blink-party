@@ -387,20 +387,20 @@ verifierMiniJeu<VueTelephonePomme, never>(toutPourMaPomme, {
       expect(p.finir()).toHaveLength(3);
       expect(p.vue<Fin>("tele").classement).toHaveLength(3);
     },
-    "à 8 joueurs : un coffre de 8 pièces, et on attend le choix du huitième": (t) => {
-      const p = t.partie(8);
-      expect(tele(p).coffre).toBe(8);
+    "à 10 joueurs : un coffre de 10 pièces, et on attend le choix du dixième": (t) => {
+      const p = t.partie(10);
+      expect(tele(p).coffre).toBe(10);
       jusquaMode(p, "choix");
-      for (const id of p.joueurs.slice(0, 7)) choisir(p, id, "partage");
+      for (const id of p.joueurs.slice(0, 9)) choisir(p, id, "partage");
       p.avancer(1_500);
       expect(mode(p)).toBe("choix");
-      expect(tele(p).ontChoisi).toHaveLength(7);
-      choisir(p, "j8", "rafle");
+      expect(tele(p).ontChoisi).toHaveLength(9);
+      choisir(p, "j10", "rafle");
       p.avancer(800);
       expect(mode(p)).toBe("revelation");
       jusquaMode(p, "bilan");
-      expect(piecesDe(p).at(-1)).toBe(8);
-      expect(p.couper()).toHaveLength(8);
+      expect(piecesDe(p).at(-1)).toBe(10);
+      expect(p.couper()).toHaveLength(10);
     },
   },
 

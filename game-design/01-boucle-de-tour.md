@@ -16,7 +16,7 @@ La durée estimée d’une manche est :
 
 `18 + N × 35 + 330 secondes`
 
-`N` est le nombre de joueurs ; les 18 secondes couvrent l’annonce du tour, événements du plateau compris, les 35 secondes par joueur comptent le temps de réfléchir sans délai, et les 330 secondes un mini-jeu tout compris (`duree` dans `reglages.json`). Cette estimation n’est pas une limite : personne n’est pressé, et les mini-jeux n’ont pas tous la même longueur. À huit joueurs, une manche dure environ dix minutes et demie.
+`N` est le nombre de joueurs ; les 18 secondes couvrent l’annonce du tour, événements du plateau compris, les 35 secondes par joueur comptent le temps de réfléchir sans délai, et les 330 secondes un mini-jeu tout compris (`duree` dans `reglages.json`). Cette estimation n’est pas une limite : personne n’est pressé, et les mini-jeux n’ont pas tous la même longueur. À huit joueurs, une manche dure environ dix minutes et demie ; à dix, un peu moins de douze.
 
 ## Durées de référence
 

@@ -20,11 +20,11 @@ function attentes(ms: number): number[] {
 
 describe("Passager clandestin : le vote à la télé", () => {
   it("ouvre une étiquette toutes les 0,8 s", () => {
-    assert.deepEqual(attentes(0), [1200, 2000, 2800, 3600, 4400, 5200, 6000, 6800]);
+    assert.deepEqual(attentes(0), [1200, 2000, 2800, 3600, 4400, 5200, 6000, 6800, 7600, 8400]);
   });
 
   it("rechargée en route, garde ouvertes celles qui l’étaient", () => {
-    assert.deepEqual(attentes(3_300), [-2100, -1300, -500, 300, 1100, 1900, 2700, 3500]);
+    assert.deepEqual(attentes(3_300), [-2100, -1300, -500, 300, 1100, 1900, 2700, 3500, 4300, 5100]);
   });
 });
 

@@ -1,6 +1,6 @@
 // Génère src/da/svg.generated.ts à partir de public/da (pions en ligne : la couleur passe par currentColor).
 import { readFileSync, writeFileSync } from "node:fs";
-const astres = ["anneau", "croissant", "comete", "caillou", "soleil", "nuage", "satellite", "fusee"];
+const astres = ["anneau", "croissant", "comete", "caillou", "soleil", "nuage", "satellite", "fusee", "soucoupe", "ballon"];
 const pions = {};
 for (const a of astres) {
   pions[a] = readFileSync(`public/da/pion-${a}.svg`, "utf8").replace(/<title>.*?<\/title>/, "").replace(/ role="img"/, ' aria-hidden="true"').trim();

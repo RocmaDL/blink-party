@@ -1,5 +1,5 @@
 // Récompenses de mini-jeu : gains par rang, prime de rattrapage, objet gratuit du gagnant.
-import { JOUEURS_MIN, objetsEnVente, type IdJoueur, type IdObjet } from "@blink/shared";
+import { JOUEURS_MAX, JOUEURS_MIN, objetsEnVente, type IdJoueur, type IdObjet } from "@blink/shared";
 import { REGISTRE_OBJETS } from "../objets/index.js";
 import { attendreDecision, estAbsent } from "./attente-moteur.js";
 import { ErreurJeu } from "./erreurs.js";
@@ -9,9 +9,9 @@ import { fanerPoussesDe } from "./pousses-moteur.js";
 import { fenetreStationOuverte } from "./station-moteur.js";
 import type { JoueurEtat } from "./types.js";
 
-/** Gains de la ligne du tableau correspondant au nombre de joueurs (3 à 8). */
+/** Gains de la ligne du tableau correspondant au nombre de joueurs (3 à 10). */
 export function gainsPourNombre(p: Partie, n: number): number[] {
-  const ligne = Math.min(8, Math.max(3, n));
+  const ligne = Math.min(JOUEURS_MAX, Math.max(JOUEURS_MIN, n));
   return p.reglages.gains_mini_jeu_par_rang[String(ligne)] ?? [];
 }
 

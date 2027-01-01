@@ -95,7 +95,7 @@ describe("Mème pas peur : le texte de l’image à enregistrer", () => {
 });
 
 describe("Mème pas peur : la grille de la télé", () => {
-  /** La case d’une manche à huit mèmes (`placeCase`), et les deux zones d’un modèle sans zones posées à la main. */
+  /** La case d’une manche à dix mèmes (`placeCase`), et les deux zones d’un modèle sans zones posées à la main. */
   const place = { largeur: 414, hauteur: 276 };
   const zones = [{ l: 94, h: 31 }, { l: 94, h: 31 }];
 

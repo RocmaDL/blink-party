@@ -518,16 +518,16 @@ verifierMiniJeu<VueTelephoneMemePasPeur, undefined>(memePasPeur, {
       expect(p.couper()).toHaveLength(3);
       expect(p.classement[0]).toBe("j3");
     },
-    "à 8 joueurs, l’écriture attend le huitième, les huit mèmes tiennent ensemble, et ses points comptent": (t) => {
-      const p = t.partie(8);
-      for (const id of p.joueurs.slice(0, 7)) ecrire(p, id);
+    "à 10 joueurs, l’écriture attend le dixième, les dix mèmes tiennent ensemble, et ses points comptent": (t) => {
+      const p = t.partie(10);
+      for (const id of p.joueurs.slice(0, 9)) ecrire(p, id);
       expect(etape(p, "tele")).toBe("ecriture");
-      jouerManche(p, (_, auteur) => (auteur === "j8" ? "pour" : "bof"), (id) => (id === "j8" ? "j1" : "j8"));
-      expect(p.vue<Tele<"auteurs">>("tele").memes).toHaveLength(8);
-      expect(pointsDe(p)).toMatchObject({ j8: 700 + 7 * 200, j1: 350 + 200 });
+      jouerManche(p, (_, auteur) => (auteur === "j10" ? "pour" : "bof"), (id) => (id === "j10" ? "j1" : "j10"));
+      expect(p.vue<Tele<"auteurs">>("tele").memes).toHaveLength(10);
+      expect(pointsDe(p)).toMatchObject({ j10: 900 + 9 * 200, j1: 450 + 200 });
       for (const { cible, vue } of p.vues) expect(JSON.stringify(vue).length, cible).toBeLessThan(16 * 1024);
-      expect(p.couper()).toHaveLength(8);
-      expect(p.classement[0]).toBe("j8");
+      expect(p.couper()).toHaveLength(10);
+      expect(p.classement[0]).toBe("j10");
     },
   },
 
@@ -609,28 +609,31 @@ verifierMiniJeu<VueTelephoneMemePasPeur, undefined>(memePasPeur, {
       expect(p.maintenant - ouvert).toBeGreaterThanOrEqual(6_000);
       expect(p.maintenant - ouvert).toBeLessThan(6_300);
     },
-    "à huit, une table qui prend toujours tout son temps finit avant le garde-fou, sans vote expédié": (t) => {
-      const p = t.partie(8);
-      const { finJeuA } = p;
-      while (p.etat.sousPhase === "jeu") {
-        // Un texte aussi long que la première zone de son modèle l’accepte.
-        for (const id of p.joueurs) {
-          const max = p.vue<Tel<"ecriture">>(id).supports[0]!.zones[0]!.max;
-          expect(ecrire(p, id, { textes: ["Encore un mot ".repeat(5).slice(0, max).trim()], brouillon: true })).toBeNull();
+    "à huit et à dix, une table qui prend toujours tout son temps finit avant le garde-fou, sans vote expédié": (t) => {
+      for (const [n, voteMin] of [[8, 28_000], [10, 21_000]] as const) {
+        const p = t.partie(n);
+        const { finJeuA } = p;
+        while (p.etat.sousPhase === "jeu") {
+          // Un texte aussi long que la première zone de son modèle l’accepte.
+          for (const id of p.joueurs) {
+            const max = p.vue<Tel<"ecriture">>(id).supports[0]!.zones[0]!.max;
+            expect(ecrire(p, id, { textes: ["Encore un mot ".repeat(5).slice(0, max).trim()], brouillon: true })).toBeNull();
+          }
+          p.jusqua(() => etape(p) === "auteurs", "les auteurs");
+          mancheSuivante(p);
         }
-        p.jusqua(() => etape(p) === "auteurs", "les auteurs");
-        mancheSuivante(p);
+        expect(p.maintenant).toBeLessThan(finJeuA);
+        const passages = passagesJoues(p);
+        expect(passages).toHaveLength(2 * n);
+        const votes = vuesTele(p, "passage", (v) => `${v.manche.numero}/${v.passage}/${v.mode}`).filter((v) => v.mode === "vote");
+        expect(Math.min(...votes.map((v) => v.dureeMs))).toBeGreaterThanOrEqual(voteMin);
+        expect(Math.min(...vuesTele(p, "coeur", (v) => String(v.manche.numero)).map((v) => v.dureeMs))).toBeGreaterThanOrEqual(30_000);
+        expect(Math.min(...vuesTele(p, "ecriture", (v) => String(v.manche.numero)).map((v) => v.dureeMs))).toBeGreaterThanOrEqual(90_000);
       }
-      expect(p.maintenant).toBeLessThan(finJeuA);
-      const passages = passagesJoues(p);
-      expect(passages).toHaveLength(16);
-      const votes = vuesTele(p, "passage", (v) => `${v.manche.numero}/${v.passage}/${v.mode}`).filter((v) => v.mode === "vote");
-      expect(Math.min(...votes.map((v) => v.dureeMs))).toBeGreaterThanOrEqual(28_000);
-      expect(Math.min(...vuesTele(p, "coeur", (v) => String(v.manche.numero)).map((v) => v.dureeMs))).toBeGreaterThanOrEqual(30_000);
-      expect(Math.min(...vuesTele(p, "ecriture", (v) => String(v.manche.numero)).map((v) => v.dureeMs))).toBeGreaterThanOrEqual(90_000);
     },
     "avec des bots, à 3, 4 et 5 : moins de six minutes": (t) => dureeTenue(t, [3, 4, 5], 360_000),
     "avec des bots, à 6 et 8 : moins de neuf minutes": (t) => dureeTenue(t, [6, 8], 540_000),
+    "avec des bots, à 10 : moins de onze minutes": (t) => dureeTenue(t, [10], 660_000),
     "phase raccourcie par le moteur : les comptes à rebours affichés sont vrais": (t) => {
       const p = t.partie(3, { dureeJeuMs: 60_000 });
       expect(p.vue<Tele<"ecriture">>("tele").finA).toBe(p.finJeuA);

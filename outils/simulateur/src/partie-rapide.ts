@@ -33,7 +33,7 @@ export interface OptionsPartieRapide {
   tours?: number;
 }
 
-const PSEUDOS = ["Léa", "Max", "Inès", "Tom", "Zoé", "Hugo", "Lina", "Noé"];
+const PSEUDOS = ["Léa", "Max", "Inès", "Tom", "Zoé", "Hugo", "Lina", "Noé", "Sam", "Eva"];
 const PAS_MS = 5000;
 /** Garde-fou : aucune partie ne dure huit heures. */
 const FIN_FORCEE_MS = 8 * 3600_000;

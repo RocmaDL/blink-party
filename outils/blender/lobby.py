@@ -18,7 +18,7 @@ ALLEE, ALLEE_CLAIRE = "3446B0", "4B60D2"
 
 # La scène n’est filmée que d’un point : `CameraQuai` (quai.gd) et `Lumiere.SOLEIL_ANGLE`, en repère de Godot. Le test
 # `tests/test_quai.gd` compare ces valeurs aux vraies, grâce aux ancres « Vue » et « Soleil » de lobby.glb.
-VUE = (-2.35, 9.498, 12.351)
+VUE = (-2.62, 9.873, 13.057)
 SOLEIL = (-0.362, 0.809, 0.463)
 # La fusée (`DecorQuai.ECHELLE_FUSEE`, ancre « Fusee ») : pied au-dessus du pas de tir.
 FUSEE, HAUTEUR_FUSEE, ECHELLE_FUSEE = (3.10, 0.0, -5.55), 0.52, 1.08
@@ -229,8 +229,8 @@ def quai(places_bas, places_haut):
             p = axe[k] + Vector((t.y, -t.x)) * marge
             m.revolution([(0.062, 0), (0.062, 0.035), (0.04, 0.065), (0, 0.07)], "lampe", position=(p.x, p.y, h), cotes=9)
     # emplacements : bague nuit et bague claire ; le disque du milieu est posé par Godot, à la couleur du joueur
-    for liste, h, rang in ((bas, HAUT_BAS, 0), (haut, HAUT_HAUT, 4)):
-        for i, p in zip((2, 0, 1, 3), liste):
+    for liste, h, rang in ((bas, HAUT_BAS, 0), (haut, HAUT_HAUT, 5)):
+        for i, p in zip((3, 1, 0, 2, 4), liste):
             m.revolution([(0, 0.03), (0.70, 0.03), (0.715, 0.065), (0.765, 0.065), (0.79, 0.05), (0.79, -0.02)], "trait", position=(p.x, p.y, h), cotes=28)
             m.ancre("Place_%d" % (rang + i), (p.x, p.y, h + 0.055))
     return m

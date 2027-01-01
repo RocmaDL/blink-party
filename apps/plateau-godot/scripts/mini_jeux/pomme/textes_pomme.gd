@@ -69,12 +69,12 @@ func plaques() -> Array[Dictionary]:
 		var angle: float = RegieRoulette.angle_place(c.indice, c.nombre)
 		var r: Rect2 = Rect2(Vector2(tete.x - t.x * 0.5, tete.y - t.y), t)
 		if not (sujet and g >= 0.5) and absf(angle) >= 0.10:
-			if absf(angle) < 0.62:
+			if absf(angle) < AU_FOND:
 				r.position.x = tete.x - 70.0 if angle > 0.0 else tete.x + 70.0 - t.x
 			else:
-				r.position = Vector2(milieu.x + demi if angle > 0.0 else milieu.x - demi - t.x, milieu.y - t.y * 0.5)
+				r.position = Vector2(milieu.x + demi if angle > 0.0 else milieu.x - demi - t.x, milieu.y - t.y * 0.5 - levee(angle, c.nombre))
 		var centre: Vector2 = ZoneEcran.borner(r.get_center(), t * 0.5, zone)
-		if c.nombre <= 5 and centre.y > r.get_center().y + 12.0 and absf(angle) < 0.62:    # plus la place au-dessus de sa tête : à côté du visage
+		if c.nombre <= 5 and centre.y > r.get_center().y + 12.0 and absf(angle) < AU_FOND:    # plus la place au-dessus de sa tête : à côté du visage
 			r.position = Vector2(milieu.x + demi if angle >= 0.0 else milieu.x - demi - t.x, tete.y)
 			centre = ZoneEcran.borner(r.get_center(), t * 0.5, zone)
 		if pomme.mode == "revelation":    # la caméra bouge : une plaque qui passerait sur un visage s’efface le temps du passage

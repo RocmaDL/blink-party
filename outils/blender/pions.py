@@ -1,4 +1,4 @@
-"""Les huit pions : un astre en volume sur un socle de pièce de jeu. L’avant regarde la caméra (−Y), pied à l’origine.
+"""Les dix pions : un astre en volume sur un socle de pièce de jeu. L’avant regarde la caméra (−Y), pied à l’origine.
 
 Silhouettes de `direction-artistique/assets/pion-*.svg`. La caméra du jeu regarde d’en haut (environ 45°) : les visages
 sont donc hauts et penchés en arrière, et rien ne passe devant les yeux. Les yeux ne sont pas dans le modèle : Godot les
@@ -173,4 +173,38 @@ def fusee():
         a = math.radians(az)
         m.plaque(aile, 0.11, "joueur_fonce", position=(0.36 * math.cos(a), 0.36 * math.sin(a), 0.10), rotation=(90, 0, az), biseau=0.035, segments=2)
     yeux(m, 0.18, -0.385, 0.93)
+    return pencher(m)
+
+
+def soucoupe():
+    m = pion("soucoupe")
+    # le pied, le disque et ses feux : tout reste sous le regard, le visage est dans la cabine
+    m.revolution([(0, 0.15), (0.24, 0.15), (0.17, 0.27), (0.20, 0.42), (0, 0.42)], "nuit", cotes=20)
+    m.revolution([(0, 0.34), (0.42, 0.36), (0.80, 0.50), (0.89, 0.57)], "joueur_fonce", cotes=36)
+    m.revolution([(0.89, 0.57), (0.90, 0.60), (0.84, 0.66), (0.56, 0.74), (0, 0.75)], "joueur", cotes=36)
+    for i in range(10):
+        a = math.tau * (i + 0.5) / 10
+        m.sphere(0.055, "lampe", position=(0.76 * math.cos(a), 0.76 * math.sin(a), 0.675), cotes=10, etages=6)
+    m.revolution([(0.555, 0.72), (0.57, 0.76), (0.53, 0.80), (0, 0.80)], "nuit", cotes=30)
+    m.revolution([(0.50, 0.78), (0.505, 0.94), (0.47, 1.12), (0.38, 1.28), (0.22, 1.39), (0, 1.43)], "joueur_clair", cotes=30)
+    yeux(m, 0.19, -0.415, 1.05)
+    return pencher(m)
+
+
+def ballon():
+    m = pion("ballon")
+    # la nacelle, ses cordes, puis l’enveloppe et ses fuseaux
+    m.boite((0.34, 0.30, 0.20), "joueur_fonce", position=(0, 0, 0.27), biseau=0.05, segments=2)
+    m.boite((0.38, 0.34, 0.05), "nuit", position=(0, 0, 0.375), biseau=0.02)
+    for x in (-1, 1):
+        for y in (-1, 1):
+            m.tube([(0.14 * x, 0.12 * y, 0.37), (0.17 * x, 0.15 * y, 0.60)], 0.022, "nuit", cotes=6)
+
+    def fuseaux(c, n):
+        return "joueur" if round(math.degrees(math.atan2(c.y, c.x)) / 45.0) % 2 == 0 else "joueur_clair"
+
+    m.revolution([(0, 0.54), (0.20, 0.54), (0.22, 0.58), (0, 0.58)], "nuit", cotes=24)
+    m.revolution([(0.20, 0.57), (0.34, 0.70), (0.49, 0.86), (0.575, 1.04), (0.575, 1.20), (0.50, 1.38), (0.36, 1.52), (0.18, 1.60), (0, 1.625)],
+                 fuseaux, cotes=32)
+    yeux(m, 0.19, -0.515, 1.18)
     return pencher(m)

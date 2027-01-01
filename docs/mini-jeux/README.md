@@ -122,7 +122,7 @@ Tirées de ce que vérifient `verification.ts`, `schema.ts`, le banc et `design.
 
 - identifiant pas en kebab-case (`Tape_Taupe`, accent, plus de 40 caractères) ou déjà enregistré ;
 - `dureeMaxSecondes` inférieure à intro (15 s) + `dureeJeuSecondes` + résultats (15 s) ; `dureeJeuSecondes` hors de 30 à 900 ; `dureeMaxSecondes` au-delà de 930 ; `manches` hors de 1 à 12 ;
-- `joueursMin` ou `joueursMax` hors de 3 à 8, ou `joueursMin` plus grand que `joueursMax` ;
+- `joueursMin` ou `joueursMax` hors de 3 à 10, ou `joueursMin` plus grand que `joueursMax` ;
 - `nom`, `regleEnUnePhrase`, `rappelEnUnePhrase` ou `regleDepartage` sans texte `fr` ;
 - `contrat` différent de 1, `absent` autre que `"dernier"` ou `"valeur_par_defaut"`, `besoins` inconnu, `retourAutorise` ou `contenuRenouvelable` non booléen.
 

@@ -32,7 +32,7 @@ Tout l’écran est à la couleur du joueur. Une feuille blanche monte du bas av
 | Écran | Ce qu’on voit |
 | --- | --- |
 | Rejoindre | par le QR code, on arrive droit sur le profil. À la main, quatre cases pour le code ; au-dessus de chacune, un astre se réveille quand elle est remplie |
-| Profil | son pion en grand, son pseudo (12 caractères), huit astres, huit couleurs, « Embarquer » |
+| Profil | son pion en grand, son pseudo (12 caractères), dix astres, dix couleurs, « Embarquer » |
 | Lobby | « Inès lance la partie » et l’équipe à bord. Pour le Capitaine : ajouter un bot, inviter, régler la durée et l’esprit, « Lancer la partie » dès trois joueurs |
 | Mon tour | « À toi ! », à combien de cases est le Blink, les objets à jouer, et un grand disque : « Lancer ». On appuie, on lâche, le dé part vers la télé |
 | Le tour d’un autre | quand vient mon tour (« Tu joues juste après »), le pion de celui qui joue, la carte. En bas, deux onglets, « Carte » et « Mes objets », et un troisième, « Paris », quand on peut parier |

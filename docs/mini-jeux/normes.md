@@ -51,7 +51,7 @@ Trois jeux montrent trois façons de faire : `compte-juste.ts` (un nombre au ha
 
 ## Les critères
 
-La liste vient de `scripts/mini-jeu/criteres.json`, la seule source : la modifier là, puis lancer `node scripts/mini-jeu/normes.mjs`. « Tests » : essais du serveur, lancés aussi par `npm run test -w @blink/server`. « Navigateur » : les vrais écrans dans un Chromium sans fenêtre et sans son, télé de 1920 × 1080 à 3 et 8 joueurs, iPhone SE et Android de 360 px. « Œil » : une personne, qui écrit son constat dans la fiche.
+La liste vient de `scripts/mini-jeu/criteres.json`, la seule source : la modifier là, puis lancer `node scripts/mini-jeu/normes.mjs`. « Tests » : essais du serveur, lancés aussi par `npm run test -w @blink/server`. « Navigateur » : les vrais écrans dans un Chromium sans fenêtre et sans son, télé de 1920 × 1080 à 3 et 10 joueurs, iPhone SE et Android de 360 px. « Œil » : une personne, qui écrit son constat dans la fiche.
 
 <!-- criteres-debut (tableau écrit par node scripts/mini-jeu/normes.mjs) -->
 
@@ -60,7 +60,7 @@ La liste vient de `scripts/mini-jeu/criteres.json`, la seule source : la modifi
 | Critère | Règle | Vérifié par | Comment |
 | --- | --- | --- | --- |
 | **Module accepté à l’enregistrement**<br>`module-complet` | Déclaration valide, `bot` écrit, `messages` décrit. Sinon le serveur refuse de démarrer. | Tests | `verifierModule`, au démarrage du serveur et dans les tests. |
-| **Conforme au contrat**<br>`contrat` | Le jeu va au bout de 3 à 8 joueurs, avec des départs et des retours à chaque moment, des messages hostiles et une exception dans un minuteur ; même graine, même partie. | Tests | Banc de conformité, par le vrai moteur. |
+| **Conforme au contrat**<br>`contrat` | Le jeu va au bout de 3 à 10 joueurs, avec des départs et des retours à chaque moment, des messages hostiles et une exception dans un minuteur ; même graine, même partie. | Tests | Banc de conformité, par le vrai moteur. |
 | **Règles de DESIGN.md dans le code**<br>`design` | Jetons de couleur et de police, composants de la bibliothèque, mouvement en `transform` (ou `translate`, `scale`, `rotate`) et `opacity`. | Tests | Lecture du code web du jeu (`design.ts`). |
 | **Types et lint**<br>`types` | Aucune erreur de TypeScript ni d’ESLint. | Commande | `tsc` sur le serveur et le web, `eslint` sur le dossier du jeu. |
 | **Registre des composants à jour**<br>`bibliotheque` | Le registre dit quels composants le jeu utilise. | Commande | `npm run composants -- --verifier`. |
@@ -96,11 +96,11 @@ La liste vient de `scripts/mini-jeu/criteres.json`, la seule source : la modifi
 | **Rien de cassé à l’écran**<br>`ecrans-justes` | Ni « undefined », ni « NaN », ni écran vide ; typographie française. | Tests | Vrais écrans React, de la première à la dernière étape. |
 | **Un seul compte à rebours**<br>`un-seul-chrono` | Pendant une question, la télé montre le temps restant de la question, et lui seul, dans les dix dernières secondes (`<Minuteur discret>`). Un jeu dont l’heure de fin est secrète n’en montre aucun, et sa fiche dit pourquoi. | Tests | Comptage des minuteurs sur chaque écran de la télé ; aucun n’est accepté que si la fiche a une ligne « Sans chrono : » suivie de la raison. |
 | **Arrivée en cours de jeu**<br>`arrivee-tardive` | Un joueur arrivé pendant le mini-jeu n’est pas attendu à l’écran : il jouera au suivant. | Tests | Un nouveau venu dans `etat.joueurs`, absent du mini-jeu. |
-| **Texte lisible à la télé**<br>`texte-tele` | 36 px au moins, mesuré à l’écran. | Navigateur | Taille réelle de chaque texte, à 3 et à 8 joueurs. |
+| **Texte lisible à la télé**<br>`texte-tele` | 36 px au moins, mesuré à l’écran. | Navigateur | Taille réelle de chaque texte, à 3 et à 10 joueurs. |
 | **Texte lisible au téléphone**<br>`texte-telephone` | 16 px au moins, mesuré à l’écran. | Navigateur | Taille réelle de chaque texte sur iPhone SE et Android étroit. |
-| **Zone sûre de la télé**<br>`zone-sure` | Aucun texte à moins de 96 px des côtés ni de 54 px du haut et du bas. À huit joueurs, les résultats tiennent sous le titre, règle de départage comprise. | Navigateur | Position de chaque texte. L’écran final est mesuré deux fois : tel que joué, puis comme si deux scores étaient égaux. |
+| **Zone sûre de la télé**<br>`zone-sure` | Aucun texte à moins de 96 px des côtés ni de 54 px du haut et du bas. À dix joueurs, les résultats tiennent sous le titre, règle de départage comprise. | Navigateur | Position de chaque texte. L’écran final est mesuré deux fois : tel que joué, puis comme si deux scores étaient égaux. |
 | **Rien de coupé ni de caché**<br>`rien-coupe` | Aucun texte ni bouton coupé, recouvert ou fini par « … », même avec des pseudos de 12 caractères. | Navigateur | Rectangle visible de chaque texte et de chaque bouton. |
-| **Une télé bien remplie**<br>`ecran-rempli` | Le contenu occupe au moins les deux tiers de la hauteur et de la largeur de sa zone. | Navigateur | Encombrement du contenu, à 3 et à 8 joueurs. |
+| **Une télé bien remplie**<br>`ecran-rempli` | Le contenu occupe au moins les deux tiers de la hauteur et de la largeur de sa zone. | Navigateur | Encombrement du contenu, à 3 et à 10 joueurs. |
 | **Des boutons pour le pouce**<br>`cibles-48` | 48 × 48 px au moins, 8 px entre deux.<br>Seule exception, un clavier dessiné par le jeu (`data-clavier-maison`) : ses touches de lettre peuvent faire 36 px de large, à deux conditions : 60 px de haut au moins, et aucun trou entre deux touches, pour que l’appui aille toujours à la plus proche. | Navigateur | Taille et écart de chaque cible tactile. |
 | **Rien à faire défiler pour jouer**<br>`telephone-sans-defilement` | Tout tient sur un iPhone SE avec les barres de Safari, et sur un Android de 360 × 640 px. | Navigateur | Hauteur du contenu à ces deux tailles. |
 | **Utilisable clavier ouvert**<br>`clavier-ouvert` | Le champ et son bouton restent visibles quand le clavier prend 260 px. | Navigateur | Clavier simulé sous le champ actif. |

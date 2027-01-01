@@ -14,7 +14,7 @@ const BAS: Vector2 = Vector2(-1.0, 3.4)
 const CLIN_S: float = 0.16
 const SOUFFLE_S: float = 2.8
 
-## Faux : il ne respire pas (une rangée de huit petits pions grouillerait).
+## Faux : il ne respire pas (une rangée de dix petits pions grouillerait).
 var respire: bool = true
 var dort: bool = false:
 	set(oui):

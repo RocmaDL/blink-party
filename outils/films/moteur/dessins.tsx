@@ -29,7 +29,7 @@ export const SOLS = {
 /** Celui du film en cours. Le moteur le pose avant la première image. */
 export const SOL = { pale: SOLS.ciel[0] as string, vif: SOLS.ciel[1] as string };
 export const poserSol = (nom: Sol): void => { [SOL.pale, SOL.vif] = SOLS[nom]; };
-export const TEINTE: Record<Couleur, string> = { tomate: C.tomate, ciel: C.ciel, pomme: C.pomme, lilas: C.lilas, mandarine: C.mandarine, lagon: C.lagon, rose: C.rose, lune: C.lune };
+export const TEINTE: Record<Couleur, string> = { tomate: C.tomate, ciel: C.ciel, pomme: C.pomme, lilas: C.lilas, mandarine: C.mandarine, lagon: C.lagon, rose: C.rose, lune: C.lune, canard: C.canard, caramel: C.caramel };
 
 /** La troupe des films. La première est la joueuse dont on voit le téléphone. */
 export const TROUPE = [

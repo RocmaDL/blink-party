@@ -268,13 +268,13 @@ verifierMiniJeu<VueTelephoneBlindTest, ReponseBlindTest>(blindTest, {
       expect(p.couper()).toHaveLength(3);
       expect(p.classement[0]).toBe("j3");
     },
-    "à 8 joueurs, l’extrait attend le huitième": (t) => {
-      const p = auPremierExtrait(t.partie(8));
-      for (const id of p.joueurs.slice(0, 7)) taper(p, id, "tout");
-      expect(p.vue("tele")).toMatchObject({ etape: "ecoute", complets: 7, attendus: 8 });
-      taper(p, "j8", "tout");
+    "à 10 joueurs, l’extrait attend le dixième": (t) => {
+      const p = auPremierExtrait(t.partie(10));
+      for (const id of p.joueurs.slice(0, 9)) taper(p, id, "tout");
+      expect(p.vue("tele")).toMatchObject({ etape: "ecoute", complets: 9, attendus: 10 });
+      taper(p, "j10", "tout");
       expect(etapeTele(p)).toBe("revelation");
-      expect(p.couper()).toHaveLength(8);
+      expect(p.couper()).toHaveLength(10);
     },
   },
 

@@ -22,7 +22,7 @@ COEUR_MIN = 10.5  # cercle réservé à la Clairière autour de C0 (`QuartierCla
 QUAI_MAX = 6.5
 CHEMIN_CASE_MIN = 2.0  # un chemin ne frôle pas une case qu’il ne dessert pas
 ECART_STATIONS = 6
-PLACES_DEPART = 8
+PLACES_DEPART = 10
 ECART_PLACES = 1.6
 SIGNES_ROUTE = 26    # « Navette vers les Lanternes » : vu à la télé et sur un téléphone de 360 px
 # Sud, est, nord, ouest : la caméra, à l’intérieur de la boucle, est vers (sin, cos) de cet angle, y du plan vers elle à 0.

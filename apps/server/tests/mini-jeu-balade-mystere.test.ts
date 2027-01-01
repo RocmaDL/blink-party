@@ -291,14 +291,14 @@ verifierMiniJeu<VueTelephoneBaladeMystere, PositionBalade>(baladeMystere, {
       expect(p.vue<Tele<"revelation">>("tele").estimations).toHaveLength(3);
       expect(p.vue<Tele<"revelation">>("tele").totaux).toHaveLength(3);
     },
-    "à 8 joueurs, la manche attend le huitième": (t) => {
-      const p = t.partie(8);
+    "à 10 joueurs, la manche attend le dixième": (t) => {
+      const p = t.partie(10);
       ouvrir(p);
-      for (const id of p.joueurs.slice(0, 7)) finir(p, id, 6);
-      expect(p.vue("tele")).toMatchObject({ mode: "devinette", attendus: ["j8"] });
-      finir(p, "j8", 0);
-      expect(p.vue<Tele<"revelation">>("tele").estimations.map((e) => e.joueurId)[0]).toBe("j8");
-      expect(p.couper()).toHaveLength(8);
+      for (const id of p.joueurs.slice(0, 9)) finir(p, id, 6);
+      expect(p.vue("tele")).toMatchObject({ mode: "devinette", attendus: ["j10"] });
+      finir(p, "j10", 0);
+      expect(p.vue<Tele<"revelation">>("tele").estimations.map((e) => e.joueurId)[0]).toBe("j10");
+      expect(p.couper()).toHaveLength(10);
     },
   },
 

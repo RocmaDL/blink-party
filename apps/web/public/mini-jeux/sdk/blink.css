@@ -49,6 +49,8 @@
   --j-lagon: #3FE6E6;
   --j-rose: #F7699F;
   --j-lune: #F4F1E4;
+  --j-canard: #1F998B;
+  --j-caramel: #B28668;
   --j-lune-fond: #DDD6BD;
   --encre: var(--c-nuit);
   --encre-douce: #3F4A86;
@@ -519,6 +521,8 @@ button, input { font: inherit; color: inherit; }
 .bp-classement-ecran__surtitre, .bp-classement-ecran__note { margin: 0; color: var(--texte-doux); }
 .bp-tele .bp-classement { --mini: 280px; --haut: 100px; --haut-premier: 140px; gap: 16px; }
 .bp-tele .bp-classement-insere > .bp-classement:has(> :nth-child(8)) { --haut: 88px; --haut-premier: 124px; gap: 12px; }
+.bp-tele .bp-classement:has(> :nth-child(9)) { --haut: 78px; --haut-premier: 112px; gap: 10px; }
+.bp-tele .bp-classement-insere > .bp-classement:has(> :nth-child(9)) { --haut: 70px; --haut-premier: 104px; gap: 9px; }
 .bp-tele .bp-classement__ligne { height: var(--haut); }
 .bp-tele .bp-classement__ligne--premier { height: var(--haut-premier); }
 .bp-tele .bp-classement__rang { width: 96px; font-size: var(--tv-chiffre); }
@@ -536,6 +540,8 @@ button, input { font: inherit; color: inherit; }
 .bp-tele .bp-classement-ecran > .bp-classement { --mini: 420px; --reserve: clamp(42px, 50cqh, 84px); flex: 0 1 auto; display: flex; flex-direction: column; min-height: 0; }
 .bp-tele .bp-classement-ecran .bp-classement__ligne { flex: 0 1 122px; min-height: 68px; }
 .bp-tele .bp-classement-ecran .bp-classement__ligne--premier { flex: 0 1 176px; min-height: 96px; }
+.bp-tele .bp-classement-ecran > .bp-classement:has(> :nth-child(9)) > .bp-classement__ligne { min-height: 56px; }
+.bp-tele .bp-classement-ecran > .bp-classement:has(> :nth-child(9)) > .bp-classement__ligne--premier { min-height: 84px; }
 .bp-tele .bp-classement-ecran__surtitre { font-weight: 700; }
 .bp-tele .bp-classement-ecran__note { font-size: 40px; }
 .bp-tele .bp-classement__ligne--premier .bp-classement__pion .bp-pion-joueur { transform-origin: 50% 100%; animation: bp-classement-respire 1.4s calc(var(--delai) + 1.5s) ease-in-out infinite alternate; }
@@ -592,6 +598,8 @@ button, input { font: inherit; color: inherit; }
 .bp-colline .bp-pion-joueur__coche { top: -6%; right: -8%; bottom: auto; width: 64px; height: 64px; }
 .bp-colline--mots .bp-colline__equipe { inset: 0 var(--e-9); }
 .bp-colline--mots:has(> ul > :nth-child(7)) .bp-colline__joueur { --pion: 188px; --mot: 56px; }
+.bp-colline:has(> ul > :nth-child(9)) .bp-colline__joueur { --pion: 180px; }
+.bp-colline--mots:has(> ul > :nth-child(9)) .bp-colline__joueur { --pion: 166px; --mot: 50px; }
 .bp-colline__mot { position: absolute; left: 50%; bottom: calc(100% + 2px); translate: -50% 0; font: 800 var(--mot, var(--tv-chiffre))/1 var(--police-titre); white-space: nowrap; transform-origin: 50% 100%; animation: bp-saute 520ms calc(540ms + var(--delai) / 4) var(--courbe-ressort) backwards; }
 .bp-colline__joueur--fait.bp-colline__joueur--mot > .bp-pion-joueur { translate: none; animation: bp-colline-respire 1.7s var(--delai) ease-in-out infinite alternate, bp-colline-bond 700ms calc(100ms + var(--delai) / 4) backwards; }
 .bp-colline--haute { height: 456px; }
@@ -866,6 +874,9 @@ button.bp-ligne[disabled] { box-shadow: none; color: var(--encre-douce); cursor:
 .bp-tele .bp-liste-joueurs--chargee .bp-ligne__fin { gap: var(--e-4); font-size: var(--tv-min); }
 .bp-tele .bp-liste-joueurs--chargee .bp-liste-joueurs__valeur { font: 800 var(--tv-texte)/1 var(--police-titre); }
 .bp-tele .bp-liste-joueurs--chargee .bp-ligne__titre { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+.bp-tele .bp-liste-joueurs:not(.bp-liste-joueurs--compacte, .bp-liste-joueurs--rangee):has(> :nth-child(9)) { gap: 10px; }
+.bp-tele .bp-liste-joueurs:not(.bp-liste-joueurs--compacte, .bp-liste-joueurs--rangee):has(> :nth-child(9)) .bp-ligne { min-height: 76px; padding-block: 6px 2px; }
+.bp-tele .bp-liste-joueurs:not(.bp-liste-joueurs--compacte, .bp-liste-joueurs--rangee):has(> :nth-child(9)) .bp-pion-joueur { --cote: 64px; }
 .bp-tele .bp-liste-joueurs:not(.bp-liste-joueurs--compacte, .bp-liste-joueurs--rangee, :has(> :nth-child(5))) .bp-ligne { min-height: 124px; }
 .bp-message {
   box-sizing: border-box; display: flex; align-items: center; gap: var(--e-3); width: 100%; margin: 0; padding: 12px var(--e-4) 10px var(--e-3);

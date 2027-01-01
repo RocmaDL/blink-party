@@ -137,12 +137,12 @@ Positions exactes, liens, quais et places de départ : `packages/shared/src/pla
 
 Les joueurs jouent **à la suite**, dans l’ordre établi. Chacun peut utiliser ses objets, lance son dé, choisit ses routes et subit sa case d’arrivée. Le Blink et la Station se jouent en passant : le pion s’arrête, le joueur dit s’il achète le Blink ou s’il entre dans la Station, puis le pion finit ses pas. Tout le plateau n’est pas ouvert dès le premier tour : les cases encore fermées donnent 2 pièces (`01-boucle-de-tour.md`). Le mini-jeu vient quand tout le monde a joué.
 
-Une manche dure environ `18 + N × 35 + 330` secondes (488 s à 4 joueurs, 628 s à 8), plus 420 secondes d’ouverture et de fin. Une partie compte de 6 à 12 tours :
+Une manche dure environ `18 + N × 35 + 330` secondes (488 s à 4 joueurs, 628 s à 8, 698 s à 10), plus 420 secondes d’ouverture et de fin. Une partie compte de 6 à 12 tours :
 
-| Durée | 3 joueurs | 4 joueurs | 6 joueurs | 8 joueurs |
-|---|---:|---:|---:|---:|
-| 60 min | 7 | 7 | 6 | 6 |
-| **90 min** | 11 | 10 | 9 | 8 |
-| 120 min | 12 | 12 | 12 | 11 |
+| Durée | 3 joueurs | 4 joueurs | 6 joueurs | 8 joueurs | 10 joueurs |
+|---|---:|---:|---:|---:|---:|
+| 60 min | 7 | 7 | 6 | 6 | 6 |
+| **90 min** | 11 | 10 | 9 | 8 | 7 |
+| 120 min | 12 | 12 | 12 | 11 | 10 |
 
 Prix, gains, objets et mesures dans le vrai moteur : `02-economie.md`.

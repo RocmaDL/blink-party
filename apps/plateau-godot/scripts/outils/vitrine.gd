@@ -1,6 +1,6 @@
 extends Node3D
 ## Vitrine de l’atelier (hors production) : présente les modèles de `assets/modeles/` un par un sur un
-## plateau tournant, avec la lumière du jeu et un pion pour l’échelle. `pions` : les huit joueurs ensemble, vus d’en haut
+## plateau tournant, avec la lumière du jeu et un pion pour l’échelle. `pions` : les dix joueurs ensemble, vus d’en haut
 ## comme dans le jeu ; `pions_couleurs` : les mêmes, chacun dans une autre couleur.
 ##   godot --path apps/plateau-godot res://scenes/outils/Vitrine.tscn -- --modeles=arrosoir,quai --duree=10
 
@@ -103,7 +103,7 @@ func _suivant() -> void:
 	_titre.text = str(TITRES.get(nom, nom.replace("_", " ").capitalize()))
 
 
-## Les huit astres sur deux rangs, chacun dans sa couleur (`decalage` : dans celle d’un autre).
+## Les dix astres sur deux rangs, chacun dans sa couleur (`decalage` : dans celle d’un autre).
 func _montrer_pions(decalage: int) -> void:
 	_socle.rotation.y = 0.0
 	var couleurs: Array = Plateau.COULEURS_JOUEUR.values()
@@ -111,7 +111,7 @@ func _montrer_pions(decalage: int) -> void:
 		var pion: Pion = Pion.new()
 		_socle.add_child(pion)
 		pion.configurer(Astres.ASTRES[i], couleurs[(i + decalage) % couleurs.size()])
-		pion.position = Vector3((i % 4 - 1.5) * 2.2, 0.0, -1.1 if i < 4 else 1.1)
+		pion.position = Vector3((i % 5 - 2.0) * 2.0, 0.0, -1.1 if i < 5 else 1.1)
 	var sol: BoxMesh = BoxMesh.new()
 	sol.size = Vector3(10.0, 0.3, 5.4)
 	var dalle: MeshInstance3D = OutilsMesh.primitive(sol, Color("6D78C8"), true, 4.0)
@@ -119,7 +119,7 @@ func _montrer_pions(decalage: int) -> void:
 	_socle.add_child(dalle)
 	var vise: Vector3 = Vector3(0, 0.5, 0)
 	_camera.look_at_from_position(vise + Vector3(0, 9.6, 11.4), vise, Vector3.UP)
-	_titre.text = "Les huit pions"
+	_titre.text = "Les dix pions"
 
 
 ## La lumière du plateau (`lumiere.gd`), sur un fond nuit uni.

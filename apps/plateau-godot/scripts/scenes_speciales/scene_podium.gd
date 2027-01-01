@@ -1,6 +1,6 @@
 class_name ScenePodium
 extends SceneSpeciale
-## La fin de la partie : le podium. Les rangs 4 à 8 sont déjà sur la terrasse ; le troisième saute sur sa marche, puis
+## La fin de la partie : le podium. Les rangs 4 et suivants sont déjà sur la terrasse ; le troisième saute sur sa marche, puis
 ## le deuxième ; la lumière se resserre sur la marche vide, et le gagnant y tombe dans les rayons de l’œil doré.
 ## La scène reste ensuite affichée, vivante, jusqu’à ce que le Capitaine relance une partie.
 ##
@@ -8,6 +8,7 @@ extends SceneSpeciale
 ## Modèle : `outils/blender/modeles/podium.py` ; ses ancres disent où se posent les pions et les textes.
 
 const MODELE: String = "res://assets/modeles/podium.glb"
+const MODELE_PASTILLE: String = "res://assets/modeles/podium_pastille.glb"
 const MODELE_OEIL: String = "res://assets/modeles/blink.glb"
 const PION: String = "res://scenes/pion/Pion.tscn"
 const LIEU: Vector3 = Vector3(0, 800, 0)
@@ -16,13 +17,16 @@ const PLONGEE: float = 6.0
 ## Les pions sont modelés pour être vus d’en haut, la tête en arrière. Ici la caméra est à leur hauteur : ils se penchent
 ## vers le salon, sinon l’anneau de la planète lui cache le visage (degrés).
 const PENCHE: float = 20.0
-## Distance et point visé, avec la terrasse (quatre joueurs ou plus) puis sans.
-const CADRES: Array[Array] = [[21.6, Vector3(0, 3.2, 0)], [16.6, Vector3(0, 3.95, 0)]]
+## Distance et point visé : sans la terrasse (trois joueurs ou moins), avec, puis à plus de huit, où les noms prennent deux lignes.
+const CADRES: Array[Array] = [[16.6, Vector3(0, 3.95, 0)], [21.6, Vector3(0, 3.2, 0)], [23.1, Vector3(0, 2.84, 0)]]
 ## La carte de l’album (`.qr-souvenirs`, posée par Next à 8 s) occupe la droite de l’écran : la caméra glisse pour que le podium soit
-## entier à côté d’elle, avec la terrasse puis sans.
-const DECALAGES: Array[float] = [1.2, 2.55]
+## entier à côté d’elle, un écart par cadre.
+const DECALAGES: Array[float] = [2.55, 1.2, 1.2]
 const ECHELLES: Array[float] = [1.5, 1.3, 1.3]
 const ECHELLE_AUTRES: float = 0.92
+## Terrasse : écart entre deux joueurs, et longueur de la rangée. Au-delà de cinq, ils se serrent.
+const PAS_AUTRES: float = 3.35
+const RANGEE_AUTRES: float = 13.4
 ## Instants de la révélation (s) : troisième, deuxième, lumière sur la marche vide, gagnant, fin des rayons.
 const T_TROISIEME: float = 1.2
 const T_DEUXIEME: float = 2.8
@@ -151,18 +155,24 @@ func _poser(l: Dictionary) -> void:
 		l["vu"] = true
 
 
-## Place d’un joueur : sa marche, ou la terrasse, remplie en partant du centre.
+## Place d’un joueur : sa marche, ou sa pastille sur la terrasse.
 func _place(l: Dictionary) -> Vector3:
 	var rang: int = l["rang"]
 	if rang <= 3:
 		return _ancre("Marche_%d" % rang)
-	return _ancre("Autre_%d" % colonne_terrasse(rang, places.size()))
+	var pastille: Node3D = OutilsMesh.modele(MODELE_PASTILLE)
+	pastille.position = _ancre("Autres") + Vector3(x_terrasse(rang, places.size()), 0, 0)
+	_racine.add_child(pastille)
+	return pastille.position + (pastille.find_child("Pion", true, false) as Node3D).position
 
 
-## Colonne (0 à 4) d’un rang de la terrasse : de gauche à droite dans l’ordre du classement, groupe centré.
-static func colonne_terrasse(rang: int, nombre: int) -> int:
-	var autres: int = clampi(nombre - 3, 1, 5)
-	return clampi(rang - 4 + floori((5 - autres) / 2.0), 0, 4)
+static func pas_terrasse(nombre: int) -> float:
+	return minf(PAS_AUTRES, RANGEE_AUTRES / maxi(nombre - 4, 1))
+
+
+## Un rang de la terrasse, de gauche à droite dans l’ordre du classement, groupe centré (m).
+static func x_terrasse(rang: int, nombre: int) -> float:
+	return (float(rang - 4) - float(nombre - 4) * 0.5) * pas_terrasse(nombre)
 
 
 func _installer(l: Dictionary) -> void:
@@ -271,17 +281,21 @@ func _process(delta: float) -> void:
 
 
 func _reculer(ecart: float) -> void:
-	_camera.transform = cadrage(places.size() > 3, ecart)
+	_camera.transform = cadrage(places.size(), ecart)
 
 
 func decalage() -> float:
-	return DECALAGES[0 if places.size() > 3 else 1] if album else 0.0
+	return DECALAGES[cadre(places.size())] if album else 0.0
 
 
-static func cadrage(terrasse: bool, ecart: float = 0.0) -> Transform3D:
-	var cadre: Array = CADRES[0 if terrasse else 1]
+static func cadre(joueurs: int) -> int:
+	return 0 if joueurs <= 3 else 1 if joueurs <= 8 else 2
+
+
+static func cadrage(joueurs: int, ecart: float = 0.0) -> Transform3D:
+	var vue: Array = CADRES[cadre(joueurs)]
 	var base: Basis = Basis(Vector3.RIGHT, deg_to_rad(-PLONGEE))
-	return Transform3D(base, (cadre[1] as Vector3) + base.z * (float(cadre[0]) + ecart))
+	return Transform3D(base, (vue[1] as Vector3) + base.z * (float(vue[0]) + ecart))
 
 
 ## Pluie de losanges aux couleurs des trois premiers. Pas de jaune : il est à l’œil.
@@ -331,7 +345,7 @@ func _ancres_textes() -> Dictionary:
 	var res: Dictionary = {}
 	for l: Dictionary in places:
 		var rang: int = l["rang"]
-		res[rang] = LIEU + _ancre("Plaque_%d" % rang if rang <= 3 else "Nom_%d" % colonne_terrasse(rang, places.size()))
+		res[rang] = LIEU + (_ancre("Plaque_%d" % rang) if rang <= 3 else _ancre("Noms") + Vector3(x_terrasse(rang, places.size()), 0, 0))
 	return res
 
 

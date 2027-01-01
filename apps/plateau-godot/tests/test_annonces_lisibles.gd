@@ -46,7 +46,7 @@ func _tout_controler(id: String) -> void:
 	autofree(_demo)
 	_demo.partie = _p.partie
 	_demo._noms_longs = true
-	_demo.preparer(_p.donnees, 8)
+	_demo.preparer(_p.donnees, 10)
 	_demo.phase = "annonce_tour"
 	_demo.actif = ""
 	_demo.etape = ""
@@ -141,7 +141,7 @@ func _bache(id: String, pres_de: Vector3) -> Dictionary:
 	return res
 
 
-## Vue d’ensemble à huit joueurs, noms longs, tous autour du Blink puis tous au départ : ni lui ni « DÉPART » ne sont cachés.
+## Vue d’ensemble à dix joueurs, noms longs, tous autour du Blink puis tous au départ : ni lui ni « DÉPART » ne sont cachés.
 func _le_blink_et_le_depart_se_voient(plateau: String) -> void:
 	var e: EtiquettesPions = _p.interface.etiquettes
 	_p.camera.regler_yaw(0.0)
@@ -159,7 +159,7 @@ func _le_blink_et_le_depart_se_voient(plateau: String) -> void:
 		_p.replacer_toutes(false)
 		e.ranger(-1.0)
 		var ou: String = "%s, joueurs autour de %s" % [plateau, lieu]
-		assert_eq(e.places.size(), 8, "%s : chacun a son nom" % ou)
+		assert_eq(e.places.size(), 10, "%s : chacun a son nom" % ou)
 		for id: String in e.places:
 			var nom: Rect2 = (e.places[id] as Dictionary)["bloc"]
 			assert_false(nom.intersects(_rect_blink()), "%s : le nom de %s cache le Blink" % [ou, id])

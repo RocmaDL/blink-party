@@ -619,7 +619,7 @@ verifierMiniJeu<VueTelephoneCaVaSauter, string>(caVaSauter, {
       expect(tele(p)).toMatchObject({ tour: tour + 1, fait: { type: "valide", joueurId: id } });
     },
     "une coupure pendant le premier tour ne réchauffe pas la bombe : elle passe, elle ne saute pas": (t) => {
-      for (let n = 3; n <= 8; n++) {
+      for (let n = 3; n <= 10; n++) {
         const p = t.partie(n);
         const { tour } = jusquaTour(p);
         const id = actif(p);
@@ -652,28 +652,29 @@ verifierMiniJeu<VueTelephoneCaVaSauter, string>(caVaSauter, {
 
   bornes: {
     "à trois joueurs, chacun reçoit la bombe à son tour, et sait combien de passages l’en séparent": (t) => verifierTable(t.partie(3), 3),
-    "à huit joueurs, chacun reçoit la bombe à son tour, et sait combien de passages l’en séparent": (t) => verifierTable(t.partie(8), 8),
+    "à dix joueurs, chacun reçoit la bombe à son tour, et sait combien de passages l’en séparent": (t) => verifierTable(t.partie(10), 10),
   },
 
   temps: {
-    "de 2 à 3 minutes à quatre joueurs, 6 minutes au plus à huit, sans jamais atteindre le garde-fou": (t) => {
+    "de 2 à 3 minutes à quatre joueurs, 6 minutes au plus à huit, 6 et demie à dix, sans jamais atteindre le garde-fou": (t) => {
       const mediane = (n: number): number => {
         const durees: number[] = [];
         for (let graine = 1; graine <= 15; graine++) {
           const p = t.partie(n, { humains: 0, graine });
           p.finir();
           durees.push(p.temps);
-          expect(p.temps, `${n} joueurs`).toBeLessThanOrEqual(360_000);
+          expect(p.temps, `${n} joueurs`).toBeLessThanOrEqual(n <= 8 ? 360_000 : 390_000);
         }
         return durees.sort((a, b) => a - b)[7]!;
       };
-      const [quatre, huit] = [mediane(4), mediane(8)];
+      const [quatre, huit, dix] = [mediane(4), mediane(8), mediane(10)];
       expect(quatre).toBeGreaterThanOrEqual(115_000);
       expect(quatre).toBeLessThanOrEqual(190_000);
       expect(huit).toBeGreaterThan(quatre);
+      expect(dix).toBeGreaterThan(huit);
     },
-    "de trois à huit joueurs, muets ou très rapides : la partie finit seule, loin du garde-fou": (t) => {
-      for (let n = 3; n <= 8; n++) {
+    "de trois à dix joueurs, muets ou très rapides : la partie finit seule, loin du garde-fou": (t) => {
+      for (let n = 3; n <= 10; n++) {
         const muets = t.partie(n);
         muets.finir();
         const rapides = t.partie(n);
@@ -687,7 +688,7 @@ verifierMiniJeu<VueTelephoneCaVaSauter, string>(caVaSauter, {
       }
     },
     "phase raccourcie par le moteur : tout raccourcit d’autant, et la partie finit seule avant la coupure": (t) => {
-      for (const n of [4, 8]) {
+      for (const n of [4, 8, 10]) {
         const p = t.partie(n, { dureeJeuMs: 20_000 });
         p.finir();
         expect(explosions(p), `${n} joueurs`).toHaveLength(n - 1);

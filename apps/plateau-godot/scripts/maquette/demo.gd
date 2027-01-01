@@ -20,8 +20,10 @@ const JOUEURS: Array = [
 	{"id": "j6", "pseudo": "Inès", "astre": "nuage", "couleur_nom": "lagon", "couleur": Color("3FE6E6")},
 	{"id": "j7", "pseudo": "Maxime", "astre": "satellite", "couleur_nom": "rose", "couleur": Color("F7699F")},
 	{"id": "j8", "pseudo": "Zoé", "astre": "fusee", "couleur_nom": "lune", "couleur": Color("F4F1E4")},
+	{"id": "j9", "pseudo": "Hugo", "astre": "soucoupe", "couleur_nom": "canard", "couleur": Color("1F998B")},
+	{"id": "j10", "pseudo": "Alice", "astre": "ballon", "couleur_nom": "caramel", "couleur": Color("B28668")},
 ]
-const DEPARTS: Dictionary = {"j1": "P0", "j2": "P0", "j3": "P0", "j4": "P1", "j5": "P1", "j6": "P2", "j7": "P4", "j8": "P4"}
+const DEPARTS: Dictionary = {"j1": "P0", "j2": "P0", "j3": "P0", "j4": "P1", "j5": "P1", "j6": "P2", "j7": "P4", "j8": "P4", "j9": "P1", "j10": "P2"}
 const DES: Array = [[4, 6, 3], [5, 2, 6], [3, 4, 5], [6, 3, 2]]
 
 var maquette: Maquette
@@ -289,6 +291,7 @@ func _replacer_toutes(animer: bool) -> void:
 const COULEURS_JOUEUR: Dictionary = {
 	"tomate": Color("FF3D2E"), "ciel": Color("7AB4FF"), "pomme": Color("C8F290"), "lilas": Color("9670FF"),
 	"mandarine": Color("FFA114"), "lagon": Color("3FE6E6"), "rose": Color("F7699F"), "lune": Color("F4F1E4"),
+	"canard": Color("1F998B"), "caramel": Color("B28668"),
 }
 var _file_lots: Array = []
 var _lot_en_cours: bool = false

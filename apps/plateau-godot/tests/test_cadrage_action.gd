@@ -166,10 +166,10 @@ func test_les_autres_font_place_au_joueur_de_passage() -> void:
 	assert_almost_eq((p.pions["j2"] as Pion).position, avant, Vector3.ONE * 0.05)
 
 
-## Personne ne joue, huit pions sur une case, noms de douze lettres : aucun nom n’en recouvre un autre. Ceux qui
+## Personne ne joue, dix pions sur une case, noms de douze lettres : aucun nom n’en recouvre un autre. Ceux qui
 ## ne tiennent pas se lisent dans la colonne des scores, dépliée à ce moment-là.
-func test_huit_pions_sur_une_case_noms_separes() -> void:
-	var p: Plateau = await _plateau(8)
+func test_dix_pions_sur_une_case_noms_separes() -> void:
+	var p: Plateau = await _plateau(10)
 	for cid: String in [p.donnees.ordre_ids[0], p.donnees.ordre_ids[13], p.donnees.ordre_ids[24]]:
 		for id: String in p.pions.keys():
 			p.poser_sur_case(id, cid)
@@ -210,7 +210,7 @@ func test_noms_pendant_un_tour() -> void:
 
 ## Un pion derrière la caméra n’est pas à l’image : son nom s’affichait au milieu, sur le pion du joueur actif.
 func test_un_pion_derriere_la_camera_n_est_pas_nomme() -> void:
-	var p: Plateau = await _plateau(8)
+	var p: Plateau = await _plateau(10)
 	p.poser_sur_case("j1", p.donnees.ordre_ids[20])
 	p.suivre_joueur("j1")
 	p.replacer_toutes(false)

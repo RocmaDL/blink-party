@@ -1,5 +1,5 @@
 /* Classement final : une course. La barre a la longueur du score, le pion est au bout, le score juste après.
-   Chaque ligne est un conteneur : le pion, le nom et les chiffres suivent sa hauteur, à deux joueurs comme à huit. */
+   Chaque ligne est un conteneur : le pion, le nom et les chiffres suivent sa hauteur, à deux joueurs comme à dix. */
 .bp-classement { --mini: 184px; list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .bp-classement__ligne { container-type: size; height: 54px; min-width: 0; display: flex; align-items: center; }
 .bp-classement__ligne--premier { height: 74px; }
@@ -33,6 +33,9 @@
 .bp-tele .bp-classement { --mini: 280px; --haut: 100px; --haut-premier: 140px; gap: 16px; }
 /* À huit dans une colonne, avec une phrase de départage dessous : les lignes se serrent pour lui laisser la place. */
 .bp-tele .bp-classement-insere > .bp-classement:has(> :nth-child(8)) { --haut: 88px; --haut-premier: 124px; gap: 12px; }
+/* À neuf et dix, la même hauteur qu’à huit. */
+.bp-tele .bp-classement:has(> :nth-child(9)) { --haut: 78px; --haut-premier: 112px; gap: 10px; }
+.bp-tele .bp-classement-insere > .bp-classement:has(> :nth-child(9)) { --haut: 70px; --haut-premier: 104px; gap: 9px; }
 .bp-tele .bp-classement__ligne { height: var(--haut); }
 .bp-tele .bp-classement__ligne--premier { height: var(--haut-premier); }
 .bp-tele .bp-classement__rang { width: 96px; font-size: var(--tv-chiffre); }
@@ -57,6 +60,8 @@
 .bp-tele .bp-classement-ecran > .bp-classement { --mini: 420px; --reserve: clamp(42px, 50cqh, 84px); flex: 0 1 auto; display: flex; flex-direction: column; min-height: 0; }
 .bp-tele .bp-classement-ecran .bp-classement__ligne { flex: 0 1 122px; min-height: 68px; }
 .bp-tele .bp-classement-ecran .bp-classement__ligne--premier { flex: 0 1 176px; min-height: 96px; }
+.bp-tele .bp-classement-ecran > .bp-classement:has(> :nth-child(9)) > .bp-classement__ligne { min-height: 56px; }
+.bp-tele .bp-classement-ecran > .bp-classement:has(> :nth-child(9)) > .bp-classement__ligne--premier { min-height: 84px; }
 .bp-tele .bp-classement-ecran__surtitre { font-weight: 700; }
 .bp-tele .bp-classement-ecran__note { font-size: 40px; }
 

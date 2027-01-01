@@ -153,13 +153,14 @@ def logo_svg(version="empile", theme="ciel", anime=True, largeur_px=None, petit=
 
 
 # ---------------------------------------------------------------------------
-# Pions : huit petits astres. Boîte 120 × 120, contour nuit de 6.
+# Pions : dix petits astres. Boîte 120 × 120, contour nuit de 6.
 # Chaque silhouette se reconnaît seule, en gris, à 40 px.
 # ---------------------------------------------------------------------------
-ASTRES = ["anneau", "croissant", "comete", "caillou", "soleil", "nuage", "satellite", "fusee"]
+ASTRES = ["anneau", "croissant", "comete", "caillou", "soleil", "nuage", "satellite", "fusee", "soucoupe", "ballon"]
 NOMS_ASTRES = {
     "anneau": "Anneau", "croissant": "Croissant", "comete": "Comète", "caillou": "Caillou",
     "soleil": "Soleil", "nuage": "Nuage", "satellite": "Satellite", "fusee": "Fusée",
+    "soucoupe": "Soucoupe", "ballon": "Ballon",
 }
 
 
@@ -223,6 +224,19 @@ def pion(astre, couleur, ep=6):
                  f'<path d="M60 8 C86 30 90 66 82 100 L38 100 C30 66 34 30 60 8Z" fill="{C}" {st}/>'
                  f'<path d="M44 100 L50 112 L56 102 L60 114 L64 102 L70 112 L76 100" fill="none" stroke="{N}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>')
         yeux = [(50, 52), (70, 52)]
+    elif astre == "soucoupe":
+        corps = (f'<path d="M38 88 L31 108 M82 88 L89 108" stroke="{N}" stroke-width="{ep}" stroke-linecap="round"/>'
+                 f'<path d="M28 68 C28 32 40 12 60 12 C80 12 92 32 92 68Z" fill="{C}" {st}/>'
+                 f'<path d="M4 76 C14 62 34 57 60 57 C86 57 106 62 116 76 C106 91 86 97 60 97 C34 97 14 91 4 76Z" fill="{C}" {st}/>'
+                 f'<circle cx="31" cy="77" r="5" fill="{N}" opacity=".22"/><circle cx="60" cy="79" r="6" fill="{N}" opacity=".22"/>'
+                 f'<circle cx="89" cy="77" r="5" fill="{N}" opacity=".22"/>')
+        yeux = [(49, 39), (71, 39)]
+    elif astre == "ballon":
+        corps = (f'<path d="M47 90 L50 101 M73 90 L70 101" stroke="{N}" stroke-width="5" stroke-linecap="round"/>'
+                 f'<rect x="45" y="98" width="30" height="18" rx="5" fill="{C}" {st}/>'
+                 f'<path d="M60 5 C88 5 105 25 105 48 C105 70 84 80 77 91 L43 91 C36 80 15 70 15 48 C15 25 32 5 60 5Z" fill="{C}" {st}/>'
+                 f'<path d="M41 13 C25 30 25 66 47 87 M79 13 C95 30 95 66 73 87" fill="none" stroke="{N}" stroke-width="5" stroke-linecap="round" opacity=".22"/>')
+        yeux = [(49, 46), (71, 46)]
     else:
         raise ValueError(astre)
     return f'<g class="pion" style="color:{C}">{corps}{_yeux(yeux)}</g>'

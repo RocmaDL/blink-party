@@ -75,7 +75,7 @@ Le bandeau du téléphone contient un menu en haut à droite : inviter quelqu�
 
 **Fixez l’IP du PC sur la box** (réservation d’adresse, ou bail DHCP fixe). Si l’adresse change, le raccourci installé sur un téléphone ne retrouve plus la télé.
 
-**Chargement de la télé.** À l’ouverture, la télé affiche un écran de chargement où huit pions se réveillent un à un, puis le lobby apparaît quand le plateau Godot est prêt. Si le plateau ne répond pas au bout d’environ 25 s, le lobby s’affiche quand même avec un affichage de secours.
+**Chargement de la télé.** À l’ouverture, la télé affiche un écran de chargement où dix pions se réveillent un à un, puis le lobby apparaît quand le plateau Godot est prêt. Si le plateau ne répond pas au bout d’environ 25 s, le lobby s’affiche quand même avec un affichage de secours.
 
 ## Tester une partie courte
 

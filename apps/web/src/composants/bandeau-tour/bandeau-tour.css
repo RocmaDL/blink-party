@@ -50,7 +50,7 @@
 .bp-tele .bp-bandeau-tour__points { display: flex; gap: var(--e-3); }
 /* Une pupille par réponse attendue : creuse, puis pleine. */
 .bp-bandeau-tour__points i { box-sizing: border-box; width: 36px; height: 36px; border-radius: 50%; background: var(--rainure); transition: transform 420ms var(--courbe-ressort); }
-/* Sept ou huit joueurs : des points plus petits, le titre et la consigne gardent leur place. */
+/* Sept joueurs ou plus : des points plus petits, le titre et la consigne gardent leur place. */
 .bp-bandeau-tour__points i:nth-last-child(n + 7), .bp-bandeau-tour__points i:nth-last-child(n + 7) ~ i { width: 28px; height: 28px; }
 .bp-bandeau-tour__points .bp-bandeau-tour__point--fait { background: var(--encre); transform: scale(1.15); }
 /* Les pions attendus : ils réfléchissent, les yeux en l’air ; qui a répondu saute et baisse les yeux. */

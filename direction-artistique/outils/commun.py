@@ -40,7 +40,7 @@ BOUTIQUE = "#33D69F"
 CHAOS = "#FF6FD8"      # la vieille case Chaos de assets/ ; dans le jeu elle est rouge (--c-chaos)
 GENERIQUE = BRUME
 
-# Les 8 couleurs de joueur, dans l’ordre d’attribution par défaut.
+# Les 10 couleurs de joueur, dans l’ordre d’attribution par défaut.
 JOUEURS = [
     ("tomate", "#FF3D2E"),
     ("ciel", "#7AB4FF"),
@@ -50,6 +50,8 @@ JOUEURS = [
     ("lagon", "#3FE6E6"),
     ("rose", "#F7699F"),
     ("lune", "#F4F1E4"),
+    ("canard", "#1F998B"),
+    ("caramel", "#B28668"),
 ]
 
 

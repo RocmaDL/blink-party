@@ -9,6 +9,7 @@
 import type { BotMiniJeu, ContexteMiniJeu, IdJoueur, InstanceMiniJeu, ModuleMiniJeu, ResultatMiniJeu } from "../contrat.js";
 import { derniereManche, dureeJeuManches } from "../manches.js";
 import { S } from "../schema.js";
+import { JOUEURS_MAX } from "@blink/shared";
 
 export const ID_CIBLES = "exemple-cibles";
 /** 5 vagues (les « manches ») de 12 cibles, une seule à l’entraînement. Le téléphone ne reçoit que la vague en cours. */
@@ -83,7 +84,7 @@ export const cibles: ModuleMiniJeu = {
     regleEnUnePhrase: { fr: REGLE },
     rappelEnUnePhrase: { fr: RAPPEL },
     joueursMin: 3,
-    joueursMax: 8,
+    joueursMax: 10,
     manches: VAGUES,
     dureeJeuSecondes: DUREE_JEU_S,
     dureeMaxSecondes: DUREE_JEU_S + 30,
@@ -211,8 +212,8 @@ export const cibles: ModuleMiniJeu = {
   vues: {
     tele: S.ou(
       S.objet({ etape: S.enum("intro"), regle: S.chaine(200) }),
-      S.objet({ etape: S.enum("jeu"), finA: S.nombre(0, 1e15), scores: S.tableau(S.objet({ joueurId: S.chaine(20), pseudo: S.chaine(40), score: S.entier(0, 100000) }), 8) }),
-      S.objet({ etape: S.enum("resultats"), classement: S.tableau(S.objet({ joueurId: S.chaine(20), pseudo: S.chaine(40), score: S.entier(0, 100000) }), 8) }),
+      S.objet({ etape: S.enum("jeu"), finA: S.nombre(0, 1e15), scores: S.tableau(S.objet({ joueurId: S.chaine(20), pseudo: S.chaine(40), score: S.entier(0, 100000) }), JOUEURS_MAX) }),
+      S.objet({ etape: S.enum("resultats"), classement: S.tableau(S.objet({ joueurId: S.chaine(20), pseudo: S.chaine(40), score: S.entier(0, 100000) }), JOUEURS_MAX) }),
     ),
   },
 

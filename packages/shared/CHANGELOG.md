@@ -2,6 +2,9 @@
 
 Toute modification doit rester compatible avec le web et le serveur. Noter ici la date, ce qui change et pourquoi.
 
+- 2027-01-01 (dix joueurs) : une table compte jusqu’à dix joueurs, sans mode en équipe.
+  - `JOUEURS_MAX` passe de 8 à 10. `COULEURS` gagne `canard` et `caramel` ; `ASTRES` gagne `soucoupe` et `ballon`, qui les reçoivent par défaut. Les huit premiers ne changent pas.
+  - Plateaux : `depart.places` compte dix places. Fichiers écrits par `game-design/simulation/tracer_plateaux.py`.
 - 2026-12-29 (deux plateaux) : deux plateaux courts choisis au lobby. Conception : `docs/superpowers/specs/2026-12-29-deux-plateaux-design.md`.
   - `Plateau` : `mecaniques`, `ouverture`, `ouvreCases`, `premierBlink` ; `CasePlateau.angle?`. `MECANIQUES`, `aMecanique(plateau, id)`. Chaque plateau dit ce qu’il a et quand ça s’ouvre ; `potager-saturne` porte les valeurs d’avant.
   - `plateaux.ts` : `PLATEAUX`, `PLATEAUX_PROPOSES`, `ChoixPlateau`, `plateauParId(id)`. `potager-saturne`, d’abord retiré du choix, y est revenu le 31/12/2026 sous le nom « Grand Saturne ».

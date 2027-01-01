@@ -29,7 +29,7 @@ ATTRACTIONS = {"serre": "potager", "lunette": "observatoire", "vol_blink": "port
 FOURCHES = {"P02", "P09", "P12", "P22", "P25", "P32", "P37", "B1b", "B2d", "B3d", "C0"}
 # Marche maximale entre deux cases voisines (m) : au-delà, le relief cache une case à la caméra de suivi.
 MARCHE_MAX = 0.7
-PLACES_DEPART = 8
+PLACES_DEPART = 10
 QUARTIERS = {"potager", "observatoire", "port", "verger"}  # ceux de la boucle, chacun avec son quai
 CLAIRIERE = "clairiere"
 

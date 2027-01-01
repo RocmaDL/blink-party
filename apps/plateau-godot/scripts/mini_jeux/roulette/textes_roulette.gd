@@ -18,8 +18,9 @@ const TAILLE_RESTE: int = 100       # un chiffre de 75 px : lu à trois mètres
 const TAILLE_ONOMATOPEE: int = 150
 const TAILLE_ANNONCE: int = 120
 const LARGEUR_NOM: float = 330.0
-const LARGEUR_NOM_A_HUIT: float = 256.0    # à sept et huit, les places du bord sont près de l’écran : plus long, le nom couvrirait le visage
+const LARGEUR_NOM_A_HUIT: float = 256.0    # à sept et plus, les places du bord sont près de l’écran : plus long, le nom couvrirait le visage
 const MARGE_PLAQUE: float = 18.0
+const AU_FOND: float = 0.70    # jusqu’à cet angle, la plaque est au-dessus de la tête ; ensuite, à côté du visage
 const PAUPIERE_PLAQUE: float = 52.0
 const LARGEUR_PHRASE: float = 1440.0
 ## La bande du haut, « à qui de jouer » : les mots de `BandeauTour`, le composant des téléphones et de la télé de secours.
@@ -111,14 +112,28 @@ func plaques() -> Array[Dictionary]:
 		else:
 			var angle: float = RegieRoulette.angle_place(c.indice, c.nombre)
 			if absf(angle) < 0.10:
-				r = Rect2(Vector2(tete.x - t.x * 0.5, tete.y - t.y), t)
-			elif absf(angle) < 0.62:    # au fond : au-dessus, poussée vers l’extérieur pour laisser la place au voisin
-				r = Rect2(Vector2(tete.x - 70.0 if angle > 0.0 else tete.x + 70.0 - t.x, tete.y - t.y), t)
+				r = Rect2(Vector2(tete.x - t.x * 0.5, tete.y - t.y - levee(angle, c.nombre)), t)
+			elif absf(angle) < AU_FOND:    # au fond : au-dessus, poussée vers l’extérieur pour laisser la place au voisin
+				var mord: float = mord_sur_la_tete(angle, c.nombre)
+				r = Rect2(Vector2(tete.x - mord if angle > 0.0 else tete.x + mord - t.x, tete.y - t.y - levee(angle, c.nombre)), t)
 			else:
-				r = Rect2(Vector2(milieu.x + demi if angle > 0.0 else milieu.x - demi - t.x, milieu.y - t.y * 0.5), t)
+				r = Rect2(Vector2(milieu.x + demi if angle > 0.0 else milieu.x - demi - t.x, milieu.y - t.y * 0.5 - levee(angle, c.nombre)), t)
 		var centre: Vector2 = ZoneEcran.borner(r.get_center(), t * 0.5, zone)
 		res.append({"convive": c, "rect": Rect2(centre - t * 0.5, t), "alpha": alpha})
 	return res
+
+
+## De combien une plaque du fond dépasse sa tête vers le milieu : moins à neuf, plus du tout à dix, où celle du voisin prend la place.
+static func mord_sur_la_tete(angle: float, n: int) -> float:
+	return 70.0 if n < 9 or absf(angle) < 0.3 else 40.0 if n == 9 else -50.0
+
+
+## À neuf ou dix, les voisins se serrent : tout au fond, une plaque monte au-dessus de celles de ses voisins ; sur les côtés, un peu,
+## au-dessus du visage de devant.
+static func levee(angle: float, n: int) -> float:
+	if n < 9 or absf(angle) > 1.3:
+		return 0.0
+	return HAUTEUR_VIES * 0.7 if absf(angle) < 0.3 else 50.0 if absf(angle) >= AU_FOND else 0.0
 
 
 ## Ce qui se passe à droite du visage, en gros plan : le canon pendant le tir, l’objet en main sinon. La plaque et le bruit de

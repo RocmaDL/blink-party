@@ -17,7 +17,7 @@ export interface PropsBandeauTour {
   attendus?: number;
   /** Ce qu’il y a à faire, en quelques mots : « Vise un joueur ». En `attente`, et sur la télé pour `tous`, c’est le texte principal. */
   consigne?: ReactNode;
-  /** Télé, variante `tous` : ceux dont on attend la réponse. Leurs pions remplacent les points. À huit au plus. */
+  /** Télé, variante `tous` : ceux dont on attend la réponse. Leurs pions remplacent les points. À dix au plus. */
   joueurs?: readonly JoueurAffiche[];
   /** Avec `joueurs` : les identifiants de ceux qui ont répondu. Leur pion saute et prend une coche. */
   faits?: ReadonlySet<string>;

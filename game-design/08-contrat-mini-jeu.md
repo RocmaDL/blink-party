@@ -10,7 +10,7 @@ Principe : le mini-jeu **joue**, le moteur **décide de ce que ça rapporte**. 
 | --- | --- |
 | `joueurs` | Les joueurs **présents au lancement** : `id`, `pseudo`, `avatar`, `couleur`, `connecte` |
 | `classementActuel` | Rang général de chaque joueur dans la partie (information : un mini-jeu peut s’en servir pour l’équilibrage, par exemple un handicap, mais **jamais pour modifier le résultat**) |
-| `nombreJoueurs` | Entier de 3 à 8 |
+| `nombreJoueurs` | Entier de 3 à 10 |
 | `graine` | Nombre entier de 32 bits propre à ce lancement. Tout hasard du mini-jeu doit venir d’un générateur initialisé avec cette graine, pour rejouer une partie à l’identique |
 | `reglages` | Langue, son de la télé coupé ou non, indice de difficulté éventuel |
 | `langue` | `fr` ou `en` |
@@ -37,7 +37,7 @@ Le moteur pilote les phases ; le mini-jeu les implémente.
 
 - Bornes à l’enregistrement : `manches` de 1 à 12, `dureeJeuSecondes` de 30 à 900, `dureeMaxSecondes` au plus 930, et au moins 15 + `dureeJeuSecondes` + 15. Hors de ces bornes, la déclaration est refusée et le message dit quoi écrire.
 - `dureeJeuSecondes` est un plafond : toutes les manches jouées jusqu’au bout quand personne ne répond. `apps/server/src/mini-jeux/manches.ts` fait le calcul (`dureeJeuManches`), dit si la manche qui commence est la dernière (`derniereManche`) et où en est la partie (`avancementManche`).
-- Le banc joue le jeu à 3 et à 8 joueurs, avec des joueurs qui répondent aussitôt, puis qui ne répondent jamais (critères `manches`, `temps-de-jouer` et `entrainement` de `docs/mini-jeux/normes.md`).
+- Le banc joue le jeu à 3 et à 10 joueurs, avec des joueurs qui répondent aussitôt, puis qui ne répondent jamais (critères `manches`, `temps-de-jouer` et `entrainement` de `docs/mini-jeux/normes.md`).
 
 Durée réelle du jeu, fixée par le moteur au début de la phase `jeu` : `dureeJeuSecondes`, ramenée si besoin pour que l’ensemble tienne dans `dureeMaxSecondes`. Le mini-jeu la lit avec `ctx.finJeuA()`.
 
@@ -100,7 +100,7 @@ Un mini-jeu **n’a pas le droit** de :
 4. rendre un classement avec ex æquo ou incomplet ;
 5. utiliser un hasard non dérivé de la graine ;
 6. attendre indéfiniment un joueur (dépendance bloquante) ;
-7. exiger plus de 8 joueurs ou moins de 3 ;
+7. exiger plus de 10 joueurs ou moins de 3 ;
 8. dépendre de réflexes (PRD : « aucun jeu de réflexes ») ;
 9. envoyer au téléphone une information privée d’un autre joueur ;
 10. écrire dans l’état global de la partie en dehors de son propre espace.
@@ -220,7 +220,7 @@ export const compteJuste: ModuleMiniJeu = {
     regleEnUnePhrase: { fr: "Devine le nombre de pièces dans le pot : le plus proche gagne." },
     rappelEnUnePhrase: { fr: "Même règle : le plus proche du bon nombre l’emporte." },
     joueursMin: 3,
-    joueursMax: 8,
+    joueursMax: 10,
     manches: POTS,
     dureeJeuSecondes: DUREE_JEU_S,
     dureeMaxSecondes: DUREE_JEU_S + 30,           // l’explication et les résultats

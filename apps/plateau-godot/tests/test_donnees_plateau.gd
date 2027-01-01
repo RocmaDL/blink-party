@@ -59,7 +59,7 @@ func test_place_de_depart() -> void:
 	assert_eq(p.suivants("D0"), PackedStringArray(["P00"]))
 	for l: Dictionary in p.liens:
 		assert_ne(str(l["vers"]), "D0", "on ne revient pas au départ")
-	assert_eq(p.places_depart.size(), 8)
+	assert_eq(p.places_depart.size(), 10)
 	for i: int in range(1, 8):
 		assert_gt(p.places_depart[i].distance_to(p.places_depart[i - 1]), 1.6, "un pion et son nom tiennent entre deux places")
 

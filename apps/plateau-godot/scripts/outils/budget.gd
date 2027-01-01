@@ -12,18 +12,19 @@ const TRIANGLES_MODELE: Dictionary = {
 	"": 4500,
 }
 ## Plateau entier, décor fondu, sans pions ni scène spéciale.
-const TRIANGLES_PLATEAU: int = 400000        # ombrage et contours, tout le plateau dans l’image
+const TRIANGLES_PLATEAU: int = 420000        # ombrage et contours, tout le plateau dans l’image
 const DESSINS_PLATEAU: int = 420             # appels de dessin, tout le plateau dans l’image, sans les ombres
-const MATIERES_PLATEAU: int = 125             # matériaux différents
-## Lobby plein, huit joueurs posés, contours compris, sans les ombres. Mesuré le 22/12/2026 : 87 761 triangles, 109 appels
-## de dessin, 108 matériaux ; vide, 35 941, 19 et 18.
-const TRIANGLES_LOBBY: int = 110000
-const DESSINS_LOBBY: int = 130
-const MATIERES_LOBBY: int = 125
+const MATIERES_PLATEAU: int = 130             # matériaux différents
+## Lobby plein, dix joueurs posés, contours compris, sans les ombres. Mesuré le 01/01/2027 : 100 575 triangles, 133 appels
+## de dessin, 132 matériaux ; vide, 37 947, 21 et 20. La limite sert aussi aux mini-jeux en 3D : 115 996 triangles pour la
+## Roulette à dix, 110 968 pour la Pomme. Le plateau, que la même télé affiche, en montre trois fois plus.
+const TRIANGLES_LOBBY: int = 120000
+const DESSINS_LOBBY: int = 140
+const MATIERES_LOBBY: int = 140
 const PARTICULES: int = 80                   # par effet
 const LUMIERES_AVEC_OMBRE: int = 1
 ## Poids des fichiers sources, en octets.
-const POIDS_MODELES: int = 6500000
+const POIDS_MODELES: int = 6700000
 const POIDS_SONS: int = 4500000
 
 

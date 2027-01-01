@@ -40,7 +40,7 @@ const PLUS_LE_TEMPS = "Plus le temps, vise quelqu’un\u00a0!";
 
 /** Le garde-fou du moteur : une table où personne ne touche son téléphone finit quand même d’elle-même avant. */
 const DUREE_JEU_S = 720;
-/** Heure visée selon la table : 2 min 20 s à trois joueurs, 2 min 50 s à quatre, 4 min 35 s à huit. Un jeu nerveux, pas une soirée. */
+/** Heure visée selon la table : 2 min 20 s à trois joueurs, 2 min 50 s à quatre, 4 min 35 s à huit, 5 min 30 s à dix. Un jeu nerveux, pas une soirée. */
 const viseeMs = (n: number): number => 60_000 + 27_000 * n;
 /** Jusqu’à autant de joueurs, la première manche fait son tour de table entier, quitte à dépasser un peu l’heure visée. */
 const PETITE_TABLE = 5;
@@ -139,7 +139,7 @@ export const rouletteATartes: ModuleMiniJeu = {
     regleEnUnePhrase: { fr: REGLE },
     rappelEnUnePhrase: { fr: RAPPEL },
     joueursMin: 3,
-    joueursMax: 8,
+    joueursMax: 10,
     manches: 2,
     dureeJeuSecondes: DUREE_JEU_S,
     dureeMaxSecondes: DUREE_JEU_S + 30,

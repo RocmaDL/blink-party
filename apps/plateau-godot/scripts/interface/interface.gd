@@ -169,7 +169,7 @@ func afficher_double(oui: bool) -> void:
 		_double.create_tween().tween_property(_double, "scale", Vector2.ONE, 0.6).set_custom_interpolator(Charte.ressort)
 
 
-## Avant le premier tour, tous les scores sont à zéro : la colonne n’apprend rien et cacherait un pion au départ à huit.
+## Avant le premier tour, tous les scores sont à zéro : la colonne n’apprend rien et cacherait un pion au départ dès huit joueurs.
 func montrer_scores(oui: bool) -> void:
 	_scores = oui
 	_appliquer_scores()
@@ -310,7 +310,7 @@ func titre_des(titre: String, entrees: Array[Dictionary], couleur: Color, duree:
 	var pion: float = _scene.cote_image + 12.0 if _scene.image.visible else 0.0
 	# sur une carte de papier, chaque nom est à la couleur de son joueur ; sur celle du premier, de papier
 	var fonds: Array = joueurs.map(func(j: Dictionary) -> Color: return Charte.PAPIER if ordre or not j.has("couleur") else Charte.fond_joueur(j["couleur"]))
-	# toute la largeur : à huit noms longs, une ligne de plus pousserait la carte sur les noms des pions, et eux sur leurs yeux
+	# toute la largeur : à huit noms longs ou plus, une ligne de plus pousserait la carte sur les noms des pions, et eux sur leurs yeux
 	_des.remplir(entrees, fonds, taille().x - ZoneEcran.MARGE_X - _fin_colonne() - 2.0 * _scene.marge.x - pion)
 	var haut: float = _scene.size.y
 	_scene.size = Vector2(maxf(_scene.size.x, _des.size.x + 2.0 * _scene.marge.x + pion), haut + _des.size.y + 8.0)

@@ -1,7 +1,7 @@
 class_name DemoRoulette
 extends Node
 ## La roulette à tartes sans serveur : des vues inventées, conformes au contrat, passées par le pont comme le ferait la page.
-##   `--demo-roulette=8`           joue la partie d’exemple en boucle, à huit (3 par défaut) ;
+##   `--demo-roulette=10`          joue la partie d’exemple en boucle, à dix (3 par défaut) ;
 ##   `--photos=<dossier>`          photographie les instants marqués `photos`, puis quitte. À lancer avec `--fixed-fps 30` :
 ##                                 entre deux photos rien n’est dessiné, le temps passe donc très vite ;
 ##   `--seulement=verdict,charge`  ne joue que ces étapes ; `--vues=<fichier>` rejoue de vraies vues, une par ligne ;
@@ -10,9 +10,9 @@ extends Node
 ##   `--lignes=97-104,207-210`     seulement celles-ci ; `--joueurs=<fichier>` : leurs joueurs.
 
 ## Pas la liste de `Demo` : la maquette n’est pas dans la version web, et ce script y empêcherait le plateau de se charger.
-const ASTRES: PackedStringArray = ["anneau", "croissant", "comete", "caillou", "soleil", "nuage", "satellite", "fusee"]
-const COULEURS: PackedStringArray = ["tomate", "ciel", "pomme", "lilas", "mandarine", "lagon", "rose", "lune"]
-const NOMS: PackedStringArray = ["Léa", "Samir", "Maximilienne", "Nadia", "Tom", "Inès", "Bartholomé", "Zoé"]
+const ASTRES: PackedStringArray = ["anneau", "croissant", "comete", "caillou", "soleil", "nuage", "satellite", "fusee", "soucoupe", "ballon"]
+const COULEURS: PackedStringArray = ["tomate", "ciel", "pomme", "lilas", "mandarine", "lagon", "rose", "lune", "canard", "caramel"]
+const NOMS: PackedStringArray = ["Léa", "Samir", "Maximilienne", "Nadia", "Tom", "Inès", "Bartholomé", "Zoé", "Hugo", "Marie-Pierre"]
 
 var plateau: Plateau
 var nombre: int = 3
@@ -40,7 +40,7 @@ func lancer(p: Plateau) -> void:
 	var vrais: Variant = null
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--demo-roulette="):
-			nombre = clampi(int(a.get_slice("=", 1)), 2, 8)
+			nombre = clampi(int(a.get_slice("=", 1)), 2, NOMS.size())
 		elif a.begins_with("--photos="):
 			_photos = a.get_slice("=", 1)
 		elif a.begins_with("--seulement="):

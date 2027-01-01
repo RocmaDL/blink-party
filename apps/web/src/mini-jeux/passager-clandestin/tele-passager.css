@@ -34,6 +34,9 @@
 .pc-etiquette__avant { font: 800 38px/1.15 var(--police-titre); }
 /* Envoyé, voté : un tampon à cheval sur le coin, jamais sur le pion. */
 .pc-tampon { position: absolute; right: -14px; top: -10px; width: 72px; height: 72px; display: grid; place-items: center; border-radius: 50%; background: var(--encre); color: var(--papier); font-size: 48px; animation: bp-saute 460ms var(--courbe-ressort) backwards; }
+/* Cinq étiquettes de front, à neuf et dix : l’œillet et le tampon passent au-dessus d’un nom de douze lettres. */
+.pc-bord--cinq .pc-etiquette::before { left: 18px; top: 12px; width: 18px; height: 18px; }
+.pc-bord--cinq .pc-tampon { right: -18px; top: -34px; width: 62px; height: 62px; font-size: 42px; }
 /* Un œil fermé : le mot est écrit, personne ne l’a vu. */
 .pc-paupiere { position: absolute; width: 150px; animation: bp-saute 480ms var(--courbe-ressort) backwards; }
 

@@ -16,6 +16,7 @@ import {
   MEME_TEXTE_MAX,
   MEME_ZONES_MAX,
   VOTES_MEME,
+  JOUEURS_MAX,
   type DonneesMeme,
   type IssueMiniJeu,
   type MancheMeme,
@@ -69,8 +70,10 @@ const D = {
   /** Le jeu finit de lui-même, un peu avant le garde-fou du moteur. */
   marge: 2_000,
 } as const;
-/** À huit, une table qui prend toujours tout son temps dépasserait le garde-fou : les étapes ne descendent jamais sous ces durées. */
-const PLANCHER = { ecriture: 90_000, vote: 28_000, coeur: 30_000 } as const;
+/** À huit et plus, une table qui prend toujours tout son temps dépasserait le garde-fou : les étapes ne descendent jamais sous ces durées. */
+const PLANCHER = { ecriture: 90_000, coeur: 30_000 } as const;
+/** Pour un vote : à neuf et à dix, il y a plus de mèmes à voir dans le même temps. */
+const plancherVote = (joueurs: number): number => (joueurs <= 8 ? 28_000 : joueurs === 9 ? 25_000 : 21_000);
 /** Deux textes au plus long : la plus longue des lectures. */
 const LECTURE_MAX_MS = D.lecture + 2 * MEME_TEXTE_MAX * D.parCaractere;
 /** L’entraînement tient en 90 s : une image, un seul vote. */
@@ -150,7 +153,7 @@ export const memePasPeur: ModuleMiniJeu = {
     regleEnUnePhrase: { fr: REGLE },
     rappelEnUnePhrase: { fr: RAPPEL },
     joueursMin: 3,
-    joueursMax: 8,
+    joueursMax: 10,
     manches: MANCHES,
     dureeJeuSecondes: DUREE_JEU_MAX_S,
     dureeMaxSecondes: DUREE_JEU_MAX_S + 30,
@@ -361,7 +364,7 @@ export const memePasPeur: ModuleMiniJeu = {
       minuteur = ctx.horloge.apres(Math.max(1, Math.round(ms)), suite);
     };
     /** Ce que prennent encore, au plus court, `nombre` passages, puis le coup de cœur et les auteurs. */
-    const plancherFin = (nombre: number): number => nombre * (LECTURE_MAX_MS + PLANCHER.vote + D.verdict) + PLANCHER.coeur + D.auteurs;
+    const plancherFin = (nombre: number): number => nombre * (LECTURE_MAX_MS + plancherVote(ids.length) + D.verdict) + PLANCHER.coeur + D.auteurs;
     /** …et les manches d’après. */
     const plancherSuite = (): number => (ctx.manches - manche.numero) * (PLANCHER.ecriture + plancherFin(Math.max(1, ctx.presents().size)));
     /** Ouvre une attente : `max` si le garde-fou le permet, sinon ce qui reste, en gardant `apres` pour la suite. */
@@ -440,7 +443,7 @@ export const memePasPeur: ModuleMiniJeu = {
     const ouvrirVote = (): void => {
       etape = "vote";
       if (essai) attendre(ESSAI.vote, 0, 0, compter);
-      else attendre(D.vote, PLANCHER.vote, D.verdict + plancherFin(passages.length - passage - 1) + plancherSuite(), compter);
+      else attendre(D.vote, plancherVote(ids.length), D.verdict + plancherFin(passages.length - passage - 1) + plancherSuite(), compter);
       afficherTout();
     };
 
@@ -704,8 +707,8 @@ export const memePasPeur: ModuleMiniJeu = {
       { facultatifs: ["secours", "brouillon"] },
     ),
     S.objet({ manche: S.entier(1, 99), relance: S.entier(1, 99) }),
-    S.objet({ manche: S.entier(1, 99), passage: S.entier(0, 7), vote: S.enum(...VOTES_MEME.map((v) => v.vote)) }),
-    S.objet({ manche: S.entier(1, 99), coeur: S.entier(0, 7) }),
+    S.objet({ manche: S.entier(1, 99), passage: S.entier(0, JOUEURS_MAX - 1), vote: S.enum(...VOTES_MEME.map((v) => v.vote)) }),
+    S.objet({ manche: S.entier(1, 99), coeur: S.entier(0, JOUEURS_MAX - 1) }),
   ),
 
   bot: botMemePasPeur satisfies BotMiniJeu<VueTelephoneMemePasPeur, MessageMemePasPeur>,

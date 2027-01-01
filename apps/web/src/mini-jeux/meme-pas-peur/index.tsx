@@ -20,7 +20,7 @@ import {
   type VueTeleMemePasPeur,
   type VueTelephoneMemePasPeur,
 } from "@blink/shared";
-import { BandeauTour, Bouton, Champ, Choix, Classement, Colline, Colonnes, EcranCentre, Feuille, Gabarit, Icone, Minuteur, Presence } from "../../composants";
+import { BandeauTour, Bouton, Champ, Choix, classes, Classement, Colline, Colonnes, EcranCentre, Feuille, Gabarit, Icone, Minuteur, Presence } from "../../composants";
 import { Pion, type Regard } from "../../da";
 import { insecables, nombre, pluriel, rangOrdinal } from "../../lib/format";
 import { useCompteARebours } from "../../lib/horloge";
@@ -30,7 +30,7 @@ import { useSonFin } from "../notes";
 import type { ModuleMiniJeu, PropsMiniJeuTele, PropsMiniJeuTelephone } from "../types";
 import { lireVue } from "../vue";
 import { DessinCoeur, DessinVote } from "./dessins";
-import { classesZone, Meme, MemeEnCase, MemeSansTexte, MemeSeul, poserTexte, Precharge, useSupport, type SuiviSupport } from "./meme";
+import { classesZone, hautDuMeme, Meme, MemeEnCase, MemeSansTexte, MemeSeul, poserTexte, Precharge, useSupport, type SuiviSupport } from "./meme";
 import { largeurTexte } from "./texte";
 import "./tele-meme.css";
 import "./telephone-meme.css";
@@ -131,7 +131,7 @@ function humeur({ votes, points: gagnes }: NonNullable<VueDe<"passage">["verdict
 
 /** Où se pose celui du dessus, et le vide sous ses pieds, en part de sa boîte : les dessins n’ont pas tous la même hauteur. */
 const TOTEM: Record<JoueurVu["astre"], readonly [assise: number, pied: number]> = {
-  anneau: [0.24, 0.18], croissant: [0.12, 0.05], comete: [0.28, 0.1], caillou: [0.18, 0.12], soleil: [0.08, 0.01], nuage: [0.24, 0.21], satellite: [0.08, 0.2], fusee: [0.1, 0.03],
+  anneau: [0.24, 0.18], croissant: [0.12, 0.05], comete: [0.28, 0.1], caillou: [0.18, 0.12], soleil: [0.08, 0.01], nuage: [0.24, 0.21], satellite: [0.08, 0.2], fusee: [0.1, 0.03], soucoupe: [0.12, 0.08], ballon: [0.06, 0.01],
 };
 const PION_TOTEM = 196;
 
@@ -217,12 +217,12 @@ function TeleVerdict({ votes, points: gagnes }: NonNullable<VueDe<"passage">["ve
   );
 }
 
-const COLONNES = [1, 1, 2, 3, 4, 3, 3, 4, 4] as const;
+const COLONNES = [1, 1, 2, 3, 4, 3, 3, 4, 4, 5, 5] as const;
 
 /** Place de l’image dans sa case, en px : la largeur partagée entre les colonnes, la hauteur entre les rangées (voir tele-meme.css). */
 function placeCase(n: number): { largeur: number; hauteur: number } {
   const colonnes = COLONNES[n] ?? 4;
-  return { largeur: (1728 - 24 * (colonnes - 1)) / colonnes, hauteur: n > colonnes ? 276 : 420 };
+  return { largeur: (1728 - 24 * (colonnes - 1)) / colonnes, hauteur: n <= colonnes ? 420 : colonnes < 5 ? 276 : 244 };
 }
 
 /** De quel côté tourner les yeux, depuis la case `ici`, pour voir la case `la`. Incomplète, la dernière rangée est centrée. */
@@ -265,11 +265,11 @@ function TeleGrille({ v, table, joueur, maintenant }: { v: VueDe<"coeur"> | VueD
           </div>
         )}
       </Presence>
-      <ol className={enRangee ? "mpp-tele-grille" : "mpp-tele-grille mpp-tele-grille--serree"} style={{ ["--colonnes" as string]: colonnes, ["--image" as string]: `${place.hauteur}px` }}>
+      <ol className={classes("mpp-tele-grille", !enRangee && "mpp-tele-grille--serree", colonnes > 4 && "mpp-tele-grille--cinq")} style={{ ["--colonnes" as string]: colonnes, ["--image" as string]: `${place.hauteur}px` }}>
         {signes.map((m, i) => {
           const auteur = joueur(m.auteurId ?? null);
           return (
-            <li key={i} className={auteur && m.coeurs === plus ? "mpp-tele-case mpp-tele-case--premiere" : "mpp-tele-case"} style={{ ["--rang" as string]: i, ["--rapport" as string]: m.support.largeur / m.support.hauteur }}>
+            <li key={i} className={auteur && m.coeurs === plus ? "mpp-tele-case mpp-tele-case--premiere" : "mpp-tele-case"} style={{ ["--rang" as string]: i, ["--rapport" as string]: m.support.largeur / m.support.hauteur, ["--texte" as string]: `${hautDuMeme(m, place, TEXTE_TELE)}px` }}>
               {auteur && <span className="mpp-tele-auteur" aria-hidden="true"><Pion astre={auteur.astre} couleur={auteur.couleur} taille={132} delai={(i * 0.37) % 1} regard={m.coeurs === plus ? "clin" : prefere < 0 ? undefined : vers(i, prefere, colonnes, signes.length)} /></span>}
               <p className="mpp-tele-numero" data-plonge={auteur && ""}>{i + 1}</p>
               <MemeEnCase meme={m} place={place} taille={TEXTE_TELE} />

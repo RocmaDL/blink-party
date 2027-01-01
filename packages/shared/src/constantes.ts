@@ -10,7 +10,7 @@ export const ALPHABET_CODE = "ACDEFGHJKMNPQRTUVWXY34679";
 export const LONGUEUR_CODE = 4;
 
 export const JOUEURS_MIN = 3;
-export const JOUEURS_MAX = 8;
+export const JOUEURS_MAX = 10;
 export const PSEUDO_MAX = 12;
 
 /** Durées proposées au lobby. Pas moins de 60 : un mini-jeu dure au moins 5 minutes, et une partie a au moins 4 tours. */
@@ -18,7 +18,7 @@ export const DUREES_MINUTES = [60, 90, 120] as const;
 export type DureeMinutes = (typeof DUREES_MINUTES)[number];
 export const DUREE_MINUTES_DEFAUT: DureeMinutes = 90;
 
-export const ASTRES = ["anneau", "croissant", "comete", "caillou", "soleil", "nuage", "satellite", "fusee"] as const;
+export const ASTRES = ["anneau", "croissant", "comete", "caillou", "soleil", "nuage", "satellite", "fusee", "soucoupe", "ballon"] as const;
 export type Astre = (typeof ASTRES)[number];
 
 export const COULEURS = {
@@ -30,6 +30,8 @@ export const COULEURS = {
   lagon: "#3FE6E6",
   rose: "#F7699F",
   lune: "#F4F1E4",
+  canard: "#1F998B",
+  caramel: "#B28668",
 } as const;
 export type Couleur = keyof typeof COULEURS;
 
@@ -43,6 +45,8 @@ export const COULEUR_PAR_DEFAUT: Record<Astre, Couleur> = {
   nuage: "lagon",
   satellite: "rose",
   fusee: "lune",
+  soucoupe: "canard",
+  ballon: "caramel",
 };
 
 /** Objets du jeu : les 9 de la Station (game-design/04-objets-et-boutique.md), puis la Graine, vendue à la Serre seulement. */

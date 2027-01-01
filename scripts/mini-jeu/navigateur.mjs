@@ -1,4 +1,4 @@
-// Vérifie les écrans d’un mini-jeu dans un vrai navigateur, sans fenêtre et sans son : la télé à trois et à huit joueurs,
+// Vérifie les écrans d’un mini-jeu dans un vrai navigateur, sans fenêtre et sans son : la télé à trois et à dix joueurs,
 // le téléphone aux tailles qui posent problème, le réseau coupé, les animations réduites, le clavier ouvert.
 // Rien à lancer avant : la page (apps/web/src/dev/BancEcrans.tsx) est assemblée ici et servie sur un port libre.
 import { createRequire } from "node:module";
@@ -149,8 +149,11 @@ async function parcourir(navigateur, adresse, options, sortie) {
     await page.goto(`${adresse}/?jeu=${jeu}&cible=${cible}&joueurs=${joueurs}&graine=3`);
     await page.waitForFunction(() => window.bancEcrans && document.getElementById("racine").childElementCount > 0, null, { timeout: 15_000 });
     const mesurer = async (etape, extra = {}) => {
-      // Le temps des animations d’arrivée et des minuteurs d’affichage ; un classement arrive ligne après ligne.
-      await page.waitForTimeout(/resultats|classement/.test(etape) ? 2600 : 900);
+      // Le temps des animations d’arrivée et des minuteurs d’affichage. Un classement et une rangée de mèmes arrivent un par un,
+      // jusqu’à dix : on attend en plus que la dernière ligne soit posée.
+      const unParUn = /resultats|classement|coeur|auteurs/.test(etape);
+      await page.waitForTimeout(unParUn ? 2600 : 900);
+      if (unParUn) await page.waitForFunction(() => !document.getAnimations().some((a) => a.playState === "running" && a.effect?.getComputedTiming().iterations === 1), null, { timeout: 4000 }).catch(() => {});
       const r = await page.evaluate((o) => window.mesurerEcran(o), { surface: cible, reduites, resultats: etape.startsWith("resultats"), ...extra });
       ecrans.push(etape);
       ajouter(etape, r.problemes);

@@ -4,7 +4,7 @@ extends RefCounted
 ## `ModelesRoulette`, dont `oublier` vide tout à la fermeture : la table et le décor viennent de là.
 
 const CHEMIN: String = "res://assets/modeles/pomme_%s.glb"
-## Sans contour : petites pièces, jusqu’à huit fois à l’image, que leur forme suffit à lire.
+## Sans contour : petites pièces, jusqu’à dix fois à l’image, que leur forme suffit à lire.
 const SANS_CONTOUR: PackedStringArray = ["ressort", "chocolat_1", "chocolat_2", "chocolat_3", "tas_1", "tas_2", "tas_3"]
 
 

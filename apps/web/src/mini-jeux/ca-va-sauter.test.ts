@@ -298,8 +298,8 @@ describe("Ça va sauter : les paliers de la tension", () => {
 });
 
 describe("Ça va sauter : la scène", () => {
-  /** Ceux qui attendent : de 2 (trois joueurs, dont un porte la bombe) à 8 (le départ, où personne ne l’a). */
-  const NOMBRES = [2, 3, 4, 5, 6, 7, 8];
+  /** Ceux qui attendent : de 2 (trois joueurs, dont un porte la bombe) à 10 (le départ, où personne ne l’a). */
+  const NOMBRES = [2, 3, 4, 5, 6, 7, 8, 9, 10];
   type Boite = readonly [number, number, number, number];
   /** Un pion, et le nom de douze lettres sous ses pieds : gauche, haut, droite, bas. */
   const pion = (p: { x: number; y: number; taille: number }): Boite => [p.x - p.taille / 2, p.y - p.taille, p.x + p.taille / 2, p.y];
@@ -318,7 +318,7 @@ describe("Ça va sauter : la scène", () => {
     }
   });
 
-  it("de 2 à 8, tout le monde tient sous le bandeau et dans l’image, sans qu’un nom se perde", () => {
+  it("de 2 à 10, tout le monde tient sous le bandeau et dans l’image, sans qu’un nom se perde", () => {
     for (const n of NOMBRES) {
       const places = m.placesDeLaFile(n);
       places.forEach((p, i) => {
@@ -338,16 +338,18 @@ describe("Ça va sauter : la scène", () => {
   });
 
   it("les sautés se couchent de part et d’autre du mot, sans s’empiler ni toucher un nom", () => {
-    const couches = Array.from({ length: 6 }, (_, i) => pion(m.placeCouche(i)));
-    couches.forEach((p, i) => {
-      assert.ok(p[0] >= 0 && p[2] <= m.LARGE && !seTouchent(p, CARTE));
-      for (const q of couches.slice(i + 1)) assert.ok(Math.abs(p[0] - q[0]) >= 100);
-    });
-    // À huit au départ, un porte la bombe : ceux qui attendent et les sautés se partagent les sept autres places. Couché, un pion
-    // tourne sur lui-même et descend de 10 px.
+    // Un porte la bombe : ceux qui attendent et les sautés se partagent les autres places. Couché, un pion tourne sur lui-même et
+    // descend de 10 px.
     const duel = [m.placeDuDuel(true), m.placeDuDuel(false)];
-    for (const [places, sautes] of [[duel, 6], ...NOMBRES.map((n) => [m.placesDeLaFile(n), Math.max(0, 7 - n)] as const)] as const) {
-      for (const p of places) for (const [g, h, d, b] of couches.slice(0, sautes)) assert.ok(!seTouchent(nom(p), [g, h + 10, d, b + 10]), JSON.stringify(p));
+    for (const [table, ecart] of [[8, 100], [10, 80]] as const) {
+      const couches = Array.from({ length: table - 2 }, (_, i) => pion(m.placeCouche(i, table)));
+      couches.forEach((p, i) => {
+        assert.ok(p[0] >= -62 && p[2] <= m.LARGE + 62 && !seTouchent(p, CARTE), `${table} : ${JSON.stringify(p)}`);
+        for (const q of couches.slice(i + 1)) assert.ok(Math.abs(p[0] - q[0]) >= ecart);
+      });
+      for (const [places, sautes] of [[duel, table - 2], ...NOMBRES.map((n) => [m.placesDeLaFile(n), Math.max(0, table - 1 - n)] as const)] as const) {
+        for (const p of places) for (const [g, h, d, b] of couches.slice(0, sautes)) assert.ok(!seTouchent(nom(p), [g, h + 10, d, b + 10]), `${table} : ${JSON.stringify(p)}`);
+      }
     }
   });
 

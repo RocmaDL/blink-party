@@ -522,12 +522,12 @@ verifierMiniJeu<VueTelephoneTrait, string>(traitPourTrait, {
 
   bornes: {
     "à trois joueurs, chacun est à la télé, dessine et répond": (t) => verifierTable(t.partie(3), 3),
-    "à huit joueurs, chacun est à la télé, dessine et répond": (t) => verifierTable(t.partie(8), 8),
+    "à dix joueurs, chacun est à la télé, dessine et répond": (t) => verifierTable(t.partie(10), 10),
   },
 
   temps: {
-    "de trois à huit joueurs, une table qui prend tout son temps finit avant le garde-fou, avec 90 s par dessin jusqu’à sept": (t) => {
-      for (let n = 3; n <= 8; n++) {
+    "de trois à dix joueurs, une table qui prend tout son temps finit avant le garde-fou, avec 90 s par dessin jusqu’à sept": (t) => {
+      for (let n = 3; n <= 10; n++) {
         const p = t.partie(n);
         while (p.etat.sousPhase === "jeu") {
           // Chacun choisit à la dernière seconde, et personne ne trouve.

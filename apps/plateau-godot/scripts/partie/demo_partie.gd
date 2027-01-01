@@ -14,10 +14,12 @@ const JOUEURS: Array = [
 	["j1", "Léa", "anneau", "tomate"], ["j2", "Samir", "croissant", "ciel"], ["j3", "Jo", "comete", "pomme"],
 	["j4", "Nadia", "caillou", "lilas"], ["j5", "Tom", "soleil", "mandarine"], ["j6", "Inès", "nuage", "lagon"],
 	["j7", "Maxime", "satellite", "rose"], ["j8", "Zoé", "fusee", "lune"],
+	["j9", "Hugo", "soucoupe", "canard"], ["j10", "Alice", "ballon", "caramel"],
 ]
 ## Pseudos les plus longs acceptés par le jeu (12 caractères), option `--noms-longs`.
 const NOMS_LONGS: Array = [
 	"Maximilienne", "Marie-Hélène", "Christophine", "Guillaumette", "Jean-Charles", "Pierre-Alain", "Marie-Louise", "Marie-Claire",
+	"Marie-Sophie", "Marie-Pierre",
 ]
 ## Temps de réflexion d’un joueur (s) : lancer le dé, puis choisir une route, un achat ou une réponse pour le Blink.
 const REFLEXION_DE: float = 1.8

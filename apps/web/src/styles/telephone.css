@@ -142,7 +142,7 @@
 .profil__feuille { flex: none; gap: var(--e-3); transition: transform 360ms var(--courbe-feuille); }
 @starting-style { .profil__feuille { transform: translateY(100%); } }
 .profil__feuille input { text-align: center; }
-.astres { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--e-2); }
+.astres { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--e-2); }
 .astre {
   --pion: 54px; position: relative; min-width: 0; height: 74px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 0 4px;
   border: 0; border-radius: var(--r-touche); background: var(--creux); color: var(--texte); cursor: pointer; transform-origin: 50% 100%; transition: transform var(--d-moyen) var(--courbe-rebond);
@@ -153,8 +153,8 @@
 /* Pris : il dort, posé sur la feuille. Ce n’est plus une touche, et on lit par qui. */
 .astre[disabled] { --pion: 40px; padding: 0; background: none; cursor: not-allowed; }
 .astre small { max-width: calc(100% + 6px); max-height: 2.1em; margin: 1px -3px 0; padding-bottom: 1px; overflow: hidden; text-overflow: ellipsis; font: 800 16px/1 var(--police-titre); hyphens: auto; -webkit-hyphens: auto; }
-/* Les couleurs : huit paupières. Libre, elle est ouverte ; prise, elle est fermée, un trait ; la mienne se hausse. */
-.couleurs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--e-2); }
+/* Les couleurs : dix paupières. Libre, elle est ouverte ; prise, elle est fermée, un trait ; la mienne se hausse. */
+.couleurs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--e-2); }
 .couleur { position: relative; height: 48px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--encre); font-size: 28px; cursor: pointer; }
 .couleur::before { content: ""; position: absolute; inset: 0; border-radius: var(--r-touche); background: var(--joueur); box-shadow: var(--ombre-tranche); transform: scaleY(0.76); transform-origin: 50% 100%; transition: transform var(--d-moyen) var(--courbe-rebond); }
 .couleur:active::before { transform: scaleY(0.62); transition: transform 60ms ease-out; }
@@ -210,11 +210,11 @@
 @media (max-width: 340px) { .bandeau-nav { gap: var(--e-2); padding-inline: var(--e-3); font-size: 16px; text-wrap: pretty; } .bandeau-nav > span { text-wrap: inherit; } }
 
 /* ---------- Lobby ----------
-   L’équipe est debout sur sept places, quatre puis trois. On compte des corps et des places libres, pas des cartes, et rien ne
-   bouge d’un joueur à huit : on monte à bord, c’est tout. */
+   L’équipe est debout sur neuf places, cinq puis quatre ; trois par trois chez le Capitaine, qui lit les noms. On compte des corps et des places libres, pas des cartes, et rien ne
+   bouge d’un joueur à dix : on monte à bord, c’est tout. */
 .lobby { display: contents; }
 .lobby-equipe { --pion: 60px; display: flex; flex-wrap: wrap; justify-content: center; row-gap: var(--e-2); margin: 0 calc(6px - var(--tel-marge)) var(--e-2); padding: 0; list-style: none; }
-.lobby-place { position: relative; flex: 0 0 25%; min-width: 0; min-height: var(--pion); display: flex; justify-content: center; padding: 0 3px; }
+.lobby-place { position: relative; flex: 0 0 20%; min-width: 0; min-height: var(--pion); display: flex; justify-content: center; padding: 0 3px; }
 /* Un rond au sol, vide ou sous ses pieds. Le prochain à prendre respire : il attend quelqu’un. */
 .lobby-place::before { content: ""; position: absolute; left: 50%; top: calc(0.8 * var(--pion)); width: calc(0.74 * var(--pion)); height: calc(0.18 * var(--pion)); translate: -50% 0; border-radius: 50%; background: var(--creux-presse); }
 :not(.lobby-libre) + .lobby-libre::before { animation: lobby-appelle 900ms ease-in-out infinite alternate; }
@@ -226,7 +226,8 @@
 /* Chez le Capitaine, ils prennent la hauteur qui reste. `--sous` : une ligne pour les noms, deux si l’un est long. */
 .lobby .lobby-equipe--noms { --sous: 34px; flex: 1 1 0; min-height: 150px; container-type: size; row-gap: 0; align-content: space-evenly; margin-bottom: 0; }
 .lobby .lobby-equipe--longs { --sous: 50px; }
-.lobby .lobby-equipe--noms > .lobby-place { --pion: clamp(36px, 50cqh - var(--sous), min(80px, 21vw)); min-height: calc(var(--pion) + 20px); }
+.lobby-equipe--noms > .lobby-place { flex-basis: 33.3%; }
+.lobby .lobby-equipe--noms > .lobby-place { --pion: clamp(36px, 33.3cqh - var(--sous), min(80px, 21vw)); min-height: calc(var(--pion) + 20px); }
 /* La croix : une touche de 28 px, au milieu d’une zone de 48. */
 .lobby-joueur__retirer { position: absolute; top: -18px; right: -6px; width: 48px; height: 48px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--encre); cursor: pointer; transition: transform var(--d-moyen) var(--courbe-rebond); }
 .lobby-joueur__retirer > .bp-icone { padding: 5px; border-radius: 50%; background: var(--creux); }
@@ -235,7 +236,7 @@
 .lobby-places { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e-2); }
 @media (max-height: 600px) { .lobby { --tel-bouton-h: 58px; } .lobby-equipe { --pion: 50px; } }
 @media (max-width: 340px) { .lobby { --tel-marge: 12px; } }
-/* « 8 à bord » est court : même sur un téléphone très étroit, mon pion a sa place à côté. */
+/* « 10 à bord » est court : même sur un téléphone très étroit, mon pion a sa place à côté. */
 @media (min-width: 301px) and (max-width: 330px) { .lobby .bp-demande-action--serree .bp-demande-action__pion { --pion: 90px; display: flex; width: 90px; height: 82px; } }
 
 /* ---------- Menu ----------

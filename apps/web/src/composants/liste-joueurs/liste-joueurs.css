@@ -22,5 +22,9 @@
 .bp-tele .bp-liste-joueurs--chargee .bp-ligne__fin { gap: var(--e-4); font-size: var(--tv-min); }
 .bp-tele .bp-liste-joueurs--chargee .bp-liste-joueurs__valeur { font: 800 var(--tv-texte)/1 var(--police-titre); }
 .bp-tele .bp-liste-joueurs--chargee .bp-ligne__titre { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+/* À neuf et dix, les lignes se serrent : la liste garde la hauteur qu’elle a à huit. */
+.bp-tele .bp-liste-joueurs:not(.bp-liste-joueurs--compacte, .bp-liste-joueurs--rangee):has(> :nth-child(9)) { gap: 10px; }
+.bp-tele .bp-liste-joueurs:not(.bp-liste-joueurs--compacte, .bp-liste-joueurs--rangee):has(> :nth-child(9)) .bp-ligne { min-height: 76px; padding-block: 6px 2px; }
+.bp-tele .bp-liste-joueurs:not(.bp-liste-joueurs--compacte, .bp-liste-joueurs--rangee):has(> :nth-child(9)) .bp-pion-joueur { --cote: 64px; }
 /* Jusqu’à quatre joueurs, les lignes grandissent : la colonne ne flotte pas au milieu d’un écran vide. */
 .bp-tele .bp-liste-joueurs:not(.bp-liste-joueurs--compacte, .bp-liste-joueurs--rangee, :has(> :nth-child(5))) .bp-ligne { min-height: 124px; }

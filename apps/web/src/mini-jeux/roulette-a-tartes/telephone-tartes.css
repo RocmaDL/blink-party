@@ -39,7 +39,7 @@
 .rlt-cible__pion > * { animation: bp-respire 1.7s var(--delai) ease-in-out infinite alternate; }
 .rlt-cible__carte { position: relative; display: grid; justify-items: center; align-content: center; gap: 3px; box-sizing: border-box; min-height: 46px; padding: 6px 0 7px; border-radius: var(--r-touche); background: var(--creux); overflow-wrap: anywhere; }
 /* « Mohammed-Ali » tient sur une ligne dès 360 px de large : il a le droit de mordre un peu sur le blanc. */
-.rlt-cible__nom { margin-inline: -2px; }
+.rlt-cible__nom { margin-inline: -2px; hyphens: auto; -webkit-hyphens: auto; }
 .rlt-cible[aria-pressed="true"] > .rlt-cible__carte { background: var(--joueur); }
 /* Du corail sur la couleur du joueur tomate ne se verrait pas. */
 .rlt-cible[aria-pressed="true"] .rlt-vies > :not(.rlt-vies__vide) > path { fill: var(--encre); }

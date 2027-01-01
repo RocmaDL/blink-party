@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { MemeMontre, SupportMeme, ZoneMeme } from "@blink/shared";
 import { insecables } from "../../lib/format";
-import { bandes, composer, couper, MARGE_BANDES, tiennentA } from "./texte";
+import { bandes, composer, couper, hautDesBandes, MARGE_BANDES, tiennentA } from "./texte";
 import "./meme.css";
 
 /** Au-delà, l’image de secours s’affiche : la table n’attend pas un modèle. */
@@ -149,6 +149,13 @@ function MemeEnBandes({ support, textes, suivi, taille, largeur }: MemeMontre & 
       </div>
     </div>
   );
+}
+
+/** Ce que sa légende, à `taille` px, demande de hauteur dans cette case ; 0 si elle tient dans les zones de l’image. */
+export function hautDuMeme({ support, textes: bruts }: MemeMontre, place: { largeur: number; hauteur: number }, taille: number): number {
+  const textes = bruts.map(insecables);
+  const rapport = support.largeur / support.hauteur;
+  return tiennentA(taille, textes, support.zones, rapport, place) ? 0 : hautDesBandes(taille, textes, rapport, place);
 }
 
 /** Un mème dans une case de `place` px : ses textes ne descendent jamais sous `taille` px. `suivi` : si l’écran s’en sert aussi. */

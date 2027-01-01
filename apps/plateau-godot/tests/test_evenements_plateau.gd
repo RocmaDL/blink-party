@@ -38,11 +38,11 @@ func before_each() -> void:
 	_p.partie.animateur.interrompre()
 	MarquesEvenement.actualiser(_p, {})
 	var liste: Array = []
-	for i: int in range(8):
+	for i: int in range(10):
 		liste.append({"id": "j%d" % (i + 1), "pseudo": "Joueur %d" % (i + 1), "astre": Astres.ASTRES[i], "couleur": Plateau.COULEURS_JOUEUR.keys()[i], "pieces": 9, "blinks": 0})
 	_p.creer_joueurs(liste)
-	var cases: Array[String] = ["P02", "P05", "P05", "P12", "P21", "P24", "P31", "P37"]
-	for i: int in range(8):
+	var cases: Array[String] = ["P02", "P05", "P05", "P12", "P21", "P24", "P31", "P37", "P16", "P02"]
+	for i: int in range(10):
 		_p.poser_sur_case("j%d" % (i + 1), cases[i])
 	_p.replacer_toutes(false)
 	_p.placer_blink("P11")
@@ -181,15 +181,15 @@ func test_le_panier_garni_est_une_seule_action() -> void:
 ## Pour chaque événement qui finit par des pièces, voisins ou aux quatre coins du plateau : pendant l’annonce des gains, au moins un des
 ## joueurs concernés est à l’image, sitôt la caméra arrivée.
 func test_un_sujet_reste_a_l_image_pendant_les_gains() -> void:
-	var tous: Array = range(1, 9).map(func(i: int) -> String: return "j%d" % i)
-	var places: Dictionary = {"voisins": ["P02", "P02", "P03", "P04", "P04", "B1a", "B1a", "P03"], "dispersés": ["P02", "P05", "P12", "P16", "P21", "P24", "P31", "P37"]}
+	var tous: Array = range(1, 11).map(func(i: int) -> String: return "j%d" % i)
+	var places: Dictionary = {"voisins": ["P02", "P02", "P03", "P04", "P04", "B1a", "B1a", "P03", "P02", "P05"], "dispersés": ["P02", "P05", "P12", "P16", "P21", "P24", "P31", "P37", "P05", "P31"]}
 	var fins: Array = [
 		["citrouille_geante", "resultat", {}, tous, 3], ["citrouille_geante", "resultat", {"j1": "tout_prendre", "j2": "tout_prendre"}, tous.slice(2), 3],
 		["citrouille_geante", "resultat", {"j4": "tout_prendre"}, tous, 3], ["grand_arrosage", "effet", {}, tous, 2], ["colis_perdu", "effet", {}, ["j5"], 8]]
 	for ou: String in places:
 		for f: Array in fins:
 			before_each()
-			for i: int in range(8):
+			for i: int in range(10):
 				_p.poser_sur_case(tous[i], places[ou][i])
 			_p.replacer_toutes(false)
 			_p.actif_id = ""
@@ -232,14 +232,14 @@ func test_phrases() -> void:
 	_dit([_pi("a", -5, "grand arrosage"), _pi("b", 2, "grand arrosage"), _pi("c", 2, "grand arrosage")], "Grand arrosage : Léa perd 5 pièces ; les autres gagnent 2 pièces.")
 	_dit([_pi("a", -5, "grand arrosage"), _pi("b", -3, "grand arrosage"), _pi("c", 2, "grand arrosage")], "Grand arrosage : Léa perd 5 pièces ; Inès perd 3 pièces ; Tom gagne 2 pièces.")
 	_dit([_pi("a", 3, "citrouille géante"), _pi("b", 3, "citrouille géante"), _pi("c", 8, "citrouille géante")], "Citrouille géante : Léa et Inès gagnent 3 pièces ; Tom gagne 8 pièces.")
-	# à table pleine : jamais une liste de huit noms, sa carte couvrirait une case
+	# à table pleine : jamais une liste de dix noms, sa carte couvrirait une case
 	_dit([_pi("a", 3, "citrouille géante"), _pi("b", 3, "citrouille géante"), _pi("c", 8, "citrouille géante"), _pi("d", 3, "citrouille géante")], "Citrouille géante : Tom gagne 8 pièces, les autres 3.")
 	_dit(["a", "b", "c", "d"].map(func(i: String) -> Dictionary: return _pi(i, 3, "citrouille géante")), "Citrouille géante : chacun gagne 3 pièces.")
 	_dit(["a", "b", "c", "d"].map(func(i: String) -> Dictionary: return _pi(i, 2, "grand arrosage")), "Grand arrosage : chacun gagne 2 pièces.")
-	var huit: Dictionary = {}
-	for i: int in range(8):
-		huit["j%d" % i] = "Joueur%d" % i
-	assert_eq(Recit.pieces(range(6).map(func(i: int) -> Dictionary: return _pi("j%d" % i, 3, "citrouille géante")), huit).replace(Recit.NBSP, " "), "Citrouille géante : 6 joueurs gagnent 3 pièces.")
+	var table: Dictionary = {}
+	for i: int in range(10):
+		table["j%d" % i] = "Joueur%d" % i
+	assert_eq(Recit.pieces(range(6).map(func(i: int) -> Dictionary: return _pi("j%d" % i, 3, "citrouille géante")), table).replace(Recit.NBSP, " "), "Citrouille géante : 6 joueurs gagnent 3 pièces.")
 	_dit([_pi("a", 4, "floraison")], "Floraison : Léa gagne 4 pièces.")
 	var ev: Dictionary = {"nom": "Floraison", "rappel": "+4 au Port", "repondu": ["a"], "attendus": 4}
 	assert_eq(Recit.rappel_evenement(ev, "a").replace(Recit.NBSP, " "), " Floraison : +4 au Port.")

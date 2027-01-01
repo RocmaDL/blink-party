@@ -37,9 +37,11 @@ const PLACES: readonly (readonly (readonly [number, number])[])[] = [
   [[-0.5, 1], [0.5, 1], [-1, 0], [0, 0], [1, 0]],
   [[0, 2], [-0.5, 1], [0.5, 1], [-1, 0], [0, 0], [1, 0]],
   [[-0.5, 2], [0.5, 2], [-0.5, 1], [0.5, 1], [-1, 0], [0, 0], [1, 0]],
+  [[-0.5, 2], [0.5, 2], [-1.2, 1], [-0.2, 1], [0.8, 1], [-0.8, 0], [0.2, 0], [1.2, 0]],
+  [[-0.8, 2], [0.2, 2], [1.2, 2], [-1.2, 1], [-0.2, 1], [0.8, 1], [-0.8, 0], [0.2, 0], [1.2, 0]],
 ];
 /** Côté d’un pion selon leur nombre. */
-const COTES = [0, 320, 235, 230, 200, 170, 170, 170];
+const COTES = [0, 320, 235, 230, 200, 170, 170, 170, 148, 148];
 
 export function Tele({ vue, etat, maintenant }: PropsMiniJeuTele) {
   const v = lireVue<VueTeleTrait>(vue, ["intro", "jeu", "resultats"]);
@@ -156,7 +158,7 @@ function TeleSalle({ v, joueur, tombe }: { v: VueJeu; joueur: TrouverJoueur; tom
     const affiche = j.joueurId === v.dessinateurId ? undefined : joueur(j.joueurId);
     return affiche ? [{ ...j, affiche }] : [];
   });
-  const places = PLACES[autres.length] ?? PLACES[7]!;
+  const places = PLACES[autres.length] ?? PLACES[9]!;
   const etages = Math.max(0, ...places.map(([, y]) => y));
   const dessin = v.mode === "dessin" ? v : null;
   const essais = dessin?.essais.slice(-3) ?? [];
@@ -164,7 +166,7 @@ function TeleSalle({ v, joueur, tombe }: { v: VueJeu; joueur: TrouverJoueur; tom
   const y = lireTraits(dessin?.traits.slice(-1) ?? [])[0]?.points.at(-1) ?? 0;
   const cherche: Regard = v.mode === "revelation" && tombe ? "decu" : v.mode === "revelation" || (dessin && y < TRAIT_GRILLE / 2) ? "haut-gauche" : "gauche";
   return (
-    <div className="tpt-tele-salle" style={{ "--pion": `${COTES[autres.length] ?? COTES[7]}px`, "--etages": etages } as CSSProperties}>
+    <div className="tpt-tele-salle" style={{ "--pion": `${COTES[autres.length] ?? COTES[9]}px`, "--etages": etages } as CSSProperties}>
       {dessin && (
         <ul className="tpt-tele-essais" aria-label="Dernières réponses">
           {essais.map((e, i) => {

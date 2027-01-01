@@ -1,4 +1,4 @@
-/* Bouton : une paupière à la couleur du joueur, texte à l’encre (4,75:1 au moins pour les huit couleurs), une tranche en bas.
+/* Bouton : une paupière à la couleur du joueur, texte à l’encre (4,75:1 au moins pour les dix couleurs), une tranche en bas.
    À l’appui il s’écrase sur sa base ; relâché, il remonte comme un ressort. */
 .bp-bouton {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--e-3);

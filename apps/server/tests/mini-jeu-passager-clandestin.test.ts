@@ -294,15 +294,15 @@ verifierMiniJeu<VueTelephonePassagerClandestin, string>(passagerClandestin, {
       expect(voter(p, "j3", "j1")).toBeNull();
       expect(new Set(p.finir())).toEqual(new Set(["j1", "j2", "j3"]));
     },
-    "à 8 joueurs, le huitième est attendu, vote et est classé": (t) => {
-      const p = t.partie(8);
-      for (const id of p.joueurs.slice(0, 7)) indice(p, id);
+    "à 10 joueurs, le dixième est attendu, vote et est classé": (t) => {
+      const p = t.partie(10);
+      for (const id of p.joueurs.slice(0, 9)) indice(p, id);
       expect(etape(p)).toBe("indices");
-      expect(indice(p, "j8")).toBeNull();
+      expect(indice(p, "j10")).toBeNull();
       p.avancer(700);
       expect(etape(p)).toBe("vote");
-      expect(vue(p, "j8").candidats).toHaveLength(7);
-      expect(p.finir()).toHaveLength(8);
+      expect(vue(p, "j10").candidats).toHaveLength(9);
+      expect(p.finir()).toHaveLength(10);
     },
   },
 

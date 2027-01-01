@@ -253,8 +253,9 @@ const COTES: Cotes = [
   { taille: 0, ou: [] },
   { taille: 300, ou: [[262, 802]] },
   { taille: 250, ou: [[312, 812], [200, 486]] },
-  { taille: 220, ou: [[378, 800], [142, 858], [240, 472]] },
-  { taille: 206, ou: [[372, 800], [142, 858], [142, 506], [372, 444]] },
+  { taille: 220, ou: [[398, 784], [146, 812], [240, 472]] },
+  { taille: 206, ou: [[376, 800], [146, 858], [146, 506], [376, 444]] },
+  { taille: 190, ou: [[385, 780], [146, 926], [146, 633], [385, 486], [146, 340]] },
 ];
 
 /**
@@ -269,17 +270,18 @@ export function placesDeLaFile(nombre: number, cotes = COTES): Place[] {
   return [...cote(gauche), ...cote(nombre - gauche).reverse().map((p) => ({ ...p, x: LARGE - p.x }))];
 }
 
-/** En s’écartant de la bombe, personne ne sort de l’image, ni le nom de douze lettres sous ses pieds (284 px au plus large). */
-export const BORD = 142;
+/** En s’écartant de la bombe, personne ne sort de l’image, ni le nom de douze lettres sous ses pieds (288 px au plus large). */
+export const BORD = 146;
 
 /** Le duel : les deux derniers face à face, aussi grands l’un que l’autre, la bombe entre eux. `bond` : elle se jette vers celui qui l’a. */
 export const DUEL = { ecart: 630, y: 800, taille: 430, bond: 34 };
 export const placeDuDuel = (aGauche: boolean): Place => ({ x: LARGE / 2 + (aGauche ? -DUEL.ecart : DUEL.ecart), y: DUEL.y, taille: DUEL.taille });
 
-/** Les sautés, couchés au ras de l’écran, de part et d’autre du mot, le premier tout contre lui. `rang` : leur ordre de départ, depuis 0. */
-export const placeCouche = (rang: number): Place => {
-  const x = 330 - 118 * Math.floor(rang / 2);
-  return { x: rang % 2 ? LARGE - x : x, y: 974, taille: 124 };
+/** Les sautés, couchés au ras de l’écran, de part et d’autre du mot, le premier tout contre lui. `rang` : leur ordre de départ, depuis 0 ;
+ * `table` : combien on était au début, pour que le dernier couché reste dans l’image. */
+export const placeCouche = (rang: number, table: number): Place => {
+  const x = 330 - Math.min(118, 330 / Math.max(1, Math.ceil((table - 1) / 2) - 1)) * Math.floor(rang / 2);
+  return { x: rang % 2 ? LARGE - x : x, y: 974, taille: table > 8 ? 104 : 124 };
 };
 
 /** Taille des lettres sur la pancarte : elles la remplissent, et les plus larges (« MON ») se serrent entre les deux mains. */

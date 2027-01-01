@@ -1,6 +1,6 @@
 class_name Quai
 extends Node3D
-## Le lobby : huit places sur un quai à deux étages, devant la fusée. Les joueurs y tombent du ciel.
+## Le lobby : dix places sur un quai à deux étages, devant la fusée. Les joueurs y tombent du ciel.
 ## Le lieu est dans `DecorQuai`, les noms dans `NomsQuai` ; ici, les joueurs : qui est là, où, et comment il arrive.
 
 signal afficher_plateau
@@ -15,6 +15,7 @@ const COULEURS: Dictionary = {
 	"tomate": Color("FF3D2E"), "ciel": Color("7AB4FF"), "pomme": Color("C8F290"),
 	"lilas": Color("9670FF"), "mandarine": Color("FFA114"), "lagon": Color("3FE6E6"),
 	"rose": Color("F7699F"), "lune": Color("F4F1E4"),
+	"canard": Color("1F998B"), "caramel": Color("B28668"),
 }
 const NUIT: Color = Color("0E1652")
 const TRAIT: Color = Color("6D78C8")
@@ -25,19 +26,22 @@ const A_L_ECART: Vector3 = Vector3(600.0, 0.0, 0.0)
 const ECHELLE_PION: float = 1.0
 const TAILLE_ASTRE: float = 1.5           # hauteur et largeur maximales d’un astre, sans l’étirer
 # Caméra : la carte du QR code couvre la gauche de l’écran, la scène est cadrée dans ce qui reste.
-const CIBLE_CAMERA: Vector3 = Vector3(-2.35, 2.08, -1.6)
+const CIBLE_CAMERA: Vector3 = Vector3(-2.62, 2.08, -1.6)
 const PLONGEE_CAMERA: float = 28.0        # degrés
-const DISTANCE_CAMERA: float = 15.8
+const DISTANCE_CAMERA: float = 16.6
 const CHAMP_CAMERA: float = 30.0
 const PORTEE_OMBRES: float = 27.0
-## Deux rangées de quatre, celle du fond plus haut (photo de famille). Les places se remplissent du centre vers les bords,
+## Deux rangées de cinq, celle du fond plus haut (photo de famille). Les places se remplissent du centre vers les bords,
 ## rangée de devant d’abord. Relues sur les ancres `Place_n` de `lobby.glb` (voir tests/test_quai.gd).
 const POSITIONS: Array[Vector3] = [
-	Vector3(-0.965, 0.475, 0.0), Vector3(0.965, 0.475, 0.0),
-	Vector3(-2.90, 0.475, 0.20), Vector3(2.90, 0.475, 0.20),
-	Vector3(-1.085, 1.395, -2.75), Vector3(1.085, 1.395, -2.75),
-	Vector3(-3.25, 1.395, -2.55), Vector3(3.25, 1.395, -2.55),
+	Vector3(0.0, 0.475, 0.0),
+	Vector3(-1.62, 0.475, 0.06), Vector3(1.62, 0.475, 0.06),
+	Vector3(-3.24, 0.475, 0.24), Vector3(3.24, 0.475, 0.24),
+	Vector3(0.0, 1.395, -2.75),
+	Vector3(-1.75, 1.395, -2.70), Vector3(1.75, 1.395, -2.70),
+	Vector3(-3.50, 1.395, -2.54), Vector3(3.50, 1.395, -2.54),
 ]
+const PAR_RANG: int = 5
 const RAYON_PLACE: float = 0.69
 const HAUTEUR_CASQUETTE: float = 0.30     # place laissée à la casquette sous le nom du Capitaine
 const HAUTEUR_CHUTE: float = 9.0
@@ -229,7 +233,7 @@ func _peindre_places() -> void:
 func _poser_nom(id: String) -> void:
 	var pion: Pion = pions[id]
 	var haut: float = float(_tetes.get(id, TAILLE_ASTRE)) + (HAUTEUR_CASQUETTE if id == _capitaine_id else 0.0)
-	noms.poser(id, to_global(_position_place(int(positions[id])) + Vector3.UP * haut * ECHELLE_PION), pion.pseudo, pion.couleur, pion.en_orbite)
+	noms.poser(id, to_global(_position_place(int(positions[id])) + Vector3.UP * haut * ECHELLE_PION), int(positions[id]) / PAR_RANG, pion.pseudo, pion.couleur, pion.en_orbite)
 
 
 ## Le joueur a changé d’astre, de couleur ou de pseudo : le pion suit, avec un petit rebond.

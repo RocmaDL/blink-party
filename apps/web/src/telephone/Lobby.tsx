@@ -3,15 +3,13 @@
 // Le lobby au téléphone. Le Capitaine invite, règle et lance ; les autres attendent, et leur pion guette les arrivées.
 
 import { useContext, useEffect, useRef, useState, type CSSProperties } from "react";
-import { DUREES_MINUTES, JOUEURS_MIN, type ChoixPlateau, type EtatPublic, type JoueurPublic } from "@blink/shared";
+import { DUREES_MINUTES, JOUEURS_MAX, JOUEURS_MIN, type ChoixPlateau, type EtatPublic, type JoueurPublic } from "@blink/shared";
 import { Bouton, Choix, DemandeAction, EcranCentre, Feuille, Icone, Interrupteur, PionJoueur, Presence } from "../composants";
 import { Casquette, coiffe, type Regard } from "../da";
 import { formaterHeure, pluriel } from "../lib/format";
 import { ligneReglagesLobby } from "../lib/lobby";
 import { CHOIX_PLATEAU, nomDuChoix } from "../lib/plateaux";
 import { LienContexte, type Envoyer } from "./commun";
-
-const PLACES = 8;
 
 /** Quelqu’un arrive : mon pion écarquille les yeux, puis les baisse vers lui. Quelqu’un part : il fait la tête. */
 function useGuet(nb: number): Regard | null {
@@ -30,7 +28,7 @@ function useGuet(nb: number): Regard | null {
   return humeur;
 }
 
-/** Les autres, debout sur sept places : quatre, puis trois. Un joueur qui arrive prend la suivante, et rien d’autre ne bouge. Chez le Capitaine (`retirer`), chacun a son nom et une croix. */
+/** Les autres, debout sur neuf places : cinq, puis quatre. Un joueur qui arrive prend la suivante, et rien d’autre ne bouge. Chez le Capitaine (`retirer`), ils sont trois par rangée, chacun avec son nom et une croix. */
 function Equipe({ etat, moi, regard, retirer }: { etat: EtatPublic; moi: JoueurPublic; regard: Regard; retirer?: (joueur: JoueurPublic) => void }) {
   const autres = etat.joueurs.filter((j) => j.id !== moi.id);
   return (
@@ -45,7 +43,7 @@ function Equipe({ etat, moi, regard, retirer }: { etat: EtatPublic; moi: JoueurP
           {retirer && <button type="button" className="lobby-joueur__retirer" aria-label={`Retirer ${j.pseudo}`} onClick={() => retirer(j)}><Icone nom="croix" taille={28} /></button>}
         </li>
       ))}
-      {Array.from({ length: PLACES - etat.joueurs.length }, (_, i) => <li key={i} className="lobby-place lobby-libre" aria-hidden="true" />)}
+      {Array.from({ length: JOUEURS_MAX - etat.joueurs.length }, (_, i) => <li key={i} className="lobby-place lobby-libre" aria-hidden="true" />)}
     </ul>
   );
 }
@@ -74,9 +72,9 @@ export function Attente({ etat, moi, capitaine, envoyer, surInviter }: { etat: E
         note={plateau && `Plateau\u00A0: ${etat.reglages.plateau === "hasard" ? "au hasard" : plateau}`}
         bas={
           <>
-            <p className="sr-only">À bord · {aBord} sur {PLACES}</p>
+            <p className="sr-only">À bord · {aBord} sur {JOUEURS_MAX}</p>
             <Equipe etat={etat} moi={moi} regard="haut" />
-            {aBord < PLACES && <Bouton large variante={peutLancer ? "secondaire" : "principal"} aria-label="Inviter quelqu’un" onClick={(e) => surInviter(e.currentTarget)}>Inviter</Bouton>}
+            {aBord < JOUEURS_MAX && <Bouton large variante={peutLancer ? "secondaire" : "principal"} aria-label="Inviter quelqu’un" onClick={(e) => surInviter(e.currentTarget)}>Inviter</Bouton>}
           </>
         }
       />
@@ -105,12 +103,12 @@ function LobbyCapitaine({ etat, moi, envoyer, surInviter, aBord, peutLancer, enc
         variante="serree"
         regard={regard}
         inerte={!enLigne}
-        titre={<><span className="sr-only">À bord · {aBord} sur {PLACES}</span><span key={aBord} className="bp-chiffre" aria-hidden="true">{aBord} à bord</span></>}
+        titre={<><span className="sr-only">À bord · {aBord} sur {JOUEURS_MAX}</span><span key={aBord} className="bp-chiffre" aria-hidden="true">{aBord} à bord</span></>}
         principal={{ libelle: peutLancer ? "Lancer la partie" : encore, surAppui: () => envoyer("lancer"), desactivee: !peutLancer, appelle: peutLancer }}
       >
         {/* Un bot part tout de suite, une personne après confirmation. */}
         <Equipe etat={etat} moi={moi} regard={peutLancer ? "bas" : "haut"} retirer={(j) => (j.estBot ? retirer(j) : setARetirer(j))} />
-        {aBord < PLACES && (
+        {aBord < JOUEURS_MAX && (
           <div className="lobby-places">
             <Bouton variante="secondaire" taille="compact" icone={<Icone nom="plus" />} aria-label="Ajouter un bot" onClick={() => envoyer("bot:ajouter")}>Bot</Bouton>
             <Bouton variante={peutLancer ? "secondaire" : "principal"} taille="compact" icone={<Icone nom="plus" />} aria-label="Inviter quelqu’un" onClick={(e) => surInviter(e.currentTarget)}>Inviter</Bouton>

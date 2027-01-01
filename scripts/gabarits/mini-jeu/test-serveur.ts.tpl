@@ -211,12 +211,12 @@ verifierMiniJeu<VueTelephone__PASCAL__, number>(__CAMEL__, {
       p.finir();
       expect(p.vue<Tele<"resultats">>("tele").classement).toHaveLength(3);
     },
-    "à 8 joueurs, le huitième est attendu, classé et montré": (t) => {
-      const p = t.partie(8);
-      for (const id of p.joueurs.slice(0, 7)) repondre(p, id, 9);
-      expect(p.vue("tele")).toMatchObject({ etape: "jeu", attendus: ["j8"] });
-      repondre(p, "j8", 0);
-      expect(p.finir()[0]).toBe("j8");
+    "à 10 joueurs, le dixième est attendu, classé et montré": (t) => {
+      const p = t.partie(10);
+      for (const id of p.joueurs.slice(0, 9)) repondre(p, id, 9);
+      expect(p.vue("tele")).toMatchObject({ etape: "jeu", attendus: ["j10"] });
+      repondre(p, "j10", 0);
+      expect(p.finir()[0]).toBe("j10");
     },
   },
 

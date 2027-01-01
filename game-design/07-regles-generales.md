@@ -12,13 +12,15 @@ Le chef choisit 60, 90 ou 120 minutes ; 90 par défaut. Le moteur calcule le no
 - Temps réservé hors manches : 420 s (`duree.ouverture_et_fin_s` : règles, bonus et classement final).
 - Nombre de tours : `arrondi((durée × 60 − 420) / durée d’une manche)`, 6 au moins pour que le plateau ait le temps de s’ouvrir, 12 au plus.
 
-| Durée | 3 joueurs | 4 joueurs | 5 joueurs | 6 joueurs | 7 joueurs | 8 joueurs |
-| --- | --- | --- | --- | --- | --- | --- |
-| 60 min | 7 | 7 | 6 | 6 | 6 | 6 |
-| **90 min** | 11 | 10 | 10 | 9 | 8 | 8 |
-| 120 min | 12 | 12 | 12 | 12 | 11 | 11 |
+| Durée | 3 joueurs | 4 joueurs | 5 joueurs | 6 joueurs | 7 joueurs | 8 joueurs | 9 joueurs | 10 joueurs |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 60 min | 7 | 7 | 6 | 6 | 6 | 6 | 6 | 6 |
+| **90 min** | 11 | 10 | 10 | 9 | 8 | 8 | 8 | 7 |
+| 120 min | 12 | 12 | 12 | 12 | 11 | 11 | 10 | 10 |
 
-(Durées de manche : 453 s, 488 s, 523 s, 558 s, 593 s, 628 s de 3 à 8 joueurs.)
+(Durées de manche : 453 s, 488 s, 523 s, 558 s, 593 s, 628 s, 663 s, 698 s de 3 à 10 joueurs.)
+
+**À neuf et dix joueurs.** Dix joueurs au plus depuis le 1er janvier 2027 (décision de Rocma). Mesuré ce jour-là avec les faux téléphones du simulateur, qui répondent vite : 24 parties de 90 minutes à dix, sur le Potager et Port-Brume, ont fait 7 tours et duré de 70 à 92 minutes, sans anomalie. « Trait pour trait », où chacun dessine une fois, y prend 14 minutes.
 
 La longueur de la partie ne change plus le prix du Blink : 20, 30 puis 40 pièces, le même pour toute la table (`02-economie.md`). Personne n’est pressé et les mini-jeux n’ont pas tous la même longueur : l’heure de fin est une estimation, et le lobby le dit.
 
@@ -86,7 +88,7 @@ Règle du PRD : le rôle passe au joueur connecté depuis le plus longtemps, et
 
 ## Joueur qui arrive en cours de partie
 
-**Permis jusqu’à la fin du tour 3, interdit ensuite** (valeur à tester), tant que la partie compte moins de 8 joueurs et que le chef a coché « Accepter les arrivées ».
+**Permis jusqu’à la fin du tour 3, interdit ensuite** (valeur à tester), tant que la partie compte moins de 10 joueurs et que le chef a coché « Accepter les arrivées ».
 
 | Élément | Règle |
 | --- | --- |

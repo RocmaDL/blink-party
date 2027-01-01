@@ -1,5 +1,5 @@
 // Relecture du 22/12/2026 : un téléphone qui part avant d’avoir choisi son profil garde sa place tant que personne n’en a
-// besoin, puis la rend. Sans cela, le huitième joueur est refusé alors que la télé n’en montre que sept.
+// besoin, puis la rend. Sans cela, le dixième joueur est refusé alors que la télé n’en montre que neuf.
 import { describe, expect, it } from "vitest";
 import { HorlogeSimulee } from "../src/moteur/horloge.js";
 import { Partie } from "../src/moteur/partie.js";
@@ -27,30 +27,30 @@ function lobby(): { partie: Partie; h: HorlogeSimulee; base: () => EtatMoteur; e
 const appareils = (joueurs: { appareilId: string | null }[]): (string | null)[] => joueurs.map((j) => j.appareilId);
 
 describe("place gardée par un téléphone parti avant d’avoir choisi son profil", () => {
-  it("le huitième joueur entre, et l’état enregistré en base suit", () => {
+  it("le dixième joueur entre, et l’état enregistré en base suit", () => {
     const { partie, base, entrer, embarquer } = lobby();
     embarquer("Léa");
     partie.deconnecter(entrer("fantome"));
-    for (let i = 2; i <= 7; i++) embarquer(`J${i}`);
-    expect(partie.etatPublic().joueurs).toHaveLength(7);
+    for (let i = 2; i <= 9; i++) embarquer(`J${i}`);
+    expect(partie.etatPublic().joueurs).toHaveLength(9);
 
     const id = embarquer("Tom");
     expect(partie.etatPublic().joueurs.map((j) => j.id)).toContain(id);
-    expect(partie.s.joueurs).toHaveLength(8);
+    expect(partie.s.joueurs).toHaveLength(10);
     expect(appareils(base().joueurs)).toEqual(appareils(partie.s.joueurs));
     expect(appareils(base().joueurs)).not.toContain("fantome");
-    expect(new Set(partie.s.joueurs.map((j) => j.astre)).size).toBe(8);
-    expect(() => partie.rejoindre("neuvième")).toThrow(/complète/);
+    expect(new Set(partie.s.joueurs.map((j) => j.astre)).size).toBe(10);
+    expect(() => partie.rejoindre("onzième")).toThrow(/complète/);
   });
 
   it("le Capitaine peut ajouter un bot à cette place, et l’état enregistré en base suit", () => {
     const { partie, base, entrer, embarquer } = lobby();
     const capitaine = embarquer("Léa");
     partie.deconnecter(entrer("fantome"));
-    for (let i = 0; i < 7; i++) partie.ajouterBot(capitaine);
-    expect(partie.etatPublic().joueurs).toHaveLength(8);
+    for (let i = 0; i < 9; i++) partie.ajouterBot(capitaine);
+    expect(partie.etatPublic().joueurs).toHaveLength(10);
     expect(appareils(base().joueurs)).not.toContain("fantome");
-    expect(base().joueurs).toHaveLength(8);
+    expect(base().joueurs).toHaveLength(10);
     expect(() => partie.ajouterBot(capitaine)).toThrow(/complète/);
   });
 
@@ -69,12 +69,12 @@ describe("place gardée par un téléphone parti avant d’avoir choisi son prof
     const { partie, entrer, embarquer } = lobby();
     const capitaine = embarquer("Léa");
     partie.deconnecter(entrer("Tom"));
-    for (let i = 2; i <= 8; i++) embarquer(`J${i}`);
+    for (let i = 2; i <= 10; i++) embarquer(`J${i}`);
     expect(() => partie.rejoindre("Tom")).toThrow(/complète/);
     partie.retirerJoueur(capitaine, partie.s.joueurs.at(-1)?.id ?? "");
     expect(partie.rejoindre("Tom")).toMatchObject({ spectateur: false, nouveau: true });
     expect(appareils(partie.s.joueurs).filter((a) => a === "Tom")).toHaveLength(1);
-    expect(new Set(partie.s.joueurs.map((j) => j.id)).size).toBe(8);
+    expect(new Set(partie.s.joueurs.map((j) => j.id)).size).toBe(10);
   });
 
   it("ne retire ni un téléphone encore là, ni un joueur embarqué parti un moment", () => {
@@ -82,9 +82,9 @@ describe("place gardée par un téléphone parti avant d’avoir choisi son prof
     embarquer("Léa");
     entrer("choisit encore");
     partie.deconnecter(embarquer("Zoé"));
-    for (let i = 4; i <= 8; i++) embarquer(`J${i}`);
-    expect(() => partie.rejoindre("neuvième")).toThrow(/complète/);
-    expect(partie.s.joueurs).toHaveLength(8);
+    for (let i = 4; i <= 10; i++) embarquer(`J${i}`);
+    expect(() => partie.rejoindre("onzième")).toThrow(/complète/);
+    expect(partie.s.joueurs).toHaveLength(10);
   });
 
   it("le Capitaine parti garde sa place ; un joueur connecté prend le relais après le délai de grâce", () => {
@@ -92,7 +92,7 @@ describe("place gardée par un téléphone parti avant d’avoir choisi son prof
     const capitaine = embarquer("Léa");
     const second = embarquer("Zoé");
     partie.deconnecter(entrer("fantome"));
-    for (let i = 4; i <= 8; i++) embarquer(`J${i}`);
+    for (let i = 4; i <= 10; i++) embarquer(`J${i}`);
     partie.deconnecter(capitaine);
     embarquer("Tom");
     expect(partie.s.joueurs.map((j) => j.id)).toContain(capitaine);
@@ -107,7 +107,7 @@ describe("place gardée par un téléphone parti avant d’avoir choisi son prof
     const { partie, entrer, embarquer } = lobby();
     partie.deconnecter(entrer("premier"));
     const capitaine = embarquer("Léa");
-    for (let i = 2; i <= 8; i++) embarquer(`J${i}`);
+    for (let i = 2; i <= 10; i++) embarquer(`J${i}`);
     expect(partie.s.capitaineId).toBe(capitaine);
     expect(appareils(partie.s.joueurs)).not.toContain("premier");
   });

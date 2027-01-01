@@ -79,7 +79,7 @@
 .regard--droite .yeux > circle { transform: translate(2.2px, 0); }
 .regard--haut-gauche .yeux > circle { transform: translate(-3.6px, -4px); }
 .regard--haut-droite .yeux > circle { transform: translate(1.8px, -4.2px); }
-/* L’œil fermé pour de bon : du contour de la paupière (77,4 de long, le même pour les huit astres) il ne reste qu’un arc.
+/* L’œil fermé pour de bon : du contour de la paupière (77,4 de long, le même pour les dix astres) il ne reste qu’un arc.
    Il dort (absent, déjà pris) : l’arc du bas, deux fois. Il fait un clin d’œil (bravo) : l’arc du haut, comme un sourire. */
 .regard--dort .pion .paupiere, .regard--clin .pion .paupiere:last-child { animation: none; fill: none; stroke-width: 6.2; stroke-linecap: round; stroke-dasharray: 30.7 46.7; }
 .regard--dort .pion .paupiere { transform: scale(0.68); stroke-dashoffset: -25.35; }

@@ -2,7 +2,7 @@
 // Il ne sait pas écrire : ses légendes viennent d’une réserve, écrite pour chaque modèle (meme-pas-peur-modeles.ts) ou
 // pour le sujet de la manche (meme-pas-peur-contenu.ts). Et il vote comme un bon public : ce qu’un humain tape l’amuse
 // plus que ses propres blagues. Le meilleur mème de la soirée doit venir de la table, pas de la réserve.
-import type { MessageMemePasPeur, SupportMeme, VoteMeme, VueTelephoneMemePasPeur } from "@blink/shared";
+import { JOUEURS_MAX, type MessageMemePasPeur, type SupportMeme, type VoteMeme, type VueTelephoneMemePasPeur } from "@blink/shared";
 import type { AleaMiniJeu, BotMiniJeu, JoueurMiniJeu } from "./contrat.js";
 import { IMAGES, PASSE_PARTOUT, THEMES, type Legende } from "./meme-pas-peur-contenu.js";
 import { MODELES } from "./meme-pas-peur-modeles.js";
@@ -27,8 +27,8 @@ function empreinte(texte: string): number {
 const tient = (legende: Legende, support: SupportMeme): boolean =>
   legende.length <= support.zones.length && legende.every((t, i) => t.length <= (support.zones[i]?.max ?? 0));
 
-/** Nombre de joueurs au plus : chacun a sa part de la réserve, un texte sur huit. */
-const PARTS = 8;
+/** Nombre de joueurs au plus : chacun a sa part de la réserve, un texte sur dix. */
+const PARTS = JOUEURS_MAX;
 
 /** Un mème pour ce bot. Son rang dans la table décide de sa part de la réserve : deux bots n’écrivent pas la même chose. */
 export function memeDeBot(vue: VueEcriture, joueur: JoueurMiniJeu, joueurs: readonly JoueurMiniJeu[], alea: AleaMiniJeu): { choix: number; textes: string[]; adapte: boolean } {
@@ -40,8 +40,9 @@ export function memeDeBot(vue: VueEcriture, joueur: JoueurMiniJeu, joueurs: read
   const depart = empreinte(`${vue.manche.numero}/${vue.manche.theme}/${table.join()}`) + rang;
 
   // Sa légende du sujet se choisit avant de regarder si elle tient : le modèle de chacun ne change pas le partage.
+  // Plus de joueurs que de légendes : les derniers puisent dans leur part de la réserve, personne ne répète.
   const sujet = LEGENDES_DU_THEME.get(vue.manche.theme ?? "");
-  const duSujet = sujet?.[depart % sujet.length];
+  const duSujet = sujet?.[depart % Math.max(sujet.length, table.length)];
   const propres = (LEGENDES_DE.get(support.id) ?? []).filter((l) => tient(l, support));
   const adaptee = duSujet ? (tient(duSujet, support) ? duSujet : undefined) : propres.length > 0 ? alea.choisir(propres) : undefined;
   const parts = Math.floor(PASSE_PARTOUT.length / PARTS) * PARTS;

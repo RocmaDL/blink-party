@@ -156,12 +156,14 @@ function TeleMain({ main, pieces }: { main?: MainPomme; pieces?: number }) {
   );
 }
 
-/** Les pièces sortent du coffre et tombent sur qui les gagne. */
+/** Les pièces sortent du coffre et tombent sur qui les gagne. À neuf et dix, une partie seulement : toutes ensemble, plus de 40 choses bougeraient. */
 function TeleVol({ v, mains }: { v: VueJeuTele; mains: readonly MainPomme[] }) {
+  const gagnants = mains.filter((x) => x.gain > 0).length;
+  const auPlus = v.joueurs.length > 8 ? Math.min(6, Math.max(1, Math.floor(10 / Math.max(1, gagnants)))) : Infinity;
   return (
     <div className="pom-tele-vol" aria-hidden="true">
       {v.joueurs.flatMap(({ joueurId }, i) => {
-        const gain = Math.max(0, mains.find((x) => x.joueurId === joueurId)?.gain ?? 0);
+        const gain = Math.min(auPlus, Math.max(0, mains.find((x) => x.joueurId === joueurId)?.gain ?? 0));
         return Array.from({ length: gain }, (_, k) => (
           <i key={`${joueurId}-${k}`} style={{ "--vers": `${Math.round((1728 * (i + 0.5)) / v.joueurs.length)}px`, "--delai": `${Math.round(200 + k * Math.min(80, 600 / gain))}ms` } as CSSProperties}><DessinPiece /></i>
         ));

@@ -56,7 +56,7 @@ const D = {
   /** Le moteur ne doit jamais couper la dernière révélation. */
   marge: 1_000,
 } as const;
-/** À sept ou huit, si la table met longtemps à choisir, le temps se partage ; personne n’a jamais moins que ça. */
+/** À partir de sept, si la table met longtemps à choisir, le temps se partage ; personne n’a jamais moins que ça. */
 const PLANCHER = { choix: 20_000, dessin: 40_000 } as const;
 const TOUR_MIN_MS = PLANCHER.choix + PLANCHER.dessin + D.revelation;
 /** Ce qu’un choix prend d’habitude : de quoi donner 90 s au premier dessin sans voler le dernier. */
@@ -100,7 +100,7 @@ export const traitPourTrait: ModuleMiniJeu = {
     regleEnUnePhrase: { fr: REGLE },
     rappelEnUnePhrase: { fr: RAPPEL },
     joueursMin: 3,
-    joueursMax: 8,
+    joueursMax: 10,
     manches: 1,
     dureeJeuSecondes: DUREE_JEU_MAX_S,
     dureeMaxSecondes: DUREE_JEU_MAX_S + 30,

@@ -1,7 +1,7 @@
 extends GutTest
 ## L’ordre de passage montre des faces de dé, jamais la valeur en chiffres.
 
-const LONGS: Array[String] = ["Maximilienne", "Bartholomé W", "Anne-Sophie M", "Christophe M", "Wolfgang MMM", "Marie-Hélène", "Jean-Baptiste", "Gwendolinette"]
+const LONGS: Array[String] = ["Maximilienne", "Bartholomé W", "Anne-Sophie M", "Christophe M", "Wolfgang MMM", "Marie-Hélène", "Jean-Baptiste", "Gwendolinette", "Marie-Sophie", "Commandant M"]
 
 var _p: Plateau
 var _demo: DemoPartie
@@ -83,9 +83,9 @@ func test_une_egalite_montre_les_des_de_chacun() -> void:
 	assert_string_contains(_textes(_p.interface._scene), "Égalité")
 
 
-func test_huit_longs_pseudos_tiennent_dans_la_zone_sure() -> void:
-	await _jouer(8, func(i: int) -> int: return 1 + i % 6, false, LONGS)
-	assert_eq(_faces().size(), 8)
+func test_dix_longs_pseudos_tiennent_dans_la_zone_sure() -> void:
+	await _jouer(10, func(i: int) -> int: return 1 + i % 6, false, LONGS)
+	assert_eq(_faces().size(), 10)
 	var cadre: Rect2 = Rect2(_p.interface._scene.position, _p.interface._scene.size)
 	assert_true(Rect2(Vector2.ZERO, _p.interface.taille()).grow(-50.0).encloses(cadre), "le bandeau : %s" % cadre)
 	var places: Array[Rect2] = []

@@ -103,6 +103,13 @@ export function bandes(taille: number, textes: readonly string[], rapport: numbe
   return { largeur, taille: t };
 }
 
+/** La hauteur de ces textes en bandes, marges comprises : une longue légende dépasse son image, et ce qui se pose au-dessus doit la suivre. */
+export function hautDesBandes(taille: number, textes: readonly string[], rapport: number, place: { largeur: number; hauteur: number }): number {
+  if (textes.every((t) => !t)) return 0;
+  const { largeur, taille: t } = bandes(taille, textes, rapport, place);
+  return Math.ceil(textes.reduce((n, texte) => n + lignes(texte, (largeur - 2 * MARGE_BANDES) / t).length, 0) * INTERLIGNE * t + MARGE_BANDES);
+}
+
 /** Coupe un texte en lignes dans `largeur` (en em, sauf `mesurer`), et les équilibre comme `text-wrap: balance`. */
 export function couper(texte: string, largeur: number, mesurer: (t: string) => number = largeurTexte): string[] {
   const larges = lignes(texte, largeur, mesurer);

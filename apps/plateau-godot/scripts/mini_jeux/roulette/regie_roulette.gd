@@ -5,12 +5,12 @@ extends RefCounted
 ## tir retrouve la même image. Le fond de la table est à −Z ; la place libre, devant, est celle du salon.
 
 const FOV: float = 40.0
-## Par nombre de joueurs (de 0 à 8) : demi-ouverture du cercle (degrés), agrandissement de la table, taille des pions,
+## Par nombre de joueurs (de 0 à 10) : demi-ouverture du cercle (degrés), agrandissement de la table, taille des pions,
 ## distance de la caméra.
-const DEMI_ARC: Array[float] = [0.0, 0.0, 52.0, 66.0, 80.0, 90.0, 98.0, 104.0, 108.0]
-const LARGEURS: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.04, 1.10, 1.17, 1.24, 1.31]
-const ECHELLES: Array[float] = [1.42, 1.42, 1.42, 1.42, 1.36, 1.28, 1.2, 1.14, 1.08]
-const RECULS: Array[float] = [12.4, 12.4, 12.4, 12.6, 13.0, 13.5, 14.0, 14.6, 15.2]
+const DEMI_ARC: Array[float] = [0.0, 0.0, 52.0, 66.0, 80.0, 90.0, 98.0, 104.0, 108.0, 111.0, 114.0]
+const LARGEURS: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.04, 1.10, 1.17, 1.24, 1.31, 1.40, 1.49]
+const ECHELLES: Array[float] = [1.42, 1.42, 1.42, 1.42, 1.36, 1.28, 1.2, 1.14, 1.08, 1.04, 1.0]
+const RECULS: Array[float] = [12.4, 12.4, 12.4, 12.6, 13.0, 13.5, 14.0, 14.6, 15.2, 16.0, 16.8]
 const PLONGEE: float = 35.0
 ## Mesures du modèle de la table (`roulette_table.glb`) : bord, dessus, cercle des places.
 const RAYON_TABLE: float = 4.3
@@ -68,12 +68,14 @@ static func place(i: int, n: int, ecart: float = 0.0) -> Vector3:
 	return direction(angle_place(i, n) + ecart) * rayon(n) + Vector3(0, HAUT_TABLE + HAUT_PLACE, 0)
 
 
-## Quand tout se joue sur `sujet`, les autres se poussent le long de la table : personne ne veut être à côté.
+## Quand tout se joue sur `sujet`, les autres se poussent le long de la table : personne ne veut être à côté. À neuf et dix, ils se
+## poussent plus loin, et tous : sinon un voisin passe devant le sujet pendant la visée.
 static func ecart(i: int, sujet: int, n: int) -> float:
 	if i == sujet or n < 3:
 		return 0.0
 	var pas: float = 2.0 * deg_to_rad(_au(DEMI_ARC, n)) / float(n - 1)
-	return signf(float(i - sujet)) * minf(pas * 0.55, 0.32) / float(absi(i - sujet))
+	var loin: float = float(absi(i - sujet))
+	return signf(float(i - sujet)) * (minf(pas * 0.55, 0.32) / loin if n < 9 else minf(pas * 0.8, 0.36) / sqrt(loin))
 
 
 static func place_banc(i: int, n: int) -> Vector3:
@@ -89,7 +91,7 @@ static func _viser(origine: Vector3, cible: Vector3) -> Transform3D:
 ## Toute la table. `approche` : de 0 (large) à 1 (un pas en avant).
 static func ensemble(n: int, approche: float = 0.0) -> Transform3D:
 	var base: Basis = Basis(Vector3.RIGHT, deg_to_rad(-PLONGEE))
-	var vise: Vector3 = Vector3(0, 1.55, -1.15 - 0.12 * float(clampi(n, 3, 8) - 3))
+	var vise: Vector3 = Vector3(0, 1.55, -1.15 - 0.12 * float(clampi(n, 3, 10) - 3))
 	return Transform3D(base, vise + base.z * (_au(RECULS, n) - (1.6 if n < 5 else 0.7) * approche))
 
 

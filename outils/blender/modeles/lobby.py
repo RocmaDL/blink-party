@@ -14,8 +14,8 @@ ICI = pathlib.Path(__file__).resolve().parent
 FINITION = {"occlusion": 0.55, "portee": 1.0, "rayons": 32}
 
 # De gauche à droite. Les numéros suivent l’ordre de remplissage : du centre vers les bords, rangée de devant d’abord.
-DEVANT = [(-2.90, 0.20), (-0.965, 0.0), (0.965, 0.0), (2.90, 0.20)]
-DERRIERE = [(-3.25, -2.55), (-1.085, -2.75), (1.085, -2.75), (3.25, -2.55)]
+DEVANT = [(-3.24, 0.24), (-1.62, 0.06), (0.0, 0.0), (1.62, 0.06), (3.24, 0.24)]
+DERRIERE = [(-3.50, -2.54), (-1.75, -2.70), (0.0, -2.75), (1.75, -2.70), (3.50, -2.54)]
 
 
 def modele(nom):
@@ -29,7 +29,7 @@ def modele(nom):
 def construire():
     s = SceneFondue("lobby")
     ilot = pieces.Ilot(
-        bord=[(-7.0, 1.0), (-4.6, 1.75), (-1.5, 1.95), (1.6, 1.95), (3.35, 1.80), (4.25, 0.85), (4.75, -1.2), (5.45, -3.4), (5.75, -5.6), (4.6, -7.3),
+        bord=[(-7.0, 1.0), (-4.6, 1.75), (-1.5, 1.95), (1.6, 1.98), (3.65, 1.92), (4.75, 0.95), (5.10, -1.2), (5.60, -3.4), (5.75, -5.6), (4.6, -7.3),
               (1.8, -7.9), (-1.2, -7.7), (-4.2, -7.5), (-6.8, -6.2), (-7.6, -3.6), (-7.5, -1.0)],
         bosses=[(-2.6, -6.4, 2.0, 0.45)],
         herbes=[(-1.6, -6.3, 4.4), (-5.4, 0.6, 3.6)])
@@ -42,7 +42,7 @@ def construire():
     s.poser(pieces.escalier(largeur=0.92, pas=0.19), (0, 0, -0.98))
 
     # derrière la rangée du haut, dans les intervalles entre les places : le phare du Blink, puis la fusée et sa tour
-    s.poser(pieces.phare(2.12), sol(0.30, -4.95))
+    s.poser(pieces.phare(2.12), sol(0.88, -4.95))
     s.poser(pieces.pas_de_tir(), (FUSEE[0], 0.08, FUSEE[2]))
     s.poser(pieces.tour(), sol(FUSEE[0] + 1.72, FUSEE[2] - 0.25), 180)
     s.ancre("Fusee", (FUSEE[0], -FUSEE[2], HAUTEUR_FUSEE))

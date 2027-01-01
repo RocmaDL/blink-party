@@ -19,7 +19,7 @@ export interface PropsColline {
   vers?: number;
   /** Ceux qui ont une autre humeur : le gagnant fait un clin d’œil, le perdant la tête. */
   regards?: ReadonlyMap<string, Regard>;
-  /** Un mot au-dessus d’un pion, à la place de sa coche : « +300 », « 32 ». Six signes au plus à huit joueurs. Passer une liste vide dès l’écran d’avant : personne ne change de place quand les mots arrivent. */
+  /** Un mot au-dessus d’un pion, à la place de sa coche : « +300 », « 32 ». Six signes au plus à huit joueurs, moins au-delà. Passer une liste vide dès l’écran d’avant : personne ne change de place quand les mots arrivent. */
   mots?: ReadonlyMap<string, ReactNode>;
   /** Ils hochent la tête, l’un après l’autre : il y a de la musique. */
   danse?: boolean;

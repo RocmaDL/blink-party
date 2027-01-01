@@ -106,7 +106,7 @@ function TeleScene({ v, joueur }: { v: VueJeu; joueur: (id: string) => JoueurAff
   const places = placesDeLaFile(file.length);
   const placer = (j: JoueurSauter): { role: Role; place: Place } => {
     if (souffle && j.joueurId === boum?.joueurId) return { role: "victime", place: VICTIME };
-    if (!debout.includes(j)) return { role: "couche", place: placeCouche(v.joueurs.length - (j.place ?? 0)) };
+    if (!debout.includes(j)) return { role: "couche", place: placeCouche(v.joueurs.length - (j.place ?? 0), v.joueurs.length) };
     if (duel) return { role: "duel", place: placeDuDuel(j === debout[0]) };
     return j === porteur ? { role: "porteur", place: PORTEUR } : { role: "file", place: places[file.indexOf(j)] ?? PORTEUR };
   };

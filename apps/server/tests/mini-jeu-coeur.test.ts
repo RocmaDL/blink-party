@@ -25,7 +25,7 @@ const declarationBase: DeclarationMiniJeu = {
   regleEnUnePhrase: { fr: "Une règle." },
   rappelEnUnePhrase: { fr: "Un rappel." },
   joueursMin: 3,
-  joueursMax: 8,
+  joueursMax: 10,
   dureeJeuSecondes: 300,
   dureeMaxSecondes: 330,
   retourAutorise: true,
@@ -124,7 +124,7 @@ describe("déclaration vérifiée à l’enregistrement", () => {
   it("accepte compte-juste et refuse une déclaration invalide avec un message clair", () => {
     expect(verifierDeclaration(compteJuste.declaration)).toEqual([]);
     expect(verifierDeclaration({ ...declarationBase, joueursMin: 2 })[0]).toMatch(/joueursMin/);
-    expect(verifierDeclaration({ ...declarationBase, joueursMax: 9 })[0]).toMatch(/joueursMax/);
+    expect(verifierDeclaration({ ...declarationBase, joueursMax: 11 })[0]).toMatch(/joueursMax/);
     expect(verifierDeclaration({ ...declarationBase, dureeJeuSecondes: 29 })[0]).toMatch(/dureeJeuSecondes.*trop court/);
     expect(verifierDeclaration({ ...declarationBase, dureeJeuSecondes: 901, dureeMaxSecondes: 930 })[0]).toMatch(/dureeJeuSecondes.*trop long/);
     expect(verifierDeclaration({ ...declarationBase, dureeMaxSecondes: 931 })[0]).toMatch(/dureeMaxSecondes/);

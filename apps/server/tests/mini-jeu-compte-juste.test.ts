@@ -322,13 +322,13 @@ verifierMiniJeu<VueTelephoneCompteJuste, number>(compteJuste, {
       expect(p.classement).toEqual(["j1", "j2", "j3"]);
       expect(p.vue<Tele<"resultats">>("tele").classement).toHaveLength(3);
     },
-    "à 8 joueurs, le huitième est attendu, classé et montré": (t) => {
-      const p = t.partie(8);
-      jouerPot(p, { j1: 9, j2: 9, j3: 9, j4: 9, j5: 9, j6: 9, j7: 9 });
-      expect(p.vue("tele")).toMatchObject({ etape: "saisie", attendus: ["j8"] });
-      p.envoyer("j8", aEcart(p, 0));
-      expect(p.vue<Tele<"revelation">>("tele").reponses[0]).toMatchObject({ joueurId: "j8", gain: 200 });
-      expect(p.vue<Tele<"revelation">>("tele").reponses).toHaveLength(8);
+    "à 10 joueurs, le dixième est attendu, classé et montré": (t) => {
+      const p = t.partie(10);
+      jouerPot(p, { j1: 9, j2: 9, j3: 9, j4: 9, j5: 9, j6: 9, j7: 9, j8: 9, j9: 9 });
+      expect(p.vue("tele")).toMatchObject({ etape: "saisie", attendus: ["j10"] });
+      p.envoyer("j10", aEcart(p, 0));
+      expect(p.vue<Tele<"revelation">>("tele").reponses[0]).toMatchObject({ joueurId: "j10", gain: 200 });
+      expect(p.vue<Tele<"revelation">>("tele").reponses).toHaveLength(10);
     },
   },
 

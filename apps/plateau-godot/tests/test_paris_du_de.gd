@@ -37,7 +37,7 @@ func before_each() -> void:
 	_demo = DemoPartie.new()
 	autofree(_demo)
 	_demo.partie = _p.partie
-	_demo.preparer(_p.donnees, 8)
+	_demo.preparer(_p.donnees, 10)
 	for j: Dictionary in _demo.joueurs:
 		j["pieces"] = 20
 		j["position"] = "P10"
@@ -361,15 +361,15 @@ func test_elles_partent_au_joueur_suivant() -> void:
 	assert_eq(_cartes().rects_paris().size(), 0, "bien avant leurs 2,5 s")
 
 
-## Huit joueurs, huit pastilles, la plus longue série : lisibles, dans l’écran, chacune en face de sa ligne.
-func test_huit_pastilles() -> void:
+## Dix joueurs, dix pastilles, la plus longue série : lisibles, dans l’écran, chacune en face de sa ligne.
+func test_dix_pastilles() -> void:
 	var resultats: Array = []
-	for k: int in range(8):
+	for k: int in range(10):
 		resultats.append(_res("j%d" % (k + 1), 188 if k % 2 == 0 else -188, 208 if k % 2 == 0 else 0, 12, 3 if k % 2 == 0 else 0))
 	await _p.partie.animateur.jouer([_paris(resultats, 40)])
 	await wait_seconds(0.7)
 	var rects: Array[Rect2] = _cartes().rects_paris()
-	assert_eq(rects.size(), 8)
+	assert_eq(rects.size(), 10)
 	var zone: Rect2 = Rect2(Vector2(ZoneEcran.MARGE_X, ZoneEcran.MARGE_HAUT), ZoneEcran.TAILLE_REF - Vector2(ZoneEcran.MARGE_X * 2.0, ZoneEcran.MARGE_HAUT + ZoneEcran.MARGE_BAS))
 	for i: int in range(rects.size()):
 		assert_true(zone.encloses(rects[i]), "dans la zone sûre : %s" % rects[i])

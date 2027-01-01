@@ -156,7 +156,7 @@ static func joueurs(plateau: Plateau, ids: Array, titre: bool = false) -> void:
 	contenir(plateau, points, place, plateau.yaw_pour_case(case_id) if pres else 0.0, 50.0 if pres else plateau.camera.elevation_ensemble_deg, 15.0, 75.0)
 
 
-## La rangée de départ pendant « Qui commence ? » et l’ordre de passage : assez bas pour que le bandeau à huit noms et les
+## La rangée de départ pendant « Qui commence ? » et l’ordre de passage : assez bas pour que le bandeau à dix noms et les
 ## noms des pions tiennent au-dessus des têtes.
 static func rangee_de_depart(plateau: Plateau) -> void:
 	var d: DonneesPlateau = plateau.donnees

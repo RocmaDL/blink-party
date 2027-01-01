@@ -36,7 +36,7 @@ const DUREE_PLI: float = 0.4
 const DUREE_REPLI: float = 0.35
 ## Le classement bouge après le défilement du chiffre : on voit d’abord le gain, ensuite ce qu’il change.
 const ATTENTE_CLASSEMENT: float = 0.9
-## Résultat d’un pari : le temps de lire huit pastilles pendant que le pion marche.
+## Résultat d’un pari : le temps de lire dix pastilles pendant que le pion marche.
 const DUREE_PARI: float = 2.5
 const FONDU_PARI: float = 0.25
 const TAILLE_SERIE: int = 36

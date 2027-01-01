@@ -88,7 +88,7 @@ Mots-clés : bandeau, tour de jeu, à toi, au tour de.
 | `repondu?` | `number` |  | Variante `tous` : combien ont déjà répondu. |
 | `attendus?` | `number` |  | Variante `tous` : combien de réponses on attend. |
 | `consigne?` | `ReactNode` |  | Ce qu’il y a à faire, en quelques mots : « Vise un joueur ». En `attente`, et sur la télé pour `tous`, c’est le texte principal. |
-| `joueurs?` | `readonly JoueurAffiche[]` |  | Télé, variante `tous` : ceux dont on attend la réponse. Leurs pions remplacent les points. À huit au plus. |
+| `joueurs?` | `readonly JoueurAffiche[]` |  | Télé, variante `tous` : ceux dont on attend la réponse. Leurs pions remplacent les points. À dix au plus. |
 | `faits?` | `ReadonlySet<string>` |  | Avec `joueurs` : les identifiants de ceux qui ont répondu. Leur pion saute et prend une coche. |
 
 ```tsx
@@ -436,7 +436,7 @@ Mots-clés : colline, equipe, public, qui a repondu.
 | `regard?` | `Regard` | `"haut"` | Où regardent ceux qui cherchent encore. |
 | `vers?` | `number` |  | Ce que tous regardent, de 0 (bord gauche de l’écran) à 1 (bord droit) : chacun tourne les yeux de son côté. Remplace `regard`. |
 | `regards?` | `ReadonlyMap<string, Regard>` |  | Ceux qui ont une autre humeur : le gagnant fait un clin d’œil, le perdant la tête. |
-| `mots?` | `ReadonlyMap<string, ReactNode>` |  | Un mot au-dessus d’un pion, à la place de sa coche : « +300 », « 32 ». Six signes au plus à huit joueurs. Passer une liste vide dès l’écran d’avant : personne ne change de place quand les mots arrivent. |
+| `mots?` | `ReadonlyMap<string, ReactNode>` |  | Un mot au-dessus d’un pion, à la place de sa coche : « +300 », « 32 ». Six signes au plus à huit joueurs, moins au-delà. Passer une liste vide dès l’écran d’avant : personne ne change de place quand les mots arrivent. |
 | `danse?` | `boolean` | `false` | Ils hochent la tête, l’un après l’autre : il y a de la musique. |
 | `sommet?` | `ReactNode` |  | Ce qu’il y a tout en haut, debout sur la colline, derrière l’équipe : le pot à compter, celui qu’on accuse. La colline monte pour lui. |
 
@@ -738,7 +738,7 @@ Pas pour : Le résultat final avec les rangs (Classement).
 
 Mots-clés : liste de joueurs, joueurs, reponses, repondus.
 
-- `cartes` : Une rangée par joueur, bien lisible. Le choix par défaut, jusqu’à huit joueurs en hauteur sur la télé. Un état et des pastilles sur la même ligne : ajouter `chargee`.
+- `cartes` : Une rangée par joueur, bien lisible. Le choix par défaut, jusqu’à dix joueurs en hauteur sur la télé. Un état et des pastilles sur la même ligne : ajouter `chargee`.
 - `compacte` : Sans fond, plus serrée. À côté d’une grande image ou d’une carte.
 - `rangee` : Les pions seuls, côte à côte, avec une coche. Quand l’image doit garder toute la place.
 

@@ -1,7 +1,7 @@
 """Le podium de la fin de partie : trois marches chiffrées sous une arche d’ampoules, et une terrasse pour les autres.
 
 L’avant regarde la caméra (−Y). Le haut du plateau des marches est à z = 0, la terrasse 1,7 m plus bas : personne ne
-cache personne. Les pseudos et les scores sont écrits par Godot sur les ancres « Plaque_n » et « Nom_n ».
+cache personne. Les pseudos et les scores sont écrits par Godot sur les ancres « Plaque_n » et « Noms ».
 Aucun jaune : le doré arrive avec l’œil, au-dessus du gagnant.
 """
 import math
@@ -13,7 +13,6 @@ LARGE, PROFOND = 3.8, 2.8
 # rang : (x, hauteur de la marche, hauteur du chiffre, teinte du dessus)
 MARCHES = {1: (0.0, 3.95, 1.10, "store"), 2: (-3.95, 3.25, 0.85, "ciel"), 3: (3.95, 2.75, 0.70, "boutique")}
 TERRASSE = -1.7
-PAS_AUTRES = 3.35
 
 
 def ovale(rx, ry, n=44, e=3.2):
@@ -61,11 +60,8 @@ def construire():
     m.sphere(1.9, "store", position=(15.6, 12.0, 9.3), cotes=22, etages=12)
     m.sphere(1.15, "chaos", position=(18.2, 14.0, 2.6), cotes=18, etages=10)
     m.sphere(0.7, "boutique", position=(12.6, 14.0, 5.0), cotes=14, etages=8)
-    # terrasse : cinq pastilles pour les rangs 4 à 8
-    for i in range(5):
-        x = (i - 2) * PAS_AUTRES
-        m.revolution([(0, 0), (0.82, 0), (0.86, 0.05), (0.86, 0.10), (0.80, 0.15), (0, 0.15)], "brume", position=(x, -3.2, TERRASSE - 0.02), cotes=24)
-        m.ancre("Autre_%d" % i, (x, -3.2, TERRASSE + 0.13))
-        m.ancre("Nom_%d" % i, (x, -4.75, TERRASSE))
+    # terrasse : le milieu du rang des autres, et de leurs noms ; Godot y pose une « podium_pastille » par joueur
+    m.ancre("Autres", (0, -3.2, TERRASSE))
+    m.ancre("Noms", (0, -4.75, TERRASSE))
     m.ancre("Oeil", (0, 0, MARCHES[1][1] + 3.40))
     return m

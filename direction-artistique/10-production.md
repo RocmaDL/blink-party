@@ -13,7 +13,7 @@ Légende : **fait** = livré dans `assets/` ou `system/` ; effort en heures po
 | Tokens CSS et JSON, polices locales, composants de base | fait (`system/`) | 1 h d’intégration dans Next.js | Rocma |
 | Logo (empilé, horizontal, petit, mono, symbole, favicon) | fait | aucun | personne |
 | Blink ouvert, fermé, animation CSS | fait | 2 h pour l’animation en Pixi | front |
-| 8 pions (SVG à `currentColor` + 8 paires colorées) | fait | 2 h : feuille de sprites et clignement en Pixi | front |
+| 10 pions (SVG à `currentColor` + 10 paires colorées) | fait | 2 h : feuille de sprites et clignement en Pixi | front |
 | 6 cases (bleue, rouge, Blink, Station, Chaos, générique) | fait | 1 h : feuille de sprites | front |
 | Pièce, dés de 1 à 6 | fait | aucun | personne |
 | Ciel (tuile raccordable) | fait | aucun | personne |

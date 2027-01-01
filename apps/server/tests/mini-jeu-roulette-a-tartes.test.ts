@@ -560,9 +560,9 @@ verifierMiniJeu<VueTelephoneRoulette, ReponseRoulette>(rouletteATartes, {
       expect(p.finir()).toHaveLength(3);
       expect(p.vue<Tele<"resultats">>("tele").classement).toHaveLength(3);
     },
-    "à 8 joueurs : deux vies, et le tir attend le pari du huitième": (t) => {
-      const p = t.partie(8);
-      expect(tele(p).joueurs.map((x) => x.vies)).toEqual(Array(8).fill(2));
+    "à 10 joueurs : deux vies, et le tir attend le pari du dixième": (t) => {
+      const p = t.partie(10);
+      expect(tele(p).joueurs.map((x) => x.vies)).toEqual(Array(10).fill(2));
       jusquaChoix(p);
       const { actifId } = tele(p);
       const dernier = p.joueurs.filter((id) => id !== actifId).at(-1)!;
@@ -571,8 +571,8 @@ verifierMiniJeu<VueTelephoneRoulette, ReponseRoulette>(rouletteATartes, {
       expect(tele(p).mode).toBe("choix");
       parier(p, dernier, "tarte");
       expect(tele(p).mode).toBe("tir");
-      expect(tele(p).parieurs).toHaveLength(7);
-      expect(p.couper()).toHaveLength(8);
+      expect(tele(p).parieurs).toHaveLength(9);
+      expect(p.couper()).toHaveLength(10);
     },
   },
 
@@ -953,16 +953,16 @@ describe("roulette à tartes : durée et équilibre", () => {
     expect(pire).toBeLessThanOrEqual(15_000);
   });
 
-  it("200 parties de bots, de 3 à 8 joueurs : 2 min 30 environ à quatre, 6 au plus à huit", { timeout: 60_000 }, () => {
+  it("200 parties de bots, de 3 à 10 joueurs : 2 min 30 environ à quatre, 7 au plus à dix", { timeout: 60_000 }, () => {
     const parTable = new Map<number, { premierEnHaut: number; premiers: number; debutant: number }>();
     const durees = new Map<number, number[]>();
     let surSoi = 0;
     let tirs = 0;
-    for (let i = 0; i < 204; i++) {
-      const n = 3 + (i % 6);
+    for (let i = 0; i < 208; i++) {
+      const n = 3 + (i % 8);
       const p = jouer(n, (i + 1) * 7919);
       expect(p.temps, `${n} joueurs, partie ${i}`).toBeGreaterThanOrEqual(60_000);
-      expect(p.temps, `${n} joueurs, partie ${i}`).toBeLessThanOrEqual(360_000);
+      expect(p.temps, `${n} joueurs, partie ${i}`).toBeLessThanOrEqual(n <= 8 ? 360_000 : 420_000);
       durees.set(n, [...(durees.get(n) ?? []), p.temps]);
       const s = parTable.get(n) ?? { premierEnHaut: 0, premiers: 0, debutant: 0 };
       const premier = verdicts(p).find((v) => v.elimine)?.cibleId;

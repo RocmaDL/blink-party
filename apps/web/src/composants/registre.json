@@ -185,7 +185,7 @@
           "nom": "joueurs",
           "type": "readonly JoueurAffiche[]",
           "requis": false,
-          "role": "Télé, variante `tous` : ceux dont on attend la réponse. Leurs pions remplacent les points. À huit au plus."
+          "role": "Télé, variante `tous` : ceux dont on attend la réponse. Leurs pions remplacent les points. À dix au plus."
         },
         {
           "nom": "faits",
@@ -1306,7 +1306,7 @@
           "nom": "mots",
           "type": "ReadonlyMap<string, ReactNode>",
           "requis": false,
-          "role": "Un mot au-dessus d’un pion, à la place de sa coche : « +300 », « 32 ». Six signes au plus à huit joueurs. Passer une liste vide dès l’écran d’avant : personne ne change de place quand les mots arrivent."
+          "role": "Un mot au-dessus d’un pion, à la place de sa coche : « +300 », « 32 ». Six signes au plus à huit joueurs, moins au-delà. Passer une liste vide dès l’écran d’avant : personne ne change de place quand les mots arrivent."
         },
         {
           "nom": "danse",
@@ -2197,7 +2197,7 @@
         "telephone"
       ],
       "variantes": {
-        "cartes": "Une rangée par joueur, bien lisible. Le choix par défaut, jusqu’à huit joueurs en hauteur sur la télé. Un état et des pastilles sur la même ligne : ajouter `chargee`.",
+        "cartes": "Une rangée par joueur, bien lisible. Le choix par défaut, jusqu’à dix joueurs en hauteur sur la télé. Un état et des pastilles sur la même ligne : ajouter `chargee`.",
         "compacte": "Sans fond, plus serrée. À côté d’une grande image ou d’une carte.",
         "rangee": "Les pions seuls, côte à côte, avec une coche. Quand l’image doit garder toute la place."
       },

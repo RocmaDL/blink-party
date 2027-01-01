@@ -194,7 +194,7 @@ function SceneFilants({ etat, journal, maintenant, parLePlateau }: { etat: EtatP
 // ---------- Podium ----------
 
 /** Du premier au huitième : assez pour voir l’ordre d’un coup, sans jamais manger le nom du premier (px). */
-const HAUTEURS = [330, 262, 234, 214, 200, 188, 180, 174];
+const HAUTEURS = [330, 262, 234, 214, 200, 188, 180, 174, 169, 165];
 
 /** Le podium est joué en 3D par Godot (`scene_podium.gd`), avec sa fanfare : la page n’en garde alors que le texte, pour
  * les lecteurs d’écran. Sans Godot, elle l’affiche elle-même. */
@@ -235,7 +235,7 @@ export function Podium({ etat, urlPublique, plateauPret = false }: { etat: EtatP
             // Le premier au milieu, puis un à gauche, un à droite : une montagne, et tout le monde regarde son sommet.
             const cote = k === 0 ? 0 : k % 2 === 1 ? -(k + 1) / 2 : k / 2;
             return (
-              <li key={j.id} className={`marche${k === 0 ? " marche--premiere" : ""}${deuxLignes && (cote + rangs.length) % 2 === 0 ? " marche--basse" : ""}`} style={{ ...surPied(j), "--haut": `${HAUTEURS[k] ?? 174}px`, "--k": k, order: cote } as CSSProperties}>
+              <li key={j.id} className={`marche${k === 0 ? " marche--premiere" : ""}${deuxLignes && (cote + rangs.length) % 2 === 0 ? " marche--basse" : ""}${["", " marche--milieu", " marche--fond"][(cote + 9) % 3]}`} style={{ ...surPied(j), "--haut": `${HAUTEURS[k] ?? 165}px`, "--k": k, order: cote } as CSSProperties}>
                 {!plateauPret && <span aria-hidden="true" className="marche__pion"><PionJoueur joueur={j} regard={k === 0 ? "clin" : cote < 0 ? "haut-droite" : "haut-gauche"} delai={(k * 0.37) % 1} /></span>}
                 <span className="marche__barre">
                   <b className="marche__bloc">{c.rang}</b>

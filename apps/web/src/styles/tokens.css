@@ -62,11 +62,11 @@
   --d-brume-port: #BFD8CF; /* les perles du chemin, sur la petite carte */
 
   /* ------------------------------------------------------------------
-     2. Les 8 couleurs de joueur (ordre d’attribution par défaut)
+     2. Les 10 couleurs de joueur (ordre d’attribution par défaut)
      Les mêmes que les pions 3D. Texte à l’encre dessus : ≥ 4,75:1, jamais
      de blanc (3,5:1 sur tomate, 1,3:1 sur lagon).
-     ΔE00 minimal entre deux joueurs : 20,8 en vision normale,
-     12,6 protanopie, 11,9 deutéranopie, 10,0 tritanopie (Machado 2009).
+     ΔE00 minimal entre deux joueurs : 20,6 en vision normale,
+     11,9 protanopie, 11,9 deutéranopie, 10,0 tritanopie (Machado 2009).
      Chaque couleur va avec une forme d’astre unique : la couleur seule
      ne doit jamais porter l’information.
      ------------------------------------------------------------------ */
@@ -78,6 +78,8 @@
   --j-lagon: #3FE6E6;
   --j-rose: #F7699F;
   --j-lune: #F4F1E4;
+  --j-canard: #1F998B;
+  --j-caramel: #B28668;
   --j-lune-fond: #DDD6BD;   /* le même en grand aplat, sur son téléphone : #F4F1E4 se confond avec le papier */
 
   /* ------------------------------------------------------------------

@@ -1,11 +1,11 @@
-// Vues d’exemple du « Blind test » pour /apercu : trois et huit joueurs, chaque moment de la télé et du téléphone ; puis les cas qui débordent.
+// Vues d’exemple du « Blind test » pour /apercu : trois et dix joueurs, chaque moment de la télé et du téléphone ; puis les cas qui débordent.
 import { ASTRES, COULEURS, type Couleur, type EtatPublic, type VueTeleBlindTest, type VueTelephoneBlindTest } from "@blink/shared";
 import { etatMiniJeu, joueurs, privePour } from "./fixtures";
 import type { ScenarioTel, ScenarioTele } from "./scenarios";
 
-const PSEUDOS = ["Maximilienne", "Tom", "Anne-Sophie!", "Wilhelmina M", "Léa", "Konstantinos", "Mohammed-Ali", "Bot Orion"];
+const PSEUDOS = ["Maximilienne", "Tom", "Anne-Sophie!", "Wilhelmina M", "Léa", "Konstantinos", "Mohammed-Ali", "Bot Orion", "Marie-Pierre", "Jean-Baptist"];
 
-export function etatBlind(sous: "intro" | "jeu" | "resultats", n = 8): EtatPublic {
+export function etatBlind(sous: "intro" | "jeu" | "resultats", n = 10): EtatPublic {
   const base = etatMiniJeu(sous);
   const js = PSEUDOS.slice(0, n).map((pseudo, i) => ({ ...joueurs()[i % 6]!, id: `j${i + 1}`, pseudo, astre: ASTRES[i]!, couleur: (Object.keys(COULEURS) as Couleur[])[i]!, estBot: i === 7, connecte: true }));
   return { ...base, joueurs: js, classement: js.map((j) => j.id), miniJeu: base.miniJeu && { ...base.miniJeu, id: "blind-test", nom: "Blind test", regle: "Écris le titre, l’artiste, ou les deux\u00a0: plus tu es rapide, plus ça rapporte." } };
@@ -35,16 +35,16 @@ type Saisie = Extract<VueTelephoneBlindTest, { etape: "saisie" }>;
 
 /** `depuis` : musique déjà jouée, en ms. L’extrait est absent : l’aperçu montre l’écran sans aller chercher de son. */
 function ecoute(n: number, combien: number, surcharge: Partial<Ecoute> = {}): Ecoute {
-  const trouves = [trouve(true, true), trouve(true, false), trouve(false, false), trouve(false, true), trouve(false, false), trouve(true, true), trouve(false, false), trouve(true, false)];
+  const trouves = [trouve(true, true), trouve(true, false), trouve(false, false), trouve(false, true), trouve(false, false), trouve(true, true), trouve(false, false), trouve(true, false), trouve(false, true), trouve(false, false)];
   return {
     etape: "ecoute", ...tour, ...temps(9_000), extrait: { url: "", debutA: Date.now() + 60_000 }, attendus: n, complets: 2, indicesTotal: 3, secours: indices, pas: [], prochainExtrait: null,
     indices: indices.slice(0, combien), joueurs: Array.from({ length: n }, (_, i) => ({ joueurId: `j${i + 1}`, trouve: trouves[i]! })), ...surcharge,
   };
 }
 
-export function vuesTeleBlind(n = 8): Record<"intro" | "annonce" | "ecoute" | "film" | "entrainement" | "revelation" | "revelationFilm" | "classement" | "resultats", VueTeleBlindTest> {
-  const points = [934, 450, 0, 412, 0, 880, 0, 395].slice(0, n);
-  const pointsManche = points.map((p, i) => ({ joueurId: `j${i + 1}`, points: p, trouve: ecoute(8, 0).joueurs[i]!.trouve })).sort((a, b) => b.points - a.points);
+export function vuesTeleBlind(n = 10): Record<"intro" | "annonce" | "ecoute" | "film" | "entrainement" | "revelation" | "revelationFilm" | "classement" | "resultats", VueTeleBlindTest> {
+  const points = [934, 450, 0, 412, 0, 880, 0, 395, 310, 0].slice(0, n);
+  const pointsManche = points.map((p, i) => ({ joueurId: `j${i + 1}`, points: p, trouve: ecoute(10, 0).joueurs[i]!.trouve })).sort((a, b) => b.points - a.points);
   const scores = points.map((p, i) => ({ joueurId: `j${i + 1}`, score: p * 7 + 1_210 })).sort((a, b) => b.score - a.score);
   return {
     intro: { etape: "intro", regle: "", rappel: false, manches: 12, categories: ["Années 80", "Film", "Rap français", "Années 2010"], prochainExtrait: null },
@@ -70,7 +70,7 @@ const casesFilm = (nom: string | null, bonus: string | null): Saisie["cases"] =>
 
 /** Le téléphone de quelqu’un qui cherche. */
 function saisie(surcharge: Partial<Saisie> = {}): Saisie {
-  return { etape: "saisie", ...tour, ...temps(16_000), cases: cases(null, null), complet: false, points: 0, dernier: null, essais: 0, indices: [], exemple: "Zaz Je veux", pas: [], attendus: 8, complets: 2, ...surcharge };
+  return { etape: "saisie", ...tour, ...temps(16_000), cases: cases(null, null), complet: false, points: 0, dernier: null, essais: 0, indices: [], exemple: "Zaz Je veux", pas: [], attendus: 10, complets: 2, ...surcharge };
 }
 
 export function vuesTelephoneBlind(): Record<"intro" | "annonce" | "saisie" | "indices" | "presque" | "rate" | "moitie" | "tout" | "film" | "entrainement" | "revelation" | "classement" | "resultats", VueTelephoneBlindTest> {
@@ -103,11 +103,11 @@ const son = (nom: string) => ({ url: `/son/${nom}.ogg`, debutA: Date.now() });
 export const scenariosBlind: Record<string, ScenarioTele | ScenarioTel> = Object.fromEntries([
   ...Object.entries({
     intro: ["intro", () => vuesTeleBlind().intro],
-    son: ["jeu", () => ecoute(8, 1, { extrait: son("couche_potager") })],
-    panne: ["jeu", () => ecoute(8, 1, { extrait: son("absent") })],
-    longue: ["jeu", () => ecoute(8, 3, { categorie: { ...chanson, nom: "Années 60 et 70" }, manche: 11, indices: indicesLongs, joueurs: ecoute(8, 0).joueurs.map((j, i) => ({ ...j, trouve: trouve(i === 5, true) })) })],
-    "reponse-longue": ["jeu", () => ({ ...(vuesTeleBlind().revelationFilm as Revelation), morceau: { ...amelie, pochette: "/icones/icone-512.png" }, pointsManche: ecoute(8, 0).joueurs.map((j, i) => ({ ...j, points: 1_180 - i * 9 })) })],
-    "reponse-personne": ["jeu", () => ({ ...(vuesTeleBlind().revelation as Revelation), morceau: { oeuvre: null, titre: "Aimer", artiste: trio, annee: 2000, pochette: "/icones/absente.png" }, pointsManche: ecoute(8, 0).joueurs.map((j) => ({ ...j, points: 0, trouve: trouve(false, false) })) })],
+    son: ["jeu", () => ecoute(10, 1, { extrait: son("couche_potager") })],
+    panne: ["jeu", () => ecoute(10, 1, { extrait: son("absent") })],
+    longue: ["jeu", () => ecoute(10, 3, { categorie: { ...chanson, nom: "Années 60 et 70" }, manche: 11, indices: indicesLongs, joueurs: ecoute(10, 0).joueurs.map((j, i) => ({ ...j, trouve: trouve(i === 5, true) })) })],
+    "reponse-longue": ["jeu", () => ({ ...(vuesTeleBlind().revelationFilm as Revelation), morceau: { ...amelie, pochette: "/icones/icone-512.png" }, pointsManche: ecoute(10, 0).joueurs.map((j, i) => ({ ...j, points: 1_180 - i * 9 })) })],
+    "reponse-personne": ["jeu", () => ({ ...(vuesTeleBlind().revelation as Revelation), morceau: { oeuvre: null, titre: "Aimer", artiste: trio, annee: 2000, pochette: "/icones/absente.png" }, pointsManche: ecoute(10, 0).joueurs.map((j) => ({ ...j, points: 0, trouve: trouve(false, false) })) })],
     egalite: ["resultats", () => ({ ...(vuesTeleBlind().resultats as Extract<VueTeleBlindTest, { etape: "resultats" }>), issue: { gagnant: true, departage: "À égalité\u00a0: le plus de titres, puis d’artistes, puis le plus rapide, puis le sort." } })],
   } satisfies Record<string, ["intro" | "jeu" | "resultats", () => VueTeleBlindTest]>).map(([nom, [sous, vue]]): [string, ScenarioTele] => [`tele-blind-${nom}`, { type: "tele", titre: `Télé : Blind test, ${nom.replaceAll("-", " ")}`, etat: () => etatBlind(sous), vue }]),
   ...Object.entries({

@@ -9,6 +9,8 @@ export const NOM_ASTRE: Record<Astre, string> = {
   nuage: "Nuage",
   satellite: "Satellite",
   fusee: "Fusée",
+  soucoupe: "Soucoupe",
+  ballon: "Ballon",
 };
 
 export const NOM_COULEUR: Record<Couleur, string> = {
@@ -20,6 +22,8 @@ export const NOM_COULEUR: Record<Couleur, string> = {
   lagon: "Lagon",
   rose: "Rose",
   lune: "Lune",
+  canard: "Canard",
+  caramel: "Caramel",
 };
 
 export interface InfoObjet {

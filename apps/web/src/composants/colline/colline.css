@@ -12,6 +12,8 @@
 /* Un mot au-dessus de la tête : tout le monde se serre dans la zone sûre. Qui a joué bondit, retombe, et le mot saute à sa place. */
 .bp-colline--mots .bp-colline__equipe { inset: 0 var(--e-9); }
 .bp-colline--mots:has(> ul > :nth-child(7)) .bp-colline__joueur { --pion: 188px; --mot: 56px; }
+.bp-colline:has(> ul > :nth-child(9)) .bp-colline__joueur { --pion: 180px; }
+.bp-colline--mots:has(> ul > :nth-child(9)) .bp-colline__joueur { --pion: 166px; --mot: 50px; }
 .bp-colline__mot { position: absolute; left: 50%; bottom: calc(100% + 2px); translate: -50% 0; font: 800 var(--mot, var(--tv-chiffre))/1 var(--police-titre); white-space: nowrap; transform-origin: 50% 100%; animation: bp-saute 520ms calc(540ms + var(--delai) / 4) var(--courbe-ressort) backwards; }
 .bp-colline__joueur--fait.bp-colline__joueur--mot > .bp-pion-joueur { translate: none; animation: bp-colline-respire 1.7s var(--delai) ease-in-out infinite alternate, bp-colline-bond 700ms calc(100ms + var(--delai) / 4) backwards; }
 

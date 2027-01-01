@@ -92,8 +92,8 @@ const D = {
   /** Entre deux vues de la même bombe : jamais plus de 7 par seconde et par écran. */
   debit: 150,
 } as const;
-/** Mèche moyenne d’une bombe, en ms, selon le nombre de joueurs au départ : 3, 4, 5, 6, 7, 8. Ce qui la chauffe, sans mot ni hésitation. */
-const MECHE_MOYENNE = [66_000, 66_000, 60_000, 56_000, 54_000, 52_000] as const;
+/** Mèche moyenne d’une bombe, en ms, selon le nombre de joueurs au départ, de 3 à 10. Ce qui la chauffe, sans mot ni hésitation. */
+const MECHE_MOYENNE = [66_000, 66_000, 60_000, 56_000, 54_000, 52_000, 49_000, 46_000] as const;
 /** La première bombe dure plus que la moyenne, la dernière moins. */
 const RESSERRE = 0.4;
 /** Ce que chaque mot ajoute à la chaleur, en plus du temps qui passe ; et ce qu’y ajoute chaque mot du combo. */
@@ -146,7 +146,7 @@ export const caVaSauter: ModuleMiniJeu = {
     regleEnUnePhrase: { fr: REGLE },
     rappelEnUnePhrase: { fr: RAPPEL },
     joueursMin: 3,
-    joueursMax: 8,
+    joueursMax: 10,
     manches: 1,
     dureeJeuSecondes: DUREE_JEU_S,
     dureeMaxSecondes: DUREE_JEU_S + 30,
@@ -383,7 +383,7 @@ export const caVaSauter: ModuleMiniJeu = {
     // ─── Déroulement ──────────────────────────────────────────────────────────────────────────────────────────────
     const allumer = (): void => {
       const t = maintenant();
-      const moyenne = (MECHE_MOYENNE[Math.min(cercle.length, 8) - 3] ?? MECHE_MOYENNE[0]) * echelle;
+      const moyenne = (MECHE_MOYENNE[cercle.length - 3] ?? MECHE_MOYENNE[0]) * echelle;
       const tiree = moyenne * entre(1 + RESSERRE, 1 - RESSERRE, avancee()) * (0.75 + 0.5 * hasard());
       // Une table très lente : les bombes restantes se partagent ce qui reste, pour que le moteur ne coupe jamais la partie.
       const restantes = debout().length - 1;

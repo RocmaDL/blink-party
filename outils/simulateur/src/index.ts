@@ -11,7 +11,7 @@ import { Controle, type Resume } from "./controle.js";
 import { FausseTele, MODES_TELE, type ModeTele } from "./tele.js";
 import { FauxTelephone, type Caractere, type Liaison } from "./telephone.js";
 
-const PSEUDOS = ["Zigzagueur", "Biscotte", "Patapouf", "Cosmonaute", "Cornichon", "Poulpito", "Chaussette", "Pistache"];
+const PSEUDOS = ["Zigzagueur", "Biscotte", "Patapouf", "Cosmonaute", "Cornichon", "Poulpito", "Chaussette", "Pistache", "Turlututu", "Macaron"];
 const PORT_ESSAI = 2777;
 
 const CHOIX_PLATEAU: readonly ChoixPlateau[] = [...PLATEAUX_PROPOSES, "hasard"];

@@ -27,7 +27,7 @@ func after_all() -> void:
 func before_each() -> void:
 	_p.partie.animateur.interrompre()
 	var liste: Array = []
-	for i: int in range(8):
+	for i: int in range(10):
 		liste.append({"id": "j%d" % (i + 1), "pseudo": "Joueur %d" % (i + 1), "astre": Astres.ASTRES[i], "couleur": Plateau.COULEURS_JOUEUR.keys()[i], "pieces": 0, "blinks": 0})
 	_p.creer_joueurs(liste)
 	_p.navettes.afficher_ouvertes(NAVETTES, false)

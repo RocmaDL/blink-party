@@ -38,7 +38,7 @@ export function lancerDeOrdre(p: Partie, j: JoueurEtat): void {
 /**
  * Durée prévue de la révélation du dé d’ordre pour N joueurs (millisecondes). Ordre définitif : le dé, une valeur par
  * joueur (`ordre_par_joueur` chacune), puis la liste « 1. Léa, 2. Tom… » (`ordre_liste`). Égalité (`ordre: []`) : le dé,
- * les valeurs, puis l’annonce des ex æquo (`annonce_joueur`). À 8 joueurs : 1,5 + 5,6 + 3 = 10,1 s (< 12 s).
+ * les valeurs, puis l’annonce des ex æquo (`annonce_joueur`). À 10 joueurs : 1,5 + 7 + 3 = 11,5 s (< 12 s).
  */
 export function dureeRevelationOrdreMs(nbJoueurs: number, egalite: boolean): number {
   const valeurs = nbJoueurs * dureeMs("ordre_par_joueur");

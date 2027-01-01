@@ -85,7 +85,8 @@
 
   function animations(reduites) {
     const p = [];
-    const actives = document.getAnimations().filter((a) => a.playState === "running" && a.effect?.target && visible(a.effect.target));
+    // `progress` vaut null tant que l’animation attend son délai : la paupière d’un pion ne bouge pas entre deux clignements.
+    const actives = document.getAnimations().filter((a) => a.playState === "running" && a.effect?.target && a.effect.getComputedTiming().progress !== null && visible(a.effect.target));
     const permises = new Set(["transform", "opacity", "scale", "rotate", "translate", "offset", "computedOffset", "easing", "composite"]);
     for (const a of actives) {
       const autres = Object.keys(a.effect.getKeyframes()[0] ?? {}).filter((k) => !permises.has(k));

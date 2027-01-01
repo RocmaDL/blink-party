@@ -37,8 +37,8 @@ def en_ligne(ids, a, b):
 
 
 def rangee(x, y, z, fleche=0.4):
-    """Les huit places de départ, à 1,8 m l’une de l’autre, sur un arc dont les bouts reviennent vers le plateau."""
-    ecarts = [-6.3 + 1.8 * i for i in range(8)]
+    """Les dix places de départ, à 1,8 m l’une de l’autre, sur un arc dont les bouts reviennent vers le plateau."""
+    ecarts = [-8.1 + 1.8 * i for i in range(10)]
     return [{"x": round(x + e, 2), "y": round(y + fleche * (e / 6.3) ** 2, 2), "z": z} for e in ecarts]
 
 
@@ -149,7 +149,7 @@ def potager():
          # À reculons, après un Demi-tour.
          "P11>P10": "Route principale", "P11>CE2": "Vers la Clairière",
          "P17>P16": "Route principale", "P17>CO2": "Vers la Clairière"},
-        fleche=0.25,  # estrade presque droite : ses bouts restent à plus de 3 m du rond
+        fleche=0.1,  # estrade presque droite : ses bouts restent à plus de 3 m du rond
     )
 
 
@@ -339,7 +339,7 @@ def apercu(plateau, dossier):
     # Place de départ, avec l’arche derrière.
     for place in places:
         disque(place, 0.72, "#6D78C8")
-    arche = ((places[3]["x"] + places[4]["x"]) / 2, places[3]["y"] - 2.15)
+    arche = ((places[4]["x"] + places[5]["x"]) / 2, places[4]["y"] - 2.15)
     dessin.rounded_rectangle([*px((arche[0] - 3.4, arche[1] - 0.35)), *px((arche[0] + 3.4, arche[1] + 0.35))], radius=int(0.3 * k), fill=LAMPE)
     texte(arche, "DÉPART", 0.62, NUIT)
     for quai in quais:

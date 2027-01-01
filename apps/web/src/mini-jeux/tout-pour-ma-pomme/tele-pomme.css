@@ -5,7 +5,7 @@
 .pom-tele-intro b { display: block; font: 800 42px/1.05 var(--police-titre); text-wrap: balance; }
 .pom-tele-intro__mains { display: flex; font-size: 104px; }
 
-/* Gestes et gains prennent la largeur d’une colonne : grands à trois, encore séparés à huit (« +16 » fait 1,61 em). */
+/* Gestes et gains prennent la largeur d’une colonne : grands à trois, encore séparés à dix (« +16 » fait 1,61 em). */
 .pom-tele { --haut: 150px; --geste: min(210px, calc(1440px / var(--n))); --gain: min(180px, calc(898px / var(--n))); }
 /* À l’entraînement, le bandeau de l’hôte prend le haut : le repère n’est pas là, tout remonte. */
 .pom-tele--essai { --haut: 84px; --geste: min(180px, calc(1175px / var(--n))); --gain: min(140px, calc(898px / var(--n))); }

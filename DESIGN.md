@@ -36,7 +36,7 @@ L’hôte pose le sol du mini-jeu (`data-sol`, réglé dans `apps/web/src/mini-j
 | rose | `#FFC0E2`, `#F07FD3` | Compte juste, Mème pas peur |
 | lilas | `#CFC4FF`, `#A48BFF` | Blind test, Trait pour trait, la pause |
 
-- Joueurs, dans l’ordre d’attribution, chacun avec son astre : `--j-tomate` Anneau, `--j-ciel` Croissant, `--j-pomme` Comète, `--j-lilas` Caillou, `--j-mandarine` Soleil, `--j-lagon` Nuage, `--j-rose` Satellite, `--j-lune` Fusée.
+- Joueurs, dans l’ordre d’attribution, chacun avec son astre : `--j-tomate` Anneau, `--j-ciel` Croissant, `--j-pomme` Comète, `--j-lilas` Caillou, `--j-mandarine` Soleil, `--j-lagon` Nuage, `--j-rose` Satellite, `--j-lune` Fusée, `--j-canard` Soucoupe, `--j-caramel` Ballon.
 - Le jaune `#FFD23F` ne sert qu’au Blink : icône, case, bouton « Acheter », et, sur la carte du téléphone, le chemin qui y mène. Les pièces sont argentées.
 - Une couleur qui informe a toujours une forme, un signe (+, −) ou un mot avec elle.
 - Texte à l’encre partout, jamais de blanc sur une couleur de joueur ou de case. `--texte-doux` : jamais sur une couleur de joueur, et en gros seulement sur un sol vif.
@@ -128,7 +128,7 @@ Seule exception : le téléphone incrusté en bas à droite de la télé (touch
 
 ## 6. Pions
 
-- Huit astres (section 2), `direction-artistique/assets/pion-*.svg`, couleur par `currentColor`. Couleur et astre sont uniques dans une partie : ce qui est pris dort et ne se choisit plus.
+- Dix astres (section 2), `direction-artistique/assets/pion-*.svg`, couleur par `currentColor`. Couleur et astre sont uniques dans une partie : ce qui est pris dort et ne se choisit plus.
 - Un pion se tient sur un sol, jamais enfermé dans un cadre ou un rond. Taille : `--pion`, posé sur un parent. Au téléphone, il a la couleur du fond et se lit par son trait : c’est voulu.
 - À chaque écran, décider où il regarde et ce qu’il ressent (`PionJoueur`, prop `regard`).
 - Pseudo de 12 caractères au plus. Sur le plateau, à l’encre (38 px) dans une pastille de sa couleur, au-dessus du pion quand personne ne joue.

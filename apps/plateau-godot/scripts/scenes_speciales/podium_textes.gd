@@ -12,6 +12,10 @@ const MARGE_SERREE: float = 8.0
 const HAUTEUR_NOM: float = 52.0
 const HAUTEUR_AUTRES: float = 48.0
 const RAYON_RANG: float = 24.0
+## Au-delà de cinq sur la terrasse, un nom sur deux descend d’une ligne.
+const LIGNE_AUTRES: float = 56.0
+## Leur rang se met alors devant le nom, pas dans le coin : il mordrait sur le nom du dessus.
+const RETRAIT_RANG: float = 16.0
 const TAILLE_GAGNANT: int = 92
 ## La carte du titre finit au-dessus de l’œil doré.
 const HAUTEUR_TITRE: float = 134.0
@@ -107,11 +111,23 @@ func _draw() -> void:
 			_nom(l, p + Vector2(0, -27), 46, Vector2(LARGEUR_PLAQUE, HAUTEUR_NOM))
 			_score(l, p + Vector2(0, 26))
 		else:
-			var r: Rect2 = _nom(l, p, 42, Vector2(LARGEUR_AUTRES, HAUTEUR_AUTRES))
-			var c: Vector2 = r.position + Vector2(-2.0, -14.0)
+			var n: int = scene.places.size()
+			var r: Rect2 = _nom(l, p + Vector2(0, descente(rang, n)), 42, Vector2(LARGEUR_AUTRES, HAUTEUR_AUTRES))
+			var c: Vector2 = r.position + Vector2(-2.0, -14.0) if n <= 8 else Vector2(r.position.x - RETRAIT_RANG, r.get_center().y)
 			draw_circle(c, RAYON_RANG, Charte.PAPIER, true, -1.0, true)
 			Charte.ecrire(self, str(rang), c, _chiffres, CadreTexte.TAILLE_MIN, Charte.ENCRE, 0.5)
 	draw_set_transform(Vector2.ZERO)
+
+
+static func descente(rang: int, joueurs: int) -> float:
+	return LIGNE_AUTRES if joueurs > 8 and rang % 2 == 1 else 0.0
+
+
+## Tout ce que peut prendre le nom d’un rang de la terrasse, `point` étant ses pieds à l’écran.
+static func place_nom(point: Vector2, rang: int, joueurs: int) -> Rect2:
+	var t: Vector2 = Vector2(LARGEUR_AUTRES, HAUTEUR_AUTRES)
+	var avant: float = RETRAIT_RANG + RAYON_RANG if joueurs > 8 else 0.0
+	return Rect2(point + Vector2(0, descente(rang, joueurs)) - t * 0.5, t).grow_individual(avant, 0, 0, 0)
 
 
 ## Un nom centré sur une pastille à la couleur du joueur, jamais plus large que `place`. Renvoie la pastille.

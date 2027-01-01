@@ -75,6 +75,8 @@ const JETONS: Record<string, Fiche> = {
   "--j-lagon": f("Joueur lagon", "Couleur de joueur n° 6, avec le Nuage par défaut.", "Pion, pastille, ligne de score, téléphone du joueur"),
   "--j-rose": f("Joueur rose", "Couleur de joueur n° 7, avec le Satellite par défaut.", "Pion, pastille, ligne de score, téléphone du joueur"),
   "--j-lune": f("Joueur lune", "Couleur de joueur n° 8, avec la Fusée par défaut.", "Pion, pastille, ligne de score"),
+  "--j-canard": f("Joueur canard", "Couleur de joueur n° 9, avec la Soucoupe par défaut.", "Pion, pastille, ligne de score, téléphone du joueur"),
+  "--j-caramel": f("Joueur caramel", "Couleur de joueur n° 10, avec le Ballon par défaut.", "Pion, pastille, ligne de score, téléphone du joueur"),
   "--j-lune-fond": f("Joueur lune, en aplat", "La couleur lune assombrie pour les grandes surfaces : la vraie se confond avec le papier (1,1:1).", "Téléphone du joueur lune"),
   "--encre": f("Encre", "Rôle : textes et icônes (nuit). 16,7:1 sur papier, 10,3:1 au moins sur les sols, 4,75:1 au moins sur les couleurs de joueur.", PARTOUT),
   "--encre-douce": f("Encre douce", "Rôle : texte secondaire, sur du papier ou un sol. Jamais sur la couleur d’un joueur.", PARTOUT),
@@ -221,6 +223,8 @@ const ASTRES: [string, string, string][] = [
   ["nuage", "Nuage", "lagon"],
   ["satellite", "Satellite", "rose"],
   ["fusee", "Fusée", "lune"],
+  ["soucoupe", "Soucoupe", "canard"],
+  ["ballon", "Ballon", "caramel"],
 ];
 
 const SVG_DA: Record<string, Fiche> = {
@@ -344,6 +348,7 @@ const MODELES: Record<string, Fiche> = Object.fromEntries([
   modele("piece", "Pièce (3D)", "Pièce argentée, bord cranté, étoile à huit rais.", "Télé : gains, pertes, Citerne"),
   ...ASTRES.map(([id, nom]) => modele(`pion_${id}`, `Pion ${nom} (3D)`, `L’astre ${nom} en volume sur un socle, yeux vers la caméra.`, "Télé : plateau, lobby, podium")),
   modele("podium", "Podium", "Trois marches chiffrées sous une arche d’ampoules, une terrasse pour les autres.", "Télé : fin de partie"),
+  modele("podium_pastille", "Place de la terrasse", "Le disque où se tient chaque joueur, du quatrième au dernier, sur la terrasse du podium.", "Télé : fin de partie"),
   modele("port_bouee", "Bouée du chenal", "Flotteur de cuivre, tourelle pétrole, grosse lanterne ; elle se balance sur les nuages.", PORT),
   modele("port_cordage", "Glène de cordage", "Trois tours de corde et une boucle, posés sur le pont.", PORT),
   modele("port_echoppe", "Échoppe du port", "La boutique de Port-Brume : cabane de guingois, auvent rayé et enseigne au sac d’objets.", PORT),
@@ -394,7 +399,7 @@ const MODELES: Record<string, Fiche> = Object.fromEntries([
   modele("roulette_place", "Place d’un joueur", "Assiette à son liseré, fourchette et cuillère.", ROULETTE),
   modele("roulette_serviette", "Serviette", "Gadget : serviette pliée, on regagne une vie.", ROULETTE),
   modele("roulette_socle", "Affût du canon", "Chariot de pâtissier sur deux roulettes à pâte.", ROULETTE),
-  modele("roulette_table", "Table ronde", "Pied de pierres, plateau de planches, huit places.", ROULETTE),
+  modele("roulette_table", "Table ronde", "Pied de pierres, plateau de planches, dix places au plus.", ROULETTE),
   modele("roulette_tarte", "Tarte à la crème", "Croûte cannelée, montagne de crème, cerise.", ROULETTE),
   modele("roulette_yeux", "Yeux du canon", "Yeux et sourcils qui clignent.", ROULETTE),
   modele("semis", "Table de semis", "Trois godets d’où sortent des pousses.", "Télé : attraction Serre"),

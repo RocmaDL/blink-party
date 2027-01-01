@@ -28,7 +28,7 @@ Recherche : `docs/recherche-claude-godot.md`. Style : `DESIGN.md` à la racine f
    (xvfb, 1920 × 1080 depuis la caméra du jeu) puis **regarder l’image**. Séries : `--serie <base> t1,t2` ;
    vidéo : `--video <sortie.avi> <secondes>`. Arguments de scène via `ARGS_SCENE` :
    `--vue=ensemble`, `--cible=P5`, `--mesure` (diamètre des cases en px), `--fixe`, `--sans-demo`, `--pont`, `--niveau=basse`,
-   `--demo-lobby` (six joueurs qui arrivent, partent, puis passage au plateau), `--demo-lobby-8` (lobby à huit joueurs) et
+   `--demo-lobby` (six joueurs qui arrivent, partent, puis passage au plateau), `--demo-lobby-10` (lobby à dix joueurs) et
    `--chrono` (durée de chaque étape de la construction du plateau et tranche la plus longue, sur la sortie standard).
 3. Export web : `npm run plateau:exporter` (écrit `apps/web/public/plateau/`, ignoré par git).
 4. Critères : case ≥ 120 px de diamètre en vue de suivi, une seule chose en mouvement, pion actif lisible,
@@ -146,7 +146,7 @@ Spec : `docs/superpowers/specs/2026-12-28-retours-soiree.md` §2 à §5.
   Blender est le Flatpak `org.blender.Blender`, installé pour l’utilisateur ; il ne voit pas `/tmp`.
 - `outils/blender/atelier.py` : formes, palette de DESIGN.md, dégradé et ombres de creux peints par sommet. `cases.py` : gabarit
   commun des cases (`socle` : d’un seul tenant, sans face cachée, car il y a près de quatre-vingts cases). `attractions.py` : Clairière et
-  attractions. `pions.py` : les huit pions ; leurs pièces blanches prennent la couleur du joueur dans Godot
+  attractions. `pions.py` : les dix pions ; leurs pièces blanches prennent la couleur du joueur dans Godot
   (`Astres.peindre`). À chaque fabrication, un contrôle signale les pièces flottantes, les trous et les faces confondues ;
   l’anneau de la planète de l’arche flotte exprès.
 - `allegement.py` allège chaque modèle à la fabrication : il retire les facettes que personne ne peut voir (enfouies dans une autre pièce,
@@ -159,7 +159,7 @@ Spec : `docs/superpowers/specs/2026-12-28-retours-soiree.md` §2 à §5.
   porte encore une ombre ou un trait. Un modèle nouveau y entre si l’image change avec le tri.
 - Repère : échelle réelle en mètres, pied à l’origine, avant vers la caméra (−Y dans Blender, +Z dans Godot).
 - Regarder les modèles : `godot --audio-driver Dummy --path apps/plateau-godot res://scenes/outils/Vitrine.tscn -- --modeles=arche,quai --duree=8`.
-  `--modeles=pions` montre les huit joueurs ensemble. Pas de son pendant le travail : `--audio-driver Dummy` à chaque lancement.
+  `--modeles=pions` montre les dix joueurs ensemble. Pas de son pendant le travail : `--audio-driver Dummy` à chaque lancement.
 - Dans un modèle, les traits fins se bouchent sous le contour à la distance du jeu : juger sur une capture de `Plateau.tscn`.
 - `objets.py` : les dix objets (neuf de la Station, et la Graine de la Serre), le paquet et l’étal. Leurs images pour les téléphones se refont avec
   `res://scenes/outils/IconesObjets.tscn -- --sortie=<dossier>` (PNG transparents, à convertir en WebP dans `apps/web/public/objets/`).
@@ -170,7 +170,7 @@ Spec : `docs/superpowers/specs/2026-12-28-retours-soiree.md` §2 à §5.
   ses contours, ses creux et son vent. Seuls la fusée, le Blink et la casquette du Capitaine sont à part. Rien n’est calculé au démarrage.
 - Les places des pions (`POSITIONS` dans `quai.gd`) doivent rester sur les ancres `Place_n` du modèle : `tests/test_quai.gd` le vérifie.
 - Les noms, dessinés à l’écran, et le HUD (QR code, réglages, « Encore 2 joueurs ») vivent à deux endroits : `noms_quai.gd` et `apps/web/src/tele/Lobby.tsx`.
-- Pendant l’ordre de passage, la colonne des scores est cachée : tout le monde est à zéro, et à huit elle couvrait un pion.
+- Pendant l’ordre de passage, la colonne des scores est cachée : tout le monde est à zéro, et dès huit elle couvrait un pion.
 
 ## Démarrage, chargement et construction progressive
 - `pret` part une fois la scène principale prête, le quai du lobby construit et une image dessinée (`scripts/pont/pont.gd`).
@@ -224,21 +224,21 @@ Le jeu tourne dans le navigateur d’une télé : la carte graphique et le proce
   prenait 69 % du temps de calcul.
 
 ### Budget, vérifié par `tests/test_budget.gd`
-Les limites sont dans `scripts/outils/budget.gd`. Relevé du 28/12/2026 pour le plateau, du 22/12/2026 pour le reste :
+Les limites sont dans `scripts/outils/budget.gd`. Relevé du 01/01/2027, à dix joueurs, pour le plateau, le lobby, les mini-jeux et le poids des modèles ; du 22/12/2026 pour le reste :
 
 | | Relevé | Limite |
 |---|---|---|
-| Triangles, ancien plateau entier, le 29/12/2026, tout ouvert, contours compris (tout fermé : 366 312) | 393 464 | 400 000 |
+| Triangles, ancien plateau entier, tout ouvert, contours compris (tout fermé : 383 750) | 410 902 | 420 000 |
 | Appels de dessin, plateau entier, sans les ombres (tout fermé : 371) | 366 | 420 |
-| Matériaux différents, une fois le décor fondu | 120 | 125 |
-| Triangles d’un pion | 1 351 à 2 672 | 4 500 |
+| Matériaux différents, une fois le décor fondu (124 seul, 128 après d’autres scènes) | 128 | 130 |
+| Triangles d’un pion | 1 069 à 2 672 | 4 500 |
 | Triangles d’une case (Chaos : 1 224) | 568 à 2 198 | 3 000 |
 | Podium | 8 115 | 10 000 |
 | Particules par effet | 70 | 80 |
 | Lumières qui portent une ombre | 1 | 1 |
-| Lobby à huit joueurs : triangles | 87 761 | 110 000 |
-| Lobby à huit joueurs : appels de dessin | 109 | 130 |
-| Modèles (`assets/modeles`), le 29/12/2026 : il reste 14 748 octets | 6 485 252 octets | 6 500 000 octets |
+| Lobby à dix joueurs : triangles (Roulette à dix : 115 996 ; Pomme à dix : 110 968) | 100 575 | 120 000 |
+| Lobby à dix joueurs : appels de dessin (matériaux : 132, limite 140) | 133 | 140 |
+| Modèles (`assets/modeles`) : il reste 97 452 octets | 6 602 548 octets | 6 700 000 octets |
 | Sons (`assets/son`) | 3,6 Mo | 4,5 Mo |
 
 En jeu, viser moins de 120 appels de dessin et 150 000 triangles dans la vue de suivi, en moyenne sur toutes les cases, pour la 3D seule.

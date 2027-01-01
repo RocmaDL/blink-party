@@ -1,4 +1,4 @@
-# 05. Les huit joueurs
+# 05. Les dix joueurs
 
 ## Couleurs et astres
 
@@ -14,12 +14,16 @@ Chaque joueur a une couleur **et** une silhouette d’astre, toutes deux uniques
 | 6 | Lagon | `#3FE6E6` | Nuage (nébuleuse) | 9,36:1 | 10,89:1 |
 | 7 | Rose | `#F7699F` | Satellite (corps carré, deux panneaux) | 5,12:1 | 5,96:1 |
 | 8 | Lune | `#F4F1E4` | Fusée | 12,69:1 | 14,78:1 |
+| 9 | Canard | `#1F998B` | Soucoupe (dôme et hublots) | 4,10:1 | 4,77:1 |
+| 10 | Caramel | `#B28668` | Ballon (montgolfière) | 4,45:1 | 5,18:1 |
+
+Les deux dernières lignes datent du 1er janvier 2027, quand la table est passée de huit à dix joueurs.
 
 Sur le ciel du plateau, toutes les couleurs dépassent 3:1 (seuil WCAG 1.4.11 pour un élément graphique). L’encre posée dessus dépasse 4,5:1 (seuil 1.4.3). Pas de jaune : il est réservé au Blink.
 
 **Depuis le 30 décembre 2026, les pions se tiennent surtout sur des sols clairs.** Aucune couleur de joueur n’y atteint 3:1 : c’est le trait d’encre du pion (10,3:1 au moins) qui le détache du fond. Une couleur de joueur ne porte donc jamais un texte ni un signe à elle seule sur un sol clair.
 
-Fichiers : `assets/pion-<astre>.svg` (couleur par `currentColor`, à colorer en CSS) et `assets/pion-<astre>-<couleur>.svg` (les huit paires par défaut). Dans le jeu, un pion passe par le composant `PionJoueur` ; sur le plateau, par les modèles 3D de `outils/blender/pions.py`.
+Fichiers : `assets/pion-<astre>.svg` (couleur par `currentColor`, à colorer en CSS) et `assets/pion-<astre>-<couleur>.svg` (les dix paires par défaut). Dans le jeu, un pion passe par le composant `PionJoueur` ; sur le plateau, par les modèles 3D de `outils/blender/pions.py`.
 
 ## Test du daltonisme
 
@@ -27,17 +31,17 @@ Fichiers : `assets/pion-<astre>.svg` (couleur par `currentColor`, à colorer en
 
 1. **Calcul.** `outils/couleurs.py` simule chaque couleur avec les matrices de Machado, Oliveira et Fernandes (2009) à sévérité maximale (protanopie, deutéranopie, tritanopie), plus l’achromatopsie, puis mesure l’écart perçu CIEDE2000 (ΔE00) entre chaque paire. Les couleurs ont été optimisées pour maximiser l’écart minimal tout en restant saturées et en gardant leur teinte de départ à ±9° près.
 2. **Rendu.** La première planche, celle du 18 décembre, a été capturée dans Chromium sous les quatre émulations de vision de DevTools (même modèle de Machado) et en vision floue : `captures/tele-visions.png` et `captures/joueurs-visions.png` (ordre : normale, protanopie, deutéranopie ; tritanopie, achromatopsie, flou). Le script : `outils/capture-visions.js`.
-3. **Silhouettes.** La planche d’aujourd’hui montre encore les huit pions en niveaux de gris : ils restent tous différents.
+3. **Silhouettes.** La planche d’aujourd’hui montre encore les pions en niveaux de gris : ils restent tous différents.
 
 ### Résultats (ΔE00, les trois paires les plus proches)
 
 | Vision | Paires les plus proches |
 | --- | --- |
-| Normale | pomme/lune 20,8 ; ciel/lilas 23,0 ; tomate/rose 24,5 |
-| Protanopie | lagon/lune 12,6 ; ciel/lilas 15,1 ; pomme/mandarine 16,6 |
-| Deutéranopie | tomate/mandarine 11,9 ; ciel/lilas 12,3 ; pomme/mandarine 13,0 |
-| Tritanopie | mandarine/rose 10,0 ; ciel/lagon 10,9 ; tomate/rose 13,3 |
-| Achromatopsie | tomate/lilas 0,7 ; ciel/mandarine 1,4 ; pomme/lune 2,8 |
+| Normale | mandarine/caramel 20,6 ; pomme/lune 20,8 ; lagon/canard 21,5 |
+| Protanopie | canard/caramel 11,9 ; lagon/lune 12,6 ; tomate/caramel 13,8 |
+| Deutéranopie | tomate/mandarine 11,9 ; tomate/caramel 12,2 ; ciel/lilas 12,3 |
+| Tritanopie | mandarine/rose 10,0 ; ciel/lagon 10,9 ; mandarine/caramel 12,2 |
+| Achromatopsie | lilas/canard 0,4 ; tomate/canard 0,4 ; tomate/lilas 0,7 |
 
 Lecture : avec un daltonisme rouge-vert, qui touche environ 1 homme sur 12 et 1 femme sur 200 d’ascendance nord-européenne (MedlinePlus), deux joueurs restent séparés d’au moins 10 ΔE00 : distincts côte à côte. En achromatopsie (très rare), plusieurs couleurs se confondent ; la silhouette prend le relais. Pour comparer : la palette de départ choisie à l’œil descendait à 1,5 ΔE00 (lagon et rose en deutéranopie).
 
@@ -67,7 +71,7 @@ Sur le plateau plat du 18 décembre, la règle était autre : des décalages de
 | 1 | au centre, 30 px plus haut | au-dessus |
 | 2 | à −36 et +36 px | au-dessus, la seconde étiquette 58 px plus haut |
 | 3 | en arc : (−46, −16), (0, −50), (46, −16) | au-dessus, étagées de 58 px |
-| 4 à 8 | en couronne de rayon 60 px, pions réduits à 70 % (62 px) | liste verticale de pastilles sur un panneau, reliée à la case par un trait |
+| 4 à 10 | en couronne de rayon 60 px, pions réduits à 70 % (62 px) | liste verticale de pastilles sur un panneau, reliée à la case par un trait |
 
 ### États
 

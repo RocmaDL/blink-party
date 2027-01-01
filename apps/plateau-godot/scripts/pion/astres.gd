@@ -1,19 +1,19 @@
 class_name Astres
 extends RefCounted
-## Les 8 astres des joueurs : `assets/modeles/pion_<astre>.glb`, fabriqués par `outils/blender/pions.py`.
-## Un modèle par astre ; la couleur du joueur est peinte ici, à la première demande (8 × 8 combinaisons possibles).
+## Les 10 astres des joueurs : `assets/modeles/pion_<astre>.glb`, fabriqués par `outils/blender/pions.py`.
+## Un modèle par astre ; la couleur du joueur est peinte ici, à la première demande (10 × 10 combinaisons possibles).
 ## Les pieds sont à y = 0, le visage regarde vers +Z.
 
 const NUIT: Color = Color("0E1652")
 const LAMPE: Color = Color("FFF3D6")
 
-const ASTRES: PackedStringArray = ["anneau", "croissant", "comete", "caillou", "soleil", "nuage", "satellite", "fusee"]
+const ASTRES: PackedStringArray = ["anneau", "croissant", "comete", "caillou", "soleil", "nuage", "satellite", "fusee", "soucoupe", "ballon"]
 const MODELE: String = "res://assets/modeles/pion_%s.glb"
 const CONTOUR_PX: float = 3.5
 ## Le corps est penché en arrière dans le modèle (degrés, même valeur que `PENCHE` dans `pions.py`) : la caméra du jeu
 ## regarde les pions d’en haut. Les yeux suivent, plus la pente de la surface où ils sont posés.
 const PENCHE: float = 14.0
-const INCLINAISON: Dictionary = {"croissant": 14.0, "nuage": 24.0, "satellite": 8.0, "fusee": 10.0}
+const INCLINAISON: Dictionary = {"croissant": 14.0, "nuage": 24.0, "satellite": 8.0, "fusee": 10.0, "soucoupe": 16.0, "ballon": 12.0}
 const INCLINAISON_SPHERE: float = 27.0
 
 static var _peints: Dictionary = {}    # "modèle|pièce|couleur" -> ArrayMesh

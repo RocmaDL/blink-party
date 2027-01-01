@@ -48,6 +48,7 @@ const CHAOS: Dictionary = {
 const GAINS_MINI_JEU: Dictionary = {
 	3: [15, 9, 4], 4: [15, 11, 8, 4], 5: [15, 12, 10, 7, 4], 6: [15, 13, 10, 8, 6, 4],
 	7: [15, 13, 11, 9, 7, 6, 4], 8: [15, 14, 12, 10, 9, 7, 6, 4],
+	9: [15, 14, 12, 11, 10, 8, 7, 5, 4], 10: [15, 14, 13, 11, 10, 9, 8, 6, 5, 4],
 }
 
 
@@ -62,5 +63,5 @@ static func debut_crepuscule(tours_total: int, d: DonneesPlateau) -> int:
 
 
 static func gain_mini_jeu(nb_joueurs: int, rang: int) -> int:
-	var table: Array = GAINS_MINI_JEU.get(clampi(nb_joueurs, 3, 8), [])
+	var table: Array = GAINS_MINI_JEU.get(clampi(nb_joueurs, 3, 10), [])
 	return int(table[clampi(rang - 1, 0, table.size() - 1)])

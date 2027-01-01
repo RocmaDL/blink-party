@@ -137,7 +137,7 @@ func test_phrase_sans_le_nom() -> void:
 func test_titres_de_scene() -> void:
 	var notion: String = "Une navette est un raccourci. Une seule est ouverte par manche, et la télé annonce laquelle. Le Blink s’achète en passant dessus."
 	var ordre: PackedStringArray = PackedStringArray()
-	for k: int in range(8):
+	for k: int in range(DemoPartie.NOMS_LONGS.size()):
 		ordre.append("%d.\u00A0%s\u00A0(6)" % [k + 1, DemoPartie.NOMS_LONGS[k]])
 	var cas: Array = [
 		["Qui commence\u00A0?", "Chacun lance un dé, le plus grand passe en premier."], ["Bon à savoir", notion],
@@ -155,7 +155,7 @@ func test_titres_de_scene() -> void:
 	cas.append_array([["Duel de dés", "Le plus grand dé gagne 10\u00A0pièces"], ["%s gagne" % LONG_A, "%s n’a aucune pièce à donner" % LONG_B], ["Toute la Citerne\u00A0!", "%s gagne 40\u00A0pièces" % LONG_A]])
 	for t: Vector2i in TAILLES:
 		var i: Interface = _interface(t)
-		i.cartes.afficher(_joueurs(8), "")    # dépliée : le cas le plus étroit pour le titre
+		i.cartes.afficher(_joueurs(10), "")    # dépliée : le cas le plus étroit pour le titre
 		for c: Array in cas:
 			i.titre_scene(c[0], c[1], Color.RED, 1.0)
 			_verifier(i._scene, Vector2(t), "%s / %s" % c)
@@ -166,7 +166,7 @@ func test_titres_de_scene() -> void:
 ## Un duel, une Citerne vidée : le titre laisse lire « +40 » au bout de la ligne du joueur.
 func test_le_titre_laisse_lire_les_gains() -> void:
 	var i: Interface = _interface(TAILLES[0])
-	i.cartes.afficher(_joueurs(8), "j1")
+	i.cartes.afficher(_joueurs(10), "j1")
 	await wait_seconds(1.0)    # la colonne se replie
 	var c: ColonneJoueurs = i.cartes
 	var gain: float = 12.0 + 20.0 + c._large("\u221240", c._police_chiffre, ColonneJoueurs.TAILLE_CHIFFRE) + ColonneJoueurs.ECART_IMAGE + ColonneJoueurs.COTE_PIECE + 18.0
@@ -180,7 +180,7 @@ func test_le_titre_laisse_lire_les_gains() -> void:
 func test_panneau_des_attractions() -> void:
 	var demo: DemoPartie = DemoPartie.new()
 	autofree(demo)
-	demo.preparer(DonneesPlateau.charger(ThemePlateau.pour("potager-saturne").fichier), 8)
+	demo.preparer(DonneesPlateau.charger(ThemePlateau.pour("potager-saturne").fichier), 10)
 	for j: Dictionary in demo.joueurs:
 		j["pseudo"] = LONG_A
 		j["pieces"] = 3
@@ -252,7 +252,7 @@ func _joueurs(n: int) -> Array:
 func test_colonne_a_huit_joueurs_et_trois_chiffres() -> void:
 	for t: Vector2i in TAILLES:
 		var i: Interface = _interface(t)
-		i.cartes.afficher(_joueurs(8), "j0")
+		i.cartes.afficher(_joueurs(10), "j0")
 		var r: Rect2 = i.cartes.rect()
 		assert_true(r.size.x <= ZoneEcran.LARGEUR_COLONNE, "colonne pliée : %.0f px pour %.0f" % [r.size.x, ZoneEcran.LARGEUR_COLONNE])
 		assert_false(r.intersects(ZoneEcran.action(Vector2(t))), "colonne hors de la zone d’action")

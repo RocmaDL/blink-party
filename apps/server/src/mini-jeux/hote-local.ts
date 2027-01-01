@@ -57,7 +57,7 @@ export interface OptionsHoteLocal {
   module: ModuleMiniJeu;
   /** Nombre de téléphones humains simulés (les autres joueurs sont des bots). */
   humains: number;
-  /** Nombre total de joueurs, 3 à 8. */
+  /** Nombre total de joueurs, 3 à 10. */
   joueurs: number;
   graine: number;
   /** Rejoue la version « rappel » (déjà joué dans la partie). */
@@ -82,6 +82,8 @@ const PROFIL: { pseudo: string; astre: Astre; couleur: Couleur }[] = [
   { pseudo: "Bot Lune", astre: "fusee", couleur: "lune" },
   { pseudo: "Bot Mars", astre: "caillou", couleur: "lilas" },
   { pseudo: "Bot Éclair", astre: "satellite", couleur: "rose" },
+  { pseudo: "Bot Vénus", astre: "soucoupe", couleur: "canard" },
+  { pseudo: "Bot Titan", astre: "ballon", couleur: "caramel" },
 ];
 
 /** Refus d’un message : texte à montrer au joueur (le vrai moteur le renvoie par une `ErreurJeu`). */

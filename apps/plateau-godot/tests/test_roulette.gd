@@ -2,7 +2,7 @@ extends GutTest
 ## La roulette à tartes jouée par Godot : déroulé des vues du serveur, télé rechargée, vue répétée, fermeture, textes, budget.
 
 const SCENE_PLATEAU: String = "res://scenes/plateau/Plateau.tscn"
-const NOMS: Array[String] = ["Maximilienne", "Bartholoméo", "Wolfgang-Wil", "Commandant M", "Marie-Hélène", "Mamadou-Wam", "Gwendolyne M", "Wwwwwwmmmmmm"]
+const NOMS: Array[String] = ["Maximilienne", "Bartholoméo", "Wolfgang-Wil", "Commandant M", "Marie-Hélène", "Mamadou-Wam", "Gwendolyne M", "Wwwwwwmmmmmm", "Marie-Sophie", "Mohammed-Wam"]
 const PAS: float = 1.0 / 20.0
 
 var plateau: Plateau
@@ -330,10 +330,10 @@ func _bandeau_visible() -> bool:
 	return plateau.interface._scene_visible and plateau.interface._scene.is_visible_in_tree()
 
 
-## De 2 à 8 joueurs, des pseudos de douze lettres : chaque plaque est dans la zone sûre, aucune n’en touche une autre.
+## De 2 à 10 joueurs, des pseudos de douze lettres : chaque plaque est dans la zone sûre, aucune n’en touche une autre.
 func test_les_plaques_tiennent_dans_leur_cadre() -> void:
 	var sure: Rect2 = Rect2(ZoneEcran.MARGE_X, ZoneEcran.MARGE_HAUT, ZoneEcran.TAILLE_REF.x - 2.0 * ZoneEcran.MARGE_X, ZoneEcran.TAILLE_REF.y - ZoneEcran.MARGE_HAUT - ZoneEcran.MARGE_BAS)
-	for n: int in range(2, 9):
+	for n: int in range(2, 11):
 		_attabler(n)
 		var tous: Array = range(1, n + 1).map(func(i: int) -> String: return "j%d" % i)
 		var s: SceneRoulette = _envoyer(_vue("choix", 1, n, {"parieurs": tous}))
@@ -352,7 +352,7 @@ func test_les_plaques_tiennent_dans_leur_cadre() -> void:
 ## Pendant tout le tir et tout le verdict, le visage de la cible est à l’écran, dans la zone sûre.
 func test_la_cible_reste_a_l_image() -> void:
 	var sure: Rect2 = Rect2(ZoneEcran.MARGE_X, ZoneEcran.MARGE_HAUT, 1728.0, 972.0)
-	for n: int in [2, 3, 5, 8]:
+	for n: int in [2, 3, 5, 8, 10]:
 		_attabler(n)
 		var s: SceneRoulette = null
 		for i: int in range(n):
@@ -369,7 +369,7 @@ func test_la_cible_reste_a_l_image() -> void:
 
 
 func test_le_canon_frole_un_voisin_puis_tombe_juste() -> void:
-	for n: int in range(2, 9):
+	for n: int in range(2, 11):
 		for i: int in range(n):
 			for coup: int in range(6):
 				var fin: float = RegieRoulette.angle_canon(1.0, 0.7, i, n, coup, 4.0)
@@ -382,7 +382,7 @@ func test_le_canon_frole_un_voisin_puis_tombe_juste() -> void:
 
 ## « SPLAF ! » ne touche jamais la plaque de la cible, qui montre pendant plus d’une seconde la vie perdue.
 func test_la_vie_perdue_se_voit() -> void:
-	for n: int in [2, 3, 5, 8]:
+	for n: int in [2, 3, 5, 8, 10]:
 		_attabler(n)
 		var s: SceneRoulette = null
 		for i: int in range(n):
@@ -487,7 +487,7 @@ func test_la_bande_laisse_sa_place_a_un_accent() -> void:
 
 ## Même avec les deux pseudos les plus larges : la bande ne touche ni le titre de la manche, ni le compte à rebours, ni un joueur.
 func test_la_bande_et_le_compteur_ont_leur_place() -> void:
-	for n: int in range(2, 9):
+	for n: int in range(2, 11):
 		_attabler(n)
 		var s: SceneRoulette = null
 		for cas: Array in [["choix", false], ["choix", true], ["gadget", false], ["tir", false]]:
@@ -539,24 +539,24 @@ func test_pas_de_compte_a_rebours_avant_la_fin() -> void:
 ## En gros plan : le visage entier, le canon dans la même image pendant la visée, et rien devant. `noter` retire 1,5 point au
 ## moins pour un voisin devant, 6 pour un canon hors de l’image, et 0,3 pour un voisin un dixième plus gros que le sujet.
 func test_rien_ne_cache_le_sujet() -> void:
-	for n: int in range(2, 9):
+	for n: int in range(2, 11):
 		for i: int in range(n):
 			for x: float in [0.0, RegieRoulette.APPROCHE_VISEE]:
 				assert_gt(RegieRoulette.noter(RegieRoulette.sur_convive(i, n, x), i, n, true), -0.4, "tir, %d joueurs, place %d (%.2f)" % [n, i, x])
 			assert_gt(RegieRoulette.noter(RegieRoulette.portrait(i, n), i, n, false), -0.4, "portrait, %d joueurs, place %d" % [n, i])
 
 
-## L’image la plus chargée : huit joueurs, tous barbouillés deux fois, un ficelé, toute la table. Aucune lumière de plus.
+## L’image la plus chargée : dix joueurs, tous barbouillés deux fois, un ficelé, toute la table. Aucune lumière de plus.
 func test_budget() -> void:
-	_attabler(8)
-	var js: Array = _joueurs(8)
+	_attabler(10)
+	var js: Array = _joueurs(10)
 	for j: Dictionary in js:
 		j["tartes"] = 2
 	js[3]["ficele"] = true
-	var s: SceneRoulette = _envoyer(_vue("choix", 1, 8, {"joueurs": js}, 12.0))
+	var s: SceneRoulette = _envoyer(_vue("choix", 1, 10, {"joueurs": js}, 12.0))
 	_avancer(s, 0.8)
 	var b: Dictionary = Budget.compter(s._racine)
-	gut.p("Roulette à huit, pire image : %s" % b)
+	gut.p("Roulette à dix, pire image : %s" % b)
 	assert_lte(int(b["triangles"]), Budget.TRIANGLES_LOBBY, "contours compris, comme le lobby plein")
 	var nus: int = 0
 	for m: MeshInstance3D in s._racine.find_children("*", "MeshInstance3D", true, false):
@@ -564,7 +564,7 @@ func test_budget() -> void:
 			for k: int in range(m.mesh.get_surface_count()):
 				nus += Budget.triangles_surface(m.mesh, k)
 	gut.p("sans les contours : %d" % nus)
-	assert_lte(nus, 60000)
+	assert_lte(nus, 70000)
 	assert_eq(s._racine.find_children("*", "Light3D", true, false).size(), 0)
 
 
@@ -621,7 +621,7 @@ func test_les_gerbes_s_ouvrent() -> void:
 
 ## « … gagne la manche » : la tête reste à l’image, même au sommet de son bond, pour toutes les places.
 func test_la_tete_du_gagnant_reste_a_l_image() -> void:
-	for n: int in range(2, 9):
+	for n: int in range(2, 11):
 		_attabler(n)
 		for i: int in range(n):
 			heure += 100000.0

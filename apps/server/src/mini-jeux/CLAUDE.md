@@ -49,7 +49,7 @@ pour chaque nouvel écran, la procédure de la bibliothèque pour un composant. 
 
 ## Règles du contrat
 
-- Déclaration : `contrat: 1`, `absent`, 3 ≤ `joueursMin` ≤ `joueursMax` ≤ 8, `manches` de 1 à 12, `dureeJeuSecondes` de 30 à
+- Déclaration : `contrat: 1`, `absent`, 3 ≤ `joueursMin` ≤ `joueursMax` ≤ 10, `manches` de 1 à 12, `dureeJeuSecondes` de 30 à
   900 (garde-fou), `dureeMaxSecondes` ≤ 930 et ≥ 15 + jeu + 15, textes `fr` pour `nom`, `regleEnUnePhrase`, `rappelEnUnePhrase`,
   `regleDepartage`. Besoins couverts : `audioTele`, `saisieTexte` seulement (sinon le jeu n’est jamais tiré).
 - Tout l’état vit dans la fermeture de `creer`. Hasard : `ctx.alea`. Temps : `ctx.horloge` (minuteurs annulés par le

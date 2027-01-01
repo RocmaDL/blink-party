@@ -97,7 +97,7 @@ export function Casquette({ taille = 36 }: { taille?: number }) {
 }
 
 /** Jusqu’où descend la casquette, en part de la boîte de chaque dessin (mesuré) : elle coiffe la tête, elle ne flotte pas au-dessus. La comète porte la sienne sur la pente. */
-const FRONT: Record<Astre, number> = { anneau: 0.31, croissant: 0.18, comete: 0.29, caillou: 0.24, soleil: 0.27, nuage: 0.31, satellite: 0.32, fusee: 0.24 };
+const FRONT: Record<Astre, number> = { anneau: 0.31, croissant: 0.18, comete: 0.29, caillou: 0.24, soleil: 0.27, nuage: 0.31, satellite: 0.32, fusee: 0.24, soucoupe: 0.18, ballon: 0.13 };
 export const coiffe = (astre: Astre) => ({ "--front": FRONT[astre], ...(astre === "comete" && { "--penche": "24deg" }) }) as CSSProperties;
 
 const TRAIT = { fill: "none", stroke: "currentColor", strokeWidth: 3.4, strokeLinecap: "round", strokeLinejoin: "round" } as const;

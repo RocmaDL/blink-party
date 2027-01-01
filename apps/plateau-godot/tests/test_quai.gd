@@ -110,7 +110,7 @@ func test_noms_au_dessus_des_tetes_sans_rien_couvrir() -> void:
 	for pseudo: String in ["Maximilienne", "MMMMMMMMMMMM"]:
 		for en_orbite: bool in [false, true]:
 			var joueurs: Array = []
-			for i: int in range(8):
+			for i: int in range(PlacesQuaiScript.NB_PLACES):
 				var j: Dictionary = _joueur("j%d" % i)
 				j["pseudo"] = pseudo
 				j["astre"] = Astres.ASTRES[i]
@@ -118,12 +118,12 @@ func test_noms_au_dessus_des_tetes_sans_rien_couvrir() -> void:
 				joueurs.append(j)
 			quai.actualiser(joueurs, "j0")
 			_verifier_noms(quai)
-	assert_eq(quai.pions.size(), 8)
+	assert_eq(quai.pions.size(), PlacesQuaiScript.NB_PLACES)
 
 
 func _verifier_noms(quai: QuaiSceneScript) -> void:
 	var ids: Array = quai.noms.rects.keys()
-	assert_eq(ids.size(), 8)
+	assert_eq(ids.size(), PlacesQuaiScript.NB_PLACES)
 	for id: String in ids:
 		var pion: Pion = quai.pions[id]
 		var tete: float = float(quai._tetes[id])
@@ -134,9 +134,12 @@ func _verifier_noms(quai: QuaiSceneScript) -> void:
 		for autre: String in ids:
 			if autre == id:
 				continue
-			assert_false(nom.intersects(quai.noms.rects[autre]), "%s et %s se chevauchent : %s, %s" % [id, autre, nom, quai.noms.rects[autre]])
+			for a: Rect2 in quai.noms.morceaux(id):
+				for b: Rect2 in quai.noms.morceaux(autre):
+					assert_false(a.intersects(b), "%s et %s se chevauchent : %s, %s" % [id, autre, a, b])
 			var visage: Vector2 = quai.camera.unproject_position((quai.pions[autre] as Pion).to_global(Vector3(0.0, float(quai._tetes[autre]) * 0.5, 0.3)))
-			assert_false(nom.grow(12.0).has_point(visage), "le nom de %s couvre le visage de %s" % [id, autre])
+			for a: Rect2 in quai.noms.morceaux(id):
+				assert_false(a.grow(12.0).has_point(visage), "le nom de %s couvre le visage de %s" % [id, autre])
 
 
 ## Les places, la caméra et le soleil sont écrits deux fois : dans le jeu et dans l’atelier Blender, qui retire du modèle

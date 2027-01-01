@@ -315,14 +315,14 @@ verifierMiniJeu<VueTelephoneGrandQuiz, ReponseGrandQuiz>(grandQuiz, {
       expect(p.classement).toEqual(["j1", "j2", "j3"]);
       expect(p.vue<Tele<"resultats">>("tele").classement).toHaveLength(3);
     },
-    "à 8 joueurs, le huitième est attendu, compté et classé": (t) => {
-      const p = t.partie(8);
-      jouerQuestion(p, { j1: false, j2: false, j3: false, j4: false, j5: false, j6: false, j7: false });
+    "à 10 joueurs, le dixième est attendu, compté et classé": (t) => {
+      const p = t.partie(10);
+      jouerQuestion(p, { j1: false, j2: false, j3: false, j4: false, j5: false, j6: false, j7: false, j8: false, j9: false });
       expect(p.vue("tele")).toMatchObject({ etape: "question" });
-      expect(repondre(p, "j8", true)).toBeNull();
-      expect(revelation(p).gains).toHaveLength(8);
-      expect(revelation(p).plusRapide).toBe("j8");
-      expect(p.couper()[0]).toBe("j8");
+      expect(repondre(p, "j10", true)).toBeNull();
+      expect(revelation(p).gains).toHaveLength(10);
+      expect(revelation(p).plusRapide).toBe("j10");
+      expect(p.couper()[0]).toBe("j10");
     },
   },
 

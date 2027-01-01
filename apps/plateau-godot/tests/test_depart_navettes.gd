@@ -20,7 +20,7 @@ func _plateau(nb: int) -> Plateau:
 
 
 func test_chacun_sa_place_et_la_meme_jusqu_au_depart() -> void:
-	for nb: int in [3, 8]:
+	for nb: int in [3, 8, 10]:
 		var p: Plateau = await _plateau(nb)
 		for id: String in p.pions.keys():
 			p.poser_sur_case(id, "D0")
@@ -75,7 +75,7 @@ func test_nombre_de_vaisseaux_dit_par_le_serveur() -> void:
 ## Tant que le joueur n’est pas parti, la caméra montre toute la rangée : chaque pion, en entier, dans la zone d’action,
 ## quel que soit celui qui joue, et le dé de chacun aussi.
 func test_la_rangee_de_depart_est_cadree() -> void:
-	for nb: int in [2, 3, 5, 8]:
+	for nb: int in [2, 3, 5, 8, 10]:
 		var p: Plateau = await _plateau(nb)
 		for id: String in p.pions.keys():
 			p.poser_sur_case(id, "D0")

@@ -2,7 +2,7 @@ extends GutTest
 ## « Tout pour ma pomme » jouée par Godot : le secret des cloches, le déroulé d’un coffre, la télé rechargée, les textes, le budget.
 
 const SCENE_PLATEAU: String = "res://scenes/plateau/Plateau.tscn"
-const NOMS: Array[String] = ["Maximilienne", "Bartholoméo", "Wolfgang-Wil", "Commandant M", "Marie-Hélène", "Mamadou-Wam", "Gwendolyne M", "Wwwwwwmmmmmm"]
+const NOMS: Array[String] = ["Maximilienne", "Bartholoméo", "Wolfgang-Wil", "Commandant M", "Marie-Hélène", "Mamadou-Wam", "Gwendolyne M", "Wwwwwwmmmmmm", "Marie-Sophie", "Mohammed-Wam"]
 const PAS: float = 1.0 / 20.0
 const MISE: int = 2
 
@@ -139,7 +139,7 @@ func _photo(s: ScenePomme) -> Array:
 ## Deux révélations, mêmes cloches dans le même ordre, où un seul joueur a choisi autrement : jusqu’à ce que SA cloche se lève,
 ## la télé montre la même chose.
 func test_aucun_choix_ne_se_devine_avant_sa_cloche() -> void:
-	for n: int in [3, 5, 8]:
+	for n: int in [3, 5, 8, 10]:
 		for rang: int in range(n):
 			var id: String = "j%d" % (rang + 1)
 			for cas: Array in [[[], [id], []], [["j%d" % n], ["j%d" % n], [id]]]:    # il rafle au lieu de partager ; il n’a rien choisi
@@ -431,14 +431,14 @@ func test_le_verdict_est_enorme() -> void:
 		_fermer()
 
 
-func test_a_huit_la_scene_tient_dans_le_budget() -> void:
-	_attabler(8)
+func test_a_dix_la_scene_tient_dans_le_budget() -> void:
+	_attabler(10)
 	var pire: Dictionary = {"triangles": 0}
 	for mode: String in ["revelation", "bilan"]:
-		var verdict: Dictionary = _verdict(8, _ids(8))
-		var s: ScenePomme = _envoyer(_revelation(3, 8, verdict) if mode == "revelation" else _vue("bilan", 4, 8, {"verdict": verdict}))
+		var verdict: Dictionary = _verdict(10, _ids(10))
+		var s: ScenePomme = _envoyer(_revelation(3, 10, verdict) if mode == "revelation" else _vue("bilan", 4, 10, {"verdict": verdict}))
 		var pas: Array = [0]
-		_avancer(s, _duree_revelation(8) - 0.1 if mode == "revelation" else 4.0, func() -> void:    # quatre fois par seconde : la pire image, où qu’elle soit
+		_avancer(s, _duree_revelation(10) - 0.1 if mode == "revelation" else 4.0, func() -> void:    # quatre fois par seconde : la pire image, où qu’elle soit
 			pas[0] += 1
 			if pas[0] % 5 != 0:
 				return
@@ -446,7 +446,7 @@ func test_a_huit_la_scene_tient_dans_le_budget() -> void:
 			if m["triangles"] > pire["triangles"]:
 				pire.merge(m, true)
 				pire["instant"] = "%s à %.2f s" % [mode, s.t])
-	gut.p("Pomme à huit, pire image : %s" % [pire])
+	gut.p("Pomme à dix, pire image : %s" % [pire])
 	assert_lte(int(pire["triangles"]), Budget.TRIANGLES_LOBBY, "contours compris, comme le lobby plein")
 	assert_lt(int(pire["dessins"]), 420)
 

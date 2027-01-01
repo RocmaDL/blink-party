@@ -1,11 +1,11 @@
 extends GutTest
-## Les 8 astres × 8 couleurs doivent toutes donner un picto lisible pour les cartes joueurs.
+## Les 10 astres × 10 couleurs doivent toutes donner un picto lisible pour les cartes joueurs.
 
-const ASTRES: PackedStringArray = ["anneau", "croissant", "comete", "caillou", "soleil", "nuage", "satellite", "fusee"]
+const ASTRES: PackedStringArray = ["anneau", "croissant", "comete", "caillou", "soleil", "nuage", "satellite", "fusee", "soucoupe", "ballon"]
 
 
-func test_64_combinaisons() -> void:
-	assert_eq(Plateau.COULEURS_JOUEUR.size(), 8)
+func test_100_combinaisons() -> void:
+	assert_eq(Plateau.COULEURS_JOUEUR.size(), 10)
 	var vues: int = 0
 	for astre: String in ASTRES:
 		for nom: String in Plateau.COULEURS_JOUEUR.keys():
@@ -14,7 +14,7 @@ func test_64_combinaisons() -> void:
 			if tex != null:
 				assert_gt(tex.get_width(), 0)
 				vues += 1
-	assert_eq(vues, 64)
+	assert_eq(vues, 100)
 
 
 func test_astre_inconnu_a_un_repli() -> void:

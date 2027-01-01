@@ -6,7 +6,7 @@ extends Terrain
 
 ## Chaque Serre par rapport à sa case, dans le repère de la caméra (x à droite, z vers elle). Celle du départ s’écarte des socles où
 ## attendent les pions ; l’autre s’écarte de la caméra du résultat de la roue des mini-jeux, qui se pose derrière P13 (`SceneRoue`).
-const PLACES_SERRES: Dictionary = {"P02": Vector2(2.7, -4.1), "P12": Vector2(-1.7, -4.1)}
+const PLACES_SERRES: Dictionary = {"P02": Vector2(3.9, -4.1), "P12": Vector2(-1.7, -4.1)}
 const PLACE_SERRE: Vector2 = Vector2(0.8, -4.1)
 const DEMI_TERRASSE: Vector2 = Vector2(2.75, 2.0)
 ## Le creux entre le départ et la Cueillette (depuis D0) : comblé, sinon la falaise y fait une entaille au milieu de l’image.

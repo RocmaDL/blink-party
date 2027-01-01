@@ -105,7 +105,7 @@ section:has(> .guet) { padding-bottom: 270px; }
 .touches .appui { transform: translateY(2px) scale(1.015, 0.92); box-shadow: var(--ombre-tranche-presse); }
 
 /* 6. Les joueurs : le haut de leur téléphone */
-.joueurs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
+.joueurs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px; }
 .joueurs li { position: relative; height: 330px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; border-radius: 34px; background: var(--fond, var(--joueur)); }
 .joueurs li > .bp-pion-joueur { --pion: 176px; margin-bottom: -26px; }
 .joueurs div { position: relative; align-self: stretch; padding: 30px 20px 20px; border-radius: 50% 50% 0 0 / 26px 26px 0 0; background: var(--papier); text-align: center; line-height: 1.25; }
@@ -362,7 +362,7 @@ section:has(> .guet) { padding-bottom: 270px; }
 </section>
 
 <section data-sol="menthe">
-  <h2>Huit joueurs, huit téléphones</h2>
+  <h2>Dix joueurs, dix téléphones</h2>
   <p class="chapo"><span>Une couleur et un astre par joueur, jamais la couleur seule. Tout son téléphone la porte : on le voit du coin de l’œil, posé sur la table.</span></p>
   <ul class="joueurs">
     <li style="--joueur:var(--j-tomate)">{{joueur 0 droite}}<div><b>Anneau</b>tomate <code>{{jeton j-tomate}}</code></div></li>
@@ -373,6 +373,8 @@ section:has(> .guet) { padding-bottom: 270px; }
     <li style="--joueur:var(--j-lagon)">{{joueur 5 haut}}<div><b>Nuage</b>lagon <code>{{jeton j-lagon}}</code></div></li>
     <li style="--joueur:var(--j-rose)">{{joueur 6 haut}}<div><b>Satellite</b>rose <code>{{jeton j-rose}}</code></div></li>
     <li style="--fond:var(--j-lune-fond)">{{joueur 7 haut}}<div><b>Fusée</b>lune <code>{{jeton j-lune}}</code></div></li>
+    <li style="--joueur:var(--j-canard)">{{joueur 8 haut}}<div><b>Soucoupe</b>canard <code>{{jeton j-canard}}</code></div></li>
+    <li style="--joueur:var(--j-caramel)">{{joueur 9 haut}}<div><b>Ballon</b>caramel <code>{{jeton j-caramel}}</code></div></li>
   </ul>
   <h3 class="sous">Leurs yeux disent ce qui se passe</h3>
   <ul class="humeurs">

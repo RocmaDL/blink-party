@@ -26,7 +26,7 @@ const DUREES: Dictionary = {
 }
 const MARGE_MOMENT_S: float = 3.0
 ## Un événement qui dure plus que cela est abandonné : le serveur a sa propre marge de secours. Les plus longs
-## prévus : une navette puis 11 sauts (14,2 s avec l’arrêt), le dé d’ordre à huit joueurs (10,1 s), l’annonce de manche (10 s).
+## prévus : une navette puis 11 sauts (14,2 s avec l’arrêt), le dé d’ordre à dix joueurs (11,5 s), l’annonce de manche (10 s).
 const DELAI_MAX_S: float = 18.0
 ## Marge ajoutée à la durée annoncée d’une scène avant de l’abandonner.
 const MARGE_SCENE_S: float = 2.0

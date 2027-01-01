@@ -7,7 +7,7 @@ Les bonus récompensent des **actions choisies**, pas la malchance (PRD). Chaque
 | Élément | Règle |
 | --- | --- |
 | Nombre de Blinks par catégorie | 1 Blink pour le meilleur de la catégorie |
-| Nombre de catégories tirées | Toujours 3, de 3 à 8 joueurs (`bonus_fin.categories_tirees`, décision de Rocma, 28 décembre 2026) |
+| Nombre de catégories tirées | Toujours 3, de 3 à 10 joueurs (`bonus_fin.categories_tirees`, décision de Rocma, 28 décembre 2026) |
 | Liste annoncée | Pas d’écran au début de la partie. Le téléphone de chacun donne à tout moment sa place dans les 12 catégories |
 | Tirage | À la fin du dernier tour, les catégories sont tirées au hasard parmi les 12, une à une. Une catégorie sans joueur au-dessus de son minimum d’activité est écartée. |
 | Départage d’une égalité | Celui qui n’a pas encore de Blink filant, puis le moins bien classé (Blinks, puis pièces). Si l’égalité persiste, tirage. |

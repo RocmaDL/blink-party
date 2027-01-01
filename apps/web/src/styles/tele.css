@@ -34,10 +34,12 @@
 .rangee .bp-pion-joueur { transform-origin: 50% 100%; animation: bp-respire 1.7s calc(var(--retard) * -3) ease-in-out infinite alternate; }
 .rangee__nom { padding-top: 14px; font: 800 clamp(40px, calc(240px / var(--n)), var(--tv-texte))/1.1 var(--police-titre); white-space: nowrap; }
 /* Dès sept, les noms se toucheraient : deux rangs, comme sur une photo de classe. Un sur deux se tient devant, un pas plus bas : son gain passe
-   sous les noms du fond. Une pile ou un dé n’y fait que 120 px : il tient entre deux noms de douze lettres. */
+   sous les noms du fond. Une pile ou un dé n’y fait que 120 px (72 px à neuf et dix) : il tient entre deux noms de douze lettres. */
 .rangee--deux-rangs { --pas: 128px; left: 136px; right: 136px; bottom: calc(var(--tv-marge-y) + var(--pas) + 14px); }
 .rangee--deux-rangs .rangee__joueur:nth-child(even) { z-index: 1; translate: 0 calc(var(--y) + var(--pas)); }
 .rangee--deux-rangs .rangee__nom { font-size: 38px; }
+.rangee--deux-rangs:has(> :nth-child(9)) { left: 130px; right: 130px; }
+.rangee--deux-rangs:has(> :nth-child(9)) .rangee__nom { font-size: var(--tv-min); }
 .rangee__colline:has(+ .rangee--deux-rangs) { height: 370px; }
 
 /* Ce que chacun possède : ses Blinks, puis ses pièces. */
@@ -71,6 +73,9 @@
 /* Sans plateau 3D : toute l’équipe debout, son nom à ses pieds. */
 .lobby__repli { position: absolute; left: 776px; right: 84px; top: 210px; bottom: 150px; display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-end; row-gap: var(--e-7); }
 .lobby__repli-joueur { --pion: 240px; flex: 0 0 25%; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+/* À neuf et dix, trois rangs plus petits : un nom de douze lettres garde sa colonne. */
+.lobby__repli:has(> :nth-child(9)) { row-gap: var(--e-4); }
+.lobby__repli:has(> :nth-child(9)) > .lobby__repli-joueur { --pion: 172px; }
 .lobby__place.lobby__repli-joueur { flex-basis: 200px; height: 200px; margin: 20px 36px; border-width: 9px; }
 .lobby__repli-pion { position: relative; display: flex; transform-origin: 50% 100%; animation: bp-saute 640ms var(--courbe-ressort) backwards, bp-respire 1.7s calc(640ms + var(--delai)) ease-in-out infinite alternate; }
 .lobby__repli-pion > .casquette { position: absolute; left: 50%; bottom: calc((1 - var(--front)) * 100%); translate: -50% 0; rotate: var(--penche, -8deg); }
@@ -90,6 +95,9 @@
 .bp-tele .ordre__titre + .tele-consigne { margin-top: 30px; }    /* sous la queue du Q */
 .rangee:has(.ordre__place) { --pion: min(390px, calc(1720px / var(--n))); --de: min(190px, calc(1040px / var(--n))); }
 .rangee--deux-rangs:has(.ordre__place) { --pion: 240px; --de: 120px; }
+/* À neuf et dix, le rang du fond monte : un nom de douze lettres passe au-dessus des pions de devant, pas dessous. */
+.rangee--deux-rangs:has(> :nth-child(9)):has(.ordre__place) { --pion: 180px; --de: 72px; --pas: 284px; }
+.rangee__colline:has(+ .rangee--deux-rangs > :nth-child(9) .ordre__place) { height: 520px; }
 .ordre__place { display: flex; flex-direction: column; align-items: center; }
 .ordre__pion { display: flex; transform-origin: 50% 100%; }
 /* Une place vide, au pointillé, puis le dé qui tombe dedans. */
@@ -143,6 +151,8 @@
 /* Peu de pièces : de grands pions. L’écran reste plein sous le titre, quel que soit le gain. */
 .rangee:has(.pile) { --pion: min(320px, calc(1500px / var(--n)), calc(520px - var(--pile))); }
 .rangee--deux-rangs:has(.pile) { --pion: min(calc(1840px / var(--n)), calc(470px - var(--pile))); }
+.rangee--deux-rangs:has(> :nth-child(9)):has(.pile) { --pion: min(160px, calc(470px - var(--pile))); }
+.rangee--deux-rangs:has(> :nth-child(9)) .pile { --larg: 72px; }
 .pile > i { position: absolute; left: 0; bottom: calc(var(--k) * var(--cran)); box-sizing: border-box; width: 100%; height: calc(var(--cran) + 5px); border: 5px solid var(--encre); border-radius: 13px; background: repeating-linear-gradient(90deg, var(--c-argent) 0 13px, var(--c-argent-fonce) 13px 18px); animation: pile-tombe 340ms calc(560ms + var(--k) * 85ms) cubic-bezier(0.5, 0, 0.9, 0.5) backwards; }
 .pile > i:nth-child(3n + 1) { translate: 5px 0; }
 .pile > i:nth-child(5n + 3) { translate: -6px 0; }
@@ -171,7 +181,7 @@
 /* En grand, on verrait que le cil du haut dépasse un peu du dessin de l’œil. */
 .filant__question { font: 800 var(--tv-affiche)/1.05 var(--police-titre); text-align: center; text-wrap: balance; transform-origin: 50% 100%; animation: bp-saute 620ms 240ms var(--courbe-ressort) backwards; }
 .bp-tele .filant__question + .tele-consigne { margin-top: var(--e-4); }
-.filant .bp-colline__equipe { left: var(--tv-marge-x); right: var(--tv-marge-x); }    /* à huit, le premier sortait de la zone sûre */
+.filant .bp-colline__equipe { left: var(--tv-marge-x); right: var(--tv-marge-x); }    /* dès huit, le premier sortait de la zone sûre */
 .filant__rappel { font: 800 var(--tv-titre)/1.05 var(--police-titre); text-align: center; text-wrap: balance; }
 /* Le Blink plane au-dessus de la table : à qui va-t-il aller ? */
 .filant__cherche { position: absolute; left: 50%; top: 470px; margin-left: -115px; animation: filant-cherche 5.6s ease-in-out infinite alternate; }
@@ -226,6 +236,11 @@
 .podium--album .podium__marches--serrees { left: 160px; }
 .podium--album .podium__marches--serrees .marche__nom { font-size: var(--tv-min); }
 .podium--album .podium__marches--serrees .marche--premiere { --pion: 270px; }
+/* À neuf et dix, à côté du code, les colonnes sont trop étroites pour deux rangs de noms : trois, et des comptes plus petits. */
+.podium--album .podium__marches--serrees:has(> :nth-child(9)) > .marche > .marche__nom.marche__nom { padding: 10px 0 calc(var(--tv-marge-y) + 88px); }
+.podium--album .podium__marches--serrees:has(> :nth-child(9)) > .marche--milieu > .marche__nom.marche__nom { padding: 54px 0 calc(var(--tv-marge-y) + 44px); }
+.podium--album .podium__marches--serrees:has(> :nth-child(9)) > .marche--fond > .marche__nom.marche__nom { padding: 98px 0 var(--tv-marge-y); }
+.podium--album .podium__marches--serrees:has(> :nth-child(9)) > .marche:not(.marche--premiere) .avoir { font-size: var(--tv-min); }
 .podium--album > :is(.podium__titre, .podium__tirage) { margin-right: 508px; }
 
 /* ---------- Partie finie ---------- */

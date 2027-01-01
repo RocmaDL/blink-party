@@ -1,10 +1,10 @@
 // Vues d’exemple de « Tout pour ma pomme » pour /apercu : de vraies vues du module serveur, choix dictés (tables de trois, quatre
-// et huit, l’entraînement, chacune des fins d’un coffre), avec des pseudos longs. Elles sont dans tout-pour-ma-pomme-vues.json.
+// et dix, l’entraînement, chacune des fins d’un coffre), avec des pseudos longs. Elles sont dans tout-pour-ma-pomme-vues.json.
 import { ASTRES, COULEURS, type Couleur, type EtatPublic, type VueTelephonePomme, type VueTelePomme } from "@blink/shared";
 import { etatMiniJeu, joueurs } from "./fixtures";
 import vraies from "./tout-pour-ma-pomme-vues.json";
 
-const PSEUDOS = ["Maximilienne", "Tom", "Anne-Sophie!", "Wilhelmina M", "Léa", "Konstantinos", "Mohammed-Ali", "Bot Orion"];
+const PSEUDOS = ["Maximilienne", "Tom", "Anne-Sophie!", "Wilhelmina M", "Léa", "Konstantinos", "Mohammed-Ali", "Bot Orion", "Marie-Pierre", "Jean-Baptist"];
 
 /** Part du temps qui reste à l’ouverture de la page : sept dixièmes, sauf pour les écrans de la fin. */
 const RESTE: Readonly<Record<string, number>> = { "choix-fin": 0.12, "revelation-fin": 0.1 };

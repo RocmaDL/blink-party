@@ -2,8 +2,8 @@ extends GutTest
 ## La remise des Blinks filants : mêmes instants que le serveur et la page télé, une télé rechargée retombe juste, le classement
 ## reste secret, et tout ce qui se lit tient à l’écran sans rien couvrir.
 
-const ASTRES: Array = ["anneau", "croissant", "comete", "caillou", "soleil", "nuage", "satellite", "fusee"]
-const COULEURS: Array = ["tomate", "ciel", "pomme", "lilas", "mandarine", "lagon", "rose", "lune"]
+const ASTRES: Array = ["anneau", "croissant", "comete", "caillou", "soleil", "nuage", "satellite", "fusee", "soucoupe", "ballon"]
+const COULEURS: Array = ["tomate", "ciel", "pomme", "lilas", "mandarine", "lagon", "rose", "lune", "canard", "caramel"]
 
 var _vue: SubViewport
 var _plateau: Plateau
@@ -299,7 +299,7 @@ func _boite(noeud: Node3D, camera: Camera3D) -> Rect2:
 
 func test_les_noms_tiennent_et_ne_se_touchent_pas() -> void:
 	var p: Partie = await _partie()
-	for n: int in range(2, 9):
+	for n: int in range(2, 11):
 		var s: SceneFilants = _ouvrir(p, n, [_un_prix(["j1"])], 6.0)
 		var rects: Array[Rect2] = []
 		for m: Dictionary in s._textes.noms_ranges():
@@ -310,16 +310,17 @@ func test_les_noms_tiennent_et_ne_se_touchent_pas() -> void:
 			for autre: Rect2 in rects:
 				assert_false(r.grow(6.0).intersects(autre), "%d joueurs : %s touche son voisin" % [n, m["texte"]])
 			rects.append(r)
+		# à neuf et dix, même un nom court se range sur deux lignes : les pions se touchent presque
 		for j: Dictionary in s.rangee:
 			j["pseudo"] = "Bot Lune"
-		assert_true(s._textes.noms_ranges().all(func(m: Dictionary) -> bool: return (m["centre"] as Vector2).y == FilantsTextes.LIGNE_SEULE), "%d noms courts : une ligne" % n)
+		assert_true(n > 8 or s._textes.noms_ranges().all(func(m: Dictionary) -> bool: return (m["centre"] as Vector2).y == FilantsTextes.LIGNE_SEULE), "%d noms courts : une ligne" % n)
 		await _fermer(p)
 
 
-## La carte du prix, le trio, le Blink posé, le pion du gagnant et sa carte : chacun a sa place, du premier au huitième joueur.
+## La carte du prix, le trio, le Blink posé, le pion du gagnant et sa carte : chacun a sa place, du premier au dixième joueur.
 func test_rien_ne_se_couvre() -> void:
 	var p: Partie = await _partie()
-	for n: int in range(2, 9):
+	for n: int in range(2, 11):
 		for g: int in ([0, n - 1] if n < 5 else [0, 2, n - 1]):
 			var s: SceneFilants = _ouvrir(p, n, [_un_prix(["j%d" % (g + 1)])], 0.0)
 			s.regler(4.0 + 13.0)
@@ -351,7 +352,7 @@ func test_rien_ne_se_couvre() -> void:
 ## entier dans le cercle, et les pieds du gagnant aussi quand il s’y pose.
 func test_le_blink_vole_dans_la_lumiere() -> void:
 	var p: Partie = await _partie()
-	for n: int in [2, 5, 6, 8]:
+	for n: int in [2, 5, 6, 8, 10]:
 		for g: int in [0, n - 1]:
 			var s: SceneFilants = _ouvrir(p, n, [_un_prix(["j%d" % (g + 1)])], 0.0)
 			var dans: float = 7.2
@@ -378,7 +379,7 @@ func test_chaque_prix_se_lit_en_entier() -> void:
 		return {"categorie": r[2], "libelle": r[0], "statistique": r[1], "gagnants": ["j1"], "top": [{"joueurId": "j1", "valeur": 188}, {"joueurId": "j2", "valeur": 124}, {"joueurId": "j3", "valeur": 101}]})
 	for r: Dictionary in prix:    # la raison la plus longue : troisième, derrière deux pseudos longs
 		r["gagnants"] = ["j3"]
-	var s: SceneFilants = _ouvrir(p, 8, prix, 0.0)
+	var s: SceneFilants = _ouvrir(p, 10, prix, 0.0)
 	for i: int in range(prix.size()):
 		s.regler(4.0 + 15.0 * i + 13.0)
 		var numero: CadreTexte = s._textes._numero
@@ -419,15 +420,15 @@ func test_zero_prix_et_tirage() -> void:
 	await _fermer(p)
 
 
-## Huit gagnants à la fois : huit Blinks, une phrase, pas de panneau des trois premiers.
-func test_huit_gagnants() -> void:
+## Dix gagnants à la fois : dix Blinks, une phrase, pas de panneau des trois premiers.
+func test_dix_gagnants() -> void:
 	var p: Partie = await _partie()
-	var s: SceneFilants = _ouvrir(p, 8, [_un_prix(["j1", "j2", "j3", "j4", "j5", "j6", "j7", "j8"])], 0.0)
+	var s: SceneFilants = _ouvrir(p, 10, [_un_prix(range(1, 11).map(func(i: int) -> String: return "j%d" % i))], 0.0)
 	s.regler(4.0 + 12.5)
-	assert_eq(s._yeux.filter(func(o: Node3D) -> bool: return o.visible).size(), 8)
-	for i: int in range(8):
+	assert_eq(s._yeux.filter(func(o: Node3D) -> bool: return o.visible).size(), 10)
+	for i: int in range(10):
 		assert_almost_eq(s._yeux[i].position.x, float(s.rangee[i]["x"]), 0.05)
-	assert_eq(s._textes._cadre.corps.text, "8 ex æquo à 34\u00A0pièces\u00A0: un Blink chacun")
+	assert_eq(s._textes._cadre.corps.text, "10 ex æquo à 34\u00A0pièces\u00A0: un Blink chacun")
 	await _fermer(p)
 
 
@@ -438,7 +439,7 @@ func test_la_demo_remet_des_prix_honnetes() -> void:
 		var demo: DemoPartie = DemoPartie.new()
 		autofree(demo)
 		demo._rng.seed = graine
-		demo.preparer(DonneesPlateau.charger(ThemePlateau.pour("potager-saturne").fichier), [3, 5, 8][graine % 3])
+		demo.preparer(DonneesPlateau.charger(ThemePlateau.pour("potager-saturne").fichier), [3, 5, 8, 10][graine % 4])
 		demo.avance_rapide(8)
 		var servis: Array = []
 		for x: Dictionary in DemoFilants.prix(demo):

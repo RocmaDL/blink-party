@@ -86,12 +86,12 @@ export interface Case {
   largeur: number;
 }
 
-/** Une, deux ou trois cases par rangée, et moi tout en bas ; à quatre et à huit, je prends la place qui reste à côté du dernier. Jamais de trou. */
+/** Une, deux ou trois cases par rangée, et moi tout en bas ; à quatre, à huit et à neuf, je prends la place qui reste à côté du dernier. Jamais de trou. */
 export function casesDeLaTable(autres: number): Case[] {
   const parRang = autres === 1 ? 1 : autres < 5 ? 2 : 3;
   const largeurs = Array.from({ length: autres }, (_, i) => (autres === 5 && i > 2 ? 3 : 6 / parRang));
   let [rang, x] = [0, 0];
-  return [...largeurs, autres === 3 ? 3 : autres === 7 ? 4 : 6].map((largeur) => {
+  return [...largeurs, autres === 3 ? 3 : autres === 7 ? 4 : autres === 8 ? 2 : 6].map((largeur) => {
     if (x + largeur > 6) [rang, x] = [rang + 1, 0];
     x += largeur;
     return { rang, milieu: x - largeur / 2, largeur };

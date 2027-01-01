@@ -61,8 +61,8 @@ describe("La roulette à tartes : viser", () => {
 });
 
 describe("La roulette à tartes : la table", () => {
-  it("de un à sept autres joueurs, chaque rangée est pleine et moi en bas", () => {
-    for (let autres = 1; autres <= 7; autres++) {
+  it("de un à neuf autres joueurs, chaque rangée est pleine et moi en bas", () => {
+    for (let autres = 1; autres <= 9; autres++) {
       const cases = m.casesDeLaTable(autres);
       assert.equal(cases.length, autres + 1);
       const moi = cases.at(-1)!;

@@ -174,7 +174,7 @@ func test_l_annonce_du_tour_montre_les_deux_routes() -> void:
 ## Le compteur au-dessus du pion dit combien de cases il reste : la carte n’en donne pas un autre, et ne parle plus de la
 ## Serre une fois la Serre passée.
 func test_la_carte_suit_le_pion_en_marche() -> void:
-	await _partie_a(8, "tour_joueur")
+	await _partie_a(10, "tour_joueur")
 	_demo.actif = "j2"
 	_demo.joueur("j2")["position"] = "P02"
 	_p.partie.recevoir_etat(_demo.etat_public())
@@ -246,7 +246,7 @@ func _verifier_la_carte(contexte: String) -> void:
 
 ## À chaque carrefour, le joueur et la table voient d’où l’on vient et où l’on peut aller.
 func test_rien_ne_cache_un_carrefour() -> void:
-	await _partie_a(8, "tour_joueur")
+	await _partie_a(10, "tour_joueur")
 	var carrefours: Array = Array(_p.donnees.ordre_ids).filter(func(c: String) -> bool: return c != _p.donnees.depart and _p.donnees.suivants_ouverts(c, 0).size() > 1)
 	assert_has(carrefours, "C0")
 	var vers_la_citerne: int = 0
@@ -283,7 +283,7 @@ func test_rien_ne_cache_un_carrefour() -> void:
 
 ## Payer le Tournesol : la fleur tourne, le carrefour reste entier.
 func test_rien_ne_cache_la_route_payee() -> void:
-	await _partie_a(8, "tour_joueur")
+	await _partie_a(10, "tour_joueur")
 	for vers: String in ["ouest", "est"]:
 		_demo.actif = "j2"
 		_demo.joueur("j2")["position"] = "C0"
@@ -299,7 +299,7 @@ func test_rien_ne_cache_la_route_payee() -> void:
 
 ## Pendant le choix, la case de l’attraction se voit : on comprend où il faut passer pour y avoir droit.
 func test_rien_ne_cache_la_case_de_l_attraction() -> void:
-	await _partie_a(8, "tour_joueur")
+	await _partie_a(10, "tour_joueur")
 	for tel: bool in [false, true]:
 		ZoneEcran.telephone = tel
 		for id: String in ["serre", "lunette", "pie", "cueillette"]:
@@ -327,7 +327,7 @@ func test_rien_ne_cache_la_case_de_l_attraction() -> void:
 
 ## Le Blink se pose : on le voit, avec les cases voisines ; la tête du Tournesol ne cache rien.
 func test_on_voit_ou_le_blink_se_pose() -> void:
-	await _partie_a(8, "tour_joueur")
+	await _partie_a(10, "tour_joueur")
 	_demo.actif = "j2"
 	_demo.joueur("j2")["position"] = "B2c"
 	_p.partie.recevoir_etat(_demo.etat_public())

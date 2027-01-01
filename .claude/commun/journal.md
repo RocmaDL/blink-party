@@ -8,6 +8,18 @@ Modèle : `## AAAA-MM-JJ, <Rocma ou Titouan> : <sujet>`, puis **Quoi** (ce qu’
 
 <!-- Nouvelle entrée juste en dessous. -->
 
+## 2027-01-01, Rocma : dix joueurs au lieu de huit
+- **Quoi** : une table compte jusqu’à dix joueurs. Deux personnages (Soucoupe, Ballon) et deux couleurs (canard, caramel) en plus. Tous les écrans,
+  tous les mini-jeux et les trois plateaux tiennent à neuf et à dix. Jusqu’à huit, seuls quelques pions de Ça va sauter
+  bougent de quelques pixels, pour que les noms les plus longs ne touchent plus le bord.
+- **Où** : `packages/shared/src/constantes.ts` (`JOUEURS_MAX`, `ASTRES`, `COULEURS`), `direction-artistique/outils/formes.py`,
+  `outils/blender/modeles/pion_*.py`. Les réglages à neuf et dix sont dans chaque feuille (`:nth-child(9)`) et chaque `logique.ts`.
+- **À savoir** : lancer `npm run plateau:exporter`. Écrire `JOUEURS_MAX`, jamais 8 ni 10 : le bouton « Inviter » du lobby avait gardé son propre 8. Un
+  mini-jeu déclare `joueursMax: 10` et se vérifie à 3 et à 10. Les limites du budget 3D ont un peu monté, mesures dans `apps/plateau-godot/CLAUDE.md`.
+- **Contrôle des écrans** (`scripts/mini-jeu/`) : il attend que la dernière ligne d’un classement soit posée, et ne compte plus une animation qui
+  attend encore son tour (une paupière entre deux clignements). La limite reste de 40 à la fois.
+- **Reste à voir** : à dix, un tour dure environ 11 min 40 et « Trait pour trait », où chacun dessine, 14 min. Personne n’y a encore joué à dix en vrai.
+
 ## 2026-12-31, Rocma : le Blink et les cartes ne cachent plus les joueurs
 - **Quoi** : à une attraction, l’œil du Blink posé sur la case d’à côté cachait le joueur qui choisit ; il se fait petit et descend sur sa case
   tant qu’il est devant le joueur dont c’est le tour. Au début d’un tour, les noms des pions ne glissent plus sous la carte « Tour 2 » ni sous

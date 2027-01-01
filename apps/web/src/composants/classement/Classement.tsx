@@ -31,7 +31,7 @@ export interface PropsClassement {
 }
 
 /** Délais d’arrivée irréguliers (DESIGN.md § 8), du dernier au premier : on découvre le gagnant à la fin. */
-const DELAIS = [0, 150, 330, 480, 690, 840, 1010, 1180];
+const DELAIS = [0, 150, 330, 480, 690, 840, 1010, 1180, 1330, 1510];
 
 /** Un score lisible comme un nombre : « 1 150 », 12, « −3 ». Sinon `null`. */
 const enNombre = (v: ReactNode): number | null => {

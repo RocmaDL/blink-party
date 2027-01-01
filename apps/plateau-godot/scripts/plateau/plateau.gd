@@ -22,7 +22,7 @@ const QuaiSceneScript = preload("res://scripts/lobby/quai.gd")
 const Lumiere = preload("res://scripts/outils/lumiere.gd")
 const Occupation = preload("res://scripts/plateau/occupation.gd")
 const HAUT_CASE: float = 0.25
-## Cadrage du départ : distance pour huit joueurs, largeur (m) qu’on voit alors dans la zone d’action, largeur
+## Cadrage du départ : distance pour huit joueurs (au-delà, elle recule), largeur (m) qu’on voit alors dans la zone d’action, largeur
 ## minimale à cadrer (l’arche), élévation, point regardé par rapport au milieu de la rangée.
 const DISTANCE_DEPART: float = 16.5
 const LARGEUR_DEPART_MAX: float = 14.6
@@ -41,6 +41,7 @@ const DISTANCE_BLINK: float = 30.0
 const COULEURS_JOUEUR: Dictionary = {
 	"tomate": Color("FF3D2E"), "ciel": Color("7AB4FF"), "pomme": Color("C8F290"), "lilas": Color("9670FF"),
 	"mandarine": Color("FFA114"), "lagon": Color("3FE6E6"), "rose": Color("F7699F"), "lune": Color("F4F1E4"),
+	"canard": Color("1F998B"), "caramel": Color("B28668"),
 }
 
 ## Plateau en place, ou en construction. À fixer avant d’entrer dans l’arbre pour en choisir un autre que celui des options.
@@ -244,7 +245,7 @@ func _vider() -> void:
 func _mode_pont(args: PackedStringArray) -> bool:
 	if args.has("--sans-partie"):
 		return false
-	return args.has("--pont") or args.has("--demo-lobby") or args.has("--demo-lobby-8") \
+	return args.has("--pont") or args.has("--demo-lobby") or args.has("--demo-lobby-10") \
 			or (OS.has_feature("web") and Pont.actif)
 
 
@@ -383,9 +384,9 @@ func _demarrer_partie() -> void:
 		partie.brancher_pont()
 		_demo_lobby.call_deferred()
 		return
-	if args.has("--demo-lobby-8"):
+	if args.has("--demo-lobby-10"):
 		partie.brancher_pont()
-		_demo_lobby_8.call_deferred()
+		_demo_lobby_10.call_deferred()
 		return
 	if args.has("--sans-partie"):
 		return
@@ -492,7 +493,7 @@ func _lancer_demo(args: PackedStringArray) -> void:
 
 
 ## Captures du décor vivant (option `--fixe --apercu=ouest,citerne40,pousses,soir`) : route du Tournesol, total de la
-## Citerne, seize Pousses de huit couleurs (`stades` : une par case, aux trois âges), crépuscule.
+## Citerne, seize Pousses de dix couleurs (`stades` : une par case, aux trois âges), crépuscule.
 func _apercu(quoi: PackedStringArray) -> void:
 	for mot: String in quoi:
 		if mot in Tournesol.ANGLES:
@@ -618,8 +619,8 @@ func _demo_lobby() -> void:
 	_envoyer_etat_demo_lobby(joueurs, "ordre_passage", "j1")
 
 
-## Pire cas du quai : huit joueurs aux pseudos de douze caractères, puis un changement de profil et un joueur en orbite.
-func _demo_lobby_8() -> void:
+## Pire cas du quai : dix joueurs aux pseudos de douze caractères, puis un changement de profil et un joueur en orbite.
+func _demo_lobby_10() -> void:
 	var joueurs: Array[Dictionary] = []
 	_envoyer_etat_demo_lobby(joueurs, "lobby")
 	await get_tree().create_timer(1.0).timeout
@@ -627,7 +628,8 @@ func _demo_lobby_8() -> void:
 		["j1", "Marie-Louise", "anneau", "tomate"], ["j2", "Maximilienne", "croissant", "ciel"],
 		["j3", "Pierre-Alain", "comete", "pomme"], ["j4", "Marie-Hélène", "caillou", "lilas"],
 		["j5", "Christophine", "soleil", "mandarine"], ["j6", "Jean-Charles", "nuage", "lagon"],
-		["j7", "Marie-Claire", "satellite", "rose"],
+		["j7", "Marie-Claire", "satellite", "rose"], ["j9", "Marie-Sophie", "soucoupe", "canard"],
+		["j10", "Marie-Pierre", "ballon", "caramel"],
 	]
 	for profil: Array in profils:
 		joueurs.append(_joueur_demo_lobby(str(profil[0]), str(profil[1]), str(profil[2]), str(profil[3])))

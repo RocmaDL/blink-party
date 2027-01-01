@@ -23,8 +23,8 @@ const anime = (id: string, fichier: string, largeur: number, hauteur: number, al
 const TEXTES = ["Moi qui explique la télécommande", "à mon père"];
 const TEXTES_LONGS = ["Quand tu relis enfin tous les messages du groupe de famille", "et que Mamie a répondu « OK » à une photo de 2014 👵🏻🎄"];
 
-/** Une manche à huit : large, carré, haut, et deux textes au plus long. */
-const HUIT: MemeMontre[] = [
+/** Une manche à dix : large, carré, haut, et deux textes au plus long. */
+const DIX: MemeMontre[] = [
   { support: MUR, textes: TEXTES },
   { support: anime("222516354", "3ohapu.mp4", 360, 360, "Un jeune homme fait un signe de la main et disparaît d’un coup"), textes: ["Moi dès qu’on demande", "qui fait la vaisselle"] },
   { support: LOCALE, textes: TEXTES_LONGS },
@@ -33,8 +33,10 @@ const HUIT: MemeMontre[] = [
   { support: anime("386198399", "6dxklb.mp4", 426, 212, "Un homme en costume cherche autour de lui dans un salon, sans comprendre"), textes: ["Moi dans la cuisine", "Pourquoi je suis venu ?"] },
   { support: anime("666646391", "b0wjnb.mp4", 498, 492, "Un homme tient une assiette de salade, puis tout explose derrière lui"), textes: ["« C’est à peine relevé »", "La sauce en question"] },
   { support: anime("345987437", "5pzpm5.mp4", 638, 342, "Un homme moustachu rit, puis fond en larmes"), textes: ["J’ai perdu au premier tour", "Je le prends très bien"] },
+  { support: LOCALE, textes: ["Le réveil du lundi", "après les fêtes"] },
+  { support: MUR, textes: ["Mon oncle", "et sa théorie sur la Lune"] },
 ];
-const signer = (memes: readonly MemeMontre[]) => memes.map((m, i) => ({ ...m, auteurId: `j${i + 1}`, coeurs: [1, 3, 0, 0, 1, 2, 0, 1][i] ?? 0, points: [650, 1100, 300, 150, 700, 850, 250, 600][i] ?? 0 }));
+const signer = (memes: readonly MemeMontre[]) => memes.map((m, i) => ({ ...m, auteurId: `j${i + 1}`, coeurs: [1, 3, 0, 0, 1, 2, 0, 1, 1, 1][i] ?? 0, points: [650, 1100, 300, 150, 700, 850, 250, 600, 500, 450][i] ?? 0 }));
 
 const MANCHE: MancheMeme = { numero: 2, manches: 2, titre: "Manche 2", essai: false, format: "theme", theme: "Le repas de famille" };
 const ESSAI: MancheMeme = { numero: 1, manches: 1, titre: "Essai", essai: true, format: "hasard", theme: null };
@@ -58,7 +60,7 @@ export function vuesMemePasPeur() {
         aCharger: [],
       },
       essai: { etape: "ecriture", manche: ESSAI, ...fin, modele: { support: LOCALE, textes: TEXTES, auteurId: null, points: 0 }, joueurs: ["j1", "j2", "j3", "j4"].map((joueurId, i) => ({ joueurId, pret: i === 0, total: 0 })), attendus: 4, aCharger: [] },
-      lecture: { etape: "passage", mode: "lecture", ...passage, meme: HUIT[1] as MemeMontre, suivant: null, finA: null, dureeMs: 0, votes: 0, attendus: 6, verdict: null },
+      lecture: { etape: "passage", mode: "lecture", ...passage, meme: DIX[1] as MemeMontre, suivant: null, finA: null, dureeMs: 0, votes: 0, attendus: 6, verdict: null },
       vote: { etape: "passage", mode: "vote", ...passage, meme: { support: MUR, textes: TEXTES_LONGS }, suivant: null, ...presque, votes: 4, attendus: 6, verdict: null },
       verdict: {
         etape: "passage",
@@ -72,10 +74,10 @@ export function vuesMemePasPeur() {
         attendus: 6,
         verdict: { votes: { pour: 3, bof: 2, contre: 0 }, points: 400 },
       },
-      coeur3: { etape: "coeur", manche: { ...MANCHE, numero: 1, titre: "Manche 1" }, ...vote, memes: HUIT.slice(0, 3), votes: 1, attendus: 3 },
-      coeur8: { etape: "coeur", manche: MANCHE, ...presque, memes: HUIT, votes: 5, attendus: 8 },
-      auteurs5: { etape: "auteurs", manche: MANCHE, memes: signer(HUIT.slice(0, 5)) },
-      auteurs8: { etape: "auteurs", manche: MANCHE, memes: signer(HUIT) },
+      coeur3: { etape: "coeur", manche: { ...MANCHE, numero: 1, titre: "Manche 1" }, ...vote, memes: DIX.slice(0, 3), votes: 1, attendus: 3 },
+      coeur10: { etape: "coeur", manche: MANCHE, ...presque, memes: DIX, votes: 5, attendus: 10 },
+      auteurs5: { etape: "auteurs", manche: MANCHE, memes: signer(DIX.slice(0, 5)) },
+      auteurs10: { etape: "auteurs", manche: MANCHE, memes: signer(DIX) },
       resultats: {
         etape: "resultats",
         meilleur: { support: MUR, textes: TEXTES, auteurId: "j3", coeurs: 3, points: 1100 },
@@ -91,15 +93,15 @@ export function vuesMemePasPeur() {
       vote: { etape: "vote", ...passage, ...vote, textes: TEXTES, alt: MUR.alt, mien: false, vote: null },
       vote_mien: { etape: "vote", ...passage, ...presque, textes: TEXTES, alt: MUR.alt, mien: true, vote: "pour" },
       verdict: { etape: "verdict", ...passage, mien: true, vote: "bof", points: 330 },
-      coeur: { etape: "coeur", manche: MANCHE, ...presque, memes: HUIT.map((m, i) => ({ ...m, mien: i === 0 })), choix: null },
-      coeur_donne: { etape: "coeur", manche: MANCHE, ...vote, memes: HUIT.map((m, i) => ({ ...m, mien: i === 0 })), choix: 2 },
+      coeur: { etape: "coeur", manche: MANCHE, ...presque, memes: DIX.map((m, i) => ({ ...m, mien: i === 0 })), choix: null },
+      coeur_donne: { etape: "coeur", manche: MANCHE, ...vote, memes: DIX.map((m, i) => ({ ...m, mien: i === 0 })), choix: 2 },
       auteurs: { etape: "auteurs", manche: MANCHE, mien: { coeurs: 2, points: 850 }, total: 1500 },
       resultats: { etape: "resultats", rang: 2, score: 1500, memes: 2, coeurs: 3, issue },
     } satisfies Record<string, VueTelephoneMemePasPeur>,
   };
 }
 
-export function etatMemePasPeur(sous: "intro" | "jeu" | "resultats", aHuit = false): EtatPublic {
-  const etat = aHuit ? etatTrait(8, sous) : etatMiniJeu(sous);
+export function etatMemePasPeur(sous: "intro" | "jeu" | "resultats", aDix = false): EtatPublic {
+  const etat = aDix ? etatTrait(10, sous) : etatMiniJeu(sous);
   return { ...etat, miniJeu: etat.miniJeu && { ...etat.miniJeu, id: "meme-pas-peur", nom: "Mème pas peur", regle: "Chacun son mème : pose un texte drôle, vote à l’aveugle, puis donne ton coup de cœur." } };
 }

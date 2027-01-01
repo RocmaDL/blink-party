@@ -1,6 +1,7 @@
 // Vérification d’un module de mini-jeu (déclaration, bot, forme des messages), faite à l’enregistrement (démarrage du
 // serveur) et par le banc de conformité. Un module incomplet est refusé avec un message qui dit quoi écrire : mieux
 // vaut un échec au démarrage qu’un mini-jeu qui plante, ou des bots muets, au milieu d’une partie.
+import { JOUEURS_MAX, JOUEURS_MIN } from "@blink/shared";
 import { DUREES } from "../moteur/reglages.js";
 import { VERSION_CONTRAT, type Besoin, type DeclarationMiniJeu, type ModuleMiniJeu, type Traductions } from "./contrat.js";
 
@@ -61,9 +62,9 @@ export function verifierDeclaration(decl: DeclarationMiniJeu): string[] {
   for (const [nom, t] of [["nom", decl.nom], ["regleEnUnePhrase", decl.regleEnUnePhrase], ["rappelEnUnePhrase", decl.rappelEnUnePhrase], ["regleDepartage", decl.regleDepartage]] as const) {
     if (!texteOk(t)) e.push(`${nom} : texte français obligatoire`);
   }
-  if (!entierDans(decl.joueursMin, 3, 8)) e.push("joueursMin : entier de 3 à 8");
-  if (!entierDans(decl.joueursMax, 3, 8)) e.push("joueursMax : entier de 3 à 8");
-  if (entierDans(decl.joueursMin, 3, 8) && entierDans(decl.joueursMax, 3, 8) && decl.joueursMin > decl.joueursMax) {
+  if (!entierDans(decl.joueursMin, JOUEURS_MIN, JOUEURS_MAX)) e.push(`joueursMin : entier de ${JOUEURS_MIN} à ${JOUEURS_MAX}`);
+  if (!entierDans(decl.joueursMax, JOUEURS_MIN, JOUEURS_MAX)) e.push(`joueursMax : entier de ${JOUEURS_MIN} à ${JOUEURS_MAX}`);
+  if (entierDans(decl.joueursMin, JOUEURS_MIN, JOUEURS_MAX) && entierDans(decl.joueursMax, JOUEURS_MIN, JOUEURS_MAX) && decl.joueursMin > decl.joueursMax) {
     e.push("joueursMin ne peut pas dépasser joueursMax");
   }
   const jeuS = decl.dureeJeuSecondes;

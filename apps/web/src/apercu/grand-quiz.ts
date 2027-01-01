@@ -63,27 +63,27 @@ const fleuve = {
 const longue = { ...tete, categorie: "Nature et animaux", support: { forme: "texte" as const }, enonce: "Quelle plante carnivore capture ses proies en refermant brusquement ses feuilles comme une mâchoire\u00a0?", choix: textes("La dionée attrape-mouche", "Le rossolis", "La sarracénie", "L’utriculaire") };
 const calcul = { ...tete, niveau: "difficile" as const, categorie: "Maths", support: { forme: "calcul" as const }, enonce: "Combien font 27²\u00a0?", choix: textes("729", "689", "749", "719") };
 
-const huit = (sous: "jeu" | "resultats"): EtatPublic => ({ ...etatQuiz(sous), joueurs: etatBlind("jeu").joueurs });
-const idsHuit = Array.from({ length: 8 }, (_, i) => `j${i + 1}`);
-const enCoursHuit = () => ({ ...ouverte(9_000), repondus: idsHuit.filter((_, i) => i % 2 === 0), attendus: idsHuit.filter((_, i) => i % 2 === 1) });
-const reponseHuit = (gain: number) => ({
-  gains: idsHuit.map((joueurId, i) => ({ joueurId, juste: i % 3 !== 1, points: i % 3 !== 1 ? gain && gain - i * 6 : 0, ms: i === 4 ? null : 600 + i * 900 })),
-  plusRapide: "j1", totaux: idsHuit.map((joueurId, i) => ({ joueurId, points: 1_250 - i * 130 })),
+const dix = (sous: "jeu" | "resultats"): EtatPublic => ({ ...etatQuiz(sous), joueurs: etatBlind("jeu").joueurs });
+const idsDix = Array.from({ length: 10 }, (_, i) => `j${i + 1}`);
+const enCoursDix = () => ({ ...ouverte(9_000), repondus: idsDix.filter((_, i) => i % 2 === 0), attendus: idsDix.filter((_, i) => i % 2 === 1) });
+const reponseDix = (gain: number) => ({
+  gains: idsDix.map((joueurId, i) => ({ joueurId, juste: i % 3 !== 1, points: i % 3 !== 1 ? gain && gain - i * 6 : 0, ms: i === 4 ? null : 600 + i * 900 })),
+  plusRapide: "j1", totaux: idsDix.map((joueurId, i) => ({ joueurId, points: 1_250 - i * 130 })),
 });
 
-/** Ce que la démonstration à six ne montre pas : l’intro, l’attente, l’essai, huit joueurs, les textes les plus longs, l’égalité. */
+/** Ce que la démonstration à six ne montre pas : l’intro, l’attente, l’essai, dix joueurs, les textes les plus longs, l’égalité. */
 export const scenariosQuiz: Record<string, ScenarioTele | ScenarioTel> = Object.fromEntries([
   ...Object.entries({
     intro: [() => etatQuiz("intro"), () => ({ etape: "intro", regle: "", rappel: false })],
-    longue: [() => huit("jeu"), () => ({ etape: "question", ...longue, ...enCoursHuit() })],
-    fleuve: [() => huit("jeu"), () => ({ etape: "question", ...fleuve, ...enCoursHuit() })],
-    calcul: [() => huit("jeu"), () => ({ etape: "question", ...calcul, ...enCoursHuit() })],
-    "revelation-huit": [() => huit("jeu"), () => ({ etape: "revelation", ...fleuve, bonne: 0, ...reponseHuit(150) })],
-    "revelation-drapeaux": [() => huit("jeu"), () => ({ etape: "revelation", ...quatreDrapeaux, bonne: 2, ...reponseHuit(150) })],
-    essai: [() => enEntrainement(huit("jeu"), ["j1"]), () => ({ etape: "revelation", ...capitale, numero: 1, total: 1, bonne: 1, ...reponseHuit(0) })],
-    "essai-drapeau": [() => enEntrainement(huit("jeu"), []), () => ({ etape: "question", ...leDrapeau, numero: 1, total: 1, ...enCoursHuit() })],
-    "essai-quatre-drapeaux": [() => enEntrainement(huit("jeu"), []), () => ({ etape: "question", ...quatreDrapeaux, enonce: "Quel est le drapeau de ce pays\u00a0: Saint-Vincent-et-les-Grenadines\u00a0?", numero: 1, total: 1, ...enCoursHuit() })],
-    "resultats-huit": [() => huit("resultats"), () => ({ etape: "resultats", classement: idsHuit.map((joueurId, i) => ({ joueurId, points: i < 2 ? 1_250 : 1_180 - i * 90 })), tableau: [], issue: { gagnant: true, departage: "Égalité\u00a0: le plus de bonnes réponses passe devant." } })],
+    longue: [() => dix("jeu"), () => ({ etape: "question", ...longue, ...enCoursDix() })],
+    fleuve: [() => dix("jeu"), () => ({ etape: "question", ...fleuve, ...enCoursDix() })],
+    calcul: [() => dix("jeu"), () => ({ etape: "question", ...calcul, ...enCoursDix() })],
+    "revelation-dix": [() => dix("jeu"), () => ({ etape: "revelation", ...fleuve, bonne: 0, ...reponseDix(150) })],
+    "revelation-drapeaux": [() => dix("jeu"), () => ({ etape: "revelation", ...quatreDrapeaux, bonne: 2, ...reponseDix(150) })],
+    essai: [() => enEntrainement(dix("jeu"), ["j1"]), () => ({ etape: "revelation", ...capitale, numero: 1, total: 1, bonne: 1, ...reponseDix(0) })],
+    "essai-drapeau": [() => enEntrainement(dix("jeu"), []), () => ({ etape: "question", ...leDrapeau, numero: 1, total: 1, ...enCoursDix() })],
+    "essai-quatre-drapeaux": [() => enEntrainement(dix("jeu"), []), () => ({ etape: "question", ...quatreDrapeaux, enonce: "Quel est le drapeau de ce pays\u00a0: Saint-Vincent-et-les-Grenadines\u00a0?", numero: 1, total: 1, ...enCoursDix() })],
+    "resultats-dix": [() => dix("resultats"), () => ({ etape: "resultats", classement: idsDix.map((joueurId, i) => ({ joueurId, points: i < 2 ? 1_250 : 1_180 - i * 90 })), tableau: [], issue: { gagnant: true, departage: "Égalité\u00a0: le plus de bonnes réponses passe devant." } })],
   } satisfies Record<string, [() => EtatPublic, () => VueTeleGrandQuiz]>).map(([nom, [etat, vue]]): [string, ScenarioTele] => [`tele-quiz-${nom}`, { type: "tele", titre: `Télé : Grand quiz, ${nom.replaceAll("-", " ")}`, etat, vue }]),
   ...Object.entries({
     intro: [() => etatQuiz("intro"), () => ({ etape: "intro", regle: "Quatre réponses, une seule juste\u00a0: plus tu réponds vite, plus tu marques." })],

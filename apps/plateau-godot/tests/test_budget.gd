@@ -58,11 +58,11 @@ func test_le_lobby_plein_tient_dans_son_budget() -> void:
 	add_child_autofree(quai)
 	var vide: Dictionary = Budget.compter(quai)
 	var joueurs: Array = []
-	for i: int in range(8):
+	for i: int in range(PlacesQuai.NB_PLACES):
 		joueurs.append({"id": "j%d" % i, "pseudo": "Maximilienne", "astre": Astres.ASTRES[i], "couleur": Quai.COULEURS.keys()[i], "connecte": true})
 	quai.actualiser(joueurs, "j0")
 	var plein: Dictionary = Budget.compter(quai)
-	gut.p("lobby : %s vide, %s à huit" % [vide, plein])
+	gut.p("lobby : %s vide, %s à dix" % [vide, plein])
 	assert_lte(int(plein["triangles"]), Budget.TRIANGLES_LOBBY, "triangles")
 	assert_lte(int(plein["dessins"]), Budget.DESSINS_LOBBY, "appels de dessin")
 	assert_lte(int(plein["matieres"]), Budget.MATIERES_LOBBY, "matériaux différents")

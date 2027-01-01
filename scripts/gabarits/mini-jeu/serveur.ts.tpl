@@ -81,9 +81,9 @@ export const __CAMEL__: ModuleMiniJeu = {
     nom: { fr: "__NOM__" },
     regleEnUnePhrase: { fr: REGLE },
     rappelEnUnePhrase: { fr: RAPPEL },
-    // TODO : 3 à 8 joueurs (ou un minimum et un maximum que ton jeu assume).
+    // TODO : 3 à 10 joueurs (ou un minimum et un maximum que ton jeu assume).
     joueursMin: 3,
-    joueursMax: 8,
+    joueursMax: 10,
     manches: QUESTIONS,
     dureeJeuSecondes: DUREE_JEU_S,
     dureeMaxSecondes: DUREE_JEU_S + 30, // l’explication (15 s) et les résultats (15 s)

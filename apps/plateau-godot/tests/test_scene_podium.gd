@@ -1,7 +1,7 @@
 extends GutTest
 ## Le podium : classement lu du serveur, places sur les marches et la terrasse, révélation dans l’ordre.
 
-const JOUEURS: Array = [["j1", "Léa"], ["j2", "Samir"], ["j3", "Jo"], ["j4", "Zoé"], ["j5", "Ana"], ["j6", "Tom"], ["j7", "Ines"], ["j8", "Max"]]
+const JOUEURS: Array = [["j1", "Léa"], ["j2", "Samir"], ["j3", "Jo"], ["j4", "Zoé"], ["j5", "Ana"], ["j6", "Tom"], ["j7", "Ines"], ["j8", "Max"], ["j9", "Hugo"], ["j10", "Alice"]]
 
 
 func _joueurs(n: int) -> Array:
@@ -28,28 +28,27 @@ func test_joueur_inconnu_ou_resultat_illisible_ignore() -> void:
 
 
 func test_la_terrasse_place_chaque_rang_a_part_et_dans_l_ordre() -> void:
-	for n: int in range(4, 9):
-		var avant: int = -1
+	for n: int in range(4, 11):
+		var avant: float = -INF
 		for rang: int in range(4, n + 1):
-			var c: int = ScenePodium.colonne_terrasse(rang, n)
-			assert_gt(c, avant, "%d joueurs, rang %d" % [n, rang])
-			assert_between(c, 0, 4)
-			avant = c
+			var x: float = ScenePodium.x_terrasse(rang, n)
+			assert_gt(x - avant, 1.8, "%d joueurs, rang %d : sa pastille ne touche pas l’autre" % [n, rang])
+			assert_between(x, -6.71, 6.71)
+			avant = x
+		assert_almost_eq(ScenePodium.x_terrasse(4, n), -ScenePodium.x_terrasse(n, n), 0.001, "groupe centré")
 
 
 func test_le_modele_a_toutes_ses_ancres() -> void:
 	var m: Node3D = OutilsMesh.modele(ScenePodium.MODELE)
 	autofree(m)
-	var noms: Array[String] = ["Oeil"]
+	var noms: Array[String] = ["Oeil", "Autres", "Noms"]
 	for r: int in range(1, 4):
 		noms.append_array(["Marche_%d" % r, "Plaque_%d" % r])
-	for i: int in range(5):
-		noms.append_array(["Autre_%d" % i, "Nom_%d" % i])
 	for nom: String in noms:
 		assert_not_null(m.find_child(nom, true, false), nom)
 
 
-## Tout ce qui se lit tient dans la zone sûre, avec huit joueurs comme avec deux.
+## Tout ce qui se lit tient dans la zone sûre, avec dix joueurs comme avec deux.
 func test_marches_noms_et_oeil_sont_dans_l_ecran() -> void:
 	var vue: SubViewport = SubViewport.new()
 	vue.size = Vector2i(1920, 1080)
@@ -61,22 +60,24 @@ func test_marches_noms_et_oeil_sont_dans_l_ecran() -> void:
 	vue.add_child(m)
 	camera.make_current()
 	var zone: Rect2 = Rect2(ZoneEcran.MARGE_X, ZoneEcran.MARGE_HAUT, 1920.0 - 2.0 * ZoneEcran.MARGE_X, 1080.0 - 2.0 * ZoneEcran.MARGE_HAUT)
-	for terrasse: bool in [true, false]:
-		camera.transform = ScenePodium.cadrage(terrasse)
-		var noms: Array[String] = ["Oeil", "Plaque_1", "Plaque_2", "Plaque_3"]
-		if terrasse:
-			for i: int in range(5):
-				noms.append("Nom_%d" % i)
-		for nom: String in noms:
+	var demi: float = PodiumTextes.LARGEUR_AUTRES * 0.5
+	for n: int in [2, 3, 4, 8, 9, 10]:
+		camera.transform = ScenePodium.cadrage(n)
+		for nom: String in ["Oeil", "Plaque_1", "Plaque_2", "Plaque_3"]:
 			var p: Vector2 = camera.unproject_position((m.find_child(nom, true, false) as Node3D).position)
-			var demi: float = PodiumTextes.LARGEUR_AUTRES * 0.5
-			assert_true(zone.has_point(p + Vector2(demi, 20)) and zone.has_point(p - Vector2(demi, 20)), "%s en %s (terrasse %s)" % [nom, p, terrasse])
-			if nom.begins_with("Nom"):    # sous la carte de l’album
-				continue
-			camera.h_offset = ScenePodium.DECALAGES[0 if terrasse else 1]
+			assert_true(zone.has_point(p + Vector2(demi, 20)) and zone.has_point(p - Vector2(demi, 20)), "%s en %s (%d joueurs)" % [nom, p, n])
+			camera.h_offset = ScenePodium.DECALAGES[ScenePodium.cadre(n)]
 			p = camera.unproject_position((m.find_child(nom, true, false) as Node3D).position)
 			camera.h_offset = 0.0
-			assert_true(p.x - demi > ZoneEcran.MARGE_X and p.x + demi < 1404.0, "%s en %s à côté de l’album (terrasse %s)" % [nom, p, terrasse])
+			assert_true(p.x - demi > ZoneEcran.MARGE_X and p.x + demi < 1404.0, "%s en %s à côté de l’album (%d joueurs)" % [nom, p, n])
+		var autres: Array[Rect2] = []
+		for rang: int in range(4, n + 1):    # la carte de l’album peut couvrir les derniers : leurs noms ont été lus avant
+			var pied: Vector3 = (m.find_child("Noms", true, false) as Node3D).position + Vector3(ScenePodium.x_terrasse(rang, n), 0, 0)
+			var r: Rect2 = PodiumTextes.place_nom(camera.unproject_position(pied), rang, n)
+			assert_true(zone.encloses(r), "nom du rang %d en %s (%d joueurs)" % [rang, r, n])
+			for autre: Rect2 in autres:
+				assert_false(autre.intersects(r), "rang %d sur un voisin (%d joueurs)" % [rang, n])
+			autres.append(r)
 
 
 ## Dans la vraie partie : le podium s’ouvre à la phase « podium », efface l’affichage de jeu, et tout revient ensuite.
@@ -123,7 +124,7 @@ func test_un_score_a_trois_chiffres_tient_sur_la_plaque() -> void:
 		gut.p("%s Blinks, %s pièces : %.0f px sur %.0f, chiffres de %d px" % [cas[0], cas[1], m["large"], PodiumTextes.LARGEUR_PLAQUE, m["taille"]])
 
 
-## Douze lettres larges, de la quatrième à la huitième place : la pastille se serre et le nom reste entier.
+## Douze lettres larges, de la quatrième à la dernière place : la pastille se serre et le nom reste entier.
 func test_un_nom_large_tient_aux_pieds_du_podium() -> void:
 	var m: Dictionary = FilantsTextes.ajuster("Mohammed-Ali", Polices.titre(), 42, PodiumTextes.LARGEUR_AUTRES - 2.0 * PodiumTextes.MARGE_SERREE)
 	assert_eq(m["texte"], "Mohammed-Ali")

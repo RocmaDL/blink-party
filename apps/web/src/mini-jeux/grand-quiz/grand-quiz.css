@@ -57,7 +57,7 @@
 .gq-carte__pays { fill: var(--c-cueillette); stroke: var(--c-lampe); stroke-width: 3; stroke-linejoin: round; }
 .gq-carte__anneau { fill: none; stroke: var(--c-lampe); stroke-width: 5; stroke-dasharray: 14 10; }
 
-/* À l’épaule du pion, jamais dans la ligne du nombre : à huit, elle toucherait celle du voisin. */
+/* À l’épaule du pion, jamais dans la ligne du nombre : dès huit, elle toucherait celle du voisin. */
 .gq-eclair { position: absolute; left: calc(50% + 40px); top: calc(100% + 4px); width: 60px; height: 80px; fill: var(--papier); stroke: var(--encre); stroke-width: 7; stroke-linejoin: round; }
 
 .gq-resultats { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--e-5); }

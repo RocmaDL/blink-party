@@ -43,6 +43,10 @@
   "rose/outremer": 5.12,
   "encre/lune": 14.78,
   "lune/outremer": 12.69,
+  "encre/canard": 4.77,
+  "canard/outremer": 4.1,
+  "encre/caramel": 5.18,
+  "caramel/outremer": 4.45,
   "encre/case-bleue": 4.83,
   "case-bleue/outremer": 4.15,
   "encre/case-rouge": 5.94,
@@ -72,13 +76,30 @@
     "mandarine": "#FFA114",
     "lagon": "#3FE6E6",
     "rose": "#F7699F",
-    "lune": "#F4F1E4"
+    "lune": "#F4F1E4",
+    "canard": "#1F998B",
+    "caramel": "#B28668"
    },
    "paires": [
+    [
+     20.6,
+     "mandarine",
+     "caramel"
+    ],
     [
      20.8,
      "pomme",
      "lune"
+    ],
+    [
+     21.5,
+     "lagon",
+     "canard"
+    ],
+    [
+     21.6,
+     "tomate",
+     "caramel"
     ],
     [
      23.0,
@@ -106,6 +127,11 @@
      "lagon"
     ],
     [
+     29.2,
+     "rose",
+     "caramel"
+    ],
+    [
      29.7,
      "mandarine",
      "lune"
@@ -116,9 +142,24 @@
      "lagon"
     ],
     [
+     30.2,
+     "lune",
+     "caramel"
+    ],
+    [
      30.7,
      "tomate",
      "mandarine"
+    ],
+    [
+     31.5,
+     "ciel",
+     "canard"
+    ],
+    [
+     33.9,
+     "pomme",
+     "canard"
     ],
     [
      34.0,
@@ -126,14 +167,44 @@
      "lune"
     ],
     [
+     35.6,
+     "lune",
+     "canard"
+    ],
+    [
+     36.4,
+     "canard",
+     "caramel"
+    ],
+    [
      37.0,
      "pomme",
      "mandarine"
     ],
     [
+     37.9,
+     "pomme",
+     "caramel"
+    ],
+    [
      38.8,
      "rose",
      "lune"
+    ],
+    [
+     38.8,
+     "ciel",
+     "caramel"
+    ],
+    [
+     39.8,
+     "lilas",
+     "canard"
+    ],
+    [
+     41.7,
+     "lilas",
+     "caramel"
     ],
     [
      42.1,
@@ -144,6 +215,11 @@
      42.1,
      "ciel",
      "rose"
+    ],
+    [
+     42.8,
+     "lagon",
+     "caramel"
     ],
     [
      43.3,
@@ -166,6 +242,11 @@
      "lune"
     ],
     [
+     46.8,
+     "mandarine",
+     "canard"
+    ],
+    [
      48.4,
      "mandarine",
      "lagon"
@@ -184,6 +265,16 @@
      54.4,
      "ciel",
      "pomme"
+    ],
+    [
+     55.2,
+     "rose",
+     "canard"
+    ],
+    [
+     60.2,
+     "tomate",
+     "canard"
     ],
     [
      60.8,
@@ -226,13 +317,30 @@
     "mandarine": "#C0A900",
     "lagon": "#D7DBE6",
     "rose": "#8189A1",
-    "lune": "#F4F0E3"
+    "lune": "#F4F0E3",
+    "canard": "#91908B",
+    "caramel": "#938A66"
    },
    "paires": [
+    [
+     11.9,
+     "canard",
+     "caramel"
+    ],
     [
      12.6,
      "lagon",
      "lune"
+    ],
+    [
+     13.8,
+     "tomate",
+     "caramel"
+    ],
+    [
+     14.2,
+     "rose",
+     "canard"
     ],
     [
      15.1,
@@ -265,6 +373,21 @@
      "lune"
     ],
     [
+     19.4,
+     "mandarine",
+     "caramel"
+    ],
+    [
+     22.1,
+     "lagon",
+     "canard"
+    ],
+    [
+     23.0,
+     "tomate",
+     "canard"
+    ],
+    [
      23.2,
      "tomate",
      "mandarine"
@@ -273,6 +396,36 @@
      23.4,
      "lagon",
      "rose"
+    ],
+    [
+     25.2,
+     "lune",
+     "canard"
+    ],
+    [
+     26.8,
+     "rose",
+     "caramel"
+    ],
+    [
+     27.0,
+     "mandarine",
+     "canard"
+    ],
+    [
+     27.1,
+     "pomme",
+     "caramel"
+    ],
+    [
+     27.6,
+     "ciel",
+     "canard"
+    ],
+    [
+     28.3,
+     "lune",
+     "caramel"
     ],
     [
      29.2,
@@ -285,9 +438,24 @@
      "lagon"
     ],
     [
+     30.4,
+     "lagon",
+     "caramel"
+    ],
+    [
+     30.9,
+     "lilas",
+     "canard"
+    ],
+    [
      31.1,
      "lilas",
      "lagon"
+    ],
+    [
+     31.1,
+     "pomme",
+     "canard"
     ],
     [
      31.3,
@@ -315,6 +483,11 @@
      "lagon"
     ],
     [
+     40.7,
+     "ciel",
+     "caramel"
+    ],
+    [
      40.8,
      "tomate",
      "lune"
@@ -338,6 +511,11 @@
      44.2,
      "pomme",
      "rose"
+    ],
+    [
+     44.9,
+     "lilas",
+     "caramel"
     ],
     [
      50.1,
@@ -380,13 +558,20 @@
     "mandarine": "#D6BF1A",
     "lagon": "#BFC9E7",
     "rose": "#A7A49C",
-    "lune": "#F5F1E4"
+    "lune": "#F5F1E4",
+    "canard": "#81848C",
+    "caramel": "#9D9368"
    },
    "paires": [
     [
      11.9,
      "tomate",
      "mandarine"
+    ],
+    [
+     12.2,
+     "tomate",
+     "caramel"
     ],
     [
      12.3,
@@ -397,6 +582,16 @@
      13.0,
      "pomme",
      "mandarine"
+    ],
+    [
+     13.3,
+     "rose",
+     "caramel"
+    ],
+    [
+     13.7,
+     "rose",
+     "canard"
     ],
     [
      14.2,
@@ -419,6 +614,11 @@
      "rose"
     ],
     [
+     20.3,
+     "mandarine",
+     "caramel"
+    ],
+    [
      20.7,
      "tomate",
      "pomme"
@@ -427,6 +627,31 @@
      20.9,
      "lagon",
      "lune"
+    ],
+    [
+     22.0,
+     "lagon",
+     "canard"
+    ],
+    [
+     22.1,
+     "canard",
+     "caramel"
+    ],
+    [
+     22.5,
+     "pomme",
+     "caramel"
+    ],
+    [
+     22.6,
+     "ciel",
+     "canard"
+    ],
+    [
+     22.7,
+     "lilas",
+     "canard"
     ],
     [
      22.8,
@@ -449,6 +674,11 @@
      "rose"
     ],
     [
+     26.4,
+     "lune",
+     "caramel"
+    ],
+    [
      26.8,
      "mandarine",
      "lune"
@@ -464,9 +694,24 @@
      "lune"
     ],
     [
+     31.1,
+     "lune",
+     "canard"
+    ],
+    [
+     31.5,
+     "tomate",
+     "canard"
+    ],
+    [
      33.4,
      "lilas",
      "rose"
+    ],
+    [
+     33.8,
+     "lagon",
+     "caramel"
     ],
     [
      34.5,
@@ -479,9 +724,24 @@
      "lagon"
     ],
     [
+     37.8,
+     "mandarine",
+     "canard"
+    ],
+    [
+     38.2,
+     "pomme",
+     "canard"
+    ],
+    [
      42.7,
      "tomate",
      "lagon"
+    ],
+    [
+     43.0,
+     "ciel",
+     "caramel"
     ],
     [
      43.1,
@@ -492,6 +752,11 @@
      44.3,
      "lilas",
      "lune"
+    ],
+    [
+     47.6,
+     "lilas",
+     "caramel"
     ],
     [
      51.2,
@@ -534,7 +799,9 @@
     "mandarine": "#FF8A8A",
     "lagon": "#00EDE6",
     "rose": "#FF5D7E",
-    "lune": "#F7EFED"
+    "lune": "#F7EFED",
+    "canard": "#009C95",
+    "caramel": "#BE7E7E"
    },
    "paires": [
     [
@@ -548,9 +815,24 @@
      "lagon"
     ],
     [
+     12.2,
+     "mandarine",
+     "caramel"
+    ],
+    [
      13.3,
      "tomate",
      "rose"
+    ],
+    [
+     13.4,
+     "rose",
+     "caramel"
+    ],
+    [
+     13.6,
+     "ciel",
+     "canard"
     ],
     [
      17.9,
@@ -568,9 +850,24 @@
      "lagon"
     ],
     [
+     18.7,
+     "tomate",
+     "caramel"
+    ],
+    [
      20.5,
      "ciel",
      "pomme"
+    ],
+    [
+     21.1,
+     "lagon",
+     "canard"
+    ],
+    [
+     22.7,
+     "lilas",
+     "canard"
     ],
     [
      23.3,
@@ -578,9 +875,19 @@
      "lilas"
     ],
     [
+     27.6,
+     "pomme",
+     "canard"
+    ],
+    [
      27.7,
      "mandarine",
      "lune"
+    ],
+    [
+     28.8,
+     "lilas",
+     "caramel"
     ],
     [
      29.6,
@@ -591,6 +898,11 @@
      30.3,
      "lilas",
      "lune"
+    ],
+    [
+     30.8,
+     "lune",
+     "caramel"
     ],
     [
      31.0,
@@ -623,6 +935,11 @@
      "rose"
     ],
     [
+     38.5,
+     "lune",
+     "canard"
+    ],
+    [
      41.3,
      "tomate",
      "lilas"
@@ -638,6 +955,16 @@
      "mandarine"
     ],
     [
+     43.9,
+     "pomme",
+     "caramel"
+    ],
+    [
+     46.3,
+     "canard",
+     "caramel"
+    ],
+    [
      50.4,
      "pomme",
      "rose"
@@ -648,9 +975,24 @@
      "mandarine"
     ],
     [
+     53.7,
+     "lagon",
+     "caramel"
+    ],
+    [
+     55.6,
+     "mandarine",
+     "canard"
+    ],
+    [
      55.7,
      "tomate",
      "pomme"
+    ],
+    [
+     58.9,
+     "ciel",
+     "caramel"
     ],
     [
      60.5,
@@ -658,9 +1000,19 @@
      "lagon"
     ],
     [
+     62.8,
+     "rose",
+     "canard"
+    ],
+    [
      63.0,
      "tomate",
      "ciel"
+    ],
+    [
+     63.8,
+     "tomate",
+     "canard"
     ],
     [
      70.6,
@@ -688,9 +1040,21 @@
     "mandarine": "#B6B6B6",
     "lagon": "#D0D0D0",
     "rose": "#9A9A9A",
-    "lune": "#F1F1F1"
+    "lune": "#F1F1F1",
+    "canard": "#898989",
+    "caramel": "#8F8F8F"
    },
    "paires": [
+    [
+     0.4,
+     "lilas",
+     "canard"
+    ],
+    [
+     0.4,
+     "tomate",
+     "canard"
+    ],
     [
      0.7,
      "tomate",
@@ -702,9 +1066,29 @@
      "mandarine"
     ],
     [
+     1.7,
+     "lilas",
+     "caramel"
+    ],
+    [
+     2.1,
+     "canard",
+     "caramel"
+    ],
+    [
+     2.4,
+     "tomate",
+     "caramel"
+    ],
+    [
      2.8,
      "pomme",
      "lune"
+    ],
+    [
+     3.6,
+     "rose",
+     "caramel"
     ],
     [
      4.6,
@@ -715,6 +1099,11 @@
      5.3,
      "lilas",
      "rose"
+    ],
+    [
+     5.7,
+     "rose",
+     "canard"
     ],
     [
      6.1,
@@ -747,14 +1136,29 @@
      "rose"
     ],
     [
+     10.4,
+     "ciel",
+     "caramel"
+    ],
+    [
      11.2,
      "pomme",
      "mandarine"
     ],
     [
+     11.8,
+     "mandarine",
+     "caramel"
+    ],
+    [
      12.1,
      "ciel",
      "lilas"
+    ],
+    [
+     12.5,
+     "ciel",
+     "canard"
     ],
     [
      12.5,
@@ -770,6 +1174,11 @@
      13.5,
      "lilas",
      "mandarine"
+    ],
+    [
+     13.8,
+     "mandarine",
+     "canard"
     ],
     [
      13.9,
@@ -792,6 +1201,11 @@
      "lune"
     ],
     [
+     18.3,
+     "lagon",
+     "caramel"
+    ],
+    [
      19.3,
      "pomme",
      "rose"
@@ -800,6 +1214,11 @@
      20.0,
      "lilas",
      "lagon"
+    ],
+    [
+     20.3,
+     "lagon",
+     "canard"
     ],
     [
      20.7,
@@ -812,9 +1231,19 @@
      "lune"
     ],
     [
+     22.8,
+     "pomme",
+     "caramel"
+    ],
+    [
      24.4,
      "pomme",
      "lilas"
+    ],
+    [
+     24.8,
+     "pomme",
+     "canard"
     ],
     [
      25.1,
@@ -822,9 +1251,19 @@
      "pomme"
     ],
     [
+     25.5,
+     "lune",
+     "caramel"
+    ],
+    [
      27.1,
      "lilas",
      "lune"
+    ],
+    [
+     27.5,
+     "lune",
+     "canard"
     ],
     [
      27.8,

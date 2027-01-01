@@ -67,6 +67,6 @@ Là où le navigateur connaît `linear()`, le rebond et le ressort deviennent de
 ## Performance sur la télé
 
 - 30 images par seconde suffisent pour ce jeu : pas de réflexes.
-- 40 étoiles qui scintillent au plus, 8 pions qui clignent, une animation de décor.
+- 40 étoiles qui scintillent au plus, 10 pions qui clignent, une animation de décor.
 - Le plateau règle sa qualité tout seul, sur trois niveaux (`apps/plateau-godot/CLAUDE.md`, « Qualité d’image et budget »).
 - Tester d’abord sur la télé du 31 (PRD, premier test technique).

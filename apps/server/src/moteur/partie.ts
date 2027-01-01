@@ -156,7 +156,7 @@ export function nouveauTourJoueur(): TourJoueur {
   };
 }
 
-const PSEUDOS_BOTS = ["Orion", "Vega", "Nova", "Lyra", "Sirius", "Atlas", "Pixel", "Cosmo"];
+const PSEUDOS_BOTS = ["Orion", "Vega", "Nova", "Lyra", "Sirius", "Atlas", "Pixel", "Cosmo", "Titan", "Pluton"];
 
 const DELAI_GRACE_CAPITAINE_MS = 60_000;
 /** Après un redémarrage du serveur, le temps laissé aux téléphones pour revenir avant de jouer à leur place. */
@@ -1097,7 +1097,7 @@ export class Partie {
   private exigerPlaceLobby(): void {
     if (this.s.joueurs.length < JOUEURS_MAX) return;
     const partis = this.s.joueurs.filter((j) => !j.estBot && !j.connecte && !j.profilValide);
-    if (partis.length === 0) throw new ErreurJeu("partie_pleine", "La partie est complète (8 joueurs).");
+    if (partis.length === 0) throw new ErreurJeu("partie_pleine", `La partie est complète (${JOUEURS_MAX} joueurs).`);
     this.s.joueurs = this.s.joueurs.filter((j) => !partis.includes(j));
     for (const j of partis) this.derniersPrives.delete(j.id);
   }

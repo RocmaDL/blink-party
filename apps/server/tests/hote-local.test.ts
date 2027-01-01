@@ -125,6 +125,6 @@ describe("hôte local", () => {
   });
 
   it("refuse un nombre de joueurs hors des bornes du jeu", () => {
-    expect(() => jouer(compteJuste, 2, 0)).toThrow(/de 3 à 8/);
+    expect(() => jouer(compteJuste, 2, 0)).toThrow(/de 3 à 10/);
   });
 });

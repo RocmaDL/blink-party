@@ -11,7 +11,7 @@ func _decorer() -> void:
 	await _grue()
 	await garnir_quai()
 	# le long du chemin
-	for l: Array in [["P02", "P03", 0.42], ["P05", "P06", 0.42]]:
+	for l: Array in [["P02", "P03", 0.62], ["P05", "P06", 0.42]]:
 		await lanterne_au_bord(l[0], l[1], l[2])
 	for l: Array in [["P00", "P01", 0.8, -1.0], ["P01", "P02", 0.5, -1.0], ["P02", "P03", 0.5, -1.0], ["P03", "P04", 0.5, -1.0], ["P04", "P05", 0.5, -1.0], ["P05", "P06", 0.24, -1.0]]:
 		await pieux(l[0], l[1], l[2], l[3])

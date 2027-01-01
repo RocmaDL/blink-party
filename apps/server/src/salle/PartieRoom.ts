@@ -104,7 +104,7 @@ function memesJetons(a: string, b: string): boolean {
 /** Fabrique la classe de salle liée à ses dépendances (persistance, horloge). */
 export function creerClasseSalle(deps: DependancesSalle): new () => Room {
   class SallePartie extends Room {
-    maxClients = 40; // 8 joueurs, plusieurs Télés et des spectateurs
+    maxClients = 40; // 10 joueurs, plusieurs Télés et des spectateurs
     autoDispose = false; // la partie vit même si tout le monde est déconnecté
     maxMessagesPerSecond = deps.maxMessagesParSeconde ?? MESSAGES_PAR_SECONDE_MAX;
     partie!: Partie;

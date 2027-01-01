@@ -39,7 +39,7 @@ const autre = (c: ChoixPomme): ChoixPomme => (c === "partage" ? "rafle" : "parta
 const inverser = (v: VerdictPomme): VerdictPomme => ({ ...v, issue: "personne", titre: "?", detail: "?", mains: v.mains.map((x) => ({ ...x, choix: autre(x.choix), gain: 99 })) });
 
 describe("Tout pour ma pomme : le secret", () => {
-  for (const nom of ["choix", "choix-huit", "choix-derniere", "essai-choix"]) {
+  for (const nom of ["choix", "choix-dix", "choix-derniere", "essai-choix"]) {
     it(`${nom} : « Choix enregistré » est la même page, partagé ou raflé`, () => {
       const [a, b] = (["partage", "rafle"] as ChoixPomme[]).map((monChoix) => ecran({ ...vueDe(nom), monChoix }));
       assert.match(a!, /Choix enregistré/);
@@ -155,14 +155,14 @@ describe("Tout pour ma pomme : le temps", () => {
   });
 
   it("les cloches se lèvent à l’heure du serveur, et toutes avant la fin", () => {
-    const { verdict, dureeMs } = vueTele("revelation-huit");
+    const { verdict, dureeMs } = vueTele("revelation-dix");
     const a = (ms: number) => m.mainsOuvertes(verdict!.mains, 1 - ms / dureeMs, dureeMs).length;
     assert.equal(a(0), 0);
     verdict!.mains.forEach((x, i) => {
       assert.equal(a(x.leveeMs - 20), i);
       assert.equal(a(x.leveeMs + 20), i + 1);
     });
-    assert.equal(a(dureeMs), 8);
+    assert.equal(a(dureeMs), 10);
   });
 });
 

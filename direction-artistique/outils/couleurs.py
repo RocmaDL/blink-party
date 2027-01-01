@@ -29,7 +29,8 @@ SOLS = ["papier", "creux", "sol-ciel", "sol-menthe", "sol-peche", "sol-rose", "s
 TEXTES = ["encre", "encre-douce", "perte"]
 CIEL = ["c-outremer", "c-nuit", "c-rue"]              # la nuit : le ciel du plateau, le générique
 TEXTES_CIEL = ["c-lampe", "c-brume"]
-JOUEURS = ["j-tomate", "j-ciel", "j-pomme", "j-lilas", "j-mandarine", "j-lagon", "j-rose", "j-lune"]
+JOUEURS = ["j-tomate", "j-ciel", "j-pomme", "j-lilas", "j-mandarine", "j-lagon", "j-rose", "j-lune", "j-canard",
+           "j-caramel"]
 CASES = ["c-case-bleue", "c-case-rouge", "c-blink", "c-boutique", "c-chaos", "c-serre", "c-cueillette", "c-citerne",
          "c-generique"]
 

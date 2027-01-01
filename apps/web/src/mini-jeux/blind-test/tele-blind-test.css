@@ -53,7 +53,7 @@
 .bt-artiste { font: 800 var(--tv-artiste, 100px)/1.04 var(--police-titre); }
 .bt-artiste--long { --tv-artiste: 66px; }
 
-.bt-pastille { display: inline-block; margin-bottom: var(--e-3); padding: 6px var(--e-4) var(--e-1); border-radius: var(--r-pastille); background: var(--papier); font: 800 44px/1.1 var(--police-titre); }
+.bt-pastille { display: inline-block; margin-bottom: var(--e-3); padding: 6px var(--e-4) var(--e-1); border-radius: var(--r-pastille); background: var(--papier); font: 800 calc(var(--mot, 58px) * 0.76)/1.1 var(--police-titre); }
 
 .bt-classement { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--e-5); }
 

@@ -12,7 +12,7 @@ const VOL: float = 6.0
 const GAGNANT: float = 11.0
 const TOP: float = 12.0
 const RANGE: float = 14.3
-## À plusieurs gagnants : un Blink chacun, l’un après l’autre. Le dernier se pose à `GAGNANT`, même à huit.
+## À plusieurs gagnants : un Blink chacun, l’un après l’autre. Le dernier se pose à `GAGNANT`, même à dix.
 const ECART_MAX: float = 0.9
 const FENETRE: float = 3.5
 

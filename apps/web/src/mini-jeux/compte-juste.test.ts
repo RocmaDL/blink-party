@@ -54,6 +54,6 @@ describe("Compte juste : la révélation à la télé", () => {
     const html = renderToStaticMarkup(createElement(compteJuste.Tele, { vue: vue!() as object, etat: etat(), maintenant: () => 0, envoyer: () => undefined }));
     const dits = (genre: string) => [...html.matchAll(new RegExp(`class="cj-mot--${genre} cj-mot".*?cj-mot__dit">(\\d+)`, "g"))].map((m) => Number(m[1])).sort((a, b) => a - b);
     assert.deepEqual(dits("premier"), [36, 38]);
-    assert.deepEqual(dits("autre"), [25, 33, 39, 40, 42, 45]);
+    assert.deepEqual(dits("autre"), [20, 25, 33, 39, 40, 42, 45, 51]);
   });
 });

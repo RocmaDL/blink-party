@@ -30,7 +30,7 @@ Le jeu d’exemple se joue tout de suite : la télé montre une addition, chacu
 
 Dans `apps/server/src/mini-jeux/<id>.ts`, dans l’ordre.
 
-1. **Déclaration** : nom, règle et rappel en une phrase, 3 à 8 joueurs, `manches`, règle de départage écrite. **C’est le nombre de manches qui fait la longueur du jeu.** Prenez-en peu, et laissez du temps à chacune. `dureeJeuSecondes` (900 au plus) est un simple garde-fou : `dureeJeuManches(manches, mancheMaxMs)` le calcule.
+1. **Déclaration** : nom, règle et rappel en une phrase, 3 à 10 joueurs, `manches`, règle de départage écrite. **C’est le nombre de manches qui fait la longueur du jeu.** Prenez-en peu, et laissez du temps à chacune. `dureeJeuSecondes` (900 au plus) est un simple garde-fou : `dureeJeuManches(manches, mancheMaxMs)` le calcule.
 2. **`creer(ctx)`** : tout l’état vit dans la fermeture. Le hasard vient de `ctx.alea` (dérivé de la graine), le temps de `ctx.horloge`, jamais de `Math.random()`, `Date.now()` ni `setTimeout`.
 3. **`recevoir(joueur, message)`** : le message est de type `unknown`. Le cœur a déjà vérifié la taille, le débit et le schéma `messages` du module ; validez quand même le message entièrement. Renvoyez un texte français pour refuser, rien pour ignorer.
 4. **Manches et fin** : laissez 60 s au moins pour chaque action (`ACTION_MIN_MS`), et passez à la suite dès que tous les joueurs de `ctx.presents()` ont joué (humains connectés et bots qui jouent). Après la dernière manche, appelez `ctx.signaler.jeuTermine()`. `manches.ts` donne les deux réponses utiles : `derniereManche(ctx, numero)` (annoncez-la, faites-la compter plus) et `avancementManche(ctx, numero)` (corsez les manches). Si le temps est le jeu (une mèche, un extrait), écrivez pourquoi dans `delaisCourts`, dans vos essais.
@@ -79,7 +79,7 @@ Le bilan dit, critère par critère, ce qui passe, ce qui échoue et comment le 
 
 **Jouer seul.** Lancez le site (`npm run dev -w @blink/web`) et ouvrez `/dev/mini-jeu/<id>` (page de développement, absente de la production). Le vrai module serveur tourne dans le navigateur avec la télé, 0 à 4 téléphones simulés et des bots : graine fixe, horloge à ×1, ×2 ou ×4, fin de phase forcée, déconnexion et retour de chaque téléphone, journal des erreurs. Aucun serveur à lancer. Écarts avec une vraie partie : [Ce qui diffère du vrai moteur](mini-jeux/README.md#ce-qui-diffère-du-vrai-moteur).
 
-**Dans une vraie partie.** Lancez la pile (`npm run dev`), créez une salle, ajoutez des bots (3 à 8 joueurs en tout), puis lancez la partie. Pour imposer votre jeu à chaque tour, lancez le serveur avec `BLINK_MINI_JEU=<id>`. Sinon, il est tiré au sort parmi ceux du registre qui acceptent le nombre de joueurs et dont les `besoins` sont couverts, jamais deux fois de suite.
+**Dans une vraie partie.** Lancez la pile (`npm run dev`), créez une salle, ajoutez des bots (3 à 10 joueurs en tout), puis lancez la partie. Pour imposer votre jeu à chaque tour, lancez le serveur avec `BLINK_MINI_JEU=<id>`. Sinon, il est tiré au sort parmi ceux du registre qui acceptent le nombre de joueurs et dont les `besoins` sont couverts, jamais deux fois de suite.
 
 **La fiche.** Jouez sur une vraie télé, avec de vrais téléphones et quelqu’un qui ne connaît pas le jeu, puis écrivez dans `docs/mini-jeux/fiches/<id>.md` ce que vous avez constaté. Un critère non essayé reste « À REMPLIR ».
 

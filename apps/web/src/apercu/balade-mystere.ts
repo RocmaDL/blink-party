@@ -9,11 +9,11 @@ import { vueBalade } from "./un-ecran-a-la-fois";
 type Tele<M> = Extract<VueTeleBaladeMystere, { mode: M }>;
 
 const REGLE = "Une vidéo se promène quelque part. Devine où, et pose ton épingle sur la carte.";
-const etat = (sous: "intro" | "jeu" | "resultats", n = 8): EtatPublic => {
+const etat = (sous: "intro" | "jeu" | "resultats", n = 10): EtatPublic => {
   const e = etatBlind(sous, n);
   return { ...e, miniJeu: e.miniJeu && { ...e.miniJeu, id: "balade-mystere", nom: "Balade ministère", regle: REGLE } };
 };
-const ids = Array.from({ length: 8 }, (_, i) => `j${i + 1}`);
+const ids = Array.from({ length: 10 }, (_, i) => `j${i + 1}`);
 const tour = { manche: 0, manches: 4, fois: 1, derniere: false, entrainement: false } as const;
 const dernier = { manche: 3, fois: 2, derniere: true } as const;
 const essai = { manche: 0, manches: 1, entrainement: true } as const;
@@ -29,12 +29,12 @@ const LIEUX = {
   carthagene: { ville: "Carthagène des Indes", pays: "Colombie", lat: 10.4236, lon: -75.5478, chaine: "Wonderful World | Warsaw Walking Tours 4K" },
   dubai: { ville: "Dubaï", pays: "Émirats arabes unis", lat: 25.1972, lon: 55.2744, chaine: "Walk With Me" },
 };
-const poser = (points: readonly (readonly [lat: number, lon: number, distanceKm: number, points: number])[]) => points.map(([lat, lon, distanceKm, p], i) => ({ joueurId: ids[(i * 3) % 8]!, lat, lon, distanceKm, points: p }));
+const poser = (points: readonly (readonly [lat: number, lon: number, distanceKm: number, points: number])[]) => points.map(([lat, lon, distanceKm, p], i) => ({ joueurId: ids[(i * 3) % 10]!, lat, lon, distanceKm, points: p }));
 const revelation = (lieu: keyof typeof LIEUX, estimations: Tele<"revelation">["estimations"], de: Partial<Tele<"revelation">> = {}): Tele<"revelation"> => ({
   etape: "jeu", mode: "revelation", ...tour, prochaine: null, lieu: LIEUX[lieu], estimations, sansEpingle: ids.filter((id) => !estimations.some((e) => e.joueurId === id)), totaux, finRevelationA: Date.now() + 10_000, ...de,
 });
-const MONDE = poser([[43.77, 11.25, 231, 962], [37.98, 23.73, 1_052, 731], [48.85, 2.35, 1_106, 720], [38.71, -9.14, 1_864, 580], [30.04, 31.23, 2_134, 536], [40.76, -73.98, 6_889, 123], [-22.9, -43.17, 9_180, 63], [-33.87, 151.2, 16_320, 50]]);
-const EUROPE = poser([[41.9, 12.5, 0, 1_000], [41.95, 12.6, 9, 998], [43.77, 11.25, 231, 962], [45.46, 9.19, 477, 919], [40.85, 14.27, 189, 969], [48.85, 2.35, 1_106, 720]]).sort((a, b) => a.distanceKm - b.distanceKm);
+const MONDE = poser([[43.77, 11.25, 231, 962], [37.98, 23.73, 1_052, 731], [48.85, 2.35, 1_106, 720], [38.71, -9.14, 1_864, 580], [30.04, 31.23, 2_134, 536], [40.76, -73.98, 6_889, 123], [-22.9, -43.17, 9_180, 63], [-33.87, 151.2, 16_320, 50], [52.52, 13.4, 1_184, 703], [35.68, 139.69, 9_860, 52]]);
+const EUROPE = poser([[41.9, 12.5, 0, 1_000], [41.95, 12.6, 9, 998], [43.77, 11.25, 231, 962], [45.46, 9.19, 477, 919], [40.85, 14.27, 189, 969], [48.85, 2.35, 1_106, 720], [44.49, 11.34, 305, 948], [45.44, 12.32, 394, 932]]).sort((a, b) => a.distanceKm - b.distanceKm);
 const DEPARTAGE = "En cas d’égalité, la plus petite distance cumulée, puis un tirage au sort.";
 const PERSONNE = "Personne n’a posé d’épingle\u00a0: rangs tirés au sort.";
 const resultats = (total: (i: number) => number, issue: Extract<VueTeleBaladeMystere, { etape: "resultats" }>["issue"]): VueTeleBaladeMystere => ({
@@ -49,7 +49,7 @@ export const scenariosBalade: Record<string, ScenarioTele | ScenarioTel> = Objec
     intro: [() => etat("intro"), () => ({ etape: "intro", regle: REGLE, rappel: false })],
     rideau: [() => etat("jeu"), () => devinette(-9_000, { poses: ["j3"] })],
     // Sans vidéo, la télé finit toujours par montrer ses deux phrases de secours.
-    secours: [() => etat("jeu"), () => devinette(20_000, { poses: ["j1", "j3", "j4", "j6"], finis: ["j3", "j6"], attendus: ["j1", "j2", "j4", "j5", "j7", "j8"] })],
+    secours: [() => etat("jeu"), () => devinette(20_000, { poses: ["j1", "j3", "j4", "j6"], finis: ["j3", "j6"], attendus: ["j1", "j2", "j4", "j5", "j7", "j8", "j9", "j10"] })],
     provisoire: [() => etat("jeu"), () => devinette(-4_500, { ...dernier, classement: totaux })],
     essai: [() => enEntrainement(etat("jeu", 4), ["j1"]), () => devinette(-9_000, { ...essai, attendus: ids.slice(0, 4) })],
     revelation: [() => etat("jeu"), () => revelation("rome", MONDE)],
@@ -68,7 +68,7 @@ export const scenariosBalade: Record<string, ScenarioTele | ScenarioTel> = Objec
     doubles: [() => etat("jeu"), () => vueBalade(-4_500, { ...dernier })],
     "essai-pose": [() => enEntrainement(etat("jeu")), () => vueBalade(12_000, { ...essai, epingle: { lat: 41.9, lon: 12.5 } })],
     revelation: [() => etat("jeu"), () => revele()],
-    "revelation-loin": [() => etat("jeu"), () => revele({ ...dernier, lieu: LIEUX.carthagene, mien: PEKIN, rang: 8 })],
+    "revelation-loin": [() => etat("jeu"), () => revele({ ...dernier, lieu: LIEUX.carthagene, mien: PEKIN, rang: 10 })],
     "revelation-sans": [() => etat("jeu"), () => revele({ mien: null })],
     "essai-revelation": [() => enEntrainement(etat("jeu")), () => revele({ ...essai })],
     resultats: [() => etat("resultats"), () => ({ etape: "resultats", rang: 2, total: 2_640, issue: { gagnant: true, departage: DEPARTAGE } })],

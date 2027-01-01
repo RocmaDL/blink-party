@@ -127,7 +127,7 @@ async function verifier(id, { rapide }) {
     etape("Types et lint");
     noter("types", [...commande(SERVEUR, "npx", ["tsc", "--noEmit", "-p", "."]), ...commande(WEB, "npx", ["tsc", "--noEmit"]), ...(f.web.length > 0 ? commande(WEB, "npx", ["eslint", `src/mini-jeux/${id}`]) : [])]);
     etape("Écrans dans un navigateur sans fenêtre");
-    await ecrans(id, borne("joueursMin", 3), borne("joueursMax", 8), captures, noter);
+    await ecrans(id, borne("joueursMin", 3), borne("joueursMax", 10), captures, noter);
   }
   noter("bibliotheque", commande(RACINE, process.execPath, ["apps/web/scripts/composants.mjs", "--verifier"]));
 

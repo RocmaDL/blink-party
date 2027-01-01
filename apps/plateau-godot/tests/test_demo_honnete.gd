@@ -12,7 +12,7 @@ func _demo(nb: int, graine: int) -> DemoPartie:
 
 
 func test_depart_a_zero() -> void:
-	for j: Dictionary in _demo(8, 1).etat_public()["joueurs"]:
+	for j: Dictionary in _demo(10, 1).etat_public()["joueurs"]:
 		assert_eq(int(j["pieces"]), 0)
 		assert_eq(int(j["blinks"]), 0)
 		assert_eq(int(j["prixBlink"]), EconomieDemo.prix_blink(0))
@@ -21,7 +21,7 @@ func test_depart_a_zero() -> void:
 func test_parties_entieres_sans_dette() -> void:
 	var achats: int = 0
 	for graine: int in range(1, 41):
-		var demo: DemoPartie = _demo([4, 6, 8][graine % 3], graine)
+		var demo: DemoPartie = _demo([4, 6, 8, 10][graine % 4], graine)
 		for manche: int in range(8):
 			demo.avance_rapide(1)
 			var blinks: int = 0
@@ -53,7 +53,7 @@ func test_achat_refuse_sans_argent() -> void:
 
 
 func test_le_blink_se_pose_loin_des_joueurs() -> void:
-	for n: int in [3, 6, 8]:
+	for n: int in [3, 6, 8, 10]:
 		var demo: DemoPartie = _demo(n, 5)
 		demo.muet = true
 		for i: int in range(150):

@@ -109,7 +109,7 @@ Le rôle d’avant le 30 décembre est rappelé quand il a changé.
 | Boutique | `#33D69F` | la boutique | 7,70:1 | 8,97:1 |
 | Chaos | `#FF2E3E` | bord de la case Chaos | 3,91:1 | 4,55:1 |
 
-Les huit couleurs de joueur et leur test daltonisme sont dans `05-joueurs.md`.
+Les dix couleurs de joueur et leur test daltonisme sont dans `05-joueurs.md`.
 
 ### Interdits
 
